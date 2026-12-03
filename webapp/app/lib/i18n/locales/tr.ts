@@ -2315,6 +2315,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "Henüz toplanacak ücret yok.",
   "Collect the fees your LP earned.": "LP'nizin kazandığı ücretleri toplayın.",
   "Swap unavailable": "Takas kullanılamıyor",
+  "You have no {symbol} deposit here.": "Burada {symbol} mevduatınız yok.",
+  "No {symbol} in this wallet.": "Bu cüzdanda {symbol} yok.",
+  "Swap for {symbol}": "{symbol} için takas et",
+  "You have no {symbol} debt here.": "Burada {symbol} borcunuz yok.",
+  "Borrow {symbol}": "{symbol} borç al",
+  "No {pair} LP in this wallet.": "Bu cüzdanda {pair} LP yok.",
+  "Get test funds": "Test fonu al",
+  "You have no pledged LP here.": "Burada rehin verilmiş LP'niz yok.",
+  "Pledge LP": "LP rehin ver",
+  "You have no loop here.": "Burada döngünüz yok.",
 }
 
 export default dict

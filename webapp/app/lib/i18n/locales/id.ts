@@ -2317,6 +2317,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "Belum ada biaya untuk dikumpulkan.",
   "Collect the fees your LP earned.": "Kumpulkan biaya yang diperoleh LP Anda.",
   "Swap unavailable": "Swap tidak tersedia",
+  "You have no {symbol} deposit here.": "Anda tidak punya deposit {symbol} di sini.",
+  "No {symbol} in this wallet.": "Tidak ada {symbol} di dompet ini.",
+  "Swap for {symbol}": "Tukar ke {symbol}",
+  "You have no {symbol} debt here.": "Anda tidak punya utang {symbol} di sini.",
+  "Borrow {symbol}": "Pinjam {symbol}",
+  "No {pair} LP in this wallet.": "Tidak ada LP {pair} di dompet ini.",
+  "Get test funds": "Dapatkan dana uji",
+  "You have no pledged LP here.": "Anda tidak punya LP yang dijaminkan di sini.",
+  "Pledge LP": "Jaminkan LP",
+  "You have no loop here.": "Anda tidak punya loop di sini.",
 }
 
 export default dict

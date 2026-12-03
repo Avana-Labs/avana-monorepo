@@ -62,6 +62,10 @@ import {
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
 import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
+import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-context"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -745,6 +749,8 @@ export function LoopActionPageClient({
 
   // On /actions, the Swap tab opens on the loop's pair.
   useReportActionSwapSymbols([market?.token0.symbol, market?.token1.symbol])
+  const step = useActionStep()
+  const { walletId } = useAvanaIdentity()
 
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
@@ -853,16 +859,30 @@ export function LoopActionPageClient({
           ? t("Adjust leverage")
           : undefined
         : !session.positionsLoaded
-        ? t("Loading wallet position")
+        ? t("Loading…")
         : isExitKind
           ? t("No open position")
           : market
             ? t("No {pair} LP in this wallet").replace("{pair}", market.pairLabel)
             : t("No position")
-  const emptyAction =
-    isExitKind && session.positionsLoaded && position == null && !sidebar
-      ? { label: t("Open a loop"), href: actionPagePath("loop", "loop", market ? { market: market.id } : undefined) }
-      : null
+  // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
+  const nextStep: ActionNextStep | null =
+    openingNew || position != null || !session.positionsLoaded
+      ? null
+      : isExitKind
+        ? {
+            status: t("You have no loop here."),
+            action: {
+              label: t("Open a loop"),
+              ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
+            },
+          }
+        : market
+          ? {
+              status: t("No {pair} LP in this wallet.").replace("{pair}", market.pairLabel),
+              action: testFundsStep(walletId, t("Get test funds")),
+            }
+          : null
 
   return (
     <ActionPageShell
@@ -953,7 +973,7 @@ export function LoopActionPageClient({
           verb={primaryVerb}
           inputLabel={t("Collateral")}
           emptyReason={emptyReason}
-          emptyAction={emptyAction}
+          nextStep={nextStep}
           // Deleverage waits for the debt to repay: with none typed the CTA reads "Enter an amount".
           amount={openingNew ? openAmount : repaying ? repayInput : ""}
           amountRequired={openingNew || repaying ? true : undefined}

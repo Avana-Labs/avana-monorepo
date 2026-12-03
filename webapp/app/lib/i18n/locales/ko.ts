@@ -2278,6 +2278,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "아직 수령할 수수료가 없습니다.",
   "Collect the fees your LP earned.": "LP가 벌어들인 수수료를 수령하세요.",
   "Swap unavailable": "스왑을 사용할 수 없음",
+  "You have no {symbol} deposit here.": "여기에 {symbol} 예치금이 없습니다.",
+  "No {symbol} in this wallet.": "이 지갑에 {symbol}이(가) 없습니다.",
+  "Swap for {symbol}": "{symbol}(으)로 스왑",
+  "You have no {symbol} debt here.": "여기에 {symbol} 부채가 없습니다.",
+  "Borrow {symbol}": "{symbol} 대출",
+  "No {pair} LP in this wallet.": "이 지갑에 {pair} LP가 없습니다.",
+  "Get test funds": "테스트 자금 받기",
+  "You have no pledged LP here.": "여기에 담보로 맡긴 LP가 없습니다.",
+  "Pledge LP": "LP 담보 맡기기",
+  "You have no loop here.": "여기에 루프가 없습니다.",
 }
 
 export default dict

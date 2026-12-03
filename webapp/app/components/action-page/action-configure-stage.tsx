@@ -138,8 +138,12 @@ type ActionConfigureStageProps = {
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
-  /** The next step when the wallet lacks what the action needs (e.g. get the LP to loop), under the CTA. */
-  emptyAction?: ActionEmptyLink | null
+  /**
+   * Why the action can't run, and the next useful step (empty-states spec, Josue 2 Dec 2026): the status line sits
+   * right above the main button, and the button does the step ("Swap for USDC", "Deposit USDC"). Without a step the
+   * button stays disabled with `emptyReason`. Nothing renders under the card.
+   */
+  nextStep?: ActionNextStep | null
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
@@ -148,6 +152,21 @@ type ActionConfigureStageProps = {
 
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
+
+/** A card's status line and the main button's next step (already translated). */
+export type ActionNextStep = {
+  status: string
+  action?: { label: string; onSelect?: () => void; href?: string } | null
+}
+
+/** The one status line of an action card, right above its main button. */
+export function ActionStatusLine({ children }: { children: ReactNode }) {
+  return (
+    <p className="px-1 text-[13px] leading-snug text-muted-foreground" data-testid="action-status-line">
+      {children}
+    </p>
+  )
+}
 
 /** The empty state's next-step link, styled as a secondary button. */
 export function ActionEmptyLinkButton({ link, className }: { link: ActionEmptyLink; className?: string }) {
@@ -325,7 +344,7 @@ export function ActionConfigureStage({
   animateDetails = true,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
-  emptyAction,
+  nextStep,
   amountRequired,
   assetEmptyHint,
   belowAmountSlot,
@@ -384,6 +403,8 @@ export function ActionConfigureStage({
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
+  // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
+  const nextAction = nextStep?.action ?? null
   // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
   // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
@@ -539,13 +560,11 @@ export function ActionConfigureStage({
 
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
+      {!outcome && !nextStep && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
         <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
       ) : null}
 
-      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && !(homeLayout || singlePrimaryCta) ? (
-        <ActionEmptyLinkButton link={emptyAction} />
-      ) : null}
+      {nextStep && !accessLabel && isConfigureVisibleStage(stage) ? <ActionStatusLine>{nextStep.status}</ActionStatusLine> : null}
 
       {isConfigureVisibleStage(stage) ? (
         accessLabel && (homeLayout || singlePrimaryCta) ? (
@@ -562,6 +581,36 @@ export function ActionConfigureStage({
             primaryLabel={accessLabel}
             primaryHref={TRANSACT_ACCESS_HREF}
             onPrimary={accessCta.onClick}
+            secondaryLabel={secondaryLabel}
+            onSecondary={onSecondary}
+            secondaryHref={secondaryHref}
+            sticky
+          />
+        ) : nextAction && (homeLayout || singlePrimaryCta) ? (
+          nextAction.href ? (
+            <Link
+              href={nextAction.href}
+              onClick={nextAction.onSelect}
+              className={primaryCtaClass({ className: "mt-1" })}
+              data-testid="action-footer-primary"
+            >
+              {nextAction.label}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={nextAction.onSelect}
+              className={primaryCtaClass({ className: "mt-1" })}
+              data-testid="action-footer-primary"
+            >
+              {nextAction.label}
+            </button>
+          )
+        ) : nextAction ? (
+          <ActionFooter
+            primaryLabel={nextAction.label}
+            primaryHref={nextAction.href}
+            onPrimary={nextAction.onSelect}
             secondaryLabel={secondaryLabel}
             onSecondary={onSecondary}
             secondaryHref={secondaryHref}
@@ -594,12 +643,6 @@ export function ActionConfigureStage({
             sticky
           />
         )
-      ) : null}
-
-      {/* The sticky footer stays last on a full page, so there the link sits above it. A detail page's panel
-          (singlePrimaryCta) shows the action alone, with nothing under it (Josue, 2 Dec 2026). */}
-      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && homeLayout && !singlePrimaryCta ? (
-        <ActionEmptyLinkButton link={emptyAction} className="mt-3" />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

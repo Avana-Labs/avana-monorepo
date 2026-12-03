@@ -34,13 +34,14 @@ describe("PoolBorrowSidebar", () => {
     expect(screen.queryByRole("tab", { name: "Repay" })).not.toBeInTheDocument()
   })
 
-  it("Remove and Collect fees say there is nothing to act on when the wallet has no pledge in this pool", () => {
+  // Empty-states spec, decision 3: no grey box replaces the card; the card's own button pledges.
+  it("Remove and Collect fees keep their card when the wallet has no pledge in this pool", () => {
     render(<PoolBorrowActions detail={detail} />)
     fireEvent.click(screen.getAllByRole("tab", { name: "Remove" })[0])
-    expect(screen.getAllByText("Nothing to withdraw").length).toBeGreaterThan(0)
-    expect(screen.queryByText("launch:remove")).not.toBeInTheDocument()
+    expect(screen.queryByText("Nothing to withdraw")).not.toBeInTheDocument()
+    expect(screen.getAllByText("launch:remove").length).toBeGreaterThan(0)
     fireEvent.click(screen.getAllByRole("tab", { name: "Collect fees" })[0])
-    expect(screen.getAllByText("Nothing to claim").length).toBeGreaterThan(0)
-    expect(screen.queryByText("launch:claim")).not.toBeInTheDocument()
+    expect(screen.queryByText("Nothing to claim")).not.toBeInTheDocument()
+    expect(screen.getAllByText("launch:claim").length).toBeGreaterThan(0)
   })
 })

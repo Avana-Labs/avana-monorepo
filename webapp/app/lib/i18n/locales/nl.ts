@@ -2322,6 +2322,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "Nog geen kosten om te innen.",
   "Collect the fees your LP earned.": "Int de kosten die je LP heeft verdiend.",
   "Swap unavailable": "Swap niet beschikbaar",
+  "You have no {symbol} deposit here.": "Je hebt hier geen {symbol}-storting.",
+  "No {symbol} in this wallet.": "Geen {symbol} in deze wallet.",
+  "Swap for {symbol}": "Swap naar {symbol}",
+  "You have no {symbol} debt here.": "Je hebt hier geen {symbol}-schuld.",
+  "Borrow {symbol}": "{symbol} lenen",
+  "No {pair} LP in this wallet.": "Geen {pair}-LP in deze wallet.",
+  "Get test funds": "Testgeld ophalen",
+  "You have no pledged LP here.": "Je hebt hier geen verpande LP.",
+  "Pledge LP": "LP verpanden",
+  "You have no loop here.": "Je hebt hier geen loop.",
 }
 
 export default dict

@@ -9,6 +9,7 @@ import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 
 type Props = { detail: LoopMarketDetail; className?: string; hideActions?: boolean }
 
@@ -50,7 +51,7 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
       </div>
 
       <ActionPanelHeaderSlotProvider node={headerSlot}>
-        <div className="mt-3">
+        <ActionTabPanel items={LOOP_TAB_ITEMS} onSwitch={setTab}>
           {(["loop", "deleverage", "close"] as const).map((kind) =>
             tab === kind ? (
               embedActions ? (
@@ -75,7 +76,7 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
               returnHref={closeHref}
             />
           ) : null}
-        </div>
+        </ActionTabPanel>
       </ActionPanelHeaderSlotProvider>
     </div>
   )

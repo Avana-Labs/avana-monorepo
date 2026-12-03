@@ -7,6 +7,7 @@ import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 
 type Props = { detail: LendMarketDetail; className?: string }
 
@@ -44,7 +45,7 @@ function LendActionRail({ detail, className }: Props) {
     <div className={cn("flex w-full flex-col", className)}>
       <DetailActionTabs items={LEND_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Lend actions" />
 
-      <div className="mt-3">
+      <ActionTabPanel items={LEND_TAB_ITEMS} onSwitch={setTab}>
         {/* Keyed per tab so each form mounts fresh. Unkeyed, React reused one instance: after a
             failed deposit the Withdraw tab inherited the amount and the "error" stage, whose
             in-place retry submitted the withdraw without a review step. */}
@@ -55,7 +56,7 @@ function LendActionRail({ detail, className }: Props) {
         ) : (
           <SidebarSwapAction key="swap" symbols={[detail.row.asset.symbol]} returnHref={closeHref} />
         )}
-      </div>
+      </ActionTabPanel>
     </div>
   )
 }

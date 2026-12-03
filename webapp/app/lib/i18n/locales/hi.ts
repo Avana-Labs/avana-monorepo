@@ -2307,6 +2307,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "अभी एकत्र करने के लिए कोई शुल्क नहीं है।",
   "Collect the fees your LP earned.": "अपने LP द्वारा अर्जित शुल्क एकत्र करें।",
   "Swap unavailable": "स्वैप उपलब्ध नहीं",
+  "You have no {symbol} deposit here.": "यहाँ आपकी कोई {symbol} जमा नहीं है।",
+  "No {symbol} in this wallet.": "इस वॉलेट में कोई {symbol} नहीं है।",
+  "Swap for {symbol}": "{symbol} के लिए स्वैप करें",
+  "You have no {symbol} debt here.": "यहाँ आप पर कोई {symbol} ऋण नहीं है।",
+  "Borrow {symbol}": "{symbol} उधार लें",
+  "No {pair} LP in this wallet.": "इस वॉलेट में कोई {pair} LP नहीं है।",
+  "Get test funds": "टेस्ट फंड पाएं",
+  "You have no pledged LP here.": "यहाँ आपका कोई गिरवी रखा LP नहीं है।",
+  "Pledge LP": "LP गिरवी रखें",
+  "You have no loop here.": "यहाँ आपका कोई लूप नहीं है।",
 }
 
 export default dict

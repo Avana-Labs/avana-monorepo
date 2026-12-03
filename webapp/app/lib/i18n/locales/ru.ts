@@ -2322,6 +2322,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "Пока нет комиссий для сбора.",
   "Collect the fees your LP earned.": "Соберите комиссии, заработанные вашей LP-позицией.",
   "Swap unavailable": "Обмен недоступен",
+  "You have no {symbol} deposit here.": "У вас нет депозита {symbol} здесь.",
+  "No {symbol} in this wallet.": "В этом кошельке нет {symbol}.",
+  "Swap for {symbol}": "Обменять на {symbol}",
+  "You have no {symbol} debt here.": "У вас нет долга в {symbol} здесь.",
+  "Borrow {symbol}": "Занять {symbol}",
+  "No {pair} LP in this wallet.": "В этом кошельке нет LP {pair}.",
+  "Get test funds": "Получить тестовые средства",
+  "You have no pledged LP here.": "У вас нет заложенного LP здесь.",
+  "Pledge LP": "Заложить LP",
+  "You have no loop here.": "У вас нет лупа здесь.",
 }
 
 export default dict

@@ -2342,6 +2342,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "回収できる手数料はまだありません。",
   "Collect the fees your LP earned.": "LPが獲得した手数料を回収します。",
   "Swap unavailable": "スワップは利用できません",
+  "You have no {symbol} deposit here.": "ここに{symbol}の預け入れはありません。",
+  "No {symbol} in this wallet.": "このウォレットに{symbol}はありません。",
+  "Swap for {symbol}": "{symbol}にスワップ",
+  "You have no {symbol} debt here.": "ここに{symbol}の借入はありません。",
+  "Borrow {symbol}": "{symbol}を借りる",
+  "No {pair} LP in this wallet.": "このウォレットに{pair}のLPはありません。",
+  "Get test funds": "テスト資金を受け取る",
+  "You have no pledged LP here.": "ここに担保に入れたLPはありません。",
+  "Pledge LP": "LPを担保に入れる",
+  "You have no loop here.": "ここにループはありません。",
 }
 
 export default dict

@@ -2283,6 +2283,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "لا توجد رسوم للتحصيل بعد.",
   "Collect the fees your LP earned.": "حصّل الرسوم التي كسبها مركز السيولة لديك.",
   "Swap unavailable": "المبادلة غير متاحة",
+  "You have no {symbol} deposit here.": "ليس لديك إيداع {symbol} هنا.",
+  "No {symbol} in this wallet.": "لا يوجد {symbol} في هذه المحفظة.",
+  "Swap for {symbol}": "بادل للحصول على {symbol}",
+  "You have no {symbol} debt here.": "ليس لديك دين {symbol} هنا.",
+  "Borrow {symbol}": "اقترض {symbol}",
+  "No {pair} LP in this wallet.": "لا يوجد LP لـ {pair} في هذه المحفظة.",
+  "Get test funds": "احصل على أموال تجريبية",
+  "You have no pledged LP here.": "ليس لديك LP مرهون هنا.",
+  "Pledge LP": "ارهن LP",
+  "You have no loop here.": "ليس لديك حلقة هنا.",
 }
 
 export default dict

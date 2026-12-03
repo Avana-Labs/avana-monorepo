@@ -2328,6 +2328,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "暂无可领取的手续费。",
   "Collect the fees your LP earned.": "领取您的 LP 赚取的手续费。",
   "Swap unavailable": "兑换不可用",
+  "You have no {symbol} deposit here.": "您在这里没有 {symbol} 存款。",
+  "No {symbol} in this wallet.": "此钱包中没有 {symbol}。",
+  "Swap for {symbol}": "兑换 {symbol}",
+  "You have no {symbol} debt here.": "您在这里没有 {symbol} 债务。",
+  "Borrow {symbol}": "借入 {symbol}",
+  "No {pair} LP in this wallet.": "此钱包中没有 {pair} LP。",
+  "Get test funds": "获取测试资金",
+  "You have no pledged LP here.": "您在这里没有质押的 LP。",
+  "Pledge LP": "质押 LP",
+  "You have no loop here.": "您在这里没有循环仓位。",
 }
 
 export default dict

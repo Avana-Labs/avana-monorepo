@@ -47,6 +47,7 @@ import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
+import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 
 export function lendSuccessMetrics(
   metrics: ActionPreviewUi["metrics"],
@@ -156,6 +157,7 @@ export function LendActionPageClient({
   const marketLoad = useMarketsLoadState(!embedded || !!market, 0)
   // On /actions, the Swap tab opens on this asset.
   useReportActionSwapSymbols([market?.asset.symbol])
+  const step = useActionStep()
   const assetPriceUsd = market ? (priceFor(market.asset.symbol) ?? market.assetPriceUsd) : 0
 
   const depositAssetOptions = useMemo(() => {
@@ -575,11 +577,28 @@ export function LendActionPageClient({
           onAmountChange={setAmount}
           preview={previewUi}
           emptyReason={
-            kind === "withdraw" && withdrawItems.length === 0
+            kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? "Nothing to withdraw"
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? t("No {symbol} to deposit").replace("{symbol}", market.asset.symbol)
                 : undefined
+          }
+          // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
+          nextStep={
+            kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
+              ? {
+                  status: t("You have no {symbol} deposit here.").replace("{symbol}", market.asset.symbol),
+                  action: {
+                    label: t("Deposit {symbol}").replace("{symbol}", market.asset.symbol),
+                    ...step("deposit", actionPagePath("lend", "deposit", { market: market.marketId })),
+                  },
+                }
+              : kind === "deposit" && spendableBalanceAmount <= 0
+                ? {
+                    status: t("No {symbol} in this wallet.").replace("{symbol}", market.asset.symbol),
+                    action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },
+                  }
+                : null
           }
           // Nothing sits under the action card: an empty wallet gets the asset from the page's Swap tab.
           assetSymbol={market.asset.symbol}

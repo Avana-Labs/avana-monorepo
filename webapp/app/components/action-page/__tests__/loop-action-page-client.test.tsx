@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,
   useLoopSessionContextOptional: () => state.session,
+  useAvanaIdentity: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),
 }))
 vi.mock("@/app/lib/loop-system/use-loop-cashflow", () => ({ useLoopPositionCashflow: () => null }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
@@ -167,14 +168,16 @@ describe("Loop action page", () => {
     )
   })
 
-  it("names the missing LP on the CTA, with nothing under the action card", () => {
+  it("names the missing LP in the status line, and on the testnet the button gets test funds", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("No USDC / USDT LP in this wallet")
-    // Josue, 2 Dec 2026: the action stays alone; the pair's tokens come from the detail page's Swap tab.
+    // Empty-states spec (Josue, 2 Dec 2026): one status line, and the main button is the next step.
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No USDC / USDT LP in this wallet.")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get test funds")
+    expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
+    // Nothing under the action card.
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
-    expect(screen.queryByRole("link", { name: /Swap for|Add liquidity/ })).toBeNull()
   })
 })
 

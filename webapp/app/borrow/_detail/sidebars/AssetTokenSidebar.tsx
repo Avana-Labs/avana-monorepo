@@ -12,6 +12,7 @@ import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/act
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
+import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 
 type Props = { detail: AssetDetail; className?: string }
 
@@ -69,7 +70,7 @@ function TokenRail({
     return (
       <div className={cn("flex w-full flex-col", className)}>
         <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
-        <div className="mt-3">
+        <ActionTabPanel items={ASSET_TAB_ITEMS} onSwitch={setTab}>
           {tab === "swap" ? (
             <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
           ) : sessionLoad === "failed" ? (
@@ -77,7 +78,7 @@ function TokenRail({
           ) : (
             <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
           )}
-        </div>
+        </ActionTabPanel>
       </div>
     )
   }
@@ -86,7 +87,7 @@ function TokenRail({
     <div className={cn("flex w-full flex-col", className)}>
       <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
 
-      <div className="mt-3">
+      <ActionTabPanel items={ASSET_TAB_ITEMS} onSwitch={setTab}>
         {tab === "borrow" ? (
           embedActions ? (
             <ResponsiveBorrowAction
@@ -128,7 +129,7 @@ function TokenRail({
         ) : null}
 
         {tab === "swap" ? <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} /> : null}
-      </div>
+      </ActionTabPanel>
     </div>
   )
 }

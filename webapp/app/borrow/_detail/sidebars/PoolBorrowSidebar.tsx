@@ -14,6 +14,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { bandForAction, poolNftOptions, type PoolNftOption } from "@/app/lib/borrow-system/pool-groups"
+import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 
 const PledgedLiquidityIncrease = dynamic(() =>
   import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
@@ -127,17 +128,7 @@ function PoolNftPicker({
   )
 }
 
-/** The sidebar's state when the wallet has nothing in this pool for the tab's action. */
-function PoolEmptyAction({ label }: { label: string }) {
-  return (
-    <div className="flex h-14 w-full items-center justify-center rounded-radius-xl bg-field-bottom text-[16px] text-muted-foreground">
-      {label}
-    </div>
-  )
-}
-
 function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: Props & { embedActions?: boolean }) {
-  const { t } = useTranslation()
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
@@ -154,10 +145,6 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
       ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }, SWAP_TAB]
       : [...POOL_TAB_ITEMS, SWAP_TAB]
   const closeHref = `/borrow/markets/${detail.id}`
-  // Remove and Claim act on this pool's pledged collateral only: without one, say so instead of opening another
-  // pool's position.
-  const account = authedWallet ? session?.state.accounts[authedWallet] : null
-  const hasPledge = (account?.collateralPositions ?? []).some((position) => band.bands.includes(position.marketId))
 
   const pool = React.useMemo(
     () =>
@@ -181,7 +168,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     <div className={cn("flex w-full flex-col", className)}>
       <DetailActionTabs items={tabs} value={tab} onChange={setTab} ariaLabel="Pool actions" />
 
-      <div className="mt-3">
+      <ActionTabPanel items={tabs} onSwitch={setTab}>
         {showPicker ? (
           <PoolNftPicker options={tabOptions} selectedId={band.selectedId} onSelect={band.setSelectedId} />
         ) : null}
@@ -193,10 +180,9 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
           )
         ) : null}
 
+        {/* With nothing pledged, Remove and Collect fees still show their card: its button pledges (spec decision 3). */}
         {tab === "remove" ? (
-          !hasPledge ? (
-            <PoolEmptyAction label={t("Nothing to withdraw")} />
-          ) : embedActions ? (
+          embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="remove" market={pool.id} returnTo={closeHref} />
@@ -204,9 +190,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
         ) : null}
 
         {tab === "claim" ? (
-          !hasPledge ? (
-            <PoolEmptyAction label={t("Nothing to claim")} />
-          ) : embedActions ? (
+          embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="claim" market={pool.id} closeHref={closeHref} sidebar />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
@@ -227,7 +211,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             returnHref={closeHref}
           />
         ) : null}
-      </div>
+      </ActionTabPanel>
     </div>
   )
 }

@@ -71,6 +71,9 @@ import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenI
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
+import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 
 export function BorrowActionPageClient({
   kind,
@@ -1323,6 +1326,7 @@ export function BorrowActionPageClient({
 
   // On /actions, the Swap tab opens on the pool's tokens (pledge, remove) or the borrowed asset.
   useReportActionSwapSymbols(supplyPairSymbols ?? [assetSymbol])
+  const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
   if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {
     return (
@@ -1389,6 +1393,13 @@ export function BorrowActionPageClient({
       : claimAssetOptions
   // A wallet with no collateral behind this borrow: the button says so and links to pledging, instead of asking
   // for an amount it can never borrow.
+  const pledgedHere = (session.state.accounts[walletId]?.collateralPositions ?? []).some(
+    (position) => position.marketId === marketId,
+  )
+  const pledgeStep = (market: string) => ({
+    label: t("Pledge LP"),
+    ...step("pledge", actionPagePath("borrow", "supply", { market, return: closeHref })),
+  })
   const borrowWithoutCollateral =
     kind === "borrow" &&
     isAddress(walletId) &&
@@ -1455,6 +1466,27 @@ export function BorrowActionPageClient({
         />
       )
     ) : null
+
+  // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
+  const borrowNextStep: ActionNextStep | null =
+    kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
+      ? {
+          status: t("You have no {symbol} debt here.").replace("{symbol}", assetSymbol),
+          action: {
+            label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
+            ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
+          },
+        }
+      : kind === "supply" && supplyEmptyHint
+        ? {
+            status: t("No {pair} LP in this wallet.").replace("{pair}", supplyPairSymbols?.join(" / ") ?? assetSymbol),
+            action: testFundsStep(walletId, t("Get test funds")),
+          }
+        : borrowWithoutCollateral && activePool
+          ? { status: t("You have no pledged LP here."), action: pledgeStep(activePool.id) }
+          : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
+            ? { status: t("You have no pledged LP here."), action: pledgeStep(marketId) }
+            : null
 
   return (
     <ActionPageShell
@@ -1651,16 +1683,8 @@ export function BorrowActionPageClient({
                     ? "Select asset"
                     : undefined
           }
-          // A full page's next step above its footer; a detail page's panel shows the action alone (the pool tokens are
-          // its Swap tab).
-          emptyAction={
-            borrowWithoutCollateral && activePool
-              ? {
-                  label: t("Pledge collateral first"),
-                  href: actionPagePath("borrow", "supply", { market: activePool.id, return: closeHref }),
-                }
-              : undefined
-          }
+          // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
+          nextStep={borrowNextStep}
           assetEmptyHint={
             kind === "supply"
               ? supplyEmptyHint

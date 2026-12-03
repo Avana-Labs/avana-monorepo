@@ -260,7 +260,9 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
   })
 
-  it("states what the wallet lacks on a detail page's CTA, with nothing under the action card", () => {
+  // Empty-states spec (Josue, 2 Dec 2026): one status line right above one main button, which does the next step.
+  it("turns the main button into the next step, under one status line, with nothing under the card", () => {
+    const onSelect = vi.fn()
     const { container } = render(
       <ActionConfigureStage
         stage="configure"
@@ -269,22 +271,25 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No USDC to deposit"
-        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
+        nextStep={{ status: "No USDC in this wallet.", action: { label: "Swap for USDC", onSelect } }}
         assetSymbol="USDC"
         singlePrimaryCta
       />,
     )
 
-    // Not the catch-all "Not available": the button says what is missing.
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("No USDC to deposit")
-    expect(cta).toBeDisabled()
-    // Josue, 2 Dec 2026: the action stays alone; the detail page's tabs (Swap) carry the next step.
+    expect(cta).toHaveTextContent("Swap for USDC")
+    expect(cta).toBeEnabled()
+    fireEvent.click(cta)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    const status = screen.getByTestId("action-status-line")
+    expect(status).toHaveTextContent("No USDC in this wallet.")
+    expect(status.nextElementSibling).toBe(cta)
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
     expect(container.lastElementChild).toBe(cta)
   })
 
-  it("keeps a full action page's next step, above its footer", () => {
+  it("links a full page's next step from its footer button", () => {
     render(
       <ActionConfigureStage
         stage="configure"
@@ -293,12 +298,29 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No collateral"
-        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
+        nextStep={{ status: "You have no pledged LP here.", action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
       />,
     )
-    const link = screen.getByTestId("action-empty-link")
-    expect(link).toHaveAttribute("href", "/actions/borrow/supply")
-    expect(link.compareDocumentPosition(screen.getByTestId("action-footer"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole("link", { name: "Pledge LP" })).toHaveAttribute("href", "/actions/borrow/supply")
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("You have no pledged LP here.")
+  })
+
+  it("keeps the button disabled when there is no next step, with the status line saying why", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Loop"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No USDC / USDT LP in this wallet"
+        nextStep={{ status: "No USDC / USDT LP in this wallet.", action: null }}
+        amountReadOnly
+        singlePrimaryCta
+      />,
+    )
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No USDC / USDT LP in this wallet.")
   })
 
   it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {
@@ -318,25 +340,6 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByText("Not available")).not.toBeInTheDocument()
   })
 
-  it("opens an external next step in a new tab", () => {
-    render(
-      <ActionConfigureStage
-        stage="configure"
-        verb="Loop"
-        amount=""
-        onAmountChange={() => undefined}
-        preview={null}
-        emptyReason="No USDC / USDT LP in this wallet"
-        emptyAction={{ label: "Add liquidity on Uniswap", href: "https://app.uniswap.org/explore/pools/base/0x1", external: true }}
-        amountReadOnly
-      />,
-    )
-
-    const link = screen.getByTestId("action-empty-link")
-    expect(link).toHaveAttribute("target", "_blank")
-    expect(link).toHaveTextContent("Add liquidity on Uniswap")
-    expect(screen.getByRole("button", { name: "No USDC / USDT LP in this wallet" })).toBeDisabled()
-  })
 })
 
 describe("ActionConfigureStage without a transacting wallet", () => {

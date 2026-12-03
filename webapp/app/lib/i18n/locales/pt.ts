@@ -2371,6 +2371,16 @@ const dict: TranslationDictionary = {
   "No fees to collect yet.": "Ainda não há taxas para coletar.",
   "Collect the fees your LP earned.": "Colete as taxas que seu LP ganhou.",
   "Swap unavailable": "Troca indisponível",
+  "You have no {symbol} deposit here.": "Você não tem depósito de {symbol} aqui.",
+  "No {symbol} in this wallet.": "Nenhum {symbol} nesta carteira.",
+  "Swap for {symbol}": "Trocar por {symbol}",
+  "You have no {symbol} debt here.": "Você não tem dívida de {symbol} aqui.",
+  "Borrow {symbol}": "Tomar {symbol}",
+  "No {pair} LP in this wallet.": "Nenhum LP de {pair} nesta carteira.",
+  "Get test funds": "Obter fundos de teste",
+  "You have no pledged LP here.": "Você não tem LP empenhado aqui.",
+  "Pledge LP": "Empenhar LP",
+  "You have no loop here.": "Você não tem nenhum loop aqui.",
 }
 
 export default dict
