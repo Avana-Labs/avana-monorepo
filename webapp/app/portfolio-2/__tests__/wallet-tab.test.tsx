@@ -129,7 +129,8 @@ function band(overrides: Partial<CollateralMarketDoc> = {}): CollateralMarketDoc
 
 /** The list row that holds `text`. */
 function rowWith(text: string) {
-  return screen.getAllByText(text)[0].closest("div.flex") as HTMLElement
+  // A list row is a grid on phones and a flex line from md (M10).
+  return screen.getAllByText(text)[0].closest("div.grid") as HTMLElement
 }
 
 /** The stat whose label is `label`: its label over its value. */
@@ -226,6 +227,25 @@ describe("Portfolio 2 WalletTab", () => {
     // The pledged LP belongs to the Borrow tab; the pools are a list, not a second table.
     expect(screen.queryByText("$900.00")).toBeNull()
     expect(screen.getAllByRole("table")).toHaveLength(1)
+  })
+
+  // M10: on phones a pool's name and details may take two lines each rather than cut off ("WBTC/WET…"), with Pledge
+  // under the value; from md the row is one line again.
+  it("lets a pool's name and details take two lines on phones, Pledge under the value", () => {
+    state.balances = [usdc, lp()]
+    state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
+    state.bands = [band()]
+    renderTab()
+    const row = rowWith("WETH / USDC LP")
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(["grid", "md:flex"]))
+    for (const text of ["WETH / USDC LP", "Uniswap V3 · Full range · LTV 75% · Risk premium 0.35%"]) {
+      const classes = within(row).getByText(text).className.split(/\s+/)
+      expect(classes).toEqual(expect.arrayContaining(["max-md:line-clamp-2", "md:truncate"]))
+      expect(classes).not.toContain("truncate")
+    }
+    const pledge = within(row).getByRole("link", { name: "Pledge" }).parentElement
+    expect(pledge?.className.split(/\s+/)).toEqual(expect.arrayContaining(["self-start", "md:self-auto"]))
+    expect(pledge?.previousElementSibling?.textContent).toContain("$700.00")
   })
 
   it("reads a Custom band out of range when its pool's tick is outside it, and gives no status without a tick", () => {

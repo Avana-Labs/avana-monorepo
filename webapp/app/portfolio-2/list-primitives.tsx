@@ -32,7 +32,8 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
 
 /**
  * One row: icon, title over subtitle, figure over its caption, then an optional action. The tables' compact scale
- * (P28): 13px over 12px in a 48px row.
+ * (P28): 13px over 12px in a 48px row. On phones (M10) the title and subtitle may each take two lines rather than
+ * cut off ("WBTC/WET…"), and the action moves under the figure to give them the room; from md the row is one line.
  */
 export function ListRow({
   icon,
@@ -51,24 +52,46 @@ export function ListRow({
   action?: ReactNode
   className?: string
 }) {
+  const hasFigure = figure != null || caption != null
   return (
-    <div className={cn("flex min-h-12 items-center gap-3 px-4 py-1.5 md:px-[18px]", className)}>
-      <div className="shrink-0">{icon}</div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] leading-[18px] text-foreground">{title}</div>
-        {subtitle ? <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">{subtitle}</div> : null}
+    // Phones: a three-column grid; the icon and the text span both rows, the figure takes the first row of the last
+    // column and the action the second. From md: one flex line, the action in a column of its own.
+    <div
+      className={cn(
+        "grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-1.5 md:flex md:gap-3 md:px-[18px]",
+        className,
+      )}
+    >
+      <div className="row-span-2 shrink-0">{icon}</div>
+      <div className="row-span-2 min-w-0 md:flex-1">
+        <div className={cn(ROW_TEXT_CLASS, "text-[13px] leading-[18px] text-foreground")}>{title}</div>
+        {subtitle ? (
+          <div className={cn(ROW_TEXT_CLASS, "mt-0.5 text-[12px] leading-4 text-muted-foreground")}>{subtitle}</div>
+        ) : null}
       </div>
-      {figure != null || caption != null ? (
-        <div className="shrink-0 text-right">
+      {hasFigure ? (
+        <div className={cn("shrink-0 text-right md:self-auto", action ? "self-end" : "row-span-2")}>
           {figure != null ? <div className="font-data text-[13px] leading-[18px] text-foreground">{figure}</div> : null}
           {caption != null ? <div className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{caption}</div> : null}
         </div>
       ) : null}
       {/* At least the width of the usual one-word actions so they line up; a longer label keeps to one line. */}
-      {action ? <div className="min-w-[64px] shrink-0 whitespace-nowrap text-right">{action}</div> : null}
+      {action ? (
+        <div
+          className={cn(
+            "min-w-[64px] shrink-0 whitespace-nowrap text-right md:self-auto",
+            hasFigure ? "self-start" : "row-span-2",
+          )}
+        >
+          {action}
+        </div>
+      ) : null}
     </div>
   )
 }
+
+/** A row's title or subtitle: up to two lines on phones, one cut line from md. */
+const ROW_TEXT_CLASS = "max-md:line-clamp-2 max-md:break-words md:truncate"
 
 /** The plain blue text action a list row ends with ("Withdraw", "Deposit", "Open"). */
 export function RowLinkAction({ href, label }: { href: string; label: string }) {
