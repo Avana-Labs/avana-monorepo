@@ -43,7 +43,8 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
+import { isTestNetwork, usePoolVenueHref } from "@/app/lib/borrow-system/lp-source"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { actionErrorMessage, humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
@@ -520,6 +521,12 @@ export function BorrowActionPageClient({
     return t("No LP to pledge")
   }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
 
+  // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's venue on
+  // mainnet. Sandbox's simulated wallet is never funded, so its card offers neither.
+  const networkMode = useNetworkMode()
+  const lpSource = networkMode === "sandbox" ? null : isTestNetwork(networkMode) ? "faucet" : "venue"
+  const venueHref = usePoolVenueHref(marketId, lpSource === "venue" && Boolean(supplyEmptyHint))
+
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
   // cents so it never exceeds what the wallet holds).
   const selectSupplyMarket = useCallback(
@@ -573,12 +580,13 @@ export function BorrowActionPageClient({
     setStage((current) => (current === "select" ? "configure" : current))
   }, [linkedRewardMarket])
 
+  // The share to remove is left as it is (0% unless the link gives one): like every sidebar input, it starts at 0 and
+  // the user sets it, rather than a full withdrawal being one click from Review.
   useEffect(() => {
     if (kind !== "remove" || !removePosition?.positionKey) return
     setMarketId(removePosition.marketId)
-    if (!initialAmount) setPercent("100")
     setStage((current) => (current === "select" ? "configure" : current))
-  }, [initialAmount, kind, removePosition?.id, removePosition?.marketId, removePosition?.positionKey])
+  }, [kind, removePosition?.id, removePosition?.marketId, removePosition?.positionKey])
 
   useEffect(() => {
     if (initialDebtId) setDebtPositionId(initialDebtId)
@@ -1487,7 +1495,16 @@ export function BorrowActionPageClient({
       : kind === "supply" && supplyEmptyHint
         ? {
             status: t("No {pair} LP in this wallet.").replace("{pair}", supplyPairSymbols?.join(" / ") ?? assetSymbol),
-            action: testFundsStep(walletId, t("Get test funds")),
+            // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
+            action:
+              lpSource === "faucet"
+                ? testFundsStep(walletId, t("Get test funds"))
+                : lpSource === "venue" && venueHref
+                  ? {
+                      label: t("Add liquidity"),
+                      onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
+                    }
+                  : null,
           }
         : borrowWithoutCollateral && activePool
           ? { status: t("You have no pledged LP here."), action: pledgeStep(activePool.id) }
@@ -1612,7 +1629,8 @@ export function BorrowActionPageClient({
               const selectedMarket = position?.marketId ?? id
               if (position) setRemovePositionId(position.id)
               setMarketId(selectedMarket)
-              setPercent(position?.positionKey ? "100" : "")
+              // A picked position starts at 0%, never at all of it.
+              setPercent("")
               setStage("configure")
               router.replace(
                 actionPagePath("borrow", "remove", {
