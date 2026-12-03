@@ -67,6 +67,16 @@ describe("formatTokenAmount", () => {
     expect(formatTokenAmount(950.123, undefined, { compact: true })).toBe("950.12")
   })
 
+  it("moves to the next unit when the compact two-decimal figure reaches 1,000", () => {
+    const compact = (value: number) => formatTokenAmount(value, undefined, { compact: true })
+    expect(compact(999_940)).toBe("999.94K")
+    expect(compact(999_950)).toBe("999.95K")
+    expect(compact(999_999)).toBe("1M")
+    expect(compact(1_000_000)).toBe("1M")
+    expect(compact(999_950_000)).toBe("999.95M")
+    expect(compact(999_995_000)).toBe("1B")
+  })
+
   it("renders zero, non-finite and negative amounts", () => {
     expect(formatTokenAmount(0, "GHO")).toBe("0 GHO")
     expect(formatTokenAmount(Number.NaN)).toBe("0")

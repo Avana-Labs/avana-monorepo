@@ -1,3 +1,4 @@
+import { compactUnit } from "@/app/lib/compact-unit"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active-rate"
 import { formatHealthFactor } from "@/app/lib/home-view-model"
@@ -15,11 +16,8 @@ export function formatActionUsd(usdValue: number, options?: { compact?: boolean;
   // Compact thresholds/negatives are handled on the magnitude; the sign is
   // reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
-  if (options?.compact) {
-    if (abs >= 1_000_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000_000).toFixed(1)}B`)
-    if (abs >= 1_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000).toFixed(1)}M`)
-    if (abs >= 1_000) return withCurrencySymbol(value, `${(abs / 1_000).toFixed(1)}K`)
-  }
+  const unit = options?.compact ? compactUnit(abs, 1) : null
+  if (unit) return withCurrencySymbol(value, `${(abs / unit.divisor).toFixed(1)}${unit.suffix}`)
   const fractionDigits = zeroDecimal ? 0 : options?.exact || abs < 1_000 ? 2 : 0
   return withCurrencySymbol(
     value,

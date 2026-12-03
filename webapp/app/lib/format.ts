@@ -1,4 +1,5 @@
 import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { compactUnit } from "@/app/lib/compact-unit"
 
 /**
  * Shared percent/APY formatting so every surface uses one decimal convention.
@@ -49,11 +50,8 @@ export function formatTokenAmount(value: number, symbol?: string, opts: { compac
   if (abs < TOKEN_AMOUNT_MIN) return withSymbol(`${sign === "-" ? ">-" : "<"}${TOKEN_AMOUNT_MIN.toFixed(6)}`)
   const group = (n: number, options: Intl.NumberFormatOptions) =>
     n.toLocaleString("en-US", { minimumFractionDigits: 0, ...options })
-  if (opts.compact && abs >= 1_000) {
-    const [divisor, suffix] =
-      abs >= 1_000_000_000 ? [1_000_000_000, "B"] : abs >= 1_000_000 ? [1_000_000, "M"] : [1_000, "K"]
-    return withSymbol(`${sign}${group(abs / divisor, { maximumFractionDigits: 2 })}${suffix}`)
-  }
+  const unit = opts.compact ? compactUnit(abs, 2) : null
+  if (unit) return withSymbol(`${sign}${group(abs / unit.divisor, { maximumFractionDigits: 2 })}${unit.suffix}`)
   if (abs >= 100) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 2 })}`)
   if (abs >= 1) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 4 })}`)
   const significant = Number(abs.toPrecision(4))

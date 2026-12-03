@@ -6,6 +6,7 @@ import {
   formatCompactCurrency,
   formatExactCurrency,
   formatFixedCurrency,
+  formatTokenQuantity,
   redenominateCompactUsd,
 } from "@/app/lib/currency/format"
 
@@ -59,6 +60,27 @@ describe("currency formatting", () => {
 
   it("handles negative values with a leading sign", () => {
     expect(formatCompactCurrency(-2_000_000, currencyContext("USD"))).toBe("-$2.0M")
+  })
+
+  it("moves to the next unit when the rounded figure reaches 1,000 ($1.0M, never $1000.0K)", () => {
+    const usd = currencyContext("USD")
+    expect(formatCompactCurrency(999_940, usd)).toBe("$999.9K")
+    expect(formatCompactCurrency(999_950, usd)).toBe("$1.0M")
+    expect(formatCompactCurrency(999_999, usd)).toBe("$1.0M")
+    expect(formatCompactCurrency(1_000_000, usd)).toBe("$1.0M")
+    expect(formatCompactCurrency(999_950_000, usd)).toBe("$1.0B")
+    expect(formatCompactCurrency(-999_950, usd)).toBe("-$1.0M")
+  })
+})
+
+describe("formatTokenQuantity", () => {
+  it("moves to the next unit when the two-decimal figure reaches 1,000", () => {
+    expect(formatTokenQuantity(999_940, "USDC")).toBe("999.94K USDC")
+    expect(formatTokenQuantity(999_950, "USDC")).toBe("999.95K USDC")
+    expect(formatTokenQuantity(999_999, "USDC")).toBe("1.00M USDC")
+    expect(formatTokenQuantity(1_000_000, "USDC")).toBe("1.00M USDC")
+    expect(formatTokenQuantity(999_950_000, "USDC")).toBe("999.95M USDC")
+    expect(formatTokenQuantity(999_995_000, "USDC")).toBe("1.00B USDC")
   })
 })
 

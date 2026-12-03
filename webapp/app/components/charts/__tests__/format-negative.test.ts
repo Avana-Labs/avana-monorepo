@@ -17,3 +17,23 @@ describe("chart currency sign placement", () => {
     expect(formatChartAxis("usd", -42)).toBe("-$42")
   })
 })
+
+describe("chart compact unit boundaries", () => {
+  it("formatChartValue moves to the next unit when the two-decimal figure reaches 1,000", () => {
+    expect(formatChartValue("usdCompact", 999_940)).toBe("$999.94K")
+    expect(formatChartValue("usdCompact", 999_950)).toBe("$999.95K")
+    expect(formatChartValue("usdCompact", 999_999)).toBe("$1.00M")
+    expect(formatChartValue("usdCompact", 1_000_000)).toBe("$1.00M")
+    expect(formatChartValue("usdCompact", 999_950_000)).toBe("$999.95M")
+    expect(formatChartValue("usdCompact", 999_995_000)).toBe("$1.00B")
+  })
+
+  it("formatChartAxis moves to the next unit when the one-decimal figure reaches 1,000", () => {
+    expect(formatChartAxis("usdCompact", 999_940)).toBe("$999.9K")
+    expect(formatChartAxis("usdCompact", 999_950)).toBe("$1.0M")
+    expect(formatChartAxis("usdCompact", 999_999)).toBe("$1.0M")
+    expect(formatChartAxis("usdCompact", 1_000_000)).toBe("$1.0M")
+    expect(formatChartAxis("usdCompact", 999_950_000)).toBe("$1.0B")
+    expect(formatChartAxis("usdCompact", -999_950)).toBe("-$1.0M")
+  })
+})

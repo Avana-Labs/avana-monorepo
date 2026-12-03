@@ -1,3 +1,4 @@
+import { compactUnit } from "@/app/lib/compact-unit"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
 import type { LoopRateHistory } from "@/convex/lib/loop"
@@ -17,9 +18,8 @@ const pct = (fraction: number) => `${(fraction * 100).toFixed(2)}%`
 
 function compactUsd(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "$0"
-  if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`
-  if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`
-  if (value >= 1e3) return `$${(value / 1e3).toFixed(1)}K`
+  const unit = compactUnit(value, 1)
+  if (unit) return `$${(value / unit.divisor).toFixed(1)}${unit.suffix}`
   return `$${value.toFixed(0)}`
 }
 

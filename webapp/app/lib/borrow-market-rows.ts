@@ -1,6 +1,7 @@
 // Row shapes and display helpers of the Borrow markets lists. Rows are built from the markets
 // services/convex reports (see borrow-system/snapshot-state.ts); there is no static catalog.
 import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, getCompactNumbers, withCurrencySymbol } from "@/app/lib/currency/active-rate"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
@@ -215,9 +216,8 @@ export function formatCompactUsd(usdValue: number): string {
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
-  if (abs >= 1_000_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000_000).toFixed(1)}B`)
-  if (abs >= 1_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000).toFixed(1)}M`)
-  if (abs >= 1_000) return withCurrencySymbol(value, `${(abs / 1_000).toFixed(1)}K`)
+  const unit = compactUnit(abs, 1)
+  if (unit) return withCurrencySymbol(value, `${(abs / unit.divisor).toFixed(1)}${unit.suffix}`)
   return formatUsdExact(usdValue)
 }
 

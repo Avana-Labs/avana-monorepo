@@ -1,4 +1,5 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { compactUnit } from "@/app/lib/compact-unit"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { calculateMaxWithdrawable, calculateTotalApy } from "@/app/lib/lend-system/model/formulas"
 import type { LendMarket, LendSystemState } from "@/app/lib/lend-system/model"
@@ -14,8 +15,8 @@ import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
 function formatTokenQuantity(value: number, symbol: string) {
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M ${symbol}`
-  if (value >= 1_000) return `${(value / 1_000).toFixed(2)}K ${symbol}`
+  const unit = compactUnit(value, 2)
+  if (unit) return `${(value / unit.divisor).toFixed(2)}${unit.suffix} ${symbol}`
   return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${symbol}`
 }
 
