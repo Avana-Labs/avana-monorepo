@@ -47,6 +47,19 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
   )
 }
 
+/** An LP pair with no amount of either token on record: both tokens' icons and the pair's name. */
+function LpPairWithIcons({ token0, token1 }: { token0: string; token1: string }) {
+  return (
+    <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
+      <span className="flex shrink-0 items-center" aria-hidden>
+        <TokenIcon symbol={token0} size="sm" className="size-5 shrink-0" />
+        <TokenIcon symbol={token1} size="sm" className="-ml-1.5 size-5 shrink-0" />
+      </span>
+      <span className={cn(AMOUNT_CLASS, "truncate")}>{`${token0}/${token1}`}</span>
+    </div>
+  )
+}
+
 export function TransactionTokenCell({
   row,
   priceContext,
@@ -56,6 +69,9 @@ export function TransactionTokenCell({
   priceContext?: TransactionPriceContext
   reconcileToLiveUsd?: boolean
 }) {
+  if (row.lpPair && row.tokenSymbol && row.tokenSymbolSecondary) {
+    return <LpPairWithIcons token0={row.tokenSymbol} token1={row.tokenSymbolSecondary} />
+  }
   const token = resolveTransactionTokenDisplay(row, priceContext, reconcileToLiveUsd)
   if (!token) return <EmptyAlign />
 

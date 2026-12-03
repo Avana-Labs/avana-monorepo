@@ -146,15 +146,18 @@ describe("RecentActivity whole-row navigation", () => {
     expect(panel?.className).toMatch(/border/)
   })
 
-  it("pages the feed with the detail tables' pager when given a page size", () => {
+  it("pages the feed in the detail tables' transaction table when given a page size (P21)", () => {
+    // One kind per row, so each row reads by its type.
+    const kinds = ["supply", "withdraw", "borrow", "repay", "stake", "unstake", "swap", "loop", "deleverage", "close", "open", "reduce", "interest", "rebalance"] as const
     const { container } = render(
       <DisplayPreferencesProvider>
         <RecentActivity
           pageSize={6}
-          rows={Array.from({ length: 14 }, (_, index) =>
+          rows={kinds.map((kind, index) =>
             makeRow({
               id: `sim-${index}`,
               txHash: `sim-${index}`,
+              kind,
               primaryLabel: `Row ${index}`,
               at: new Date(Date.UTC(2026, 5, 19, 12, 0, 59 - index)).toISOString(),
             }),
@@ -166,12 +169,14 @@ describe("RecentActivity whole-row navigation", () => {
     const panel = container.querySelector('[role="region"]')
     expect(panel?.className).not.toMatch(/max-h-80/)
     expect(view.queryByText("Show more")).toBeNull()
-    expect(view.getByText("Row 0")).toBeInTheDocument()
-    expect(view.getByText("Row 5")).toBeInTheDocument()
-    expect(view.queryByText("Row 6")).toBeNull()
+    expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(6)
+    expect(view.getByText("Supply")).toBeInTheDocument()
+    expect(view.getByText("Unstake")).toBeInTheDocument()
+    expect(view.queryByText("Swap")).toBeNull()
     fireEvent.click(view.getByRole("button", { name: "Next page" }))
-    expect(view.getByText("Row 6")).toBeInTheDocument()
-    expect(view.queryByText("Row 0")).toBeNull()
+    expect(view.getByText("Swap")).toBeInTheDocument()
+    expect(view.queryByText("Supply")).toBeNull()
   })
 
   it("infers both constituent icons for pool collateral activity", () => {
