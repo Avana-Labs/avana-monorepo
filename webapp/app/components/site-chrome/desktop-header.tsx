@@ -104,7 +104,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
             </Link>
           )
         })}
-        {/* More leaves the menu below xl: its links are reference pages, and the footer keeps Docs and Audits. */}
+        {/* More leaves the menu below xl: it lists reference pages; the footer keeps Docs and contract addresses. */}
         <div className="hidden xl:flex">
           <DeferredMoreMenu linkClassName={cn(NAV_LINK_CLASS, "text-muted-foreground hover:text-foreground")} />
         </div>

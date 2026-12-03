@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { ArrowRight, ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
+import { ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeGeneration } from "@/app/lib/network-mode/client"
 import type { SiteHealth } from "@/app/lib/site-health"
@@ -81,16 +81,18 @@ export function DesktopFooter() {
         {/* One flex row (a div: the global p rule adds a margin) so the sentence and its link share the icons' centre line. */}
         <div className="flex h-full min-w-0 items-center gap-1.5 text-muted-foreground">
           <span className="min-w-0 truncate">
-            {t("This site is operated by Avana Labs. Contracts are open source and formally verified.")}
+            {t("This site is operated by Avana Labs. Contracts are open source.")}
           </span>
-          <Link
-            href={SITE_LINKS.audits}
-            prefetch={false}
+          {/* The contract addresses live on the docs site, so the link opens a new tab and keeps the app open. */}
+          <a
+            href={SITE_LINKS.contractAddresses}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
           >
             {t("Learn more")}
-            <ArrowRight className="size-3" aria-hidden />
-          </Link>
+            <ArrowUpRight className="size-3" aria-hidden />
+          </a>
         </div>
       </div>
       <nav aria-label={t("Footer")} className="flex h-full shrink-0 items-center gap-4">

@@ -54,7 +54,8 @@ export const SITE_LINKS = {
   terms: AVANA_EXTERNAL_LINKS.terms,
   privacy: AVANA_EXTERNAL_LINKS.privacy,
   support: "/support-center",
-  audits: "/audits",
+  /** The deployed contracts, listed on the docs site; /audits redirects here (next.config.mjs). */
+  contractAddresses: "https://www.avana.cc/developers/reference/addresses",
 } as const
 
 export type MoreMenuItem = {
@@ -68,7 +69,7 @@ export type MoreMenuItem = {
 /** The More menu: flat, no group headings. */
 export const MORE_MENU_ITEMS: readonly MoreMenuItem[] = [
   { label: "Read the ARFC", icon: Landmark, href: SITE_LINKS.arfc, external: true },
-  { label: "Audits & Proofs", icon: ShieldCheck, href: SITE_LINKS.audits, external: false },
+  { label: "Contract addresses", icon: ShieldCheck, href: SITE_LINKS.contractAddresses, external: true },
   { label: "Explorer", icon: SearchList, href: "explorer", external: true },
   { label: "Developers", icon: Code2, href: SITE_LINKS.developers, external: true },
   { label: "GitHub", icon: Github, href: SITE_LINKS.github, external: true },

@@ -84,3 +84,17 @@ describe("DesktopFooter status", () => {
     expect(status()).toHaveTextContent("Operational")
   })
 })
+
+// Josue, 2 Dec 2026: /audits is gone; "Learn more" opens the contract addresses on the docs site.
+describe("DesktopFooter operator line", () => {
+  it("says the contracts are open source and links to their addresses in a new tab", () => {
+    // No health read: this test looks at the operator line only, so nothing loads after it ends.
+    footer.desktop = false
+    render(<DesktopFooter />)
+    expect(screen.getByText("This site is operated by Avana Labs. Contracts are open source.")).toBeInTheDocument()
+    const learnMore = screen.getByRole("link", { name: "Learn more" })
+    expect(learnMore).toHaveAttribute("href", "https://www.avana.cc/developers/reference/addresses")
+    expect(learnMore).toHaveAttribute("target", "_blank")
+    expect(learnMore).toHaveAttribute("rel", "noopener noreferrer")
+  })
+})
