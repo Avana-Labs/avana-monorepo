@@ -95,6 +95,15 @@ describe("Portfolio 2 hero", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
   })
 
+  // P25: the greeting is a small muted label, the balance the one large figure under it.
+  it("keeps the greeting small and muted over the balance, the page's one large figure", () => {
+    renderHero(EMPTY)
+    const greeting = screen.getByRole("heading", { level: 1 })
+    expect(greeting.className).toContain("text-[14px]")
+    expect(greeting.className).toContain("text-muted-foreground")
+    expect(chart.props?.balanceVariant).toBe("hero")
+  })
+
   it("counts Spokes in the singular and the plural", () => {
     renderHero(EMPTY, { spokeCount: 1 })
     expect(screen.getByText("Across 1 Spoke")).toBeInTheDocument()

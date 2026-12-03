@@ -119,11 +119,10 @@ export function PortfolioHero({
 
   return (
     <section>
-      <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-        {greeting}
-      </h1>
+      {/* P25: a small muted label over the balance, so the balance is the one large figure. */}
+      <h1 className="truncate text-[14px] font-normal leading-5 text-muted-foreground">{greeting}</h1>
 
-      <div className="mt-4" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
+      <div className="mt-1.5" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
@@ -131,6 +130,7 @@ export function PortfolioHero({
           // The health factor is not an amount: it stays visible when amounts are hidden.
           hideValue={!showDollarAmounts && shown !== "healthFactor"}
           gradientId="portfolio2HeroFill"
+          balanceVariant="hero"
           height={240}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}

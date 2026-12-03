@@ -53,7 +53,7 @@ type MarketHeroChartProps = {
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
   chartTone?: "positive" | "negative" | "neutral"
-  balanceVariant?: "default" | "strong" | "quiet"
+  balanceVariant?: "default" | "strong" | "quiet" | "hero"
   balanceClassName?: string
   /** Inline node next to the headline value (e.g. an info tooltip). */
   balanceSuffix?: ReactNode
