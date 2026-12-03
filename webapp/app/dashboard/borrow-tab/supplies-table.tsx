@@ -192,31 +192,47 @@ export function SuppliesPanel({
                         <TokenPairCell visuals={visuals} name={row.pool.name} subtitle={spokeLabel} size="md" />
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{m(compact(row.pool.collateralUsd))}</div>
+                        {/* An account whose price feed fails: its figures are unknown, never $0. */}
+                        {row.priceUnavailable ? (
+                          <div className={TABLE_CELL_NUMERIC} data-testid="supply-price-unavailable">
+                            {t("Price unavailable")}
+                          </div>
+                        ) : (
+                          <div className={TABLE_CELL_NUMERIC}>{m(compact(row.pool.collateralUsd))}</div>
+                        )}
                         <div className={cn(TABLE_CELL_CAPTION, "tabular-nums")}>
                           {formatApy(row.pairApr)} {t("Fee APR (24h)")}
                         </div>
                       </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{m(compact(row.remainingBorrowPowerUsd))}</div>
-                        <div className={cn(TABLE_CELL_CAPTION, liqUtilizationPercentTextClass(usedPct))}>
-                          {m(`${usedPct.toFixed(0)}% ${t("used")}`)}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <HfNumber size="table" value={m(formatHealthFactor(row.healthFactor))} tone={hfTone} />
-                        {/* With no debt in scope (HF ∞) there is nothing to liquidate; the collateral's
+                      {row.priceUnavailable ? (
+                        <>
+                          <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG, TABLE_CELL_NUMERIC)}>—</td>
+                          <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG, TABLE_CELL_NUMERIC)}>—</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                            <div className={TABLE_CELL_NUMERIC}>{m(compact(row.remainingBorrowPowerUsd))}</div>
+                            <div className={cn(TABLE_CELL_CAPTION, liqUtilizationPercentTextClass(usedPct))}>
+                              {m(`${usedPct.toFixed(0)}% ${t("used")}`)}
+                            </div>
+                          </td>
+                          <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                            <HfNumber size="table" value={m(formatHealthFactor(row.healthFactor))} tone={hfTone} />
+                            {/* With no debt in scope (HF ∞) there is nothing to liquidate; the collateral's
                             liquidation value next to "∞" read like a liquidation price. */}
-                        <div className={TABLE_CELL_CAPTION}>
-                          {Number.isFinite(row.healthFactor) ? (
-                            <>
-                              {t("Liq.")} {m(exact(row.liquidationThresholdUsd))}
-                            </>
-                          ) : (
-                            t("No debt")
-                          )}
-                        </div>
-                      </td>
+                            <div className={TABLE_CELL_CAPTION}>
+                              {Number.isFinite(row.healthFactor) ? (
+                                <>
+                                  {t("Liq.")} {m(exact(row.liquidationThresholdUsd))}
+                                </>
+                              ) : (
+                                t("No debt")
+                              )}
+                            </div>
+                          </td>
+                        </>
+                      )}
                       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
                         {/* Desktop only — the mobile cards below keep their labelled
                             buttons. The row already opens detailHref on click, so the

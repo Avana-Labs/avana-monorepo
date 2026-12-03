@@ -39,7 +39,26 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
   const debts = selectInitialBorrowDebts(state, walletId)
   const account = state.accounts[walletId]
 
-  return pools.map((pool) => {
+  // An account that could not be read keeps its row, marked "Price unavailable", instead of vanishing or reading $0.
+  const listed = new Set(pools.map((pool) => pool.id))
+  const unreadable = (account?.unavailableMarketIds ?? []).filter((id) => !listed.has(id) && state.markets[id])
+  const unavailableRows: SupplyRowContext[] = unreadable.length
+    ? selectAllAvailableCollateralPools(state, walletId)
+        .filter((pool) => unreadable.includes(pool.id))
+        .map((pool) => ({
+          pool: { ...pool, collateralUsd: 0, ownCollateralUsd: 0, borrowPowerUsd: 0, liquidationUsd: 0 },
+          borrowedUsd: 0,
+          remainingBorrowPowerUsd: 0,
+          liquidationThresholdUsd: 0,
+          healthFactor: null,
+          pairApr: pool.pairApr,
+          feesUsd: 0,
+          feesLabel: "—",
+          priceUnavailable: true,
+        }))
+    : []
+
+  const rows = pools.map((pool) => {
     const position = account?.collateralPositions.find((entry) => entry.marketId === pool.id)
     const market = state.markets[pool.id]
     const feesUsd = position && market ? fixedToNumber(collateralInterestEarnedUsd6(position, market), 6) : 0
@@ -64,6 +83,7 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
       feesLabel: formatUsdExact(feesUsd),
     }
   })
+  return [...rows, ...unavailableRows]
 }
 
 // Health factor for a debt row: the chain's own for the debt's account, else computed from that account (its market)

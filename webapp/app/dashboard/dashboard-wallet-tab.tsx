@@ -270,14 +270,19 @@ function PoolBalanceCell({
   mask,
   notSupported,
   requestSupport,
+  priceUnavailable,
 }: {
   row: DashboardWalletBalanceRow
   exact: (usd: number) => string
   mask: (value: string) => string
   notSupported: string
   requestSupport: string
+  priceUnavailable: string
 }) {
   if (row.unsupportedLp) return <TokenUsdCell token={notSupported} usd={requestSupport} />
+  // A failed or zero feed: the LP's value is unknown, never "$0.00".
+  if (row.priceUnavailable)
+    return <TokenUsdCell token={mask(`${formatPoolAmount(row.amount)} LP`)} usd={priceUnavailable} />
   if (row.unitPriceUsd && row.unitPriceUsd > 0) {
     return <TokenUsdCell token={mask(`${formatPoolAmount(row.amount)} LP`)} usd={mask(exact(row.valueUsd))} />
   }
@@ -606,12 +611,22 @@ function WalletBalanceSection({
                   {m(formatAssetAmount(row.amount, row.symbol))}
                 </td>
                 <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                  <ValueWithPnl
-                    row={row}
-                    priceUsdAtClaim={basisFor(row.assetId)}
-                    exact={exact}
-                    showBalance={showBalance}
-                  />
+                  {row.priceUnavailable ? (
+                    // A failed or zero feed: the token's value is unknown, never "$0.00".
+                    <span
+                      className={cn(TABLE_CELL_NUMERIC, "text-muted-foreground")}
+                      data-testid="wallet-price-unavailable"
+                    >
+                      {t("Price unavailable")}
+                    </span>
+                  ) : (
+                    <ValueWithPnl
+                      row={row}
+                      priceUsdAtClaim={basisFor(row.assetId)}
+                      exact={exact}
+                      showBalance={showBalance}
+                    />
+                  )}
                 </td>
                 <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
                   <SwapAction assetId={row.assetId} label={t("Swap")} />
@@ -721,6 +736,7 @@ function PoolsBalanceSection({
                         mask={m}
                         notSupported={t("Not supported yet")}
                         requestSupport={t("Request support")}
+                        priceUnavailable={t("Price unavailable")}
                       />
                     </Link>
                   </td>

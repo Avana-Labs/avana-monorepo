@@ -102,14 +102,26 @@ export function createBorrowAccountDiscovery(
   return { read, invalidate: () => lookups.clear() }
 }
 
-/** The wallet's accounts on every chain it has one, read at the chain head. */
+type ChainAccountView = { chainId: number; view: AccountViewLike }
+
+/** The first failure when nothing could be read: the whole read failed (an RPC outage), not one account. */
+function readOrThrow(views: ChainAccountView[], unavailable: ChainBorrowAccountRef[], failures: unknown[]) {
+  if (views.length === 0 && failures.length > 0) throw failures[0]
+  return { views, unavailable }
+}
+
+/**
+ * The wallet's accounts on every chain it has one, read at the chain head. Each account is read on its own: one whose
+ * read reverts (a price feed it depends on answers 0 or fails) is returned as unavailable, and every other account
+ * still loads. Only a read where nothing loads fails, so the caller keeps its last positions.
+ */
 export async function readChainAccountViews(
   wallet: Address,
   refs: BorrowAccountsResult,
-): Promise<{ chainId: number; view: AccountViewLike }[]> {
+): Promise<{ views: ChainAccountView[]; unavailable: ChainBorrowAccountRef[] }> {
   if (refs.adapters?.length) {
     const heads = new Map<number, Promise<bigint>>()
-    return Promise.all(refs.accounts.map(async (account) => {
+    const settled = await Promise.allSettled(refs.accounts.map(async (account): Promise<ChainAccountView> => {
       const client = chainPublicClient(account.chainId)
       const adapter = adapterFor(refs, account)
       if (!client || !adapter) throw new Error("The account's deployment is not available.")
@@ -140,24 +152,50 @@ export async function readChainAccountViews(
         },
       }
     }))
+    const views: ChainAccountView[] = []
+    const unavailable: ChainBorrowAccountRef[] = []
+    const failures: unknown[] = []
+    settled.forEach((result, i) => {
+      if (result.status === "fulfilled") views.push(result.value)
+      else {
+        unavailable.push(refs.accounts[i]!)
+        failures.push(result.reason)
+      }
+    })
+    return readOrThrow(views, unavailable, failures)
   }
-  const out: { chainId: number; view: AccountViewLike }[] = []
+  const out: ChainAccountView[] = []
+  const unavailable: ChainBorrowAccountRef[] = []
+  const failures: unknown[] = []
   for (const { chainId, lens } of refs.lenses) {
     const client = chainPublicClient(chainId)
-    const marketIds = refs.accounts.filter((a) => a.chainId === chainId).map((a) => BigInt(a.marketId))
-    if (!client || marketIds.length === 0) continue
-    const views = (await client.readContract({
-      address: lens as Address,
-      abi: lensAccountAbi,
-      functionName: "getAccounts",
-      args: [wallet, marketIds],
-    })) as readonly AccountViewLike[]
-    for (const view of views) out.push({ chainId, view })
+    const accounts = refs.accounts.filter((a) => a.chainId === chainId)
+    if (!client || accounts.length === 0) continue
+    const getAccounts = async (marketIds: bigint[]) =>
+      (await client.readContract({
+        address: lens as Address,
+        abi: lensAccountAbi,
+        functionName: "getAccounts",
+        args: [wallet, marketIds],
+      })) as readonly AccountViewLike[]
+    try {
+      for (const view of await getAccounts(accounts.map((a) => BigInt(a.marketId)))) out.push({ chainId, view })
+    } catch {
+      // One market whose price feed reverts fails the whole batch: read each market alone.
+      const singles = await Promise.allSettled(accounts.map((a) => getAccounts([BigInt(a.marketId)])))
+      singles.forEach((result, i) => {
+        if (result.status === "fulfilled") for (const view of result.value) out.push({ chainId, view })
+        else {
+          unavailable.push(accounts[i]!)
+          failures.push(result.reason)
+        }
+      })
+    }
   }
-  return out
+  return readOrThrow(out, unavailable, failures)
 }
 
-async function readPositionFees(refs: BorrowAccountsResult, views: Awaited<ReturnType<typeof readChainAccountViews>>): Promise<UserRewardPosition[]> {
+async function readPositionFees(refs: BorrowAccountsResult, views: ChainAccountView[]): Promise<UserRewardPosition[]> {
   const deps = rewardsDeps(refs)
   const results = await Promise.all(views.flatMap(({ chainId, view }) => {
     const account = refs.accounts.find((a) => a.chainId === chainId && a.proxy.toLowerCase() === view.proxy.toLowerCase())
@@ -211,7 +249,7 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
     const run = ++generation.current
     void discovery.read(refs)
       .then(async (currentRefs) => {
-        const views = await readChainAccountViews(wallet, currentRefs)
+        const { views, unavailable } = await readChainAccountViews(wallet, currentRefs)
         const rewardPositions = currentRefs.adapters
           ? await readPositionFees(currentRefs, views).catch(() => undefined)
           : await chainRewardPositions(rewardsDeps(currentRefs), wallet, currentRefs.accounts, rewardsMarkets(currentRefs))
@@ -220,6 +258,7 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
         hydrateAccountPositions(wallet, {
           ...chainBorrowPositions(views, currentRefs.accounts, currentRefs.debtReserves, latestMarkets.current, principal),
           ...(rewardPositions ? { rewardPositions } : {}),
+          unavailableMarketIds: unavailable.flatMap((account) => (account.poolSlug ? [account.poolSlug] : [])),
         })
       })
       .catch(() => {

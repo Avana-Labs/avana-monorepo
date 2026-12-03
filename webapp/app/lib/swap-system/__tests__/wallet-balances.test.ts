@@ -149,4 +149,38 @@ describe("swap wallet balance classification", () => {
 
     expect(selectDashboardWalletValueRows(rows).reduce((sum, row) => sum + row.valueUsd, 0)).toBe(197_312)
   })
+
+  // anvil-qa F-052: with the WETH/USD feed at 0, "Ether 6.4335 ETH $0.00" and the WETH/USDC LP at "$0.00".
+  it("marks a held token or LP nothing prices as price-unavailable instead of valuing it at $0", () => {
+    const rows = buildDashboardWalletBalanceRows({
+      walletId: "w1",
+      balances: [
+        { id: "wallet-eth", walletId: "w1", assetId: "eth", amount: 6.4335, sourceType: "wallet" },
+        {
+          id: "wallet-lp",
+          walletId: "w1",
+          assetId: "eth-usdc-lp",
+          amount: 4,
+          valueUsd: 0,
+          unitPriceUsd: 0,
+          sourceType: "wallet",
+        },
+        { id: "wallet-usdc", walletId: "w1", assetId: "usdc", amount: 50, sourceType: "wallet" },
+      ],
+      priceFor: (symbol) => (symbol === "USDC" ? 1 : undefined),
+    })
+    const byId = Object.fromEntries(rows.map((row) => [row.id, row]))
+    expect(byId["wallet-eth"]).toMatchObject({ priceUnavailable: true, valueUsd: 0 })
+    expect(byId["wallet-lp"]).toMatchObject({ priceUnavailable: true })
+    expect(byId["wallet-usdc"]).toMatchObject({ valueUsd: 50 })
+    expect(byId["wallet-usdc"]!.priceUnavailable).toBeUndefined()
+
+    const priced = buildDashboardWalletBalanceRows({
+      walletId: "w1",
+      balances: [{ id: "wallet-eth", walletId: "w1", assetId: "eth", amount: 2, sourceType: "wallet" }],
+      priceFor: () => 3_000,
+    })
+    expect(priced[0]).toMatchObject({ valueUsd: 6_000 })
+    expect(priced[0]!.priceUnavailable).toBeUndefined()
+  })
 })

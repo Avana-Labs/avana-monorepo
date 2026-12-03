@@ -194,6 +194,11 @@ export type BorrowAccountState = {
   collateralPositions: UserCollateralPosition[]
   debtPositions: UserDebtPosition[]
   rewardPositions: UserRewardPosition[]
+  /**
+   * Markets whose account could not be read at the last refresh, typically because a price feed it depends on fails.
+   * Their positions are unknown, so they are absent above; the Portfolio shows them as "Price unavailable".
+   */
+  unavailableMarketIds?: string[]
 }
 
 export type BorrowAction =

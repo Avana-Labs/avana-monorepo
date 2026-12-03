@@ -96,6 +96,7 @@ export function useBorrowSession({
               collateralPositions: positions.collateralPositions,
               debtPositions: positions.debtPositions,
               ...(positions.rewardPositions ? { rewardPositions: positions.rewardPositions } : {}),
+              unavailableMarketIds: positions.unavailableMarketIds ?? [],
               lastUpdatedAt: Date.now(),
             },
           },

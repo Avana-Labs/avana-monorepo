@@ -51,6 +51,8 @@ export type ChainBorrowPositions = {
   debtPositions: UserDebtPosition[]
   /** The accounts' uncollected LP fees (chainRewardPositions); left as they are when absent. */
   rewardPositions?: UserRewardPosition[]
+  /** Markets whose account could not be read (`readChainAccountViews`). */
+  unavailableMarketIds?: string[]
 }
 
 export type IndexedBorrowPrincipal = { key: string; shares: string; principal: string; openedAt: number }
