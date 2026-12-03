@@ -893,11 +893,21 @@ function revertedWith(error: unknown, selector: string): boolean {
   return false
 }
 
-/** The reason a simulated loop was rejected: an unreachable leverage named as such, anything else generic. */
+/**
+ * A swap leg that returned less than its minimum: the Universal Router's `V3TooLittleReceived()` and v4-periphery's
+ * `V4TooLittleReceived(uint256,uint256)`. On anvil a 2x GHO loop reverted with the latter (the route pools too shallow
+ * for the size), and the card only said the chain rejected it (AN-9).
+ */
+const TOO_LITTLE_RECEIVED = ["0x39d35496", "0x8b063d73"] as const
+
+/** Shown when a loop's swap legs move the route pools past their minimum output. */
+export const LOOP_PRICE_IMPACT_TOO_HIGH = "The price impact of this change is too high. Lower the target."
+
+/** The reason a simulated loop was rejected: an unreachable leverage or a too-deep swap named as such, else generic. */
 function loopRejection(error: unknown): string {
-  return revertedWith(error, HEALTH_FACTOR_BELOW_THRESHOLD)
-    ? LOOP_LEVERAGE_TOO_HIGH
-    : "The chain rejected this loop at current prices. Lower the target or try again."
+  if (revertedWith(error, HEALTH_FACTOR_BELOW_THRESHOLD)) return LOOP_LEVERAGE_TOO_HIGH
+  if (TOO_LITTLE_RECEIVED.some((selector) => revertedWith(error, selector))) return LOOP_PRICE_IMPACT_TOO_HIGH
+  return "The chain rejected this loop at current prices. Lower the target or try again."
 }
 
 /** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */

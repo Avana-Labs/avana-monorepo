@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, encodeFunctionResult, maxUint256, type Address, type Hex } from "viem"
-import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
+import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, LOOP_PRICE_IMPACT_TOO_HIGH, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopIntent } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -108,7 +108,7 @@ const ghoRefs: ChainBorrowRefs = {
   tokenPrices: [...refs.tokenPrices!, { chainId: 1, token: USDC, priceUsd8: "100000000" }],
 }
 
-function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; gho?: boolean; noRoute?: boolean } = {}) {
+function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rejectSlippage?: boolean; gho?: boolean; noRoute?: boolean } = {}) {
   const reads: Record<string, unknown> = {
     getUserAccountData: {
       totalCollateralValue: 9_976_000_000n * 10n ** 20n,
@@ -151,6 +151,9 @@ function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; gho
       if (options.rejectTight && calls.length > 1) return { ok: false as const, error: new Error("FinalLimits") }
       // `HealthFactorBelowThreshold()` as viem surfaces it: the revert data on a nested cause.
       if (options.rejectHealth) return { ok: false as const, error: new Error("reverted", { cause: Object.assign(new Error("execution reverted"), { data: "0x851aedc1" }) }) }
+      // `V4TooLittleReceived(minOut, received)` from a route swap leg, as anvil returned it for a 2x GHO loop.
+      if (options.rejectSlippage)
+        return { ok: false as const, error: new Error("reverted", { cause: Object.assign(new Error("execution reverted"), { data: `0x8b063d73${"0".repeat(56)}f8a24354${"0".repeat(56)}f65cfc91` }) }) }
       const borrowed = args[2].reduce((sum, step) => sum + step.borrowAmount, 0n)
       const swappedIn = args[2].reduce((sum, step) => sum + step.swapAmount, 0n)
       const routedIn = [0, 1].map((i) => args[2].reduce((sum, step) => sum + (step.legs[i]?.amountIn ?? 0n), 0n))
@@ -282,6 +285,13 @@ describe("previewLoopOnChain", () => {
     const preview = await previewLoopOnChain(deps, intent)
     expect(preview.allowed).toBe(false)
     expect(preview.validationErrors).toEqual([LOOP_LEVERAGE_TOO_HIGH])
+  })
+
+  it("names the price impact when a route swap leg returns less than its minimum", async () => {
+    const { deps } = fakeChain({ rejectSlippage: true })
+    const preview = await previewLoopOnChain(deps, intent)
+    expect(preview.allowed).toBe(false)
+    expect(preview.validationErrors).toEqual([LOOP_PRICE_IMPACT_TOO_HIGH])
   })
 
   it("refuses a position outside the market", async () => {
