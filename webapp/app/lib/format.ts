@@ -58,6 +58,14 @@ export function formatTokenAmount(value: number, symbol?: string, opts: { compac
   return withSymbol(`${sign}${group(significant, { maximumFractionDigits: 6 })}`)
 }
 
+/**
+ * A calendar date as the app shows it: the medium date style in the viewer's locale ("Dec 16, 2026"), the date part of
+ * a receipt's "Transaction date" and the Rewards page's dates.
+ */
+export function formatDisplayDate(ms: number): string {
+  return new Date(ms).toLocaleDateString(undefined, { dateStyle: "medium" })
+}
+
 /** Reward points: whole points with thousands separators, the same in every locale ("1,000"). */
 export function formatPointsValue(value: number): string {
   return (Number.isFinite(value) ? Math.round(value) : 0).toLocaleString("en-US", { maximumFractionDigits: 0 })

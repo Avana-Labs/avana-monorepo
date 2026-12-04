@@ -12,7 +12,7 @@ import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-qu
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
-import { formatPointsValue } from "@/app/lib/format"
+import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -104,9 +104,7 @@ const OUTLINE_BUTTON_CLASS = cn(
   ROW_BUTTON_CLASS,
 )
 
-function formatDate(at: number) {
-  return new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
-}
+const formatDate = formatDisplayDate
 
 function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: () => Promise<void> }) {
   const { t } = useTranslation()
