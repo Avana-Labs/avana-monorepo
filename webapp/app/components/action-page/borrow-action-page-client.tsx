@@ -1793,7 +1793,9 @@ export function BorrowActionPageClient({
         />
       ) : null}
 
-      {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
+      {stage === "success" && successUi ? (
+        <ActionSuccessStage success={successUi} closeHref={closeHref} networkCost={BORROW_NETWORK_COST[kind]} />
+      ) : null}
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
