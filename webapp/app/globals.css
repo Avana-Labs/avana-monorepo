@@ -412,6 +412,9 @@
     font-weight: 360;
     line-height: 1.4;
     letter-spacing: 0;
+    /* Diatype's contextual alternates draw an "x" between digits as a multiplication sign, which turned every
+       address's "0x5…" into "0×5…". Addresses and hashes read as typed with them off. */
+    font-feature-settings: "calt" 0;
     /* Render text with grayscale antialiasing instead of the browser default
        (subpixel), which makes white-on-dark text look heavier/bolder than it is.
        This gives the lighter, crisper weight seen in comparable dashboards. */
