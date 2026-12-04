@@ -16,6 +16,8 @@
 export const KNOWN_UNTRANSLATED: readonly string[] = [
   // The practice mode's name; several locales use the English word.
   "Sandbox",
+  // The Lend Spoke's name, English in every locale (as in "{count} assets · Lend Spoke").
+  "Lend Spoke",
   // Settings → Ask AI's toggle for the Aave MCP server: a product name, English in every locale (C8).
   "Aave MCP",
   // The About chip for a market's vault contract; several locales use the English word, as in "Vault Contract Address".
