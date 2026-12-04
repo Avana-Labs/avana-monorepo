@@ -7,6 +7,7 @@ import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { RowActionContent } from "@/app/components/row-action-content"
 import {
   DesktopTableSurface,
   HoverActionGroup,
@@ -35,6 +36,7 @@ import {
   TABLE_ROW_HOVER_RIGHT,
   fittedTableLayout,
   tableStickyCell,
+  SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -240,7 +242,7 @@ function AssetRowView({
             onDeposit(marketId)
           }}
         >
-          {t("Deposit")}
+          <RowActionContent label={t("Deposit")} action="deposit" />
         </Button>
         </HoverActionGroup>
       ) : null}
@@ -334,9 +336,9 @@ function AssetSection({
   // a lazily mounted group showed only its heading over a tall blank placeholder until scrolled to.
   return (
     <section className="space-y-5">
-      {/* Sticky like the Borrow spoke headers: each asset-group title hangs under the
-          site header while its own table scrolls, then the next group's title takes over. */}
-      <div className="sticky top-16 z-20 flex flex-col gap-3 bg-background py-2 md:flex-row md:items-end md:justify-between">
+      {/* Sticky like the Borrow spoke headers: each asset-group title hangs flush under the
+          site header while its own table scrolls under it, then the next group's title takes over. */}
+      <div className={cn(SECTION_STICKY_BAR_CLASS, "flex flex-col gap-3 py-2 md:flex-row md:items-end md:justify-between")}>
         <div>
           <h2 className={SECTION_TITLE_CLASS}>{t(title)}</h2>
           {subtitle ? <p className={SECTION_COUNT_CLASS}>{t(subtitle)}</p> : null}

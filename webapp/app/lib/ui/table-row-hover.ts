@@ -413,6 +413,13 @@ export const TABLE_INDEX_PHONE_HIDDEN = "max-md:hidden"
 /** `#` header and body padding in an `indexCompact` column (48px: a 24px inset, room for "10"). */
 export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
 
+/**
+ * A list section's sticky title bar (Borrow's Spokes, Earn's asset groups): flush under the site header (56px, 48px
+ * from lg), on the page's opaque background with square corners, so no row scrolling under it shows above or beside
+ * it. Each bar sticks inside its own section, so one is pinned at a time.
+ */
+export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
+
 /** Row action pill: one minimum width so Pledge / Deposit / Borrow line up. */
 export const TABLE_ACTION_BUTTON = "w-auto min-w-[108px] justify-center"
 

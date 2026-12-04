@@ -12,6 +12,7 @@ import {
   Gift,
   LayerSendBackward,
   LeavingGeoFence,
+  LifeBuoy,
   Repeat2,
   SquareLock02,
   Unlock,
@@ -40,11 +41,23 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   manage: ArrowUpRight,
   // Risk-review pill keeps the same shape as the other action pills.
   "review risk": AlertTriangle,
+  // A wallet LP no market accepts yet: its row asks for support for its pool.
+  "request support": LifeBuoy,
+}
+
+function actionIconFor(label: string): LucideIcon | undefined {
+  const key = label.trim().toLowerCase()
+  return Object.prototype.hasOwnProperty.call(ACTION_ICONS, key) ? ACTION_ICONS[key] : undefined
+}
+
+/** Whether an action name has an icon (ActionIcon draws nothing for one that has none). */
+export function hasActionIcon(label: string): boolean {
+  return actionIconFor(label) !== undefined
 }
 
 /** Renders the directional icon for an action label, or nothing if unmapped.
  * Sizing/color come from the parent Button (`[&_svg]:size-3.5`, text color). */
 export function ActionIcon({ label, className }: { label: string; className?: string }) {
-  const Icon = ACTION_ICONS[label.trim().toLowerCase()]
+  const Icon = actionIconFor(label)
   return Icon ? <Icon className={className} strokeWidth={2.1} aria-hidden="true" /> : null
 }

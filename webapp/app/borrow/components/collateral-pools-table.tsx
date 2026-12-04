@@ -28,6 +28,7 @@ import { formatApy } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
+import { RowActionContent } from "@/app/components/row-action-content"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -47,6 +48,7 @@ import {
   TABLE_ROW_HOVER_RIGHT,
   fittedTableLayout,
   tableStickyCell,
+  SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
@@ -106,10 +108,11 @@ function SectionTabs({
 
 function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
   const { t } = useTranslation()
-  // DS1's asset cell: the overlapped 32px pair, the pair's name over its protocol and fee tier ("Uniswap v3 · 0.05%"),
-  // flipping to the risk premium on desktop row hover (the premium has no column of its own). The pledged total has
-  // its own column (Total Pledged; the phone figure's sub-line).
-  const venue = [pool.venue, pool.feeTier].filter(Boolean).join(" · ")
+  // DS1's asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
+  // premium on desktop row hover (the premium has no column of its own). The venue is not repeated: the table sits in
+  // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
+  // total has its own column (Total Pledged; the phone figure's sub-line).
+  const venue = pool.feeTier ?? ""
   const premium = Number.isFinite(pool.riskPremiumBps)
     ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
     : `${t("Premium")}: —`
@@ -145,8 +148,8 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           </span>
         </MorphPart>
       }
-      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} wrap /> : premium}
-      // DS1: the pair and its venue are never cut ("crvUSD / US…", "Uniswap v3 Stable LPs · 0.…"): they wrap.
+      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} /> : premium}
+      // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
   )
@@ -250,7 +253,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             onUseAsCollateral(pool)
           }}
         >
-          {t("Pledge")}
+          <RowActionContent label={t("Pledge")} action="pledge" />
         </Button>
       ) : null}
       </HoverActionGroup>
@@ -475,13 +478,13 @@ function SpokeDesktopSection({
   // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
   const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
-  // section header. The header below is `sticky top-16` so each spoke title (+ its
-  // Collateral/Borrowable tabs) hangs under the site header while its own table
-  // scrolls, then the next spoke's header takes over.
+  // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
+  // site header, its spoke title and Collateral/Borrowable tabs on an opaque square
+  // bar, while its own table scrolls under it; then the next spoke's header takes over.
   return (
     <section className="mb-2">
       <div className="mt-4 rounded-radius-xl bg-transparent md:shadow-none">
-        <div className="sticky top-16 z-20 flex items-center justify-between gap-3 rounded-t-radius-xl bg-background py-2 md:py-3">
+        <div className={cn(SECTION_STICKY_BAR_CLASS, "flex items-center justify-between gap-3 py-2 md:py-3")}>
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
           {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
               title wraps to a second line on phones instead of being cut. */}

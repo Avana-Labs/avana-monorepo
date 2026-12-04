@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
 import type { BorrowPoolRow, DexGroup } from "@/app/lib/borrow-market-rows"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { ActionIcon } from "@/app/components/action-icon"
 import { COLLATERAL_TABLE_LAYOUT, CollateralPoolsTable } from "../collateral-pools-table"
 
 afterEach(() => cleanup())
@@ -94,5 +95,17 @@ describe("Collateral table on phones", () => {
     const apr = table.querySelectorAll("tbody tr:first-child td")[2]
     if (apr) fireEvent.click(apr)
     expect(onViewMarket).toHaveBeenCalledWith(pool)
+  })
+})
+
+// The list tables' row buttons read as one split button: the label, a thin divider, then the action's icon.
+describe("Collateral table's row button", () => {
+  it("ends the row on Pledge, then a divider and the pledge icon, named Pledge alone", () => {
+    const { table } = renderTable()
+    const button = within(table).getByRole("button", { name: "Pledge" })
+    expect(button.textContent).toBe("Pledge")
+    expect(button.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    const pledge = render(<ActionIcon label="pledge" className="size-3.5 shrink-0" />).container.innerHTML
+    expect(button.querySelector("svg")?.outerHTML).toBe(pledge)
   })
 })

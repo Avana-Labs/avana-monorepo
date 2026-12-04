@@ -24,6 +24,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import type { LoopMarketRow } from "@/app/lib/loop-system/types"
 import { ExploreLoopsMarketsTable, LOOP_COLUMN_CLASS, loopMarketIdOf } from "../explore-loops-markets-table"
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
+import { ActionIcon } from "@/app/components/action-icon"
 import { RAIL_FADE_CLASS } from "@/app/lib/ui/use-rail-fade"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
@@ -189,8 +190,17 @@ describe("Loop markets table columns and row action", () => {
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Loop")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    // B2: secondary row buttons carry no leading icon.
-    expect(button.querySelector("svg")).toBeNull()
+    // The list tables' split button: the label first (no leading icon), then a divider and the loop icon, both hidden
+    // from assistive tech so the button is named "Loop".
+    expect(screen.getByRole("button", { name: "Loop" })).toBe(button)
+    const content = button.firstElementChild
+    expect(content?.firstElementChild?.textContent).toBe("Loop")
+    expect(content?.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    const icon = content?.lastElementChild
+    expect(icon?.tagName.toLowerCase()).toBe("svg")
+    expect(icon?.outerHTML).toBe(
+      render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
+    )
     fireEvent.click(button)
     expect(router.push).toHaveBeenCalledWith("/actions/loop/loop?market=usdc-usdt--gho")
   })
