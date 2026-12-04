@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
 import { networkSwitchDestination, type NetworkModeId } from "./modes"
+import { requestOnboardingAfterSwitch } from "./onboarding-after-switch"
 
 /**
  * Boots the tab's Sandbox engine alongside the server refresh, so its first reads find it ready, and loads the
@@ -40,6 +41,8 @@ export function useSwitchNetworkMode(): {
     (target: NetworkModeId) => {
       const funding = target === "sandbox" && !hasSavedSandboxSession()
       if (!beginNetworkSwitch(target, mode, { funding })) return
+      // On a chain mode the gate opens its onboarding page once the switch lands, if the viewer has not entered it.
+      requestOnboardingAfterSwitch(target === "sandbox" ? null : target)
       if (target === "sandbox") warmSandbox()
       else warmChain()
       const destination = networkSwitchDestination(pathname, target)

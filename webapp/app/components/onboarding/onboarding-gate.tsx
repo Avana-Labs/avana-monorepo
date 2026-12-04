@@ -12,6 +12,7 @@ import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-s
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
 import { GuestOnboardingFlow } from "./guest-onboarding-flow"
 import styles from "./onboarding-flow.module.css"
 
@@ -87,6 +88,17 @@ export function OnboardingGate({
   const pathname = usePathname()
   const { authedWallet, isSignedIn } = useSiweAuth()
   const networkMode = useNetworkMode()
+  // After a switch to a chain mode: a guest (and, without Convex, any signed-in wallet) has not entered it yet; with
+  // Convex the signed-in gate decides once it has the wallet's verdict.
+  useOnboardingAfterSwitch(
+    networkMode === "sandbox" || IS_DEV_SHORTCUT_MODE
+      ? null
+      : !isSignedIn || !authedWallet
+        ? "guest"
+        : hasConvexClient
+          ? null
+          : "blocked",
+  )
   // Sandbox: the simulated wallet is funded and may transact on every route.
   if (networkMode === "sandbox") {
     return <TransactAccessContext.Provider value="ready">{children}</TransactAccessContext.Provider>

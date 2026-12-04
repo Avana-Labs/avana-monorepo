@@ -3,6 +3,7 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { rememberChainMode, useNetworkMode } from "@/app/lib/network-mode/client"
+import { useOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
 import { RouteContentSkeleton } from "@/app/components/loading-states"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { requiresOnboarding } from "@/app/lib/route-access"
@@ -70,6 +71,8 @@ export function SignedInOnboardingGate({
   const pathname = usePathname()
   const mode = useNetworkMode()
   const [verdict, setVerdict] = useState<GateVerdict>("unknown")
+  // After a switch to this chain mode: open onboarding for a wallet still onboarding, once its verdict is known.
+  useOnboardingAfterSwitch(verdict)
   // Open routes stay mounted whatever the verdict; only onboarding routes wait for "done".
   const showChildren = !requiresOnboarding(pathname) || verdict === "done" || (verdict === "unknown" && optimistic)
 
