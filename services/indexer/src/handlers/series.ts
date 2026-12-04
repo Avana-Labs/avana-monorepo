@@ -4,15 +4,17 @@
 // debt reserve and market, both markets of each pool), the debt each market backs and each
 // account's collateral and debt, and writes them as series points. Every point of one sample
 // carries the same block, so the Spoke slices of a bucket add up to the Hub totals of the same bucket. Reads go through Ponder's client pinned to the sample block, so a reindex reads the
-// same values from the archive node and a replay changes nothing.
+// same values from the archive node and a replay changes nothing. A sample taken while the release was still being
+// deployed reads only the markets and debt reserves that exist at its block (lib/sampleSnapshot.ts).
 
 import { type DecimalString, MULTICALL3_ADDRESS, scopeKey } from "@avana/services-common";
-import { type CallResult, type ContractCall, type ViewClient, clPoolAbi, readChainSnapshot, spokeViewsAbi } from "@avana/services-common/views";
+import { type CallResult, type ContractCall, type ViewClient, clPoolAbi, spokeViewsAbi } from "@avana/services-common/views";
 import { ponder, type Context } from "ponder:registry";
 import schema from "ponder:schema";
 import { eq } from "ponder";
 import { deploymentOf } from "../config/sources.ts";
 import { manifests } from "../config/integrations.ts";
+import { readSampleSnapshot } from "../lib/sampleSnapshot.ts";
 import { writeObservation } from "../lib/seriesWrite.ts";
 import { stateFloor } from "../lib/stateFloor.ts";
 
@@ -32,7 +34,7 @@ ponder.on("SeriesSampler:block", async ({ event, context }) => {
   // A restored development node has no state before its floor (lib/stateFloor.ts): the series start there.
   if (blockNumber < stateFloor(chainId)) return;
   const client = viewClient(context);
-  const snap = await readChainSnapshot(client, deploymentOf(chainId), { blockNumber, timestamp });
+  const snap = await readSampleSnapshot(client, deploymentOf(chainId), { blockNumber, timestamp });
   const at = { chainId, timestamp, blockNumber };
 
   for (const a of snap.hubAssets) {
