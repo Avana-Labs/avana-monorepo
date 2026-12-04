@@ -7,8 +7,7 @@ import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { mergeInFlightIntents, type IntentActivityRow, type WalletIntent } from "@/app/lib/activity/intent-rows"
-import { ActionIcon, hasActionIcon } from "@/app/components/action-icon"
-import { ArrowUpRight, ChevronRight } from "@/app/components/icons"
+import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
@@ -215,33 +214,6 @@ function PendingDot() {
   )
 }
 
-/** ActionIcon's name for a feed kind whose label key ActionIcon does not know. */
-const RAIL_ACTION_ICON: Readonly<Record<string, string>> = {
-  collectFees: "collect fees",
-  startCooldown: "cooldown",
-  addCollateral: "pledge",
-  reduce: "deleverage",
-  open: "loop",
-}
-
-/**
- * Portfolio's rail rows' icon (V27): the action's own icon in brand cyan on a round neutral fill ("supply": the arrow
- * into the market), the arrow out for an action with no icon of its own.
- */
-function RailActionIcon({ row, className }: { row: PortfolioActivityRow; className: string }) {
-  const key = activityKindLabelKey(row.kind, row.product)
-  const action = RAIL_ACTION_ICON[key] ?? key
-  return (
-    <span className={cn("grid place-items-center rounded-full bg-muted text-brand", className)} aria-hidden data-rail-action-icon={action}>
-      {hasActionIcon(action) ? (
-        <ActionIcon label={action} className="size-4" />
-      ) : (
-        <ArrowUpRight className="size-4" strokeWidth={2.1} aria-hidden="true" />
-      )}
-    </span>
-  )
-}
-
 /**
  * The paged and capped rows (P27): the icon column and the row's padding, the icon's box and a pair's two icons in it.
  * "large" is one step up each (P31, Portfolio's rail beside its compact chart): 36px icons in 64px rows, a pair's two
@@ -408,8 +380,8 @@ export function RecentActivity({
         </div>
       ) : feed.length && (paged || capped) ? (
         // Paged: compact rows (the icon, "Supply WBTC" over its age, the amount), then the numbered pager with the shown
-        // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. On the rail
-        // (V27) a row opens on its action's icon; the account panel keeps the token's.
+        // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
+        // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
           <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
             {shownItems.map((item) => {
@@ -444,9 +416,7 @@ export function RecentActivity({
                     panel ? "px-4 py-2" : "px-3",
                   )}
                 >
-                  {!panel && item.type === "activity" ? (
-                    <RailActionIcon row={item.row} className={listRow.icon} />
-                  ) : pair ? (
+                  {pair ? (
                     <span className={cn("relative", listRow.icon)} aria-hidden>
                       <TokenIcon symbol={pair[0]} size="sm" className={cn("absolute left-0 top-0", listRow.pairIcon)} />
                       <TokenIcon

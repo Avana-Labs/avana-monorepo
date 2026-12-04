@@ -82,8 +82,9 @@ describe("Portfolio 2's rail", () => {
     expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
-  // V27: the newest six rows, each opening on its action's icon, with no pager ("View all" at the title shows the rest).
-  it("lists Activity's newest rows at full height, each on its action's icon, with no pager and nothing scrolling inside", () => {
+  // V27: the newest six rows with no pager ("View all" at the title shows the rest). V32: each row opens on its token's
+  // icon, as the account panel does (the action icon left the rail with no token shown).
+  it("lists Activity's newest rows at full height, each on its token's icon, with no pager and nothing scrolling inside", () => {
     const rows: PortfolioActivityRow[] = Array.from({ length: 9 }, (_, index) => ({
       id: `sim-${index}`,
       txHash: `sim-${index}`,
@@ -92,8 +93,9 @@ describe("Portfolio 2's rail", () => {
       kind: "supply",
       status: "confirmed",
       amountUsd: 1_000,
-      primaryLabel: `Row ${index}`,
+      primaryLabel: "USDC",
       secondaryLabel: "Lend",
+      marketId: "usdc",
     }))
     const { container, rerender } = render(
       <DisplayPreferencesProvider>
@@ -104,13 +106,9 @@ describe("Portfolio 2's rail", () => {
     const shown = within(container).getAllByTestId("activity-rail-row")
     expect(shown).toHaveLength(6)
     expect(within(container).queryByRole("navigation", { name: "Activity pages" })).toBeNull()
-    // The action's icon in brand cyan on a round neutral fill, in place of the token's.
-    const icon = shown[0]!.querySelector("[data-rail-action-icon]")!
-    expect(icon.getAttribute("data-rail-action-icon")).toBe("supply")
-    expect(icon.className).toContain("rounded-full")
-    expect(icon.className).toContain("bg-muted")
-    expect(icon.className).toContain("text-brand")
-    expect(icon.querySelector("svg")).not.toBeNull()
+    expect(shown[0]!.querySelector("[data-rail-action-icon]")).toBeNull()
+    expect(shown[0]!.querySelector("img")?.getAttribute("alt") ?? "").toMatch(/USDC/i)
+    expect(shown[0]!).toHaveTextContent("Supply USDC")
 
     // "View all": every row.
     rerender(
