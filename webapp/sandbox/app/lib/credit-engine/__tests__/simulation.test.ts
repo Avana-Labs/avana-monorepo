@@ -137,7 +137,7 @@ describe("borrow engine multi-user simulation", () => {
     expect(preview.after.state).toBe(state)
   })
 
-  it("uses target-spoke metrics when simulating a borrow", () => {
+  it("uses the target market's own account metrics when simulating a borrow", () => {
     const state = makeExampleBorrowSystemState()
     const uniPosition = state.accounts["wallet-1"]!.collateralPositions.find(
       (position) => position.marketId === EXAMPLE_UNI_MARKET_ID,
@@ -157,7 +157,7 @@ describe("borrow engine multi-user simulation", () => {
 
     expect(preview.allowed).toBe(false)
     expect(preview.before.metrics.availableBorrowCapacityUsd6).toBe(0n)
-    expect(preview.validationErrors[0]).toContain("not have enough available credit in spoke uni-v3-bluechip")
+    expect(preview.validationErrors[0]).toContain(`not have enough available credit in market ${EXAMPLE_UNI_MARKET_ID}`)
   })
 
   it("simulates repay with lower debt, improved health, and full repayment support", () => {

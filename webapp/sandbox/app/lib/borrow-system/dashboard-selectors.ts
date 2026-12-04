@@ -1,5 +1,7 @@
 import {
+  borrowRateWadFor,
   calculateHealthFactorWad,
+  calculateMarketCreditMetrics,
   calculateSpokeCreditMetrics,
   collateralInterestEarnedUsd6,
   currentDebtValueUsd6,
@@ -10,23 +12,23 @@ import {
 } from "@sandbox/app/lib/credit-engine"
 import type { DebtRowContext, SupplyRowContext } from "@sandbox/app/lib/data/borrow-position-types"
 import {
-  resolveBorrowAprPct,
   selectAllAvailableCollateralPools,
   selectBorrowCollateralPools,
   selectInitialBorrowDebts,
   selectWalletBorrowSnapshot,
 } from "@sandbox/app/lib/borrow-system/selectors"
 import { formatUsdExact } from "@sandbox/app/lib/borrow-sim"
+import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { BorrowSnapshot } from "@sandbox/app/dashboard/borrow-hero-state"
 
 function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
 }
 
-function spokeHealthFactor(state: BorrowSystemState, walletId: string, marketId: string) {
-  const spokeId = state.markets[marketId]?.spokeId
-  if (!spokeId) return Number.POSITIVE_INFINITY
-  const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
+/** The health factor of the wallet's account on this market (each market is its own account), as the app's Portfolio. */
+function marketHealthFactor(state: BorrowSystemState, walletId: string, marketId: string) {
+  if (!state.markets[marketId]) return Number.POSITIVE_INFINITY
+  const healthFactorWad = calculateHealthFactorWad(state, walletId, { marketId })
   return healthFactorWad != null ? fixedToNumber(healthFactorWad, 18) : Number.POSITIVE_INFINITY
 }
 
@@ -40,21 +42,23 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
     const market = state.markets[pool.id]
     const feesUsd = position && market ? fixedToNumber(collateralInterestEarnedUsd6(position, market), 6) : 0
 
-    // Per-position borrow power: THIS pool's own collateral × its max LTV, minus
-    // this pool's own outstanding debt, clamped at zero. Previously this column read
-    // the whole-spoke available credit, so every collateral position sharing a spoke
-    // reported the SAME number and could exceed a single position's collateral. maxLtv
-    // is a percentage (e.g. 75); clamped at 100 so borrow power never exceeds collateral.
+    // "Available to borrow" on this pool's own account: the borrow form's safe maximum (app dashboard-selectors
+    // `availableToBorrowUsd`), so this read model and the app's agree while the session hydrates.
     const borrowedUsd = debts[pool.id] ?? 0
-    const poolBorrowPowerUsd = pool.collateralUsd * (Math.min(pool.maxLtv, 100) / 100)
-    const remainingBorrowPowerUsd = Math.max(0, poolBorrowPowerUsd - borrowedUsd)
+    const metrics = calculateMarketCreditMetrics(state, walletId, pool.id)
+    const remainingBorrowPowerUsd = borrowLimits({
+      liquidationValueUsd: fixedToNumber(metrics.liquidationValueUsd6, 6),
+      debtUsd: fixedToNumber(metrics.totalBorrowedUsd6, 6),
+      borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6, 6),
+      liquidityUsd: null,
+    }).safeUsd
 
     return {
       pool,
       borrowedUsd,
       remainingBorrowPowerUsd,
       liquidationThresholdUsd: pool.liquidationUsd,
-      healthFactor: spokeHealthFactor(state, walletId, pool.id),
+      healthFactor: marketHealthFactor(state, walletId, pool.id),
       pairApr: pool.pairApr,
       feesUsd,
       feesLabel: formatUsdExact(feesUsd),
@@ -72,6 +76,10 @@ function debtHealthFactor(
   position: BorrowSystemState["accounts"][string]["debtPositions"][number],
   walletHealthFactor: number | null,
 ): number | null {
+  if (position.marketId && state.markets[position.marketId]) {
+    const marketHealthFactorWad = calculateHealthFactorWad(state, walletId, { marketId: position.marketId })
+    if (marketHealthFactorWad != null) return fixedToNumber(marketHealthFactorWad, 18)
+  }
   const spokeId = position.spokeId ?? (position.marketId ? state.markets[position.marketId]?.spokeId : undefined)
   if (spokeId) {
     const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
@@ -96,16 +104,14 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
     const pool = position.marketId ? poolById.get(position.marketId) : undefined
     if (!pool) continue
     const borrowedUsd = fixedToNumber(currentDebtValueUsd6(position), 6)
-    // Single-source the borrow APR to the current market rate (base + risk premium) via the
-    // shared resolveBorrowAprPct helper — the SAME source the borrow list and action page use —
+    // Single-source the borrow APR to the current market rate (base × (1 + the market premium)) via the
+    // shared borrowRateWadFor helper (the rate the engine charges) — the SAME source the action page uses —
     // instead of the stored position rate, so the three surfaces can never disagree (C2).
     const asset = state.assets[position.assetId]
     const borrowApr =
       asset != null
-        ? resolveBorrowAprPct(
-            asset.borrowConfig.baseBorrowAprWad,
-            calculateSpokeCreditMetrics(state, walletId, position.spokeId).riskPremiumWad,
-          )
+        ? fixedToNumber(borrowRateWadFor(state, walletId, position.assetId, position.marketId, position.spokeId), 18) *
+          100
         : fixedToNumber(position.borrowRateWad, 18) * 100
     rows.push({
       id: position.id,

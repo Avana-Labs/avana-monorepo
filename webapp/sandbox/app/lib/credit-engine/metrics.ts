@@ -76,6 +76,29 @@ function scopeAccountBySpoke(
   }
 }
 
+/**
+ * A market's account: that market's collateral and the debts drawn against it. On chain each market is its own account
+ * (its own proxy on the Spoke, `chain-positions.ts`), so health, credit and available-to-borrow are per market; the
+ * app's Portfolio (`app/lib/borrow-system/model/metrics.ts` `calculateMarketCreditMetrics`) reads the same scope.
+ */
+function scopeAccountByMarket(account: BorrowAccountState, marketId: string): BorrowAccountState {
+  return {
+    ...account,
+    collateralPositions: account.collateralPositions.filter((position) => position.marketId === marketId),
+    debtPositions: account.debtPositions.filter((position) => position.marketId === marketId),
+  }
+}
+
+/** Which account a metric reads: a Spoke id (every market on it), or one market's own account. */
+export type CreditScope = BorrowSpokeId | { marketId: string }
+
+function scopeAccount(state: BorrowSystemState, account: BorrowAccountState, scope?: CreditScope) {
+  if (scope == null) return account
+  return typeof scope === "string"
+    ? scopeAccountBySpoke(state, account, scope)
+    : scopeAccountByMarket(account, scope.marketId)
+}
+
 function calculateMetricsForAccount(state: BorrowSystemState, account: BorrowAccountState): BorrowCreditMetrics {
   const poolCollateralValueUsd6 = totalCollateralValueUsd6(account, state.markets)
   // Reprices debt to each borrowed asset's spot price, so a depegged debt moves the health factor.
@@ -169,27 +192,66 @@ export function calculateSpokeCreditMetrics(
   return calculateMetricsForAccount(state, scopeAccountBySpoke(state, account, spokeId))
 }
 
-export function calculateBorrowCapacityUsd6(state: BorrowSystemState, walletId: string, spokeId?: BorrowSpokeId) {
-  const metrics = spokeId
-    ? calculateSpokeCreditMetrics(state, walletId, spokeId)
-    : calculateCreditMetrics(state, walletId)
-  const collateralValueUsd6 = spokeId
-    ? totalCollateralValueUsd6(scopeAccountBySpoke(state, state.accounts[walletId]!, spokeId), state.markets)
+export function calculateMarketCreditMetrics(
+  state: BorrowSystemState,
+  walletId: string,
+  marketId: string,
+): BorrowCreditMetrics {
+  const account = state.accounts[walletId]
+  if (!account) throw new Error(`Unknown wallet ${walletId}`)
+  return calculateMetricsForAccount(state, scopeAccountByMarket(account, marketId))
+}
+
+export function calculateScopedCreditMetrics(
+  state: BorrowSystemState,
+  walletId: string,
+  scope?: CreditScope,
+): BorrowCreditMetrics {
+  const account = state.accounts[walletId]
+  if (!account) throw new Error(`Unknown wallet ${walletId}`)
+  return calculateMetricsForAccount(state, scopeAccount(state, account, scope))
+}
+
+/**
+ * The borrow rate (WAD) a debt of `assetId` drawn against `marketId` pays: the base rate × (1 + the market's listed
+ * premium), the rule `marketBorrowAprPct` in app/lib/borrow-system/selectors.ts shows on the Borrow list, the borrow
+ * form and Portfolio; without a listed premium, the base rate + the market account's modelled premium.
+ */
+export function borrowRateWadFor(
+  state: BorrowSystemState,
+  walletId: string,
+  assetId: string,
+  marketId: string | undefined,
+  spokeId?: BorrowSpokeId,
+): bigint {
+  const asset = state.assets[assetId]
+  if (!asset) return 0n
+  const base = asset.borrowConfig.baseBorrowAprWad
+  const market = marketId ? state.markets[marketId] : undefined
+  const premiumBps = market?.listPremiumBps
+  if (premiumBps != null && Number.isFinite(premiumBps)) {
+    return (base * BigInt(10_000 + Math.round(premiumBps))) / 10_000n
+  }
+  if (!state.accounts[walletId]) return base
+  const scope: CreditScope | undefined = marketId ? { marketId } : (spokeId ?? asset.spokeId)
+  return base + calculateScopedCreditMetrics(state, walletId, scope).riskPremiumWad
+}
+
+export function calculateBorrowCapacityUsd6(state: BorrowSystemState, walletId: string, scope?: CreditScope) {
+  const metrics = calculateScopedCreditMetrics(state, walletId, scope)
+  const collateralValueUsd6 = scope
+    ? totalCollateralValueUsd6(scopeAccount(state, state.accounts[walletId]!, scope), state.markets)
     : calculateCollateralValueUsd6(state, walletId)
   return metrics.creditLimitUsd6 > collateralValueUsd6 ? collateralValueUsd6 : metrics.creditLimitUsd6
 }
 
-export function calculateCurrentLtvWad(state: BorrowSystemState, walletId: string, spokeId?: BorrowSpokeId) {
-  const metrics = spokeId
-    ? calculateSpokeCreditMetrics(state, walletId, spokeId)
-    : calculateCreditMetrics(state, walletId)
+export function calculateCurrentLtvWad(state: BorrowSystemState, walletId: string, scope?: CreditScope) {
+  const metrics = calculateScopedCreditMetrics(state, walletId, scope)
   if (metrics.poolCollateralValueUsd6 <= 0n || metrics.totalBorrowedUsd6 <= 0n) return 0n
   return mulDiv(metrics.totalBorrowedUsd6, WAD, metrics.poolCollateralValueUsd6)
 }
 
-export function calculateHealthFactorWad(state: BorrowSystemState, walletId: string, spokeId?: BorrowSpokeId) {
-  const metrics = spokeId
-    ? calculateSpokeCreditMetrics(state, walletId, spokeId)
-    : calculateCreditMetrics(state, walletId)
+export function calculateHealthFactorWad(state: BorrowSystemState, walletId: string, scope?: CreditScope) {
+  const metrics = calculateScopedCreditMetrics(state, walletId, scope)
   return metrics.totalBorrowedUsd6 > 0n ? metrics.healthFactorWad : null
 }

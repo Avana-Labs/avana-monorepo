@@ -1,5 +1,5 @@
 import { accrueBorrowSystemState } from "./accrue"
-import { calculateCreditMetrics, calculateSpokeCreditMetrics } from "./metrics"
+import { borrowRateWadFor, calculateCreditMetrics, calculateScopedCreditMetrics } from "./metrics"
 import type { BorrowAction, BorrowSystemState } from "./types"
 import { RAY, TOKEN_SCALE, WAD, assetsToShares, mulDiv } from "./units"
 import { currentCollateralValueUsd6, currentDebtValueUsd6, debtInterestOwedUsd6 } from "./valuation"
@@ -41,9 +41,7 @@ function syncBorrowRates(state: BorrowSystemState, walletId: string) {
   if (!account || account.debtPositions.length === 0) return
   account.debtPositions = account.debtPositions.map((position) => ({
     ...position,
-    borrowRateWad:
-      state.assets[position.assetId]!.borrowConfig.baseBorrowAprWad +
-      calculateSpokeCreditMetrics(state, walletId, position.spokeId).riskPremiumWad,
+    borrowRateWad: borrowRateWadFor(state, walletId, position.assetId, position.marketId, position.spokeId),
   }))
 }
 
@@ -51,12 +49,10 @@ function usd6ToTokenAmount(amountUsd6: bigint, lpTokenPriceUsd6: bigint) {
   return mulDiv(amountUsd6, TOKEN_SCALE, lpTokenPriceUsd6)
 }
 
-function hasCollateralInSpoke(state: BorrowSystemState, walletId: string, spokeId: string) {
+function hasCollateralInMarket(state: BorrowSystemState, walletId: string, marketId: string) {
   const account = state.accounts[walletId]
   if (!account) return false
-  return account.collateralPositions.some(
-    (position) => position.collateralEnabled && state.markets[position.marketId]?.spokeId === spokeId,
-  )
+  return account.collateralPositions.some((position) => position.collateralEnabled && position.marketId === marketId)
 }
 
 function applyBorrowDebtAction(state: BorrowSystemState, action: Extract<BorrowAction, { type: "borrow" }>) {
@@ -77,17 +73,20 @@ function applyBorrowDebtAction(state: BorrowSystemState, action: Extract<BorrowA
   if (asset.snapshot.availableLiquidityUsd6 < action.amountUsd6) {
     throw new Error(`Asset ${action.assetId} does not have enough liquidity`)
   }
-  if (!hasCollateralInSpoke(state, action.walletId, market.spokeId)) {
-    throw new Error(`Wallet ${action.walletId} has no collateral in spoke ${market.spokeId}`)
+  if (!hasCollateralInMarket(state, action.walletId, action.marketId)) {
+    throw new Error(`Wallet ${action.walletId} has no collateral in market ${action.marketId}`)
   }
 
-  const currentMetrics = calculateSpokeCreditMetrics(state, action.walletId, market.spokeId)
+  // Credit is per market: each market is its own account, so only this market's collateral backs the borrow.
+  const marketScope = { marketId: action.marketId }
+  const currentMetrics = calculateScopedCreditMetrics(state, action.walletId, marketScope)
   if (currentMetrics.availableCreditUsd6 < action.amountUsd6) {
-    throw new Error(`Wallet ${action.walletId} does not have enough available credit in spoke ${market.spokeId}`)
+    throw new Error(`Wallet ${action.walletId} does not have enough available credit in market ${action.marketId}`)
   }
 
+  // A second borrow of the same asset on the same market adds to that market's debt; another market keeps its own.
   const existing = account.debtPositions.find(
-    (position) => position.assetId === action.assetId && position.spokeId === market.spokeId,
+    (position) => position.assetId === action.assetId && position.marketId === action.marketId,
   )
   const debtIndexRay = existing?.debtIndexRay ?? RAY
   const debtSharesUsd6 = assetsToShares(action.amountUsd6, debtIndexRay)
@@ -95,10 +94,12 @@ function applyBorrowDebtAction(state: BorrowSystemState, action: Extract<BorrowA
   if (existing) {
     existing.debtSharesUsd6 += debtSharesUsd6
     existing.principalBorrowedUsd6 += action.amountUsd6
-    existing.marketId = existing.marketId ?? action.marketId
   } else {
+    const legacyId = `${action.walletId}:${action.assetId}`
     account.debtPositions.push({
-      id: `${action.walletId}:${action.assetId}`,
+      id: account.debtPositions.some((position) => position.id === legacyId)
+        ? `${action.walletId}:${action.marketId}:${action.assetId}`
+        : legacyId,
       assetId: action.assetId,
       baseAssetId: asset.baseAssetId,
       spokeId: market.spokeId,
@@ -126,9 +127,9 @@ function applyBorrowDebtAction(state: BorrowSystemState, action: Extract<BorrowA
     at: action.at ?? state.now,
   })
 
-  const postBorrowMetrics = calculateSpokeCreditMetrics(state, action.walletId, market.spokeId)
+  const postBorrowMetrics = calculateScopedCreditMetrics(state, action.walletId, marketScope)
   if (postBorrowMetrics.totalBorrowedUsd6 > 0n && postBorrowMetrics.healthFactorWad <= WAD) {
-    throw new Error(`Borrowing would make spoke ${market.spokeId} insolvent`)
+    throw new Error(`Borrowing would make market ${action.marketId} insolvent`)
   }
 
   // Borrowed funds land in the wallet as spendable balance.
@@ -317,9 +318,9 @@ function applyRemoveCollateralAction(
     throw new Error(`Removing collateral would make wallet ${action.walletId} insolvent`)
   }
 
-  const spokeMetrics = calculateSpokeCreditMetrics(state, action.walletId, market.spokeId)
-  if (spokeMetrics.totalBorrowedUsd6 > 0n && spokeMetrics.healthFactorWad <= WAD) {
-    throw new Error(`Removing collateral would make spoke ${market.spokeId} insolvent`)
+  const marketMetrics = calculateScopedCreditMetrics(state, action.walletId, { marketId: position.marketId })
+  if (marketMetrics.totalBorrowedUsd6 > 0n && marketMetrics.healthFactorWad <= WAD) {
+    throw new Error(`Removing collateral would make market ${position.marketId} insolvent`)
   }
 
   state.transactions.push({
@@ -346,7 +347,7 @@ function applyLiquidationAction(state: BorrowSystemState, action: Extract<Borrow
   const market = state.markets[collateralPosition.marketId]
   if (!market) throw new Error(`Unknown market ${collateralPosition.marketId}`)
 
-  const metricsBefore = calculateSpokeCreditMetrics(state, action.walletId, market.spokeId)
+  const metricsBefore = calculateScopedCreditMetrics(state, action.walletId, { marketId: collateralPosition.marketId })
   if (metricsBefore.totalBorrowedUsd6 === 0n) throw new Error(`Wallet ${action.walletId} has no debt to liquidate`)
   if (metricsBefore.healthFactorWad >= WAD) throw new Error(`Wallet ${action.walletId} is not eligible for liquidation`)
 
@@ -357,12 +358,19 @@ function applyLiquidationAction(state: BorrowSystemState, action: Extract<Borrow
   const debtIndex =
     action.debtPositionId != null
       ? account.debtPositions.findIndex((position) => position.id === action.debtPositionId)
-      : account.debtPositions.findIndex((position) => position.spokeId === market.spokeId)
+      : account.debtPositions.findIndex(
+          (position) =>
+            position.marketId === collateralPosition.marketId ||
+            (!position.marketId && position.spokeId === market.spokeId),
+        )
   if (debtIndex === -1) throw new Error(`Unknown debt position ${action.debtPositionId ?? "(auto)"}`)
 
   const debtPosition = account.debtPositions[debtIndex]!
   if (debtPosition.spokeId !== market.spokeId) {
     throw new Error(`Debt position ${debtPosition.id} does not belong to spoke ${market.spokeId}`)
+  }
+  if (debtPosition.marketId && debtPosition.marketId !== collateralPosition.marketId) {
+    throw new Error(`Debt position ${debtPosition.id} does not belong to market ${collateralPosition.marketId}`)
   }
   const asset = state.assets[debtPosition.assetId]
   if (!asset) throw new Error(`Unknown asset ${debtPosition.assetId}`)
