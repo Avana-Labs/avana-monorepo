@@ -172,7 +172,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
 function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: number }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact } = useCurrency()
+  const { exact, summary } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const supply = block.supply
   const pool = supply?.pool ?? block.debts[0]?.pool
@@ -205,7 +205,9 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
         <AccountFigure
           key="collateral"
           value={supply?.priceUnavailable ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          caption={`${m(exact(block.availableUsd))} ${t("available")}`}
+          // Whole dollars from $1,000, as the borrow form's "Available to borrow": the cents ran the caption past the
+          // column ("$40,740.12 av…").
+          caption={`${m(summary(block.availableUsd))} ${t("available")}`}
         />,
         <AccountFigure
           key="debt"

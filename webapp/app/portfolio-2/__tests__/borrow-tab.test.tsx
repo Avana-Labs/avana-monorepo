@@ -166,6 +166,10 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(row).getByText("Health 1.74").className).toContain("sm:hidden")
     expect(within(row).getByText(/^GHO · .*APR$/).className).toContain("max-sm:hidden")
     expect(within(row).getByText(/ available$/)).toBeTruthy()
+    // SQ24: whole dollars, as the borrow form's "Available to borrow" ($18,240 × 70% − $8,900), so the caption fits
+    // its column instead of ending "av…"; the full text stays in its title.
+    const caption = within(row).getByText("$3,868 available")
+    expect(caption.getAttribute("title")).toBe("$3,868 available")
   })
 
   it("ends each account row on Borrow, and opens Borrow and Repay with its cards", () => {

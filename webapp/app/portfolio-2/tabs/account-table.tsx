@@ -258,7 +258,12 @@ export function AccountFigure({
         {toneClassName ? <span className={toneClassName}>{value}</span> : value}
       </div>
       {caption != null ? (
-        <div className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
+        <div
+          className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}
+          title={typeof caption === "string" ? caption : undefined}
+        >
+          {caption}
+        </div>
       ) : null}
       {phoneSub != null ? <PhoneSubline className="truncate">{phoneSub}</PhoneSubline> : null}
     </>
