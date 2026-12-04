@@ -138,6 +138,76 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
+  // SQ15: the Sandbox runs concurrent cooldowns, so Cooldown takes a typed amount of the stake not already cooling.
+  it("lets a Sandbox cooldown take part of the stake, defaulting to what is not already cooling", () => {
+    const value = session([
+      entry({
+        position: position({
+          shares: units(6_000),
+          staked: units(6_000),
+          cooldownAssets: units(2_495),
+          coolableAssets: units(3_505),
+          cooldown: { amount: units(2_495), endOfCooldown: 5_000, withdrawalWindow: 172_800 },
+        }),
+      }),
+    ])
+    renderSidebar(value, { tab: "cooldown" })
+    const field = screen.getAllByRole("textbox")[0] as HTMLInputElement
+    expect(field).not.toHaveAttribute("readonly")
+    expect(field.value).toBe("3,505")
+    expect(screen.getByText("2,495 GHO")).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: "1000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    fireEvent.click(screen.getByRole("button", { name: "Start cooldown" }))
+    expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(1_000))
+  })
+
+  it("says why a Sandbox cooldown waits once all the stake is cooling", () => {
+    renderSidebar(
+      session([
+        entry({
+          position: position({
+            cooldownAssets: units(4),
+            coolableAssets: 0n,
+            cooldown: { amount: units(4), endOfCooldown: 5_000, withdrawalWindow: 172_800 },
+          }),
+        }),
+      ]),
+      { tab: "cooldown" },
+    )
+    expect(statusLine()).toHaveTextContent(/^4 GHO cooling$/)
+    expect(mainButton()).toHaveTextContent("Wait for cooldown")
+  })
+
+  it("keeps the chain's cooldown at the full balance and says why it waits", () => {
+    renderSidebar(
+      session([
+        entry({
+          position: position({
+            cooldownAssets: units(4),
+            cooldown: { amount: units(4), endOfCooldown: 5_000, withdrawalWindow: 172_800 },
+          }),
+        }),
+      ]),
+      { tab: "cooldown" },
+    )
+    // Read-only: the amount is text, not a field.
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0)
+    expect(screen.getByTitle("4")).toBeInTheDocument()
+    expect(statusLine()).toHaveTextContent(/^4 GHO cooling$/)
+  })
+
+  // SQ16: Claim shows what it claims, in cents for a stablecoin, and Review repeats it.
+  it("shows the claimable rewards on Claim and in its review", () => {
+    const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }
+    renderSidebar(session([entry({ position: position({ rewards: [reward] }) })]), { tab: "claim" })
+    expect(screen.getByTitle("11.43")).toBeInTheDocument()
+    expect(screen.queryByText(/Staked balance/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Claimable rewards:/)).toHaveTextContent("Claimable rewards: 11.43")
+    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    expect(screen.getByText("11.43 GHO")).toBeInTheDocument()
+  })
+
   it("shows a market read that failed inside the card, with Try again reading again", () => {
     const value = session([entry({ market: undefined, position: undefined, marketError: true })])
     renderSidebar(value)

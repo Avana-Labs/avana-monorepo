@@ -54,7 +54,7 @@ function deploymentOf(index: number): UmbrellaDeployment {
   }
 }
 
-function entryOf(session: any, marketId: string, index: number, nowSeconds: bigint): UmbrellaEntry {
+export function entryOf(session: any, marketId: string, index: number, nowSeconds: bigint): UmbrellaEntry {
   const market = session.markets[marketId]
   const position = session.positions?.[marketId]
   const price = market.priceUsd > 0 ? market.priceUsd : 1
@@ -70,6 +70,12 @@ function entryOf(session: any, marketId: string, index: number, nowSeconds: bigi
     .filter((entry: any) => nowMs >= entry.endsAt && nowMs < entry.windowEndsAt)
     .reduce((sum: number, entry: any) => sum + (entry.amountUsd ?? 0), 0)
   const withdrawable = Math.min(staked, price > 0 ? withdrawableUsd / price : withdrawableUsd)
+  // The Sandbox runs concurrent cooldowns (one tranche each), so a new one can take any stake not already cooling or
+  // ready; an expired tranche's stake is free again, as the engine's `startCooldown` budget counts it.
+  const coolingUsd = (position?.tranches ?? [])
+    .filter((entry: any) => nowMs < entry.windowEndsAt)
+    .reduce((sum: number, entry: any) => sum + (entry.amountUsd ?? 0), 0)
+  const coolable = Math.max(0, staked - (price > 0 ? coolingUsd / price : coolingUsd))
   return {
     id: marketId,
     deployments: [deployment],
@@ -99,6 +105,8 @@ function entryOf(session: any, marketId: string, index: number, nowSeconds: bigi
       maxWithdraw: units(withdrawable),
       staked: units(staked),
       cooldownAssets: units(position?.cooldownAmount ?? 0),
+      // Rounded down, so Max never asks for a hair more than the engine allows.
+      coolableAssets: BigInt(Math.floor(coolable * 1e6)) * 1_000_000_000_000n,
       idle: 0n,
       cooldown: {
         amount: units(position?.cooldownAmount ?? 0),
