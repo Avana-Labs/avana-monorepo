@@ -13,6 +13,7 @@ import type {
 } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
 import { parseSandboxAdding, parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
@@ -78,6 +79,17 @@ export const SANDBOX_LOOP_MESSAGES = {
 } as const
 
 /** The engine's (English, internal) reasons as the Loop messages the UI translates. */
+
+/**
+ * The Avana platform fee of a Sandbox Loop action, on the basis the chain quote uses (app/lib/loop-system/chain.ts): a
+ * loop pays 10 bps (the fee rules' rate) of what it borrows, a deleverage or close of what it repays, through the same
+ * `frontendFeeUsd` every other action's fee row reads. It read $0 on every Sandbox Loop (SQ23).
+ */
+export function sandboxLoopPlatformFee(action: string, borrowedUsd: number, repaidUsd: number) {
+  const basisUsd = action === "loop" ? borrowedUsd : repaidUsd
+  return { action, usd: frontendFeeUsd(action, basisUsd) }
+}
+
 export function sandboxLoopMessage(engineError: string): string {
   const reason = engineError.toLowerCase()
   if (reason.includes("above the current multiplier")) return SANDBOX_LOOP_MESSAGES.aboveCurrent
@@ -367,7 +379,7 @@ export function useSandboxLoopAdapter(
         executionCostUsd: 0,
         otherSymbol: record.collateralAsset.symbol,
         trade: null,
-        platformFee: { action: intent.actionType, usd: 0 },
+        platformFee: sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta)),
         reviewed,
       }
       return { preview, action }
@@ -388,7 +400,8 @@ export function useSandboxLoopAdapter(
         actionType: intent.actionType,
         timestamp: receipt.timestamp,
         chainId: 1,
-        feeIncluded: false,
+        // The receipt states the fee the review quoted, as every other Sandbox action's receipt does.
+        feeIncluded: true,
       }
     }
 
