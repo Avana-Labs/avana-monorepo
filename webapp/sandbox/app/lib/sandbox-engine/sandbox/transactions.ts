@@ -633,6 +633,7 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
     string,
     { borrowCapacityUsd: number; liquidationValueUsd: number; totalBorrowedUsd: number }
   >()
+  const marketTotals = new Map<string, { liquidationValueUsd: number; totalBorrowedUsd: number }>()
 
   for (const position of open) {
     const [collateralRows, debtRows] = await Promise.all([
@@ -647,6 +648,8 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
     ])
     const spokeId = position.spokeId ?? position.marketSlug
     const spoke = spokeTotals.get(spokeId) ?? { borrowCapacityUsd: 0, liquidationValueUsd: 0, totalBorrowedUsd: 0 }
+    // Each market is its own account (credit-engine `calculateMarketCreditMetrics`), so its health is its own.
+    const market = marketTotals.get(position.marketSlug) ?? { liquidationValueUsd: 0, totalBorrowedUsd: 0 }
     for (const collateral of collateralRows) {
       if (collateral.collateralEnabled === false) continue
       let valueUsd: number
@@ -670,11 +673,14 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
       liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
       spoke.borrowCapacityUsd += valueUsd * (collateralFactorPct / 100)
       spoke.liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
+      market.liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
     }
     const positionDebtUsd = debtRows.reduce((sum, debt) => sum + usd6Number(debt.principalBorrowedUsd6), 0)
     totalBorrowedUsd += positionDebtUsd
     spoke.totalBorrowedUsd += positionDebtUsd
+    market.totalBorrowedUsd += positionDebtUsd
     spokeTotals.set(spokeId, spoke)
+    marketTotals.set(position.marketSlug, market)
   }
 
   const healthFactor = totalBorrowedUsd > 0 ? liquidationValueUsd / totalBorrowedUsd : null
@@ -695,6 +701,12 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
         spoke.totalBorrowedUsd > 0 ? spoke.liquidationValueUsd / spoke.totalBorrowedUsd : null,
       ),
     })),
+    markets: [...marketTotals.entries()]
+      .filter(([, market]) => market.totalBorrowedUsd > 0)
+      .map(([marketSlug, market]) => ({
+        marketSlug,
+        healthFactorWad: ratioToWad(market.liquidationValueUsd / market.totalBorrowedUsd),
+      })),
     trigger: trigger.slice(0, 100),
     at: now,
   })

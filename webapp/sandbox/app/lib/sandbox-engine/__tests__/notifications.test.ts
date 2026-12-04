@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
+import { appendServerRiskSnapshot } from "../sandbox/transactions"
 import {
   applyFeedState,
   buildFeed,
+  liveLoopHealthFactor,
   stepHealthAlerts,
   type FeedNames,
   type FeedRecords,
@@ -97,7 +99,6 @@ describe("Sandbox notification feed", () => {
       { title: "Borrow confirmed", body: "GHO · WETH/USDC · $8,900.00", read: false },
       { title: "Rewards ready to redeem", body: "From your Lend, Borrow and Loop activity", read: false },
       { title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT", read: false },
-      { title: "Health factor is low", body: "AAVE / GHO · 1.46", read: true },
       { title: "Loop opened", body: "AAVE / GHO", read: true },
       { title: "Supply confirmed", body: "USDC · $12,000.00", read: true },
       { title: "Cooldown started", body: "GHO · $2,500.00", read: true },
@@ -177,6 +178,42 @@ describe("Sandbox notification feed", () => {
     ])
     expect(stepHealthAlerts({ health: true, risk: false }, 1.58).next.health).toBe(true)
     expect(stepHealthAlerts({ health: true, risk: false }, 1.61).next.health).toBe(false)
+  })
+
+  it("alerts per Borrow market, so a low market is not hidden by a healthy one on its Spoke", () => {
+    const wad = (hf: number) => (BigInt(Math.round(hf * 1e6)) * 10n ** 12n).toString()
+    const snapshots: FeedRiskSnapshot[] = [
+      {
+        at: START + HOUR,
+        // The Spoke as a whole reads healthy...
+        spokes: [{ spokeId: "uni-v2", healthFactorWad: wad(2.4) }],
+        // ...while one of its markets is low.
+        markets: [
+          { marketSlug: "uni-v2-weth-usdc", healthFactorWad: wad(1.31) },
+          { marketSlug: "uni-v2-other", healthFactorWad: wad(3.5) },
+        ],
+      },
+    ]
+    const items = buildFeed(starterRecords({ transactions: [], tranches: [], loops: [], riskSnapshots: snapshots }), NOW)
+    expect(items).toEqual([expect.objectContaining({ kind: "health", body: "WETH/USDC · 1.31", href: "/portfolio" })])
+  })
+
+  it("has no fixed starter health alert; a starter loop's alert follows its live health", () => {
+    const healthy = buildFeed(starterRecords(), NOW)
+    expect(healthy.some((item) => item.title === "Health factor is low")).toBe(false)
+    const low = buildFeed(
+      starterRecords({ loops: [{ marketSlug: "aave-gho", status: "open", healthFactor: 1.38, openedAt: START - 5 * DAY, lastUpdatedAt: START }] }),
+      NOW,
+    )
+    expect(low.filter((item) => item.title === "Health factor is low").map((item) => item.body)).toEqual(["AAVE / GHO · 1.38"])
+  })
+
+  it("values a loop's health at today's price and the market's liquidation threshold, as Loop does", () => {
+    const loop = { marketSlug: "aave-gho", status: "open", healthFactor: 3, openedAt: 0, lastUpdatedAt: 0, collateralAmount: 30, debtValueUsd: 1_000 }
+    // AAVE/GHO liquidates at 65%: 30 AAVE x $70 x 0.65 / $1,000.
+    expect(liveLoopHealthFactor(loop, 70)).toBeCloseTo(1.365, 6)
+    expect(liveLoopHealthFactor({ ...loop, debtValueUsd: 0 }, 70)).toBe("infinity")
+    expect(liveLoopHealthFactor({ ...loop, marketSlug: "unknown" }, 70)).toBe(3)
   })
 
   it("alerts on an open loop below the alert level", () => {
@@ -273,6 +310,83 @@ describe("Sandbox notification functions", () => {
       ledgerRow({ intentId: "supply-2", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 40, at: now }),
     )
     expect(await list()).toEqual([expect.objectContaining({ title: "Supply confirmed", body: "USDC · $40.00", read: false })])
+  })
+
+  it("alerts on a loop from its live health, not the figure stored when it opened", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const loopRow = {
+      wallet: WALLET,
+      product: "multiply",
+      marketSlug: "aave-gho",
+      status: "open",
+      collateralAmount: 30,
+      debtValueUsd: 1_000,
+      healthFactor: 3,
+      openedAt: NOW - 5 * DAY,
+      lastUpdatedAt: NOW - HOUR,
+    }
+    const price = (priceUsd: number) => ({ symbol: "aave", llamaId: "coingecko:aave", priceUsd, source: "defillama", status: "fresh", updatedAt: NOW })
+    const market = { scope: "multiply", slug: "aave-gho", symbol: "AAVE", name: "AAVE / GHO", chainId: 1, createdAt: 0 }
+    const healthAlerts = async (priceUsd: number) => {
+      const engine = engineWith({ positions: [loopRow], tokenPrices: [price(priceUsd)], markets: [market] })
+      const rows = await engine.runQuery("wallet/notifications:list", { wallet: WALLET })
+      return rows.filter((row: { kind: string }) => row.kind === "health").map((row: { body: string }) => row.body)
+    }
+    expect(await healthAlerts(72)).toEqual(["AAVE / GHO · 1.40"])
+    expect(await healthAlerts(200)).toEqual([])
+  })
+
+  it("records each Borrow market's own health in the risk history", async () => {
+    const engine = engineWith({
+      pools: [
+        { slug: "pool-a", maxLtvPct: 70, liquidationThresholdPct: 80 },
+        { slug: "pool-b", maxLtvPct: 70, liquidationThresholdPct: 80 },
+      ],
+    })
+    const pledge = (marketSlug: string, collateralUsd: number, debtUsd: number) => {
+      const positionId = engine.db.insertRaw("positions", {
+        wallet: WALLET,
+        product: "borrow",
+        marketSlug,
+        spokeId: "uni-v2",
+        status: "open",
+        openedAt: NOW,
+        lastUpdatedAt: NOW,
+      })
+      engine.db.insertRaw("positionCollateral", {
+        wallet: WALLET,
+        positionId,
+        marketSlug,
+        collateralShares: "0",
+        principalTokenAmount: "0",
+        collateralEnabled: true,
+        collateralValueUsd6: String(collateralUsd * 1_000_000),
+        updatedAt: NOW,
+      })
+      if (debtUsd > 0) {
+        engine.db.insertRaw("positionDebt", {
+          wallet: WALLET,
+          positionId,
+          assetId: "uni-v2:gho",
+          baseAssetId: "gho",
+          marketSlug,
+          debtSharesUsd6: "0",
+          debtIndexRay: "0",
+          borrowRateWad: "0",
+          principalBorrowedUsd6: String(debtUsd * 1_000_000),
+          updatedAt: NOW,
+        })
+      }
+    }
+    pledge("pool-a", 10_000, 6_000)
+    pledge("pool-b", 50_000, 0)
+    await appendServerRiskSnapshot({ db: engine.db.writer() } as never, WALLET, NOW, "borrow")
+    const [snapshot] = await engine.db.writer().query("riskSnapshots").collect()
+    // The Spoke reads 60,000 x 0.8 / 6,000 = 8; pool A alone reads 10,000 x 0.8 / 6,000 = 1.33.
+    expect(Number(snapshot.spokes[0].healthFactorWad) / 1e18).toBeCloseTo(8, 6)
+    expect(snapshot.markets.map((m: { marketSlug: string; healthFactorWad: string }) => [m.marketSlug, Number(m.healthFactorWad) / 1e18])).toEqual([
+      ["pool-a", expect.closeTo(4 / 3, 6)],
+    ])
   })
 
   it("serves only the Sandbox wallet's own feed", async () => {

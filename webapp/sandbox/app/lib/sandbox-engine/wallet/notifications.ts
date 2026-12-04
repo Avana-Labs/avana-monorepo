@@ -16,6 +16,7 @@
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
+import { getMultiplyMarketById } from "@sandbox/app/lib/multiply-system/catalog"
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions"
 
@@ -65,7 +66,12 @@ export type FeedTranche = {
   updatedAt: number
 }
 
-export type FeedRiskSnapshot = { at: number; spokes: ReadonlyArray<{ spokeId: string; healthFactorWad: string | null }> }
+export type FeedRiskSnapshot = {
+  at: number
+  spokes: ReadonlyArray<{ spokeId: string; healthFactorWad: string | null }>
+  /** Health per Borrow market with debt; snapshots written before it carry only `spokes`. */
+  markets?: ReadonlyArray<{ marketSlug: string; healthFactorWad: string | null }>
+}
 
 export type FeedLoop = {
   marketSlug: string
@@ -95,7 +101,6 @@ export type FeedRecords = {
 export type FeedState = { readIds: readonly string[]; readThrough: number; clearedThrough: number }
 
 const HOUR_MS = 3_600_000
-const DAY_MS = 24 * HOUR_MS
 
 /**
  * The backend's alert levels (services/convex lib/preferences.ts and alerts.ts): the default health alert, the
@@ -333,25 +338,40 @@ function healthItem(id: string, kind: "health" | "liquidation-risk", body: strin
   }
 }
 
-/** Borrow alerts from the risk history every Borrow action appends, one Borrow venue (spoke) at a time. */
+/**
+ * Borrow alerts from the risk history every Borrow action appends, one Borrow market at a time: each market is its
+ * own account (credit-engine `calculateMarketCreditMetrics`), so one market's low health is not hidden by another's
+ * on the same Spoke. A snapshot written before markets were recorded falls back to its Spokes.
+ */
 function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames): FeedItem[] {
   const items: FeedItem[] = []
   const notified = new Map<string, Notified>()
   for (const snapshot of [...snapshots].sort((a, b) => a.at - b.at)) {
+    const accounts = snapshot.markets
+      ? snapshot.markets.map((market) => ({
+          key: `market:${market.marketSlug}`,
+          name: names.market("pool", market.marketSlug) ?? market.marketSlug,
+          healthFactorWad: market.healthFactorWad,
+        }))
+      : snapshot.spokes.map((spoke) => ({
+          key: spoke.spokeId,
+          name: names.spoke(spoke.spokeId) ?? spoke.spokeId,
+          healthFactorWad: spoke.healthFactorWad,
+        }))
     const seen = new Set<string>()
-    for (const spoke of snapshot.spokes) {
-      seen.add(spoke.spokeId)
-      const hf = healthOf(spoke.healthFactorWad)
-      const step = stepHealthAlerts(notified.get(spoke.spokeId) ?? NOTHING_NOTIFIED, hf)
-      notified.set(spoke.spokeId, step.next)
-      const body = line(names.spoke(spoke.spokeId) ?? spoke.spokeId, hf.toFixed(2))
-      if (step.health) items.push(healthItem(`health:${spoke.spokeId}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
+    for (const account of accounts) {
+      seen.add(account.key)
+      const hf = healthOf(account.healthFactorWad)
+      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf)
+      notified.set(account.key, step.next)
+      const body = line(account.name, hf.toFixed(2))
+      if (step.health) items.push(healthItem(`health:${account.key}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
       if (step.risk) {
-        items.push(healthItem(`liquidation-risk:${spoke.spokeId}:${snapshot.at}`, "liquidation-risk", body, "/portfolio", snapshot.at))
+        items.push(healthItem(`liquidation-risk:${account.key}:${snapshot.at}`, "liquidation-risk", body, "/portfolio", snapshot.at))
       }
     }
-    // A venue missing from a snapshot holds no debt any more, so its alerts can fire again.
-    for (const spokeId of [...notified.keys()]) if (!seen.has(spokeId)) notified.delete(spokeId)
+    // An account missing from a snapshot holds no debt any more, so its alerts can fire again.
+    for (const key of [...notified.keys()]) if (!seen.has(key)) notified.delete(key)
   }
   return items
 }
@@ -370,11 +390,12 @@ function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames): FeedItem
 
 /**
  * The history a new Sandbox wallet opens with, besides its starter rows (pledges, supplies and loops dated up to three
- * weeks back) and its Umbrella cooldown: a health alert from a past dip on a starter loop, a filled swap and points
- * ready to redeem. The last two start unread, so the bell and For you have something to show on a first visit.
+ * weeks back) and its Umbrella cooldown: a filled swap and points ready to redeem, both unread so the bell and For you
+ * have something to show on a first visit. A starter loop's health alert comes from its live health
+ * (`loopHealthItems`), never a fixed figure that disagrees with Portfolio.
  */
-function starterHistory(startAt: number, loops: readonly FeedLoop[], names: FeedNames): FeedItem[] {
-  const items: FeedItem[] = [
+function starterHistory(startAt: number): FeedItem[] {
+  return [
     {
       id: `history:${startAt}:rewards`,
       category: "rewards",
@@ -396,20 +417,6 @@ function starterHistory(startAt: number, loops: readonly FeedLoop[], names: Feed
       readByDefault: false,
     },
   ]
-  const firstLoop = [...loops].sort((a, b) => a.openedAt - b.openedAt)[0]
-  if (firstLoop) {
-    items.push({
-      ...healthItem(
-        `history:${startAt}:health`,
-        "health",
-        line(names.market("multiply", firstLoop.marketSlug) ?? firstLoop.marketSlug, "1.46"),
-        "/loop",
-        startAt - 2 * DAY_MS - 5 * HOUR_MS,
-      ),
-      readByDefault: true,
-    })
-  }
-  return items
 }
 
 /** Every item of the wallet's feed at `now`; `applyFeedState` orders them and applies the read marks. */
@@ -420,7 +427,7 @@ export function buildFeed(records: FeedRecords, now: number): FeedItem[] {
     ...cooldownItems(records.tranches, now),
     ...borrowHealthItems(records.riskSnapshots, records.names),
     ...loopHealthItems(records.loops, records.names),
-    ...(startAt === null ? [] : starterHistory(startAt, records.loops, records.names)),
+    ...(startAt === null ? [] : starterHistory(startAt)),
   ]
   return items
     .filter((item) => item.createdAt <= now)
@@ -442,6 +449,44 @@ export function applyFeedState(items: readonly FeedItem[], state: FeedState | nu
 }
 
 type Ctx = QueryCtx | MutationCtx
+
+type StoredLoop = FeedLoop & { collateralAmount?: number; debtValueUsd?: number }
+
+/**
+ * A loop's health at today's price, as Loop and Portfolio show it (app/lib/sandbox-mode/loop-adapter.ts
+ * `sandboxLoopPositions`): collateral tokens x the collateral's oracle price (else the catalog's) x the market's
+ * liquidation threshold / debt. Falls back to the stored figure when the market or amounts are unknown.
+ */
+export function liveLoopHealthFactor(loop: StoredLoop, oraclePriceUsd: number | null): FeedLoop["healthFactor"] {
+  const market = getMultiplyMarketById(loop.marketSlug)
+  const debt = loop.debtValueUsd
+  if (!market || typeof loop.collateralAmount !== "number" || typeof debt !== "number") return loop.healthFactor
+  if (!(debt > 0)) return "infinity"
+  const priceUsd = oraclePriceUsd ?? market.collateralAsset.priceUsd
+  if (!(Number.isFinite(priceUsd) && priceUsd > 0)) return loop.healthFactor
+  return (loop.collateralAmount * priceUsd * market.risk.liquidationThreshold) / debt
+}
+
+/** The oracle price Loop reads for a collateral symbol: any row not marked invalid. */
+async function loopOraclePriceUsd(ctx: Ctx, symbol: string): Promise<number | null> {
+  const row = await ctx.db
+    .query("tokenPrices")
+    .withIndex("by_symbol", (q) => q.eq("symbol", symbol.toLowerCase()))
+    .unique()
+  if (!row || row.status === "invalid" || !Number.isFinite(row.priceUsd) || row.priceUsd <= 0) return null
+  return row.priceUsd
+}
+
+async function liveLoops(ctx: Ctx, loops: readonly StoredLoop[]): Promise<FeedLoop[]> {
+  return Promise.all(
+    loops.map(async (loop) => {
+      if (loop.status !== "open") return loop
+      const symbol = getMultiplyMarketById(loop.marketSlug)?.collateralAsset.symbol
+      const price = symbol ? await loopOraclePriceUsd(ctx, symbol) : null
+      return { ...loop, healthFactor: liveLoopHealthFactor(loop, price) }
+    }),
+  )
+}
 
 async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
   const [transactions, tranches, riskSnapshots, loops, markets] = await Promise.all([
@@ -475,7 +520,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
     transactions: transactions.map((row) => ({ ...row, id: String(row._id) })),
     tranches: tranches.map((row) => ({ ...row, id: String(row._id) })),
     riskSnapshots,
-    loops,
+    loops: await liveLoops(ctx, loops),
     names: {
       market: (scope, slug) => (slug ? marketNames.get(`${scope}:${slug}`) : undefined),
       spoke: (spokeId) => venues.get(spokeId),
