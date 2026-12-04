@@ -33,12 +33,21 @@ const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 /**
- * A Quick action (H18): a soft tile, the light brand tint with no border and the 6px control corner, its brand icon
- * over a short label. Three fit across the 340px panel and a 390px phone: 12px labels and 2px side padding leave each
- * label about 90px, and the longest English one ("Pledge LP") takes 54px.
+ * A Quick action (H18), drawn like a system quick-settings tile: a gray tile one clear step off the panel (--tile, in
+ * both themes), no border, the 6px control corner, its Avana cyan icon at the top left and its label at the bottom left
+ * in the text colour. The first action (Deposit) is the accent tile, solid cyan with white icon and label, as a system
+ * panel marks its active tile. Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
+ * and 8px side padding leave each label about 84px, and the longest English one ("Pledge LP") takes 54px; a longer
+ * translation wraps and the tile grows.
  */
 export const QUICK_ACTION_TILE_CLASS =
-  "flex h-full w-full min-w-0 flex-col items-center justify-center gap-1.5 break-words rounded-radius-control bg-brand-soft px-0.5 py-2.5 text-center text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand/15 focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand"
+  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-[hsl(var(--tile-hover))] focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand"
+
+/** The accent tile (the first action): solid Avana cyan, white icon and label in both themes. */
+export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
+  QUICK_ACTION_TILE_CLASS,
+  "bg-brand text-white hover:bg-brand/90 [&_svg]:text-white",
+)
 
 /** The banner at the panel's top: the Sandbox, a test network, or nothing on mainnet. */
 function useModeBanner(sandbox: boolean): { text: string; sandbox: boolean } | null {
@@ -209,10 +218,15 @@ function AccountPanelBody({
 
       <div ref={valueSlot} className="px-4 pt-3 empty:hidden" data-account-slot="value" />
 
-      <ul className="grid grid-cols-3 gap-1.5 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
-        {QUICK_ACTIONS.map((action) => (
+      <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
+        {QUICK_ACTIONS.map((action, index) => (
           <li key={action.href} className="flex min-w-0">
-            <Link href={action.href} prefetch={false} onClick={onClose} className={QUICK_ACTION_TILE_CLASS}>
+            <Link
+              href={action.href}
+              prefetch={false}
+              onClick={onClose}
+              className={index === 0 ? QUICK_ACTION_ACCENT_TILE_CLASS : QUICK_ACTION_TILE_CLASS}
+            >
               <ActionIcon label={action.icon} />
               <span>{t(action.label)}</span>
             </Link>
