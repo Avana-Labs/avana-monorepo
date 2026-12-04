@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react"
 import { ConnectKitButton, useSIWE } from "connectkit"
 import { useAccount, useDisconnect } from "wagmi"
+import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -20,6 +22,13 @@ import { Button } from "@/components/ui/button"
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
+
+/**
+ * How long a sign-in signature may wait unanswered. A request the wallet drops (its account switched while it was
+ * open) never settles, so without this the header stayed on "Signing in…" for good; after it the wallet disconnects
+ * and Connect shows again.
+ */
+export const SIGN_IN_TIMEOUT_MS = 120_000
 
 /**
  * Whether this control is the one on screen: the header mounts a desktop control (1024px and up) and a phone one, and
@@ -52,6 +61,45 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const { isWrongNetwork, targetChainName, isSwitching, switchToTargetChain } = useWrongNetwork()
   const { consumeAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
+  const { disconnect } = useDisconnect()
+
+  // The latest SIWE and disconnect handles, for the timers below (their identities change between renders).
+  const siweRef = useRef(siwe)
+  const disconnectRef = useRef(disconnect)
+  useEffect(() => {
+    siweRef.current = siwe
+    disconnectRef.current = disconnect
+  })
+
+  // A signature asked of one account while the wallet switches to another never settles: drop it at once, so the
+  // auto-prompt below asks the new account (or "Sign in" shows for it).
+  const signingForRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!signingIn || !isOnScreen(size)) {
+      signingForRef.current = null
+      return
+    }
+    const current = accountAddress?.toLowerCase() ?? null
+    if (signingForRef.current == null) {
+      signingForRef.current = current
+      return
+    }
+    if (current && current !== signingForRef.current) {
+      signingForRef.current = null
+      siweRef.current?.reset?.()
+    }
+  }, [accountAddress, signingIn, size])
+
+  // A signature left unanswered ends the attempt: the wallet disconnects and Connect shows again. Only the control on
+  // screen keeps the timer, so the header's two controls do not both disconnect.
+  useEffect(() => {
+    if (!signingIn || !isOnScreen(size)) return
+    const timer = window.setTimeout(() => {
+      siweRef.current?.reset?.()
+      disconnectRef.current()
+    }, SIGN_IN_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [signingIn, size])
 
   // A user-initiated connect goes "connecting" → "connected"; a session restored on reload goes
   // "reconnecting" → "connected" and is left alone. The flag survives a wrong-network detour, so
@@ -147,6 +195,44 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
             </button>
           )
         }
+        if (!isSignedIn && signingIn) {
+          // Waiting on the wallet's signature: still a control, whose menu asks again or disconnects, so a request the
+          // wallet lost never leaves the header stuck.
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  {...WALLET_CTA_BUTTON}
+                  className={cn(cta, "gap-1.5")}
+                  aria-label={t("Signing in…")}
+                  data-signing-in=""
+                >
+                  {t("Signing in…")}
+                  <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => {
+                    siwe?.reset?.()
+                    void Promise.resolve(siwe?.signIn?.()).catch(() => undefined)
+                  }}
+                >
+                  {t("Try again")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    siwe?.reset?.()
+                    disconnect()
+                  }}
+                >
+                  {t("Disconnect")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        }
         if (!isSignedIn) {
           return (
             <Button
@@ -154,13 +240,12 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
               {...WALLET_CTA_BUTTON}
               onClick={() => {
                 markGetStartedIntent()
-                void siwe?.signIn?.()
+                void Promise.resolve(siwe?.signIn?.()).catch(() => undefined)
               }}
-              disabled={signingIn}
               className={cta}
               aria-label={t("Sign in")}
             >
-              {signingIn ? t("Signing in…") : t("Sign in")}
+              {t("Sign in")}
             </Button>
           )
         }
