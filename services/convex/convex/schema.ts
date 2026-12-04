@@ -277,6 +277,11 @@ export default defineSchema({
     source: v.union(v.literal("live"), v.literal("history")),
     blockNumber: dec,
     values: v.record(v.string(), dec),
+    /**
+     * True on made-up history of a testnet (seed/sepoliaHistory.ts): a `live` bucket at block 0, before the scope's first
+     * real sample. Every reader treats it as history; an import of the same bucket replaces it with the real row.
+     */
+    seeded: v.optional(v.boolean()),
   })
     .index("by_scope", ["scopeKind", "scopeKey", "resolution", "bucketStart"])
     .index("by_bucket", ["scopeKind", "scopeKey", "resolution", "bucketStart", "source"])
@@ -609,6 +614,23 @@ export default defineSchema({
     seriesSchemaVersion: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_chain", ["chainId"]),
+
+  /**
+   * Progress of the made-up history of a testnet (seed/sepoliaHistory.ts). Per chain one row, `key` "chain": "running"
+   * until every charted scope is marked, then "done" (a later run changes nothing), with the run's clock and the cutoff
+   * of scopes without a stored real sample (seconds). Per scope one row, `key` `scopeKind:scopeKey`, once its buckets
+   * are written ("seeded", `until` bounding their starts) or found not needed ("skipped").
+   */
+  seededHistory: defineTable({
+    chainId: v.number(),
+    key: v.string(),
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("seeded"), v.literal("skipped")),
+    cutoff: v.optional(v.number()),
+    now: v.optional(v.number()),
+    rows: v.number(),
+    until: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_key", ["chainId", "key"]),
 
   ingestCheckpointHistory: defineTable({
     chainId: v.number(),
