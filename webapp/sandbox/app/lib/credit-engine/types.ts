@@ -192,6 +192,12 @@ export type BorrowAccountState = {
   walletId: string
   walletBalanceUsd6: bigint
   walletLpBalancesUsd6: Record<string, bigint>
+  /**
+   * The wallet's unpledged LP per market as an 18-decimal token count. Where a market has one, its
+   * `walletLpBalancesUsd6` is this count at the market's live LP price (`walletLpValueUsd6`), repriced whenever that
+   * price moves, so the Pledge form shows what Portfolio shows rather than the dollars of the last hydration.
+   */
+  walletLpTokens?: Record<string, bigint>
   walletReturnedLpBalancesUsd6?: Record<string, bigint>
   interestSettledUsd6: bigint
   lastUpdatedAt: number

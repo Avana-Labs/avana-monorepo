@@ -20,6 +20,7 @@ function cloneState(state: BorrowSystemState): BorrowSystemState {
     accounts[id] = {
       ...account,
       walletLpBalancesUsd6: { ...(account.walletLpBalancesUsd6 ?? {}) },
+      ...(account.walletLpTokens ? { walletLpTokens: { ...account.walletLpTokens } } : {}),
       walletReturnedLpBalancesUsd6: { ...(account.walletReturnedLpBalancesUsd6 ?? {}) },
       collateralPositions: (account.collateralPositions ?? []).map((position) => ({ ...position })),
       debtPositions: (account.debtPositions ?? []).map((position) => ({ ...position })),
@@ -175,6 +176,12 @@ function applySupplyCollateralAction(
   market.snapshot.totalLiquidityUsd6 += action.amountUsd6
   market.snapshot.availableUsd6 += action.amountUsd6
   account.walletLpBalancesUsd6[action.marketId] = walletLpBalanceUsd6 - action.amountUsd6
+  // The tracked token count moves with the pledge, so the balance keeps repricing from what is left.
+  const walletTokens = account.walletLpTokens?.[action.marketId]
+  if (account.walletLpTokens && walletTokens !== undefined) {
+    account.walletLpTokens[action.marketId] =
+      account.walletLpBalancesUsd6[action.marketId] === 0n || walletTokens <= tokenAmount ? 0n : walletTokens - tokenAmount
+  }
   const returnedLpBalanceUsd6 = account.walletReturnedLpBalancesUsd6?.[action.marketId] ?? 0n
   if (returnedLpBalanceUsd6 > 0n) {
     const consumedReturnedLpUsd6 = returnedLpBalanceUsd6 > action.amountUsd6 ? action.amountUsd6 : returnedLpBalanceUsd6
@@ -304,6 +311,9 @@ function applyRemoveCollateralAction(
   market.snapshot.availableUsd6 =
     market.snapshot.availableUsd6 > removeUsd6 ? market.snapshot.availableUsd6 - removeUsd6 : 0n
   account.walletLpBalancesUsd6[position.marketId] = (account.walletLpBalancesUsd6[position.marketId] ?? 0n) + removeUsd6
+  if (account.walletLpTokens) {
+    account.walletLpTokens[position.marketId] = (account.walletLpTokens[position.marketId] ?? 0n) + tokenAmount
+  }
   account.walletReturnedLpBalancesUsd6 = {
     ...(account.walletReturnedLpBalancesUsd6 ?? {}),
     [position.marketId]: (account.walletReturnedLpBalancesUsd6?.[position.marketId] ?? 0n) + removeUsd6,
