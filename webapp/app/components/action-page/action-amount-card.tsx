@@ -80,7 +80,7 @@ function useFitAmountFontSize(text: string) {
 }
 
 const AMOUNT_MIRROR_CLASS =
-  "pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap font-medium leading-none tracking-[-0.04em]"
+  "pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap font-normal leading-none tracking-[-0.04em]"
 
 export type ActionAssetOption = {
   id: string
@@ -327,7 +327,7 @@ export function ActionAmountCard({
             title={displayAmount || "0"}
             style={{ fontSize: `${fit.fontPx}px` }}
             className={cn(
-              "truncate font-medium leading-none tracking-[-0.04em]",
+              "truncate font-normal leading-none tracking-[-0.04em]",
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
             )}
           >
@@ -375,7 +375,7 @@ export function ActionAmountCard({
               }}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(
-                "w-full border-0 bg-transparent p-0 font-medium leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
+                "w-full border-0 bg-transparent p-0 font-normal leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
                 amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
               )}
               placeholder="0"
