@@ -1,21 +1,23 @@
 "use client"
 
-import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getPoolHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
+import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
+import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
   HeroIdentityFrame,
+  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
 type PoolHeroProps = {
@@ -27,11 +29,25 @@ type PoolHeroProps = {
 }
 
 /**
- * The pool's address chips (Contract, Vault, Risk manager, Oracle). The identity row shows them at its end from `sm`
- * up and on a row under the title on phones (HeroIdentityFrame).
+ * The pool's round links (website, X, share). The identity row shows them from `sm` up; on phones the page puts them
+ * at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`), so they no longer take a row of their own.
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
-  return <HeroAddressChips rows={detail.about?.stats} />
+  const { t } = useTranslation()
+  const contract = detail.hero.contract ?? null
+  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
+    ? detail.hero.explorerUrl
+    : (contract?.explorerHref ?? null)
+  const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
+  return (
+    <HeroLinks
+      xLabel={t("X")}
+      onWebsite={() => openExternal(websiteHref)}
+      onX={() => openExternal(xHref)}
+      onShare={() => navigator.clipboard.writeText(window.location.href)}
+      shareIconClassName={POOL_SHARE_ICON_CLASS}
+    />
+  )
 }
 
 export function PoolHeroIdentity({

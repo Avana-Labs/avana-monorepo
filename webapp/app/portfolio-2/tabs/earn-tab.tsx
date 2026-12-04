@@ -38,9 +38,15 @@ function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-/** What the wallet can deposit: its APY over a year's earnings at every width; below xl the row's tap opens Deposit. */
+/**
+ * What the wallet can deposit: its APY over a year's earnings at every width, and from sm the wallet's balance of the
+ * token over its value, as the detail pages' tables show it; below xl the row's tap opens Deposit.
+ */
 function depositableColumns(t: (key: string) => string): AccountTableColumn[] {
-  return [{ id: "apy", label: t("APY"), kind: "compact", showFrom: "phone" }]
+  return [
+    { id: "apy", label: t("APY"), kind: "compact", showFrom: "phone" },
+    { id: "wallet", label: t("Wallet balance"), kind: "metric", showFrom: "sm" },
+  ]
 }
 
 /** The Lend data the current Portfolio shows, valued at live prices (the table sums to the headline). */
@@ -113,13 +119,14 @@ export function EarnTab({
           <EmptyList text={t("No deposits yet. Deposit an asset to start earning.")} />
         ) : (
           <AccountTable columns={depositColumns(t)} actionLabel={t("Withdraw")}>
-            {deposits.map((inv) => {
+            {deposits.map((inv, index) => {
               const marketId = inv.marketId ?? inv.symbol.toLowerCase()
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               return (
                 <AccountTableRow
                   key={inv.id}
+                  index={index}
                   testId="portfolio2-earn-deposit"
                   href={href}
                   linkLabel={`${t("Withdraw")} ${inv.symbol}`}
@@ -149,19 +156,26 @@ export function EarnTab({
           <EmptyList text={t("No wallet tokens can be deposited right now.")} />
         ) : (
           <AccountTable columns={depositableColumns(t)} actionLabel={t("Deposit")}>
-            {depositable.map((token) => {
+            {depositable.map((token, index) => {
               const href = actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })
               return (
                 <AccountTableRow
                   key={token.marketId}
+                  index={index}
                   testId="portfolio2-earn-depositable"
                   href={href}
                   linkLabel={`${t("Deposit")} ${token.symbol}`}
                   icon={<TokenIcon symbol={token.symbol} size="md" />}
                   title={token.symbol}
-                  subtitle={m(
-                    t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()),
-                  )}
+                  // Phones have no Wallet balance column: the amount held stays under the name there.
+                  subtitle={
+                    <>
+                      <span className="sm:hidden">
+                        {m(t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()))}
+                      </span>
+                      <span className="max-sm:hidden">{t("Lend Spoke")}</span>
+                    </>
+                  }
                   cells={[
                     <AccountFigure
                       key="apy"
@@ -173,6 +187,11 @@ export function EarnTab({
                           summary(yearlyEarningsUsd(token.valueUsd, token.apyPct)),
                         ),
                       )}
+                    />,
+                    <AccountFigure
+                      key="wallet"
+                      value={m(formatTokenQuantity(token.balance, token.symbol))}
+                      caption={m(exact(token.valueUsd))}
                     />,
                   ]}
                   action={<AccountAction href={href} icon="deposit" label={t("Deposit")} primary />}

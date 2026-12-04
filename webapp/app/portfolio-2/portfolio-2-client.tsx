@@ -3,35 +3,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
-import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
-import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
-import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
 import { TAB_CLASS } from "@/app/lib/ui/type-scale"
-import { cn } from "@/lib/utils"
-import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
-import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
+import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
-import { walletTabFigures } from "./tabs/wallet-tab-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
 
@@ -44,28 +35,7 @@ function resolveTab(tab: string | null): TabId {
   return "wallet"
 }
 
-const MASK = "••••"
 const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toISOString(), "1M")
-
-/**
- * The Wallet tab's own total and row count (tabs/wallet-tab.tsx): the same balance rows plus the Sandbox wallet's
- * Umbrella stake tokens, so the tab strip's "Wallet" figure and count match the tab's "Wallet balance" and its rows.
- */
-function useWalletTabBalance(walletId: string): { balanceUsd: number; rowCount: number } {
-  const balances = useConvexProductWalletBalances(walletId)
-  const priceFor = useCanonicalPriceFor()
-  const sandboxUmbrella = (
-    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
-  )?.umbrella
-  return useMemo(() => {
-    const rows = selectDashboardWalletValueRows(
-      buildDashboardWalletBalanceRows({ walletId, balances: balances ?? undefined, priceFor }),
-    )
-    const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
-    const pools = rows.filter((row) => row.isLpToken)
-    return { balanceUsd: walletTabFigures(tokens, pools).balanceUsd, rowCount: tokens.length + pools.length }
-  }, [balances, priceFor, sandboxUmbrella, walletId])
-}
 
 export function Portfolio2Client() {
   const { t } = useTranslation()
@@ -83,15 +53,12 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact, summary: summaryAmount } = useCurrency()
   const summary = useDashboardPortfolioSummary(walletId)
   const lend = usePortfolioLendData()
   const lendMetrics = buildLendBalanceMetrics(lend.data)
   const borrow = usePortfolioBorrow()
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
-  const walletBalance = useWalletTabBalance(walletId)
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
@@ -151,25 +118,13 @@ export function Portfolio2Client() {
     historyLabel,
   )
 
-  const accountCount = borrow.groups.reduce((sum, group) => sum + group.accounts.length, 0)
-  const depositCount = lend.data.investments.filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0).length
-  const m = (value: string) => (showDollarAmounts ? value : MASK)
-  const collateralUsd = borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0) + loopsOutside.collateralUsd
-  const loopEquity = loops.rows.reduce((sum, row) => sum + loopEquityUsd(row), 0)
-  const loopApy = loopsNetApyPct(loops.rows)
-
-  const tabSummary: Record<TabId, string> = {
-    // The Wallet tab's "Wallet balance", in the same format, so the two read the same number.
-    wallet: `${t("Wallet")} ${m(summaryAmount(walletBalance.balanceUsd))}`,
-    lend: `${t("Supplied")} ${m(exact(lendMetrics.totalSuppliedUsd))} · ${t("Net APY")} ${formatApy(lendMetrics.netApyPct)}`,
-    borrow: `${t("Collateral")} ${m(exact(collateralUsd))} · ${t("Debt")} ${m(exact(figures.borrowedUsd))}`,
-    loop: `${t("Equity")} ${m(exact(loopEquity))}${loopApy != null ? ` · ${t("Net APR")} ${formatApy(loopApy)}` : ""}`,
-  }
-  const tabs: { id: TabId; label: string; count: number }[] = [
-    { id: "wallet", label: t("Wallet"), count: walletBalance.rowCount },
-    { id: "lend", label: t("Earn"), count: depositCount },
-    { id: "borrow", label: t("Borrow"), count: accountCount },
-    { id: "loop", label: t("Loop"), count: loops.rows.length },
+  // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
+  // four figures).
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "wallet", label: t("Wallet") },
+    { id: "lend", label: t("Earn") },
+    { id: "borrow", label: t("Borrow") },
+    { id: "loop", label: t("Loop") },
   ]
 
   return (
@@ -186,8 +141,8 @@ export function Portfolio2Client() {
       */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
         {/*
-          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart (310px, the balance over it,
-          the ranges and line tabs 8px under it); For you (P26: in the slot the four figures had) and the tabs each
+          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (200px, the balance
+          over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}
         <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
@@ -197,7 +152,6 @@ export function Portfolio2Client() {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
               <UnderlineTabStrip
-                // The counts in the shared strip's cyan badges, under its cyan underline (P34b).
                 items={tabs}
                 value={tab}
                 onChange={handleTab}
@@ -207,15 +161,6 @@ export function Portfolio2Client() {
                 // 14px medium, muted until chosen (P28): under the section titles and the balance.
                 tabClassName={TAB_CLASS}
               />
-              {/* Phones: Wallet's and Earn's own figures under the strip repeat this line, so it shows from sm (P34b). */}
-              <span
-                className={cn(
-                  "pb-3 text-[13px] text-muted-foreground sm:pb-4",
-                  (tab === "wallet" || tab === "lend") && "max-sm:hidden",
-                )}
-              >
-                {tabSummary[tab]}
-              </span>
             </div>
             <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (

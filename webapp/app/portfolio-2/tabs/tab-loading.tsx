@@ -10,24 +10,23 @@ import {
   TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
   TABLE_CELL_PADDING_CLASS,
-  TABLE_CELL_PADDING_TRAILING_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
 import {
+  ACTION_CELL_PADDING_CLASS,
+  ASSET_CELL_PADDING_CLASS,
   AccountTable,
   FULL_TABLE_ONLY,
-  assetCellPaddingClass,
   useAccountCellClass,
-  useAccountTableShape,
   type AccountTableColumn,
 } from "./account-table"
-import { SpokeGroupCard } from "./group-primitives"
+import { SpokeGroupSection } from "./group-primitives"
 
 /**
  * A Portfolio 2 tab while the wallet's positions load: the tab's own frame (its four figures, its list headings and
- * Spoke cards over the tab's own table, from list-primitives, group-primitives and account-table) with grey bars
+ * Spoke groups over the tab's own table, from list-primitives, group-primitives and account-table) with grey bars
  * where the values go, so the tab fills in where it was drawn. After a long wait it offers Try again
  * (DashboardLoading).
  */
@@ -43,16 +42,16 @@ function makeInert(node: HTMLElement | null) {
 }
 
 /**
- * A Spoke card as the Borrow and Loop tabs draw it: its header (venue icon and title) over its account table, with the
- * tab's own column headings and two compact rows.
+ * A Spoke group as the Borrow tab draws it: its title (venue icon and name) over its account table, with the tab's own
+ * column headings and two rows.
  */
-function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] }) {
+function SpokeGroupLoading({ columns }: { columns: readonly AccountTableColumn[] }) {
   return (
-    <SpokeGroupCard
+    <SpokeGroupSection
       header={
         <div className="flex min-w-0 items-center gap-2">
           <Skeleton className="size-[22px] shrink-0 rounded-full" />
-          <span className="text-[14px]">
+          <span className="text-[16px]">
             <Bar className="w-40" />
           </span>
         </div>
@@ -64,25 +63,22 @@ function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] 
           <AccountRowLoading key={index} cellCount={columns.length} />
         ))}
       </AccountTable>
-    </SpokeGroupCard>
+    </SpokeGroupSection>
   )
 }
 
 /**
- * A row as AccountTableRow draws it: from xl its # in a numbered table, a 32px icon over two lines, its figures and,
- * from xl, its button, each at the widths its column shows (M1).
+ * A row as AccountTableRow draws it: from xl its #, a 32px icon over two lines, its figures and, from xl, its button,
+ * each at the widths its column shows (M1).
  */
 function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
-  const { indexed } = useAccountTableShape()
   return (
     <tr className={TABLE_ROW_CLASS} data-testid="portfolio2-account-row-loading">
-      {indexed ? (
-        <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, FULL_TABLE_ONLY)}>
-          <Bar className="w-3" />
-        </td>
-      ) : null}
-      <td className={cn(assetCellPaddingClass(indexed), tableStickyCell("body"))}>
+      <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, FULL_TABLE_ONLY)}>
+        <Bar className="w-3" />
+      </td>
+      <td className={cn(ASSET_CELL_PADDING_CLASS, tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0">
@@ -102,8 +98,9 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
           </div>
         </td>
       ))}
-      <td className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", FULL_TABLE_ONLY)}>
-        <Skeleton className="ml-auto h-7 w-[88px] rounded-radius-control" />
+      <td className={cn(ACTION_CELL_PADDING_CLASS, "text-right", FULL_TABLE_ONLY)}>
+        {/* The row's split button (label, divider, icon): about 104px, from Loop's 95 to Withdraw's 122. */}
+        <Skeleton className="ml-auto h-7 w-[104px] rounded-radius-control" />
       </td>
     </tr>
   )
@@ -114,15 +111,12 @@ export function ListTabLoading({
   stats,
   heading,
   columns,
-  indexed = false,
   onRetry,
 }: {
   stats: readonly [string, string, string, string]
   heading: string
   /** The first table's value columns, as the tab draws them. */
   columns: readonly AccountTableColumn[]
-  /** Whether that table is numbered (Wallet's tokens). */
-  indexed?: boolean
   onRetry: () => void
 }) {
   const { t } = useTranslation()
@@ -136,7 +130,7 @@ export function ListTabLoading({
         </div>
         <section>
           <ListHeading title={t(heading)} note={<Bar className="w-24" />} />
-          <AccountTable columns={columns} indexed={indexed}>
+          <AccountTable columns={columns}>
             {[0, 1, 2].map((index) => (
               <AccountRowLoading key={index} cellCount={columns.length} />
             ))}
@@ -147,18 +141,29 @@ export function ListTabLoading({
   )
 }
 
-/** The Borrow and Loop tabs: one Spoke card per group, its table under the tab's own columns. */
+/** The Borrow tab: its four figures, then one Spoke group, its table under the tab's own columns. */
 export function SpokeTabLoading({
   onRetry,
   columns,
+  stats,
 }: {
   onRetry: () => void
   columns: readonly AccountTableColumn[]
+  /** The tab's four figures, as it opens on them. */
+  stats?: readonly [string, string, string, string]
 }) {
+  const { t } = useTranslation()
   return (
     <DashboardLoading onRetry={onRetry}>
-      <div className="space-y-4" ref={makeInert} aria-hidden data-testid="portfolio2-tab-loading">
-        <SpokeCardLoading columns={columns} />
+      <div className="space-y-8" ref={makeInert} aria-hidden data-testid="portfolio2-tab-loading">
+        {stats ? (
+          <div className={TAB_STATS_GRID_CLASS}>
+            {stats.map((label) => (
+              <TabStatLoading key={label} label={t(label)} />
+            ))}
+          </div>
+        ) : null}
+        <SpokeGroupLoading columns={columns} />
       </div>
     </DashboardLoading>
   )

@@ -2,6 +2,7 @@ import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { BorrowableAssetsPanel } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
+import { ActionIcon } from "@/app/components/action-icon"
 
 const wbtc: BorrowableAsset = {
   id: "uni-v3-bluechip:wbtc",
@@ -81,5 +82,15 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(getAllByRole("img", { name: "Utilization 70%" }).length).toBeGreaterThan(0)
     expect(queryAllByRole("button", { name: "Deposit" })).toHaveLength(0)
     expect(getAllByRole("button", { name: "Borrow" }).length).toBeGreaterThan(0)
+  })
+
+  // The list tables' row buttons read as one split button: the label, a thin divider, then the action's icon.
+  it("ends the row on Borrow, then a divider and the borrow icon, named Borrow alone", () => {
+    const { getByRole } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
+    const button = getByRole("button", { name: "Borrow" })
+    expect(button.textContent).toBe("Borrow")
+    expect(button.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    const borrow = render(<ActionIcon label="borrow" className="size-3.5 shrink-0" />).container.innerHTML
+    expect(button.querySelector("svg")?.outerHTML).toBe(borrow)
   })
 })

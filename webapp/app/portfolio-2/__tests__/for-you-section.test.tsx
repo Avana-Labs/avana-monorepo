@@ -33,7 +33,7 @@ vi.mock("../use-depositable-tokens", () => ({
   useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings }),
 }))
 vi.mock("@/app/components/token-icon", () => ({
-  TokenIcon: ({ symbol }: { symbol: string }) => <span data-token-icon={symbol} />,
+  TokenIcon: ({ symbol, size }: { symbol: string; size?: string }) => <span data-token-icon={symbol} data-size={size} />,
 }))
 vi.mock("@/app/lib/token-icons", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/token-icons")>()),
@@ -96,17 +96,20 @@ afterEach(() => {
 
 // P33: wireframe 4's For you: one card per product, each this wallet's best market there.
 describe("For you", () => {
-  it("shows three cards, Lend, Borrow and Loop, each with its icon, headline, figure and one button", () => {
+  it("shows three cards, Lend, Borrow and Loop, each with its rate, icon and market name, the whole card one link", () => {
     render(<ForYouSection />)
     expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["lend", "borrow", "loop"])
-    expect(headline("lend")).toBe("Earn {apy} on {symbol}".replace("{apy}", "9.50%").replace("{symbol}", "GHO"))
-    expect(headline("borrow")).toBe("Borrow {symbol} at {rate}".replace("{symbol}", "GHO").replace("{rate}", "3.90%"))
-    expect(headline("loop")).toBe("Loop {pair} · {apy} APY".replace("{pair}", "WETH/USDT").replace("{apy}", "70.80%"))
-    // The token or the pair itself, no tile.
-    expect(Array.from(cardOf("loop")!.querySelectorAll("[data-token-icon]"), (icon) => icon.getAttribute("data-token-icon"))).toEqual([
-      "WETH",
-      "USDT",
-    ])
+    // The market's name, as the trending rows title a market; the rate shows once, as the card's figure.
+    expect(headline("lend")).toBe("GHO")
+    expect(headline("borrow")).toBe("GHO")
+    expect(headline("loop")).toBe("WETH/USDT")
+    for (const card of cards()) {
+      expect(card.textContent?.match(/\d+\.\d+%/g) ?? []).toHaveLength(1)
+    }
+    // The token or the pair itself, no tile, at 32px.
+    const icons = Array.from(cardOf("loop")!.querySelectorAll("[data-token-icon]"))
+    expect(icons.map((icon) => icon.getAttribute("data-token-icon"))).toEqual(["WETH", "USDT"])
+    expect(icons.map((icon) => icon.getAttribute("data-size"))).toEqual(["md", "md"])
     for (const card of cards()) {
       expect(card.querySelectorAll("a")).toHaveLength(1)
       expect(card.querySelector(".bg-amber-500\\/10, .bg-muted")).toBeNull()
@@ -119,7 +122,12 @@ describe("For you", () => {
     expect(href("lend")).toBe("/actions/lend/deposit?market=gho&return=%2Fportfolio")
     expect(href("borrow")).toBe("/actions/borrow/borrow?market=pool-weth-usdc&asset=gho&return=%2Fportfolio")
     expect(href("loop")).toBe("/actions/loop/loop?market=loop-weth-usdt&return=%2Fportfolio")
-    expect(cards().map((card) => card.querySelector("a")?.textContent)).toEqual(["Deposit", "Borrow", "Loop"])
+    // The card has no text button: its link names the action, the market and the rate.
+    const names = cards().map((card) => card.querySelector("a")?.getAttribute("aria-label"))
+    expect(names[0]).toMatch(/^Deposit GHO, \d+\.\d+% Supply APY$/)
+    expect(names[1]).toMatch(/^Borrow GHO, \d+\.\d+% Borrow APR$/)
+    expect(names[2]).toMatch(/^Loop WETH\/USDT, \d+\.\d+% Net APY$/)
+    for (const card of cards()) expect(card.querySelector("button")).toBeNull()
   })
 
   it("picks the wallet's own markets: the token it holds, and the pool and Loop of the LP it holds", () => {
@@ -129,7 +137,7 @@ describe("For you", () => {
     render(<ForYouSection />)
     expect(headline("lend")).toContain("USDC")
     expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
-    expect(headline("borrow")).toContain("4.40%")
+    expect(cardOf("borrow")).toHaveTextContent("4.40%")
     expect(cardOf("borrow")).toHaveTextContent("With your {pair} LP".replace("{pair}", "USDC/USDT"))
     expect(headline("loop")).toContain("USDC/USDT")
   })
@@ -142,27 +150,32 @@ describe("For you", () => {
     expect(headline("loop")).toContain("WETH/USDT")
   })
 
-  it("shows the key figure large in brand cyan over its label, with Hot markets' Preview label", () => {
+  it("opens on the rate, 26px in brand cyan at the normal weight, over its label, with Hot markets' Preview label", () => {
     state.markets = [...LEND, { ...LOOPS[0], preview: true }]
     render(<ForYouSection />)
-    const figure = cardOf("loop")!.querySelector(".font-data")!
+    const figure = cardOf("loop")!.querySelector("[data-for-you-rate]")!
     expect(figure.textContent).toBe("70.80%")
     expect(figure.className).toContain("text-brand")
-    expect(figure.className).toContain("text-[20px]")
+    expect(figure.className).toContain("text-[26px]")
+    expect(figure.className).toContain("font-normal")
+    expect(figure.className).toContain("leading-none")
+    // The rate comes first in the card.
+    expect(cardOf("loop")!.querySelector("a")!.firstElementChild).toBe(figure)
     expect(cardOf("loop")).toHaveTextContent("Net APY · Preview")
     expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
   })
 
-  it("lets a headline take two lines and keeps the button on one, brand-filled with white text", () => {
+  it("keeps the name and the reason on one line each, and ends on a round brand arrow with a white icon", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
-      expect(card.querySelector("h3")?.className).toContain("line-clamp-2")
-      const button = card.querySelector("a")!
-      expect(button.className).toContain("whitespace-nowrap")
-      expect(button.className).toContain("bg-brand")
-      expect(button.className).toContain("text-brand-foreground")
-      // The type scale's row button, so its size follows the rest of the page's buttons.
-      expect(button.className).toContain("min-w-[88px]")
+      expect(card.querySelector("h3")?.className).toContain("truncate")
+      expect(card.querySelector("h3 + p")?.className).toContain("truncate")
+      const arrow = card.querySelector("svg")!.parentElement!
+      expect(arrow.getAttribute("aria-hidden")).toBe("true")
+      expect(arrow.className).toContain("size-7")
+      expect(arrow.className).toContain("rounded-full")
+      expect(arrow.className).toContain("bg-brand")
+      expect(arrow.className).toContain("text-white")
     }
   })
 

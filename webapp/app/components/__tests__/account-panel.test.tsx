@@ -25,6 +25,7 @@ import {
   ACCOUNT_ACTIVITY_HREF,
   AccountPanelMenu,
   ACCOUNT_PORTFOLIO_HREF,
+  QUICK_ACTION_ACCENT_TILE_CLASS,
   QUICK_ACTION_TILE_CLASS,
 } from "@/app/components/site-chrome/account-panel"
 import { useAccountPanelSlots } from "@/app/components/site-chrome/account-panel-slots"
@@ -149,17 +150,23 @@ describe("account panel", () => {
     expect(portfolio.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("lays all nine Quick actions out as soft tiles, three across: brand tint, no border, icon over label", () => {
+  it("lays all nine Quick actions out as gray tiles with cyan icons, the first one the solid cyan accent tile", () => {
     const { panel } = open()
     const grid = within(panel()).getByTestId("account-quick-actions")
     expect(classes(grid)).toEqual(expect.arrayContaining(["grid", "grid-cols-3"]))
     const tiles = within(grid).getAllByRole("link")
     expect(tiles.map((tile) => tile.textContent)).toEqual(QUICK_ACTIONS.map((action) => action.label))
     expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual(QUICK_ACTIONS.map((action) => action.href))
-    for (const tile of tiles) {
+    const [accent, ...rest] = tiles
+    expect(classes(accent)).toEqual(QUICK_ACTION_ACCENT_TILE_CLASS.split(" "))
+    expect(classes(accent)).toEqual(expect.arrayContaining(["bg-brand", "text-white", "[&_svg]:text-white"]))
+    for (const tile of rest) {
       expect(classes(tile)).toEqual(QUICK_ACTION_TILE_CLASS.split(" "))
+      expect(classes(tile)).toEqual(expect.arrayContaining(["bg-[hsl(var(--tile))]", "[&_svg]:text-brand"]))
+    }
+    for (const tile of tiles) {
       expect(classes(tile)).toEqual(
-        expect.arrayContaining(["bg-brand-soft", "rounded-radius-control", "flex-col", "[&_svg]:text-brand"]),
+        expect.arrayContaining(["rounded-radius-control", "flex-col", "items-start", "justify-between", "text-left"]),
       )
       expect(classes(tile).filter((name) => /^border/.test(name))).toEqual([])
       expect(tile.querySelector("svg")).not.toBeNull()

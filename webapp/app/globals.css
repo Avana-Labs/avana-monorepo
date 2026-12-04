@@ -108,6 +108,8 @@
     --surface-1: 0 0% 100%;
     --surface-2: 0 0% 92.2%;
     --surface-hover: 0 0% 93.5%; /* solid hover step for filled controls */
+    --tile: 0 0% 95%; /* #F2F2F2 account panel quick-action tile, a clear step off the panel */
+    --tile-hover: 0 0% 91%; /* #E8E8E8 */
     --hover-overlay: 0 0% 0% / 0.04; /* canonical hover wash for transparent-resting items */
     --field-top: 0 0% 100%; /* Uniswap-style emphasized top input — page-matching + border */
     --field-bottom: 0 0% 96.1%; /* #F5F5F5 — filled bottom input, no border */
@@ -201,6 +203,8 @@
     --surface-1: 0 0% 7%;
     --surface-2: 0 0% 13%;
     --surface-hover: 0 0% 17%; /* solid hover step for filled controls */
+    --tile: 0 0% 18%; /* #2E2E2E account panel quick-action tile, a clear step off the #212121 panel */
+    --tile-hover: 0 0% 22%; /* #383838 */
     --hover-overlay: 0 0% 100% / 0.04; /* canonical hover wash for transparent-resting items */
     --field-top: 0 0% 8.6%; /* #161616 — emphasized top input, subtle lift + border */
     --field-bottom: 0 0% 12.2%; /* #1F1F1F — filled bottom input, no border */
@@ -412,6 +416,9 @@
     font-weight: 360;
     line-height: 1.4;
     letter-spacing: 0;
+    /* Diatype's contextual alternates draw an "x" between digits as a multiplication sign, which turned every
+       address's "0x5…" into "0×5…". Addresses and hashes read as typed with them off. */
+    font-feature-settings: "calt" 0;
     /* Render text with grayscale antialiasing instead of the browser default
        (subpixel), which makes white-on-dark text look heavier/bolder than it is.
        This gives the lighter, crisper weight seen in comparable dashboards. */

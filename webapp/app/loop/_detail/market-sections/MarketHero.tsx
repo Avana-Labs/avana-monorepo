@@ -1,6 +1,5 @@
 "use client"
 
-import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -8,12 +7,15 @@ import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
+import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
+import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
   HeroIdentityFrame,
+  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
   HeroTwoPartTitle,
@@ -41,6 +43,12 @@ export function MarketHeroIdentity({
   const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract
+  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
+    ? detail.hero.explorerUrl
+    : (contract?.explorerHref ?? null)
+  const xHref = isSafeHeroLink(detail.pool?.hero.xUrl)
+    ? detail.pool!.hero.xUrl!
+    : `https://x.com/search?q=${encodeURIComponent(detail.market.pairLabel)}`
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
   // The identity row's chips, also handed to this page's next loading shell (T4). Every Loop pool is a Uniswap v4
@@ -86,7 +94,14 @@ export function MarketHeroIdentity({
         <HeroContractLine {...identity} />
       }
       // The same three links as the Borrow and Lend detail heroes: website, X and share.
-      links={<HeroAddressChips rows={detail.pool?.about.stats} />}
+      links={
+        <HeroLinks
+          xLabel="X"
+          onWebsite={() => openExternal(websiteHref)}
+          onX={() => openExternal(xHref)}
+          onShare={() => navigator.clipboard.writeText(window.location.href)}
+        />
+      }
       actions={actions}
     />
   )

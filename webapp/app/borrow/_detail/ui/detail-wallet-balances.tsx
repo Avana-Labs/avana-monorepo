@@ -3,7 +3,7 @@
 import { useCallback, useContext } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatTokenAmount } from "@/app/lib/format"
-import { TABLE_CAPTION_CLASS, TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+import { DETAIL_FIGURE_CLASS, DETAIL_FIGURE_MUTED_CLASS } from "@/app/lib/ui/detail-table"
 import {
   AvanaIdentityContext,
   BorrowSessionContext,
@@ -13,7 +13,6 @@ import { usd6ToNumber } from "@/app/lib/borrow-system/model/units"
 import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { cn } from "@/lib/utils"
 
 /** A wallet's balance of one token: the amount, and its USD value when the token has a price. */
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
@@ -72,18 +71,25 @@ export function useDetailWalletBalances(): DetailWalletBalances {
 }
 
 /**
- * A Wallet balance cell: the amount over its USD value (muted), or "—" when the wallet holds none. An LP's balance is
- * read in USD only, so it shows the USD value alone.
+ * A Wallet balance cell in the detail tables' look (lib/ui/detail-table.ts), on one line and right-aligned: the amount,
+ * then its USD value muted, or a muted "—" when the wallet holds none. An LP's balance is read in USD only, so it shows
+ * the USD value alone, as the figure.
  */
 export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; symbol?: string; usd: number | undefined }) {
   const { exact } = useCurrency()
   const held = amount !== undefined ? amount > 0 : (usd ?? 0) > 0
-  if (!held) return <div className={TABLE_CELL_NUMERIC_CLASS}>—</div>
-  if (amount === undefined) return <div className={TABLE_CELL_NUMERIC_CLASS}>{exact(usd ?? 0)}</div>
   return (
-    <>
-      <div className={TABLE_CELL_NUMERIC_CLASS}>{formatTokenAmount(amount, symbol)}</div>
-      {usd !== undefined ? <div className={cn(TABLE_CAPTION_CLASS, "tabular-nums whitespace-nowrap")}>{exact(usd)}</div> : null}
-    </>
+    <div className="flex items-center justify-end gap-2">
+      {!held ? (
+        <span className={DETAIL_FIGURE_MUTED_CLASS}>—</span>
+      ) : amount === undefined ? (
+        <span className={DETAIL_FIGURE_CLASS}>{exact(usd ?? 0)}</span>
+      ) : (
+        <>
+          <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol)}</span>
+          {usd !== undefined ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd)}</span> : null}
+        </>
+      )}
+    </div>
   )
 }

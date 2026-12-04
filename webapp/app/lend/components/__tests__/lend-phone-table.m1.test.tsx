@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
 import type { LendAssetRow } from "@/app/lib/data/lend-rows"
+import { ActionIcon } from "@/app/components/action-icon"
 import { LEND_TABLE_LAYOUT, LendAssetSpokes } from "../lend-asset-spokes"
 
 afterEach(() => cleanup())
@@ -89,5 +90,17 @@ describe("Lend table on phones", () => {
     const apy = table.querySelectorAll("tbody tr:first-child td")[2]
     if (apy) fireEvent.click(apy)
     expect(router.push).toHaveBeenCalledWith("/lend/markets/usdc", expect.anything())
+  })
+})
+
+// The list tables' row buttons read as one split button: the label, a thin divider, then the action's icon.
+describe("Lend table's row button", () => {
+  it("ends the row on Deposit, then a divider and the deposit icon, named Deposit alone", () => {
+    const { table } = renderTable()
+    const button = within(table).getByRole("button", { name: "Deposit" })
+    expect(button.textContent).toBe("Deposit")
+    expect(button.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    const deposit = render(<ActionIcon label="deposit" className="size-3.5 shrink-0" />).container.innerHTML
+    expect(button.querySelector("svg")?.outerHTML).toBe(deposit)
   })
 })

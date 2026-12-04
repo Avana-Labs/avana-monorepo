@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { captureException, openBugReportForm } from "@/app/lib/monitoring/sentry-client"
+import { diatypeFontFaceCss } from "@/app/lib/fonts/diatype"
 
 /**
  * Global error boundary — the last line of defence. It replaces the root layout
@@ -10,15 +11,6 @@ import { captureException, openBugReportForm } from "@/app/lib/monitoring/sentry
  * and self-contained (inline styles + local @font-face) so it renders even when
  * everything else has.
  */
-const diatypeFace = `
-@font-face {
-  font-family: "Diatype";
-  src: url("/fonts/diatype/core/ABCDiatypeVariable-Trial.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-`
 
 const GLOBAL_BUG_REPORT_LABELS = {
   formTitle: "Report a bug",
@@ -45,7 +37,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang="en">
       <head>
-        <style dangerouslySetInnerHTML={{ __html: diatypeFace }} />
+        <style dangerouslySetInnerHTML={{ __html: diatypeFontFaceCss }} />
       </head>
       <body
         style={{

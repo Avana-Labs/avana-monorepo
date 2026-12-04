@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import type { HotMarket } from "../hot-markets-model"
 
 const state = vi.hoisted(() => ({
@@ -51,7 +52,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const card = screen.getByTestId("hot-markets")
     expect(card).toHaveAttribute("aria-busy", "true")
     expect(card.querySelectorAll("li")).toHaveLength(4)
-    expect(screen.getByText("Top 4 by APY")).toBeInTheDocument()
+    // V27: the title alone, with no "Top 4 by APY" beside it.
+    expect(screen.queryByText("Top 4 by APY")).toBeNull()
     // Each placeholder holds the name's and the caption's lines.
     expect(card.querySelector("li > div > div:nth-child(2)")?.children).toHaveLength(2)
     expect(screen.queryByText("No markets to show yet.")).toBeNull()
@@ -68,15 +70,63 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })
 
-  // P17: icon, name, one short line, the trend and the APY; no delta figure crowding the row.
-  it("gives every row its icon and its trend line, and no delta figure", () => {
-    state.result = { markets: [{ ...market("usdc", 5.22), changePct: 0.11 }], loading: false }
+  // V27: icon, name over its caption, the trend in the middle, then the APY in brand cyan over its change.
+  it("gives every row its icon, its trend and its APY over the change, green up and red down", () => {
+    state.result = {
+      markets: [
+        { ...market("usdc", 5.22), changePct: 0.11 },
+        { ...market("gho", 4.1), changePct: -0.25 },
+      ],
+      loading: false,
+    }
     render(<HotMarketsCard />)
-    const row = within(screen.getByTestId("hot-markets")).getByRole("link")
+    const [up, down] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
     // The token icon: its logo, or the letter avatar of a token without one.
-    expect(within(row).queryByAltText("USDC") ?? within(row).queryByText("U")).not.toBeNull()
-    expect(row.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/)
-    expect(within(row).queryByText("+0.11")).toBeNull()
+    expect(within(up!).queryByAltText("USDC") ?? within(up!).queryByText("U")).not.toBeNull()
+    expect(up!.querySelector("[data-hot-market-apy]")?.className).toContain("text-brand")
+    const rise = up!.querySelector("[data-hot-market-change]")!
+    expect(rise.textContent).toBe("\u25B2 0.11%")
+    expect(rise.className).toContain("text-success")
+    const fall = down!.querySelector("[data-hot-market-change]")!
+    expect(fall.textContent).toBe("\u25BC 0.25%")
+    expect(fall.className).toContain("text-danger")
+  })
+
+  // V27: each trend is the detail pages' chart in small: its line over the soft fill fading downward, in the trend's
+  // tone, with no axes and nothing to point at.
+  it("draws each trend as the detail chart's line over its fading fill, in the trend's tone, with no tooltip", () => {
+    state.result = {
+      markets: [
+        { ...market("usdc", 5.22), series: [4, 4.5, 5.22], changePct: 1.22 },
+        { ...market("gho", 4.1), series: [5, 4.5, 4.1], changePct: -0.9 },
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard rowSize="large" />)
+    const [up, down] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    for (const [row, tone] of [
+      [up!, HERO_CHART_TONES.positive],
+      [down!, HERO_CHART_TONES.negative],
+    ] as const) {
+      const trend = row.querySelector("[data-hot-market-trend]")!
+      const stops = Array.from(trend.querySelectorAll("stop"))
+      expect(stops.map((stop) => stop.getAttribute("stop-color"))).toEqual([tone.fill, tone.fill])
+      expect(stops.map((stop) => Number(stop.getAttribute("stop-opacity")))).toEqual([
+        HERO_CHART_FILL_OPACITY.top,
+        HERO_CHART_FILL_OPACITY.bottom,
+      ])
+      const [area, line] = Array.from(trend.querySelectorAll("path"))
+      const gradientId = trend.querySelector("stop")!.parentElement!.getAttribute("id")
+      expect(area!.getAttribute("fill")).toBe(`url(#${gradientId})`)
+      expect(area!.getAttribute("d")).toMatch(/Z$/)
+      expect(line!.getAttribute("stroke")).toBe(tone.stroke)
+      expect(line!.getAttribute("fill")).toBe("none")
+      fireEvent.pointerMove(trend, { clientX: 10, pointerType: "mouse" })
+      expect(screen.queryByRole("tooltip")).toBeNull()
+    }
+    // Each row's gradient is its own.
+    const ids = Array.from(screen.getByTestId("hot-markets").querySelectorAll("stop")).map((stop) => stop.parentElement!.id)
+    expect(new Set(ids).size).toBe(ids.length / 2)
   })
 
   // P17 (browser check of 6d966d9): rows read "WBTC/USDT · US…" and "WETH / USDT … Uniswap v3 Blue-…". P34b adds one
@@ -184,30 +234,16 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(captions[3]?.textContent).toMatch(/^\$3,000(\.00)?$/)
   })
 
-  // P34b: pointing at the trend reads out the APY at that point, in a tooltip and the row's APY, until it leaves.
-  it("shows the APY under the pointer on the trend line, and returns to today's when the pointer leaves", () => {
-    state.result = { markets: [{ ...market("usdc", 5.22), series: [4, 4.5, 5.22] }], loading: false }
+  // V27: a flat section, its title in the rail's gray, with no card around it.
+  it("is a flat section: a gray title over its rows, with no card or border around it", () => {
+    state.result = { markets: [market("usdc", 5.22)], loading: false }
     render(<HotMarketsCard rowSize="large" />)
-    const row = within(screen.getByTestId("hot-markets")).getByRole("link")
-    const trend = row.querySelector<HTMLElement>("[data-hot-market-trend]")
-    if (!trend) throw new Error("no trend")
-    trend.getBoundingClientRect = () => ({ left: 100, width: 56, top: 0, height: 22 }) as DOMRect
-    const apy = () => row.querySelector("[data-hot-market-apy]")?.textContent
-    expect(apy()).toBe("5.22%")
-    expect(screen.queryByRole("tooltip")).toBeNull()
-
-    fireEvent.pointerMove(trend, { clientX: 100, pointerType: "mouse" })
-    expect(screen.getByRole("tooltip")).toHaveTextContent("4.00% APY")
-    expect(apy()).toBe("4.00%")
-    expect(row.querySelector("svg circle")).not.toBeNull()
-    fireEvent.pointerMove(trend, { clientX: 128, pointerType: "mouse" })
-    expect(screen.getByRole("tooltip")).toHaveTextContent("4.50% APY")
-
-    fireEvent.pointerLeave(trend)
-    expect(screen.queryByRole("tooltip")).toBeNull()
-    expect(apy()).toBe("5.22%")
-    // A finger drawn sideways scrubs the line and the page still scrolls up and down.
-    expect(trend.className.split(/\s+/)).toContain("touch-pan-y")
+    const section = screen.getByTestId("hot-markets")
+    expect(section.className).not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
+    const title = screen.getByRole("heading", { name: "Hot markets" })
+    expect(title.className).toContain("text-muted-foreground")
+    expect(title.className).toContain("font-normal")
+    expect(title.className).toContain("text-[16px]")
   })
 
   it("shows its empty state, not a broken page, when a read fails", () => {

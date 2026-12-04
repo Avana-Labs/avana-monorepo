@@ -5,8 +5,7 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
-import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
-import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { WalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { cn } from "@/lib/utils"
@@ -19,19 +18,36 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { resolveCollateralForAsset } from "@/app/lib/borrow-detail/cross-market"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { TABLE_HEADER_ROW, TABLE_INDEX_HEADER, tableAriaSort } from "@/app/lib/ui/table-row-hover"
 import {
-  TABLE_BODY_ROW,
-  TABLE_HEADER_ROW,
-  TABLE_INDEX_BODY,
-  TABLE_INDEX_HEADER,
-  TABLE_ROW_HOVER_BG,
-  TABLE_ROW_HOVER_LEFT,
-  TABLE_ROW_HOVER_RIGHT,
-  tableAriaSort,
-} from "@/app/lib/ui/table-row-hover"
+  DETAIL_CAPTION_CLASS,
+  DETAIL_CELL_CLASS,
+  DETAIL_FIGURE_CLASS,
+  DETAIL_HOVER_CLASS,
+  DETAIL_HOVER_LAST_CLASS,
+  DETAIL_ICON_CLASS,
+  DETAIL_ICON_ROW_CLASS,
+  DETAIL_INDEX_CELL_CLASS,
+  DETAIL_ROW_CLASS,
+  DETAIL_TABLE_CLASS,
+  DETAIL_TEXT_CLASS,
+} from "@/app/lib/ui/detail-table"
 
 type Props = { detail: AssetDetail; id?: string }
 type SortKey = "pool" | "cf" | "allocation"
+
+/**
+ * The # shows from xl only: below it the row has no room to spare beside the sidebar. The shared index cell already
+ * hides it on phones; this hides it from sm to xl. A plain `max-xl:hidden` would lose to the shared cell's
+ * `sm:table-cell`, which comes later in the stylesheet.
+ */
+const INDEX_XL_ONLY = "sm:max-xl:hidden"
+
+/** The pair's name, a link: the row's 14px text, with a focus ring of its own. */
+const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
+
+/** A pair's token icon: 20px, bare (no ring or plate). */
+const PAIR_ICON_CLASS = cn("bg-transparent", DETAIL_ICON_CLASS)
 
 function poolIdFromAllocationRow(assetId: string, rowId: string) {
   const prefix = `${assetId}-`
@@ -138,15 +154,17 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
         </p>
       ) : (
         <DesktopTableSurface className="!rounded-none">
-          {/* D7: the shared table size, every column as wide as its content so a pair's name is never cut; the row (and
-              the pair's name, a link) opens the market. A narrow screen scrolls the table. */}
+          {/* The Activity History's look (lib/ui/detail-table.ts): 13px text in one-line rows, 14px figures, 20px
+              icons, no line between rows. Every column is as wide as its content (auto widths, not the fixed ones), so
+              a pair's name is never cut and a narrow screen scrolls the table; the row (and the pair's name, a link)
+              opens the market. */}
           <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]">
+            <table className={cn(DETAIL_TABLE_CLASS, "table-auto")}>
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
-                  <th className={cn(TABLE_INDEX_HEADER, "max-xl:hidden")}>#</th>
+                  <th className={cn(TABLE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                   <th
-                    className="px-3 text-left max-xl:rounded-l-lg max-xl:pl-4"
+                    className="px-2 text-left max-xl:rounded-l-lg max-xl:pl-4"
                     aria-sort={tableAriaSort(sortKey === "pool", sortDirection)}
                   >
                     <SortHeaderButton
@@ -156,7 +174,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("pool")}
                     />
                   </th>
-                  <th className="px-3 text-right" aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
+                  <th className="px-2 text-right" aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
                     <SortHeaderButton
                       label={t("Collateral Factor")}
                       active={sortKey === "cf"}
@@ -165,7 +183,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     />
                   </th>
                   <th
-                    className={cn("px-3 text-right", !wallet.connected && "pr-6")}
+                    className={cn("px-2 text-right", !wallet.connected && "pr-4")}
                     aria-sort={tableAriaSort(sortKey === "allocation", sortDirection)}
                   >
                     <SortHeaderButton
@@ -175,63 +193,70 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("allocation")}
                     />
                   </th>
-                  {wallet.connected ? <th className="px-3 pr-6 text-right">{t("Wallet balance")}</th> : null}
+                  {wallet.connected ? <th className="pl-2 pr-4 text-right">{t("Wallet balance")}</th> : null}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border dark:divide-white/6">
-                {rows.map((row, index) => (
-                  <tr
-                    key={row.id}
-                    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                    onClick={() => router.push(row.href)}
-                  >
-                    <td className={cn(TABLE_INDEX_BODY, TABLE_ROW_HOVER_LEFT, "py-2 max-xl:hidden")}>{index + 1}</td>
-                    <td className={cn("py-2 px-3 max-xl:pl-4", TABLE_ROW_HOVER_BG)}>
-                      {/* DS1's asset cell: the 32px pair, the pool over its protocol and fee tier, the name whole. */}
-                      <AssetCell
-                        fullName
-                        icon={
-                          <AssetPairIcons
-                            first={
-                              <TokenBubble visual={row.visuals[0]} size="lg" ring={false} className={`bg-transparent ${ASSET_ICON_CLASS}`} />
-                            }
-                            second={
-                              <TokenBubble visual={row.visuals[1]} size="lg" ring={false} className={`bg-transparent ${ASSET_ICON_CLASS}`} />
-                            }
-                          />
-                        }
-                        name={
+              <tbody>
+                {rows.map((row, index) => {
+                  const caption = [row.venueLabel, row.feeTier].filter(Boolean).join(" · ")
+                  return (
+                    <tr
+                      key={row.id}
+                      className={cn(DETAIL_ROW_CLASS, "cursor-pointer")}
+                      onClick={() => router.push(row.href)}
+                    >
+                      <td className={cn(DETAIL_INDEX_CELL_CLASS, INDEX_XL_ONLY)}>{index + 1}</td>
+                      {/* Below xl the # is hidden: the pair starts the row and its hover. */}
+                      <td
+                        className={cn(
+                          DETAIL_CELL_CLASS,
+                          DETAIL_HOVER_CLASS,
+                          "px-2 max-xl:pl-4 max-xl:group-hover:rounded-l-radius-lg",
+                        )}
+                      >
+                        {/* One line: the pair's two 20px icons (the second over the first, as the Activity History draws
+                            an LP pair), the pool's name, then its protocol and fee tier muted. */}
+                        <div className={DETAIL_ICON_ROW_CLASS}>
+                          <span className="flex shrink-0 items-center" aria-hidden>
+                            <TokenBubble visual={row.visuals[0]} size="sm" ring={false} className={PAIR_ICON_CLASS} />
+                            <TokenBubble
+                              visual={row.visuals[1]}
+                              size="sm"
+                              ring={false}
+                              className={cn("-ml-1.5", PAIR_ICON_CLASS)}
+                            />
+                          </span>
                           <MarketDetailLink
                             href={row.href}
                             onClick={(event) => event.stopPropagation()}
-                            className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                            className={NAME_LINK_CLASS}
                           >
                             {row.poolName}
                           </MarketDetailLink>
-                        }
-                        caption={[row.venueLabel, row.feeTier].filter(Boolean).join(" · ")}
-                        captionClassName="whitespace-nowrap"
-                      />
-                    </td>
-                    <td className={cn("py-2 px-3 text-right font-data", TABLE_CELL_NUMERIC_CLASS, TABLE_ROW_HOVER_BG)}>
-                      {Math.round(row.collateralFactorPct)}%
-                    </td>
-                    <td
-                      className={cn(
-                        "py-2 px-3 text-right font-data",
-                        TABLE_CELL_NUMERIC_CLASS,
-                        wallet.connected ? TABLE_ROW_HOVER_BG : cn("pr-6", TABLE_ROW_HOVER_RIGHT),
-                      )}
-                    >
-                      {row.sharePct.toFixed(2)}%
-                    </td>
-                    {wallet.connected ? (
-                      <td className={cn("py-2 px-3 pr-6 text-right", TABLE_ROW_HOVER_RIGHT)}>
-                        <WalletBalanceCell usd={wallet.lpUsd(row.poolId)} />
+                          {caption ? <span className={DETAIL_CAPTION_CLASS}>{caption}</span> : null}
+                        </div>
                       </td>
-                    ) : null}
-                  </tr>
-                ))}
+                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_FIGURE_CLASS, DETAIL_HOVER_CLASS, "px-2 text-right")}>
+                        {Math.round(row.collateralFactorPct)}%
+                      </td>
+                      <td
+                        className={cn(
+                          DETAIL_CELL_CLASS,
+                          DETAIL_FIGURE_CLASS,
+                          "text-right",
+                          wallet.connected ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
+                        )}
+                      >
+                        {row.sharePct.toFixed(2)}%
+                      </td>
+                      {wallet.connected ? (
+                        <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right")}>
+                          <WalletBalanceCell usd={wallet.lpUsd(row.poolId)} />
+                        </td>
+                      ) : null}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

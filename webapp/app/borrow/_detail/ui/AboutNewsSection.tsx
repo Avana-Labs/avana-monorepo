@@ -190,11 +190,12 @@ export function AboutNewsSection({
                     <th className="hidden px-3 pr-4 sm:table-cell">{t("Date")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border dark:divide-white/6">
+                {/* The Activity History's rows: no line between them, 10px above and below. */}
+                <tbody>
                   {changelog.pageItems.map((entry, index) => (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
-                      <td className={cn(TABLE_INDEX_BODY, "py-3 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
-                      <th scope="row" className="px-4 py-3 text-left align-top max-sm:pl-4 max-sm:pr-2">
+                      <td className={cn(TABLE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
+                      <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:pl-4 max-sm:pr-2">
                         <span className="block text-[13px] font-medium text-foreground">{t(entry.parameter)}</span>
                         <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
@@ -215,13 +216,13 @@ export function AboutNewsSection({
                           ) : null}
                         </span>
                       </th>
-                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground max-sm:px-2 [overflow-wrap:anywhere]">
+                      <td className="px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground max-sm:px-2 [overflow-wrap:anywhere]">
                         {shownValue(entry.previous, entry.parameter)}
                       </td>
-                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal max-sm:pl-2 max-sm:pr-4 [overflow-wrap:anywhere]">
+                      <td className="px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal max-sm:pl-2 max-sm:pr-4 [overflow-wrap:anywhere]">
                         {shownValue(entry.current, entry.parameter)}
                       </td>
-                      <td className="hidden whitespace-nowrap px-3 py-3 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                           {t(formatChangelogDate(entry.date, locale))}
                           {entry.href ? (

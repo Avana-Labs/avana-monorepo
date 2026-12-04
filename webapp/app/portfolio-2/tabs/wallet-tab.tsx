@@ -164,7 +164,6 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         stats={["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]}
         heading="Tokens"
         columns={tokenColumns(t)}
-        indexed
         onRetry={refreshWalletBalances}
       />
     )
@@ -217,9 +216,10 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
           <EmptyList text={t("No LP positions in this wallet.")} />
         ) : (
           <AccountTable columns={poolColumns(t)} assetLabel={t("Pool")}>
-            {pools.map((row) => (
+            {pools.map((row, index) => (
               <PoolRow
                 key={row.id}
+                index={index}
                 row={row}
                 facts={walletPoolFacts(row, { markets: borrowSession?.state.markets, bands })}
               />
@@ -272,7 +272,6 @@ function TokensTable({
   return (
     <AccountTable
       columns={tokenColumns(t)}
-      indexed
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       actionLabel={t("Swap")}
     >
@@ -324,7 +323,7 @@ function TokensTable({
 }
 
 /** One unpledged LP: its pair over venue · range, its LTV and risk premium, its value over its range status, Pledge. */
-function PoolRow({ row, facts }: { row: DashboardWalletBalanceRow; facts: WalletPoolFacts }) {
+function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index: number; facts: WalletPoolFacts }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -339,6 +338,7 @@ function PoolRow({ row, facts }: { row: DashboardWalletBalanceRow; facts: Wallet
     const href = supportRequestHref(row)
     return (
       <AccountTableRow
+        index={index}
         testId="portfolio2-wallet-pool"
         href={href}
         linkLabel={`${t("Request support")} ${title}`}
@@ -360,6 +360,7 @@ function PoolRow({ row, facts }: { row: DashboardWalletBalanceRow; facts: Wallet
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (
     <AccountTableRow
+      index={index}
       testId="portfolio2-wallet-pool"
       href={href}
       linkLabel={`${t("Pledge")} ${title}`}

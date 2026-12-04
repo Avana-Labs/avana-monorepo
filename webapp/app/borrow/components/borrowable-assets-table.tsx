@@ -24,6 +24,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
+import { RowActionContent } from "@/app/components/row-action-content"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -173,7 +174,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           onBorrow(asset)
         }}
       >
-        {t("Borrow")}
+        <RowActionContent label={t("Borrow")} action="borrow" />
       </Button>
       </HoverActionGroup>
     </td>

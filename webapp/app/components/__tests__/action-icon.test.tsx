@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import { ActionIcon } from "../action-icon"
+import { ActionIcon, hasActionIcon } from "../action-icon"
 
 afterEach(cleanup)
 
@@ -16,5 +16,17 @@ describe("ActionIcon", () => {
 
   it("draws nothing for a label it does not know", () => {
     expect(render(<ActionIcon label="Unknown action" />).container.innerHTML).toBe("")
+  })
+
+  // The list tables' split row buttons draw their divider only before an icon, so they ask first.
+  it("says which actions have an icon, Request support among them", () => {
+    for (const action of ["deposit", "withdraw", "borrow", "repay", "pledge", "loop", "swap", "unstake", " Deleverage "]) {
+      expect(hasActionIcon(action), action).toBe(true)
+    }
+    expect(hasActionIcon("request support")).toBe(true)
+    expect(render(<ActionIcon label="Request support" />).container.innerHTML).toContain("<svg")
+    for (const action of ["", "Unknown action", "constructor", "toString"]) expect(hasActionIcon(action), action).toBe(false)
+    // A name on every object is not an action either.
+    expect(render(<ActionIcon label="constructor" />).container.innerHTML).toBe("")
   })
 })

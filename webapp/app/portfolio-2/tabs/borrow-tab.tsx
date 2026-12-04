@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS } from "@/app/lib/ui/type-scale"
@@ -17,7 +16,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { REPAY_NUDGE_BELOW_HF, repayToReachHealthFactor } from "../for-you-model"
-import { PILL_BUTTON_CLASS } from "../list-primitives"
+import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
 import {
@@ -28,7 +27,7 @@ import {
   AccountTableRow,
   type AccountTableColumn,
 } from "./account-table"
-import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
+import { GroupFooter, GroupTitle, HealthChip, SpokeGroupSection } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
@@ -59,42 +58,83 @@ function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-/** Borrow: one group per Spoke, its accounts in the /borrow list table (P23). */
-export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
+/** The Borrow tab's four figures, which its loading frame names too. */
+export const BORROW_TAB_STATS = ["Total collateral", "Total debt", "Available to borrow", "Lowest health factor"] as const
+
+/** The Borrow tab's totals over every group: what its four figures show. */
+export function borrowTabTotals(groups: readonly BorrowSpokeGroup[]) {
+  const healths = groups.map((group) => group.lowestHealthFactor).filter((value): value is number => value != null)
+  return {
+    collateralUsd: groups.reduce((sum, group) => sum + group.collateralUsd, 0),
+    borrowedUsd: groups.reduce((sum, group) => sum + group.borrowedUsd, 0),
+    availableUsd: groups.reduce((sum, group) => sum + group.availableUsd, 0),
+    lowestHealthFactor: healths.length ? Math.min(...healths) : null,
+  }
+}
+
+/** The Borrow tab's four figures over every group. */
+function BorrowTabStats({ groups }: { groups: readonly BorrowSpokeGroup[] }) {
   const { t } = useTranslation()
-  const undeployed = useNetworkModeUndeployed()
-  if (!loaded && !undeployed)
-    return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} />
-  if (groups.length === 0) return <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { summary } = useCurrency()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const totals = borrowTabTotals(groups)
   return (
-    <div className="space-y-4">
-      {groups.map((group) => (
-        <BorrowSpokeCard key={group.spokeId} group={group} />
-      ))}
+    <div className={TAB_STATS_GRID_CLASS}>
+      <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
+      <TabStat label={t("Total debt")} value={m(summary(totals.borrowedUsd))} />
+      <TabStat label={t("Available to borrow")} value={m(summary(totals.availableUsd))} />
+      <TabStat
+        label={t("Lowest health factor")}
+        value={totals.lowestHealthFactor == null ? t("No debt") : formatHealthFactor(totals.lowestHealthFactor)}
+      />
     </div>
   )
 }
 
-function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
+/** Borrow: four figures, as the Earn tab opens, then one group per Spoke, its accounts in the /borrow list table (P23). */
+export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
+  const { t } = useTranslation()
+  const undeployed = useNetworkModeUndeployed()
+  if (!loaded && !undeployed)
+    return (
+      <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} stats={BORROW_TAB_STATS} />
+    )
+  return (
+    <div className="space-y-8">
+      <BorrowTabStats groups={groups} />
+      {groups.length === 0 ? (
+        <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
+      ) : (
+        // 24px between groups, so each Spoke reads as its own section rather than one long list.
+        <div className="space-y-6">
+          {groups.map((group) => (
+            <BorrowSpokeGroup key={group.spokeId} group={group} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const several = group.accounts.length > 1
-  const accountsLabel = several
-    ? t("{count} accounts").replace("{count}", String(group.accounts.length))
-    : t("1 account")
-  // Collapsed, the group's actions go to the account with the most room (Borrow more) and the weakest one (Repay).
+  // Collapsed, the group's actions go to the account with the most room (Borrow) and the weakest one (Repay), as the
+  // rows' own buttons, so the group offers the same actions open and folded.
   const roomiest = [...group.accounts].sort((a, b) => b.availableUsd - a.availableUsd)[0]
   const weakest = [...group.accounts]
     .filter((block) => block.debts.length > 0)
     .sort((a, b) => (a.healthFactor ?? Infinity) - (b.healthFactor ?? Infinity))[0]
   return (
-    <SpokeGroupCard
+    <SpokeGroupSection
       // Every group starts open on its accounts; its chevron folds it to the summary line.
       defaultOpen
       header={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <GroupTitle venue={group.venue} dex={group.dex} details={[group.hub, accountsLabel]} />
+          <GroupTitle venue={group.venue} dex={group.dex} />
           <HealthChip value={group.lowestHealthFactor} lowest={several} />
         </div>
       }
@@ -111,31 +151,25 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
           actions={
             <>
               {roomiest ? (
-                <Link className={PILL_BUTTON_CLASS} href={borrowMoreHref(roomiest.accountId)}>
-                  {t("Borrow more")}
-                </Link>
+                <AccountAction href={borrowMoreHref(roomiest.accountId)} icon="borrow" label={t("Borrow")} primary />
               ) : null}
-              {weakest?.debts[0] ? (
-                <Link className={PILL_BUTTON_CLASS} href={repayHref(weakest.debts[0])}>
-                  {t("Repay")}
-                </Link>
-              ) : null}
+              {weakest?.debts[0] ? <AccountAction href={repayHref(weakest.debts[0])} icon="repay" label={t("Repay")} /> : null}
             </>
           }
         />
       }
     >
       <AccountTable columns={borrowColumns(t)}>
-        {group.accounts.map((block) => (
-          <BorrowAccountRow key={block.accountId} block={block} />
+        {group.accounts.map((block, index) => (
+          <BorrowAccountRow key={block.accountId} block={block} index={index} />
         ))}
       </AccountTable>
-    </SpokeGroupCard>
+    </SpokeGroupSection>
   )
 }
 
 /** One Borrow account: its pool, collateral, debt, health and room to borrow, then Borrow and Repay. */
-function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
+function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: number }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -156,6 +190,7 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
 
   return (
     <AccountTableRow
+      index={index}
       icon={
         // DS1's 32px overlapped pair.
         <AssetPairIcons

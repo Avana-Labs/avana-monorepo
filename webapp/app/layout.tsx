@@ -1,7 +1,6 @@
 import "./globals.css"
 import type { Metadata } from "next"
 import { cookies, headers } from "next/headers"
-import localFont from "next/font/local"
 import type React from "react"
 import { Suspense } from "react"
 import { Analytics } from "@vercel/analytics/next"
@@ -31,6 +30,7 @@ import { readNetworkMode } from "./lib/network-mode/server"
 import { networkModeBootstrapScript } from "./lib/network-mode/bootstrap-script"
 import { NetworkModeProvider } from "./lib/network-mode/client"
 import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
+import { DIATYPE_FONT_URL, diatypeFontFaceCss } from "./lib/fonts/diatype"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -38,27 +38,6 @@ import { NetworkSwitchStatus } from "./components/network-mode/network-switch-st
 const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boolean(process.env.VERCEL)
 const enableInpReporter = process.env.NODE_ENV !== "production" || process.env.ENABLE_WEB_VITALS_LOGS === "1"
 const enableWebVitalsBeacon = process.env.ENABLE_WEB_VITALS_LOGS === "1"
-
-// Body font: the Diatype variable font, body text at weight 360 on every screen (globals.css, F1).
-// preload puts the file on the critical path, so it is there before first paint on a normal
-// connection. `block`, not `swap`: text waits for that short fetch instead of painting a fallback
-// and swapping to Diatype's own widths, which moved titles and wrapped lines (T3). A metric-matched
-// Arial fallback can't match every glyph's width, so `swap` could still move a wrapped line;
-// `block` paints once. The size-adjusted Arial fallback only shows if the font takes over 3s.
-// preload with `block` keeps the preload used, so there is no "preloaded but not used" warning.
-const diatypeVariable = localFont({
-  src: [
-    {
-      path: "../public/fonts/diatype/core/ABCDiatypeVariable-Trial.woff2",
-      weight: "100 900",
-      style: "normal",
-    },
-  ],
-  variable: "--font-diatype-variable",
-  display: "block",
-  preload: true,
-  adjustFontFallback: "Arial",
-})
 
 const themeBootstrapScript = `(()=>{const storageKey="avana-theme";const root=document.documentElement;const storedTheme=window.localStorage.getItem(storageKey);const theme=storedTheme==="light"||storedTheme==="dark"||storedTheme==="system"?storedTheme:"light";const systemTheme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const resolvedTheme=theme==="system"?systemTheme:theme;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme})()`
 
@@ -170,12 +149,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="en"
-      className={diatypeVariable.variable}
       data-lighthouse-audit={isAuditMode ? "true" : undefined}
       data-network-mode={networkMode ?? undefined}
       suppressHydrationWarning
     >
       <head>
+        {/* The body font (lib/fonts/diatype.ts): preloaded from its fixed public address and declared
+            inline, so it never waits on, or loses, a separately served CSS chunk. */}
+        <link rel="preload" as="font" type="font/woff2" href={DIATYPE_FONT_URL} crossOrigin="" />
+        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: diatypeFontFaceCss }} />
         <link
           rel="preload"
           as="image"

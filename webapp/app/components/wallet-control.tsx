@@ -45,8 +45,7 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   const { active } = useWalletGate()
   // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
-  // Reserve the desktop footprint even between registering the portal and mounting
-  // its content: the wallet control's one width (WALLET_TRIGGER_WIDTH), which every state fills.
+  // The desktop control is as wide as the state it shows, up to the shared cap (WALLET_TRIGGER_WIDTH).
   return (
     <span
       data-wallet-control={size}

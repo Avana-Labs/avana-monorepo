@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -29,7 +29,7 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(loading.children[1]!.className).toBe(stat.children[1]!.className)
   })
 
-  // P32: the list under the heading is the tab's own table, its columns and compact rows (numbered for the tokens).
+  // P32: the list under the heading is the tab's own table, numbered, its columns and rows.
   it("lays out the Earn and Wallet placeholders like the tabs: four figures, then a table under its heading", () => {
     render(
       <ListTabLoading
@@ -39,7 +39,6 @@ describe("Portfolio 2 tab placeholders", () => {
           { id: "supplied", label: "Supplied", kind: "metric", showFrom: "phone", phoneLabel: "APY" },
           { id: "apy", label: "APY", kind: "compact", showFrom: "sm" },
         ]}
-        indexed
         onRetry={() => {}}
       />,
     )
@@ -62,14 +61,20 @@ describe("Portfolio 2 tab placeholders", () => {
     }
   })
 
-  it("draws the Borrow tab's Spoke card while its accounts load", () => {
+  it("draws the Borrow tab's four figures and Spoke group, with no card around it, while its accounts load", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
-    expect(tab.className).toBe("space-y-4")
-    expect(tab.querySelector("section")?.className).toContain("rounded-radius-card border border-border")
+    expect(tab.className).toBe("space-y-8")
+    for (const label of ["Total collateral", "Total debt", "Available to borrow", "Lowest health factor"]) {
+      expect(within(tab).getByText(label)).toBeTruthy()
+    }
+    // The group's title sits over its table's header strip, as Earn's "My deposits" does: no card, no border.
+    const group = tab.querySelector("section")
+    expect(group).not.toBeNull()
+    expect(group!.className).not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
   })
 
-  // P28: the Spoke card's frame is the account table the tab draws: its own column headings over compact 48px rows.
+  // P28: the Spoke group's frame is the account table the tab draws: its own column headings over its rows.
   it("draws the Borrow tab's account table under its own columns, in compact rows", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
@@ -77,12 +82,12 @@ describe("Portfolio 2 tab placeholders", () => {
     const headings = Array.from(tab.querySelectorAll("th")).map(
       (cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent,
     )
-    expect(headings).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
+    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)
     expect(rows[0]!.className).toBe("h-[66px]")
-    // One cell per column: the asset, three figures and the row button.
-    expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
+    // One cell per column: the #, the asset, three figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(6)
   })
 
   it("offers Try again when the load takes long", async () => {

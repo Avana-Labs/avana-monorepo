@@ -55,8 +55,10 @@ describe("Underline tabs", () => {
     expect(read("borrow/components/collateral-pools-table.tsx")).toContain('"border-brand text-foreground"')
   })
 
-  // P34b: on phones "Wallet $164,127" showed twice, the strip's summary over the tab's own Wallet balance.
-  it("shows Portfolio's Wallet and Earn summaries beside the strip from sm only", () => {
-    expect(read("portfolio-2/portfolio-2-client.tsx")).toContain('(tab === "wallet" || tab === "lend") && "max-sm:hidden"')
+  // V13: the summary beside the strip ("Equity…", "Collateral…", "Supplied…") is gone; each tab opens on its own figures.
+  it("keeps Portfolio's tab strip to its tabs, with no summary beside it", () => {
+    const client = read("portfolio-2/portfolio-2-client.tsx")
+    expect(client).not.toContain("tabSummary")
+    expect(client).not.toContain('(tab === "wallet" || tab === "lend") && "max-sm:hidden"')
   })
 })

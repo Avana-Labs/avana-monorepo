@@ -3,6 +3,7 @@
  * tick bands (a Full range market and a Custom band market); RiskModule.routeOf places a pledged NFT in the band its
  * range fits, so users never pick one. The section shows each band's range, size and risk terms.
  */
+import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 
 /** The fields of a Convex `markets` row (`collateralMarkets.list`) the bands read. */
 export type CollateralMarketDoc = {
@@ -30,7 +31,14 @@ export type CollateralMarketDoc = {
   positionCount?: number | null
   /** Collateral pledged in the band, USD, when services/convex reports it. */
   tvlUsd?: number | null
+  /** The band market's name ("uni-USDC-USDS-100"), which ends on its pool's fee in hundredths of a basis point. */
+  name?: string
+  /** The Spoke the band market lists on. */
+  spoke?: string
+  /** The pool's two tokens. */
+  tokens?: readonly string[]
 }
+
 
 /** services/convex's pool bands (lib/poolBands.ts): the pool's tick and, per band market, positions, TVL and range. */
 export type PoolBandsReport = {
@@ -78,6 +86,8 @@ export type CollateralBand = {
   status: "active" | "paused" | "frozen" | "inactive"
   /** The pool's page on its venue; null on a local chain or an unknown venue. */
   venueHref: string | null
+  /** The band's pool fee tier ("0.05%"), when its market's name gives it: a pair can list a pool per fee tier. */
+  feeTier?: string | null
 }
 
 /** Uniswap's explore path name per chain. */
@@ -184,6 +194,7 @@ export function buildCollateralBands(
         positions: reported?.positions ?? doc.positionCount ?? null,
         status: doc.frozen ? "frozen" : doc.paused ? "paused" : doc.active ? "active" : "inactive",
         venueHref: venuePoolHref(doc.integrationKind, doc.chainId, doc.pool),
+        feeTier: feeTierLabel(doc),
       }
     })
 }

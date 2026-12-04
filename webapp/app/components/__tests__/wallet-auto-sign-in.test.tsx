@@ -1,17 +1,23 @@
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   status: "disconnected" as "connecting" | "reconnecting" | "connected" | "disconnected",
   address: undefined as string | undefined,
   isSignedIn: false,
+  isLoading: false,
   wrongNetwork: false,
   signIn: vi.fn(async () => undefined),
+  reset: vi.fn(),
+  disconnect: vi.fn(),
 }))
 
-vi.mock("wagmi", () => ({ useAccount: () => ({ status: state.status, address: state.address }) }))
+vi.mock("wagmi", () => ({
+  useAccount: () => ({ status: state.status, address: state.address }),
+  useDisconnect: () => ({ disconnect: state.disconnect }),
+}))
 vi.mock("connectkit", () => ({
-  useSIWE: () => ({ isSignedIn: state.isSignedIn, isLoading: false, signIn: state.signIn }),
+  useSIWE: () => ({ isSignedIn: state.isSignedIn, isLoading: state.isLoading, signIn: state.signIn, reset: state.reset }),
   ConnectKitButton: { Custom: () => null },
 }))
 vi.mock("@/app/lib/web3/use-wrong-network", () => ({
@@ -40,10 +46,15 @@ async function mount() {
 describe("wallet auto sign-in", () => {
   beforeEach(() => {
     vi.resetModules()
-    Object.assign(state, { status: "disconnected", address: undefined, isSignedIn: false, wrongNetwork: false })
+    Object.assign(state, { status: "disconnected", address: undefined, isSignedIn: false, isLoading: false, wrongNetwork: false })
     state.signIn.mockClear()
+    state.reset.mockClear()
+    state.disconnect.mockClear()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it("prompts the SIWE signature once after the user connects, even with two mounted controls", async () => {
     const view = await mount()
@@ -80,5 +91,32 @@ describe("wallet auto sign-in", () => {
     state.status = "connected"
     view.rerender()
     expect(state.signIn).not.toHaveBeenCalled()
+  })
+
+  it("drops a pending signature when the wallet switches to another account", async () => {
+    Object.assign(state, { status: "connected", address: "0xAbC", isLoading: true })
+    const view = await mount()
+    view.rerender()
+    expect(state.reset).not.toHaveBeenCalled()
+    state.address = "0xDeF"
+    view.rerender()
+    expect(state.reset).toHaveBeenCalledTimes(1)
+    expect(state.disconnect).not.toHaveBeenCalled()
+  })
+
+  it("disconnects once when a signature is left unanswered", async () => {
+    vi.useFakeTimers()
+    const { SIGN_IN_TIMEOUT_MS } = await import("../wallet-control-connected")
+    Object.assign(state, { status: "connected", address: "0xAbC", isLoading: true })
+    await mount()
+    act(() => {
+      vi.advanceTimersByTime(SIGN_IN_TIMEOUT_MS - 1)
+    })
+    expect(state.disconnect).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(state.reset).toHaveBeenCalledTimes(1)
+    expect(state.disconnect).toHaveBeenCalledTimes(1)
   })
 })

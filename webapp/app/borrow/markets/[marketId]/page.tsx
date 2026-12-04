@@ -54,7 +54,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const { marketId } = await params
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
-  // One page per pool: a band market's URL moves to the pool's canonical band.
+  // One page per pair on its Spoke: a band market's URL (any band of any of its pools) moves to the canonical band.
   const slug = decodeURIComponent(marketId)
   const docs = await fetchCollateralMarketDocs()
   const canonical = canonicalBandSlug(slug, docs)
@@ -63,7 +63,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
 
   const detailPromise = getPoolDetailFromConvex(marketId)
   const [feeds, quickStatsPreload, detailRaw, borrow] = await Promise.all([
-    // The chart covers every band of the pool, as Key Statistics does (Total Pledged sums the bands).
+    // The chart covers every band of the pair's pools, as Key Statistics does (Total Pledged sums the bands).
     loadPoolBandsHeroHistory([slug, ...bandSlugs.filter((band) => band !== slug)]),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
@@ -74,7 +74,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
   })
-  // The page's row is the pool's: TVL and LTV over its bands.
+  // The page's row is the pair's: TVL and LTV over its pools' bands.
   const poolRow = borrow
     ? groupBorrowPoolRows(
         borrow.poolCatalog.filter((row) => bandSlugs.includes(row.id)),

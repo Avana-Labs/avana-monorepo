@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, Search } from "@/app/components/icons"
 import { Button } from "@/components/ui/button"
+import { RowActionContent } from "@/app/components/row-action-content"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
@@ -528,7 +529,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
               router.push(actionPagePath("loop", "loop", { market: loopMarketIdOf(row.href) }))
             }}
           >
-            {t("Loop")}
+            <RowActionContent label={t("Loop")} action="loop" />
           </Button>
         </HoverActionGroup>
       </div>

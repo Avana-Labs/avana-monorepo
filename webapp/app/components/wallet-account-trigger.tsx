@@ -17,9 +17,8 @@ type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 /**
  * The header's control for a connected wallet (H16): its avatar, short address and a small chevron, or the Sandbox's
- * chip, opening the account panel. It has the Connect button's width (WALLET_TRIGGER_WIDTH), so connecting moves
- * nothing. The SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes over from
- * the other. It has no menu code of its own: the panel's Radix trigger wraps it, and the chevron turns while it is open.
+ * chip, opening the account panel. It is as wide as its content, up to the shared cap (WALLET_TRIGGER_WIDTH). The
+ * SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes over from the other. It has no menu code of its own: the panel's Radix trigger wraps it, and the chevron turns while it is open.
  */
 export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>(function AccountTrigger(
   { size, address, label, chip = false, title, className, ...props },

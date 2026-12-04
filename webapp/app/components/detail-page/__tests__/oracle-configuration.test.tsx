@@ -53,53 +53,28 @@ const pool: OracleConfiguration = {
   oracleContract: null,
   feeds: [crvusdFeed, usdcFeed],
   role: { kind: "collateral", asset: "crvUSD / USDC LP" },
-  sandbox: true,
 }
 
-/** The desktop table's rows as their cells' text, the Provider cell as its mark's accessible name. */
+/** The desktop table's rows as their cells' text. */
 function tableRows(): string[][] {
-  return screen.getAllByTestId("oracle-feed-row").map((row) =>
-    [...row.querySelectorAll("td")].map((td, index) =>
-      index === 2 ? (td.querySelector("[data-testid=oracle-provider-mark]")?.getAttribute("aria-label") ?? "") : (td.textContent ?? ""),
-    ),
-  )
+  return screen.getAllByTestId("oracle-feed-row").map((row) => [...row.querySelectorAll("td")].map((td) => td.textContent ?? ""))
 }
 
 describe("OracleConfigurationSection", () => {
-  it("shows the title and subtitle, then each price as one 1-unit-equals-price line with the oracle price's age", () => {
+  it("shows each price on one line with its unit under it, the price's age and how the price is built", () => {
     render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
     const section = screen.getByTestId("oracle-configuration")
-    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toBeInTheDocument()
-    expect(within(section).getByText("Details of the price feed powering this market")).toBeInTheDocument()
-    const oracleLine = within(section).getAllByText("1 cbBTC")[0]?.parentElement
-    expect(oracleLine).toHaveTextContent("1 cbBTC = $60,200.28")
-    expect(oracleLine).toHaveClass("text-[26px]")
+    // The section title matches every other section title on the detail page.
+    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass("text-[16px]", "font-medium")
+    expect(within(section).getAllByText("$60,200.28")[0]).toHaveClass("whitespace-nowrap", "text-[20px]")
+    expect(within(section).getByText("per cbBTC")).toHaveClass("text-[12px]", "text-muted-foreground")
     expect(within(section).getByText("Last price 35m ago")).toBeInTheDocument()
-    expect(within(section).getAllByText("1 cbBTC")[1]?.parentElement).toHaveTextContent("1 cbBTC = $60,256.59")
+    // The oracle price alone: no market price beside it.
+    expect(within(section).queryByText("$60,256.59")).toBeNull()
+    expect(within(section).queryByText("Market Price")).toBeNull()
+    expect(within(section).getByText(/Aave V4's oracle reads this asset's price/)).toBeInTheDocument()
+    expect(within(section).getByTestId("oracle-address-chip")).toBeInTheDocument()
     expect(within(section).getByTestId("oracle-live-dot")).toHaveAttribute("data-pulse", "0")
-  })
-
-  it("details a chain oracle: its contract, creation, source events and administration, linked", () => {
-    render(
-      <OracleConfigurationSection
-        oracle={{
-          ...asset,
-          createdHref: `https://sepolia.etherscan.io/address/${ADDRESS}`,
-          sourceHref: `https://sepolia.etherscan.io/address/${ADDRESS}#events`,
-          admin: { label: "Aave governance", address: ADDRESS, href: `https://sepolia.etherscan.io/address/${ADDRESS}` },
-        }}
-        nowMs={NOW_MS}
-      />,
-    )
-    const details = screen.getByTestId("oracle-details")
-    expect(within(details).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      `https://etherscan.io/address/${ADDRESS}`,
-      `https://sepolia.etherscan.io/address/${ADDRESS}`,
-      `https://sepolia.etherscan.io/address/${ADDRESS}#events`,
-      `https://sepolia.etherscan.io/address/${ADDRESS}`,
-    ])
-    expect(within(details).getByText("Aave governance")).toBeInTheDocument()
-    expect(within(details).getByText("cbBTC / USD · Aave governance")).toBeInTheDocument()
   })
 
   it("lists a pool's feeds under its collateral, every cell filled and nothing invented", () => {
@@ -107,23 +82,15 @@ describe("OracleConfigurationSection", () => {
     const table = screen.getByTestId("oracle-feed-table")
     expect(within(table).getAllByText("Collateral · crvUSD / USDC LP").length).toBeGreaterThan(0)
     expect(tableRows()).toEqual([
-      ["crvUSD / USD", "Market", "Avana Sandbox", "Not on chain", "$0.9991"],
-      ["USDC / USD", "Price", "Chainlink", "24h / 0.25%", "$1.00"],
+      ["crvUSD / USD", "Avana Sandbox", "Not on chain", "$0.9991"],
+      ["USDC / USD", "Chainlink", "24h / 0.25%", "$1.00"],
     ])
-    // The table's Provider cell is the mark alone, its name in the tooltip.
-    expect(screen.getAllByTestId("oracle-provider-mark")[1]).toHaveAttribute("title", "Chainlink")
-    // How the price is built and the age line sit in the card, under the table.
-    expect(within(table).getByText(/Avana's LP oracle values one LP token/)).toBeInTheDocument()
-    expect(within(table).getByTestId("oracle-footer")).toHaveTextContent("Last updated 22s ago · Reported by Avana Sandbox, Chainlink")
+    // No Type column.
+    expect(within(table).queryByRole("columnheader", { name: "Type" })).toBeNull()
     expect(screen.queryByText("—")).toBeNull()
-    // The Sandbox names its simulated oracle as such, never an invented address, date or transaction.
-    const details = within(screen.getByTestId("oracle-details"))
-    expect(details.getAllByText("Sandbox (simulated)")).toHaveLength(3)
-    expect(details.getByText("None (Sandbox)")).toBeInTheDocument()
-    // Each feed's admin is listed under the table, so the table fits beside the prices.
-    expect(details.getByText("crvUSD / USD · None (Sandbox)")).toBeInTheDocument()
-    expect(details.getByText("USDC / USD · Chainlink multisig")).toBeInTheDocument()
-    expect(details.queryByRole("link")).toBeNull()
+    expect(within(table).getByText("Last updated 22s ago · Reported by Avana Sandbox, Chainlink")).toBeInTheDocument()
+    // No contract is named without an address.
+    expect(screen.queryByTestId("oracle-address-chip")).toBeNull()
   })
 
   it("links a feed's name to its contract on the explorer, and leaves a source without one unlinked", () => {
@@ -151,11 +118,8 @@ describe("OracleConfigurationSection", () => {
       />,
     )
     expect(tableRows()).toEqual([
-      ["GHO / USD", "Fixed", "Aave", "Fixed 1:1", "$1.00"],
-      ["USDC / USD", "Price", "Chainlink", "1h", "$1.00"],
-    ])
-    expect(within(screen.getByTestId("oracle-details")).getByText("GHO / USD · None")).toBeInTheDocument()
-    expect(tableRows().map((row) => row.length)).toEqual([5, 5
+      ["GHO / USD", "Aave", "Fixed 1:1", "$1.00"],
+      ["USDC / USD", "Chainlink", "1h", "$1.00"],
     ])
   })
 
@@ -169,23 +133,11 @@ describe("OracleConfigurationSection", () => {
     expect(within(usdc).getByText("24h / 0.25%")).toBeInTheDocument()
   })
 
-  it("adds a Loop market's Loan leg under its collateral", () => {
-    render(
-      <OracleConfigurationSection
-        oracle={{ ...pool, loan: { asset: "USDC", feeds: [usdcFeed] } }}
-        nowMs={NOW_MS}
-      />,
-    )
-    expect(screen.getAllByText("Loan · USDC").length).toBeGreaterThan(0)
-    expect(screen.getAllByTestId("oracle-feed-row")).toHaveLength(3)
-  })
-
   it("keeps every row while loading, with bars in place of the values", () => {
     const { container } = render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} loading />)
     expect(screen.getAllByTestId("oracle-feed-row")).toHaveLength(2)
     expect(screen.getByTestId("oracle-feed-table")).toHaveAttribute("aria-busy", "true")
     expect(screen.queryByText("$1.9957")).toBeNull()
-    expect(screen.getAllByText("1 crvUSD / USDC LP")).toHaveLength(2)
     expect(container.querySelectorAll(".skeleton-shimmer").length).toBeGreaterThan(10)
   })
 

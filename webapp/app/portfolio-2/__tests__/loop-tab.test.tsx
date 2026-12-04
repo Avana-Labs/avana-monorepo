@@ -92,19 +92,22 @@ function renderLoopTab() {
 
 // P23: the Loop tab's positions in the /borrow list table, with Loop's own columns.
 describe("Portfolio 2 Loop tab", () => {
-  it("lists each Spoke's loops under the table's header row, every group open", () => {
+  it("lists every loop in one table under its header row, riskiest first, with no group card", () => {
     renderLoopTab()
     const tables = screen.getAllByRole("table")
-    expect(tables).toHaveLength(2)
+    expect(tables).toHaveLength(1)
+    expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
     const cells = within(tables[0]!).getAllByRole("columnheader")
     // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
     const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the leverage sits under the net APY.
-    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
-    expect(cells[2]!.querySelector("[data-phone-header]")?.textContent).toBe("Net APY·Position")
+    expect(headers).toEqual(["#", "Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
+    expect(cells[3]!.querySelector("[data-phone-header]")?.textContent).toBe("Net APY·Position")
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
-    expect(rows.map((row) => row.textContent).join(" ")).toContain("USDC / USDT")
+    // Riskiest first: health 1.80 before 2.70.
+    expect(rows[0]!.textContent).toContain("USDC / USDT")
+    expect(rows[1]!.textContent).toContain("WETH / USDC")
     expect(rows.map((row) => row.textContent).join(" ")).toContain("2.0×")
   })
 
@@ -130,22 +133,25 @@ describe("Portfolio 2 Loop tab", () => {
     renderLoopTab()
     const table = screen.getAllByRole("table")[0]!
     expect(table.className).toContain("!min-w-0")
-    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(730)
+    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[1]).toContain("max-sm:hidden")
-    expect(headers[2]).toContain("max-sm:text-right")
-    expect(headers[2]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[3]).toContain("max-sm:hidden")
-    expect(headers[4]).toContain("max-xl:hidden")
+    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-sm:text-right")
+    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[4]).toContain("max-sm:hidden")
+    expect(headers[5]).toContain("max-xl:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getByText(/^Position \$/).className).toContain("sm:hidden")
     expect(within(row).getByText(/^at \d\.\d×$/).className).toContain("max-sm:hidden")
   })
 
-  it("folds a Spoke to its summary line from its header's chevron", () => {
+  it("opens on four figures, as the Earn tab does: equity, net APR, collateral and the lowest health factor", () => {
     renderLoopTab()
-    fireEvent.click(screen.getAllByRole("button", { name: "Collapse" })[0]!)
-    expect(screen.getAllByTestId("portfolio2-account-row")).toHaveLength(1)
-    expect(screen.getByRole("button", { name: "Expand" })).toBeTruthy()
+    for (const label of ["Equity", "Net APR", "Total collateral", "Lowest health factor"]) {
+      expect(screen.getByText(label)).toBeTruthy()
+    }
+    // Equity is collateral less debt over every loop: (10,000 - 5,000) + (30,000 - 9,000).
+    expect(screen.getByText("Lowest health factor").parentElement!.textContent).toContain("1.80")
   })
 })

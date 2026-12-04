@@ -311,6 +311,14 @@ export function StatsGridPlaceholder({ count, columns = 3 }: { count: number; co
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
+ * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
+ * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
+ * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
+ * 390px, two at 768px and in the desktop column.
+ */
+const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
+
+/**
  * A detail page's Key Statistics in the shell: its title class and figure count, and, on a page with more than four
  * figures (KeyStatisticsPanel, L10), the rows of each group in the card under the top row of four.
  */
@@ -359,7 +367,7 @@ function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGr
 }
 
 /**
- * AboutNewsSection's top: the About block (heading and text; the addresses are the header's chips) and, on Lend, Borrow and Loop pages, Key
+ * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend, Borrow and Loop pages, Key
  * Statistics after it, in the section stack with its dividers.
  */
 export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStatisticsShell }) {
@@ -378,6 +386,13 @@ export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStat
               <Skeleton className={cn("h-[0.75em] rounded-xs", width)} />
             </div>
           ))}
+        </div>
+        <div>
+          <div className="relative flex flex-wrap items-center gap-2">
+            {ABOUT_CHIP_WIDTHS.map((width) => (
+              <Skeleton key={width} className={cn("h-8 shrink-0 rounded-full", width)} />
+            ))}
+          </div>
         </div>
       </section>
       {statistics ? (

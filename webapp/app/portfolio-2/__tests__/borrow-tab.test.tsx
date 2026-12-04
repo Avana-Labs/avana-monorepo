@@ -114,8 +114,10 @@ describe("Portfolio 2 Borrow tab", () => {
     // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
     const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the room to borrow sits under the collateral.
-    expect(headers).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
-    expect(cells[2]!.querySelector("[data-phone-header]")?.textContent).toBe("Debt·Health")
+    expect(headers).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
+    expect(cells[3]!.querySelector("[data-phone-header]")?.textContent).toBe("Debt·Health")
+    // No card around a Spoke's group: its title, then the table's header strip, as Earn's "My deposits".
+    expect(tables[0]!.closest("section")?.className ?? "").not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
     // Every group starts open: all three accounts show, each in its own row with its two-line name.
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(3)
@@ -144,18 +146,21 @@ describe("Portfolio 2 Borrow tab", () => {
   it("fits its accounts whole at every width: on a phone, the asset, then the debt over the health factor", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
-    // The table drops its min width, and its columns fit the 730px main column at the page's full width.
+    // The table drops its min width, and its columns fit the 732px main column at the page's full width.
     expect(table.className).toContain("!min-w-0")
-    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(730)
+    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[0]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[1]).toContain("max-sm:hidden")
-    expect(headers[2]).toContain("max-sm:text-right")
-    expect(headers[2]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[3]).toContain("max-sm:hidden")
-    expect(headers[4]).toContain("max-xl:hidden")
-    expect(table.className).toContain("max-sm:[&_col:nth-child(2)]:hidden")
-    expect(table.className).toContain("max-sm:[&_col:nth-child(4)]:hidden")
+    // The # from xl, as the row button.
+    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-sm:text-right")
+    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[4]).toContain("max-sm:hidden")
+    expect(headers[5]).toContain("max-xl:hidden")
+    expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
+    expect(table.className).toContain("max-sm:[&_col:nth-child(5)]:hidden")
+    expect(table.className).toContain("max-xl:[&_col:first-child]:hidden")
     expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getByText("Health 1.74").className).toContain("sm:hidden")
@@ -179,8 +184,12 @@ describe("Portfolio 2 Borrow tab", () => {
     const [first] = screen.getAllByRole("button", { name: "Collapse" })
     fireEvent.click(first!)
     expect(screen.getAllByTestId("portfolio2-account-row")).toHaveLength(2)
+    const [expand] = screen.getAllByRole("button", { name: "Expand" })
     expect(screen.getAllByRole("button", { name: "Expand" })).toHaveLength(1)
-    expect(screen.getByRole("link", { name: "Borrow more" })).toBeTruthy()
+    // Folded, the card keeps the rows' own Borrow button (never "Borrow more").
+    const folded = expand!.closest("section")!
+    expect(within(folded).getByRole("link", { name: "Borrow" })).toBeTruthy()
+    expect(within(folded).queryByRole("link", { name: "Borrow more" })).toBeNull()
   })
 
   // P22: the two cards take the page's own card frame, title, figure and pill, not the current Portfolio's.

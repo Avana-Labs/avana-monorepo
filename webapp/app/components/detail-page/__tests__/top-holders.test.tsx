@@ -49,6 +49,8 @@ describe("TopHoldersSection on phones and narrow columns (M12)", () => {
     expect(table.parentElement!.className).not.toMatch(/overflow-x-auto/)
 
     const [header, firstRow] = within(table).getAllByRole("row")
+    // A USD position (LP collateral) has no Value column: its amount column is the value.
+    expect(Array.from(header!.children)).toHaveLength(5)
     const [, , shareHeader, amountHeader] = Array.from(header!.children)
     const [, holder, share, amount] = Array.from(firstRow!.children)
     expect(holder!.textContent).toBe("0x0000…0001")
@@ -70,16 +72,24 @@ describe("TopHoldersSection on phones and narrow columns (M12)", () => {
     )
   })
 
-  it("shows only whole columns: the position from sm, Latest activity where every column fits (md, xl)", () => {
+  it("shows only whole columns: the amount and its value from sm, Latest activity where every column fits (md, xl)", () => {
     render(<TopHoldersSection variant="depositors" holders={holders.slice(0, 2)} symbol="USDC" nowMs={NOW_MS} />)
     const table = within(screen.getByTestId("top-holders-depositors")).getByRole("table")
     const cols = Array.from(table.querySelectorAll("col"))
     const [header, firstRow] = within(table).getAllByRole("row")
     const headers = Array.from(header!.children)
     const cells = Array.from(firstRow!.children)
-    expect(cols).toHaveLength(5)
-    expect(headers).toHaveLength(5)
-    expect(cells).toHaveLength(5)
+    expect(cols).toHaveLength(6)
+    expect(headers).toHaveLength(6)
+    expect(cells).toHaveLength(6)
+    expect(headers.map((cell) => cell.textContent)).toEqual([
+      "#",
+      "Holder",
+      expect.stringMatching(/^Share of deposits/),
+      "Deposited",
+      "Value",
+      "Latest activity",
+    ])
 
     // Each column hides with its <col>, so the widths left map to the columns left.
     const hidden = (element: Element) => classesOf(element).filter((name) => /(^|:)hidden$/.test(name)).sort()
@@ -88,22 +98,40 @@ describe("TopHoldersSection on phones and narrow columns (M12)", () => {
       expect(hidden(cells[index + 1]!)).toEqual(hidden(col))
     })
     expect(hidden(cols[3]!)).toEqual(["max-sm:hidden"])
-    expect(hidden(cols[4]!)).toEqual(["lg:max-xl:hidden", "max-md:hidden"])
+    expect(hidden(cols[4]!)).toEqual(["max-sm:hidden"])
+    expect(hidden(cols[5]!)).toEqual(["lg:max-xl:hidden", "max-md:hidden"])
 
     // The widths of the columns each width shows add up: 100% on phones, 92% beside the 48px # column elsewhere.
     const width = (col: Element, prefix: string) => {
       const match = classesOf(col).find((name) => name.startsWith(`${prefix}w-[`))
       return match ? Number(match.slice(prefix.length + 3, -2)) : 0
     }
-    const [, holder, share, amount, activity] = cols
+    const [, holder, share, amount, value, activity] = cols
     expect(width(holder!, "max-sm:") + width(share!, "max-sm:")).toBe(100)
     for (const tier of ["sm:max-md:", "lg:max-xl:"]) {
-      expect(width(holder!, tier) + width(share!, tier) + width(amount!, tier)).toBe(92)
+      expect(width(holder!, tier) + width(share!, tier) + width(amount!, tier) + width(value!, tier)).toBe(92)
     }
-    expect(width(holder!, "") + width(share!, "") + width(amount!, "") + width(activity!, "")).toBe(92)
+    expect(
+      width(holder!, "") + width(share!, "") + width(amount!, "") + width(value!, "") + width(activity!, ""),
+    ).toBe(92)
 
-    // The value line under the share is the position's USD value, the muted figure beside its token amount.
-    expect(cells[2]!.lastElementChild!.textContent).toBe(cells[3]!.children[1]!.textContent)
-    expect(cells[3]!.children[0]!.textContent).toMatch(/USDC$/)
+    // The amount carries its token's icon; the value line under the share (phones) is the Value column's figure.
+    expect(cells[3]!.textContent).toMatch(/USDC$/)
+    expect(cells[3]!.querySelector("img, svg, [data-token-icon]")).not.toBeNull()
+    expect(cells[2]!.lastElementChild!.textContent).toBe(cells[4]!.textContent)
+  })
+
+  it("draws in the Activity History's look: 13px text, one-line rows, 14px figures, no row lines", () => {
+    render(<TopHoldersSection variant="depositors" holders={holders.slice(0, 2)} symbol="USDC" nowMs={NOW_MS} />)
+    const table = within(screen.getByTestId("top-holders-depositors")).getByRole("table")
+    expect(classesOf(table)).toEqual(expect.arrayContaining(["text-[13px]", "table-fixed"]))
+    const [, firstRow] = within(table).getAllByRole("row")
+    expect(classesOf(firstRow)).not.toContain("h-[66px]")
+    for (const cell of Array.from(firstRow!.children)) {
+      expect(classesOf(cell)).toEqual(expect.arrayContaining(["py-2.5", "align-middle"]))
+      expect(classesOf(cell).filter((name) => /^border-b/.test(name))).toEqual([])
+    }
+    const share = firstRow!.children[2]!.querySelector("span.font-data")
+    expect(classesOf(share)).toContain("text-[14px]")
   })
 })

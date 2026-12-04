@@ -5,55 +5,48 @@ import type { AboutCard as AboutCardData } from "@/app/lib/borrow-detail"
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (key: string) => key, language: "en" }),
 }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useNetworkMode: () => "sandbox",
+}))
 
 import { AboutCard } from "../AboutCard"
-import { HeroAddressChips, heroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 
 afterEach(cleanup)
 
 const TOKEN = "0xE84C000000000000000000000000000000002938"
 const VAULT = "0x0E12000000000000000000000000000000004020"
+const STAKING = "0xA01E00000000000000000000000000000000A736"
 const RISK_MANAGER = "0x739C00000000000000000000000000000000E2C5"
-const ORACLE = "0xAAFF000000000000000000000000000000000001"
 const explorer = (address: string) => `https://etherscan.io/address/${address}`
 
-/** A pool's contract rows, as services/convex or the Sandbox snapshot gives them. */
+/** A Sandbox pool's About block (3 Dec 2026): the token, its explorer, then the market's contracts. */
 const about: AboutCardData = {
   description: "crvUSD / USDC liquidity on Uniswap can be pledged as collateral on Avana.",
   history: [],
   stats: [
     { label: "Token Contract Address", value: "0xE84C...2938", address: TOKEN, href: explorer(TOKEN) },
     { label: "Vault Contract Address", value: "0x0E12...4020", address: VAULT, href: explorer(VAULT) },
+    { label: "Staking Contract Address", value: "0xA01E...A736", address: STAKING, href: explorer(STAKING) },
     { label: "Risk Manager Address", value: "0x739C...E2C5", address: RISK_MANAGER, href: explorer(RISK_MANAGER) },
-    { label: "Oracle Router Address", value: "0xAAFF...0001", address: ORACLE },
-    { label: "Deployed On", value: "October 7, 2024" },
   ],
 }
 
-it("D6: About shows its text alone; the addresses moved to the header", () => {
-  const { container, queryByTestId } = render(<AboutCard about={about} title="About crvUSD / USDC" compact plain />)
-  expect(queryByTestId("about-link-chips")).toBeNull()
-  expect(container.textContent).not.toMatch(/0x[0-9a-fA-F]{4}/)
-})
+it("M5: wraps the About link chips onto more lines, each chip whole with its full short address", () => {
+  const { getByTestId } = render(<AboutCard about={about} title="About crvUSD / USDC" compact plain />)
+  const row = getByTestId("about-link-chips")
+  // QA, 3 Dec 2026: at 390px the row scrolled sideways and cut the third chip ("Vault 0x0E…") at the screen's edge.
+  expect(row.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-wrap"]))
+  expect(row.className).not.toMatch(/overflow-x-auto|flex-nowrap/)
 
-it("D6: the header names each contract with a short label, linked on the explorer, the full address in its tooltip", () => {
-  expect(heroAddressChips(about.stats)).toEqual([
-    { label: "Contract", address: TOKEN, href: explorer(TOKEN) },
-    { label: "Vault", address: VAULT, href: explorer(VAULT) },
-    { label: "Risk manager", address: RISK_MANAGER, href: explorer(RISK_MANAGER) },
-    { label: "Oracle", address: ORACLE, href: null },
+  // The token's address, the explorer, then two contracts: four chips at most, in that order.
+  const chips = Array.from(row.children)
+  expect(chips.map((chip) => chip.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+    "0xE84C...2938",
+    "Etherscan",
+    "Vault0x0E12...4020",
+    "Staking0xA01E...A736",
   ])
-  const { getAllByTestId, getByRole } = render(<HeroAddressChips rows={about.stats} />)
-  const chips = getAllByTestId("hero-address-chip")
-  expect(chips.map((chip) => chip.textContent?.trim())).toEqual(["Contract", "Vault", "Risk manager", "Oracle"])
-  expect(chips[0]).toHaveAttribute("title", TOKEN)
-  expect(chips.map((chip) => chip.textContent ?? "").join(" ")).not.toMatch(/0x/)
-  expect(getByRole("link", { name: `View on explorer Vault ${VAULT}` })).toHaveAttribute("href", explorer(VAULT))
-  // Without an explorer (Anvil, or a row with no link) the chip copies the address instead.
-  expect(getByRole("button", { name: `Copy address Oracle ${ORACLE}` })).toBeInTheDocument()
-  expect(getAllByTestId("hero-address-copy")).toHaveLength(4)
-})
-
-it("D6: the Sandbox names no oracle contract, since its oracle is simulated", () => {
-  expect(heroAddressChips(about.stats, { sandbox: true }).map((chip) => chip.label)).toEqual(["Contract", "Vault", "Risk manager"])
+  // A chip never shrinks or breaks: a row too narrow for the next chip starts a new line instead.
+  for (const chip of chips) expect(chip.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
 })

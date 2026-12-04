@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { DesktopTableSurface, SortHeaderButton } from "@/app/components/market-table-primitives"
-import { AssetCell } from "@/app/components/asset-cell"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { WalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
@@ -14,17 +13,31 @@ import type { BorrowableAssetRef } from "@/app/lib/borrow-detail/cross-market"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { TABLE_HEADER_ROW, TABLE_INDEX_HEADER, tableAriaSort } from "@/app/lib/ui/table-row-hover"
 import {
-  TABLE_BODY_ROW,
-  TABLE_HEADER_ROW,
-  TABLE_INDEX_BODY,
-  TABLE_INDEX_HEADER,
-  TABLE_ROW_HOVER_BG,
-  TABLE_ROW_HOVER_LEFT,
-  TABLE_ROW_HOVER_RIGHT,
-  tableAriaSort,
-} from "@/app/lib/ui/table-row-hover"
-import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+  DETAIL_CAPTION_CLASS,
+  DETAIL_CELL_CLASS,
+  DETAIL_FIGURE_CLASS,
+  DETAIL_HOVER_CLASS,
+  DETAIL_HOVER_LAST_CLASS,
+  DETAIL_ICON_CLASS,
+  DETAIL_ICON_ROW_CLASS,
+  DETAIL_INDEX_CELL_CLASS,
+  DETAIL_ROW_CLASS,
+  DETAIL_TABLE_CLASS,
+  DETAIL_TEXT_CLASS,
+} from "@/app/lib/ui/detail-table"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+
+/**
+ * The # shows from xl only: below it the row has no room to spare beside the sidebar. The shared index cell already
+ * hides it on phones; this hides it from sm to xl. A plain `max-xl:hidden` would lose to the shared cell's
+ * `sm:table-cell`, which comes later in the stylesheet.
+ */
+const INDEX_XL_ONLY = "sm:max-xl:hidden"
+
+/** The asset's name, a link: the row's 14px text, with a focus ring of its own. */
+const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
 export function AssetsYouCanBorrowSection({
   collateralLabel,
@@ -71,15 +84,17 @@ export function AssetsYouCanBorrowSection({
       </div>
 
       <DesktopTableSurface className="!rounded-none">
-        {/* D7: the shared table size, every column as wide as its content so a name is never cut; the row (and the
-            asset's name, a link) opens the asset. */}
+        {/* The Activity History's look (lib/ui/detail-table.ts): 13px text in one-line rows, 14px figures, a 20px
+            icon, no line between rows. Every column is as wide as its content (auto widths, not the fixed ones), so a
+            name is never cut and a narrow screen scrolls the table; the row (and the asset's name, a link) opens the
+            asset. */}
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[12px]">
+          <table className={cn(DETAIL_TABLE_CLASS, "table-auto")}>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_INDEX_HEADER, "max-xl:hidden")}>#</th>
+                <th className={cn(TABLE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                 <th
-                  className="px-3 text-left max-xl:rounded-l-lg max-xl:pl-4"
+                  className="px-2 text-left max-xl:rounded-l-lg max-xl:pl-4"
                   aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
                 >
                   <SortHeaderButton
@@ -90,7 +105,7 @@ export function AssetsYouCanBorrowSection({
                   />
                 </th>
                 <th
-                  className={cn("px-3 text-right", !wallet.connected && "pr-6")}
+                  className={cn("px-2 text-right", !wallet.connected && "pr-4")}
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <SortHeaderButton
@@ -100,60 +115,62 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => toggleSort("apy")}
                   />
                 </th>
-                {wallet.connected ? <th className="px-3 pr-6 text-right">{t("Wallet balance")}</th> : null}
+                {wallet.connected ? <th className="pl-2 pr-4 text-right">{t("Wallet balance")}</th> : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-border dark:divide-white/6">
+            <tbody>
               {rows.map((asset, index) => {
                 const held = wallet.connected ? wallet.token(asset.symbol) : null
                 return (
                   <tr
                     key={asset.id}
-                    className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
+                    className={cn(DETAIL_ROW_CLASS, "cursor-pointer")}
                     onClick={() => router.push(asset.href)}
                   >
-                    <td className={cn(TABLE_INDEX_BODY, TABLE_ROW_HOVER_LEFT, "py-2 max-xl:hidden")}>{index + 1}</td>
-                    <td className={cn("py-2 px-3 max-xl:pl-4", TABLE_ROW_HOVER_BG)}>
-                      {/* DS1's asset cell: the 32px icon, the name over its ticker (flipping to the supply on hover). */}
-                      <AssetCell
-                        fullName
-                        icon={
-                          <TokenBubble
-                            visual={asset.visual}
-                            size="lg"
-                            ring={false}
-                            className={cn("bg-transparent", ASSET_ICON_CLASS)}
-                          />
-                        }
-                        name={
-                          <MarketDetailLink
-                            href={asset.href}
-                            onClick={(event) => event.stopPropagation()}
-                            className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-                          >
-                            {asset.name}
-                          </MarketDetailLink>
-                        }
-                        caption={
+                    <td className={cn(DETAIL_INDEX_CELL_CLASS, INDEX_XL_ONLY)}>{index + 1}</td>
+                    {/* Below xl the # is hidden: the asset starts the row and its hover. */}
+                    <td
+                      className={cn(
+                        DETAIL_CELL_CLASS,
+                        DETAIL_HOVER_CLASS,
+                        "px-2 max-xl:pl-4 max-xl:group-hover:rounded-l-radius-lg",
+                      )}
+                    >
+                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). */}
+                      <div className={DETAIL_ICON_ROW_CLASS}>
+                        <TokenBubble
+                          visual={asset.visual}
+                          size="sm"
+                          ring={false}
+                          className={cn("bg-transparent", DETAIL_ICON_CLASS)}
+                        />
+                        <MarketDetailLink
+                          href={asset.href}
+                          onClick={(event) => event.stopPropagation()}
+                          className={NAME_LINK_CLASS}
+                        >
+                          {asset.name}
+                        </MarketDetailLink>
+                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums")}>
                           <TickerPriceFlip
                             symbol={asset.symbol}
                             detail={asset.tvlUsd !== undefined ? `${compact(asset.tvlUsd)} ${t("Supply")}` : undefined}
                           />
-                        }
-                        captionClassName="whitespace-nowrap tabular-nums"
-                      />
+                        </span>
+                      </div>
                     </td>
                     <td
                       className={cn(
-                        "py-2 px-3 text-right font-data",
-                        TABLE_CELL_NUMERIC_CLASS,
-                        held ? TABLE_ROW_HOVER_BG : cn("pr-6", TABLE_ROW_HOVER_RIGHT),
+                        DETAIL_CELL_CLASS,
+                        DETAIL_FIGURE_CLASS,
+                        "text-right",
+                        held ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                       )}
                     >
                       {formatApy(asset.apy)}
                     </td>
                     {held ? (
-                      <td className={cn("py-2 px-3 pr-6 text-right", TABLE_ROW_HOVER_RIGHT)}>
+                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right")}>
                         <WalletBalanceCell amount={held.amount} symbol={asset.symbol} usd={held.usd} />
                       </td>
                     ) : null}

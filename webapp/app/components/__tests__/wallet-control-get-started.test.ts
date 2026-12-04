@@ -5,7 +5,7 @@ import { WALLET_CTA_BUTTON, WALLET_CTA_LABEL, WALLET_TRIGGER_WIDTH, walletButton
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 /** Every width class in a class list. */
-const widths = (classes: string) => classes.split(" ").filter((name) => /(^|:)w-/.test(name))
+const widths = (classes: string) => classes.split(" ").filter((name) => /(^|:)(max-)?w-/.test(name))
 
 describe("header wallet CTA", () => {
   // B1: the CTA is the shared Button's secondary (outline) variant at sm, so the button tokens alone style it.
@@ -24,17 +24,18 @@ describe("header wallet CTA", () => {
     expect(read("wallet-control.tsx")).toMatch(/buttonVariants\(\{ \.\.\.WALLET_CTA_BUTTON, className: cta \}\)/)
   })
 
-  // H16: one width for every state, so connecting never moves the header: 136px on desktop, 124px on phones below 640px.
-  it("pins the wallet control's one shared width", () => {
-    expect(WALLET_TRIGGER_WIDTH).toEqual({ desktop: "w-[136px]", mobile: "w-[124px] sm:w-[136px]" })
+  // Every state is as wide as its content, so no empty run sits between the header icons and the control; the cap is
+  // 136px on desktop and 124px on phones below 640px.
+  it("caps the wallet control's width without fixing it", () => {
+    expect(WALLET_TRIGGER_WIDTH).toEqual({ desktop: "max-w-[136px]", mobile: "max-w-[124px] sm:max-w-[136px]" })
   })
 
-  it.each(["desktop", "mobile"] as const)("gives Connect, the connected wallet and the Sandbox chip that width on %s", (size) => {
+  it.each(["desktop", "mobile"] as const)("gives Connect, the connected wallet and the Sandbox chip that cap on %s", (size) => {
     const { base, cta, chip, pill } = walletButtonClasses(size)
     for (const classes of [base, cta, chip, pill]) expect(widths(classes)).toEqual(WALLET_TRIGGER_WIDTH[size].split(" "))
   })
 
-  it("reserves the same width around the desktop control, which ends at the header's edge", () => {
+  it("wraps the desktop control in the same cap, ending at the header's edge", () => {
     expect(read("wallet-control.tsx")).toMatch(
       /cn\("inline-flex h-8 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH\.desktop\)/,
     )
