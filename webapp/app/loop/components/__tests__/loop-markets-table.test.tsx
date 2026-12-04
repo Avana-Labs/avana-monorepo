@@ -279,3 +279,41 @@ describe("Loop markets table on phones", () => {
     expect(container.querySelector("thead th:nth-child(5) [data-phone-header]")!.textContent).toBe("Net APY·Leverage↓")
   })
 })
+
+// MB5 (4 Dec 2026): on a phone the tabs still read as cut at the right; the mask's fade alone was too faint.
+describe("Loop category tabs' scroll cue", () => {
+  const original = {
+    scrollWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth"),
+    clientWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth"),
+  }
+  afterEach(() => {
+    for (const [key, descriptor] of Object.entries(original)) {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key]
+    }
+  })
+
+  const renderTabs = () =>
+    render(
+      <ExploreLoopsMarketsTable
+        rows={[row(), row({ href: "/b", category: "blue-chip" }), row({ href: "/c", category: "smart" })]}
+        pageSize={12}
+      />,
+    )
+
+  it("shows a chevron over the right edge while more tabs sit past it, on phones only", () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 420 })
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 351 })
+    const { container } = renderTabs()
+    expect(container.querySelector('[role="tablist"]')!.getAttribute("data-fade")).toBe("right")
+    const cue = screen.getByTestId("loop-tabs-more")
+    expect(cue).toHaveAttribute("aria-hidden", "true")
+    expect(classesOf(cue)).toEqual(expect.arrayContaining(["pointer-events-none", "sm:hidden", "from-background"]))
+    expect(cue.querySelector("svg")).not.toBeNull()
+  })
+
+  it("shows no cue when every tab fits", () => {
+    renderTabs()
+    expect(screen.queryByTestId("loop-tabs-more")).toBeNull()
+  })
+})
