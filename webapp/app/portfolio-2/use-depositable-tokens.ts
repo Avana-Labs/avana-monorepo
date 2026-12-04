@@ -26,7 +26,8 @@ const MIN_DEPOSIT_VALUE_USD = 1
 
 /**
  * Wallet tokens × Lend markets: each liquid token a live Lend market takes, with its APY, largest yearly earnings
- * first. LP tokens and unpriced tokens are left out.
+ * first, then largest value. LP tokens and unpriced tokens are left out. A market at 0% still takes deposits (a fresh
+ * test network has no borrowers yet), so it stays in the list.
  */
 export function joinDepositableTokens(
   rows: readonly DashboardWalletBalanceRow[],
@@ -44,7 +45,7 @@ export function joinDepositableTokens(
     if (row.isLpToken || row.priceUnavailable) continue
     if (row.sourceType !== "wallet" && row.sourceType !== "lend_available") continue
     const match = bySymbol.get(row.symbol.toUpperCase())
-    if (!match || !(match.market.totalApy > 0)) continue
+    if (!match) continue
     const current = totals.get(match.slug)
     totals.set(match.slug, {
       marketId: match.slug,
@@ -56,7 +57,9 @@ export function joinDepositableTokens(
   }
   return [...totals.values()]
     .filter((token) => token.valueUsd >= MIN_DEPOSIT_VALUE_USD)
-    .sort((left, right) => right.valueUsd * right.apyPct - left.valueUsd * left.apyPct)
+    .sort(
+      (left, right) => right.valueUsd * right.apyPct - left.valueUsd * left.apyPct || right.valueUsd - left.valueUsd,
+    )
 }
 
 /** A liquid token the wallet holds (no LP tokens), its balances summed. */

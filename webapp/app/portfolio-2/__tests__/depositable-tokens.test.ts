@@ -1,0 +1,41 @@
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useLendSessionContext: () => ({}) }))
+vi.mock("@/app/lib/prices/token-prices-context", () => ({ useCanonicalPriceFor: () => () => null }))
+vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({ useConvexProductWalletBalances: () => null }))
+
+import type { LendMarket } from "@/app/lib/lend-system/model/types"
+import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
+import { joinDepositableTokens } from "../use-depositable-tokens"
+
+function market(symbol: string, totalApy: number): LendMarket {
+  return { status: "active", totalApy, asset: { symbol } } as unknown as LendMarket
+}
+
+function row(symbol: string, amount: number, valueUsd: number): DashboardWalletBalanceRow {
+  return { symbol, amount, valueUsd, sourceType: "wallet", isLpToken: false, priceUnavailable: false } as never
+}
+
+describe("Portfolio's depositable tokens", () => {
+  it("keeps a token whose Lend market pays 0% (a fresh test network has no borrowers yet)", () => {
+    const tokens = joinDepositableTokens([row("USDC", 25_000, 25_000), row("GHO", 20_000, 20_000)], {
+      "sepolia-usdc": market("USDC", 0),
+      "sepolia-gho": market("GHO", 0),
+    })
+    expect(tokens.map((token) => token.symbol)).toEqual(["USDC", "GHO"])
+    expect(tokens[0]).toMatchObject({ marketId: "sepolia-usdc", balance: 25_000, apyPct: 0 })
+  })
+
+  it("lists the largest yearly earnings first, then the largest value", () => {
+    const tokens = joinDepositableTokens(
+      [row("USDC", 1_000, 1_000), row("GHO", 5_000, 5_000), row("USDT", 2_000, 2_000)],
+      { a: market("USDC", 0.1), b: market("GHO", 0), c: market("USDT", 0) },
+    )
+    expect(tokens.map((token) => token.symbol)).toEqual(["USDC", "GHO", "USDT"])
+  })
+
+  it("still leaves out dust and tokens no live market takes", () => {
+    const tokens = joinDepositableTokens([row("USDC", 0.5, 0.5), row("LINK", 10, 100)], { a: market("USDC", 0) })
+    expect(tokens).toEqual([])
+  })
+})
