@@ -125,7 +125,7 @@ export function NetworkNotice({
  * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
  * under it never jumps while the new mode loads.
  */
-export function NetworkNoticeSlot() {
+export function NetworkNoticeSlot({ fullScreenFlow = false }: { fullScreenFlow?: boolean } = {}) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const mode = useNetworkMode()
@@ -146,7 +146,9 @@ export function NetworkNoticeSlot() {
   return (
     <div
       key={shown}
-      className={cn(fade && "network-notice-swap", spaced && "mb-10 md:mb-6")}
+      // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
+      // there the strip steps aside, and comes back from lg where the flow sits under the site header.
+      className={cn(fade && "network-notice-swap", spaced && "mb-10 md:mb-6", fullScreenFlow && "max-lg:hidden")}
       data-testid="network-notice-slot"
     >
       <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />

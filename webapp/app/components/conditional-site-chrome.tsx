@@ -57,8 +57,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       <Header desktopOnly={isActionRoute} />
       <WrongNetworkBanner />
       <NetworkSwitchBanner />
-      {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. */}
-      <NetworkNoticeSlot />
+      {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's
+          full-screen flow on phones has its own header, which the strip would sit above: it shows from lg only. */}
+      <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/")} />
       <div
         key={treeKey}
         className={cn(

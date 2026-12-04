@@ -50,6 +50,24 @@ describe("the gap under the network notice", () => {
     },
   )
 
+  // MB6: on a phone an action flow is full screen with its own "Step 2 of 4" header; the strip sat above it.
+  it("steps aside below lg in an action page's full-screen flow, and shows from lg", () => {
+    nav.pathname = "/actions/loop/loop"
+    render(
+      <NetworkModeProvider mode="sandbox">
+        <NetworkNoticeSlot fullScreenFlow />
+      </NetworkModeProvider>,
+    )
+    const slot = screen.getByTestId("network-notice-slot")
+    expect(slot.className).toContain("max-lg:hidden")
+    expect(screen.getByTestId("network-notice")).toHaveTextContent("You're in Sandbox. All activity is simulated.")
+  })
+
+  it("stays on every other page at every width", () => {
+    renderSlot("sandbox")
+    expect(screen.getByTestId("network-notice-slot").className).not.toContain("hidden")
+  })
+
   it.each(["/swap", "/ask"])("%s keeps its own layout", (pathname) => {
     nav.pathname = pathname
     renderSlot("sandbox")
