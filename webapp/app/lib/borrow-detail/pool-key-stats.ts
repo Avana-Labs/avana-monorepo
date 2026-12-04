@@ -22,6 +22,17 @@ export type PoolKeyStatsSource = {
 
 const UNAVAILABLE = "—"
 
+/**
+ * The market's governance borrow cap (services/convex `borrowCap`, shown as "Borrow capacity" among the risk
+ * parameters): a ceiling on total borrows, not what the pledged collateral can borrow, so it can sit far above Total
+ * Pledged. Key Statistics names it a cap and says so, instead of "Borrow capacity" next to a smaller Total Pledged.
+ */
+export const BORROW_CAP_STAT = {
+  label: "Borrow cap",
+  tooltip:
+    "The most this market lets borrowers draw in total. It is a ceiling, so it can exceed Total Pledged: what can be borrowed is also limited by the collateral pledged.",
+} as const
+
 export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "price">, string>> = {
   poolTvl: "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.",
   feeApr24h:
@@ -92,6 +103,6 @@ export function poolPageKeyStatistics(
     })
   const capacity = options.borrowCapacity?.trim()
   return capacity && capacity !== UNAVAILABLE
-    ? [...shown, { id: "borrowCapacity", label: "Borrow capacity", value: capacity }]
+    ? [...shown, { id: "borrowCapacity", label: BORROW_CAP_STAT.label, value: capacity, tooltip: BORROW_CAP_STAT.tooltip }]
     : shown
 }
