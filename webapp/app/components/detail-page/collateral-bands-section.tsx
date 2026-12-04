@@ -56,6 +56,12 @@ export function CollateralBandsSection({
   const priceFor = useCanonicalPriceFor()
   if (bands.length === 0) return null
   const venueHref = bands.find((band) => band.venueHref)?.venueHref ?? null
+  // A pair listed as a pool per fee tier names each band's tier ("0.05% · Full range").
+  const severalTiers = new Set(bands.map((band) => band.feeTier ?? "")).size > 1
+  const bandName = (band: CollateralBand) => {
+    const name = band.kind === "full" ? t("Full range") : t("Custom band")
+    return severalTiers && band.feeTier ? `${band.feeTier} · ${name}` : name
+  }
   const money = (value: number | null) => (value == null ? UNAVAILABLE : compact(value))
   const priceRange = (band: CollateralBand) => {
     if (band.kind === "full") return t("Any price")
@@ -119,9 +125,7 @@ export function CollateralBandsSection({
             data-testid={`collateral-band-${band.marketId}`}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-[15px] font-medium text-foreground">
-                {band.kind === "full" ? t("Full range") : t("Custom band")}
-              </span>
+              <span className="text-[15px] font-medium text-foreground">{bandName(band)}</span>
               {band.status !== "active" ? (
                 <span className="whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
                   {band.status === "frozen" ? t("Frozen") : band.status === "paused" ? t("Paused") : t("Inactive")}

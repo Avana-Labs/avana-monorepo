@@ -11,7 +11,7 @@ import {
 import type { BorrowAssetVisual, BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { normalizeWeights } from "@/app/lib/prices/lp-token-price"
 import type { HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
-import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
+import { localAssetIconOrUndefined } from "@/app/lib/local-asset-icons"
 
 function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
@@ -67,8 +67,8 @@ function visualToUi(visual: BorrowSystemState["markets"][string]["display"]["vis
     shortLabel: visual.shortLabel,
     // Convex may retain an old `.svg` URL after the bundled catalog moved to
     // PNG. Resolve by symbol at the rendering boundary so stale seed metadata
-    // cannot turn every Borrow row into a 404 request.
-    iconUrl: getLocalAssetIcon(visual.symbol),
+    // cannot turn every Borrow row into a 404 request. A symbol with no icon draws its initials.
+    iconUrl: localAssetIconOrUndefined(visual.symbol),
     bgClass: visual.bgClassName,
     textClass: visual.textClassName,
   }

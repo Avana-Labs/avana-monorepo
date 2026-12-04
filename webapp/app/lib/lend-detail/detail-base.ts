@@ -3,7 +3,7 @@ import type { QuickStat, RiskAssessment } from "@/app/lib/borrow-detail"
 import { formatPct } from "@/app/lib/borrow-detail/allocation"
 import { buildLendFaqs } from "@/app/lib/borrow-detail/content-model"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
-import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
+import { localAssetIconOrUndefined } from "@/app/lib/local-asset-icons"
 import { chainLabel } from "@/app/lib/borrow-system/market-hydration"
 import type { LendMarket } from "@/app/lib/lend-system/model/types"
 import type { LendMarketDetail, LendTokenVisual } from "./types"
@@ -19,7 +19,7 @@ function getVisual(symbol: string): LendTokenVisual {
     shortLabel: symbol.slice(0, 2).toUpperCase(),
     bgClass: "bg-surface-inset",
     textClass: "text-foreground",
-    iconUrl: getLocalAssetIcon(symbol),
+    iconUrl: localAssetIconOrUndefined(symbol),
   }
 }
 

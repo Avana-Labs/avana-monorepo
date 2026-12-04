@@ -9,6 +9,7 @@ import {
   poolBandSlugs,
   poolNftOptions,
 } from "@/app/lib/borrow-system/pool-groups"
+import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import { CHAIN_MARKETS, WALLET, chainBorrowState } from "./borrow-account-fixtures"
 
 const POOL = `0x${"ab".repeat(32)}`
@@ -98,5 +99,64 @@ describe("Borrow pool groups", () => {
     }
     // A band the wallet holds nothing in is never listed.
     expect(poolNftOptions(state.accounts[WALLET], [CHAIN_MARKETS.empty.slug], state.markets)).toEqual([])
+  })
+})
+
+// Sepolia (3 Dec 2026): a chain lists a pool per fee tier of a pair on a Spoke ("uni-USDC-USDS-100" and "-500"), each
+// with a Full range and a Custom band. The Borrow list showed USDC / USDS twice; it is one market, its fee tiers inside.
+describe("Borrow pairs with a pool per fee tier", () => {
+  const SPOKE = "0x96cf5c8e409482ea4a5b64f31ec4f6c200a8888e"
+  const OTHER_SPOKE = "0xf024020125e24161d0163b58bf1077c7b6c5296f"
+  const USDC = "0x8568AB70011E5ffec977259DB83aa249e48412A0"
+  const USDS = "0x86f7daf0166a8cf5e9d1b85059c6948f336ee09c"
+  const LOW = `0x${"01".repeat(32)}`
+  const HIGH = `0x${"05".repeat(32)}`
+  type Kind = "full-range" | "custom-range"
+  const band = (slug: string, marketId: string, kind: Kind, pool: string, fee: number, spoke = SPOKE) => ({
+    chainId: 11155111,
+    slug,
+    marketId,
+    kind,
+    pool,
+    spoke,
+    tokens: [USDC, USDS],
+    name: `uni-USDC-USDS-${fee}`,
+  })
+  const pairDocs = [
+    band("high-custom", "36", "custom-range", HIGH, 500),
+    band("high-full", "35", "full-range", HIGH, 500),
+    band("low-custom", "34", "custom-range", LOW, 100),
+    band("low-full", "33", "full-range", LOW, 100),
+    // The same pair on another Spoke is another market.
+    band("other-spoke", "37", "full-range", `0x${"09".repeat(32)}`, 100, OTHER_SPOKE),
+  ]
+
+  it("names every band of every pool of the pair, the lowest Full range first", () => {
+    expect(poolBandSlugs("high-custom", pairDocs)).toEqual(["low-full", "high-full", "low-custom", "high-custom"])
+    expect(canonicalBandSlug("high-full", pairDocs)).toBe("low-full")
+    expect(poolBandSlugs("other-spoke", pairDocs)).toEqual(["other-spoke"])
+  })
+
+  it("lists the pair once with its fee tiers, apart from the same pair on another Spoke", () => {
+    const ids = ["low-full", "low-custom", "high-full", "high-custom", "other-spoke"]
+    const rows = groupBorrowPoolRows(
+      ids.map((id) => row(id, { name: "USDC / USDS" })),
+      pairDocs,
+    )
+    expect(rows.map((entry) => entry.id)).toEqual(["low-full", "other-spoke"])
+    expect(rows[0]).toMatchObject({ tvlUsd: 400, feeTier: "0.01% · 0.05%" })
+    // A lone band reads its pool's fee tier rather than its band.
+    expect(rows[1]!.feeTier).toBe("0.01%")
+  })
+
+  it("reads a band market's fee tier from the end of its name", () => {
+    const names = ["uni-USDC-USDS-100", "uni-WETH-USDC-500", "uni-AAVE-WETH-3000", "uni-LINK-WETH-10000"]
+    expect(names.map((name) => feeTierLabel({ name }))).toEqual(["0.01%", "0.05%", "0.3%", "1%"])
+    expect(feeTierLabel({ name: "sandbox-pool" })).toBeNull()
+    expect(feeTierLabel({})).toBeNull()
+  })
+
+  it("keeps the Sandbox's bands, which name no Spoke or tokens, grouped by pool", () => {
+    expect(poolBandSlugs("custom", docs)).toEqual(["full", "custom"])
   })
 })

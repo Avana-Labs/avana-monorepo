@@ -1,50 +1,80 @@
 /**
- * Borrow lists one row and one page per pool. Avana lists each pool as band markets (Full range, Custom band) and
- * RiskModule.routeOf places a pledged NFT in the band its ticks fit, so users never choose a band: the pool reads as
- * its canonical band (Full range when listed), and an action runs in the band of the NFT it acts on.
+ * Borrow lists one row and one page per pair on its Spoke. Avana lists each pool as band markets (Full range, Custom
+ * band) and RiskModule.routeOf places a pledged NFT in the band its ticks fit, so users never choose a band; a chain
+ * can also list a pool of the same pair per fee tier (0.01%, 0.05%). The pair reads as its canonical band (Full range
+ * when listed, the lowest market first), and an action runs in the band of the NFT it acts on, in that NFT's pool.
  */
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import type { CollateralBandFigures, CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model/valuation"
 import type { BorrowAccountState, BorrowMarketRecord } from "@/app/lib/borrow-system/model/types"
 
-type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind" | "pool">
+type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind" | "pool" | "name" | "spoke" | "tokens">
 
 const poolKeyOf = (doc: BandDoc) => `${doc.chainId}:${doc.pool.toLowerCase()}`
+
+/**
+ * The market a band belongs to: its pair on its Spoke, so every pool of the same two tokens there (one per fee tier)
+ * reads as one. A band whose doc does not name its Spoke and tokens (the Sandbox's) keeps its pool's key.
+ */
+export function pairKeyOf(doc: BandDoc): string {
+  const tokens = doc.tokens
+  if (!doc.spoke || !tokens || tokens.length !== 2) return poolKeyOf(doc)
+  return `${doc.chainId}:${doc.spoke.toLowerCase()}:${tokens.map((token) => token.toLowerCase()).sort().join("/")}`
+}
+
+/** The pools' fee tiers of a pair's bands, lowest first ("0.01%", "0.05%"); empty when their names do not give them. */
+function pairFeeTiers(bandDocs: readonly BandDoc[]): string[] {
+  const fees = new Map<string, number>()
+  for (const doc of bandDocs) {
+    const label = feeTierLabel(doc)
+    if (label) fees.set(label, Number.parseFloat(label))
+  }
+  return [...fees.entries()].sort((a, b) => a[1] - b[1]).map(([label]) => label)
+}
 
 const canonicalFirst = (a: BandDoc, b: BandDoc) =>
   Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId)
 
-/** The band market slugs of the pool `slug` belongs to, canonical first; just `slug` when it is not listed. */
+/**
+ * The band market slugs of the market `slug` belongs to (every band of every pool of its pair on its Spoke),
+ * canonical first; just `slug` when it is not listed.
+ */
 export function poolBandSlugs(slug: string, docs: readonly BandDoc[]): string[] {
   const doc = docs.find((entry) => entry.slug === slug)
   if (!doc) return [slug]
-  const key = poolKeyOf(doc)
+  const key = pairKeyOf(doc)
   return docs
-    .filter((entry) => poolKeyOf(entry) === key)
+    .filter((entry) => pairKeyOf(entry) === key)
     .sort(canonicalFirst)
     .map((entry) => entry.slug)
 }
 
-/** The pool's canonical band slug (its page's URL). */
+/** The market's canonical band slug (its page's URL). */
 export function canonicalBandSlug(slug: string, docs: readonly BandDoc[]): string {
   return poolBandSlugs(slug, docs)[0] ?? slug
 }
 
 /**
- * One row per pool. TVL and the wallet's collateral are summed over the bands; LTV is up to the best band's; the
- * debt reserves (and so the available liquidity) are the Spoke's, shared by the bands; the fee APR and premium are the
- * canonical band's; capacity filled is weighted by TVL. The band label is dropped.
+ * One row per pair on its Spoke (each of its pools' bands). TVL and the wallet's collateral are summed over the bands;
+ * LTV is up to the best band's; the debt reserves (and so the available liquidity) are the Spoke's, shared by the
+ * bands; the fee APR and premium are the canonical band's; capacity filled is weighted by TVL. The band label gives way
+ * to the pair's fee tiers ("0.01% · 0.05%") when the bands' names give them, else it is dropped.
  */
 export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readonly BandDoc[]): BorrowPoolRow[] {
   const groups = new Map<string, BorrowPoolRow[]>()
   for (const row of rows) {
     const doc = docs.find((entry) => entry.slug === row.id)
-    const key = doc ? poolKeyOf(doc) : `row:${row.id}`
+    const key = doc ? pairKeyOf(doc) : `row:${row.id}`
     groups.set(key, [...(groups.get(key) ?? []), row])
   }
   return [...groups.values()].map((bandRows) => {
-    if (bandRows.length === 1) return bandRows[0]!
+    const bandDocs = bandRows.flatMap((row) => docs.filter((entry) => entry.slug === row.id))
+    const feeTiers = pairFeeTiers(bandDocs)
+    if (bandRows.length === 1) {
+      return feeTiers.length > 0 ? { ...bandRows[0]!, feeTier: feeTiers.join(" · ") } : bandRows[0]!
+    }
     const canonicalSlug = canonicalBandSlug(bandRows[0]!.id, docs)
     const canonical = bandRows.find((row) => row.id === canonicalSlug) ?? bandRows[0]!
     const tvlUsd = bandRows.reduce((sum, row) => sum + row.tvlUsd, 0)
@@ -63,7 +93,7 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
     return {
       ...canonical,
       id: canonical.id,
-      feeTier: "",
+      feeTier: feeTiers.join(" · "),
       tvlUsd,
       ltv: Math.max(...bandRows.map((row) => row.ltv)),
       availableUsd: Math.max(...bandRows.map((row) => row.availableUsd)),
