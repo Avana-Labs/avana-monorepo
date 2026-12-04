@@ -248,13 +248,18 @@ export function buildLoopAvailableMarketRows({
     })
   }
 
+  // A pool the wallet already loops is managed from its loop row, not opened again: a few dollars an
+  // old deleverage left in its bucket listed USDC/GHO as "Available to loop" beside the open loop.
+  const loopedPools = new Set(
+    positions.filter((position) => position.debtValueUsd > 0).map((position) => position.marketSlug.toLowerCase()),
+  )
   for (const balance of sandboxBalances) {
     const slug = balance.marketId?.toLowerCase()
     const asset = balance.assetId.trim().toLowerCase()
     const market =
       (slug ? markets.find((candidate) => candidate.poolSlug.toLowerCase() === slug) : undefined) ??
       markets.find((candidate) => loopCollateralSymbol(candidate).toLowerCase() === asset)
-    if (!market) continue
+    if (!market || loopedPools.has(market.poolSlug.toLowerCase())) continue
     const symbol = loopCollateralSymbol(market)
     const collateralToken = market.token0.symbol === symbol ? market.token0 : market.token1
     const livePrice = priceFor?.(symbol)

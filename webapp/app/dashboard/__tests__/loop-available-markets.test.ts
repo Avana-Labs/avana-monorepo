@@ -57,4 +57,22 @@ describe("Loop dashboard available markets", () => {
 
     expect(rows).toEqual([{ market: chainMarkets[1], amount: null, valueUsd: 2_500, positionId: "free" }])
   })
+
+  it("leaves out a bucket for a pool the wallet already loops (SQ22)", () => {
+    const market = markets.find((candidate) => candidate.token0.symbol === "USDC")!
+    const looped = {
+      id: "loop-1",
+      marketSlug: market.poolSlug,
+      collateralValueUsd: 40_201.5,
+      debtValueUsd: 13_400.5,
+    } as unknown as LoopPosition
+
+    const rows = buildLoopAvailableMarketRows({
+      sandboxBalances: [{ marketId: market.poolSlug, assetId: "usdc", amount: 180.33, valueUsd: 180.33 }],
+      positions: [looped],
+      markets,
+    })
+
+    expect(rows).toEqual([])
+  })
 })
