@@ -213,6 +213,51 @@ describe("borrowResultToRecordArgs — collateral persistence", () => {
     expect(args.position?.collateral).toHaveLength(1)
     expect(args.position?.collateralValueUsd6).toBe("10000000000")
   })
+
+  // SQ6 / SQ7: the server sums debtValueUsd6 per position, so each position carries only its own market's debt; a
+  // wider total (the preview's) counted one debt once per pool and inflated total debt and health.
+  it("stores this market's debt on the position, not another scope's", () => {
+    const debt = (id: string, marketId: string, usd: bigint) => ({
+      id,
+      assetId: "uni-v3-bluechip:usdc",
+      baseAssetId: "usdc",
+      spokeId: "uni-v3-bluechip",
+      marketId,
+      debtSharesUsd6: usd,
+      debtIndexRay: 10n ** 27n,
+      borrowRateWad: 0n,
+      principalBorrowedUsd6: usd,
+    })
+    const result = {
+      historyItem: {
+        intentId: "intent-borrow-1",
+        walletId: WALLET,
+        marketId: "wbtc-usdc",
+        kind: "borrow",
+        status: "success",
+        requestedAmountUsd6: 1_000_000000n,
+        executedAmountUsd6: 1_000_000000n,
+        simulated: true,
+        timestamp: 1,
+      },
+      // A total across both pools of the Spoke: $1,000 here plus $4,000 drawn on the other pool.
+      preview: { after: { collateralValueUsd6: 0n, totalBorrowedUsd6: 5_000_000000n } },
+      state: {
+        accounts: {
+          [WALLET]: {
+            collateralPositions: [],
+            debtPositions: [debt("d-1", "wbtc-usdc", 1_000_000000n), debt("d-2", "weth-usdc", 4_000_000000n)],
+          },
+        },
+        markets: {},
+        assets: {},
+      },
+    } as unknown as SandboxActionResult
+
+    const args = borrowResultToRecordArgs(result, WALLET)
+    expect(args.position?.debt).toHaveLength(1)
+    expect(args.position?.debtValueUsd6).toBe("1000000000")
+  })
 })
 
 describe("multiplyResultToRecordArgs — close persistence (regression: C-1)", () => {
