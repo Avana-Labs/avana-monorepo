@@ -590,6 +590,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "登录验证失败。",
   "Total Collateral": "抵押品总额",
   "Total collateral": "抵押品总额",
+  "Add collateral": "添加抵押品",
   "Available Credit": "可用额度",
   "Outstanding Loans": "未偿贷款",
   "Total Liquidity": "流动性总额",

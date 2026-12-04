@@ -335,6 +335,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "साइन-इन सत्यापन विफल रहा।",
   "Total Collateral": "कुल संपार्श्विक",
   "Total collateral": "कुल संपार्श्विक",
+  "Add collateral": "संपार्श्विक जोड़ें",
   "Available Credit": "उपलब्ध क्रेडिट",
   "Outstanding Loans": "बकाया ऋण",
   "Total Liquidity": "कुल तरलता",

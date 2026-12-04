@@ -249,6 +249,12 @@ export function simulateReleverage(params: {
   selectedMultiplier: number
   collateralPriceOverrideUsd?: number
   collateralPriceStale?: boolean
+  /**
+   * Collateral tokens the wallet adds to the position first: the position is rebuilt at `selectedMultiplier` on its
+   * equity plus this. Any target that does not shrink the position's collateral is allowed, so a top-up can keep the
+   * current leverage.
+   */
+  addCollateralAmount?: number
 }): MultiplySimulation {
   const { market, position, selectedMultiplier, collateralPriceOverrideUsd, collateralPriceStale } = params
   const collateralPriceUsd =
@@ -256,7 +262,11 @@ export function simulateReleverage(params: {
       ? collateralPriceOverrideUsd
       : market.collateralAsset.priceUsd
   const repriced = revalueMultiplyPosition(position, market, collateralPriceUsd)
-  const equityUsd = Math.max(0, repriced.collateralValueUsd - repriced.debtValueUsd)
+  const addAmount =
+    params.addCollateralAmount != null && Number.isFinite(params.addCollateralAmount) && params.addCollateralAmount > 0
+      ? params.addCollateralAmount
+      : 0
+  const equityUsd = Math.max(0, repriced.collateralValueUsd - repriced.debtValueUsd) + addAmount * collateralPriceUsd
   const simulation = simulateMultiply({
     market,
     collateralAmount: equityUsd / collateralPriceUsd,
@@ -264,10 +274,13 @@ export function simulateReleverage(params: {
     collateralPriceOverrideUsd: collateralPriceUsd,
     collateralPriceStale,
   })
-  const errors =
-    selectedMultiplier > repriced.multiplier + 1e-9
-      ? simulation.validation.errors
-      : ["Multiplier must be above the current multiplier.", ...simulation.validation.errors]
+  const grows =
+    addAmount > 0
+      ? simulation.after.collateralAmount >= repriced.collateralAmount * (1 - 1e-6)
+      : selectedMultiplier > repriced.multiplier + 1e-9
+  const errors = grows
+    ? simulation.validation.errors
+    : ["Multiplier must be above the current multiplier.", ...simulation.validation.errors]
   return {
     ...simulation,
     before: {

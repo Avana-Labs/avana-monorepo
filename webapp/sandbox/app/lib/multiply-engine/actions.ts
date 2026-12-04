@@ -111,6 +111,7 @@ export function applyMultiplyAction(state: MultiplySystemState, action: Multiply
         selectedMultiplier: action.selectedMultiplier,
         collateralPriceOverrideUsd: action.collateralPriceUsd,
         collateralPriceStale: action.collateralPriceStale,
+        addCollateralAmount: action.addCollateralAmount,
       })
       if (!simulation.validation.allowed) {
         throw new Error(simulation.validation.errors[0] ?? "Multiply action blocked")
@@ -125,6 +126,14 @@ export function applyMultiplyAction(state: MultiplySystemState, action: Multiply
         openedAt: existing.openedAt,
       })
       applyBorrowLiquidityDelta(next, action.marketId, simulation.after.debtValueUsd - simulation.before.debtValueUsd)
+      if (action.addCollateralAmount && action.addCollateralAmount > 0) {
+        adjustWalletBalanceUsd(
+          next,
+          action.walletId,
+          action.marketId,
+          -(action.addCollateralAmount * (action.collateralPriceUsd ?? market.collateralAsset.priceUsd)),
+        )
+      }
       next.transactions.push({
         id: `tx-${next.transactions.length + 1}`,
         walletId: action.walletId,

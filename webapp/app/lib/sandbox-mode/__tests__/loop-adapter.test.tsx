@@ -19,7 +19,7 @@ import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import type { LoopActionType } from "@/app/lib/loop-system/contracts"
 import { SANDBOX_LOOP_MESSAGES, useSandboxLoopAdapter, type SandboxPriceRow } from "../loop-adapter"
 import { sandboxLoopMarkets } from "../loop-markets"
-import { SANDBOX_OPENING_PREFIX } from "../loop-opening"
+import { SANDBOX_OPENING_PREFIX, sandboxAddingPosition } from "../loop-opening"
 
 /**
  * The Sandbox Loop flow end to end: the app's Loop session on the Sandbox adapter, the Sandbox's
@@ -167,5 +167,75 @@ describe("Sandbox Loop adapter", () => {
       rendered.result.current.loop.executeTransaction(tooHigh.intent, tooHigh.reviewed!, tooHigh),
     ).rejects.toThrow(SANDBOX_LOOP_MESSAGES.aboveMax)
     expect(positionIn(rendered.result.current)).toBeNull()
+  }, 30_000)
+  /** The wallet's engine rows handed to the multiply session, as the tab's live queries do after every write. */
+  async function hydrate(rendered: { result: { current: Stack } }) {
+    const positions: any = await engine.runQuery("sandbox/transactions:getPositions", { wallet: SANDBOX_WALLET })
+    const balances: any = await engine.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })
+    act(() =>
+      (rendered.result.current.multiply as any).hydrateWalletData({
+        positions,
+        transactions: [],
+        multiplyBalances: balances.multiply,
+        balances: balances.liquid,
+      }),
+    )
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+  }
+
+  async function walletEth() {
+    const balances: any = await engine.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })
+    return (balances.liquid as any[]).filter((row) => row.assetId === "eth").reduce((sum, row) => sum + row.amount, 0)
+  }
+
+  // SQ4: Loop on a loop the wallet holds only re-levered its own equity; the Collateral field was read-only.
+  it("adds wallet collateral to an open loop at the chosen leverage", async () => {
+    const rendered = await mountStack()
+    await run(rendered, "loop", opening(2_000), 1.5)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    await hydrate(rendered)
+    const before = positionIn(rendered.result.current)!
+    const equityBefore = before.collateralValueUsd - before.debtValueUsd
+    const ethBefore = await walletEth()
+
+    // $1,000 more at the loop's own leverage: the leverage holds, the equity grows by the top-up.
+    const topUp = sandboxAddingPosition(before, 1_000)
+    const preview = await run(rendered, "loop", topUp.id, Number(before.leverage.toFixed(2)))
+    expect(preview.before.collateralValueUsd).toBeCloseTo(before.collateralValueUsd, 0)
+    expect(preview.after.collateralValueUsd).toBeGreaterThan(before.collateralValueUsd + 1_000)
+    await waitFor(() =>
+      expect(positionIn(rendered.result.current)!.collateralValueUsd).toBeGreaterThan(before.collateralValueUsd + 1_000),
+    )
+    const after = positionIn(rendered.result.current)!
+    expect(rendered.result.current.loop.positions.filter((entry) => entry.marketSlug === MARKET)).toHaveLength(1)
+    expect(after.collateralValueUsd - after.debtValueUsd).toBeGreaterThan(equityBefore + 950)
+    expect(after.leverage).toBeCloseTo(before.leverage, 1)
+    expect(await walletEth()).toBeLessThan(ethBefore)
+  }, 30_000)
+
+  it("refuses a top-up above the wallet's balance without a liquidation warning (SQ20)", async () => {
+    const rendered = await mountStack()
+    await run(rendered, "loop", opening(2_000), 1.5)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    await hydrate(rendered)
+    const before = positionIn(rendered.result.current)!
+    const preview = await quote(rendered.result.current, "loop", sandboxAddingPosition(before, 1e9).id, 2)
+    expect(preview.allowed).toBe(false)
+    expect(preview.validationErrors).toContain(SANDBOX_LOOP_MESSAGES.balance)
+    expect(preview.riskLabel).not.toBe("danger")
+  }, 30_000)
+
+  // SQ3: closing a loop returned its equity to a Multiply bucket, never to the wallet's ETH.
+  it("returns a closed loop's collateral to the wallet", async () => {
+    const rendered = await mountStack()
+    const ethBefore = await walletEth()
+    await run(rendered, "loop", opening(2_000), 2)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    expect(await walletEth()).toBeLessThan(ethBefore)
+
+    await run(rendered, "close", positionIn(rendered.result.current)!.id)
+    await waitFor(() => expect(positionIn(rendered.result.current)).toBeNull())
+    // Back within the loop's swap cost.
+    expect(await walletEth()).toBeGreaterThan(ethBefore * 0.98)
   }, 30_000)
 })

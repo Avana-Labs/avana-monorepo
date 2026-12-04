@@ -328,6 +328,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "サインインの検証に失敗しました。",
   "Total Collateral": "担保合計",
   "Total collateral": "担保合計",
+  "Add collateral": "担保を追加",
   "Available Credit": "利用可能なクレジット",
   "Outstanding Loans": "未返済ローン",
   "Total Liquidity": "流動性合計",

@@ -338,6 +338,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Oturum açma doğrulaması başarısız oldu.",
   "Total Collateral": "Toplam Teminat",
   "Total collateral": "Toplam teminat",
+  "Add collateral": "Teminat ekle",
   "Available Credit": "Kullanılabilir Kredi",
   "Outstanding Loans": "Ödenmemiş Krediler",
   "Total Liquidity": "Toplam Likidite",

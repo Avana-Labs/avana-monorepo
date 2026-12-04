@@ -336,6 +336,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Verifikasi masuk gagal.",
   "Total Collateral": "Total Jaminan",
   "Total collateral": "Total jaminan",
+  "Add collateral": "Tambah jaminan",
   "Available Credit": "Kredit Tersedia",
   "Outstanding Loans": "Pinjaman Terutang",
   "Total Liquidity": "Total Likuiditas",

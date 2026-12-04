@@ -335,6 +335,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Не удалось проверить вход.",
   "Total Collateral": "Общий залог",
   "Total collateral": "Общий залог",
+  "Add collateral": "Добавить залог",
   "Available Credit": "Доступный кредит",
   "Outstanding Loans": "Непогашенные займы",
   "Total Liquidity": "Общая ликвидность",

@@ -335,6 +335,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Échec de la vérification de connexion.",
   "Total Collateral": "Garantie totale",
   "Total collateral": "Garantie totale",
+  "Add collateral": "Ajouter une garantie",
   "Available Credit": "Crédit disponible",
   "Outstanding Loans": "Prêts en cours",
   "Total Liquidity": "Liquidité totale",

@@ -326,6 +326,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "로그인 확인에 실패했습니다.",
   "Total Collateral": "총 담보",
   "Total collateral": "총 담보",
+  "Add collateral": "담보 추가",
   "Available Credit": "사용 가능한 신용",
   "Outstanding Loans": "미상환 대출",
   "Total Liquidity": "총 유동성",

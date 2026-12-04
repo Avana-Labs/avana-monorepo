@@ -332,6 +332,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Verificatie van aanmelding mislukt.",
   "Total Collateral": "Totaal onderpand",
   "Total collateral": "Totaal onderpand",
+  "Add collateral": "Onderpand toevoegen",
   "Available Credit": "Beschikbaar krediet",
   "Outstanding Loans": "Uitstaande leningen",
   "Total Liquidity": "Totale liquiditeit",
