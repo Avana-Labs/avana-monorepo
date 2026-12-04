@@ -52,6 +52,13 @@ const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "he
 /** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
 export const DETAIL_HERO_CHART_HEIGHT = 310
 
+/**
+ * The Portfolio chart's height: shorter than the detail heroes' 310px. It has no value axis or dates, so at their height
+ * its line and fill took the whole box under the balance and read far larger than theirs. The plot keeps the same 58px
+ * under its top edge for the balance (HeroAreaChart), so the line stays clear of it.
+ */
+export const PORTFOLIO_HERO_CHART_HEIGHT = 200
+
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
 
@@ -117,9 +124,9 @@ export function PortfolioHero({
           hideValue={!showDollarAmounts && shown !== "healthFactor"}
           gradientId="portfolio2HeroFill"
           balanceVariant="hero"
-          // P31: the detail heroes' compact chart, whatever sits beside it: 310px with the balance over its top-left
-          // corner, in the space the plot leaves above its line, and the ranges and line tabs 8px under it.
-          height={DETAIL_HERO_CHART_HEIGHT}
+          // The detail heroes' chart, shorter (PORTFOLIO_HERO_CHART_HEIGHT): the balance over its top-left corner, in
+          // the space the plot leaves above its line, and the ranges and line tabs under it.
+          height={PORTFOLIO_HERO_CHART_HEIGHT}
           balanceClassName={DETAIL_HERO_BALANCE_CLASS}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}

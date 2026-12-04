@@ -34,6 +34,9 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 /** A section's title: 16px medium, under the large figure and over the tabs. */
 export const SECTION_TITLE_CLASS = "text-[16px] font-medium text-foreground"
 
+/** A Portfolio rail section's title (Hot markets, Activity): the section title's size, at the normal weight, in gray. */
+export const RAIL_TITLE_CLASS = "text-[16px] font-normal text-muted-foreground"
+
 /** The count or note under a section's title (Rewards' "3 rewards"): 13px muted, 4px under it. */
 export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"
 

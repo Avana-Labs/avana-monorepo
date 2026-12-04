@@ -23,8 +23,9 @@ import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
-import { groupLoopsBySpoke, loopKindLabel, loopsNetApyPct, type LoopSpokeGroup } from "../loop-groups"
-import { ListHeading, PILL_BUTTON_CLASS } from "../list-primitives"
+import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
+import { groupLoopsBySpoke, loopEquityUsd, loopKindLabel, loopsNetApyPct } from "../loop-groups"
+import { ListHeading, PILL_BUTTON_CLASS, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
@@ -36,8 +37,7 @@ import {
   AccountTableRow,
   type AccountTableColumn,
 } from "./account-table"
-import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
-import { SpokeTabLoading } from "./tab-loading"
+import { ListTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio?tab=loop"
 const MASK = "••••"
@@ -104,36 +104,83 @@ function availableColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
+/** The Loop tab's four figures, which its loading frame names too. */
+export const LOOP_TAB_STATS = ["Equity", "Net APR", "Total collateral", "Lowest health factor"] as const
+
+/** The Loop tab's totals over every loop: what its four figures show. */
+export function loopTabTotals(rows: readonly DashboardLoopRow[]) {
+  const healths = rows.map((row) => row.position.healthFactor).filter((value): value is number => value != null)
+  return {
+    equityUsd: rows.reduce((sum, row) => sum + loopEquityUsd(row), 0),
+    netApyPct: loopsNetApyPct(rows),
+    collateralUsd: rows.reduce((sum, row) => sum + Math.max(0, row.position.collateralValueUsd), 0),
+    lowestHealthFactor: healths.length ? Math.min(...healths) : null,
+  }
+}
+
+/**
+ * Loop: four figures, as the Earn tab opens, then the wallet's loops in one table (no group card: each loop is its own
+ * account, and its row carries its pool and health), riskiest first, then the markets it can still open.
+ */
 export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops> }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact } = useCurrency()
+  const { exact, summary } = useCurrency()
   const undeployed = useNetworkModeUndeployed()
   if (loops.loading && !undeployed)
-    return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={loopColumns(t)} />
+    return (
+      <ListTabLoading
+        stats={LOOP_TAB_STATS}
+        heading="My loops"
+        columns={loopColumns(t)}
+        onRetry={requestBorrowPositionsRefresh}
+      />
+    )
 
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const totals = loopTabTotals(loops.rows)
+  const health = (row: DashboardLoopRow) => row.position.healthFactor ?? Number.POSITIVE_INFINITY
+  const rows = [...loops.rows].sort((left, right) => health(left) - health(right))
   return (
     <div className="space-y-8">
-      {loops.groups.length === 0 ? (
-        <EmptyList text={t("No open loops yet.")} />
-      ) : (
-        <div className="space-y-4">
-          {loops.groups.map((group) => (
-            <LoopSpokeCard key={group.spokeId} group={group} />
-          ))}
-        </div>
-      )}
+      <div className={TAB_STATS_GRID_CLASS}>
+        <TabStat label={t("Equity")} value={m(summary(totals.equityUsd))} />
+        <TabStat
+          label={t("Net APR")}
+          value={totals.netApyPct != null ? formatApy(totals.netApyPct) : "—"}
+          tone={totals.netApyPct != null ? "positive" : undefined}
+        />
+        <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
+        <TabStat
+          label={t("Lowest health factor")}
+          value={totals.lowestHealthFactor == null ? "—" : formatHealthFactor(totals.lowestHealthFactor)}
+        />
+      </div>
+
+      <section>
+        <ListHeading title={t("My loops")} />
+        {rows.length === 0 ? (
+          <EmptyList text={t("No open loops yet.")} />
+        ) : (
+          <AccountTable columns={loopColumns(t)}>
+            {rows.map((row, index) => (
+              <LoopAccountRow key={row.position.id} row={row} index={index} />
+            ))}
+          </AccountTable>
+        )}
+      </section>
 
       {loops.available.length > 0 ? (
         <section>
           <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
           <AccountTable columns={availableColumns(t)} assetLabel={t("Market")} actionLabel={t("Open")}>
-            {loops.available.map((row) => {
+            {loops.available.map((row, index) => {
               const href = loopMarketHref(row.market)
               const available = showDollarAmounts ? exact(row.valueUsd) : MASK
               return (
                 <AccountTableRow
                   key={row.market.id}
+                  index={index}
                   testId="portfolio2-loop-available"
                   href={href}
                   linkLabel={`${t("Open")} ${loopPairLabel(row.market)}`}
@@ -164,64 +211,8 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   )
 }
 
-function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
-  const { t } = useTranslation()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact } = useCurrency()
-  const several = group.loops.length > 1
-  const riskiest = group.loops[0]
-  const netApy = loopsNetApyPct(group.loops)
-  return (
-    <SpokeGroupCard
-      defaultOpen
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <GroupTitle
-            venue={group.venue}
-            dex={group.dex}
-            details={[
-              group.hub,
-              several ? t("{count} loops").replace("{count}", String(group.loops.length)) : t("1 loop"),
-            ]}
-          />
-          <HealthChip value={group.lowestHealthFactor} lowest={several} />
-        </div>
-      }
-      collapsedSummary={
-        <GroupFooter
-          note={
-            <>
-              {t("Equity")}{" "}
-              <span className="ml-2 font-data text-foreground">{showDollarAmounts ? exact(group.equityUsd) : MASK}</span>
-              {netApy != null ? (
-                <>
-                  {" "}
-                  · {t("Net APR")} <span className="text-success">{formatApy(netApy)}</span>
-                </>
-              ) : null}
-            </>
-          }
-          actions={
-            riskiest ? (
-              <Link className={PILL_BUTTON_CLASS} href={loopPositionActionHref(riskiest, "deleverage", RETURN_HREF)}>
-                {t("Deleverage")}
-              </Link>
-            ) : null
-          }
-        />
-      }
-    >
-      <AccountTable columns={loopColumns(t)}>
-        {group.loops.map((row) => (
-          <LoopAccountRow key={row.position.id} row={row} />
-        ))}
-      </AccountTable>
-    </SpokeGroupCard>
-  )
-}
-
 /** One loop: its pair, collateral, debt, leverage, net APY and health, then Loop and Deleverage. */
-function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
+function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -232,6 +223,7 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
   const thresholdPct = (market.liquidationThreshold ?? position.collateralFactor ?? market.collateralFactor) * 100
   return (
     <AccountTableRow
+      index={index}
       icon={
         // DS1's 32px overlapped pair.
         <AssetPairIcons

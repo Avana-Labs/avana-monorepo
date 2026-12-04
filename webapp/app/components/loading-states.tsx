@@ -76,18 +76,18 @@ function Surface({ children, className }: BlockProps) {
 }
 
 // Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the main column (the
-// 384px hero: its label, the 310px chart with the balance over its top-left corner and the ranges and line tabs under
+// 274px hero: its label, the 200px chart with the balance over its top-left corner and the ranges and line tabs under
 // it; then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
-// with Hot markets (72px rows) and Activity (64px rows), 36px icons. Below lg it is one column with the rail under the
+// with its flat sections: Hot markets (72px rows, 36px icons) and Activity (60px rows, 32px icons). Below lg it is one column with the rail under the
 // tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
 function PortfolioPageSkeleton() {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
-        {/* Hero (PortfolioHero): 20 + 8 + 310 + 8 + 38 = 384px. */}
-        <section className="h-[384px]">
+        {/* Hero (PortfolioHero): 20 + 8 + 200 + 8 + 38 = 274px. */}
+        <section className="h-[274px]">
           <Skeleton className="h-5 w-40 rounded-xs" />
-          <div className="relative mt-2 h-[310px]">
+          <div className="relative mt-2 h-[200px]">
             <Skeleton className="h-full w-full rounded-radius-md" shimmer />
             <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
           </div>
@@ -165,26 +165,36 @@ function PortfolioPageSkeleton() {
         </section>
       </div>
 
-      {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity. */}
+      {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity, each a title over rows split
+          by hairlines, with no card (V27). */}
       <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <Surface className="p-4">
-          <Skeleton className="mb-2 h-5 w-28 rounded-xs" />
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3">
-              <Skeleton className="size-9 shrink-0 rounded-full" />
-              <Skeleton className="h-4 flex-1 rounded-xs" />
-            </div>
-          ))}
-        </Surface>
-        <Surface className="p-4">
-          <Skeleton className="mb-2 h-5 w-24 rounded-xs" />
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={`portfolio-activity-${index}`} className="flex h-16 items-center gap-3">
-              <Skeleton className="size-9 shrink-0 rounded-full" />
-              <Skeleton className="h-4 flex-1 rounded-xs" />
-            </div>
-          ))}
-        </Surface>
+        <div>
+          <div className="flex h-10 items-center px-3">
+            <Skeleton className="h-5 w-28 rounded-xs" />
+          </div>
+          <div className="divide-y divide-border">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3 px-3">
+                <Skeleton className="size-9 shrink-0 rounded-full" />
+                <Skeleton className="h-4 flex-1 rounded-xs" />
+                <Skeleton className="h-7 w-16 shrink-0 rounded-xs" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="flex h-10 items-center px-3">
+            <Skeleton className="h-5 w-24 rounded-xs" />
+          </div>
+          <div className="divide-y divide-border">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={`portfolio-activity-${index}`} className="flex h-[60px] items-center gap-3 px-3">
+                <Skeleton className="size-8 shrink-0 rounded-full" />
+                <Skeleton className="h-4 flex-1 rounded-xs" />
+              </div>
+            ))}
+          </div>
+        </div>
       </aside>
     </div>
   )

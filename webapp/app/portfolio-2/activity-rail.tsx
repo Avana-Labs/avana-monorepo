@@ -1,5 +1,6 @@
 "use client"
 
+import { useCallback, useState } from "react"
 import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
@@ -8,40 +9,60 @@ import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { RAIL_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-/** Rows per page of the rail, as on the approved mockup (v4): "1–6 of 24". */
-const RAIL_PAGE_SIZE = 6
+/** The rail's rows until "View all": the newest six. */
+const RAIL_ROWS = 6
+
+/** "View all": every row the feed holds (it reads older pages up to its 200-row cap). */
+const ALL_ROWS = 200
 
 const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
- * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in v4's compact rows
- * (the token, "Supply WBTC", its age, the amount; P27), paged six rows at a time with the shown range ("1–6 of 24")
- * under the rows. A row opens its receipt. Its rows are the feed's large ones (P31): 36px icons in 64px rows, so the
- * rail keeps its weight beside the compact chart.
+ * The current Portfolio's Activity feed (pending rows included) as a flat rail section (V27): its title, then the newest
+ * six rows split by hairlines, with no card around it. A row reads its action's icon, "Supply WBTC" over its age, and
+ * the amount; it opens its receipt. "View all", at the title's right, shows every row.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
   // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
   const { rows } = useSessionActivityRows()
+  const [showAll, setShowAll] = useState(false)
+  const [feed, setFeed] = useState({ count: 0, hasMore: false })
+  const onFeedSize = useCallback((count: number, hasMore: boolean) => setFeed({ count, hasMore }), [])
+  const more = feed.count > RAIL_ROWS || feed.hasMore
 
   return (
-    <section className="overflow-hidden rounded-radius-card border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      {/* The same 48px header and 16px section title (DS1) as Hot markets above it. */}
-      <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
-        <h2 id="portfolio2-activity-title" className={SECTION_TITLE_CLASS}>
+    <section aria-labelledby="portfolio2-activity-title">
+      {/* The same title row and gray title as Hot markets above it. */}
+      <div className="flex h-10 items-center justify-between gap-3 pl-3">
+        <h2 id="portfolio2-activity-title" className={RAIL_TITLE_CLASS}>
           {t("Activity")}
         </h2>
-        <ActivityMenu walletId={avana.walletId} />
+        <div className="flex items-center gap-1">
+          {showAll || more ? (
+            <button
+              type="button"
+              onClick={() => setShowAll((value) => !value)}
+              aria-expanded={showAll}
+              className="px-1 text-[13px] text-brand hover:underline"
+            >
+              {showAll ? t("Show less") : t("View all")}
+            </button>
+          ) : null}
+          <ActivityMenu walletId={avana.walletId} />
+        </div>
       </div>
-      {/* v4's rows run edge to edge, each padded 14px 18px (the large rows), over the pager's rule. */}
-      <div>
-        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} rowSize="large" />
-      </div>
+      <RecentActivity
+        rows={rows}
+        walletId={avana.walletId}
+        maxRows={showAll ? ALL_ROWS : RAIL_ROWS}
+        onFeedSize={onFeedSize}
+      />
     </section>
   )
 }

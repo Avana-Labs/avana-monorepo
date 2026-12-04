@@ -7,6 +7,7 @@ import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /** The chip's soft fill per health band, in the band's own color, as the app's other tinted status pills use. */
@@ -74,8 +75,11 @@ export function StatusPill({
   )
 }
 
-/** A Spoke group: its header, then either its accounts or, collapsed, one summary line. */
-export function SpokeGroupCard({
+/**
+ * A Spoke group: its title row, then either its accounts' table or, collapsed, one summary line. It has no card or
+ * border around it: like Earn's "My deposits", the title sits over the table's header strip and rows.
+ */
+export function SpokeGroupSection({
   header,
   collapsedSummary,
   defaultOpen = true,
@@ -90,8 +94,8 @@ export function SpokeGroupCard({
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
-    <section className="overflow-hidden rounded-radius-card border border-border bg-background">
-      <div className="flex items-center gap-3 bg-card px-4 py-[13px] md:px-[18px]">
+    <section>
+      <div className="mb-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">{header}</div>
         <button
           type="button"
@@ -104,9 +108,7 @@ export function SpokeGroupCard({
           <ChevronDown className={cn("size-4 transition-transform", open ? "rotate-0" : "-rotate-90")} />
         </button>
       </div>
-      <div id={bodyId} className="divide-y divide-border border-t border-border dark:divide-white/6">
-        {open ? children : collapsedSummary}
-      </div>
+      <div id={bodyId}>{open ? children : collapsedSummary}</div>
     </section>
   )
 }
@@ -146,15 +148,16 @@ export function VenueIcon({ venue }: { venue: string }) {
 }
 
 /**
- * The header's text: the venue's logo and name, then its Hub and the number of accounts. `dex` names the DEX when
+ * The group's title: the venue's logo and name, in the section title's type (Earn's "My deposits"), then any details.
+ * The Borrow groups show the name alone (no Hub or count: the rows under it say what is there). `dex` names the DEX when
  * the venue is a Spoke's own name, so the logo still matches.
  */
-export function GroupTitle({ venue, details, dex }: { venue: string; details: string[]; dex?: string }) {
+export function GroupTitle({ venue, details = [], dex }: { venue: string; details?: string[]; dex?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <VenueIcon venue={dex || venue} />
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[14px]">
-        <span className="font-medium text-foreground">{venue}</span>
+        <span className={SECTION_TITLE_CLASS}>{venue}</span>
         {details.filter(Boolean).map((detail) => (
           <span key={detail} className="text-muted-foreground">
             · {detail}
@@ -165,10 +168,10 @@ export function GroupTitle({ venue, details, dex }: { venue: string; details: st
   )
 }
 
-/** The line that closes a group or account: a note on the left, its actions on the right. */
+/** A folded group's one line under its title: a note on the left, its actions on the right. */
 export function GroupFooter({ note, actions }: { note?: ReactNode; actions: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 px-4 py-3 md:px-[18px]">
+    <div className="flex flex-wrap items-center gap-4 py-1">
       <div className="min-w-0 flex-1 text-[13px] text-muted-foreground">{note}</div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </div>

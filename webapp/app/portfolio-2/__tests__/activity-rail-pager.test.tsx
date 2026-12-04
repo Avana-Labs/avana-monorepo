@@ -171,7 +171,8 @@ describe("Activity rail rows as v4's compact list", () => {
   })
 })
 
-// P31: Portfolio's rail draws the feed's large rows beside the compact chart; the header's account panel keeps its own.
+// P31: the feed's large rows, one size up from the account panel's. V27: Portfolio's flat rail draws the compact rows,
+// each opening on its action's small round icon.
 describe("Activity rail's large rows", () => {
   afterEach(cleanup)
 
@@ -186,7 +187,7 @@ describe("Activity rail's large rows", () => {
     return { row: row.className.split(/\s+/), icon: row.firstElementChild?.className.split(/\s+/) ?? [] }
   }
 
-  it("steps Portfolio's rail up one size: 36px icons in 64px rows, the account panel's rows as they were", () => {
+  it("steps the large rows up one size, keeps the account panel's, and draws Portfolio's flat rail compact", () => {
     const large = firstRow({ pageSize: 6, rowSize: "large" })
     expect(large.row).toEqual(expect.arrayContaining(["grid-cols-[36px_minmax(0,1fr)_auto]", "py-3.5"]))
     expect(large.icon).toContain("size-9")
@@ -194,6 +195,8 @@ describe("Activity rail's large rows", () => {
     const panel = firstRow({ maxRows: 3 })
     expect(panel.row).toEqual(expect.arrayContaining(["grid-cols-[32px_minmax(0,1fr)_auto]", "py-3"]))
     expect(panel.icon).toContain("size-8")
-    expect(readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")).toContain('rowSize="large"')
+    const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
+    expect(rail).not.toContain('rowSize="large"')
+    expect(rail).toContain("maxRows={showAll ? ALL_ROWS : RAIL_ROWS}")
   })
 })

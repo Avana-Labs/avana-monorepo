@@ -3,26 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { CHART_RANGE_LABELS, getChartTickIndexes } from "./chart-data"
 import { formatChartAxis, formatChartValue } from "./format"
+import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "./hero-chart-style"
 import { interpolateScrubSample, scrubRatioFromPointer, type HeroScrubSample } from "./hero-scrub"
 import type { ChartPoint, ChartRangeOption } from "./types"
-
-const TONE_COLORS = {
-  positive: {
-    stroke: "#01AACF",
-    fill: "#01AACF",
-    cursor: "rgba(1, 170, 207, 0.35)",
-  },
-  negative: {
-    stroke: "#F0444C",
-    fill: "#F0444C",
-    cursor: "rgba(240, 68, 76, 0.35)",
-  },
-  neutral: {
-    stroke: "hsl(var(--foreground))",
-    fill: "hsl(var(--foreground))",
-    cursor: "hsl(var(--foreground) / 0.28)",
-  },
-} as const
 
 type HeroAreaChartProps = {
   data: ChartPoint[]
@@ -273,7 +256,7 @@ export function HeroAreaChart({
 
   const resolvedTone: "positive" | "negative" | "neutral" =
     tone ?? (data.length >= 2 && data[data.length - 1].value < data[0].value ? "negative" : "positive")
-  const color = TONE_COLORS[resolvedTone]
+  const color = HERO_CHART_TONES[resolvedTone]
   const geometry = useMemo(
     () =>
       buildHeroAreaGeometry(
@@ -345,8 +328,8 @@ export function HeroAreaChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color.fill} stopOpacity="0.32" />
-            <stop offset="100%" stopColor={color.fill} stopOpacity="0.03" />
+            <stop offset="0%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.top} />
+            <stop offset="100%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.bottom} />
           </linearGradient>
           <linearGradient id={`${gradientId}-leftFade`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#fff" stopOpacity="0" />

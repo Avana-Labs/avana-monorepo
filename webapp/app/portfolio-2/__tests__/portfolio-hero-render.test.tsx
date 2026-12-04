@@ -8,6 +8,7 @@ import type { ComboSeries } from "../chart/combo-chart-model"
 import {
   DETAIL_HERO_BALANCE_CLASS,
   DETAIL_HERO_CHART_HEIGHT,
+  PORTFOLIO_HERO_CHART_HEIGHT,
   PortfolioHero,
   type PortfolioFigures,
 } from "../portfolio-hero"
@@ -111,16 +112,18 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.balanceVariant).toBe("hero")
   })
 
-  // P31: the detail heroes' compact chart, read from the Borrow pool hero, so a change there fails here until Portfolio
-  // follows: their 310px height (no taller for the missing axis, nor to fill the rail's height) and their figure over
-  // the chart's top-left corner, in the space the plot leaves above its line.
-  it("draws the detail heroes' compact chart, with the balance over its top-left corner", () => {
+  // P31: the detail heroes' chart, read from the Borrow pool hero, with their figure over the chart's top-left corner
+  // in the space the plot leaves above its line. With no axis it is shorter than their 310px (200px), so its line
+  // does not read larger than theirs.
+  it("draws a chart shorter than the detail heroes', with the balance over its top-left corner", () => {
     const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
     expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
     expect(poolHero).toContain(`balanceClassName="${DETAIL_HERO_BALANCE_CLASS}"`)
     renderHero(EMPTY)
-    expect(chart.props?.height).toBe(DETAIL_HERO_CHART_HEIGHT)
+    expect(chart.props?.height).toBe(PORTFOLIO_HERO_CHART_HEIGHT)
+    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeLessThan(DETAIL_HERO_CHART_HEIGHT)
     expect(chart.props?.balanceClassName).toBe(DETAIL_HERO_BALANCE_CLASS)
+    expect(chart.props?.showAxes).toBe(false)
   })
 
   // P26: the four figures under the chart are gone; the chart's own tabs show them, and For you takes the slot.
@@ -148,10 +151,11 @@ describe("Portfolio 2's vertical rhythm", () => {
     expect(client).not.toContain("PortfolioSwitchLink")
   })
 
-  // The chart stays compact; the rail keeps its weight beside it with its rows one step up.
-  it("balances the rail beside the compact chart with the large Hot markets and Activity rows", () => {
+  // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
+  // action's small round icon.
+  it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
     expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
-    expect(read("../activity-rail.tsx")).toContain('rowSize="large"')
+    expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })
 
   it("puts the rail beside the chart from the top, its extra height under Learn as a detail page's sidebar", () => {

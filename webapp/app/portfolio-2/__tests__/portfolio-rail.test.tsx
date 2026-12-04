@@ -82,7 +82,8 @@ describe("Portfolio 2's rail", () => {
     expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
-  it("lists Activity's rows at full height with the pager as its last row, nothing scrolling inside", () => {
+  // V27: the newest six rows, each opening on its action's icon, with no pager ("View all" at the title shows the rest).
+  it("lists Activity's newest rows at full height, each on its action's icon, with no pager and nothing scrolling inside", () => {
     const rows: PortfolioActivityRow[] = Array.from({ length: 9 }, (_, index) => ({
       id: `sim-${index}`,
       txHash: `sim-${index}`,
@@ -94,16 +95,30 @@ describe("Portfolio 2's rail", () => {
       primaryLabel: `Row ${index}`,
       secondaryLabel: "Lend",
     }))
-    const { container } = render(
+    const { container, rerender } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={rows} pageSize={6} />
+        <RecentActivity rows={rows} maxRows={6} />
       </DisplayPreferencesProvider>,
     )
     expect(container.querySelector('[class*="overflow-y-auto"]')).toBeNull()
-    expect(within(container).getAllByTestId("activity-rail-row")).toHaveLength(6)
-    const pager = within(container).getByRole("navigation", { name: "Activity pages" })
-    expect(pager.parentElement?.lastElementChild).toBe(pager)
-    expect(pager.previousElementSibling?.tagName).toBe("UL")
+    const shown = within(container).getAllByTestId("activity-rail-row")
+    expect(shown).toHaveLength(6)
+    expect(within(container).queryByRole("navigation", { name: "Activity pages" })).toBeNull()
+    // The action's icon in brand cyan on a round neutral fill, in place of the token's.
+    const icon = shown[0]!.querySelector("[data-rail-action-icon]")!
+    expect(icon.getAttribute("data-rail-action-icon")).toBe("supply")
+    expect(icon.className).toContain("rounded-full")
+    expect(icon.className).toContain("bg-muted")
+    expect(icon.className).toContain("text-brand")
+    expect(icon.querySelector("svg")).not.toBeNull()
+
+    // "View all": every row.
+    rerender(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={rows} maxRows={200} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(within(container).getAllByTestId("activity-rail-row")).toHaveLength(9)
   })
 
   // M4: a row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older
@@ -122,7 +137,7 @@ describe("Portfolio 2's rail", () => {
     }
     const { container } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={[row]} pageSize={6} />
+        <RecentActivity rows={[row]} maxRows={6} />
       </DisplayPreferencesProvider>,
     )
     const shown = within(container).getByTestId("activity-rail-row")

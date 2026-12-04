@@ -20,6 +20,30 @@ export function loopKindLabel(market: Pick<LoopMarket, "category">) {
   return title ? title.replace(/s$/, "") : "Loop"
 }
 
+/** Loop markets run on LoopHook pools, which are Uniswap v4 pools: the venue a group without a Borrow pool shows. */
+const LOOP_POOL_DEX = "Uniswap v4"
+
+/** The Hub a chain's loops sit on, when the market names none ("Ethereum Hub", "Base Hub"). */
+function chainHubLabel(chainId: number): string {
+  if (chainId === 8453 || chainId === 84532) return "Base Hub"
+  return "Ethereum Hub"
+}
+
+/**
+ * Where a loop's group sits when its pool is not one of the wallet's Borrow markets (the Sandbox runs loops in their
+ * own engine): the pool's own venue, or its DEX's loops, with the DEX's logo, on the market's Hub. Never empty, so the
+ * group's header always has a name and a logo.
+ */
+function loopPlacement(market: DashboardLoopRow["market"]): MarketPlacement {
+  const venue = market.poolMarketLabel?.trim() || market.poolVenue?.trim() || `${LOOP_POOL_DEX} Loops`
+  return {
+    spokeId: `hub:${market.hubId ?? market.chainId}`,
+    venue,
+    hub: market.hubLabel?.trim() || chainHubLabel(market.chainId),
+    dex: LOOP_POOL_DEX,
+  }
+}
+
 /** Groups the wallet's loops by the Spoke of their market's pool (a loop's market shares the Borrow pool's slug). */
 export function groupLoopsBySpoke(
   rows: readonly DashboardLoopRow[],
@@ -27,11 +51,7 @@ export function groupLoopsBySpoke(
 ): LoopSpokeGroup[] {
   const groups = new Map<string, LoopSpokeGroup>()
   for (const row of rows) {
-    const placement = placementOf(row.market.poolSlug) ?? {
-      spokeId: `hub:${row.market.hubId ?? row.market.chainId}`,
-      venue: row.market.hubLabel ?? "",
-      hub: row.market.hubLabel ?? "",
-    }
+    const placement = placementOf(row.market.poolSlug) ?? loopPlacement(row.market)
     let group = groups.get(placement.spokeId)
     if (!group) {
       group = { ...placement, loops: [], lowestHealthFactor: null, equityUsd: 0 }

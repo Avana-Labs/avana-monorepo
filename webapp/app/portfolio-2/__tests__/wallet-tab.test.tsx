@@ -271,6 +271,7 @@ describe("Portfolio 2 WalletTab", () => {
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
     expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "#",
       "Pool",
       "LTV",
       "Risk premium",
@@ -289,10 +290,11 @@ describe("Portfolio 2 WalletTab", () => {
     const table = screen.getAllByRole("table")[1]!
     expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[1]).toContain("max-sm:hidden")
+    expect(headers[0]).toContain("max-xl:hidden")
     expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-sm:text-right")
-    expect(headers[4]).toContain("max-xl:hidden")
+    expect(headers[3]).toContain("max-sm:hidden")
+    expect(headers[4]).toContain("max-sm:text-right")
+    expect(headers[5]).toContain("max-xl:hidden")
     const row = rowWith("WETH / USDC LP")
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[15px]")
