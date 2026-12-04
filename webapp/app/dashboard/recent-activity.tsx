@@ -128,6 +128,8 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   // A loop or deleverage shows its total borrowed or repaid, which never left or reached the wallet.
   loop: 0,
   deleverage: 0,
+  // Points spent on a fee discount: nothing enters or leaves the wallet.
+  redeem: 0,
 }
 
 /** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */
@@ -138,6 +140,8 @@ function formatRowAmount(row: PortfolioActivityRow) {
   // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
   if (row.amountUsd === undefined) return row.tokenAmountLabel ?? "—"
   const magnitude = Math.abs(row.amountUsd)
+  // A redemption spends points, which the Redeem flow counts in PTS.
+  if (row.kind === "redeem") return `${formatPointsValue(magnitude)} PTS`
   if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
   // A non-zero amount worth less than a cent would round to "$0": it reads as a bound instead.
   if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`

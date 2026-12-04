@@ -72,7 +72,10 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
         return { product: "lend", kind: item.kind, primaryLabel: tokenLabel(slug || "gho") }
       return null
     case "rewards":
-      return item.kind === "claim" ? { product: "rewards", kind: "claim", primaryLabel: "AVA" } : null
+      if (item.kind === "claim") return { product: "rewards", kind: "claim", primaryLabel: "AVA" }
+      // A points redemption (listed from the engine's redemptions): the points spent on the fee discount.
+      if (item.kind === "redeem") return { product: "rewards", kind: "redeem", primaryLabel: "PTS" }
+      return null
     case "swap":
       return { product: "swap", kind: "swap", primaryLabel: "Swap" }
     default:
@@ -95,6 +98,7 @@ export function mapSandboxActivityRows(items: readonly SandboxActivityItem[]): P
       status: "confirmed",
       amountUsd: Math.abs(item.amountUsd),
       secondaryLabel: "",
+      // A redemption has no receipt: an empty hash opens nothing.
       txHash: item.hash,
       ...(item.marketSlug ? { marketId: item.marketSlug } : {}),
     })

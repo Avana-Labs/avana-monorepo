@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest"
+import schema from "@sandbox/app/lib/sandbox-engine/schema"
+import { MemoryDatabase, type IndexMap } from "@sandbox/app/lib/sandbox-engine/runtime/db"
+import { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
 import { mapSandboxActivityRows, type SandboxActivityItem } from "../sandbox-activity"
 
 const item = (overrides: Partial<SandboxActivityItem>): SandboxActivityItem => ({
@@ -40,5 +43,67 @@ describe("the Sandbox engine's activity as feed rows", () => {
     expect(
       mapSandboxActivityRows([item({ status: "failed" }), item({ product: "onboarding", kind: "starter_grant" })]),
     ).toEqual([])
+  })
+})
+
+// SQ14: every Sandbox action the visitor takes reaches the account panel's Recent activity and Portfolio's rail.
+describe("the Sandbox engine's activity feed", () => {
+  const WALLET = "0x0000000000000000000000000000000000000a11"
+  const AT = Date.UTC(2026, 11, 4, 6, 0)
+
+  function engineWith(tables: Record<string, Record<string, unknown>[]>) {
+    const indexes: IndexMap = {}
+    for (const [table, definition] of Object.entries(schema.tables)) {
+      indexes[table] = (definition as { indexes: Record<string, string[]> }).indexes
+    }
+    const db = new MemoryDatabase(indexes)
+    for (const [table, rows] of Object.entries(tables)) for (const row of rows) db.insertRaw(table, row)
+    return new SandboxEngine(db, WALLET)
+  }
+
+  const tx = (product: string, kind: string, minutes: number, marketSlug?: string) => ({
+    wallet: WALLET,
+    intentId: `${product}-${kind}-${minutes}`,
+    product,
+    kind,
+    status: "success",
+    marketSlug,
+    requestedAmountUsd6: "0",
+    executedAmountUsd6: "0",
+    amountUsd: 100,
+    simulated: true,
+    syntheticTxHash: `sim-${product}-${kind}-${minutes}`,
+    at: AT + minutes * 60_000,
+  })
+
+  it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap", async () => {
+    const cooldown = tx("umbrella", "startCooldown", 3, "gho")
+    const engine = engineWith({
+      transactions: [
+        { ...tx("lend", "deposit", -60, "usdc"), intentId: "onboarding-lend-usdc" },
+        tx("multiply", "multiply", 1, "eth-usdt--usdt"),
+        tx("umbrella", "stake", 2, "gho"),
+        cooldown,
+        tx("umbrella", "claim", 4, "gho"),
+        tx("swap", "swap", 6),
+      ],
+      // The Umbrella mirror row of the cooldown is the same action: listed once.
+      sandboxActivity: [
+        { wallet: WALLET, kind: "umbrella_startCooldown", amountUsd: 100, marketSlug: "gho", syntheticTxHash: cooldown.syntheticTxHash, at: cooldown.at },
+      ],
+      sandboxRedemptions: [{ wallet: WALLET, points: 1_000, bps: 2, startsAt: AT + 5 * 60_000, endsAt: AT + 30 * 86_400_000 }],
+    })
+    const items = await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 })
+    const rows = mapSandboxActivityRows(items)
+    expect(rows.map((row) => [row.product, row.kind, row.primaryLabel])).toEqual([
+      ["swap", "swap", "Swap"],
+      ["rewards", "redeem", "PTS"],
+      ["lend", "claim", "GHO"],
+      ["lend", "startCooldown", "GHO"],
+      ["lend", "stake", "GHO"],
+      ["pool", "loop", "ETH / USDT"],
+    ])
+    // A redemption has no receipt to open.
+    expect(rows[1]).toMatchObject({ amountUsd: 1_000, txHash: "" })
   })
 })

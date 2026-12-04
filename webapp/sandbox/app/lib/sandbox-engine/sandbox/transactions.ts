@@ -2345,10 +2345,33 @@ export const getActivity = query({
         at: a.at,
       }
     })
+    // A points redemption writes no ledger row (rewards.ts `redeemPoints`): it is listed from its own table, with no
+    // receipt to open, so the feed shows Redeem beside the visitor's other actions.
+    const redemptions = (await (ctx.db as any)
+      .query("sandboxRedemptions")
+      .filter((q: any) => q.eq(q.field("wallet"), wallet))
+      .collect()) as Array<{ _id: string; points: number; startsAt: number }>
+    const redemptionItems = redemptions
+      .map((r) => ({
+        source: "redemption" as const,
+        id: String(r._id),
+        product: "rewards",
+        kind: "redeem",
+        status: "success",
+        amountUsd: r.points,
+        marketSlug: null,
+        hash: "",
+        at: r.startsAt,
+      }))
+      .filter((r) => afterStarter(r))
     const identity = (item: { hash: string; product: string; kind: string; marketSlug: string | null }) =>
       `${item.hash}\u0000${item.product}\u0000${item.kind}\u0000${item.marketSlug ?? ""}`
     const transactionIdentities = new Set(transactionItems.map(identity))
-    const merged = [...transactionItems, ...activityItems.filter((item) => !transactionIdentities.has(identity(item)))]
+    const merged = [
+      ...transactionItems,
+      ...activityItems.filter((item) => !transactionIdentities.has(identity(item))),
+      ...redemptionItems,
+    ]
     merged.sort((x, y) => y.at - x.at)
     return merged.slice(0, limit)
   },
