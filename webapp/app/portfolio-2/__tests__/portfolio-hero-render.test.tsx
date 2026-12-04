@@ -113,7 +113,7 @@ describe("Portfolio 2 hero", () => {
   })
 
   // P31: the detail heroes' chart, read from the Borrow pool hero, with their figure over the chart's top-left corner
-  // in the space the plot leaves above its line. With no axis it is shorter than their 310px (200px), so its line
+  // in the space the plot leaves above its line. With no axis it is shorter than their 310px (160px), so its line
   // does not read larger than theirs.
   it("draws a chart shorter than the detail heroes', with the balance over its top-left corner", () => {
     const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")

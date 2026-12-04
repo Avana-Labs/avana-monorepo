@@ -54,10 +54,11 @@ export const DETAIL_HERO_CHART_HEIGHT = 310
 
 /**
  * The Portfolio chart's height: shorter than the detail heroes' 310px. It has no value axis or dates, so at their height
- * its line and fill took the whole box under the balance and read far larger than theirs. The plot keeps the same 58px
- * under its top edge for the balance (HeroAreaChart), so the line stays clear of it.
+ * its line and fill took the whole box under the balance and read far larger than theirs. 200px still read big (V33),
+ * so the plot is about 100px tall now. It keeps the same 58px under its top edge for the balance (HeroAreaChart), so the
+ * line stays clear of it.
  */
-export const PORTFOLIO_HERO_CHART_HEIGHT = 200
+export const PORTFOLIO_HERO_CHART_HEIGHT = 160
 
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"

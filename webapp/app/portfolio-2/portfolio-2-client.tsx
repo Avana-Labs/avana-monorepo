@@ -141,7 +141,7 @@ export function Portfolio2Client() {
       */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
         {/*
-          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (200px, the balance
+          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (160px, the balance
           over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}
