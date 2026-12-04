@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { isLighthouseAuditMode } from "@sandbox/app/lib/test-mode"
+import { PriceStatusContext, TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { priceKey } from "./format"
 import { PRICE_FIXTURE } from "./price-fixture"
 import { stockPriceMap } from "./canonical"
@@ -18,7 +19,10 @@ import {
  * Reading once here avoids a useQuery subscription per row. Degrades to an empty
  * map when no Convex client is mounted, so cells fall back to their static labels.
  */
-export const TokenPricesContext = React.createContext<Record<string, number>>({})
+// The app's own context objects: the app's TokenPricesProvider (product-runtime-providers) is the one mounted in
+// Sandbox mode, so Sandbox readers (the market hydrators, the Sandbox engine's lend prices) read the live prices it
+// provides instead of an unprovided copy that always resolved to nothing.
+export { TokenPricesContext, PriceStatusContext }
 
 /**
  * Price freshness, surfaced so the UI can warn when the refresh cron has stalled instead
@@ -37,8 +41,6 @@ export type PriceStatus = {
   invalidAfterMs?: number
   count: number
 }
-
-export const PriceStatusContext = React.createContext<PriceStatus | undefined>(undefined)
 
 /** What the realtime subscriber publishes: the seed+live price map and oracle freshness. */
 export type LivePrices = { map: Record<string, number>; status: PriceStatus | undefined }
