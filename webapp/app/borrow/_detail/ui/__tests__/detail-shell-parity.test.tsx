@@ -307,7 +307,7 @@ describe("detail shell stats and About", () => {
     expect(cell(shell)).toEqual(cell(page))
   })
 
-  it("draws the About block's stack, heading and text, with no link chips (they are the header's, D6)", () => {
+  it("draws the About block's stack, heading, text and link chips", () => {
     const about = { description: "A token.", stats: [], history: [] }
     const stack = render(<AboutNewsSection about={about as never} className="pt-0" />).container.firstElementChild!
     const card = render(
@@ -320,9 +320,14 @@ describe("detail shell stats and About", () => {
     expect(shellCard.children[0]!.className).toBe(card.children[0]!.className)
     expect(shellCard.querySelector("h2")!.className).toBe(card.querySelector("h2")!.className)
     expect(shellCard.children[1]!.className).toBe(card.children[1]!.className)
-    expect(card.children).toHaveLength(2)
-    expect(shellCard.children).toHaveLength(2)
-    expect(card.querySelector('[data-testid="about-link-chips"]')).toBeNull()
+    expect(shellCard.children[2]!.firstElementChild!.className).toBe(
+      card.querySelector('[data-testid="about-link-chips"]')!.className,
+    )
+    // A narrow column wraps the chips onto more lines, each chip whole, instead of cutting the row at the screen's
+    // edge (QA, 3 Dec 2026: "Vault 0x0E…" was cut at 390px).
+    const row = card.querySelector('[data-testid="about-link-chips"]')!.className.split(" ")
+    expect(row).toContain("flex-wrap")
+    expect(row).not.toContain("overflow-x-auto")
   })
 })
 

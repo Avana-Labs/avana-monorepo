@@ -239,8 +239,8 @@ type DetailShellSpec = {
   /** The single-asset pages show the symbol after the title. */
   subtitle: boolean
   /**
-   * The smallest screen the identity row shows the address chips at its end on: the Borrow pool page from `sm` up, the
-   * others from `lg` up; below that they take a row of their own under the title (HeroIdentityFrame).
+   * The smallest screen the identity row shows the round links on: the Borrow pool page shows them from `sm` up and on
+   * phones at the end of the breadcrumb row; the others from `lg` up.
    */
   linksFrom: "sm" | "lg"
   heroBottom: string
@@ -418,8 +418,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { key, hero } = useHereArmedMorph()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's address chips as chip-sized bars, where the page draws them: at the identity row's end, or under the
-  // title below its breakpoint (HeroIdentityFrame).
+  // The page's round links, without their actions: in the identity row, and on the Borrow pool page's phones at the end
+  // of the breadcrumb row, as the page draws them.
   const links = (
     <HeroLinks
       xLabel="X"
@@ -450,6 +450,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           sidebarTestId="detail-sidebar-skeleton"
           crumbLabel={t(spec.crumb)}
           name={hero ? hero.title : <LineBar className="h-[1em] w-44" />}
+          crumbLinks={spec.linksFrom === "sm" ? links : undefined}
           identity={
             <HeroIdentityFrame
               className="pb-0"
