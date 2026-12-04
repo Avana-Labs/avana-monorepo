@@ -164,6 +164,55 @@ describe("borrowResultToRecordArgs — collateral persistence", () => {
     const args = borrowResultToRecordArgs(result, WALLET)
     expect(args.position?.collateral?.[0]?.collateralValueUsd6).toBe("750000000")
   })
+
+  it("stores this market's collateral on the position, not the whole wallet's (SQ1)", () => {
+    const result = {
+      historyItem: {
+        intentId: "intent-pledge-1",
+        walletId: WALLET,
+        marketId: "wbtc-weth",
+        kind: "deposit",
+        status: "success",
+        requestedAmountUsd6: 10_000_000000n,
+        executedAmountUsd6: 10_000_000000n,
+        simulated: true,
+        timestamp: 1,
+      },
+      // The preview is wallet-wide: this pledge plus $50,000 pledged in another pool.
+      preview: { after: { collateralValueUsd6: 60_000_000000n, totalBorrowedUsd6: 0n } },
+      state: {
+        accounts: {
+          [WALLET]: {
+            collateralPositions: [
+              {
+                id: "c-1",
+                marketId: "wbtc-weth",
+                collateralShares: 10n * 10n ** 18n,
+                principalTokenAmount: 10n * 10n ** 18n,
+                collateralEnabled: true,
+              },
+              {
+                id: "c-2",
+                marketId: "weth-usdc",
+                collateralShares: 100n * 10n ** 18n,
+                principalTokenAmount: 100n * 10n ** 18n,
+                collateralEnabled: true,
+              },
+            ],
+            debtPositions: [],
+          },
+        },
+        markets: {
+          "wbtc-weth": { snapshot: { supplyIndexRay: 10n ** 27n, lpTokenPriceUsd6: 1_000_000000n } },
+          "weth-usdc": { snapshot: { supplyIndexRay: 10n ** 27n, lpTokenPriceUsd6: 500_000000n } },
+        },
+      },
+    } as unknown as SandboxActionResult
+
+    const args = borrowResultToRecordArgs(result, WALLET)
+    expect(args.position?.collateral).toHaveLength(1)
+    expect(args.position?.collateralValueUsd6).toBe("10000000000")
+  })
 })
 
 describe("multiplyResultToRecordArgs — close persistence (regression: C-1)", () => {

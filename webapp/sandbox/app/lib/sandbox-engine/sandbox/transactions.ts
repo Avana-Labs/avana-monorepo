@@ -252,13 +252,17 @@ async function syncBorrowProductCollateralRows(
     (sum, leg) => sum + (leg.collateralValueUsd6 ? usd6Number(leg.collateralValueUsd6) : 0),
     0,
   )
+  // This market's legs first: an older client sent the whole wallet's collateral on the position.
+  const legsCarryValue = (position.collateral ?? []).some((leg) => leg.collateralValueUsd6 !== undefined)
   const pledgedUsd =
     position.status === "closed"
       ? 0
       : Math.max(
           0,
-          position.collateralValueUsd ??
-            (position.collateralValueUsd6 ? usd6Number(position.collateralValueUsd6) : collateralFromLegs),
+          legsCarryValue
+            ? collateralFromLegs
+            : (position.collateralValueUsd ??
+                (position.collateralValueUsd6 ? usd6Number(position.collateralValueUsd6) : collateralFromLegs)),
         )
   const totalPoolUsd = Math.max(
     pledgedUsd,
@@ -820,6 +824,56 @@ async function priorMultiplyEquityUsd(
   return Math.max(0, collateralAmount * livePriceUsd - (prior.debtValueUsd ?? 0))
 }
 
+/**
+ * Move a Multiply market's parked "available" equity back into the wallet's liquid balance of the
+ * collateral token. Closing or reducing a loop once parked the equity it released in this bucket
+ * instead of the wallet, so a closed ETH loop never returned its ETH; the bucket is folded back into
+ * the wallet before every Multiply write, and released equity now goes to the wallet directly.
+ */
+async function sweepMultiplyAvailableToLiquid(
+  ctx: MutationCtx,
+  wallet: string,
+  marketSlug: string,
+  assetId: string,
+  now: number,
+) {
+  const rows = (
+    await ctx.db
+      .query("walletMultiplyBalances")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect()
+  ).filter((row) => row.marketId === marketSlug && row.state === "available" && row.valueUsd > 0)
+  if (rows.length === 0) return
+  const priceUsd = await multiplyCollateralPriceUsd(ctx, wallet, marketSlug, assetId, now)
+  for (const row of rows) {
+    const rowAsset = row.assetId ?? assetId
+    const tokens = priceUsd ? row.valueUsd / priceUsd : row.amount
+    await ctx.db.patch(row._id, { amount: 0, valueUsd: 0, updatedAt: now })
+    if (tokens > 0) {
+      await applyLiquidAssetDelta(ctx, wallet, rowAsset, canonicalTokenSymbolOrUpper(rowAsset), tokens, now, priceUsd)
+    }
+  }
+}
+
+/** The Multiply collateral token's price: the oracle, else the market row, else the wallet row's own. */
+async function multiplyCollateralPriceUsd(
+  ctx: MutationCtx,
+  wallet: string,
+  marketSlug: string,
+  assetId: string,
+  now: number,
+): Promise<number | undefined> {
+  const oraclePriceUsd = await validatedTokenPriceUsd(ctx, assetId, now)
+  if (oraclePriceUsd && oraclePriceUsd > 0) return oraclePriceUsd
+  const market = await ctx.db
+    .query("markets")
+    .withIndex("by_scope_slug", (q) => q.eq("scope", "multiply").eq("slug", marketSlug))
+    .unique()
+  if (market?.priceUsd && Number.isFinite(market.priceUsd) && market.priceUsd > 0) return market.priceUsd
+  const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
+  return liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : undefined
+}
+
 /** Resolve and validate the wallet-owned equity source for a Multiply increase. */
 async function multiplyLiquidDebit(
   ctx: MutationCtx,
@@ -834,21 +888,7 @@ async function multiplyLiquidDebit(
   const nextEquityUsd = Math.max(0, (args.position.collateralValueUsd ?? 0) - (args.position.debtValueUsd ?? 0))
   const increaseUsd = nextEquityUsd - previousEquityUsd
   if (increaseUsd <= 0.02) return null
-  const marketSlug = args.position.marketSlug
-  const assetId = liquidAssetIdFromArgs(args.position.assetId, marketSlug)
-  const multiplyRows = await ctx.db
-    .query("walletMultiplyBalances")
-    .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-    .collect()
-  const explicitUsd = multiplyRows
-    .filter((row) => row.marketId === marketSlug && row.assetId === assetId && row.state === "available")
-    .reduce((sum, row) => sum + row.valueUsd, 0)
-  if (explicitUsd > 0) {
-    if (explicitUsd + 0.02 < increaseUsd) {
-      throw codedError("INSUFFICIENT_BALANCE: not enough Multiply collateral for this action.")
-    }
-    return null
-  }
+  const assetId = liquidAssetIdFromArgs(args.position.assetId, args.position.marketSlug)
   const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
   if (!liquid || !(liquid.amount > 0)) {
     throw codedError("INSUFFICIENT_BALANCE: not enough wallet collateral for this Multiply action.")
@@ -861,7 +901,7 @@ async function multiplyLiquidDebit(
   if (!priceUsd || liquid.amount * priceUsd + 0.02 < increaseUsd) {
     throw codedError("INSUFFICIENT_BALANCE: not enough wallet collateral for this Multiply action.")
   }
-  return { assetId, symbol: liquid.symbol, tokenAmount: increaseUsd / priceUsd }
+  return { assetId, symbol: liquid.symbol, tokenAmount: Math.min(liquid.amount, increaseUsd / priceUsd) }
 }
 
 function _canonicalLedgerDelta(
@@ -1409,6 +1449,15 @@ export const recordTransaction = mutation({
         validateTransactionTransition(args, existing, lendSuppliedBeforeUsd)
         await assertBorrowCollateralConserved(ctx, wallet, args)
         await assertBorrowSolvent(ctx, args)
+        if (args.product === "multiply") {
+          await sweepMultiplyAvailableToLiquid(
+            ctx,
+            wallet,
+            marketSlug,
+            liquidAssetIdFromArgs(args.position.assetId ?? args.assetId, marketSlug),
+            now,
+          )
+        }
         multiplyDebit = await multiplyLiquidDebit(ctx, wallet, args, existing, now)
         const fields = {
           spokeId: args.position.spokeId,
@@ -1974,16 +2023,24 @@ async function applyProductBucketDelta(
         : liquid && liquid.amount > 0 && liquid.valueUsd > 0
           ? liquid.valueUsd / liquid.amount
           : undefined
-    await adjustProductBalanceUsd(
-      ctx,
-      "walletMultiplyBalances",
-      wallet,
-      { marketId: marketSlug, assetId: baseAsset, state: "available" },
-      canonicalTokenSymbolOrUpper(baseAsset),
-      previousEquityUsd - nextEquityUsd,
-      now,
-      multiplyPriceUsd,
-    )
+    // Equity a close or deleverage releases goes back to the wallet as the collateral token, the
+    // way an open took it from there (multiplyLiquidDebit). It used to be parked in a Multiply
+    // "available" bucket, so closing a $10K ETH loop never returned its ETH to the wallet.
+    const releasedUsd = previousEquityUsd - nextEquityUsd
+    if (releasedUsd > 0.000001) {
+      const releasePriceUsd = (await validatedTokenPriceUsd(ctx, baseAsset, now)) ?? multiplyPriceUsd
+      if (releasePriceUsd && releasePriceUsd > 0) {
+        await applyLiquidAssetDelta(
+          ctx,
+          wallet,
+          baseAsset,
+          canonicalTokenSymbolOrUpper(baseAsset),
+          releasedUsd / releasePriceUsd,
+          now,
+          releasePriceUsd,
+        )
+      }
+    }
     await upsertProductBalanceValue(ctx, "walletMultiplyBalances", wallet, {
       marketId: marketSlug,
       assetId: baseAsset,

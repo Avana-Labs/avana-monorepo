@@ -264,13 +264,22 @@ export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: st
       principalBorrowedUsd6: position.principalBorrowedUsd6.toString(),
     }))
 
+  // This position is one market's, so its collateral is that market's legs. The preview's
+  // collateral is the whole wallet's: stored here it read every pool as fully pledged, so pledging
+  // $10K of a $32K LP (or removing 25% of a pledge) left "Unpledged LP $0.00".
+  const marketCollateralUsd6 = collateral.some((leg) => leg.collateralValueUsd6 !== undefined)
+    ? collateral.reduce((sum, leg) => sum + BigInt(leg.collateralValueUsd6 ?? "0"), 0n)
+    : collateral.length === 0
+      ? 0n
+      : result.preview.after.collateralValueUsd6
+
   return {
     ...base,
     marketSlug,
     position: {
       status: collateral.length === 0 && debt.length === 0 ? "closed" : "open",
       marketSlug,
-      collateralValueUsd6: result.preview.after.collateralValueUsd6.toString(),
+      collateralValueUsd6: marketCollateralUsd6.toString(),
       debtValueUsd6: result.preview.after.totalBorrowedUsd6.toString(),
       collateral,
       debt,
