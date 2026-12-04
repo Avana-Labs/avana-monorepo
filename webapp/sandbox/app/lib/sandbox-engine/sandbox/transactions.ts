@@ -2347,9 +2347,9 @@ export const getActivity = query({
     })
     // A points redemption writes no ledger row (rewards.ts `redeemPoints`): it is listed from its own table, with no
     // receipt to open, so the feed shows Redeem beside the visitor's other actions.
-    const redemptions = (await (ctx.db as any)
+    const redemptions = (await ctx.db
       .query("sandboxRedemptions")
-      .filter((q: any) => q.eq(q.field("wallet"), wallet))
+      .filter((q) => q.eq(q.field("wallet"), wallet))
       .collect()) as Array<{ _id: string; points: number; startsAt: number }>
     const redemptionItems = redemptions
       .map((r) => ({
