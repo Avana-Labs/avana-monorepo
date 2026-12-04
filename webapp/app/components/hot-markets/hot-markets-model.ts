@@ -76,19 +76,25 @@ export function rankHotMarkets(
 ): HotMarket[] {
   const { products = HOT_MARKET_PRODUCTS, limit = HOT_MARKET_LIMIT, minTvlUsd = HOT_MARKET_MIN_TVL_USD } = options
   const wanted = new Set(products)
+  // One row per token ("GHO" and "USDC" showed twice on Sepolia, a Lend market beside an Umbrella stake): the sort runs
+  // first, so the token's best APY is the one kept. A pair stays per product, since a Loop and a Borrow pool on the same
+  // pair are different markets, and every kind keeps its place.
   const seen = new Set<string>()
   const eligible = candidates
     .filter((market) => {
       if (!wanted.has(market.product)) return false
       if (!market.active || market.depegged) return false
       if (!Number.isFinite(market.apyPct) || market.apyPct < 0) return false
-      if (!(market.tvlUsd >= minTvlUsd)) return false
-      const key = `${market.product}:${market.id}`
+      return market.tvlUsd >= minTvlUsd
+    })
+    .sort(byApy)
+    .filter((market) => {
+      const name = market.name.trim().toUpperCase()
+      const key = name.includes("/") ? `${market.product}:${market.id}` : `token:${name}`
       if (seen.has(key)) return false
       seen.add(key)
       return true
     })
-    .sort(byApy)
 
   const picked = new Set<HotMarketCandidate>()
   if (wanted.size > 1) {
