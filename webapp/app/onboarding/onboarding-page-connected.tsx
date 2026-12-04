@@ -7,6 +7,9 @@ import { api } from "@/convex/_generated/api"
 import { OnboardingFlow, type OnboardingGateState } from "@/app/components/onboarding/onboarding-flow"
 import { TestnetWelcomeSkeleton } from "@/app/components/onboarding/testnet-welcome"
 
+/** The counter a finished wallet's state leaves out: the card never shows it. */
+const NO_ECONOMY: OnboardingGateState["economy"] = { userCount: 0, perUserTargetUsd: 0 }
+
 export function OnboardingPageConnected({ wallet }: { wallet: string }) {
   const router = useRouter()
   const gate = useQuery(api.onboarding.getOnboardingGateState, { wallet }) as
@@ -25,7 +28,9 @@ export function OnboardingPageConnected({ wallet }: { wallet: string }) {
   // /onboarding directly should go straight to the redirect, never briefly re-see onboarding while the query
   // resolves. (#42)
   if (leave) return null
-  if (gate === undefined || !gate.economy) return <TestnetWelcomeSkeleton />
+  if (gate === undefined) return <TestnetWelcomeSkeleton />
 
-  return <OnboardingFlow wallet={wallet} state={{ ...gate, economy: gate.economy }} />
+  // A wallet that enters on this visit turns "done" while its funds arrive, and a finished wallet's state carries no
+  // wallet counter (services/convex stops reading it): the card stays, since it reads only the step, never the counter.
+  return <OnboardingFlow wallet={wallet} state={{ ...gate, economy: gate.economy ?? NO_ECONOMY }} />
 }

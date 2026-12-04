@@ -141,9 +141,11 @@ describe("a signed-in wallet on /onboarding", () => {
     const view = render(<OnboardingPageConnected wallet="0xabc" />)
     expect(screen.getByTestId("onboarding-flow")).toHaveAttribute("data-step", "wallet")
 
-    state.gate = { onboardingStep: "done", economy: {} }
+    // services/convex leaves the wallet counter out once the step is "done" (getOnboardingGateState).
+    state.gate = { onboardingStep: "done", economy: null }
     view.rerender(<OnboardingPageConnected wallet="0xabc" />)
     expect(screen.getByTestId("onboarding-flow")).toHaveAttribute("data-step", "done")
+    expect(screen.queryByTestId("testnet-welcome-skeleton")).toBeNull()
     expect(router.replace).not.toHaveBeenCalled()
   })
 })
