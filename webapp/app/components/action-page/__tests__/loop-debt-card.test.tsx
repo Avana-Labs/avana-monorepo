@@ -54,6 +54,20 @@ describe("LoopDebtCard", () => {
     expect(onMax).toHaveBeenCalledTimes(1)
   })
 
+  // SQ25: the Max line read "Current debt: 59747.93", without the thousands separator every amount has.
+  it("groups the current debt on Deleverage's Max line", () => {
+    render(
+      <LoopDebtCard
+        debtSymbol="GHO"
+        debtUsd={59_747.93}
+        debtPriceUsd={1}
+        repay={{ amount: "", amountUsd: 0, onAmountChange: () => undefined, onMax: () => undefined }}
+      />,
+    )
+    const card = screen.getByTestId("loop-debt-card")
+    expect(within(card).getByRole("button", { name: /Current debt: 59,747\.93/ })).toBeInTheDocument()
+  })
+
   it("takes USD on Deleverage when the debt token has no price", () => {
     render(
       <LoopDebtCard

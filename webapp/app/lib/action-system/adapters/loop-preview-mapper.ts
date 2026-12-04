@@ -7,7 +7,6 @@ import {
   formatActionApproxUsd,
   formatActionBeforeAfter,
   formatActionHealthFactor,
-  formatActionInputAmount,
   formatActionNetworkFee,
   formatActionRatioPercent,
   formatActionUsd,
@@ -325,9 +324,9 @@ export function mapLoopPreviewToActionUi(
     allowed: preview.allowed,
     amountTitle: t("Collateral"),
     amountLabel: formatActionUsd(preview.before.collateralValueUsd, { exact: true }),
-    // The collateral's value is USD: the review printed it raw under an "LP" pill ("43,312.456687 LP", AN-13).
-    amountValue: formatActionInputAmount(preview.before.collateralValueUsd, 2),
-    amountUnitLabel: "USD",
+    // The collateral's value in dollars, as the form's field shows it ("$40,201.50"), beside the pair's pill: it read
+    // "40,201.5" under a "USD" pill (SQ19, SQ25), and before that the raw value under an "LP" pill (AN-13).
+    amountValue: exactUsd(preview.before.collateralValueUsd),
     assetLabel: options.collateralSymbol,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
@@ -376,10 +375,9 @@ export function mapLoopDeleveragePreviewToActionUi(
     ],
     allowed: preview.allowed,
     amountLabel: `${options.targetLeverage.toFixed(2)}x ${options.collateralSymbol}`,
-    // The Collateral card shows the collateral left, in USD; the target leverage has its own row. It read "1.11x LP"
-    // (AN-13).
-    amountValue: formatActionInputAmount(preview.after.collateralValueUsd, 2),
-    amountUnitLabel: "USD",
+    // The Collateral card shows the collateral left in dollars, beside the pair's pill; the target leverage has its own
+    // row. It read "1.11x LP" (AN-13), then a bare figure under a "USD" pill (SQ19).
+    amountValue: exactUsd(preview.after.collateralValueUsd),
     assetLabel: options.collateralSymbol,
     assetSymbol: options.collateralSymbol,
     amountUsd: preview.after.collateralValueUsd,

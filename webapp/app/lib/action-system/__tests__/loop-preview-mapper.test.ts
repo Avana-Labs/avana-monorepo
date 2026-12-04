@@ -108,11 +108,14 @@ describe("loop preview mappers", () => {
     expect(mapLoopPreviewToActionUi(preview, { ...options, t: (key: string) => key }).risk).toBeNull()
   })
 
-  // AN-13: anvil's review printed "43,312.456687 LP", the USD value under an "LP" pill.
-  it("shows the collateral as a USD figure with two decimals", () => {
+  // AN-13: anvil's review printed "43,312.456687 LP", the USD value under an "LP" pill. SQ19/SQ25: then "40,201.5" under
+  // a "USD" pill, where the form reads "$40,201.50" beside the pair.
+  it("shows the collateral in dollars with two decimals, beside the pair's pill", () => {
     const ui = mapLoopPreviewToActionUi({ ...preview, before: { ...preview.before, collateralValueUsd: 43_312.456687 } }, options)
-    expect(ui.amountValue).toBe("43312.46")
-    expect(ui.amountUnitLabel).toBe("USD")
+    expect(ui.amountValue).toBe("$43,312.46")
+    expect(ui.amountUnitLabel).toBeUndefined()
+    const round = mapLoopPreviewToActionUi({ ...preview, before: { ...preview.before, collateralValueUsd: 40_201.5 } }, options)
+    expect(round.amountValue).toBe("$40,201.50")
   })
 
   it("maps loop metrics with fees, interest and one-time costs apart", () => {
@@ -318,9 +321,9 @@ describe("loop preview mappers", () => {
       "Price difference",
     ])
     expect(ui.amountLabel).toBe("1.50x USDC / USDT")
-    // AN-13: the Collateral card holds the collateral left in USD, not the leverage under an "LP" pill.
-    expect(ui.amountUnitLabel).toBe("USD")
-    expect(Number(ui.amountValue?.replace(/,/g, ""))).toBeCloseTo(ui.amountUsd, 2)
+    // AN-13: the Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
+    expect(ui.amountUnitLabel).toBeUndefined()
+    expect(Number(ui.amountValue?.replace(/[$,]/g, ""))).toBeCloseTo(ui.amountUsd, 2)
     expect(ui.executionSteps?.map((step) => step.id)).toEqual(["unwind", "swap", "repay"])
   })
 

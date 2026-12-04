@@ -199,6 +199,26 @@ describe("Borrow pool card with no LP in the wallet", () => {
   })
 })
 
+// SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
+describe("Pledge with LP in the wallet", () => {
+  it("names the pool and offers the wallet's LP as its balance, with Max", async () => {
+    const session = sessionWith({ pledged: false })
+    session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
+    state.session = session
+    renderPledge()
+    await act(async () => undefined)
+
+    const card = screen.getAllByTestId("action-amount-card")[0]!
+    // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
+    expect(within(card).queryByText("USD")).toBeNull()
+    expect(within(card).getByText("LP")).toBeInTheDocument()
+    expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
+    const max = within(card).getByRole("button", { name: /Available: \$32,330\.00/ })
+    fireEvent.click(max)
+    expect(within(card).getByRole("textbox")).toHaveValue("32,330")
+  })
+})
+
 describe("Remove collateral", () => {
   it("starts at 0%, not the whole pledged position", async () => {
     state.session = sessionWith({ pledged: true })
