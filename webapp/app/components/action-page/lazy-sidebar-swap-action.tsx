@@ -1,13 +1,14 @@
 "use client"
 
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionLoadingPanel } from "./action-session-loading"
 
 /**
- * The detail pages' Swap tab, loaded when the tab is opened. Imported directly, the Swap page's form rode every detail
- * page's first-load JS (about 200 KiB gzip on Lend, Borrow and Loop market pages).
+ * The detail pages' Swap tab. Imported directly, the Swap page's form rode every detail page's first-load JS (about
+ * 200 KiB gzip on Lend, Borrow and Loop market pages); loaded on the tab's click, it showed a one-card stand-in that
+ * jumped to the two-card form. It now downloads once the page is idle, and the tab opens on the form itself.
  */
-export const LazySidebarSwapAction = dynamic(
+export const LazySidebarSwapAction = preloadedComponent(
   () => import("./sidebar-swap-action").then((mod) => mod.SidebarSwapAction),
-  { ssr: false, loading: () => <ActionLoadingPanel label="Swap" /> },
+  () => <ActionLoadingPanel label="Swap" />,
 )

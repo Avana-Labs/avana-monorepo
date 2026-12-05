@@ -1,13 +1,14 @@
 "use client"
 
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 
-const LendActionPageClient = dynamic(() => import("./lend-action-page-client").then((mod) => mod.LendActionPageClient), {
-  ssr: false,
-  loading: () => <ActionSessionLoading />,
-})
+// Downloaded once the page is idle, so a tab switch opens on the form, not a stand-in (preloaded-component.tsx).
+const LendActionPageClient = preloadedComponent(
+  () => import("./lend-action-page-client").then((mod) => mod.LendActionPageClient),
+  () => <ActionSessionLoading />,
+)
 
 export function ResponsiveLendAction({
   kind,
