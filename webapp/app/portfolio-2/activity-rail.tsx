@@ -1,6 +1,5 @@
 "use client"
 
-import { useCallback, useState } from "react"
 import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
@@ -13,28 +12,22 @@ import { RAIL_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-/** The rail's rows until "View all": the newest six. */
-const RAIL_ROWS = 6
-
-/** "View all": every row the feed holds (it reads older pages up to its 200-row cap). */
-const ALL_ROWS = 200
+/** The rail's rows a page: six, the newest first. */
+const RAIL_PAGE_ROWS = 6
 
 const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
  * The current Portfolio's Activity feed (pending rows included) as a flat rail section (V27): its title, then the newest
  * six rows split by hairlines, with no card around it. A row reads its action's icon, "Supply WBTC" over its age, and
- * the amount; it opens its receipt. "View all", at the title's right, shows every row.
+ * the amount; it opens its receipt. Older rows are on further pages, under the detail pages' transaction table pager
+ * (UX6): reaching the last page reads the feed's next one, so the rail never grows past six rows.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
   // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
   const { rows } = useSessionActivityRows()
-  const [showAll, setShowAll] = useState(false)
-  const [feed, setFeed] = useState({ count: 0, hasMore: false })
-  const onFeedSize = useCallback((count: number, hasMore: boolean) => setFeed({ count, hasMore }), [])
-  const more = feed.count > RAIL_ROWS || feed.hasMore
 
   return (
     <section aria-labelledby="portfolio2-activity-title">
@@ -43,26 +36,9 @@ export function ActivityRail() {
         <h2 id="portfolio2-activity-title" className={RAIL_TITLE_CLASS}>
           {t("Activity")}
         </h2>
-        <div className="flex items-center gap-1">
-          {showAll || more ? (
-            <button
-              type="button"
-              onClick={() => setShowAll((value) => !value)}
-              aria-expanded={showAll}
-              className="px-1 text-[13px] text-brand hover:underline"
-            >
-              {showAll ? t("Show less") : t("View all")}
-            </button>
-          ) : null}
-          <ActivityMenu walletId={avana.walletId} />
-        </div>
+        <ActivityMenu walletId={avana.walletId} />
       </div>
-      <RecentActivity
-        rows={rows}
-        walletId={avana.walletId}
-        maxRows={showAll ? ALL_ROWS : RAIL_ROWS}
-        onFeedSize={onFeedSize}
-      />
+      <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
     </section>
   )
 }

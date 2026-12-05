@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
@@ -82,9 +82,9 @@ describe("Portfolio 2's rail", () => {
     expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
-  // V27: the newest six rows with no pager ("View all" at the title shows the rest). V32: each row opens on its token's
-  // icon, as the account panel does (the action icon left the rail with no token shown).
-  it("lists Activity's newest rows at full height, each on its token's icon, with no pager and nothing scrolling inside", () => {
+  // V27: flat rows, nothing scrolling inside. V32: each row opens on its token's icon, as the account panel does. UX6: six
+  // rows a page under the detail pages' transaction table pager (‹, the page, ›), so the rail never grows endlessly.
+  it("lists Activity six rows a page, each on its token's icon, under the transaction table's pager", () => {
     const rows: PortfolioActivityRow[] = Array.from({ length: 9 }, (_, index) => ({
       id: `sim-${index}`,
       txHash: `sim-${index}`,
@@ -97,26 +97,34 @@ describe("Portfolio 2's rail", () => {
       secondaryLabel: "Lend",
       marketId: "usdc",
     }))
-    const { container, rerender } = render(
+    const { container } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={rows} maxRows={6} />
+        <RecentActivity rows={rows} pageSize={6} pager="plain" />
       </DisplayPreferencesProvider>,
     )
+    const view = within(container)
     expect(container.querySelector('[class*="overflow-y-auto"]')).toBeNull()
-    const shown = within(container).getAllByTestId("activity-rail-row")
+    const shown = view.getAllByTestId("activity-rail-row")
     expect(shown).toHaveLength(6)
-    expect(within(container).queryByRole("navigation", { name: "Activity pages" })).toBeNull()
     expect(shown[0]!.querySelector("[data-rail-action-icon]")).toBeNull()
     expect(shown[0]!.querySelector("img")?.getAttribute("alt") ?? "").toMatch(/USDC/i)
     expect(shown[0]!).toHaveTextContent("Supply USDC")
 
-    // "View all": every row.
-    rerender(
-      <DisplayPreferencesProvider>
-        <RecentActivity rows={rows} maxRows={200} />
-      </DisplayPreferencesProvider>,
-    )
-    expect(within(container).getAllByTestId("activity-rail-row")).toHaveLength(9)
+    const pager = view.getByRole("navigation", { name: "Activity pages" })
+    expect(within(pager).queryByTestId("table-pager-range")).toBeNull()
+    expect(within(pager).getByText("1")).toHaveAttribute("aria-current", "page")
+    expect(within(pager).getByRole("button", { name: "Previous page" })).toBeDisabled()
+    fireEvent.click(within(pager).getByRole("button", { name: "Next page" }))
+    expect(view.getAllByTestId("activity-rail-row")).toHaveLength(3)
+    expect(within(pager).getByText("2")).toHaveAttribute("aria-current", "page")
+    expect(within(pager).getByRole("button", { name: "Next page" })).toBeDisabled()
+  })
+
+  it("pages the Portfolio rail's Activity, with no View all", () => {
+    const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
+    expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
+    expect(rail).not.toContain("maxRows")
+    expect(rail).not.toContain("View all")
   })
 
   // M4: a row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older

@@ -261,7 +261,7 @@ export function RecentActivity({
   maxRows,
   rowSize = "default",
   variant = "rail",
-  onFeedSize,
+  pager = "numbered",
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
@@ -276,8 +276,11 @@ export function RecentActivity({
    * caption under the title and the age on the right.
    */
   variant?: "rail" | "panel"
-  /** Told the feed's row count and whether older rows can still load, as they change (the rail's "View all"). */
-  onFeedSize?: (count: number, hasMore: boolean) => void
+  /**
+   * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail, UX6):
+   * the detail pages' transaction table pager, the current page between ‹ and ›.
+   */
+  pager?: "numbered" | "plain"
 }) {
   const panel = variant === "panel"
   const listRow = LIST_ROW_SIZES[rowSize]
@@ -335,14 +338,6 @@ export function RecentActivity({
   React.useEffect(() => {
     if (paged && onLastPage && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX) activity.loadMore()
   }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
-  // Capped on the rail, asked for more rows than are loaded ("View all"): read older pages up to the feed's cap.
-  React.useEffect(() => {
-    if (capped && !panel && (maxRows ?? 0) > feed.length && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX)
-      activity.loadMore()
-  }, [activity, capped, feed.length, hasMore, isLoadingMore, maxRows, panel])
-  React.useEffect(() => {
-    onFeedSize?.(feed.length, hasMore)
-  }, [feed.length, hasMore, onFeedSize])
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
@@ -461,7 +456,14 @@ export function RecentActivity({
               )
             })}
           </ul>
-          {paged ? (
+          {paged && pager === "plain" ? (
+            <TablePager
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              onPageChange={pagination.setPage}
+              label={t("Activity pages")}
+            />
+          ) : paged ? (
             <TablePager
               variant="numbered"
               page={pagination.page}
