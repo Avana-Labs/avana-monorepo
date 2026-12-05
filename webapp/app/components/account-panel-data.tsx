@@ -126,10 +126,46 @@ export function useSettledValue(value: number, ready: boolean, settleMs = BALANC
 }
 
 /**
+ * The last settled total per wallet, for this tab. The panel mounts afresh on every open, so without it each open
+ * waited out the settle again behind the placeholder; with it, a reopen (or a reload, through sessionStorage) shows
+ * the last total at once and moves to the live one once that has settled.
+ */
+const lastSettledTotals = new Map<string, number>()
+
+/** The same totals in the tab's sessionStorage, so a reload opens the panel on the last total too. */
+const SETTLED_TOTALS_KEY = "avana.account-panel.settled-totals.v1"
+
+function rememberedTotal(walletId: string): number | undefined {
+  const inMemory = lastSettledTotals.get(walletId)
+  if (inMemory !== undefined) return inMemory
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(SETTLED_TOTALS_KEY) ?? "{}") as Record<string, unknown>
+    const value = stored[walletId]
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function rememberTotal(walletId: string, value: number): void {
+  lastSettledTotals.set(walletId, value)
+  try {
+    window.sessionStorage.setItem(SETTLED_TOTALS_KEY, JSON.stringify(Object.fromEntries(lastSettledTotals)))
+  } catch {
+    // Storage full or blocked: the in-memory total still serves this page.
+  }
+}
+
+/** Tests only: forget every remembered total, as a fresh tab would. */
+export function resetSettledTotalsForTests(): void {
+  lastSettledTotals.clear()
+}
+
+/**
  * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
  * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
- * Portfolio's while the panel is open), and a fixed-size placeholder holds its place until the total has settled, so a
- * partial sum never shows (AN-11).
+ * Portfolio's while the panel is open). On the tab's first open a fixed-size placeholder holds its place until the
+ * total has settled, so a partial sum never shows (AN-11); later opens show the last settled total meanwhile.
  */
 function AccountPanelValue({ walletId }: { walletId: string }) {
   const { t } = useTranslation()
@@ -138,13 +174,17 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
   const sandbox = useIsSandbox()
   const [nowMs] = useState(() => Date.now())
   const history = useNetValueHistory(walletId, sandbox, nowMs)
-  const change = useMemo(
-    () => (history ? portfolioDayChange(history, summary.netValueUsd, nowMs) : null),
-    [history, nowMs, summary.netValueUsd],
-  )
   const settled = useSettledValue(summary.netValueUsd, summary.ready)
-  const [whole, cents] = splitCents(formatChartValue("usd", summary.netValueUsd))
-  if (!settled) {
+  const [remembered] = useState(() => rememberedTotal(walletId))
+  useEffect(() => {
+    if (settled) rememberTotal(walletId, summary.netValueUsd)
+  }, [settled, summary.netValueUsd, walletId])
+  const total = settled ? summary.netValueUsd : remembered
+  const change = useMemo(
+    () => (history && total !== undefined ? portfolioDayChange(history, total, nowMs) : null),
+    [history, nowMs, total],
+  )
+  if (total === undefined) {
     return (
       <div data-testid="account-panel-value" aria-busy="true">
         <div className="flex h-7 items-center" data-account-balance-placeholder="">
@@ -156,6 +196,7 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
       </div>
     )
   }
+  const [whole, cents] = splitCents(formatChartValue("usd", total))
   return (
     <div data-testid="account-panel-value">
       <p className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground" data-account-balance="">

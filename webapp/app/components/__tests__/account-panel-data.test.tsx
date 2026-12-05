@@ -54,6 +54,7 @@ import {
   AccountPanelData,
   BALANCE_SETTLE_MS,
   portfolioDayChange,
+  resetSettledTotalsForTests,
   splitCents,
 } from "@/app/components/account-panel-data"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
@@ -91,6 +92,7 @@ beforeEach(() => {
   state.sessions = { walletId: WALLET }
   state.activityProps = null
   window.sessionStorage.clear()
+  resetSettledTotalsForTests()
 })
 afterEach(() => {
   cleanup()
@@ -202,6 +204,30 @@ describe("account panel total", () => {
     })
     expect(value.querySelector("[data-account-balance]")).toHaveTextContent("$110.00")
     expect(value).not.toHaveTextContent("$90.00")
+  })
+
+  it("shows the last settled total at once when the panel opens again, then the live one once it settles", () => {
+    const first = slots()
+    renderSettled(first.list)
+    expect(first.value.querySelector("[data-account-balance]")).toHaveTextContent("$110.00")
+    cleanup()
+    document.body.innerHTML = ""
+
+    // Reopened: the sessions are loading again and the sum is partial, yet no placeholder and no partial sum shows.
+    state.ready = false
+    state.netValueUsd = 40
+    const again = slots()
+    const view = render(<AccountPanelData slots={again.list} />)
+    expect(again.value.querySelector("[data-account-balance-placeholder]")).toBeNull()
+    expect(again.value.querySelector("[data-account-balance]")).toHaveTextContent("$110.00")
+
+    state.ready = true
+    state.netValueUsd = 120
+    view.rerender(<AccountPanelData slots={again.list} />)
+    act(() => {
+      vi.advanceTimersByTime(BALANCE_SETTLE_MS)
+    })
+    expect(again.value.querySelector("[data-account-balance]")).toHaveTextContent("$120.00")
   })
 
   it.each([false, true])("draws the same total and rows on /portfolio, /lend and /umbrella (Sandbox: %s)", (sandbox) => {
