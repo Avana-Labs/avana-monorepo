@@ -4,6 +4,7 @@ import {
   mapLoopClosePreviewToActionUi,
   mapLoopDeleveragePreviewToActionUi,
   mapLoopPreviewToActionUi,
+  withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
@@ -116,6 +117,30 @@ describe("loop preview mappers", () => {
     expect(ui.amountUnitLabel).toBeUndefined()
     const round = mapLoopPreviewToActionUi({ ...preview, before: { ...preview.before, collateralValueUsd: 40_201.5 } }, options)
     expect(round.amountValue).toBe("$40,201.50")
+  })
+
+  // SQ4: a 1.5x → 3.8x loop on a held USDC/GHO position led Review and the receipt with "Collateral $40,201.10", beside
+  // 74,536.76 GHO of debt, while Portfolio showed the $101,157.04 the loop left.
+  it("leads a loop on a held position with the collateral it leaves, or the collateral it adds", () => {
+    const held = loopPreviewFixture({
+      before: { ...preview.before, collateralValueUsd: 40_201.1, debtValueUsd: 13_400.5, leverage: 1.5 },
+      after: { ...preview.after, collateralValueUsd: 101_157.04, debtValueUsd: 74_536.76, leverage: 3.8 },
+    })
+    const mapped = mapLoopPreviewToActionUi(held, options)
+    const raised = withLoopExistingPositionAmount(mapped, held, null, identity)
+    expect(raised.amountTitle).toBe("Total collateral")
+    expect(raised.amountValue).toBe("$101,157.04")
+    expect(raised.amountUsd).toBe(101_157.04)
+    expect(raised.metrics).toBe(mapped.metrics)
+
+    const topUp = withLoopExistingPositionAmount(mapped, held, 5_000, identity)
+    expect(topUp.amountTitle).toBe("Add collateral")
+    expect(topUp.amountValue).toBe("$5,000.00")
+    expect(topUp.amountUsd).toBe(5_000)
+
+    // A blocked quote has no "after" to show: the collateral stays as it stands.
+    const blocked = withLoopExistingPositionAmount(mapped, { ...held, allowed: false }, null, identity)
+    expect(blocked.amountValue).toBe("$40,201.10")
   })
 
   it("maps loop metrics with fees, interest and one-time costs apart", () => {

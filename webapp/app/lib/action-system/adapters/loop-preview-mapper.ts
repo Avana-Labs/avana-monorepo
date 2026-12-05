@@ -351,6 +351,33 @@ export function mapLoopPreviewToActionUi(
   }
 }
 
+/**
+ * A loop on a Sandbox position the wallet already holds leads Review and the receipt with what it changes: the
+ * collateral added, or the collateral the loop leaves when only the leverage moves. Both led with the collateral as it
+ * stood, $40,201.50 beside 74,537.88 GHO of debt, while Portfolio showed the $101,158.55 the loop left (SQ4).
+ */
+export function withLoopExistingPositionAmount(
+  ui: ActionPreviewUi,
+  preview: LoopTransactionPreview,
+  addUsd: number | null,
+  t: Translate,
+): ActionPreviewUi {
+  const adding = addUsd != null && addUsd > 0
+  const amountUsd = adding
+    ? addUsd
+    : preview.allowed
+      ? preview.after.collateralValueUsd
+      : preview.before.collateralValueUsd
+  return {
+    ...ui,
+    amountTitle: t(adding ? "Add collateral" : "Total collateral"),
+    amountLabel: exactUsd(amountUsd),
+    amountValue: exactUsd(amountUsd),
+    amountUsd,
+    amountUsdLabel: formatActionApproxUsd(amountUsd),
+  }
+}
+
 export function mapLoopDeleveragePreviewToActionUi(
   preview: LoopTransactionPreview,
   options: {

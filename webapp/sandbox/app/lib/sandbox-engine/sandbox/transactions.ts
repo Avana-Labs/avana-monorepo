@@ -2038,7 +2038,10 @@ async function applyProductBucketDelta(
     // Equity a close or deleverage releases goes back to the wallet as the collateral token, the
     // way an open took it from there (multiplyLiquidDebit). It used to be parked in a Multiply
     // "available" bucket, so closing a $10K ETH loop never returned its ETH to the wallet.
-    const releasedUsd = previousEquityUsd - nextEquityUsd
+    // Only a close or a deleverage hands equity back, as the engine credits it. A loop rebuilds the position on its own
+    // equity, so what it loses to fees and swap prices is a cost: crediting it back minted $180 of USDC on a 1.5x → 3.8x
+    // USDC/GHO loop.
+    const releasedUsd = args.kind === "close" || args.kind === "deleverage" ? previousEquityUsd - nextEquityUsd : 0
     if (releasedUsd > 0.000001) {
       const releasePriceUsd = (await validatedTokenPriceUsd(ctx, baseAsset, now)) ?? multiplyPriceUsd
       if (releasePriceUsd && releasePriceUsd > 0) {

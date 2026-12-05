@@ -126,7 +126,7 @@ describe("Sandbox ledger: a Loop's equity returns to the wallet (SQ3)", () => {
     })
   }
 
-  const loopArgs = (intentId: string, kind: "multiply" | "close", equityUsd: number, leverage: number) => {
+  const loopArgs = (intentId: string, kind: "multiply" | "deleverage" | "close", equityUsd: number, leverage: number) => {
     const collateralValueUsd = equityUsd * leverage
     const debtValueUsd = collateralValueUsd - equityUsd
     return {
@@ -191,6 +191,27 @@ describe("Sandbox ledger: a Loop's equity returns to the wallet (SQ3)", () => {
     const after = await ethHeld(engine)
     expect(after.eth).toBeCloseTo(10, 6)
     expect(after.parked).toBe(0)
+  })
+
+  it("raising an open loop's leverage credits nothing back; a deleverage still returns what it releases (SQ4)", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW)
+    const engine = ethWallet()
+    const opened = await engine.runMutation("sandbox/transactions:recordTransaction", loopArgs("open-3", "multiply", 10_000, 2))
+    const heldAfterOpen = (await ethHeld(engine)).eth
+
+    // 2x → 3.8x on its own equity: fees and swap prices leave $9,820 of the $10,000. That $180 is a cost, not cash out.
+    const raised = await engine.runMutation("sandbox/transactions:recordTransaction", {
+      ...loopArgs("raise-3", "multiply", 9_820, 3.8),
+      expectedRevision: opened.revision,
+    })
+    expect((await ethHeld(engine)).eth).toBeCloseTo(heldAfterOpen, 9)
+
+    // A deleverage hands back the equity it releases, as the engine credits it.
+    await engine.runMutation("sandbox/transactions:recordTransaction", {
+      ...loopArgs("lower-3", "deleverage", 9_000, 2),
+      expectedRevision: raised.revision,
+    })
+    expect((await ethHeld(engine)).eth).toBeCloseTo(heldAfterOpen + 820 / ETH, 6)
   })
 
   it("folds equity an older close parked in a Multiply bucket back into the wallet", async () => {

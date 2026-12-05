@@ -12,6 +12,7 @@ import {
   mapLoopPreviewToActionUi,
   loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
+  withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
@@ -58,7 +59,11 @@ import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/lo
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { sandboxAddingPosition, sandboxOpeningPosition } from "@/app/lib/sandbox-mode/loop-opening"
+import {
+  parseSandboxAdding,
+  sandboxAddingPosition,
+  sandboxOpeningPosition,
+} from "@/app/lib/sandbox-mode/loop-opening"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { LoopDebtCard, loopDebtTokenAmount } from "@/app/components/action-page/loop-debt-card"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
@@ -464,9 +469,15 @@ export function LoopActionPageClient({
       })
     }
     const mapped = mapQuote(quote, target)
+    if (!mapped || kind !== "loop") return mapped
+    // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
+    const headed =
+      adding && quote.intent.actionType === "loop"
+        ? withLoopExistingPositionAmount(mapped, quote, parseSandboxAdding(quote.intent.positionId)?.amountUsd ?? null, t)
+        : mapped
     // The rows travel with the review, so a review kept while its expired quote refreshes keeps them too.
-    return mapped && kind === "loop" ? { ...mapped, leadRows: loopReviewLeadRows(quote, market) } : mapped
-  }, [expiredUi, kind, mapQuote, market, marketLabel, quote, t])
+    return { ...headed, leadRows: loopReviewLeadRows(quote, market) }
+  }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
   const previewUi = useMemo<LoopReviewUi | null>(
@@ -1032,7 +1043,13 @@ export function LoopActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
-          amountLabel={adding && addUsd != null ? "Add collateral" : "Collateral"}
+          amountLabel={
+            adding && quote?.intent.actionType === "loop"
+              ? parseSandboxAdding(quote.intent.positionId)
+                ? "Add collateral"
+                : "Total collateral"
+              : "Collateral"
+          }
           hideHeader={embedded}
           preview={previewUi}
           leadRows={previewUi.leadRows}
