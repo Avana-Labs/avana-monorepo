@@ -6,6 +6,7 @@ import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { resolveSeriesChange, resolveSeriesTone } from "@/app/components/charts/chart-data"
 import { formatChartValue } from "@/app/components/charts/format"
+import { HotMarketTrend } from "@/app/components/hot-markets/hot-markets-card"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
@@ -42,6 +43,11 @@ export function portfolioDayChange(
   const { changeAbs, pct } = resolveSeriesChange(points)
   const abs = formatChartValue("usd", changeAbs)
   return { text: pct == null ? abs : `${abs} (${Math.abs(pct).toFixed(2)}%)`, tone: resolveSeriesTone(points) }
+}
+
+/** The day's net values the change is measured on, for the wallet card's little chart (UX30). */
+export function portfolioDaySeries(history: readonly ChartPoint[], today: number, nowMs: number): number[] {
+  return portfolioChartFeed({ history, today, valueFormat: "usd", nowMs }).rangeData["1D"].map((point) => point.value)
 }
 
 /** The Sandbox's seeded history, once Portfolio has anchored it for this tab (`use-portfolio-history.ts`). */
@@ -226,10 +232,20 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
     () => (history && total !== undefined ? portfolioDayChange(history, total, nowMs) : null),
     [history, nowMs, total],
   )
+  const series = useMemo(
+    () => (history && total !== undefined ? portfolioDaySeries(history, total, nowMs) : null),
+    [history, nowMs, total],
+  )
+  const label = (
+    <p className="mb-0 text-[12px] leading-4 text-brand" data-account-balance-label="">
+      {t("Net value")}
+    </p>
+  )
   if (total === undefined) {
     return (
       <div data-testid="account-panel-value" aria-busy="true">
-        <div className="flex h-7 items-center" data-account-balance-placeholder="">
+        {label}
+        <div className="mt-1 flex h-7 items-center" data-account-balance-placeholder="">
           <span className="h-6 w-40 animate-pulse rounded-radius-control bg-muted motion-reduce:animate-none" />
         </div>
         <div className="mt-0.5 flex h-4 items-center">
@@ -240,24 +256,36 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
   }
   const [whole, cents] = splitCents(formatChartValue("usd", total))
   return (
-    <div data-testid="account-panel-value">
-      <p className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground" data-account-balance="">
-        {showDollarAmounts ? (
-          <>
-            {whole}
-            <span className="text-muted-foreground">{cents}</span>
-          </>
-        ) : (
-          "••••••••"
-        )}
-      </p>
-      {showDollarAmounts && change ? (
-        <p className="mb-0 mt-0.5 flex items-center gap-1.5 text-[12px] leading-4">
-          <span className={change.tone === "positive" ? "text-brand" : "text-rose-500"}>
-            {change.tone === "positive" ? "▲" : "▼"} {change.text}
-          </span>
-          <span className="text-muted-foreground">{t("24h")}</span>
+    <div data-testid="account-panel-value" className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        {label}
+        <p
+          className="mb-0 mt-1 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"
+          data-account-balance=""
+        >
+          {showDollarAmounts ? (
+            <>
+              {whole}
+              <span className="text-muted-foreground">{cents}</span>
+            </>
+          ) : (
+            "••••••••"
+          )}
         </p>
+        {showDollarAmounts && change ? (
+          <p className="mb-0 mt-0.5 flex items-center gap-1.5 text-[12px] leading-4">
+            <span className={change.tone === "positive" ? "text-brand" : "text-rose-500"}>
+              {change.tone === "positive" ? "▲" : "▼"} {change.text}
+            </span>
+            <span className="text-muted-foreground">{t("24h")}</span>
+          </p>
+        ) : null}
+      </div>
+      {/* UX30: the day's net value in small, as a Hot markets row draws its trend. */}
+      {showDollarAmounts && series && change ? (
+        <span className="mb-0.5 shrink-0" data-account-trend="">
+          <HotMarketTrend series={series} up={change.tone === "positive"} width={96} height={36} />
+        </span>
       ) : null}
     </div>
   )

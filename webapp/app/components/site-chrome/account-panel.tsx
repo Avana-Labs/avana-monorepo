@@ -42,7 +42,7 @@ const ICON_BUTTON_CLASS =
  * translation wraps and the tile grows.
  */
 export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand hover:[&_svg]:text-white"
+  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand [&:hover_svg]:text-white"
 
 /** The accent tile (the first action): solid Avana cyan, white icon and label in both themes. */
 export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
@@ -179,14 +179,16 @@ function AccountPanelBody({
         </div>
       ) : null}
 
-      <div className={cn("flex items-start justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3.5")}>
-        <div className="min-w-0">
+      {/* UX30 (Josue, 5 Dec), wireframe B's top: the wallet's mark and address on one line, the network and Log out at
+          its end, then the net value on its own card. */}
+      <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden
-            className={cn("block size-10 rounded-full ring-1 ring-border", sheet && "mt-1")}
+            className="block size-8 shrink-0 rounded-full ring-1 ring-border"
             style={{ background: walletGradient(address) }}
           />
-          <div className="mt-2 flex min-w-0 items-center gap-0.5">
+          <div className="flex min-w-0 items-center gap-0.5">
             <h2
               id={titleId}
               aria-label={`${t("Account")}: ${truncateAddress(address)}`}
@@ -221,7 +223,11 @@ function AccountPanelBody({
         </div>
       </div>
 
-      <div ref={valueSlot} className="px-4 pt-3 empty:hidden" data-account-slot="value" />
+      <div
+        ref={valueSlot}
+        className="mx-4 mt-3 rounded-radius-md bg-brand-soft px-3.5 py-3 empty:hidden"
+        data-account-slot="value"
+      />
 
       <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
         {QUICK_ACTIONS.map((action, index) => (

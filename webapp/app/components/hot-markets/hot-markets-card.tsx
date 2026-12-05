@@ -188,19 +188,30 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
 
 /**
  * The row's APY trend: the detail pages' chart in small (its line, in the trend's tone, over the soft fill fading
- * downward), with no axes and nothing to point at.
+ * downward), with no axes and nothing to point at. The account panel's wallet card draws its net value with it (UX30),
+ * at its own size.
  */
-function HotMarketTrend({ series, up }: { series: readonly number[] | undefined; up: boolean }) {
+export function HotMarketTrend({
+  series,
+  up,
+  width = TREND_WIDTH,
+  height = TREND_HEIGHT,
+}: {
+  series: readonly number[] | undefined
+  up: boolean
+  width?: number
+  height?: number
+}) {
   const gradientId = `hot-trend-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
-  const line = sparklinePath(series, TREND_WIDTH, TREND_HEIGHT)
-  if (!line) return <span className="w-16 shrink-0" aria-hidden />
+  const line = sparklinePath(series, width, height)
+  if (!line) return <span className="shrink-0" style={{ width }} aria-hidden />
   const tone = HERO_CHART_TONES[up ? "positive" : "negative"]
   return (
     <svg
       aria-hidden
-      width={TREND_WIDTH}
-      height={TREND_HEIGHT}
-      viewBox={`0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
       className="block shrink-0 overflow-visible"
       data-hot-market-trend=""
     >
@@ -210,7 +221,7 @@ function HotMarketTrend({ series, up }: { series: readonly number[] | undefined;
           <stop offset="100%" stopColor={tone.fill} stopOpacity={HERO_CHART_FILL_OPACITY.bottom} />
         </linearGradient>
       </defs>
-      <path d={`${line}L${TREND_WIDTH},${TREND_HEIGHT}L0,${TREND_HEIGHT}Z`} fill={`url(#${gradientId})`} />
+      <path d={`${line}L${width},${height}L0,${height}Z`} fill={`url(#${gradientId})`} />
       <path d={line} fill="none" stroke={tone.stroke} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
