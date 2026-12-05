@@ -8,6 +8,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
 import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
+import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_TITLE_CLASS,
@@ -39,8 +41,16 @@ export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
     ? detail.hero.explorerUrl
     : (contract?.explorerHref ?? null)
   const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
+  // UX21 (Josue, 5 Dec): the globe opens the pool's DEX. The page has no DEX pool address, so its row is the pools list.
+  const dex = dexLinksFor({
+    venue: detail.row.dexLabel || detail.hero.venue,
+    chainLabel: detail.hero.chain,
+    realNetwork: useNetworkMode() === null,
+  })
   return (
     <HeroLinks
+      dex={dex}
+      explorerHref={websiteHref}
       xLabel={t("X")}
       onWebsite={() => openExternal(websiteHref)}
       onX={() => openExternal(xHref)}

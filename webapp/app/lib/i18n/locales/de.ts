@@ -1708,6 +1708,9 @@ const dict: TranslationDictionary = {
   "Asset on": "Asset auf",
   "Market on": "Markt auf",
   "View on explorer": "Im Explorer ansehen",
+  "Pool on {dex}": "Pool auf {dex}",
+  "Pools on {dex}": "Pools auf {dex}",
+  "{dex} website": "{dex}-Website",
   "View on Etherscan": "Auf Etherscan ansehen",
   Failed: "Fehlgeschlagen",
   "Waiting for this transaction to be included in a block.":
