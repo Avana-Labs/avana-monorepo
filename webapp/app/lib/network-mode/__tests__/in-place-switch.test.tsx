@@ -93,6 +93,7 @@ describe("in-place network switch", () => {
     nav.pathname = "/borrow"
     nav.router.push.mockReset()
     nav.router.refresh.mockReset()
+    nav.router.prefetch.mockReset()
     engine.ready = Promise.resolve()
     mounts.header = 0
     mounts.page = 0
@@ -118,6 +119,23 @@ describe("in-place network switch", () => {
     expect(nav.router.refresh).toHaveBeenCalledTimes(1)
     expect(nav.router.push).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
+  })
+
+  // UX9 (Josue, 5 Dec): the testnet's onboarding waited for the switch to land before it began to load.
+  it("fetches the onboarding page alongside a switch to a chain, and not on a switch to Sandbox", () => {
+    const { result, rerender } = renderHook(() => useSwitchNetworkMode(), {
+      wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
+    })
+    act(() => result.current.switchTo("ethereum-sepolia"))
+    expect(nav.router.prefetch).toHaveBeenCalledWith("/onboarding")
+    act(() => finishNetworkSwitch())
+    nav.router.prefetch.mockReset()
+    rerender()
+    const back = renderHook(() => useSwitchNetworkMode(), {
+      wrapper: ({ children }) => <NetworkModeProvider mode="ethereum-sepolia">{children}</NetworkModeProvider>,
+    })
+    act(() => back.result.current.switchTo("sandbox"))
+    expect(nav.router.prefetch).not.toHaveBeenCalled()
   })
 
   it("opens the product's list with a client navigation from a market of one deployment", () => {

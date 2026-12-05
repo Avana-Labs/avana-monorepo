@@ -2,6 +2,7 @@
 
 import { useCallback } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { onboardingPath } from "@/app/lib/route-access"
 import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
 import { networkSwitchDestination, type NetworkModeId } from "./modes"
@@ -49,6 +50,8 @@ export function useSwitchNetworkMode(): {
       if (destination !== pathname) router.push(destination)
       // A navigation keeps the shared root layout; the refresh renders it (and the page) for the new mode.
       router.refresh()
+      // The onboarding page the switch may open, fetched alongside the refresh rather than after it lands (UX9).
+      if (target !== "sandbox") router.prefetch(onboardingPath())
     },
     [mode, pathname, router],
   )
