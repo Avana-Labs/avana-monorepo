@@ -15,6 +15,7 @@ import {
   AccountTable,
   AccountTableRow,
   accountTableLayout,
+  narrowTableClass,
 } from "../tabs/account-table"
 
 afterEach(cleanup)
@@ -161,5 +162,16 @@ describe("AccountAction", () => {
     const link = screen.getByRole("link", { name: "Request support" })
     expect(link.querySelector("svg")).toBeNull()
     expect(link.querySelector("[data-row-action-divider]")).toBeNull()
+  })
+})
+
+// SW5 (5 Dec): from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
+// their sub-lines ("$18,297 available", "USDC · 5.21% APR") truncated. The value columns now keep their xl proportions.
+describe("the table between md and xl", () => {
+  it("keeps the value columns' proportional widths and narrows the Asset column", () => {
+    const classes = narrowTableClass(["sm", "phone", "sm"]).split(/\s+/)
+    expect(classes).not.toContain("md:max-xl:[&_col]:!w-auto")
+    expect(classes).toContain("md:max-xl:[&_col:nth-child(2)]:!w-[27%]")
+    expect(classes).toContain("max-sm:[&_col]:!w-auto")
   })
 })
