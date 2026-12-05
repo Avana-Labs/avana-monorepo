@@ -369,3 +369,20 @@ describe("Borrow asset picker (M22)", () => {
     expect(scoped.length).toBeLessThan(Object.keys(borrowState.assets).length)
   })
 })
+
+// SW5 (5 Dec): the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
+// page's sidebar is that pool's page, so it keeps no card.
+describe("Pledge names its pool", () => {
+  it("on the full page, in the Collateral card over the amount", async () => {
+    state.session = sessionWith({ pledged: false })
+    render(<BorrowActionPageClient kind="supply" initialMarketId={SLUG} closeHref="/portfolio" />)
+    expect(await screen.findByText("Collateral")).toBeInTheDocument()
+  })
+
+  it("not again in a pool page's sidebar", async () => {
+    state.session = sessionWith({ pledged: false })
+    renderPledge()
+    await screen.findByRole("button", { name: "Add liquidity" })
+    expect(screen.queryByText("Collateral")).toBeNull()
+  })
+})

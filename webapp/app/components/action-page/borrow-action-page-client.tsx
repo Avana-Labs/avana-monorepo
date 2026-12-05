@@ -375,7 +375,9 @@ export function BorrowActionPageClient({
     () => (activeMarketId ? selectHomeRepayTokensForMarket(session.state, walletId, activeMarketId) : []),
     [activeMarketId, session.state, walletId],
   )
-  const usesCollateralContext = kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim"
+  // SW5 (5 Dec): the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
+  const usesCollateralContext =
+    kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim" || (kind === "supply" && !embedded)
   // With no account to act on yet, the card stays as its "Select Pool" placeholder, whose picker lists what the wallet
   // holds (or links to every market).
   const showCollateralContextBar =
@@ -1626,7 +1628,9 @@ export function BorrowActionPageClient({
       // Locked from Review on: the quote was built for this collateral, and switching it there
       // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
       switchable={
-        !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
+        kind !== "supply" &&
+        !(sidebar && (kind === "claim" || kind === "remove")) &&
+        (stage === "configure" || stage === "error")
       }
     />
   ) : null
