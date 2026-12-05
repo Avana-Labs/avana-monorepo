@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ArrowRight, Check, Copy, Globe2, Power, Sparkles } from "@/app/components/icons"
+import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { truncateAddress, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
 import { Button } from "@/components/ui/button"
@@ -36,12 +37,12 @@ const ICON_BUTTON_CLASS =
  * A Quick action (H18), drawn like a system quick-settings tile: a gray tile one clear step off the panel (--tile, in
  * both themes), no border, the 6px control corner, its Avana cyan icon at the top left and its label at the bottom left
  * in the text colour. The first action (Deposit) is the accent tile, solid cyan with white icon and label, as a system
- * panel marks its active tile. Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
+ * panel marks its active tile; every other tile takes that same cyan on hover (UX16). Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
  * and 8px side padding leave each label about 84px, and the longest English one ("Pledge LP") takes 54px; a longer
  * translation wraps and the tile grows.
  */
 export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-[hsl(var(--tile-hover))] focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand"
+  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand hover:[&_svg]:text-white"
 
 /** The accent tile (the first action): solid Avana cyan, white icon and label in both themes. */
 export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
@@ -163,7 +164,7 @@ function AccountPanelBody({
   const leaveSandbox = useLeaveSandbox()
   const logOut = sandbox ? leaveSandbox : onDisconnect
   const sheet = variant === "sheet"
-  const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-8")
+  const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-9")
   const BannerIcon = banner?.sandbox ? Sparkles : Globe2
 
   return (
@@ -197,7 +198,11 @@ function AccountPanelBody({
             <CopyAddressButton address={address} sheet={sheet} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* UX15: the network the panel's account is on (Sandbox, Local, Sepolia), beside Log out. */}
+          <span data-testid="account-network-badge" className="inline-flex empty:hidden">
+            <NetworkBadge size="compact" />
+          </span>
           {logOut ? (
             <button
               type="button"
@@ -209,7 +214,7 @@ function AccountPanelBody({
                 logOut()
               }}
             >
-              <Power aria-hidden className="size-[18px]" />
+              <Power aria-hidden className="size-[22px]" />
             </button>
           ) : null}
           {sheet ? <HeaderPanelClose variant="sheet" onClose={onClose} /> : null}
