@@ -178,7 +178,7 @@ const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
  */
 const CARD_CLASS = cn(
   HIGHLIGHT_CARD_CLASS,
-  "group relative flex h-full flex-col overflow-hidden rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+  "group relative isolate flex h-full flex-col overflow-hidden rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
 )
 
 /**
@@ -188,9 +188,16 @@ const CARD_CLASS = cn(
  */
 function CornerMark({ symbol }: { symbol: string | undefined }) {
   if (!symbol) return null
+  // UX27 (Josue, 5 Dec, after tokens.xyz's variant cards): under the corner token, the same token blown up and blurred
+  // very wide washes the card in its colours. Both sit behind the card's words (the card isolates, they are -z).
   return (
-    <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute -right-5 -top-5 blur-[3px]">
-      <TokenIcon symbol={symbol} pixelSize={96} />
+    <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute inset-0 -z-10">
+      <span data-for-you-wash="" className="absolute -right-20 -top-28 opacity-25 blur-[64px]">
+        <TokenIcon symbol={symbol} pixelSize={320} />
+      </span>
+      <span data-for-you-corner-token="" className="absolute -right-5 -top-5 blur-[3px]">
+        <TokenIcon symbol={symbol} pixelSize={96} />
+      </span>
     </span>
   )
 }

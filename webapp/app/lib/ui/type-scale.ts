@@ -38,8 +38,11 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
  */
 export const SECTION_TITLE_CLASS = "text-[15px] font-normal text-foreground md:text-[16px]"
 
-/** A Portfolio rail section's title (Hot markets, Activity): the section title's type, kept in gray (V27). */
-export const RAIL_TITLE_CLASS = "text-[15px] font-normal text-muted-foreground md:text-[16px]"
+/**
+ * A Portfolio rail section's title (Hot markets, Activity): the section title itself, For you's (UX22, Josue 5 Dec:
+ * no title of their own; V27's gray is gone).
+ */
+export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS
 
 /** The count or note under a section's title (Rewards' "3 rewards"): 13px muted, 4px under it. */
 export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"

@@ -187,8 +187,17 @@ export function MarketHeroChart({
       valueMorph
     />
   )
+  const ranges = showRangeSelector ? (
+    <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
+  ) : null
   const plot = (
     <>
+      {/* UX24 (Josue, 5 Dec): beside an aside the ranges sit over the chart's top-right corner. */}
+      {aside && ranges ? (
+        <div className="mb-3 flex justify-end" data-hero-chart-ranges="top">
+          {ranges}
+        </div>
+      ) : null}
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
       <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
@@ -209,13 +218,9 @@ export function MarketHeroChart({
         </p>
       ) : null}
       </div>
-      {showFooter ? (
+      {showFooter && !(aside && !metricTabs?.length) ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {showRangeSelector ? (
-            <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
-          ) : (
-            <span />
-          )}
+          {aside ? <span /> : (ranges ?? <span />)}
           {metricTabs?.length ? (
             <ChartMetricSelector
               tabs={metricTabs}

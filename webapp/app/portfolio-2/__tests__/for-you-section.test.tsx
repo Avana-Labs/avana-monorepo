@@ -176,19 +176,24 @@ describe("For you", () => {
   })
 
   // UX7: no round arrow; the card's token, large, fills its top-right corner instead. UX12: blurred, at full colour.
-  it("puts the card's token large and blurred, not faded, in its top-right corner, with no arrow", () => {
+  // UX27 (Josue, 5 Dec): under it the same token blurred very wide washes the card, both behind the card's words.
+  it("puts the card's token large and blurred in its top-right corner over a wide wash of its colours, with no arrow", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
       expect(card.querySelector(".rounded-full.bg-brand")).toBeNull()
       const mark = card.querySelector("[data-for-you-corner-mark]")!
       expect(mark.getAttribute("aria-hidden")).toBe("true")
-      expect(mark.className).toContain("absolute")
-      expect(mark.className).toContain("-right-5")
-      expect(mark.className).toContain("-top-5")
-      expect(mark.className).toContain("blur-[3px]")
-      expect(mark.className).not.toMatch(/opacity-/)
       expect(mark.className).toContain("pointer-events-none")
-      expect(mark.querySelector("[data-token-icon]")).not.toBeNull()
+      expect(mark.className).toContain("-z-10")
+      const token = mark.querySelector("[data-for-you-corner-token]")!
+      expect(token.className).toContain("-right-5")
+      expect(token.className).toContain("-top-5")
+      expect(token.className).toContain("blur-[3px]")
+      expect(token.className).not.toMatch(/opacity-/)
+      expect(token.querySelector("[data-token-icon]")).not.toBeNull()
+      const wash = mark.querySelector("[data-for-you-wash]")!
+      expect(wash.className).toMatch(/blur-\[\d{2}px\]/)
+      expect(wash.querySelector("[data-token-icon]")).not.toBeNull()
     }
     expect(cardOf("loop")!.querySelector("[data-for-you-corner-mark] [data-token-icon]")?.getAttribute("data-token-icon")).toBe("WETH")
   })

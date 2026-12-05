@@ -33,10 +33,14 @@ function HeroDeltaText({
   variant?: "default" | "strong" | "quiet" | "hero"
 }) {
   return (
-    <div className="flex items-center gap-2">
+    // One line whatever the meta says: hovering the chart swaps the meta for the sample's date, and a wrap there moved
+    // everything under the balance (UX24).
+    <div className="flex min-w-0 items-center gap-2">
       <div
         className={
-          tone === "positive" ? "flex items-center gap-1 text-[#01AACF]" : "flex items-center gap-1 text-rose-500"
+          tone === "positive"
+            ? "flex shrink-0 items-center gap-1 whitespace-nowrap text-[#01AACF]"
+            : "flex shrink-0 items-center gap-1 whitespace-nowrap text-rose-500"
         }
       >
         <span
@@ -62,7 +66,7 @@ function HeroDeltaText({
           {value}
         </span>
       </div>
-      {meta ? <span className="text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
+      {meta ? <span className="min-w-0 truncate text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
     </div>
   )
 }

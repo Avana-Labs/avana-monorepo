@@ -1,7 +1,6 @@
 "use client"
 
-import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
-import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
@@ -50,13 +49,15 @@ export function ActivityRail() {
  */
 function ActivityMenu({ walletId }: { walletId: string }) {
   const { t } = useTranslation()
-  const { showDollarAmounts, toggleShowDollarAmounts } = useAmountDisplayPreferences()
   const sandbox = useIsSandbox()
   const explorerBase = useActiveChainExplorerBase()
   const explorerHref =
     !sandbox && explorerBase && WALLET_ADDRESS.test(walletId)
       ? `${explorerBase.replace(/\/+$/, "")}/address/${walletId}`
       : null
+  // UX29 (Josue, 5 Dec): hiding amounts is the header settings' job, so the menu holds the explorer link alone, and
+  // there is no menu where there is no explorer (Sandbox).
+  if (!explorerHref) return null
 
   return (
     <DropdownMenu modal={false}>
@@ -66,18 +67,12 @@ function ActivityMenu({ walletId }: { walletId: string }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={toggleShowDollarAmounts}>
-          {showDollarAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-          {showDollarAmounts ? t("Hide balances") : t("Show balances")}
+        <DropdownMenuItem asChild>
+          <a href={explorerHref} target="_blank" rel="noopener noreferrer">
+            <span className="flex-1">{t("View on explorer")}</span>
+            <ArrowUpRight aria-hidden className="text-muted-foreground" />
+          </a>
         </DropdownMenuItem>
-        {explorerHref ? (
-          <DropdownMenuItem asChild>
-            <a href={explorerHref} target="_blank" rel="noopener noreferrer">
-              <span className="flex-1">{t("View on explorer")}</span>
-              <ArrowUpRight aria-hidden className="text-muted-foreground" />
-            </a>
-          </DropdownMenuItem>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

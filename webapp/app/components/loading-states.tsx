@@ -84,8 +84,8 @@ function PortfolioPageSkeleton() {
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
         {/* Hero (PortfolioHero, UX13): the label, then the balance and the position summary in a 13rem column beside the
-            190px chart and its ranges and tabs, 280px in all from md; stacked on a phone. */}
-        <section className="md:h-[280px]">
+            ranges over the 230px chart's top right and the tabs under it (UX24), 342px in all from md; stacked on a phone. */}
+        <section className="md:h-[342px]">
           <Skeleton className="h-5 w-40 rounded-xs" />
           <div className="mt-1.5 grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10">
             <div>
@@ -98,9 +98,11 @@ function PortfolioPageSkeleton() {
               </div>
             </div>
             <div>
-              <Skeleton className="h-[190px] w-full rounded-radius-md" shimmer />
-              <div className="mt-3 flex h-[38px] items-center justify-between gap-3">
+              <div className="mb-3 flex h-[30px] items-center justify-end">
                 <Skeleton className="h-6 w-48 rounded-xs" />
+              </div>
+              <Skeleton className="h-[230px] w-full rounded-radius-md" shimmer />
+              <div className="mt-3 flex h-[30px] items-center justify-end">
                 <Skeleton className="h-6 w-40 rounded-xs" />
               </div>
             </div>

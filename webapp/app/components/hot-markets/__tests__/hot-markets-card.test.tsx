@@ -235,13 +235,14 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
   })
 
   // V27: a flat section, its title in the rail's gray, with no card around it.
-  it("is a flat section: a gray title over its rows, with no card or border around it", () => {
+  // UX22 (Josue, 5 Dec): titled as For you is, in the foreground colour.
+  it("is a flat section: a section title over its rows, with no card or border around it", () => {
     state.result = { markets: [market("usdc", 5.22)], loading: false }
     render(<HotMarketsCard rowSize="large" />)
     const section = screen.getByTestId("hot-markets")
     expect(section.className).not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
     const title = screen.getByRole("heading", { name: "Hot markets" })
-    expect(title.className).toContain("text-muted-foreground")
+    expect(title.className).toContain("text-foreground")
     expect(title.className).toContain("font-normal")
     expect(title.className).toContain("text-[16px]")
   })

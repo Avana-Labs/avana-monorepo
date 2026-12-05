@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { ComboSeries } from "../chart/combo-chart-model"
 import type { ReactElement } from "react"
 import {
@@ -65,14 +66,15 @@ afterEach(() => {
 
 describe("Portfolio 2 hero", () => {
   // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
-  it("feeds the detail pages' chart the net value, ending on today's figure, with the Net APY beside its change", () => {
+  // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
+  it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
     const now = Date.now()
     renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] })
     expect(screen.getByTestId("market-hero-chart")).toBeInTheDocument()
     const feed = chart.props?.feed as ChartFeed
     expect(feed.valueFormat).toBe("usd")
     expect(feed.rangeData["1D"].at(-1)?.value).toBe(1_100)
-    expect(feed.headlineMeta).toBe("Net APY 2.23%")
+    expect(feed.headlineMeta).toBeUndefined()
     expect(chart.props?.defaultRange).toBe("1D")
   })
 
@@ -85,12 +87,13 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
   })
 
-  it("switches lines with the chart's own metric tabs, offering the health factor only with debt", () => {
+  // UX25 (Josue, 5 Dec): no Health factor line, with or without debt.
+  it("switches lines with the chart's own metric tabs: net value, supplied and borrowed only", () => {
     renderHero(EMPTY)
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health factor"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
   })
 
   it("draws a line with no history flat at today's figure", () => {
@@ -104,12 +107,11 @@ describe("Portfolio 2 hero", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
   })
 
-  // P25: the greeting is a small muted label, the balance the one large figure under it.
-  it("keeps the greeting small and muted over the balance, the page's one large figure", () => {
+  // UX22 (Josue, 5 Dec): the greeting is titled as For you is, the balance the one large figure under it.
+  it("titles the greeting as For you, over the balance, the page's one large figure", () => {
     renderHero(EMPTY)
     const greeting = screen.getByRole("heading", { level: 1 })
-    expect(greeting.className).toContain("text-[14px]")
-    expect(greeting.className).toContain("text-muted-foreground")
+    expect(greeting.className).toContain(SECTION_TITLE_CLASS)
     expect(chart.props?.balanceVariant).toBe("hero")
   })
 
@@ -141,7 +143,7 @@ describe("Portfolio 2 hero", () => {
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
 
-  it("lists what is supplied, owed and still to borrow, without a health factor while nothing is owed", () => {
+  it("lists what is supplied, owed and still to borrow, with no health factor", () => {
     const view = renderSummary()
     const summary = view.getByTestId("portfolio2-hero-summary")
     expect(summary).toHaveTextContent("Supplied$400.00")
@@ -150,11 +152,11 @@ describe("Portfolio 2 hero", () => {
     expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
   })
 
-  it("shows the health factor on its bar while something is owed", () => {
+  // UX23 (Josue, 5 Dec): no health factor row, even while something is owed.
+  it("shows no health factor while something is owed", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })
-    const health = view.getByTestId("portfolio2-hero-health")
-    expect(health).toHaveTextContent("Health factor")
-    expect(health).toHaveTextContent("1.95")
+    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
+    expect(view.getByTestId("portfolio2-hero-summary")).not.toHaveTextContent("Health factor")
   })
 })
 

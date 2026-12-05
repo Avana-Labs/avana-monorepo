@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { ASSET_ICON_CLASS, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -17,7 +17,8 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-      {note ? <span className={cn("mt-0 text-right", SECTION_COUNT_CLASS)}>{note}</span> : null}
+      {/* UX28 (Josue, 5 Dec): the note in For you's "Show more" colour and size. */}
+      {note ? <span className="text-right text-[13px] text-brand">{note}</span> : null}
     </div>
   )
 }
