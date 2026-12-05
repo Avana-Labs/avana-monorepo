@@ -51,8 +51,8 @@ describe("the app's type scale", () => {
   // UX4: the detail breadcrumb's current page ("crvUSD / USDC"): 15px, 16px from md, normal weight, foreground.
   it("titles a section at the breadcrumb's 15/16px regular over a 13px muted count, as Rewards' Getting Started", () => {
     expect(SECTION_TITLE_CLASS).toBe("text-[15px] font-normal text-foreground md:text-[16px]")
-    // The Portfolio rail's titles keep their gray (V27) at the same type.
-    expect(RAIL_TITLE_CLASS).toBe("text-[15px] font-normal text-muted-foreground md:text-[16px]")
+    // UX22 (Josue, 5 Dec): the Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
+    expect(RAIL_TITLE_CLASS).toBe(SECTION_TITLE_CLASS)
     expect(words(SECTION_COUNT_CLASS)).toEqual(expect.arrayContaining(["mt-1", "text-[13px]", "text-muted-foreground"]))
   })
 
