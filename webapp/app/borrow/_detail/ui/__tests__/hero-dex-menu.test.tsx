@@ -11,8 +11,9 @@ import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 const POOL_ID = `0x${"cd".repeat(32)}`
 const EXPLORER = "https://etherscan.io/address/0x0000000000000000000000000000000000000001"
 
-function openMenu() {
-  const trigger = screen.getByRole("button", { name: "Website" })
+/** Opens the menu once it has loaded: it is lazy, so pages without a DEX never load the dropdown. */
+async function openMenu() {
+  const trigger = await screen.findByTestId("hero-dex-trigger")
   act(() => {
     trigger.focus()
     fireEvent.keyDown(trigger, { key: "Enter" })
@@ -31,9 +32,9 @@ afterEach(cleanup)
 
 // UX21 (Josue, 5 Dec): on an LP page the globe opens a menu: the pool on its DEX, the DEX's website, the explorer.
 describe("the LP pages' globe menu", () => {
-  it("lists the pool on its DEX, the DEX's website and the explorer, each opening a new tab", () => {
+  it("lists the pool on its DEX, the DEX's website and the explorer, each opening a new tab", async () => {
     renderLinks(dexLinksFor({ venue: "Uniswap v4", chainLabel: "Ethereum", poolKey: POOL_ID, realNetwork: true }))
-    openMenu()
+    await openMenu()
     const menu = screen.getByTestId("hero-dex-menu")
     const links = Array.from(menu.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href"), a.target])
     expect(links).toEqual([
@@ -44,9 +45,9 @@ describe("the LP pages' globe menu", () => {
     expect(menu.querySelector("img")?.getAttribute("src")).toContain("uni")
   })
 
-  it("names the pools list when the pool is not on the real DEX, and leaves out a missing explorer", () => {
+  it("names the pools list when the pool is not on the real DEX, and leaves out a missing explorer", async () => {
     renderLinks(dexLinksFor({ venue: "Uniswap v3", chainLabel: "Ethereum", realNetwork: false }), null)
-    openMenu()
+    await openMenu()
     const menu = screen.getByTestId("hero-dex-menu")
     expect(Array.from(menu.querySelectorAll("a")).map((a) => a.textContent)).toEqual([
       "Pools on Uniswap",
@@ -61,9 +62,11 @@ describe("the LP pages' globe menu", () => {
     expect(screen.queryByTestId("hero-dex-menu")).toBeNull()
   })
 
-  it("draws the menu's trigger in the same round box as the other links, so the row does not move", () => {
+  it("draws the menu's trigger in the same round box as the other links, so the row does not move", async () => {
     renderLinks(dexLinksFor({ venue: "Uniswap v4", chainLabel: "Ethereum", realNetwork: true }))
-    const [globe, x] = screen.getAllByRole("button")
-    expect(globe!.className).toBe(x!.className)
+    // The globe holding its place while the menu loads, then the menu's own trigger: both in the links' box.
+    const [placeholder, x] = screen.getAllByRole("button")
+    expect(placeholder!.className).toBe(x!.className)
+    expect((await screen.findByTestId("hero-dex-trigger")).className).toBe(x!.className)
   })
 })
