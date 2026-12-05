@@ -54,11 +54,18 @@ export const DETAIL_HERO_CHART_HEIGHT = 310
 
 /**
  * The Portfolio chart's height: shorter than the detail heroes' 310px. It has no value axis or dates, so at their height
- * its line and fill took the whole box under the balance and read far larger than theirs. 200px still read big (V33),
- * so the plot is about 100px tall now. It keeps the same 58px under its top edge for the balance (HeroAreaChart), so the
- * line stays clear of it.
+ * its line and fill took the whole box under the balance and read far larger than theirs. It keeps the same 58px under
+ * its top edge for the balance (HeroAreaChart), so the line stays clear of it.
  */
 export const PORTFOLIO_HERO_CHART_HEIGHT = 160
+
+/**
+ * V33: the chart is smaller as a whole, not only shorter. It was 200px tall across the main column (about 732px at
+ * 1440); cutting the height alone left it squashed and long. It is 80% of that box both ways, 160px by at most 586px,
+ * the old proportions, with its ranges and line tabs under it at the same width. Narrower columns (phones) keep their
+ * full width.
+ */
+export const PORTFOLIO_HERO_CHART_WIDTH_CLASS = "w-full max-w-[586px]"
 
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
@@ -116,7 +123,11 @@ export function PortfolioHero({
       <h1 className={`truncate ${HERO_LABEL_CLASS}`}>{greeting}</h1>
 
       {/* 8px less the figure's 2px lift (DETAIL_HERO_BALANCE_CLASS): the label stays 6px over the balance. */}
-      <div className="mt-2" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
+      <div
+        className={`mt-2 ${PORTFOLIO_HERO_CHART_WIDTH_CLASS}`}
+        aria-busy={historyPending || undefined}
+        data-testid="portfolio2-hero-chart"
+      >
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"

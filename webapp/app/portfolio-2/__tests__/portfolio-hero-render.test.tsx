@@ -9,6 +9,7 @@ import {
   DETAIL_HERO_BALANCE_CLASS,
   DETAIL_HERO_CHART_HEIGHT,
   PORTFOLIO_HERO_CHART_HEIGHT,
+  PORTFOLIO_HERO_CHART_WIDTH_CLASS,
   PortfolioHero,
   type PortfolioFigures,
 } from "../portfolio-hero"
@@ -124,6 +125,14 @@ describe("Portfolio 2 hero", () => {
     expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeLessThan(DETAIL_HERO_CHART_HEIGHT)
     expect(chart.props?.balanceClassName).toBe(DETAIL_HERO_BALANCE_CLASS)
     expect(chart.props?.showAxes).toBe(false)
+  })
+
+  // V33: smaller as a whole, not only shorter: 160px by at most 586px, 80% of the old 200px-by-column box both ways.
+  it("caps the chart's width with its height, so it keeps its proportions", () => {
+    renderHero(EMPTY)
+    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBe(160)
+    expect(PORTFOLIO_HERO_CHART_WIDTH_CLASS).toBe("w-full max-w-[586px]")
+    expect(screen.getByTestId("portfolio2-hero-chart").className).toContain("max-w-[586px]")
   })
 
   // P26: the four figures under the chart are gone; the chart's own tabs show them, and For you takes the slot.

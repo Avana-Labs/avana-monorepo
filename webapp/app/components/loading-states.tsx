@@ -84,14 +84,14 @@ function PortfolioPageSkeleton() {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
-        {/* Hero (PortfolioHero): 20 + 8 + 160 + 8 + 38 = 234px. */}
+        {/* Hero (PortfolioHero): 20 + 8 + 160 + 8 + 38 = 234px, the chart at most 586px wide (V33). */}
         <section className="h-[234px]">
           <Skeleton className="h-5 w-40 rounded-xs" />
-          <div className="relative mt-2 h-[160px]">
+          <div className="relative mt-2 h-[160px] w-full max-w-[586px]">
             <Skeleton className="h-full w-full rounded-radius-md" shimmer />
             <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
           </div>
-          <div className="mt-2 flex h-[38px] items-center justify-between gap-3">
+          <div className="mt-2 flex h-[38px] w-full max-w-[586px] items-center justify-between gap-3">
             <Skeleton className="h-6 w-48 rounded-xs" />
             <Skeleton className="h-6 w-40 rounded-xs" />
           </div>
