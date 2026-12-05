@@ -56,6 +56,14 @@ function firstLogoCandidate(candidates: Array<string | undefined>) {
  * label words that are NOT tokens ("claim") can never leak through as a
  * letter-circle fallback. Ends on ETH — a real logo — so a row always shows a logo.
  */
+/**
+ * The token a row's title names: its icon's, except a points redemption, which names the points it spent ("Redeem PTS"
+ * beside "1,000 PTS", as its receipt reads) under the AVA logo.
+ */
+export function activityTitleSymbol(row: PortfolioActivityRow): string {
+  return row.product === "rewards" && row.kind === "redeem" ? "PTS" : inferActivityTokenSymbol(row)
+}
+
 export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   if (row.product === "rewards") return "AVA"
 
@@ -394,7 +402,7 @@ export function RecentActivity({
               const title =
                 item.type === "intent"
                   ? t(item.row.label)
-                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : inferActivityTokenSymbol(item.row)}`
+                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : activityTitleSymbol(item.row)}`
               return (
                 <li
                   key={item.row.id}
