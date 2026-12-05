@@ -79,6 +79,11 @@ type MarketHeroChartProps = {
    * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout (P24).
    */
   showAxes?: boolean
+  /**
+   * A panel for a left column (UX13, Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
+   * the chart with its ranges and tabs on the right, stacked on a phone. The balance keeps following the hover.
+   */
+  aside?: ReactNode
 }
 
 /**
@@ -107,6 +112,7 @@ export function MarketHeroChart({
   hideIntradayRange = false,
   emptyMessage,
   showAxes = true,
+  aside,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -167,24 +173,22 @@ export function MarketHeroChart({
 
   const showFooter = showRangeSelector || Boolean(metricTabs?.length)
 
-  return (
-    <div className="relative space-y-2">
-      {/* Metric name kept for screen readers / internal recognition; hidden visually. */}
-      {label ? (
-        <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
-      ) : null}
-      <HeroBalanceDisplay
-        value={hideValue ? "••••••••" : valueText}
-        delta={deltaText}
-        deltaTone={tone}
-        meta={meta}
-        hidden={hideValue}
-        variant={balanceVariant}
-        className={balanceClassName}
-        valueSuffix={balanceSuffix}
-        subtitle={balanceSubtitle}
-        valueMorph
-      />
+  const balance = (
+    <HeroBalanceDisplay
+      value={hideValue ? "••••••••" : valueText}
+      delta={deltaText}
+      deltaTone={tone}
+      meta={meta}
+      hidden={hideValue}
+      variant={balanceVariant}
+      className={balanceClassName}
+      valueSuffix={balanceSuffix}
+      subtitle={balanceSubtitle}
+      valueMorph
+    />
+  )
+  const plot = (
+    <>
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
       <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
@@ -221,6 +225,29 @@ export function MarketHeroChart({
           ) : null}
         </div>
       ) : null}
+    </>
+  )
+
+  if (aside) {
+    return (
+      <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10" data-hero-chart-split="">
+        <div className="min-w-0">
+          {balance}
+          {aside}
+        </div>
+        <div className="relative min-w-0">{plot}</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative space-y-2">
+      {/* Metric name kept for screen readers / internal recognition; hidden visually. */}
+      {label ? (
+        <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      ) : null}
+      {balance}
+      {plot}
     </div>
   )
 }

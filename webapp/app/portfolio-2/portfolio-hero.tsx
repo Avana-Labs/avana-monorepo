@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
+import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
+import { formatChartValue } from "@/app/components/charts/format"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import type { ChartValueFormat } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -10,6 +12,8 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { formatActionHealthFactor } from "@/app/lib/action-system/formatters"
+import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
 import { HERO_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
 import type { ComboLineId, ComboSeries } from "./chart/combo-chart-model"
@@ -57,15 +61,11 @@ export const DETAIL_HERO_CHART_HEIGHT = 310
  * its line and fill took the whole box under the balance and read far larger than theirs. It keeps the same 58px under
  * its top edge for the balance (HeroAreaChart), so the line stays clear of it.
  */
-export const PORTFOLIO_HERO_CHART_HEIGHT = 160
-
 /**
- * V33: the chart is smaller as a whole, not only shorter. It was 200px tall across the main column (about 732px at
- * 1440); cutting the height alone left it squashed and long. It is 80% of that box both ways, 160px by at most 586px,
- * the old proportions, with its ranges and line tabs under it at the same width. Narrower columns (phones) keep their
- * full width.
+ * UX13 (Josue, 5 Dec), after Aave Pro's home: the chart sits on the right of the main column, never past the rail, and
+ * a little taller than V33's 160px; the balance and a summary of the position fill the column on its left.
  */
-export const PORTFOLIO_HERO_CHART_WIDTH_CLASS = "w-full max-w-[586px]"
+export const PORTFOLIO_HERO_CHART_HEIGHT = 190
 
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
@@ -122,9 +122,8 @@ export function PortfolioHero({
       {/* P25: a small muted label over the balance, so the balance is the one large figure. */}
       <h1 className={`truncate ${HERO_LABEL_CLASS}`}>{greeting}</h1>
 
-      {/* 8px less the figure's 2px lift (DETAIL_HERO_BALANCE_CLASS): the label stays 6px over the balance. */}
       <div
-        className={`mt-2 ${PORTFOLIO_HERO_CHART_WIDTH_CLASS}`}
+        className="mt-1.5"
         aria-busy={historyPending || undefined}
         data-testid="portfolio2-hero-chart"
       >
@@ -136,10 +135,9 @@ export function PortfolioHero({
           hideValue={!showDollarAmounts && shown !== "healthFactor"}
           gradientId="portfolio2HeroFill"
           balanceVariant="hero"
-          // The detail heroes' chart, shorter (PORTFOLIO_HERO_CHART_HEIGHT): the balance over its top-left corner, in
-          // the space the plot leaves above its line, and the ranges and line tabs under it.
+          // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          balanceClassName={DETAIL_HERO_BALANCE_CLASS}
+          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} />}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
@@ -152,3 +150,40 @@ export function PortfolioHero({
   )
 }
 
+/** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5">
+      <dt className="truncate text-muted-foreground">{label}</dt>
+      <dd className="mb-0 shrink-0 text-foreground">{value}</dd>
+    </div>
+  )
+}
+
+/**
+ * UX13: the position under the balance, after Aave Pro's home: what is supplied, owed and still to borrow, then the
+ * health factor on its bar while anything is owed. Amounts mask with the page's hidden amounts; the factor does not.
+ */
+function PortfolioHeroSummary({ figures, hidden }: { figures: PortfolioFigures; hidden: boolean }) {
+  const { t } = useTranslation()
+  const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
+  const health = figures.lowestHealthFactor
+  return (
+    <div className="mt-5" data-testid="portfolio2-hero-summary">
+      <dl className="mb-0 space-y-2.5 border-t border-border pt-4">
+        <SummaryRow label={t("Supplied")} value={usd(figures.suppliedUsd)} />
+        <SummaryRow label={t("Borrowed")} value={usd(figures.borrowedUsd)} />
+        <SummaryRow label={t("Available to borrow")} value={usd(figures.availableToBorrowUsd)} />
+      </dl>
+      {health != null ? (
+        <div className="mt-4 border-t border-border pt-4" data-testid="portfolio2-hero-health">
+          <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5">
+            <span className="text-muted-foreground">{t("Health factor")}</span>
+            <span className={healthFactorBarTone(health).text}>{formatActionHealthFactor(health)}</span>
+          </div>
+          <HealthFactorPositionBar value={health} className="mt-2.5" heightClassName="h-1.5" />
+        </div>
+      ) : null}
+    </div>
+  )
+}

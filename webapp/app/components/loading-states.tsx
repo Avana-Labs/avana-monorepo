@@ -76,24 +76,34 @@ function Surface({ children, className }: BlockProps) {
 }
 
 // Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the main column (the
-// 274px hero: its label, the 200px chart with the balance over its top-left corner and the ranges and line tabs under
-// it; then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
+// 280px hero: its label, the balance and position summary beside the 190px chart with its ranges and line tabs (UX13); then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
 // with its flat sections: Hot markets (72px rows, 36px icons) and Activity (60px rows, 32px icons). Below lg it is one column with the rail under the
 // tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
 function PortfolioPageSkeleton() {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
-        {/* Hero (PortfolioHero): 20 + 8 + 160 + 8 + 38 = 234px, the chart at most 586px wide (V33). */}
-        <section className="h-[234px]">
+        {/* Hero (PortfolioHero, UX13): the label, then the balance and the position summary in a 13rem column beside the
+            190px chart and its ranges and tabs, 280px in all from md; stacked on a phone. */}
+        <section className="md:h-[280px]">
           <Skeleton className="h-5 w-40 rounded-xs" />
-          <div className="relative mt-2 h-[160px] w-full max-w-[586px]">
-            <Skeleton className="h-full w-full rounded-radius-md" shimmer />
-            <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
-          </div>
-          <div className="mt-2 flex h-[38px] w-full max-w-[586px] items-center justify-between gap-3">
-            <Skeleton className="h-6 w-48 rounded-xs" />
-            <Skeleton className="h-6 w-40 rounded-xs" />
+          <div className="mt-1.5 grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10">
+            <div>
+              <Skeleton className="h-8 w-44 rounded-xs md:h-9" />
+              <Skeleton className="mt-2 h-4 w-36 rounded-xs" />
+              <div className="mt-5 space-y-2.5 border-t border-border pt-4">
+                <Skeleton className="h-5 w-full rounded-xs" />
+                <Skeleton className="h-5 w-full rounded-xs" />
+                <Skeleton className="h-5 w-full rounded-xs" />
+              </div>
+            </div>
+            <div>
+              <Skeleton className="h-[190px] w-full rounded-radius-md" shimmer />
+              <div className="mt-3 flex h-[38px] items-center justify-between gap-3">
+                <Skeleton className="h-6 w-48 rounded-xs" />
+                <Skeleton className="h-6 w-40 rounded-xs" />
+              </div>
+            </div>
           </div>
         </section>
 

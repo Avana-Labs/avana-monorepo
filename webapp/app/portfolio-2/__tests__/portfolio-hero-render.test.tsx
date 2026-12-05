@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { ComboSeries } from "../chart/combo-chart-model"
+import type { ReactElement } from "react"
 import {
   DETAIL_HERO_BALANCE_CLASS,
   DETAIL_HERO_CHART_HEIGHT,
   PORTFOLIO_HERO_CHART_HEIGHT,
-  PORTFOLIO_HERO_CHART_WIDTH_CLASS,
   PortfolioHero,
   type PortfolioFigures,
 } from "../portfolio-hero"
@@ -113,33 +113,48 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.balanceVariant).toBe("hero")
   })
 
-  // P31: the detail heroes' chart, read from the Borrow pool hero, with their figure over the chart's top-left corner
-  // in the space the plot leaves above its line. With no axis it is shorter than their 310px (160px), so its line
-  // does not read larger than theirs.
-  it("draws a chart shorter than the detail heroes', with the balance over its top-left corner", () => {
+  // P31: the detail heroes' chart, read from the Borrow pool hero. With no axis it stays shorter than their 310px.
+  // UX13 (Josue, 5 Dec): a little taller than V33's 160px, now that it has the right of the column to itself.
+  it("draws a chart shorter than the detail heroes', a little taller than V33's", () => {
     const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
     expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
     expect(poolHero).toContain(`balanceClassName="${DETAIL_HERO_BALANCE_CLASS}"`)
     renderHero(EMPTY)
     expect(chart.props?.height).toBe(PORTFOLIO_HERO_CHART_HEIGHT)
+    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeGreaterThan(160)
     expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeLessThan(DETAIL_HERO_CHART_HEIGHT)
-    expect(chart.props?.balanceClassName).toBe(DETAIL_HERO_BALANCE_CLASS)
     expect(chart.props?.showAxes).toBe(false)
   })
 
-  // V33: smaller as a whole, not only shorter: 160px by at most 586px, 80% of the old 200px-by-column box both ways.
-  it("caps the chart's width with its height, so it keeps its proportions", () => {
+  // UX13: as Aave Pro's home, the balance and the position on the left and the chart across the rest of the column.
+  it("puts the balance and the position summary in a column on the chart's left, the chart uncapped", () => {
     renderHero(EMPTY)
-    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBe(160)
-    expect(PORTFOLIO_HERO_CHART_WIDTH_CLASS).toBe("w-full max-w-[586px]")
-    expect(screen.getByTestId("portfolio2-hero-chart").className).toContain("max-w-[586px]")
+    expect(chart.props?.balanceClassName).toBeUndefined()
+    expect(chart.props?.aside).toBeTruthy()
+    expect(screen.getByTestId("portfolio2-hero-chart").className).not.toMatch(/max-w-/)
   })
 
-  // P26: the four figures under the chart are gone; the chart's own tabs show them, and For you takes the slot.
-  it("draws no figure strip under the chart", () => {
-    renderHero(EMPTY)
-    expect(screen.queryByText("Lowest health factor")).toBeNull()
-    expect(screen.queryByText("Available to borrow")).toBeNull()
+  function renderSummary(overrides: Partial<PortfolioFigures> = {}) {
+    renderHero(EMPTY, overrides)
+    const aside = chart.props?.aside as ReactElement
+    cleanup()
+    return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
+  }
+
+  it("lists what is supplied, owed and still to borrow, without a health factor while nothing is owed", () => {
+    const view = renderSummary()
+    const summary = view.getByTestId("portfolio2-hero-summary")
+    expect(summary).toHaveTextContent("Supplied$400.00")
+    expect(summary).toHaveTextContent("Borrowed$100.00")
+    expect(summary).toHaveTextContent("Available to borrow$300.00")
+    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
+  })
+
+  it("shows the health factor on its bar while something is owed", () => {
+    const view = renderSummary({ lowestHealthFactor: 1.95 })
+    const health = view.getByTestId("portfolio2-hero-health")
+    expect(health).toHaveTextContent("Health factor")
+    expect(health).toHaveTextContent("1.95")
   })
 })
 
