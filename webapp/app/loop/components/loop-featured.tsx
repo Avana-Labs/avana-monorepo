@@ -103,7 +103,6 @@ function FeaturedLoopCard({
 
   return (
     <MarketDetailLink
-      showPendingUnderline
       data-carousel-card
       data-featured-card={market.marketId}
       data-series-seeded={market.series.seeded ? "true" : undefined}
