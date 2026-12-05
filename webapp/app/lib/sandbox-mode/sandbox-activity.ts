@@ -77,7 +77,7 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
       if (item.kind === "redeem") return { product: "rewards", kind: "redeem", primaryLabel: "PTS" }
       return null
     case "swap":
-      return { product: "swap", kind: "swap", primaryLabel: "Swap" }
+      return { product: "swap", kind: "swap", primaryLabel: slug ? tokenLabel(slug) : "Swap" }
     default:
       // Onboarding grants are the starting portfolio, not the visitor's actions.
       return null

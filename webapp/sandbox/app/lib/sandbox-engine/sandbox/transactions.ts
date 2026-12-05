@@ -2312,17 +2312,45 @@ export const getActivity = query({
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .order("desc")
       .take(limit)
-    // The starter grant and demo fixtures are written as transactions when the session opens.
-    // They are the visitor's starting portfolio, not things they did, so the feed starts after them.
-    const starterRows = await ctx.db
+    // SW3 (Josue, 5 Dec): the feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
+    // wallet's history there (its loops, pledges and supplies), so it is here too; only the demo fixtures written as
+    // the session opens (`seed-…`) are not the visitor's. A cooldown is listed from its tranche, as the notifications
+    // do, which covers the seeded one and the visitor's own alike, so its transaction row is not listed twice.
+    const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
+    // The Umbrella log's rows written with the fixtures (the seeded stakes) are not the visitor's either: the log
+    // lists from when the fixtures were written.
+    const allTxs = await ctx.db
       .query("transactions")
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .collect()
-    const starterCutoff = starterRows
-      .filter((t) => typeof t.intentId === "string" && /^(onboarding|seed)-/.test(t.intentId))
-      .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
-    const afterStarter = <T extends { at?: number }>(row: T) => (row.at ?? 0) > starterCutoff
-    const transactionItems = txs.filter(afterStarter).map((t) => ({
+    const seededAt = allTxs.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+    // When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures,
+    // else its last starter row. The filled swap the notifications open with (`starterHistory`) is listed from it.
+    const startAt =
+      seededAt ||
+      allTxs
+        .filter((t) => typeof t.intentId === "string" && t.intentId.startsWith("onboarding-"))
+        .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+    const starterSwapItems =
+      startAt > 0
+        ? [
+            {
+              source: "history" as const,
+              id: `history:${startAt}:fill`,
+              product: "swap",
+              kind: "swap",
+              status: "success",
+              amountUsd: 2_500,
+              // The token it bought, as a real swap row names it (its label's last token).
+              marketSlug: "usdt",
+              hash: "",
+              at: startAt - 9 * 60 * 60 * 1000,
+            },
+          ]
+        : []
+    const transactionItems = txs
+      .filter((t) => !isSeedFixture(t) && !(t.product === "umbrella" && t.kind === "startCooldown"))
+      .map((t) => ({
       source: "transaction" as const,
       id: t._id as string,
       product: t.product as string,
@@ -2334,7 +2362,9 @@ export const getActivity = query({
       hash: t.syntheticTxHash,
       at: t.at,
     }))
-    const activityItems = acts.filter(afterStarter).map((a) => {
+    const activityItems = acts
+      .filter((a) => a.kind !== "umbrella_startCooldown" && (a.at ?? 0) > seededAt)
+      .map((a) => {
       const umbrellaKind = a.kind.startsWith("umbrella_") ? a.kind.slice("umbrella_".length) : null
       return {
         source: "sandboxActivity" as const,
@@ -2366,7 +2396,22 @@ export const getActivity = query({
         hash: "",
         at: r.startsAt,
       }))
-      .filter((r) => afterStarter(r))
+
+    const tranches = await ctx.db
+      .query("umbrellaCooldownTranches")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect()
+    const cooldownItems = tranches.map((tranche) => ({
+      source: "cooldown" as const,
+      id: String(tranche._id),
+      product: "umbrella",
+      kind: "startCooldown",
+      status: "success",
+      amountUsd: Number(tranche.amountUsd6) / 1e6,
+      marketSlug: tranche.marketId,
+      hash: "",
+      at: tranche.startedAt,
+    }))
     const identity = (item: { hash: string; product: string; kind: string; marketSlug: string | null }) =>
       `${item.hash}\u0000${item.product}\u0000${item.kind}\u0000${item.marketSlug ?? ""}`
     const transactionIdentities = new Set(transactionItems.map(identity))
@@ -2374,6 +2419,8 @@ export const getActivity = query({
       ...transactionItems,
       ...activityItems.filter((item) => !transactionIdentities.has(identity(item))),
       ...redemptionItems,
+      ...cooldownItems,
+      ...starterSwapItems,
     ]
     merged.sort((x, y) => y.at - x.at)
     return merged.slice(0, limit)

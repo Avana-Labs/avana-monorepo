@@ -76,7 +76,9 @@ describe("the Sandbox engine's activity feed", () => {
     at: AT + minutes * 60_000,
   })
 
-  it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap", async () => {
+  // SW3 (5 Dec): the starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
+  // cooldown is read from its tranche, so the seeded cooldowns show and a visitor's shows once.
+  it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap, and the starter history", async () => {
     const cooldown = tx("umbrella", "startCooldown", 3, "gho")
     const engine = engineWith({
       transactions: [
@@ -92,6 +94,20 @@ describe("the Sandbox engine's activity feed", () => {
         { wallet: WALLET, kind: "umbrella_startCooldown", amountUsd: 100, marketSlug: "gho", syntheticTxHash: cooldown.syntheticTxHash, at: cooldown.at },
       ],
       sandboxRedemptions: [{ wallet: WALLET, points: 1_000, bps: 2, startsAt: AT + 5 * 60_000, endsAt: AT + 30 * 86_400_000 }],
+      umbrellaCooldownTranches: [
+        {
+          positionId: "p1",
+          wallet: WALLET,
+          marketId: "gho",
+          amountUsd6: "250000000",
+          startedAt: cooldown.at,
+          endsAt: cooldown.at + 86_400_000,
+          windowEndsAt: cooldown.at + 2 * 86_400_000,
+          status: "cooling",
+          createdAt: cooldown.at,
+          updatedAt: cooldown.at,
+        },
+      ],
     })
     const items = await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 })
     const rows = mapSandboxActivityRows(items)
@@ -102,7 +118,11 @@ describe("the Sandbox engine's activity feed", () => {
       ["lend", "startCooldown", "GHO"],
       ["lend", "stake", "GHO"],
       ["pool", "loop", "ETH / USDT"],
+      ["lend", "supply", "USDC"],
+      ["swap", "swap", "USDT"],
     ])
+    // The cooldown is the tranche's amount, listed once though the engine logged it twice.
+    expect(rows[3]).toMatchObject({ amountUsd: 250 })
     // A redemption has no receipt to open.
     expect(rows[1]).toMatchObject({ amountUsd: 1_000, txHash: "" })
   })
