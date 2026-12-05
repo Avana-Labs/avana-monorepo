@@ -98,11 +98,12 @@ function PortfolioPageSkeleton() {
               </div>
             </div>
             <div>
-              <div className="mb-3 flex h-[30px] items-center justify-end">
+              <div className="mb-3 hidden h-[30px] items-center justify-end md:flex">
                 <Skeleton className="h-6 w-48 rounded-xs" />
               </div>
               <Skeleton className="h-[230px] w-full rounded-radius-md" shimmer />
-              <div className="mt-3 flex h-[30px] items-center justify-end">
+              <div className="mt-3 flex h-[30px] items-center justify-between gap-3 md:justify-end">
+                <Skeleton className="h-6 w-48 rounded-xs md:hidden" />
                 <Skeleton className="h-6 w-40 rounded-xs" />
               </div>
             </div>

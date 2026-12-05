@@ -192,9 +192,10 @@ export function MarketHeroChart({
   ) : null
   const plot = (
     <>
-      {/* UX24 (Josue, 5 Dec): beside an aside the ranges sit over the chart's top-right corner. */}
+      {/* UX24 (Josue, 5 Dec): beside an aside the ranges sit over the chart's top-right corner; on a phone, where the
+          aside stacks over the chart, they stay in the row under it (UX32). */}
       {aside && ranges ? (
-        <div className="mb-3 flex justify-end" data-hero-chart-ranges="top">
+        <div className="mb-3 hidden justify-end md:flex" data-hero-chart-ranges="top">
           {ranges}
         </div>
       ) : null}
@@ -218,9 +219,9 @@ export function MarketHeroChart({
         </p>
       ) : null}
       </div>
-      {showFooter && !(aside && !metricTabs?.length) ? (
+      {showFooter ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {aside ? <span /> : (ranges ?? <span />)}
+          {aside ? <span className="md:hidden">{ranges}</span> : (ranges ?? <span />)}
           {metricTabs?.length ? (
             <ChartMetricSelector
               tabs={metricTabs}
