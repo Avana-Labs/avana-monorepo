@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
@@ -53,7 +53,9 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
     const figures = parsed.figures
     if (parsed.wallet !== walletId || typeof parsed.at !== "number" || !figures) return null
     const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = figures
-    if (![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))) {
+    if (
+      ![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))
+    ) {
       return null
     }
     return {
@@ -62,7 +64,8 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
         netValueUsd: netValueUsd ?? 0,
         suppliedUsd: suppliedUsd ?? 0,
         borrowedUsd: borrowedUsd ?? 0,
-        lowestHealthFactor: typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
+        lowestHealthFactor:
+          typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
       },
     }
   } catch {
@@ -82,9 +85,10 @@ function useSnapshotNetValues(wallet: string | null, nowMs: number): ChartPoint[
 
 function useStoredNetValues(wallet: string | null, nowMs: number): ChartPoint[] | null {
   const { isAuthenticated } = useConvexAuth()
-  const rows = useQuery(api.wallet.snapshots.list, wallet && isAuthenticated ? { wallet, days: SNAPSHOT_DAYS } : "skip") as
-    | SnapshotRow[]
-    | undefined
+  const rows = useQuery(
+    api.wallet.snapshots.list,
+    wallet && isAuthenticated ? { wallet, days: SNAPSHOT_DAYS } : "skip",
+  ) as SnapshotRow[] | undefined
   return useMemo(() => (rows ? snapshotHistory(rows, [], nowMs, NO_LABEL).netValue : null), [nowMs, rows])
 }
 
@@ -126,60 +130,98 @@ export function useSettledValue(value: number, ready: boolean, settleMs = BALANC
 }
 
 /**
- * The last settled total per wallet, for this tab. The panel mounts afresh on every open, so without it each open
- * waited out the settle again behind the placeholder; with it, a reopen (or a reload, through sessionStorage) shows
- * the last total at once and moves to the live one once that has settled.
+ * The last settled total per wallet. The panel mounts afresh on every open, so without it each open waited out the
+ * settle again behind the placeholder; with it, a reopen shows the last total at once and moves to the live one once
+ * that has settled. It is kept in localStorage, so a reload or a new tab opens on it too (UX8), and it is a store, so a
+ * total settled ahead of the open (the trigger's warm-up) reaches a panel already showing.
  */
 const lastSettledTotals = new Map<string, number>()
+const totalListeners = new Set<() => void>()
 
-/** The same totals in the tab's sessionStorage, so a reload opens the panel on the last total too. */
+/** The same totals in localStorage, so every tab and every reload opens the panel on the last total. */
 const SETTLED_TOTALS_KEY = "avana.account-panel.settled-totals.v1"
+
+function storedTotals(): Record<string, unknown> {
+  try {
+    return JSON.parse(window.localStorage.getItem(SETTLED_TOTALS_KEY) ?? "{}") as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
 
 function rememberedTotal(walletId: string): number | undefined {
   const inMemory = lastSettledTotals.get(walletId)
   if (inMemory !== undefined) return inMemory
-  try {
-    const stored = JSON.parse(window.sessionStorage.getItem(SETTLED_TOTALS_KEY) ?? "{}") as Record<string, unknown>
-    const value = stored[walletId]
-    return typeof value === "number" && Number.isFinite(value) ? value : undefined
-  } catch {
-    return undefined
-  }
+  const value = storedTotals()[walletId]
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function rememberTotal(walletId: string, value: number): void {
+  if (lastSettledTotals.get(walletId) === value) return
   lastSettledTotals.set(walletId, value)
   try {
-    window.sessionStorage.setItem(SETTLED_TOTALS_KEY, JSON.stringify(Object.fromEntries(lastSettledTotals)))
+    window.localStorage.setItem(SETTLED_TOTALS_KEY, JSON.stringify({ ...storedTotals(), [walletId]: value }))
   } catch {
     // Storage full or blocked: the in-memory total still serves this page.
   }
+  for (const listener of [...totalListeners]) listener()
 }
 
-/** Tests only: forget every remembered total, as a fresh tab would. */
+function subscribeTotals(listener: () => void) {
+  totalListeners.add(listener)
+  return () => {
+    totalListeners.delete(listener)
+  }
+}
+
+const noTotal = () => undefined
+
+/** The wallet's last settled total, kept current as later ones settle. */
+function useRememberedTotal(walletId: string): number | undefined {
+  return useSyncExternalStore(subscribeTotals, () => rememberedTotal(walletId), noTotal)
+}
+
+/** Tests only: forget every remembered total, as a fresh browser would. */
 export function resetSettledTotalsForTests(): void {
   lastSettledTotals.clear()
 }
 
 /**
+ * The panel's total: the live sum once it has settled, the last settled one meanwhile (undefined before any has). Each
+ * settled sum is remembered for the next open.
+ */
+function usePanelTotal(walletId: string): number | undefined {
+  const summary = useDashboardPortfolioSummary(walletId)
+  const settled = useSettledValue(summary.netValueUsd, summary.ready)
+  const remembered = useRememberedTotal(walletId)
+  useEffect(() => {
+    if (settled) rememberTotal(walletId, summary.netValueUsd)
+  }, [settled, summary.netValueUsd, walletId])
+  return settled ? summary.netValueUsd : remembered
+}
+
+/**
+ * The total settling with the panel closed, once the account trigger has been reached (UX8): the click then opens the
+ * panel on it, with no placeholder. It draws nothing.
+ */
+function AccountPanelTotalWarmer({ walletId }: { walletId: string }) {
+  usePanelTotal(walletId)
+  return null
+}
+
+/**
  * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
  * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
- * Portfolio's while the panel is open). On the tab's first open a fixed-size placeholder holds its place until the
- * total has settled, so a partial sum never shows (AN-11); later opens show the last settled total meanwhile.
+ * Portfolio's while the panel is open). Until a total has ever settled a fixed-size placeholder holds its place, so a
+ * partial sum never shows (AN-11); after that the panel opens on the last settled total and moves to the live one.
  */
 function AccountPanelValue({ walletId }: { walletId: string }) {
   const { t } = useTranslation()
-  const summary = useDashboardPortfolioSummary(walletId)
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const sandbox = useIsSandbox()
   const [nowMs] = useState(() => Date.now())
   const history = useNetValueHistory(walletId, sandbox, nowMs)
-  const settled = useSettledValue(summary.netValueUsd, summary.ready)
-  const [remembered] = useState(() => rememberedTotal(walletId))
-  useEffect(() => {
-    if (settled) rememberTotal(walletId, summary.netValueUsd)
-  }, [settled, summary.netValueUsd, walletId])
-  const total = settled ? summary.netValueUsd : remembered
+  const total = usePanelTotal(walletId)
   const change = useMemo(
     () => (history && total !== undefined ? portfolioDayChange(history, total, nowMs) : null),
     [history, nowMs, total],
@@ -233,8 +275,10 @@ function AccountPanelActivity() {
 export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[] }) {
   const sessions = useOptionalAvanaSessions()
   if (!sessions) return null
+  const valueShown = slots.some((slot) => slot.kind === "value")
   return (
     <>
+      {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} />}
       {slots.map((slot) =>
         createPortal(
           slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} /> : <AccountPanelActivity />,
