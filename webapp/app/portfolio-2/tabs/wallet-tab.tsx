@@ -323,7 +323,7 @@ function TokensTable({
   )
 }
 
-/** One unpledged LP: its pair over venue · range, its LTV and risk premium, its value over its range status, Pledge. */
+/** One unpledged LP: its pair over its range, its LTV and risk premium, its value over its range status, Pledge. */
 function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index: number; facts: WalletPoolFacts }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -359,7 +359,9 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
     )
   }
 
-  const subtitle = [venue, facts.range ? translateLoopRangeLabel(t, facts.range) : null].filter(Boolean).join(" · ")
+  // The range alone (Josue, 5 Dec): the venue repeated what the pool already says. The venue stands in only when the
+  // range is unknown, so the row is never without a caption.
+  const subtitle = facts.range ? translateLoopRangeLabel(t, facts.range) : venue
   const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (
