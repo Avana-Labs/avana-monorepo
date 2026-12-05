@@ -189,7 +189,7 @@ const CARD_CLASS = cn(
 function CornerMark({ symbol }: { symbol: string | undefined }) {
   if (!symbol) return null
   return (
-    <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute -right-5 -top-5 blur-[6px]">
+    <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute -right-5 -top-5 blur-[3px]">
       <TokenIcon symbol={symbol} pixelSize={96} />
     </span>
   )

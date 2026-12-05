@@ -185,7 +185,7 @@ describe("For you", () => {
       expect(mark.className).toContain("absolute")
       expect(mark.className).toContain("-right-5")
       expect(mark.className).toContain("-top-5")
-      expect(mark.className).toContain("blur-[6px]")
+      expect(mark.className).toContain("blur-[3px]")
       expect(mark.className).not.toMatch(/opacity-/)
       expect(mark.className).toContain("pointer-events-none")
       expect(mark.querySelector("[data-token-icon]")).not.toBeNull()
