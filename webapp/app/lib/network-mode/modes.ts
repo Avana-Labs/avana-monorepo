@@ -147,9 +147,14 @@ const MODE_SCOPED_ROUTES = [
   "/transactions/",
 ]
 
-/** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Portfolio. */
+/**
+ * Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Portfolio. The
+ * testnet's onboarding has no Sandbox page: there it switches a visitor to the testnet (an invite link), so a switch
+ * to Sandbox from it opens Trade instead, or the page would switch the tab straight back (UX10).
+ */
 export function networkSwitchDestination(pathname: string, target: NetworkModeId): string {
   if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/portfolio"
+  if (target === "sandbox" && (pathname === "/onboarding" || pathname.startsWith("/onboarding/"))) return "/"
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
   // A market of one deployment opens its product's list in the new mode, so the user stays where they were.
   const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap)\b/)?.[1]

@@ -115,4 +115,12 @@ describe("network modes", () => {
     expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")
     expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/portfolio")
   })
+
+  // UX10 (Josue, 5 Dec): Sandbox picked on the testnet's onboarding stayed on it, and the page switched back to Anvil.
+  it("leaves the testnet's onboarding for Trade on a switch to Sandbox, and keeps it on a chain switch", () => {
+    expect(networkSwitchDestination("/onboarding", "sandbox")).toBe("/")
+    expect(networkSwitchDestination("/onboarding/", "sandbox")).toBe("/")
+    expect(networkSwitchDestination("/onboarding", "anvil")).toBe("/onboarding")
+    expect(networkSwitchDestination("/onboardings", "sandbox")).toBe("/onboardings")
+  })
 })
