@@ -1,13 +1,13 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useState } from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { IconTrigger } from "./chrome-triggers"
-import { headerEndRect } from "./header-end-anchor"
+import { headerEndRect, useHeaderEndAnchor } from "./header-end-anchor"
 import { SettingsSections } from "./settings-sections"
 
 // Shared with the wallet panels (header-panel.tsx), which open on the same edge.
@@ -17,23 +17,29 @@ export { headerEndRect }
 export function SettingsMenu({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(initialOpen)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => headerEndRect(trigger.current) } }), [])
+  const { trigger, anchor, contentProps } = useHeaderEndAnchor()
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Anchor virtualRef={anchor} />
-      <PopoverPrimitive.Trigger asChild>
-        <IconTrigger ref={trigger} label={t("Settings")} data-header-trigger="settings">
-          <Settings className="size-[18px]" />
-        </IconTrigger>
-      </PopoverPrimitive.Trigger>
+      <IconTrigger
+        ref={trigger}
+        label={t("Settings")}
+        data-header-trigger="settings"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-state={open ? "open" : "closed"}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Settings className="size-[18px]" />
+      </IconTrigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           align="end"
           sideOffset={ICON_PANEL_OFFSET}
           aria-label={t("Settings")}
           onOpenAutoFocus={(event) => event.preventDefault()}
+          {...contentProps}
           className={cn(
             HEADER_PANEL_CLASS,
             "z-50 max-h-[calc(100dvh-88px)] w-[340px] overflow-y-auto p-0 outline-none",
