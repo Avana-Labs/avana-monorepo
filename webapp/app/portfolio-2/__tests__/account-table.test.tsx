@@ -120,7 +120,8 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(numbers).toEqual(["1", "2"])
   })
 
-  it("draws a row's name and caption on one line each, a longer one ending in an ellipsis", () => {
+  // SW6 (Josue, 5 Dec): never cut; a name or caption too long for its column wraps onto a further line.
+  it("draws a row's name and caption whole, a longer one wrapping rather than ending in an ellipsis", () => {
     render(
       <AccountTable columns={[{ id: "value", label: "Value", kind: "metric", showFrom: "phone" }]}>
         <AccountTableRow
@@ -129,14 +130,14 @@ describe("Portfolio table columns at 1440 and 1280", () => {
           subtitle="Uniswap v3 · 0.05% · Full range"
           href="/loop"
           linkLabel="Open WBTC / cbBTC / GHO"
-          cells={[<AccountFigure key="value" value="$1,000" />]}
+          cells={[<AccountFigure key="value" value="$1,000" caption="USDC · 5.21% APR" />]}
         />
       </AccountTable>,
     )
-    for (const text of ["WBTC / cbBTC / GHO", "Uniswap v3 · 0.05% · Full range"]) {
+    for (const text of ["WBTC / cbBTC / GHO", "Uniswap v3 · 0.05% · Full range", "USDC · 5.21% APR"]) {
       const line = screen.getByText(text)
-      expect(classesOf(line), text).toEqual(expect.arrayContaining(["block", "truncate"]))
-      expect(classesOf(line), text).not.toContain("break-words")
+      expect(classesOf(line), text).toContain("break-words")
+      expect(classesOf(line), text).not.toContain("truncate")
     }
     // The Asset column, after the #: its <col> at 204px of the main column.
     const assetCol = document.querySelectorAll("colgroup col")[1]

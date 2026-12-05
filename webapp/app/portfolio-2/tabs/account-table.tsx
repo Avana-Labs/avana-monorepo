@@ -263,8 +263,8 @@ export function AccountFigure({
       </div>
       {caption != null ? (
         <div
-          className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}
-          title={typeof caption === "string" ? caption : undefined}
+          // Never cut (SW6): a caption longer than its column ("USDC · 5.21% APR") wraps onto a further line.
+          className={cn(TABLE_CAPTION_CLASS, "break-words", phoneSub != null && "max-sm:hidden")}
         >
           {caption}
         </div>
@@ -367,9 +367,10 @@ export function AccountTableRow({
   const { showFrom } = useAccountTableShape()
   const expandable = detail != null
   const toggle = () => setOpen((value) => !value)
-  // DS1's asset cell: the 32px icon or pair, the name over its caption, two lines and never more. Each stays on its one
-  // line: the Asset column holds a pair's name whole, and a longer one ends in an ellipsis rather than wrapping.
-  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" />
+  // DS1's asset cell: the 32px icon or pair, the name over its caption. Never cut (SW6): a name or caption too long for
+  // the column ("80/20 WETH/AAVE", "Uniswap v3 Blue-Chip · Full range") wraps onto a further line, as the list tables'
+  // asset cells do, rather than ending in an ellipsis.
+  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" wrap />
   return (
     <>
       <tr

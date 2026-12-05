@@ -42,6 +42,7 @@ import {
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
@@ -331,6 +332,9 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
   const name = readablePoolName(row.name)
   const title = /\bLP$/i.test(name) ? name : `${name} LP`
   const visuals = lpPairVisuals({ ...row, name })
+  // The venue as the detail pages' chips name it, without its Borrow section's " LPs" ("Uniswap v3 Blue-Chip"): the row
+  // already says LP, and the shorter caption fits the narrower Asset column below xl (SW6).
+  const venue = heroVenueLabel(facts.venue)
   const icon = visuals ? <PairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
 
   // An LP NFT no Avana market accepts cannot be pledged: it says so and links to a support request for its pool.
@@ -344,7 +348,7 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
         linkLabel={`${t("Request support")} ${title}`}
         icon={icon}
         title={title}
-        subtitle={[facts.venue, t("Not supported yet")].filter(Boolean).join(" · ")}
+        subtitle={[venue, t("Not supported yet")].filter(Boolean).join(" · ")}
         cells={[
           <AccountFigure key="ltv" value={DASH} />,
           <AccountFigure key="premium" value={DASH} />,
@@ -355,7 +359,7 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
     )
   }
 
-  const subtitle = [facts.venue, facts.range ? translateLoopRangeLabel(t, facts.range) : null].filter(Boolean).join(" · ")
+  const subtitle = [venue, facts.range ? translateLoopRangeLabel(t, facts.range) : null].filter(Boolean).join(" · ")
   const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (
