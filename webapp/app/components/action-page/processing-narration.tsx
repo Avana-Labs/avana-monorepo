@@ -17,8 +17,9 @@ import { cn } from "@/lib/utils"
 const LINE_MS = 780
 
 const SCRIPTS: Record<string, string[]> = {
+  // SW (5 Dec): no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".
   borrow: [
-    "Connecting to Uniswap v3",
+    "Preparing your transaction",
     "Verifying your collateral position",
     "Locking collateral on Aave v4",
     "Opening your credit line",
@@ -67,11 +68,19 @@ const SCRIPTS: Record<string, string[]> = {
     "Updating your wallet balances",
   ],
   pledge: [
-    "Connecting to Uniswap v3",
+    "Preparing your transaction",
     "Verifying your LP position",
     "Pledging collateral on Aave v4",
     "Boosting your borrowing power",
     "Finalizing your position",
+  ],
+  // A points redemption buys a fee discount: no market to connect to, nothing sent to the wallet.
+  redeem: [
+    "Tallying your rewards",
+    "Verifying eligibility",
+    "Preparing your transaction",
+    "Confirming on-chain",
+    "Updating your balances",
   ],
   generic: [
     "Connecting to Aave v4",
@@ -96,6 +105,7 @@ export function processingNarrationScript(verb: string): string[] {
   if (v.includes("supply") || v.includes("pledge") || v.includes("collateral")) return SCRIPTS.pledge
   if (v.includes("deposit") || v.includes("lend")) return SCRIPTS.deposit
   if (v.includes("claim")) return SCRIPTS.claim
+  if (v.includes("redeem")) return SCRIPTS.redeem
   if (v.includes("swap")) return SCRIPTS.swap
   return SCRIPTS.generic
 }
