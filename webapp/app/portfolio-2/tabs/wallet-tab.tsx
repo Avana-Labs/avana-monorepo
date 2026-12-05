@@ -330,7 +330,10 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
   const { exact } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const name = readablePoolName(row.name)
-  const title = /\bLP$/i.test(name) ? name : `${name} LP`
+  // The pair alone (Josue, 5 Dec): the Pools table already says these are LPs, and " LP" stacked the name in three lines.
+  // Screen readers still hear "LP" in the row's link.
+  const title = name.replace(/\s*\bLP$/i, "")
+  const linkName = `${title} LP`
   const visuals = lpPairVisuals({ ...row, name })
   // The venue as the detail pages' chips name it, without its Borrow section's " LPs" ("Uniswap v3 Blue-Chip"): the row
   // already says LP, and the shorter caption fits the narrower Asset column below xl (SW6).
@@ -345,7 +348,7 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
         index={index}
         testId="portfolio2-wallet-pool"
         href={href}
-        linkLabel={`${t("Request support")} ${title}`}
+        linkLabel={`${t("Request support")} ${linkName}`}
         icon={icon}
         title={title}
         subtitle={[venue, t("Not supported yet")].filter(Boolean).join(" · ")}
@@ -369,7 +372,7 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
       index={index}
       testId="portfolio2-wallet-pool"
       href={href}
-      linkLabel={`${t("Pledge")} ${title}`}
+      linkLabel={`${t("Pledge")} ${linkName}`}
       icon={icon}
       title={title}
       subtitle={subtitle}

@@ -257,7 +257,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.getByText("Unpledged LP · $700.00")).toBeTruthy()
     // The band markets are read once the wallet holds an LP.
     expect(state.queryArgs).toContainEqual({})
-    const row = rowWith("WETH / USDC LP")
+    const row = rowWith("WETH / USDC")
     // The range alone: the venue would repeat what the pool already says.
     expect(within(row).getByText("Full range")).toBeTruthy()
     expect(within(row).queryByText(/Uniswap V3/)).toBeNull()
@@ -297,9 +297,9 @@ describe("Portfolio 2 WalletTab", () => {
     expect(headers[3]).toContain("max-sm:hidden")
     expect(headers[4]).toContain("max-sm:text-right")
     expect(headers[5]).toContain("max-xl:hidden")
-    const row = rowWith("WETH / USDC LP")
+    const row = rowWith("WETH / USDC")
     expect(row.className).toContain("h-[66px]")
-    expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[15px]")
+    expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
     expect(within(row).getByText("Full range").className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")
@@ -313,7 +313,7 @@ describe("Portfolio 2 WalletTab", () => {
     state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom" })]
     state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200, poolTick: 300 })]
     renderTab()
-    const row = rowWith("WETH / USDC LP")
+    const row = rowWith("WETH / USDC")
     expect(row.textContent).toContain("Custom ±0.5%")
     expect(within(row).getByText("Out of range")).toBeTruthy()
     cleanup()
@@ -337,7 +337,7 @@ describe("Portfolio 2 WalletTab", () => {
       }),
     ]
     renderTab()
-    const row = rowWith("WETH / USDC LP")
+    const row = rowWith("WETH / USDC")
     expect(within(row).getByText("Uniswap V3 · Not supported yet")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Request support" }).getAttribute("href")).toMatch(/^\/support-center\?message=/)
     expect(within(row).queryByRole("link", { name: "Pledge" })).toBeNull()
