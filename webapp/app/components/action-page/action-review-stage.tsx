@@ -151,7 +151,8 @@ export function ActionReviewStage({
         <ActionCard data-testid="action-review-note">
           <ActionInfoRow
             label="Note"
-            value={noteWarning}
+            // Plain text, not the animated figure: its inline-block span and the value cell never wrap, so the sentence ran past the card.
+            value={<span className="block whitespace-normal">{noteWarning}</span>}
             className="flex-col items-start gap-1 [&>div:last-child]:w-full [&>div:last-child]:font-normal [&>div:last-child]:[overflow-wrap:anywhere]"
           />
         </ActionCard>

@@ -180,6 +180,9 @@ describe("action stage flow UI", () => {
     expect(row.className).toContain("[&>div:last-child]:w-full")
     expect(row.className).toContain("[&>div:last-child]:[overflow-wrap:anywhere]")
     expect(row.lastElementChild).toHaveTextContent(note)
+    // Plain wrapping text: the animated figure's inline-block span kept it on one line past the card.
+    expect(row.lastElementChild?.firstElementChild).toHaveClass("block", "whitespace-normal")
+    expect(row.lastElementChild?.firstElementChild).not.toHaveClass("inline-block")
   })
 
   it("requires explicit confirmation for a gated review", async () => {
