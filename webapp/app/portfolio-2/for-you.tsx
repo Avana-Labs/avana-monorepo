@@ -4,7 +4,6 @@ import Link from "next/link"
 import { useMemo } from "react"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { ArrowRight } from "@/app/components/icons"
 import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
 import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -179,8 +178,21 @@ const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
  */
 const CARD_CLASS = cn(
   HIGHLIGHT_CARD_CLASS,
-  "group flex h-full flex-col rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+  "group relative flex h-full flex-col overflow-hidden rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
 )
+
+/**
+ * UX7: the card's token, 96px and faded, set into its top-right corner and cut by the card's edge, so the corner
+ * carries the token's colours instead of standing empty. Decorative: the name and logo at the foot say which it is.
+ */
+function CornerMark({ symbol }: { symbol: string | undefined }) {
+  if (!symbol) return null
+  return (
+    <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute -right-5 -top-5 opacity-[0.12] dark:opacity-[0.16]">
+      <TokenIcon symbol={symbol} pixelSize={96} />
+    </span>
+  )
+}
 
 /** The rate: 26px in brand cyan at the page title's normal weight, on a line of its own height. */
 const RATE_CLASS = cn(STAT_VALUE_CLASS, "text-[26px] leading-none text-brand")
@@ -238,9 +250,9 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
 }
 
 /**
- * One product's card, rate first: the rate in brand cyan over its label, then at the foot the market's 32px logo beside
- * its name over why it suits the wallet, each on one line, and a round arrow. The whole card opens the action, and its
- * link says which ("Deposit AAVE, 7.60% Supply APY").
+ * One product's card, rate first: the rate in brand cyan over its label, the token faded into the top-right corner,
+ * then at the foot the market's 32px logo beside its name over why it suits the wallet, each on one line. The whole
+ * card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
  */
 function ForYouCardView({ offer }: { offer: ForYouOffer }) {
   const { t } = useTranslation()
@@ -250,6 +262,7 @@ function ForYouCardView({ offer }: { offer: ForYouOffer }) {
   return (
     <article className="h-full" data-product={offer.product} data-preview={offer.preview ? "true" : undefined}>
       <Link href={copy.href} aria-label={`${copy.action} ${offer.name}, ${figure} ${copy.label}`} className={CARD_CLASS}>
+        <CornerMark symbol={offer.iconSymbols[0]} />
         <div className={RATE_CLASS} data-for-you-rate="">
           {figure}
         </div>
@@ -264,20 +277,13 @@ function ForYouCardView({ offer }: { offer: ForYouOffer }) {
             <h3 className="mb-0 truncate text-[14px] font-normal leading-5 text-foreground">{offer.name}</h3>
             <p className="mb-0 truncate text-[12px] leading-4 text-muted-foreground">{copy.reason}</p>
           </div>
-          {/* White on brand, in both themes. */}
-          <span
-            aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors group-hover:bg-brand/90"
-          >
-            <ArrowRight className="size-3.5" />
-          </span>
         </div>
       </Link>
     </article>
   )
 }
 
-/** A card's placeholder while the markets load: the rate over its label, then the logo, the name and reason, the arrow. */
+/** A card's placeholder while the markets load: the rate over its label, then the logo, the name and reason. */
 function ForYouCardSkeleton() {
   return (
     <div className={CARD_CLASS} aria-hidden data-testid="for-you-card-skeleton">
@@ -289,7 +295,6 @@ function ForYouCardSkeleton() {
           <Skeleton className="h-5 w-3/5 rounded-xs" />
           <Skeleton className="h-4 w-4/5 rounded-xs" />
         </div>
-        <Skeleton className="size-7 shrink-0 rounded-full" />
       </div>
     </div>
   )

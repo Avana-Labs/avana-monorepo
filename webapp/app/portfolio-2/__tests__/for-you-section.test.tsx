@@ -107,7 +107,9 @@ describe("For you", () => {
       expect(card.textContent?.match(/\d+\.\d+%/g) ?? []).toHaveLength(1)
     }
     // The token or the pair itself, no tile, at 32px.
-    const icons = Array.from(cardOf("loop")!.querySelectorAll("[data-token-icon]"))
+    const icons = Array.from(cardOf("loop")!.querySelectorAll("[data-token-icon]")).filter(
+      (icon) => !icon.closest("[data-for-you-corner-mark]"),
+    )
     expect(icons.map((icon) => icon.getAttribute("data-token-icon"))).toEqual(["WETH", "USDT"])
     expect(icons.map((icon) => icon.getAttribute("data-size"))).toEqual(["md", "md"])
     for (const card of cards()) {
@@ -159,24 +161,35 @@ describe("For you", () => {
     expect(figure.className).toContain("text-[26px]")
     expect(figure.className).toContain("font-normal")
     expect(figure.className).toContain("leading-none")
-    // The rate comes first in the card.
-    expect(cardOf("loop")!.querySelector("a")!.firstElementChild).toBe(figure)
+    // The rate comes first in the card, after the decorative corner mark.
+    expect(cardOf("loop")!.querySelector("a > :not([data-for-you-corner-mark])")).toBe(figure)
     expect(cardOf("loop")).toHaveTextContent("Net APY · Preview")
     expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
   })
 
-  it("keeps the name and the reason on one line each, and ends on a round brand arrow with a white icon", () => {
+  it("keeps the name and the reason on one line each", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
       expect(card.querySelector("h3")?.className).toContain("truncate")
       expect(card.querySelector("h3 + p")?.className).toContain("truncate")
-      const arrow = card.querySelector("svg")!.parentElement!
-      expect(arrow.getAttribute("aria-hidden")).toBe("true")
-      expect(arrow.className).toContain("size-7")
-      expect(arrow.className).toContain("rounded-full")
-      expect(arrow.className).toContain("bg-brand")
-      expect(arrow.className).toContain("text-white")
     }
+  })
+
+  // UX7: no round arrow; the card's token, large and faded, fills its top-right corner instead.
+  it("puts the card's token large and faded in its top-right corner, with no arrow", () => {
+    render(<ForYouSection />)
+    for (const card of cards()) {
+      expect(card.querySelector(".rounded-full.bg-brand")).toBeNull()
+      const mark = card.querySelector("[data-for-you-corner-mark]")!
+      expect(mark.getAttribute("aria-hidden")).toBe("true")
+      expect(mark.className).toContain("absolute")
+      expect(mark.className).toContain("-right-5")
+      expect(mark.className).toContain("-top-5")
+      expect(mark.className).toContain("opacity-[0.12]")
+      expect(mark.className).toContain("pointer-events-none")
+      expect(mark.querySelector("[data-token-icon]")).not.toBeNull()
+    }
+    expect(cardOf("loop")!.querySelector("[data-for-you-corner-mark] [data-token-icon]")?.getAttribute("data-token-icon")).toBe("WETH")
   })
 
   it("holds three placeholders while the markets load, and shows nothing when there are none", () => {
