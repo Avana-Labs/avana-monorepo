@@ -53,7 +53,13 @@ describe("Ask AI loading frame", () => {
 
   it("fills the screen under the site header on desktop and under its own header on phones", () => {
     expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )h-\[calc\(100dvh-56px\)\]/)
-    expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )lg:h-\[calc\(100dvh-80px\)\]/)
+    // Desktop: the room the window-tall site chrome leaves, so a Sandbox notice under the header no longer pushes the
+    // thread list's footer card under the footer (SW5).
+    expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )lg:flex-1( |$)/)
+    expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )lg:h-auto( |$)/)
+    expect(ASK_AI_ROOT_CLASS).toMatch(/(^| )lg:flex-1( |$)/)
+    const chromeSource = readFileSync(resolve(__dirname, "../../components/conditional-site-chrome.tsx"), "utf8")
+    expect(chromeSource).toContain('fillsWindow && "lg:h-[100dvh]"')
     // The loaded page's main is the same constant.
     const pageSource = readFileSync(resolve(__dirname, "../ask-ai-page-client.tsx"), "utf8")
     expect(pageSource).toContain("<main className={ASK_AI_MAIN_CLASS}>")
