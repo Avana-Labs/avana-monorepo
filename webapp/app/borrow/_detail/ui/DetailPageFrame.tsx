@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils"
 
 /**
  * The detail pages' frame (Lend, Borrow pool, Borrow asset and Loop): the page's wrappers, the breadcrumb, the two
- * column grid with the identity row across it, the main column, the sidebar column and the phones' action bar. The
+ * column grid with the identity row over the main column only (UX18, as tokens.xyz: its links end at the column's
+ * edge and the sidebar stands on its own, still starting below the row), the main column, the sidebar column and the phones' action bar. The
  * pages and their loading shell (app/components/loading-states.tsx) both draw this one frame, so every box of the shell
  * is the page's own and the page replaces the shell without moving.
  */
@@ -96,7 +97,7 @@ export function DetailPageFrame({
             </div>
 
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-              <div className="min-w-0 border-b border-border pb-5 lg:col-span-2" data-frame="identity">
+              <div className="min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1" data-frame="identity">
                 {identity}
               </div>
 

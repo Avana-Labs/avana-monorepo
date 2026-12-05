@@ -6,7 +6,7 @@ import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
-import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
@@ -51,14 +51,10 @@ export function MarketHeroIdentity({
     : `https://x.com/search?q=${encodeURIComponent(detail.market.pairLabel)}`
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). Every Loop pool is a Uniswap v4
-  // pool with the LoopHook.
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
+  // network and the market's address; the venue and fee tier are in About.
   const identity = {
     chainLabel: detail.hero.chain,
-    meta: [
-      heroVenueLabel(detail.hero.venue, detail.pool?.hero.marketLabel, "Uniswap v4") ?? "",
-      detail.hero.feeTier ?? "",
-    ].filter(Boolean),
     contract,
   }
   useHereMorphTarget({

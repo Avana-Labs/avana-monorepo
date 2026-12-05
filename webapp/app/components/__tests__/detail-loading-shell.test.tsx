@@ -19,20 +19,20 @@ afterEach(cleanup)
 // page's parts in app/borrow/_detail/ui/__tests__/detail-shell-parity.test.tsx.
 describe("detail page loading shell", () => {
   it.each<[string, string, string, string, string, string[]]>([
-    ["/lend/markets/chain-1-gho", "lend-market-detail-skeleton", "mt-9", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
+    ["/lend/markets/chain-1-gho", "lend-market-detail-skeleton", "mt-0", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
     [
       "/borrow/markets/pool-1",
       "borrow-pool-detail-skeleton",
-      "mt-6",
+      "mt-0",
       "mb-12",
       "Borrow",
       ["Pledge", "Remove", "Collect fees", "Swap"],
     ],
-    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", "mt-6", "mb-12", "Borrow", ["Borrow", "Repay", "Swap"]],
+    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", "mt-0", "mb-12", "Borrow", ["Borrow", "Repay", "Swap"]],
     [
       "/loop/markets/usdc-gho",
       "loop-market-detail-skeleton",
-      "mt-6",
+      "mt-0",
       // L10: About right under the chart, as on the other detail pages.
       "mb-12",
       "Loop",
@@ -71,7 +71,7 @@ describe("detail page loading shell", () => {
     expect(identityRow.className).toMatch(/\bmin-h-6\b/)
     for (const chip of Array.from(identityRow.children)) expect(chip.className).toMatch(/\bh-6\b/)
 
-    // The sidebar: the page's tabs, Swap included, where the page's rail starts.
+    // The sidebar: the page's tabs, Swap included, on the title's divider line as the page's rail is (UX18).
     const sidebar = getByTestId("detail-sidebar-skeleton")
     expect(within(sidebar).getAllByRole("tab", { hidden: true }).map((tab) => tab.textContent)).toEqual(tabs)
     expect(sidebar.querySelector(`.${railTop}`)).not.toBeNull()

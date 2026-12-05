@@ -64,18 +64,16 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4).
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): three, the
+  // network, the pool's family ("Uniswap v3 Stable") and its address; the fee tier is in About.
   const identity = {
     chainLabel: detail.hero.chain,
-    meta: [
-      heroVenueLabel(
-        detail.hero.venue.split(" · ")[0],
-        detail.hero.marketLabel,
-        detail.row.spokeLabel,
-        detail.row.dexLabel,
-      ) ?? "",
-      detail.hero.feeTier ?? "",
-    ].filter(Boolean),
+    venueLabel: heroVenueLabel(
+      detail.hero.venue.split(" · ")[0],
+      detail.hero.marketLabel,
+      detail.row.spokeLabel,
+      detail.row.dexLabel,
+    ),
     contract,
   }
   useHereMorphTarget({

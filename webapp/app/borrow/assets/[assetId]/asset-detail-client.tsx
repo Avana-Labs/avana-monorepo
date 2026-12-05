@@ -56,6 +56,19 @@ export function AssetDetailClient({ detail }: Props) {
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`
+  // UX19 (Josue, 5 Dec): the identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
+  // the name the Borrow list titles its Spoke's section with (its listing name, else its markets' venue, as Sandbox's
+  // "Uniswap v3 Stable LPs"), when the asset's own labels carry none.
+  const spokeName = React.useMemo(() => {
+    const markets = session?.state?.markets
+    if (!markets) return null
+    for (const market of Object.values(markets)) {
+      if (market.spokeId !== detail.row.spokeId) continue
+      const name = market.spokeName?.trim() || market.display.venue.split(" · ")[0]?.trim()
+      if (name) return name
+    }
+    return null
+  }, [detail.row.spokeId, session?.state?.markets])
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   // A Borrow asset page is for borrowers: Available Liquidity, Borrow APR and Borrow capacity. The price is in Oracle
   // Configuration below; supply APY, rewards, reserve factor and the collateral parameters belong elsewhere.
@@ -80,7 +93,7 @@ export function AssetDetailClient({ detail }: Props) {
       crumbLabel={t("Borrow")}
       crumbHref="/borrow"
       name={detail.hero.name}
-      identity={<AssetHeroIdentity detail={detail} className="pb-0" />}
+      identity={<AssetHeroIdentity detail={detail} spokeName={spokeName} className="pb-0" />}
       sidebar={
         <DetailSidebarSession>
           <AssetTokenSidebar detail={detail} />
