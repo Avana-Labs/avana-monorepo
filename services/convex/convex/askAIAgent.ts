@@ -142,6 +142,8 @@ function exactPricePayload(payload: unknown, prompt: string) {
 function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
   const record = payload as Record<string, unknown>
+  // A Sandbox portfolio is already small (its snapshot is bounded at enqueue) and its note must reach the model.
+  if (record.simulated === true) return record
   const compactRows = (rows: unknown) =>
     Array.isArray(rows)
       ? rows.slice(0, 30).map((row) => {
@@ -412,7 +414,7 @@ export const generateTurn = internalAction({
         }
       } else if (route.intent === "position") {
         const payload = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
-        // Wallet tools answer "not available yet" and carry no data provenance.
+        // Wallet tools answer "not available yet", or from a Sandbox snapshot, and carry no chain provenance.
         const provenance = undefined
         prefetched = {
           toolName: "read_portfolio",

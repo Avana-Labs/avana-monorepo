@@ -7,6 +7,14 @@ import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_genera
 import { getSessionWallet } from "./walletAuth"
 import { loadWorld, snapshotRows } from "./model.ts"
 import type { Id } from "./_generated/dataModel"
+import {
+  sandboxBorrowCapacity,
+  sandboxEngineSnapshot,
+  sandboxPortfolio,
+  sandboxPositionRisk,
+  sandboxSimulationUnavailable,
+  type SandboxSnapshot,
+} from "./lib/askAI/sandboxSnapshot"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -42,10 +50,14 @@ function withTurnWallet(ctx: Pick<QueryCtx, "db">, wallet?: string): PortfolioRe
   }
 }
 
-async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
-  return turn.wallet
+  return turn
+}
+
+async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+  return (await readRunningTurn(ctx, turnId)).wallet
 }
 
 // Scheduled actions have no client auth: the queue stamped this wallet from the authenticated
@@ -60,7 +72,9 @@ export const aaveWalletForTurn = internalQuery({
  * The wallet tools (portfolio, engine snapshot, borrow capacity, position risk, borrow simulation,
  * stress) read a wallet's positions. Those will come from live chain reads (each account's Spoke
  * `getUserAccountData` and the LP vault's positions, the Lend Spoke's supplied assets) in a Convex action; until that lands each tool answers that the
- * data is not available yet, never with figures from another source.
+ * data is not available yet, never with figures from another source. The one exception is Sandbox: its positions
+ * exist only in the asker's tab, which sends them with the turn, so a Sandbox turn is answered from them, marked
+ * simulated (see lib/askAI/sandboxSnapshot.ts).
  */
 const WALLET_DATA_UNAVAILABLE = "Wallet positions are not available yet in Ask AI. Avana reads them from the chain, which is coming soon."
 
@@ -70,16 +84,25 @@ async function walletDataUnavailable(ctx: PortfolioReadCtx) {
   return { unavailable: true as const, message: WALLET_DATA_UNAVAILABLE }
 }
 
-async function walletDataUnavailableForTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
-  const wallet = await readRunningTurnWallet(ctx, turnId)
-  return walletDataUnavailable(withTurnWallet(ctx, wallet ?? undefined))
+/** A wallet tool's answer: figures, or a wallet requirement or "not available" message in their place. */
+type WalletToolAnswer = { walletRequired?: true; unavailable?: true; message?: string; [field: string]: unknown }
+
+/** A turn's wallet read: from the Sandbox tab's snapshot when the turn carries one, otherwise not available yet. */
+async function walletReadForTurn(
+  ctx: Pick<QueryCtx, "db">,
+  turnId: Id<"askAITurns">,
+  fromSandbox: (snapshot: SandboxSnapshot) => WalletToolAnswer,
+): Promise<WalletToolAnswer> {
+  const turn = await readRunningTurn(ctx, turnId)
+  if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot)
+  return walletDataUnavailable(withTurnWallet(ctx, turn.wallet ?? undefined))
 }
 
 export const portfolio = query({ args: {}, handler: (ctx) => walletDataUnavailable(ctx) })
 
 export const portfolioForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxPortfolio),
 })
 
 const engineSnapshotArgs = {
@@ -90,14 +113,15 @@ export const engineSnapshot = query({ args: engineSnapshotArgs, handler: (ctx) =
 
 export const engineSnapshotForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...engineSnapshotArgs },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId, lendProjectionDays }) =>
+    walletReadForTurn(ctx, turnId, (snapshot) => sandboxEngineSnapshot(snapshot, lendProjectionDays)),
 })
 
 export const borrowCapacity = query({ args: {}, handler: (ctx) => walletDataUnavailable(ctx) })
 
 export const borrowCapacityForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxBorrowCapacity),
 })
 
 export const positionRisk = query({
@@ -107,7 +131,7 @@ export const positionRisk = query({
 
 export const positionRiskForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), positionId: v.optional(v.string()) },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxPositionRisk),
 })
 
 const simulateBorrowArgs = {
@@ -121,7 +145,7 @@ export const simulateBorrow = query({ args: simulateBorrowArgs, handler: (ctx) =
 
 export const simulateBorrowForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...simulateBorrowArgs },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxSimulationUnavailable),
 })
 
 const stressPositionArgs = {
@@ -133,7 +157,7 @@ export const stressPosition = query({ args: stressPositionArgs, handler: (ctx) =
 
 export const stressPositionForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...stressPositionArgs },
-  handler: (ctx, { turnId }) => walletDataUnavailableForTurn(ctx, turnId),
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxSimulationUnavailable),
 })
 
 export async function readAskAIMarketSnapshots(

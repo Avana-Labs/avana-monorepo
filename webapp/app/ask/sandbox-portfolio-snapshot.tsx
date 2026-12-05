@@ -1,0 +1,120 @@
+"use client"
+
+import { useEffect, type MutableRefObject } from "react"
+import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
+import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
+import type { BorrowSpokeGroup } from "@/app/portfolio-2/borrow-groups"
+import { loopKindLabel } from "@/app/portfolio-2/loop-groups"
+import type { PortfolioFigures } from "@/app/portfolio-2/portfolio-hero"
+import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
+import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
+import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+
+/** What the snapshot is built from: the Sandbox Portfolio's own figures and rows. */
+export type SandboxSnapshotInput = {
+  figures: PortfolioFigures
+  walletUsd: number
+  holdings: readonly WalletHolding[]
+  supplies: ReadonlyArray<{ symbol: string; balance: number; suppliedUsd: number; apyPct: number }>
+  groups: readonly BorrowSpokeGroup[]
+  loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
+  now: number
+}
+
+const finite = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined
+const money = (value: number) => finite(value) ?? 0
+const label = (text: string) => text.slice(0, SANDBOX_SNAPSHOT_LIMITS.text)
+const rows = <T,>(list: readonly T[]) => list.slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+
+/**
+ * The Sandbox positions Ask AI is sent with each question, since they exist only in this tab: the Portfolio hero's
+ * figures, then its wallet, Earn, Borrow and Loop rows. Within the server's bounds (row counts, label length, finite
+ * numbers), so a large Sandbox never fails a question.
+ */
+export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapshot {
+  const { figures } = input
+  return {
+    asOf: input.now,
+    netValueUsd: money(figures.netValueUsd),
+    walletUsd: money(input.walletUsd),
+    suppliedUsd: money(figures.suppliedUsd),
+    borrowedUsd: money(figures.borrowedUsd),
+    availableToBorrowUsd: money(figures.availableToBorrowUsd),
+    netApyPct: finite(figures.netApyPct),
+    lowestHealthFactor: finite(figures.lowestHealthFactor),
+    lowestHealthWhere: figures.lowestHealthWhere ? label(figures.lowestHealthWhere) : undefined,
+    wallet: rows(input.holdings.filter((row) => row.valueUsd > 0)).map((row) => ({
+      symbol: label(row.symbol),
+      amount: money(row.balance),
+      valueUsd: money(row.valueUsd),
+    })),
+    lend: rows(input.supplies.filter((row) => row.suppliedUsd > 0)).map((row) => ({
+      symbol: label(row.symbol),
+      amount: money(row.balance),
+      valueUsd: money(row.suppliedUsd),
+      apyPct: finite(row.apyPct),
+    })),
+    borrow: rows(
+      input.groups.flatMap((group) =>
+        group.accounts
+          .filter((block) => block.collateralUsd > 0 || block.borrowedUsd > 0)
+          .map((block) => ({
+            venue: label(group.venue),
+            pair: label(block.supply?.pool.name ?? block.debts[0]?.pool.name ?? group.venue),
+            collateralUsd: money(block.collateralUsd),
+            debtUsd: money(block.borrowedUsd),
+            availableUsd: money(block.availableUsd),
+            healthFactor: finite(block.healthFactor),
+            debts: block.debts
+              .filter((debt) => debt.borrowedUsd > 0)
+              .slice(0, SANDBOX_SNAPSHOT_LIMITS.debtsPerRow)
+              .map((debt) => ({
+                symbol: label(debt.debtAssetSymbol),
+                usd: money(debt.borrowedUsd),
+                aprPct: finite(debt.borrowApr),
+              })),
+          })),
+      ),
+    ),
+    loops: rows(input.loops).map(({ position, market }) => ({
+      pair: label(`${loopKindLabel(market)} · ${market.pairLabel}`),
+      collateralUsd: money(position.collateralValueUsd),
+      debtUsd: money(position.debtValueUsd),
+      debtSymbol: label(market.debt.symbol),
+      leverage: finite(position.leverage),
+      healthFactor: finite(position.healthFactor),
+    })),
+  }
+}
+
+/**
+ * Mounted in Sandbox only: keeps `snapshotRef` on the Sandbox Portfolio's current figures, so the next question carries
+ * them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
+ */
+export function SandboxPortfolioSnapshotSource({
+  snapshotRef,
+}: {
+  snapshotRef: MutableRefObject<SandboxSnapshot | null>
+}) {
+  const { walletId } = useAvanaIdentity()
+  const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
+  const ready = summary.ready && lend.loaded && borrow.loaded
+
+  useEffect(() => {
+    snapshotRef.current = ready
+      ? buildSandboxSnapshot({
+          figures,
+          walletUsd: summary.walletBalanceUsd,
+          holdings: wallet.holdings,
+          supplies: lend.data.investments,
+          groups: borrow.groups,
+          loops: loops.rows,
+          now: Date.now(),
+        })
+      : null
+  }, [borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
+
+  useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
+  return null
+}
