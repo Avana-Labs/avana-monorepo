@@ -14,7 +14,7 @@
  *
  * Summaries: the LPVault's position reads (`positionInfo`, `getPosition`) and the RiskModule's `routeOf` and
  * `getMarket` are ghost functions of their arguments; the Spoke's `borrow` records its `onBehalfOf`; every other
- * LPVault, Spoke, vault-token and ERC-20 call is NONDET (no effect on the adapter's storage). AccountProxy creation
+ * LPVault, Spoke, LiquidationModule (`settleWithdrawal`), vault-token and ERC-20 call is NONDET (no effect on the adapter's storage). AccountProxy creation
  * is the real constructor (dynamic_bound 1), whose `setUserPositionManager` call to the Spoke is NONDET through the
  * unresolved-call entry below: in the inlined constructor code the Prover does not resolve that call's sighash, so
  * the `_.setUserPositionManager` entry never matches it, and the default AUTO havoc would rewrite the adapter's
@@ -72,6 +72,9 @@ methods {
     function _.routeOf(bytes32 pool, int24 lower, int24 upper) external => routeGhost(pool, lower, upper) expect uint256;
     function _.getMarket(uint256 id) external => riskMarket(id) expect (IRiskModule.Market);
     function _.checkBorrow(address, uint256) external => NONDET;
+    // LiquidationModule: a withdrawal settles the account's re-mint entitlement. It writes only the module's own
+    // storage and reads the RiskModule, LPVault and vault token; it calls nothing that reaches the adapter.
+    function _.settleWithdrawal(address, uint256, uint256, uint256) external => NONDET;
     // Spoke
     function _.borrow(uint256, uint256, address onBehalfOf) external => recordBorrow(onBehalfOf) expect (uint256, uint256);
     function _.supply(uint256, uint256, address) external => NONDET;
