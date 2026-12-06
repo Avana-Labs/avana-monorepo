@@ -53,4 +53,4 @@ certoraRun certora/conf/LPOracle.conf                             # every rule o
 certoraRun certora/conf/LPOracle.conf --rule <name>               # one rule
 ```
 
-Mutation testing (`certoraMutate`) also runs locally: `script/certora-mutate-local.sh <Conf>...`.
+Mutation testing (`certoraMutate`) also runs locally: `script/certora-mutate-local.sh <Conf>...`. A first local trial (6 Dec 2026, 5 Gambit mutants per file on `VaultToken`, `LiquidationMath` and `RiskModuleBands`) caught 2 of 15; the survivors and the spec gaps they show are in [`docs/audit/README.md`](../../docs/audit/README.md#runs-of-6-dec-2026).
