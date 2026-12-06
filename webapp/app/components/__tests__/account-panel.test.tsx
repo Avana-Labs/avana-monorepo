@@ -119,7 +119,11 @@ describe("account panel", () => {
     const content = panel()
     expect(content).toHaveAccessibleName(`Account: ${SHORT}`)
     expect(within(content).getByTestId("account-mode-banner")).toHaveTextContent("You're on testnet")
-    expect(within(content).getByRole("heading", { level: 2 })).toHaveTextContent(SHORT)
+    // The address short and small (Josue, 5 Dec): its first and last four characters at 13px, copied whole.
+    const heading = within(content).getByRole("heading", { level: 2 })
+    expect(heading).toHaveTextContent(/^0x11…0000$/)
+    expect(heading).toHaveAttribute("title", ADDRESS)
+    expect(classes(heading)).toContain("text-[13px]")
     expect(within(content).getByRole("button", { name: `Copy address ${ADDRESS}` })).toBeInTheDocument()
     expect(within(content).getByRole("button", { name: "Log out" })).toHaveAttribute("title", "Log out")
     // No settings gear (Settings stays in the header), no close button on desktop, no Quick actions label.
@@ -143,6 +147,8 @@ describe("account panel", () => {
     expect(shownSlots.map((slot) => slot.kind).sort()).toEqual(["activity", "value"])
     for (const slot of shownSlots) expect(content.contains(slot.element)).toBe(true)
     const value = content.querySelector('[data-account-slot="value"]')!
+    // No card behind the net value: it sits on the panel, in line with the tiles.
+    expect(classes(value).filter((name) => name.startsWith("bg-") || name.startsWith("rounded"))).toEqual([])
     const grid = within(content).getByTestId("account-quick-actions")
     const activity = content.querySelector('[data-account-slot="activity"]')!
     expect(value.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

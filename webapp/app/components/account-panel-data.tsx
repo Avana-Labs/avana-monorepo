@@ -236,16 +236,10 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
     () => (history && total !== undefined ? portfolioDaySeries(history, total, nowMs) : null),
     [history, nowMs, total],
   )
-  const label = (
-    <p className="mb-0 text-[12px] leading-4 text-brand" data-account-balance-label="">
-      {t("Net value")}
-    </p>
-  )
   if (total === undefined) {
     return (
       <div data-testid="account-panel-value" aria-busy="true">
-        {label}
-        <div className="mt-1 flex h-7 items-center" data-account-balance-placeholder="">
+        <div className="flex h-7 items-center" data-account-balance-placeholder="">
           <span className="h-6 w-40 animate-pulse rounded-radius-control bg-muted motion-reduce:animate-none" />
         </div>
         <div className="mt-0.5 flex h-4 items-center">
@@ -257,11 +251,12 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
   const [whole, cents] = splitCents(formatChartValue("usd", total))
   return (
     <div data-testid="account-panel-value" className="flex items-end justify-between gap-3">
+      {/* No "Net value" label (Josue, 5 Dec): the figure under the account speaks for itself; screen readers get it. */}
       <div className="min-w-0">
-        {label}
         <p
-          className="mb-0 mt-1 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"
+          className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"
           data-account-balance=""
+          aria-label={showDollarAmounts ? `${t("Net value")}: ${whole}${cents}` : t("Net value")}
         >
           {showDollarAmounts ? (
             <>

@@ -22,6 +22,11 @@ import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import { networkSwitchTabs } from "./network-switch"
 
+/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's. */
+export function panelAddress(address: string): string {
+  return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address
+}
+
 /** Recent activity's full list: Portfolio's Activity rail. */
 export const ACCOUNT_ACTIVITY_HREF = "/portfolio#portfolio2-activity-title"
 /** View portfolio. */
@@ -180,7 +185,7 @@ function AccountPanelBody({
       ) : null}
 
       {/* UX30 (Josue, 5 Dec), wireframe B's top: the wallet's mark and address on one line, the network and Log out at
-          its end, then the net value on its own card. */}
+          its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
           <span
@@ -189,13 +194,16 @@ function AccountPanelBody({
             style={{ background: walletGradient(address) }}
           />
           <div className="flex min-w-0 items-center gap-0.5">
+            {/* The address short and small (Josue, 5 Dec): its first and last four characters at 13px. Hovering shows it
+                whole and the copy button copies it whole; its accessible name stays the account's usual short form. */}
             <h2
               id={titleId}
               aria-label={`${t("Account")}: ${truncateAddress(address)}`}
-              className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground"
+              className="min-w-0 truncate text-[13px] font-medium leading-5 text-foreground"
               title={address}
+              data-account-address=""
             >
-              {truncateAddress(address)}
+              {panelAddress(address)}
             </h2>
             <CopyAddressButton address={address} sheet={sheet} />
           </div>
@@ -223,11 +231,8 @@ function AccountPanelBody({
         </div>
       </div>
 
-      <div
-        ref={valueSlot}
-        className="mx-4 mt-3 rounded-radius-md bg-brand-soft px-3.5 py-3 empty:hidden"
-        data-account-slot="value"
-      />
+      {/* The net value sits on the panel itself, in line with the tiles under it: no card behind it (Josue, 5 Dec). */}
+      <div ref={valueSlot} className="mx-4 mt-4 empty:hidden" data-account-slot="value" />
 
       <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
         {QUICK_ACTIONS.map((action, index) => (

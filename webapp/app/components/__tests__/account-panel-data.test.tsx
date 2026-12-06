@@ -158,6 +158,9 @@ describe("account panel data", () => {
     expect(balance?.className).not.toMatch(/tabular|font-data/)
     expect(balance?.querySelector(".text-muted-foreground")).toHaveTextContent(/^\.00$/)
     expect(value).toHaveTextContent("24h")
+    // No "Net value" label over it (Josue, 5 Dec); screen readers still hear what the figure is.
+    expect(value).not.toHaveTextContent("Net value")
+    expect(balance).toHaveAttribute("aria-label", "Net value: $110.00")
   })
 
   it("splits the cents off with either decimal mark, and leaves other values whole", () => {
