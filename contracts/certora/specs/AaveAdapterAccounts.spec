@@ -31,6 +31,16 @@
  * (setup/TransientModel.spec). Without that the withdrawal allowance (`ALLOWED_OPERATOR` and the rest) could hold any
  * value at the start of a rule, and `withdraw` would take the operator path for a caller no wallet ever allowed. In a
  * real transaction the allowance is set only inside `allowWithdraw`, after `_ownedPosition` checked the wallet.
+ *
+ * The router: a call from `ROUTER` acts for the wallet in the calldata's last 20 bytes, not for `msg.sender`. Every
+ * rule here names the wallet by `msg.sender`, so each one requires a caller other than the router; the router path
+ * (the suffix taken only from the router, through `multicall` too) is checked by test/unit/AaveAdapter.Router.unit.t.sol
+ * and the AvanaBorrowRouter tests, as PlatformFlow.spec notes for its own rules.
+ *
+ * The loop callbacks (`borrowForLoop`, `addForLoop`, `repayForLoop`, `withdrawForLoop`) run only inside an open loop
+ * authorization, which lives in transient storage; with the empty transient storage of each rule they always revert,
+ * so they are left out of the parametric rules here (they would pass vacuously). PlatformFlow.spec's
+ * `loopCallbacksKeepSupplyBacked` proves them with the authorization open.
  */
 
 import "setup/TransientModel.spec";
@@ -44,6 +54,7 @@ methods {
     function repay(uint256, uint256, uint256, address) external returns (uint256);
     function collectFees(uint256, bytes32[]) external returns (uint256[], uint256[]);
     function allowWithdraw(address, bytes32, uint128, bytes) external;
+    function ROUTER() external returns (address) envfree;
 
     // Withdrawal operator: may re-enter the adapter (see operatorReenters)
     function _.onWithdrawAllowed(address, bytes32, uint128, bytes) external => operatorReenters(calledContract) expect void;
@@ -150,6 +161,8 @@ persistent ghost address pledgingOperator;
 function operatorReenters(address operator) {
     env e;
     require e.msg.sender == operator && e.msg.value == 0;
+    // An operator other than the router (see the header): the router's calls act for a calldata suffix.
+    require operator != ROUTER();
     uint8 choice;
     if (choice == 0) {
         bytes32 key;
@@ -194,12 +207,19 @@ function operatorReenters(address operator) {
 
 definition isMulticall(method f) returns bool = f.selector == sig:multicall(bytes[]).selector;
 
+definition isLoopCallback(method f) returns bool =
+    f.selector == sig:borrowForLoop(address, bytes32, uint256, uint256).selector
+    || f.selector == sig:addForLoop(address, bytes32, uint256, uint256, uint256).selector
+    || f.selector == sig:repayForLoop(address, bytes32, uint256, uint256).selector
+    || f.selector == sig:withdrawForLoop(address, bytes32, uint256, uint128, uint256, uint256).selector;
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Routing
 // ---------------------------------------------------------------------------------------------------------------------
 
 rule pledgeRoutesOrReverts(bytes32 key) {
     env e;
+    require e.msg.sender != ROUTER();
     transientStorageEmpty();
     uint256 marketId;
     uint128 credit;
@@ -217,6 +237,7 @@ rule onlyPositionOwnerChangesPosition(method f, bytes32 key) filtered {
         || f.selector == sig:withdraw(bytes32, uint128, uint256, uint256, address).selector
 } {
     env e;
+    require e.msg.sender != ROUTER();
     transientStorageEmpty();
     uint256 a0;
     uint256 a1;
@@ -235,6 +256,7 @@ rule onlyPositionOwnerChangesPosition(method f, bytes32 key) filtered {
 
 rule borrowOnlyFromOwnAccount(uint256 marketId, uint256 reserveId, uint256 amount, address recipient) {
     env e;
+    require e.msg.sender != ROUTER();
     transientStorageEmpty();
     require !borrowCalled;
     borrow(e, marketId, reserveId, amount, recipient);
@@ -247,8 +269,9 @@ rule borrowOnlyFromOwnAccount(uint256 marketId, uint256 reserveId, uint256 amoun
 // ---------------------------------------------------------------------------------------------------------------------
 
 rule accountCreatedOncePerWalletMarket(method f, address wallet, uint256 marketId)
-    filtered { f -> !f.isView && !isMulticall(f) } {
+    filtered { f -> !f.isView && !isMulticall(f) && !isLoopCallback(f) } {
     env e;
+    require e.msg.sender != ROUTER();
     transientStorageEmpty();
     calldataarg args;
     address before = accountOf(wallet, marketId);
@@ -260,8 +283,9 @@ rule accountCreatedOncePerWalletMarket(method f, address wallet, uint256 marketI
 }
 
 rule accountOnlyCreatedForCaller(method f, address wallet, uint256 marketId)
-    filtered { f -> !f.isView && !isMulticall(f) } {
+    filtered { f -> !f.isView && !isMulticall(f) && !isLoopCallback(f) } {
     env e;
+    require e.msg.sender != ROUTER();
     transientStorageEmpty();
     calldataarg args;
     require accountOf(wallet, marketId) == 0;

@@ -12,9 +12,18 @@
  *   listedBandNeverChanges                      no function changes a listed market's pool or band ticks
  *   listPoolCustomBandContainsListingPrice      the Custom range band contains the tick of the Chainlink listing price
  *   listPoolCustomBandAtLeastMinWidth           the Custom range band spans at least MIN_BAND_SPACINGS (4) tick spacings
- *   listPoolCustomBandNarrowerThanFullRange     the Custom range band lies inside the Full range band and is not equal
- *   listPoolFullRangeIsUsableTicks              the Full range band is [MIN_TICK, MAX_TICK] rounded toward zero to the
- *                                               tick spacing: the pool's min and max usable ticks
+ *   listPoolCustomBandNarrowerThanFullRange     a pool's first listing: the Custom range band lies inside the Full
+ *                                               range band and is not equal
+ *   listPoolFullRangeIsUsableTicks              a pool's first listing: the Full range band is [MIN_TICK, MAX_TICK]
+ *                                               rounded toward zero to the tick spacing: the pool's min and max usable
+ *                                               ticks
+ *   listPoolRelistingKeepsFullRange             a re-listing returns the pool's existing Full range market, keeps the
+ *                                               pool's route on its current markets (until `activateMarket`), and lists
+ *                                               a Custom range band inside the pool's usable ticks and not equal to them
+ *
+ * A re-listing reuses the Full range market of the first listing, whose band listedBandNeverChanges keeps; that band
+ * is the usable tick range of the pool's tick spacing, which `listPool` reads from the LPVault (the pool key's own
+ * spacing, fixed for the pool), so the Custom range band of a re-listing also lies inside the Full range band.
  *   onlyAuthorizedCallerSetsSpokeWidth          setSpokeWidth succeeds only for a caller the AccessManager authorizes
  *                                               (the DAO's role)
  *   spokeWidthsChangeOnlyBySetSpokeWidth        no other function changes a Spoke kind's default width
@@ -29,6 +38,7 @@
  *    check reverts.
  *  - `ClTickMath.getTickAtSqrtPrice` is a ghost function of the square-root price, so both read the same listing
  *    tick; its fixed 14-step loop does not fit loop_iter 2 (the tick math is not what these rules check).
+ *  - The LPVault's `tickSpacing` is a ghost per pool: the spacing of the pool's key, which never changes.
  *  - Other external reads (activation) are unresolved view calls: any return value.
  *  - The AccessManager's `canCall` decision is the ghost AuthorityModel (setup/AuthorityModel.spec), bound by sighash
  *    because the low-level STATICCALL of `restricted` has no resolvable target; `consumeScheduledOp` is NONDET.
@@ -47,6 +57,7 @@ methods {
     function _.consumeScheduledOp(address, bytes) external => NONDET;
     function _.listMarket(uint256, bytes32, int24, int24) external => NONDET;
     function _.getMarket(uint256 id) external => vaultMarket(id) expect (ILPVault.Market);
+    function _.tickSpacing(bytes32 pool) external => poolTickSpacing[pool] expect (int24);
     function _.decimals() external => decimalsOf(calledContract) expect (uint8);
     function _.getReservePrice(uint256 reserveId) external => reservePriceOf(calledContract, reserveId) expect (uint256);
     function _.ORACLE() external => spokeOracleGhost[calledContract] expect (address);
@@ -88,6 +99,7 @@ function bandUpperOf(uint256 id) returns int24 {
     return m.bandUpper;
 }
 definition poolOf(uint256 id) returns bytes32 = currentContract._markets[id].pool;
+definition firstListing(bytes32 pool) returns bool = currentContract._poolMarkets[pool].fullRange == 0;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // External reads, fixed per input so two reads of the listing price agree
@@ -100,6 +112,7 @@ ghost mapping(address => mapping(uint256 => uint256)) reservePriceGhost;
 ghost mapping(address => address) spokeOracleGhost;
 ghost mapping(address => address) oracleSpokeGhost;
 ghost tickAtSqrtPrice(uint160) returns int24;
+ghost mapping(bytes32 => int24) poolTickSpacing;
 
 function vaultMarket(uint256 id) returns ILPVault.Market {
     ILPVault.Market m;
@@ -142,12 +155,15 @@ rule listedBandNeverChanges(method f, uint256 id) filtered { f -> f.contract == 
 // The listing checks
 // ---------------------------------------------------------------------------------------------------------------------
 
+// The listing price is read for the Custom range market's ID (the LPVault's market of that ID names the tokens), which
+// is the next ID on a re-listing and the one after it on a first listing; `listPool` does not change what
+// `listingTickOf` reads.
 rule listPoolCustomBandContainsListingPrice(IRiskModule.ListPoolParams p) {
     env e;
-    int24 tick = listingTickOf(e, p, currentContract._nextMarketId);
     uint256 fullRange;
     uint256 customRange;
     fullRange, customRange = listPool(e, p);
+    int24 tick = listingTickOf(e, p, customRange);
     assert bandLowerOf(customRange) <= tick && tick < bandUpperOf(customRange),
         "the Custom range band excludes the listing price";
 }
@@ -163,6 +179,7 @@ rule listPoolCustomBandAtLeastMinWidth(IRiskModule.ListPoolParams p) {
 
 rule listPoolCustomBandNarrowerThanFullRange(IRiskModule.ListPoolParams p) {
     env e;
+    require firstListing(p.pool);
     uint256 fullRange;
     uint256 customRange;
     fullRange, customRange = listPool(e, p);
@@ -175,6 +192,7 @@ rule listPoolCustomBandNarrowerThanFullRange(IRiskModule.ListPoolParams p) {
 // MIN_TICK = -MAX_TICK and Solidity's division truncates toward zero, so the usable ticks are -/+ (MAX_TICK / s) * s.
 rule listPoolFullRangeIsUsableTicks(IRiskModule.ListPoolParams p) {
     env e;
+    require firstListing(p.pool);
     uint256 fullRange;
     uint256 customRange;
     fullRange, customRange = listPool(e, p);
@@ -182,6 +200,25 @@ rule listPoolFullRangeIsUsableTicks(IRiskModule.ListPoolParams p) {
     mathint usable = (MAX_TICK() / p.tickSpacing) * p.tickSpacing;
     assert bandLowerOf(fullRange) == -usable && bandUpperOf(fullRange) == usable,
         "the Full range band is not the pool's usable tick range";
+}
+
+rule listPoolRelistingKeepsFullRange(IRiskModule.ListPoolParams p) {
+    env e;
+    uint256 existingFull = currentContract._poolMarkets[p.pool].fullRange;
+    uint256 existingCustom = currentContract._poolMarkets[p.pool].customRange;
+    require existingFull != 0;
+    uint256 fullRange;
+    uint256 customRange;
+    fullRange, customRange = listPool(e, p);
+    assert fullRange == existingFull, "a re-listing did not return the pool's Full range market";
+    assert currentContract._poolMarkets[p.pool].fullRange == existingFull
+        && currentContract._poolMarkets[p.pool].customRange == existingCustom,
+        "a re-listing moved the pool's route before activation";
+    mathint usable = (MAX_TICK() / p.tickSpacing) * p.tickSpacing;
+    assert -usable <= bandLowerOf(customRange) && bandUpperOf(customRange) <= usable,
+        "a re-listing's Custom range band leaves the pool's usable ticks";
+    assert bandLowerOf(customRange) != -usable || bandUpperOf(customRange) != usable,
+        "a re-listing's Custom range band is the full range";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
