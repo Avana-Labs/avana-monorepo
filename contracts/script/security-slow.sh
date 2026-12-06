@@ -751,9 +751,16 @@ isolated_root() {
   solc=$(solc_bin) || return 1
   rm -rf "$root" && mkdir -p "$root/bin"
   cp -R src test "$root/"
-  for f in script dependencies foundry.toml remappings.txt $DEP_OUTS; do
+  for f in script foundry.toml remappings.txt $DEP_OUTS; do
     [ -e "$f" ] && ln -s "$ROOT/$f" "$root/$f"
   done
+  # dependencies/ is hard-linked, not symlinked: forge follows a symlink out of the copy to the workspace's
+  # dependencies/, where the context remappings of remappings.txt (dependencies/aave-v4-<commit>/:src/=...) no longer
+  # match, so Aave V4's own `src/...` imports are not found. The tools never edit dependencies/.
+  if [ -e dependencies ]; then
+    cp -al "$ROOT/dependencies" "$root/dependencies" 2>/dev/null ||
+      { rm -rf "$root/dependencies" && cp -R "$ROOT/dependencies" "$root/dependencies"; } || return 1
+  fi
   ln -s "$solc" "$root/bin/solc"
 }
 

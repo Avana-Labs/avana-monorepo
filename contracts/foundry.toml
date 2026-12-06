@@ -503,6 +503,8 @@ compilation_restrictions = [
   { paths = "src/integrations/SlipstreamIntegration.sol", via_ir = false, optimizer_runs = 200 },
   { paths = "src/integrations/UniswapV3Integration.sol", via_ir = false, optimizer_runs = 200 },
   { paths = "src/integrations/UniswapV4Integration.sol", via_ir = false, optimizer_runs = 200 },
+  # The LoopHook's StablePair and VolatilePair fee paths are stack too deep without via-IR, as in the default profile.
+  { paths = "src/hooks/LoopHook.sol", via_ir = true },
 ]
 
 [profile.gas]
