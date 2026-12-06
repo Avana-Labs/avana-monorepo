@@ -40,6 +40,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
   // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
+  // SW5 (5 Dec): Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
+  // network notice sits under the header (a fixed 100dvh − 80px ran the list's footer card under the footer).
+  const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
   // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
   const switching = useNetworkSwitch()?.phase === "loading"
@@ -50,19 +53,22 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className={
-        isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8"
-      }
+      className={cn(
+        isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8",
+        fillsWindow && "lg:h-[100dvh]",
+      )}
     >
       <Header desktopOnly={isActionRoute} />
       <WrongNetworkBanner />
       <NetworkSwitchBanner />
-      {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. */}
-      <NetworkNoticeSlot />
+      {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's
+          full-screen flow on phones has its own header, which the strip would sit above: it shows from lg only. */}
+      <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/")} />
       <div
         key={treeKey}
         className={cn(
           isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
+          fillsWindow && "lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",
           treeKey !== firstTreeKey && "network-mode-enter",

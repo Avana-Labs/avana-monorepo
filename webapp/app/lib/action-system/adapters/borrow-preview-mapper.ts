@@ -86,14 +86,9 @@ function creditScopeMetric(scopeLabel?: string): ActionMetricRow[] {
       id: "credit-scope",
       label: "Spoke",
       value: scopeLabel,
-      tooltip: `Like an Aave v4 spoke, ${scopeLabel} pools credit: collateral anywhere in the spoke backs borrowing across it. Borrowing power, collateral and health below are for this spoke.`,
+      tooltip: `Each pool on the ${scopeLabel} spoke is its own account: only this pool's collateral backs its borrowing. Borrowing power, collateral and health below are this pool's, the figures Portfolio shows for it.`,
     },
   ])
-}
-
-// "in spoke" (Aave v4's term for the shared credit group); "in scope" read as jargon.
-function scopedMetricLabel(label: string, scopeLabel?: string) {
-  return scopeLabel ? `${label} in spoke` : label
 }
 
 export function mapBorrowTransactionPreviewToActionUi(
@@ -192,14 +187,14 @@ export function mapBorrowTransactionPreviewToActionUi(
     metrics: [
       {
         id: "total-debt",
-        label: scopedMetricLabel("Total debt", options.creditScopeLabel),
+        label: "Total debt",
         value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
         before: formatActionUsd(debtBefore),
         after: formatActionUsd(debtAfter),
       },
       {
         id: "health-factor",
-        label: scopedMetricLabel("Health factor", options.creditScopeLabel),
+        label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
@@ -208,7 +203,7 @@ export function mapBorrowTransactionPreviewToActionUi(
       ...details([
         {
           id: "borrowing-power",
-          label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
+          label: "Borrowing power",
           value: formatActionUsdBeforeAfter(borrowingPowerUsd(preview, "before"), borrowingPowerUsd(preview, "after")),
           before: formatActionUsd(borrowingPowerUsd(preview, "before")),
           after: formatActionUsd(borrowingPowerUsd(preview, "after")),
@@ -218,7 +213,7 @@ export function mapBorrowTransactionPreviewToActionUi(
       ...details([
         {
           id: "ltv",
-          label: scopedMetricLabel("LTV", options.creditScopeLabel),
+          label: "LTV",
           value: formatActionPercentBeforeAfter(beforeLtvPct, afterLtvPct),
           before: formatActionPercent(beforeLtvPct),
           after: formatActionPercent(afterLtvPct),
@@ -234,14 +229,14 @@ export function mapBorrowTransactionPreviewToActionUi(
           : []),
         {
           id: "net-balance",
-          label: scopedMetricLabel("Position equity", options.creditScopeLabel),
+          label: "Position equity",
           value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
           before: formatActionUsd(netBalanceUsd(preview, "before")),
           after: formatActionUsd(netBalanceUsd(preview, "after")),
         },
         {
           id: "net-collateral",
-          label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
+          label: "Net collateral",
           value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
           before: formatActionUsd(beforeCollateral),
           after: formatActionUsd(afterCollateral),
@@ -311,7 +306,7 @@ export function mapBorrowRepayPreviewToActionUi(
       },
       {
         id: "health-factor",
-        label: scopedMetricLabel("Health factor after", options.creditScopeLabel),
+        label: "Health factor after",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
@@ -399,14 +394,14 @@ export function mapBorrowSupplyPreviewToActionUi(
     metrics: [
       {
         id: "borrow-power",
-        label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
+        label: "Borrowing power",
         value: formatActionUsdBeforeAfter(borrowPowerBefore, borrowPowerAfter),
         before: formatActionUsd(borrowPowerBefore),
         after: formatActionUsd(borrowPowerAfter),
       },
       {
         id: "hf",
-        label: scopedMetricLabel("Health factor", options.creditScopeLabel),
+        label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
@@ -484,7 +479,7 @@ export function mapBorrowRemovePreviewToActionUi(
     metrics: [
       {
         id: "net-collateral",
-        label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
+        label: "Net collateral",
         value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
         before: formatActionUsd(beforeCollateral),
         after: formatActionUsd(afterCollateral),
@@ -492,7 +487,7 @@ export function mapBorrowRemovePreviewToActionUi(
       ...details([
         {
           id: "borrowing-power",
-          label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
+          label: "Borrowing power",
           value: formatActionUsdBeforeAfter(borrowingPowerUsd(preview, "before"), borrowingPowerUsd(preview, "after")),
           before: formatActionUsd(borrowingPowerUsd(preview, "before")),
           after: formatActionUsd(borrowingPowerUsd(preview, "after")),
@@ -500,7 +495,7 @@ export function mapBorrowRemovePreviewToActionUi(
       ]),
       {
         id: "hf",
-        label: scopedMetricLabel("Health factor", options.creditScopeLabel),
+        label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
@@ -517,7 +512,7 @@ export function mapBorrowRemovePreviewToActionUi(
         },
         {
           id: "net-balance",
-          label: scopedMetricLabel("Position equity", options.creditScopeLabel),
+          label: "Position equity",
           value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
           before: formatActionUsd(netBalanceUsd(preview, "before")),
           after: formatActionUsd(netBalanceUsd(preview, "after")),

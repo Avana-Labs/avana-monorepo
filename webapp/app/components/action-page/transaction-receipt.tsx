@@ -45,6 +45,8 @@ export type TransactionReceiptData = {
   quoteId?: string | null
   /** Raw USD network fee; rendered as a currency-reactive "Avana Platform Fee" row when present. */
   platformFeeUsd?: number | null
+  /** The Network cost row's value ("~ $0.42"), the same label Configure and Review showed; row hidden when absent. */
+  networkCostLabel?: string | null
   block?: number | string | null
   /** Epoch ms; rendered as a localized date row when present. */
   dateMs?: number | null
@@ -219,6 +221,9 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
             {typeof data.platformFeeUsd === "number" ? (
               <ActionInfoRow label="Avana Platform Fee" value={exact(data.platformFeeUsd)} tooltip="fee" />
+            ) : null}
+            {data.networkCostLabel ? (
+              <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
             {data.block != null ? <ActionInfoRow label="Block" value={String(data.block)} /> : null}
             {data.dateMs != null ? (

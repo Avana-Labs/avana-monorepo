@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
+import { formatChartValue } from "@/app/components/charts/format"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import type { ChartValueFormat } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { HERO_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
 import type { ComboLineId, ComboSeries } from "./chart/combo-chart-model"
 import { heroGreeting } from "./chart/hero-greeting"
@@ -47,17 +47,24 @@ function useDisplayNameWithConvex(): string | null {
   return profile?.preferences?.name ?? null
 }
 
-const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "healthFactor"]
+/** UX25 (Josue, 5 Dec): Net value, Supplied and Borrowed; no Health factor line. */
+const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed"]
 
 /** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
 export const DETAIL_HERO_CHART_HEIGHT = 310
 
 /**
  * The Portfolio chart's height: shorter than the detail heroes' 310px. It has no value axis or dates, so at their height
- * its line and fill took the whole box under the balance and read far larger than theirs. The plot keeps the same 58px
- * under its top edge for the balance (HeroAreaChart), so the line stays clear of it.
+ * its line and fill took the whole box under the balance and read far larger than theirs. It keeps the same 58px under
+ * its top edge for the balance (HeroAreaChart), so the line stays clear of it.
  */
-export const PORTFOLIO_HERO_CHART_HEIGHT = 200
+/**
+ * UX13 (Josue, 5 Dec), after Aave Pro's home: the chart sits on the right of the main column, never past the rail, and
+ * a little taller than V33's 160px; the balance and a summary of the position fill the column on its left. Its empty top
+ * is cropped (no balance over it): the line keeps its height and the chart starts level with Hot markets. From md the
+ * line tabs and ranges add their 42px row over its foot.
+ */
+export const PORTFOLIO_HERO_CHART_HEIGHT = 184
 
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
@@ -88,10 +95,7 @@ export function PortfolioHero({
     borrowed: t("Borrowed"),
     healthFactor: t("Health factor"),
   }
-  // The health factor has a line only while something is owed (or was, in its history).
-  const metrics = METRICS.filter(
-    (id) => id !== "healthFactor" || figures.lowestHealthFactor != null || history.healthFactor.length > 0,
-  )
+  const metrics = METRICS
   const shown = metrics.includes(metric) ? metric : "netValue"
 
   // The detail pages' hero chart, one line at a time (its metric tabs): every range ends on today's figure, and a line
@@ -103,31 +107,33 @@ export function PortfolioHero({
       borrowed: figures.borrowedUsd,
       healthFactor: figures.lowestHealthFactor,
     }
-    const valueFormat: ChartValueFormat = shown === "healthFactor" ? "ratio" : "usd"
-    const meta =
-      shown === "netValue" && figures.netApyPct != null ? `${t("Net APY")} ${formatApy(figures.netApyPct)}` : undefined
-    return portfolioChartFeed({ history: history[shown], today: today[shown], valueFormat, nowMs, meta })
-  }, [figures, history, nowMs, shown, t])
+    const valueFormat: ChartValueFormat = "usd"
+    // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
+    return portfolioChartFeed({ history: history[shown], today: today[shown], valueFormat, nowMs })
+  }, [figures, history, nowMs, shown])
 
   return (
     <section>
-      {/* P25: a small muted label over the balance, so the balance is the one large figure. */}
-      <h1 className={`truncate ${HERO_LABEL_CLASS}`}>{greeting}</h1>
-
-      {/* 8px less the figure's 2px lift (DETAIL_HERO_BALANCE_CLASS): the label stays 6px over the balance. */}
-      <div className="mt-2" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
+      <div
+        aria-busy={historyPending || undefined}
+        data-testid="portfolio2-hero-chart"
+      >
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
-          // The health factor is not an amount: it stays visible when amounts are hidden.
-          hideValue={!showDollarAmounts && shown !== "healthFactor"}
+          hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
-          balanceVariant="hero"
-          // The detail heroes' chart, shorter (PORTFOLIO_HERO_CHART_HEIGHT): the balance over its top-left corner, in
-          // the space the plot leaves above its line, and the ranges and line tabs under it.
+          // The balance at the tab figures' size (Wallet balance's 20px), not a page-sized figure.
+          balanceVariant="stat"
+          // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          balanceClassName={DETAIL_HERO_BALANCE_CLASS}
+          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} />}
+          // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
+          // markets; the summary ends level with the metric tabs.
+          // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
+          controlsOverChart
+          asideTitle={<h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`}>{greeting}</h1>}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
@@ -140,3 +146,30 @@ export function PortfolioHero({
   )
 }
 
+/** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5">
+      <dt className="truncate text-muted-foreground">{label}</dt>
+      <dd className="mb-0 shrink-0 text-foreground">{value}</dd>
+    </div>
+  )
+}
+
+/**
+ * UX13: the position under the balance, after Aave Pro's home: what is supplied, owed and still to borrow. UX23 (Josue,
+ * 5 Dec): no health factor row here. Amounts mask with the page's hidden amounts.
+ */
+function PortfolioHeroSummary({ figures, hidden }: { figures: PortfolioFigures; hidden: boolean }) {
+  const { t } = useTranslation()
+  const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
+  return (
+    <div className="mt-5" data-testid="portfolio2-hero-summary">
+      <dl className="mb-0 space-y-2.5 border-t border-border pt-4">
+        <SummaryRow label={t("Supplied")} value={usd(figures.suppliedUsd)} />
+        <SummaryRow label={t("Borrowed")} value={usd(figures.borrowedUsd)} />
+        <SummaryRow label={t("Available to borrow")} value={usd(figures.availableToBorrowUsd)} />
+      </dl>
+    </div>
+  )
+}

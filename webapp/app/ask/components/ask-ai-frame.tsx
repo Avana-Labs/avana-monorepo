@@ -12,14 +12,14 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
  */
 
 /** The page under the site header (desktop) or under its own header (phones). */
-export const ASK_AI_ROOT_CLASS = "flex min-h-[100dvh] flex-col bg-background text-foreground lg:min-h-0"
+export const ASK_AI_ROOT_CLASS = "flex min-h-[100dvh] flex-col bg-background text-foreground lg:min-h-0 lg:flex-1"
 
 /**
- * The thread list and the thread, filling the screen under the header: the page's own 56px header on phones, the site
- * header (80px) from `lg`.
+ * The thread list and the thread, filling the screen under the header: the page's own 56px header on phones; from `lg`
+ * the room the site chrome leaves (header, any network notice, footer), the chrome being a window-tall column there.
  */
 export const ASK_AI_MAIN_CLASS =
-  "flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-80px)] [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
+  "flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1 [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
 
 /**
  * The phones' header: home, the thread's title in the middle, and Close (the plain × every full-page flow uses). The

@@ -55,3 +55,24 @@ export function cooldownView(
     actionLabel: status === "expired" ? t("Restart cooldown") : status === "idle" ? t("Start cooldown") : t("Unstake"),
   }
 }
+
+/**
+ * What the Cooldown tab can start. The Sandbox runs concurrent cooldowns and says how much stake is not already cooling
+ * (`coolableAssets`): a new cooldown takes any of it, typed in, defaulting to all of it. On chain `cooldown()` covers
+ * the full staked balance, so the amount is that balance and a new one starts only once the last window has closed.
+ */
+export function cooldownPlan(position?: Position & { coolableAssets?: bigint }) {
+  const status = cooldownStatus(position)
+  const staked = position?.staked ?? 0n
+  if (position?.coolableAssets !== undefined) {
+    const limit = position.coolableAssets < staked ? position.coolableAssets : staked
+    return { partial: true, status, limit, cooling: staked - limit, canStart: !!position.shares && limit > 0n }
+  }
+  return {
+    partial: false,
+    status,
+    limit: staked,
+    cooling: position?.cooldownAssets ?? 0n,
+    canStart: !!position?.shares && (status === "idle" || status === "expired"),
+  }
+}

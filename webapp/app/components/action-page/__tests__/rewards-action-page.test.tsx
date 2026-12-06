@@ -32,6 +32,7 @@ vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHe
 vi.mock("@/app/components/action-page/processing-narration", () => ({ ProcessingNarration: () => null }))
 
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
+import { formatDisplayDate } from "@/app/lib/format"
 
 const RULES = { pointsPerStep: 1000, bpsPerStep: 2, days: 30, maxBps: 2 }
 const wallet = (over: Record<string, unknown> = {}) => ({
@@ -82,6 +83,24 @@ describe("the redeem page", () => {
     expect(state.redeem).toHaveBeenCalledWith(1)
     expect(screen.getByText("Redeem successful")).toBeTruthy()
     expect(screen.getByText(/^2 bps off until /)).toBeTruthy()
+  })
+
+  // SQ18: the receipt names the points spent, the unit shows once, the USD line holds no discount, one date format.
+  it("shows the points once as PTS, no discount in the USD line, the amount on the receipt and one date format", async () => {
+    const user = userEvent.setup()
+    render(<RewardsActionPageClient />)
+    const card = screen.getAllByText("PTS")
+    expect(card).toHaveLength(1)
+    expect(document.body.textContent).not.toContain("PTS PTS")
+    // "2 bps off" is the Fee discount row only, never the amount's USD line.
+    expect(screen.getAllByText("2 bps off")).toHaveLength(1)
+    await user.click(screen.getByTestId("action-footer-primary"))
+    const validUntil = screen.getByTestId("metric-valid-until").textContent ?? ""
+    expect(validUntil).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)
+    await user.click(screen.getByRole("button", { name: "Redeem" }))
+    await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
+    expect(screen.getByTestId("action-success-stage").textContent).toContain("1,000 PTS")
+    expect(screen.getByText(`2 bps off until ${formatDisplayDate(1_900_000_000_000)}`)).toBeTruthy()
   })
 
   it("goes back from the review without redeeming", async () => {

@@ -12,7 +12,7 @@ import {
 } from "@/app/components/charts"
 import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
@@ -52,9 +52,9 @@ export function LendHeroIdentity({
     ? detail.hero.explorerUrl
     : `https://www.google.com/search?q=${encodeURIComponent(detail.hero.name)}`
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell (T4).
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
+  // network and the market's address.
   const identity = {
-    venueLabel: heroVenueLabel(detail.row?.hubLabel, detail.hero.venue),
     chainLabel: detail.hero.chain,
     contract,
   }

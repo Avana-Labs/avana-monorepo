@@ -375,7 +375,9 @@ export function BorrowActionPageClient({
     () => (activeMarketId ? selectHomeRepayTokensForMarket(session.state, walletId, activeMarketId) : []),
     [activeMarketId, session.state, walletId],
   )
-  const usesCollateralContext = kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim"
+  // SW5 (5 Dec): the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
+  const usesCollateralContext =
+    kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim" || (kind === "supply" && !embedded)
   // With no account to act on yet, the card stays as its "Select Pool" placeholder, whose picker lists what the wallet
   // holds (or links to every market).
   const showCollateralContextBar =
@@ -1377,8 +1379,11 @@ export function BorrowActionPageClient({
     walletId,
   ])
 
-  // Borrow fills the safe credit cap; Repay fills the selected debt exactly.
-  const showActionMax = kind === "borrow" || kind === "repay"
+  // Borrow fills the safe credit cap; Repay fills the selected debt exactly; Pledge fills the pool's LP the wallet holds.
+  // Pledge showed no balance and no Max (SQ19).
+  const pledgeAvailableUsd6 =
+    kind === "supply" && marketId ? (session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n) : 0n
+  const showActionMax = kind === "borrow" || kind === "repay" || (kind === "supply" && pledgeAvailableUsd6 > 0n)
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
     // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).
@@ -1388,6 +1393,10 @@ export function BorrowActionPageClient({
       setAmount(repayMaxFillAmount(debtUsd6, session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n))
       return
     }
+    if (kind === "supply") {
+      if (pledgeAvailableUsd6 > 0n) setAmount(pledgeFillAmount(pledgeAvailableUsd6))
+      return
+    }
     const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? null
     if (max == null || max <= 0) return
     // Borrow's max is a TOKEN quantity (the safe capacity ÷ price, a computed cap with no raw balance behind it),
@@ -1395,7 +1404,15 @@ export function BorrowActionPageClient({
     const borrowPriceUsd =
       kind === "borrow" ? usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n) : 0
     setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
-  }, [debtPosition, kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
+  }, [
+    debtPosition,
+    kind,
+    pledgeAvailableUsd6,
+    previewUi?.maxAmount,
+    repayDebtHint?.maxTokens,
+    resolvedBorrowAssetId,
+    session.state.assets,
+  ])
 
   const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
@@ -1527,8 +1544,14 @@ export function BorrowActionPageClient({
           pickerTokens={useDialogAssetPicker ? pickerTokens : undefined}
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : undefined}
-          balanceValue={previewUi ? undefined : repayDebtHint?.valueLabel}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceValue={
+            kind === "supply"
+              ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
+              : previewUi
+                ? undefined
+                : repayDebtHint?.valueLabel
+          }
           onMax={showActionMax ? handleActionMax : undefined}
         />
       )
@@ -1605,7 +1628,9 @@ export function BorrowActionPageClient({
       // Locked from Review on: the quote was built for this collateral, and switching it there
       // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
       switchable={
-        !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
+        kind !== "supply" &&
+        !(sidebar && (kind === "claim" || kind === "remove")) &&
+        (stage === "configure" || stage === "error")
       }
     />
   ) : null
@@ -1772,7 +1797,9 @@ export function BorrowActionPageClient({
         />
       ) : null}
 
-      {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
+      {stage === "success" && successUi ? (
+        <ActionSuccessStage success={successUi} closeHref={closeHref} networkCost={BORROW_NETWORK_COST[kind]} />
+      ) : null}
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
@@ -1877,11 +1904,18 @@ export function BorrowActionPageClient({
             kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
           }
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : undefined}
-          balanceValue={previewUi ? undefined : repayDebtHint?.valueLabel}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceValue={
+            kind === "supply"
+              ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
+              : previewUi
+                ? undefined
+                : repayDebtHint?.valueLabel
+          }
           onMax={showActionMax ? handleActionMax : undefined}
-          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12).
-          amountUnitLabel={kind === "remove" ? "%" : kind === "supply" ? "USD" : undefined}
+          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12):
+          // the balance line states it in dollars, and the pill names the pool, which a "USD" pill hid (SQ19).
+          amountUnitLabel={kind === "remove" ? "%" : undefined}
           amountVariant={amountVariantUnderCollateral}
           homeLayout={isHomeLayout}
           singlePrimaryCta={sidebar}

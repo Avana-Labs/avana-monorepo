@@ -1,5 +1,9 @@
 import { priceKey } from "./format"
 import { PRICE_FIXTURE } from "./price-fixture"
+import {
+  canonicalPriceMap as appCanonicalPriceMap,
+  canonicalPriceUsd as appCanonicalPriceUsd,
+} from "@/app/lib/prices/canonical"
 
 /**
  * The SINGLE per-token USD basis every surface reads (lists, detail tiles, pool pair prices, swap
@@ -18,6 +22,18 @@ let priceStore: Record<string, number> = { ...PRICE_FIXTURE }
 
 function recompute(): void {
   priceStore = { ...PRICE_FIXTURE, ...oracleLayer, ...stockLayer }
+}
+
+/**
+ * The app's live price store (app/lib/prices/canonical.ts), the one the app's TokenPricesProvider and server seed fill.
+ * Nothing feeds this module's oracle layer in the app, so without this the Sandbox engine valued tokens at the fixture
+ * (30,000 USDC read $30,000 while the token line showed $0.999693). Read on every lookup: the app store changes
+ * without notifying this module. An explicit oracle/stock overlay here still wins.
+ */
+function liveLayer(): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [symbol, price] of Object.entries(appCanonicalPriceMap())) out[symbol.toUpperCase()] = price
+  return out
 }
 
 function normalizePrices(next: Record<string, number>): Record<string, number> {
@@ -64,13 +80,19 @@ export function resetCanonicalPrices(): void {
  */
 export function canonicalPriceUsd(symbol: string): number | undefined {
   if (!symbol) return undefined
-  return priceStore[symbol.toUpperCase()]
+  const key = symbol.toUpperCase()
+  return stockLayer[key] ?? oracleLayer[key] ?? appCanonicalPriceUsd(key) ?? priceStore[key]
 }
 
 /** Canonical prices keyed by `priceKey` (lowercased), the shape `injectPoolOraclePrice` consumes. */
 export function canonicalPriceMap(): Record<string, number> {
   const map: Record<string, number> = {}
-  for (const [symbol, priceUsd] of Object.entries(priceStore)) {
+  for (const [symbol, priceUsd] of Object.entries({
+    ...PRICE_FIXTURE,
+    ...liveLayer(),
+    ...oracleLayer,
+    ...stockLayer,
+  })) {
     map[priceKey(symbol)] = priceUsd
   }
   return map

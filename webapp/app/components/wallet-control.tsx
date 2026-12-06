@@ -12,6 +12,7 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
+import { warmAccountPanel } from "@/app/components/site-chrome/account-panel-slots"
 import {
   WALLET_CTA_BUTTON,
   WALLET_CTA_LABEL,
@@ -71,8 +72,8 @@ type AccountPanelMenu = typeof import("@/app/components/site-chrome/account-pane
 const loadAccountPanel = () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu)
 
 /**
- * The account panel (H15) before its code loads: the account trigger alone. Hover or focus downloads the panel, a
- * click mounts it already open; the trigger is the same either way, so nothing moves.
+ * The account panel (H15) before its code loads: the account trigger alone. Hover or focus downloads the panel and
+ * settles its total, a click mounts it already open; the trigger is the same either way, so nothing moves.
  */
 function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "initialOpen">) {
   const [Menu, setMenu] = useState<AccountPanelMenu | null>(null)
@@ -100,8 +101,10 @@ function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "init
   )
 }
 
+/** Hover or focus on the trigger: the panel's code downloads and its total settles, so a click opens on it (UX8). */
 function preloadAccountPanel() {
   void loadAccountPanel().catch(() => undefined)
+  warmAccountPanel()
 }
 
 /**

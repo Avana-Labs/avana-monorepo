@@ -13,8 +13,9 @@ import type {
 } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
-import { parseSandboxOpening } from "./loop-opening"
+import { parseSandboxAdding, parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /**
@@ -23,8 +24,8 @@ import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
  *
  * A Sandbox position loops one collateral token against one debt token. Opening loops the USD value
  * the wallet pledges to the target; Loop on an open position raises it to the target on its own
- * equity (nothing new leaves the wallet); Deleverage lowers it; Close repays the debt and returns the
- * collateral to the simulated wallet.
+ * equity, plus any collateral the wallet adds to it (`sandbox-add:` ids); Deleverage lowers it; Close repays the debt
+ * and returns the collateral to the simulated wallet.
  *
  * Every quote is the engine's own preview of the exact action `executeTransaction` sends, valued at
  * the engine's oracle price (the price its ledger checks the action against), so an action the
@@ -78,6 +79,17 @@ export const SANDBOX_LOOP_MESSAGES = {
 } as const
 
 /** The engine's (English, internal) reasons as the Loop messages the UI translates. */
+
+/**
+ * The Avana platform fee of a Sandbox Loop action, on the basis the chain quote uses (app/lib/loop-system/chain.ts): a
+ * loop pays 10 bps (the fee rules' rate) of what it borrows, a deleverage or close of what it repays, through the same
+ * `frontendFeeUsd` every other action's fee row reads. It read $0 on every Sandbox Loop (SQ23).
+ */
+export function sandboxLoopPlatformFee(action: string, borrowedUsd: number, repaidUsd: number) {
+  const basisUsd = action === "loop" ? borrowedUsd : repaidUsd
+  return { action, usd: frontendFeeUsd(action, basisUsd) }
+}
+
 export function sandboxLoopMessage(engineError: string): string {
   const reason = engineError.toLowerCase()
   if (reason.includes("above the current multiplier")) return SANDBOX_LOOP_MESSAGES.aboveCurrent
@@ -120,6 +132,8 @@ type SandboxPosition = {
   collateralValueUsd: number
   debtValueUsd: number
   opening: boolean
+  /** USD of collateral the wallet adds to this open position (already counted in the values above). */
+  addUsd?: number
 }
 
 /** The position an intent names, valued at `priceUsd`: an open one, or one about to open. */
@@ -139,17 +153,21 @@ function positionOf(state: SandboxMultiplySession["state"], positionId: string, 
       opening: true,
     }
   }
-  const position = state.positions[positionId]
+  const adding = parseSandboxAdding(positionId)
+  const position = state.positions[adding?.positionId ?? positionId]
   if (!position) return undefined
   const record = state.markets[position.marketId]
+  const priceUsd = record ? priceOf(record) : 0
+  const addUsd = adding?.amountUsd ?? 0
   return {
     id: position.id,
     walletId: position.walletId,
     marketId: position.marketId,
-    collateralAmount: position.collateralAmount,
-    collateralValueUsd: record ? position.collateralAmount * priceOf(record) : position.collateralValueUsd,
+    collateralAmount: position.collateralAmount + (priceUsd > 0 ? addUsd / priceUsd : 0),
+    collateralValueUsd: (record ? position.collateralAmount * priceUsd : position.collateralValueUsd) + addUsd,
     debtValueUsd: position.debtValueUsd,
     opening: false,
+    ...(addUsd > 0 ? { addUsd } : {}),
   }
 }
 
@@ -178,7 +196,8 @@ function engineAction(intent: LoopIntent, position: SandboxPosition, priceUsd: n
       collateralPriceUsd: priceUsd,
     }
   }
-  // Raise the open position on its own equity.
+  // Raise the open position on its own equity, with the collateral the wallet adds to it.
+  const addUsd = position.addUsd ?? 0
   const equityUsd = Math.max(0, position.collateralValueUsd - position.debtValueUsd)
   return {
     type: "multiply",
@@ -188,6 +207,7 @@ function engineAction(intent: LoopIntent, position: SandboxPosition, priceUsd: n
     selectedMultiplier: target,
     collateralPriceUsd: priceUsd,
     releverage: true,
+    ...(addUsd > 0 ? { addCollateralAmount: addUsd / priceUsd } : {}),
   }
 }
 
@@ -283,7 +303,9 @@ export function useSandboxLoopAdapter(
       const supplyApy = sandboxLoopBandFeeApr(record)
       const borrowApy = record.economics.borrowApy as number
       const maxLeverage = record.risk.publicMaxMultiplier as number
-      const before = metrics(position.collateralValueUsd, position.debtValueUsd, lt, supplyApy, borrowApy)
+      // A top-up's "before" is the position as it stands; its leverage once the top-up lands is the ruler's floor.
+      const addUsd = position.addUsd ?? 0
+      const before = metrics(position.collateralValueUsd - addUsd, position.debtValueUsd, lt, supplyApy, borrowApy)
       const target = intent.actionType === "close" ? 1 : Math.max(1, intent.targetLeverage ?? before.leverage)
 
       // The Loop rules first, in the Loop's own words; then whatever the engine itself rejects.
@@ -294,6 +316,11 @@ export function useSandboxLoopAdapter(
           errors.push(SANDBOX_LOOP_MESSAGES.balance)
         }
         if (target > maxLeverage + 1e-9) errors.push(SANDBOX_LOOP_MESSAGES.aboveMax)
+      } else if (addUsd > 0) {
+        const availableUsd = state.walletBalancesUsd?.[position.walletId.toLowerCase()]?.[position.marketId]
+        if (typeof availableUsd === "number" && addUsd > availableUsd + 0.01) errors.push(SANDBOX_LOOP_MESSAGES.balance)
+        if (intent.actionType !== "loop") errors.push(SANDBOX_LOOP_MESSAGES.aboveCurrent)
+        else if (target > maxLeverage + 1e-9) errors.push(SANDBOX_LOOP_MESSAGES.aboveMax)
       } else if (intent.actionType === "loop") {
         if (before.leverage >= maxLeverage - MAX_LEVERAGE_EPSILON) errors.push(SANDBOX_LOOP_MESSAGES.atMax)
         else if (target > maxLeverage + 1e-9) errors.push(SANDBOX_LOOP_MESSAGES.aboveMax)
@@ -319,6 +346,9 @@ export function useSandboxLoopAdapter(
       const after = metrics(afterCollateral, afterDebt, lt, supplyApy, borrowApy)
       const minHealth = record.risk.minHealthFactor as number
       const healthLow = typeof after.healthFactor === "number" && after.healthFactor < minHealth * 1.2
+      // Only a health-factor rule is a liquidation risk: a balance or leverage-range error left a "Risk of
+      // liquidation" banner beside "Action unavailable" with no debt at all (SQ20).
+      const healthBlocked = errors.includes(SANDBOX_LOOP_MESSAGES.healthFactor)
       const debtDelta = afterDebt - position.debtValueUsd
       const equity = Math.max(0, position.collateralValueUsd - position.debtValueUsd)
       const reviewed: LoopReviewedCall = {
@@ -333,7 +363,7 @@ export function useSandboxLoopAdapter(
         allowed: errors.length === 0,
         warnings: [],
         validationErrors: errors,
-        riskLabel: errors.length ? "danger" : healthLow ? "warning" : "safe",
+        riskLabel: healthBlocked ? "danger" : healthLow ? "warning" : "safe",
         before,
         after,
         stepCount:
@@ -342,14 +372,14 @@ export function useSandboxLoopAdapter(
         amounts: {
           borrowedUsd: Math.max(0, debtDelta),
           repaidUsd: Math.max(0, -debtDelta),
-          liquidityValueChangeUsd: afterCollateral - position.collateralValueUsd,
+          liquidityValueChangeUsd: afterCollateral - before.collateralValueUsd,
           returnedUsd: intent.actionType === "close" ? equity : 0,
         },
         rates: { swapFeeApr: supplyApy, borrowApr: borrowApy },
         executionCostUsd: 0,
         otherSymbol: record.collateralAsset.symbol,
         trade: null,
-        platformFee: { action: intent.actionType, usd: 0 },
+        platformFee: sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta)),
         reviewed,
       }
       return { preview, action }
@@ -370,7 +400,8 @@ export function useSandboxLoopAdapter(
         actionType: intent.actionType,
         timestamp: receipt.timestamp,
         chainId: 1,
-        feeIncluded: false,
+        // The receipt states the fee the review quoted, as every other Sandbox action's receipt does.
+        feeIncluded: true,
       }
     }
 

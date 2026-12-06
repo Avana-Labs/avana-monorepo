@@ -1,5 +1,7 @@
 import {
+  borrowRateWadFor,
   calculateCreditMetrics,
+  calculateMarketCreditMetrics,
   calculateSpokeCreditMetrics,
   currentCollateralValueUsd6,
   currentDebtValueUsd6,
@@ -161,7 +163,6 @@ export function selectBorrowableAssets(
   return Object.values(state.assets)
     .filter((asset) => !supported || supported.has(asset.id))
     .map((asset) => {
-      const scopedMetrics = calculateSpokeCreditMetrics(state, walletId, asset.spokeId)
       const totalLiquidityUsd = fixedToNumber(
         asset.snapshot.availableLiquidityUsd6 + asset.snapshot.totalBorrowedUsd6,
         6,
@@ -174,7 +175,9 @@ export function selectBorrowableAssets(
         symbol: asset.symbol,
         name: asset.display.name,
         subtitle: asset.display.subtitle,
-        borrowApr: resolveBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, scopedMetrics.riskPremiumWad),
+        // The rate the engine charges a debt of this asset on this market (borrowRateWadFor): base × (1 + the
+        // market's listed premium), the same rate Portfolio's debt row and the repay receipt read.
+        borrowApr: fixedToNumber(borrowRateWadFor(state, walletId, asset.id, marketId, asset.spokeId), 18) * 100,
         totalBorrowedUsd: fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6),
         utilization,
         availableUsd: fixedToNumber(asset.snapshot.availableLiquidityUsd6, 6),
@@ -259,24 +262,11 @@ export function selectAllAvailableCollateralPools(state: BorrowSystemState, wall
   })
 }
 
+/** The wallet's account on this market (each market is its own account, as on chain and in the app's selectors). */
 function metricsForPosition(state: BorrowSystemState, walletId: string, marketId: string) {
-  const base = state.accounts[walletId]
-  if (!base) throw new Error(`Unknown wallet ${walletId}`)
-  const spokeId = state.markets[marketId]?.spokeId
-  if (!spokeId) throw new Error(`Unknown market ${marketId}`)
-  const scoped: BorrowSystemState = {
-    ...state,
-    accounts: {
-      [walletId]: {
-        ...base,
-        collateralPositions: base.collateralPositions.filter(
-          (position) => state.markets[position.marketId]?.spokeId === spokeId,
-        ),
-        debtPositions: base.debtPositions.filter((position) => position.spokeId === spokeId),
-      },
-    },
-  }
-  return calculateCreditMetrics(scoped, walletId)
+  if (!state.accounts[walletId]) throw new Error(`Unknown wallet ${walletId}`)
+  if (!state.markets[marketId]) throw new Error(`Unknown market ${marketId}`)
+  return calculateMarketCreditMetrics(state, walletId, marketId)
 }
 
 export function selectInitialBorrowDebts(state: BorrowSystemState, walletId: string) {

@@ -1,30 +1,24 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
-import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
-import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TAB_CLASS } from "@/app/lib/ui/type-scale"
-import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
-import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
-import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
+import { PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
-import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
-import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
+import { EarnTab } from "./tabs/earn-tab"
+import { LoopTab } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
-import { useDepositableTokens } from "./use-depositable-tokens"
-import { usePortfolioBorrow } from "./use-portfolio-borrow"
+import { usePortfolioFigures } from "./use-portfolio-figures"
 
 type TabId = "wallet" | "lend" | "borrow" | "loop"
 
@@ -53,57 +47,7 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const summary = useDashboardPortfolioSummary(walletId)
-  const lend = usePortfolioLendData()
-  const lendMetrics = buildLendBalanceMetrics(lend.data)
-  const borrow = usePortfolioBorrow()
-  const loops = usePortfolioLoops()
-  const wallet = useDepositableTokens(walletId)
-
-  // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
-  // tab's Debt count every loan.
-  const loopsOutside = useMemo(() => {
-    const accountsWithDebt = new Set(
-      borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)),
-    )
-    return loopsOutsideBorrow(loops.rows, accountsWithDebt)
-  }, [borrow.groups, loops.rows])
-
-  const figures = useMemo<PortfolioFigures>(() => {
-    const debts = [
-      ...borrow.groups.flatMap((group) =>
-        group.accounts.flatMap((block) =>
-          block.debts.map((debt) => ({ symbol: debt.debtAssetSymbol, usd: debt.borrowedUsd, aprPct: debt.borrowApr })),
-        ),
-      ),
-      ...loopsOutside.debts,
-    ].filter((debt) => debt.usd > 0)
-    const borrowedUsd = debts.reduce((sum, debt) => sum + debt.usd, 0)
-    const symbols = [...new Set(debts.map((debt) => debt.symbol))]
-    const weightedApr = borrowedUsd > 0 ? debts.reduce((sum, debt) => sum + debt.aprPct * debt.usd, 0) / borrowedUsd : 0
-    const weakest = weakestAccount(borrow.groups)
-    const riskyLoop = [...loops.rows]
-      .filter((row) => row.position.healthFactor != null && row.position.debtValueUsd > 0)
-      .sort((a, b) => (a.position.healthFactor as number) - (b.position.healthFactor as number))[0]
-    const borrowHf = weakest?.block.healthFactor ?? null
-    const loopHf = riskyLoop?.position.healthFactor ?? null
-    const loopIsLowest = loopHf != null && (borrowHf == null || loopHf < borrowHf)
-    return {
-      netValueUsd: summary.netValueUsd,
-      netApyPct: summary.hasNetApy ? summary.netApyPct : null,
-      suppliedUsd: lendMetrics.totalSuppliedUsd,
-      suppliedApyPct: lendMetrics.totalSuppliedUsd > 0 ? lendMetrics.netApyPct : null,
-      borrowedUsd,
-      borrowedCaption:
-        symbols.length > 0 ? `${symbols.slice(0, 2).join(", ")} · ${formatApy(weightedApr)} APR` : null,
-      lowestHealthFactor: loopIsLowest ? loopHf : borrowHf,
-      lowestHealthWhere: loopIsLowest
-        ? `${loopKindLabel(riskyLoop!.market)} · ${riskyLoop!.market.pairLabel}`
-        : (weakest?.group.venue ?? null),
-      availableToBorrowUsd: borrow.groups.reduce((sum, group) => sum + group.availableUsd, 0),
-      spokeCount: borrow.groups.length,
-    }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.debts, summary])
+  const { lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -141,7 +85,7 @@ export function Portfolio2Client() {
       */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
         {/*
-          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (200px, the balance
+          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (160px, the balance
           over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}

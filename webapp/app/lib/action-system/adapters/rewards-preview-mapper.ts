@@ -1,5 +1,6 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary, formatActionNetworkFee } from "@/app/lib/action-system/formatters"
+import { formatPointsValue } from "@/app/lib/format"
 
 /** The texts of the redeem preview, already localized by the page. */
 export type RewardsRedeemLabels = {
@@ -27,11 +28,15 @@ export function mapRewardsRedeemPreviewToActionUi(options: {
   const { labels } = options
   return {
     allowed: options.allowed,
-    amountLabel: "PTS",
+    // The points spent, with their unit: the receipt's amount row reads it ("Redeem · 1,000 PTS").
+    amountLabel: `${formatPointsValue(options.points)} PTS`,
     amountValue: String(options.points),
     assetLabel: "PTS",
     assetSymbol: "PTS",
-    amountUsdLabel: labels.discount,
+    // Points are no token: the unit is plain text, not a token chip whose missing icon repeated "PTS".
+    amountUnitLabel: "PTS",
+    // Points have no dollar value; the discount is the rate row, not the amount's USD line.
+    amountUsdLabel: "",
     rateLabel: "Fee discount",
     rateValue: labels.discount,
     marketLabel: "Program",

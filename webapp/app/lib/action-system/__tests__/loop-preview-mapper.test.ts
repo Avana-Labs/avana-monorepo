@@ -4,6 +4,7 @@ import {
   mapLoopClosePreviewToActionUi,
   mapLoopDeleveragePreviewToActionUi,
   mapLoopPreviewToActionUi,
+  withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
@@ -108,11 +109,38 @@ describe("loop preview mappers", () => {
     expect(mapLoopPreviewToActionUi(preview, { ...options, t: (key: string) => key }).risk).toBeNull()
   })
 
-  // AN-13: anvil's review printed "43,312.456687 LP", the USD value under an "LP" pill.
-  it("shows the collateral as a USD figure with two decimals", () => {
+  // AN-13: anvil's review printed "43,312.456687 LP", the USD value under an "LP" pill. SQ19/SQ25: then "40,201.5" under
+  // a "USD" pill, where the form reads "$40,201.50" beside the pair.
+  it("shows the collateral in dollars with two decimals, beside the pair's pill", () => {
     const ui = mapLoopPreviewToActionUi({ ...preview, before: { ...preview.before, collateralValueUsd: 43_312.456687 } }, options)
-    expect(ui.amountValue).toBe("43312.46")
-    expect(ui.amountUnitLabel).toBe("USD")
+    expect(ui.amountValue).toBe("$43,312.46")
+    expect(ui.amountUnitLabel).toBeUndefined()
+    const round = mapLoopPreviewToActionUi({ ...preview, before: { ...preview.before, collateralValueUsd: 40_201.5 } }, options)
+    expect(round.amountValue).toBe("$40,201.50")
+  })
+
+  // SQ4: a 1.5x → 3.8x loop on a held USDC/GHO position led Review and the receipt with "Collateral $40,201.10", beside
+  // 74,536.76 GHO of debt, while Portfolio showed the $101,157.04 the loop left.
+  it("leads a loop on a held position with the collateral it leaves, or the collateral it adds", () => {
+    const held = loopPreviewFixture({
+      before: { ...preview.before, collateralValueUsd: 40_201.1, debtValueUsd: 13_400.5, leverage: 1.5 },
+      after: { ...preview.after, collateralValueUsd: 101_157.04, debtValueUsd: 74_536.76, leverage: 3.8 },
+    })
+    const mapped = mapLoopPreviewToActionUi(held, options)
+    const raised = withLoopExistingPositionAmount(mapped, held, null, identity)
+    expect(raised.amountTitle).toBe("Total collateral")
+    expect(raised.amountValue).toBe("$101,157.04")
+    expect(raised.amountUsd).toBe(101_157.04)
+    expect(raised.metrics).toBe(mapped.metrics)
+
+    const topUp = withLoopExistingPositionAmount(mapped, held, 5_000, identity)
+    expect(topUp.amountTitle).toBe("Add collateral")
+    expect(topUp.amountValue).toBe("$5,000.00")
+    expect(topUp.amountUsd).toBe(5_000)
+
+    // A blocked quote has no "after" to show: the collateral stays as it stands.
+    const blocked = withLoopExistingPositionAmount(mapped, { ...held, allowed: false }, null, identity)
+    expect(blocked.amountValue).toBe("$40,201.10")
   })
 
   it("maps loop metrics with fees, interest and one-time costs apart", () => {
@@ -318,9 +346,9 @@ describe("loop preview mappers", () => {
       "Price difference",
     ])
     expect(ui.amountLabel).toBe("1.50x USDC / USDT")
-    // AN-13: the Collateral card holds the collateral left in USD, not the leverage under an "LP" pill.
-    expect(ui.amountUnitLabel).toBe("USD")
-    expect(Number(ui.amountValue?.replace(/,/g, ""))).toBeCloseTo(ui.amountUsd, 2)
+    // AN-13: the Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
+    expect(ui.amountUnitLabel).toBeUndefined()
+    expect(Number(ui.amountValue?.replace(/[$,]/g, ""))).toBeCloseTo(ui.amountUsd, 2)
     expect(ui.executionSteps?.map((step) => step.id)).toEqual(["unwind", "swap", "repay"])
   })
 

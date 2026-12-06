@@ -1,13 +1,13 @@
 import { applyBorrowAction } from "./actions"
 import {
   calculateBorrowCapacityUsd6,
-  calculateCreditMetrics,
   calculateCurrentLtvWad,
   calculateHealthFactorWad,
-  calculateSpokeCreditMetrics,
+  calculateScopedCreditMetrics,
+  type CreditScope,
 } from "./metrics"
-import type { BorrowAction, BorrowSpokeId, BorrowSystemState } from "./types"
-import { calculateCollateralValueUsd6, currentCollateralValueUsd6 } from "./valuation"
+import type { BorrowAction, BorrowSystemState } from "./types"
+import { currentCollateralValueUsd6 } from "./valuation"
 
 export type SimulationRiskLabel = "safe" | "warning" | "danger"
 
@@ -35,48 +35,53 @@ export type BorrowSimulationResult = {
   after: SimulationSnapshot
 }
 
-function calculateSpokeCollateralValueUsd6(state: BorrowSystemState, walletId: string, spokeId: BorrowSpokeId) {
+function scopedCollateralValueUsd6(state: BorrowSystemState, walletId: string, scope?: CreditScope) {
   const account = state.accounts[walletId]
   if (!account) throw new Error(`Unknown wallet ${walletId}`)
   return account.collateralPositions.reduce((sum, position) => {
     const market = state.markets[position.marketId]
-    if (!market || !position.collateralEnabled || market.spokeId !== spokeId) return sum
+    if (!market || !position.collateralEnabled) return sum
+    if (typeof scope === "string" && market.spokeId !== scope) return sum
+    if (typeof scope === "object" && position.marketId !== scope.marketId) return sum
     return sum + currentCollateralValueUsd6(position, market)
   }, 0n)
 }
 
-function snapshot(state: BorrowSystemState, walletId: string, spokeId?: BorrowSpokeId): SimulationSnapshot {
-  const metrics = spokeId
-    ? calculateSpokeCreditMetrics(state, walletId, spokeId)
-    : calculateCreditMetrics(state, walletId)
+function snapshot(state: BorrowSystemState, walletId: string, scope?: CreditScope): SimulationSnapshot {
+  const metrics = calculateScopedCreditMetrics(state, walletId, scope)
   return {
     state,
     metrics: {
-      collateralValueUsd6: spokeId
-        ? calculateSpokeCollateralValueUsd6(state, walletId, spokeId)
-        : calculateCollateralValueUsd6(state, walletId),
-      borrowCapacityUsd6: calculateBorrowCapacityUsd6(state, walletId, spokeId),
+      collateralValueUsd6: scopedCollateralValueUsd6(state, walletId, scope),
+      borrowCapacityUsd6: calculateBorrowCapacityUsd6(state, walletId, scope),
       availableBorrowCapacityUsd6: metrics.availableCreditUsd6,
       totalBorrowedUsd6: metrics.totalBorrowedUsd6,
-      currentLtvWad: calculateCurrentLtvWad(state, walletId, spokeId),
-      healthFactorWad: calculateHealthFactorWad(state, walletId, spokeId),
+      currentLtvWad: calculateCurrentLtvWad(state, walletId, scope),
+      healthFactorWad: calculateHealthFactorWad(state, walletId, scope),
     },
   }
 }
 
-function spokeForAction(state: BorrowSystemState, action: BorrowAction): BorrowSpokeId | undefined {
+/**
+ * The account an action reads: its market's, the same account Portfolio shows (each market is its own account on
+ * chain), so a preview's "before" health, collateral and available-to-borrow equal Portfolio's for that market.
+ */
+function scopeForAction(state: BorrowSystemState, action: BorrowAction): CreditScope | undefined {
   if (action.type === "borrow" || action.type === "supplyCollateral") {
-    return state.markets[action.marketId]?.spokeId
+    return { marketId: action.marketId }
   }
   if (action.type === "repay") {
-    return state.accounts[action.walletId]?.debtPositions.find((position) => position.id === action.debtPositionId)
-      ?.spokeId
+    const debt = state.accounts[action.walletId]?.debtPositions.find(
+      (position) => position.id === action.debtPositionId,
+    )
+    if (!debt) return undefined
+    return debt.marketId ? { marketId: debt.marketId } : debt.spokeId
   }
   if (action.type === "removeCollateral" || action.type === "liquidate") {
     const marketId = state.accounts[action.walletId]?.collateralPositions.find(
       (position) => position.id === action.positionId,
     )?.marketId
-    return marketId ? state.markets[marketId]?.spokeId : undefined
+    return marketId ? { marketId } : undefined
   }
   return undefined
 }
@@ -104,12 +109,12 @@ function previewAction<TAction extends BorrowAction>(
   state: BorrowSystemState,
   action: TAction,
 ): BorrowSimulationResult {
-  const spokeId = spokeForAction(state, action)
-  const before = snapshot(state, action.walletId, spokeId)
+  const scope = scopeForAction(state, action)
+  const before = snapshot(state, action.walletId, scope)
 
   try {
     const nextState = applyBorrowAction(state, action)
-    const after = snapshot(nextState, action.walletId, spokeId)
+    const after = snapshot(nextState, action.walletId, scope)
     return {
       actionType: action.type,
       allowed: true,

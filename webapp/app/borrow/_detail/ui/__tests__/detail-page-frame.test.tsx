@@ -167,7 +167,7 @@ describe("detail page frame", () => {
       name: "min-w-0 truncate font-normal text-foreground",
       crumbLinks: null,
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
-      identity: "min-w-0 border-b border-border pb-5 lg:col-span-2",
+      identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
       sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"],
       sidebarWrapper: "",

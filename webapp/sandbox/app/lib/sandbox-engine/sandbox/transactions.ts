@@ -252,13 +252,17 @@ async function syncBorrowProductCollateralRows(
     (sum, leg) => sum + (leg.collateralValueUsd6 ? usd6Number(leg.collateralValueUsd6) : 0),
     0,
   )
+  // This market's legs first: an older client sent the whole wallet's collateral on the position.
+  const legsCarryValue = (position.collateral ?? []).some((leg) => leg.collateralValueUsd6 !== undefined)
   const pledgedUsd =
     position.status === "closed"
       ? 0
       : Math.max(
           0,
-          position.collateralValueUsd ??
-            (position.collateralValueUsd6 ? usd6Number(position.collateralValueUsd6) : collateralFromLegs),
+          legsCarryValue
+            ? collateralFromLegs
+            : (position.collateralValueUsd ??
+                (position.collateralValueUsd6 ? usd6Number(position.collateralValueUsd6) : collateralFromLegs)),
         )
   const totalPoolUsd = Math.max(
     pledgedUsd,
@@ -629,6 +633,7 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
     string,
     { borrowCapacityUsd: number; liquidationValueUsd: number; totalBorrowedUsd: number }
   >()
+  const marketTotals = new Map<string, { liquidationValueUsd: number; totalBorrowedUsd: number }>()
 
   for (const position of open) {
     const [collateralRows, debtRows] = await Promise.all([
@@ -643,6 +648,8 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
     ])
     const spokeId = position.spokeId ?? position.marketSlug
     const spoke = spokeTotals.get(spokeId) ?? { borrowCapacityUsd: 0, liquidationValueUsd: 0, totalBorrowedUsd: 0 }
+    // Each market is its own account (credit-engine `calculateMarketCreditMetrics`), so its health is its own.
+    const market = marketTotals.get(position.marketSlug) ?? { liquidationValueUsd: 0, totalBorrowedUsd: 0 }
     for (const collateral of collateralRows) {
       if (collateral.collateralEnabled === false) continue
       let valueUsd: number
@@ -666,11 +673,14 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
       liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
       spoke.borrowCapacityUsd += valueUsd * (collateralFactorPct / 100)
       spoke.liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
+      market.liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
     }
     const positionDebtUsd = debtRows.reduce((sum, debt) => sum + usd6Number(debt.principalBorrowedUsd6), 0)
     totalBorrowedUsd += positionDebtUsd
     spoke.totalBorrowedUsd += positionDebtUsd
+    market.totalBorrowedUsd += positionDebtUsd
     spokeTotals.set(spokeId, spoke)
+    marketTotals.set(position.marketSlug, market)
   }
 
   const healthFactor = totalBorrowedUsd > 0 ? liquidationValueUsd / totalBorrowedUsd : null
@@ -691,6 +701,12 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
         spoke.totalBorrowedUsd > 0 ? spoke.liquidationValueUsd / spoke.totalBorrowedUsd : null,
       ),
     })),
+    markets: [...marketTotals.entries()]
+      .filter(([, market]) => market.totalBorrowedUsd > 0)
+      .map(([marketSlug, market]) => ({
+        marketSlug,
+        healthFactorWad: ratioToWad(market.liquidationValueUsd / market.totalBorrowedUsd),
+      })),
     trigger: trigger.slice(0, 100),
     at: now,
   })
@@ -820,6 +836,56 @@ async function priorMultiplyEquityUsd(
   return Math.max(0, collateralAmount * livePriceUsd - (prior.debtValueUsd ?? 0))
 }
 
+/**
+ * Move a Multiply market's parked "available" equity back into the wallet's liquid balance of the
+ * collateral token. Closing or reducing a loop once parked the equity it released in this bucket
+ * instead of the wallet, so a closed ETH loop never returned its ETH; the bucket is folded back into
+ * the wallet before every Multiply write, and released equity now goes to the wallet directly.
+ */
+async function sweepMultiplyAvailableToLiquid(
+  ctx: MutationCtx,
+  wallet: string,
+  marketSlug: string,
+  assetId: string,
+  now: number,
+) {
+  const rows = (
+    await ctx.db
+      .query("walletMultiplyBalances")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect()
+  ).filter((row) => row.marketId === marketSlug && row.state === "available" && row.valueUsd > 0)
+  if (rows.length === 0) return
+  const priceUsd = await multiplyCollateralPriceUsd(ctx, wallet, marketSlug, assetId, now)
+  for (const row of rows) {
+    const rowAsset = row.assetId ?? assetId
+    const tokens = priceUsd ? row.valueUsd / priceUsd : row.amount
+    await ctx.db.patch(row._id, { amount: 0, valueUsd: 0, updatedAt: now })
+    if (tokens > 0) {
+      await applyLiquidAssetDelta(ctx, wallet, rowAsset, canonicalTokenSymbolOrUpper(rowAsset), tokens, now, priceUsd)
+    }
+  }
+}
+
+/** The Multiply collateral token's price: the oracle, else the market row, else the wallet row's own. */
+async function multiplyCollateralPriceUsd(
+  ctx: MutationCtx,
+  wallet: string,
+  marketSlug: string,
+  assetId: string,
+  now: number,
+): Promise<number | undefined> {
+  const oraclePriceUsd = await validatedTokenPriceUsd(ctx, assetId, now)
+  if (oraclePriceUsd && oraclePriceUsd > 0) return oraclePriceUsd
+  const market = await ctx.db
+    .query("markets")
+    .withIndex("by_scope_slug", (q) => q.eq("scope", "multiply").eq("slug", marketSlug))
+    .unique()
+  if (market?.priceUsd && Number.isFinite(market.priceUsd) && market.priceUsd > 0) return market.priceUsd
+  const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
+  return liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : undefined
+}
+
 /** Resolve and validate the wallet-owned equity source for a Multiply increase. */
 async function multiplyLiquidDebit(
   ctx: MutationCtx,
@@ -834,21 +900,7 @@ async function multiplyLiquidDebit(
   const nextEquityUsd = Math.max(0, (args.position.collateralValueUsd ?? 0) - (args.position.debtValueUsd ?? 0))
   const increaseUsd = nextEquityUsd - previousEquityUsd
   if (increaseUsd <= 0.02) return null
-  const marketSlug = args.position.marketSlug
-  const assetId = liquidAssetIdFromArgs(args.position.assetId, marketSlug)
-  const multiplyRows = await ctx.db
-    .query("walletMultiplyBalances")
-    .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-    .collect()
-  const explicitUsd = multiplyRows
-    .filter((row) => row.marketId === marketSlug && row.assetId === assetId && row.state === "available")
-    .reduce((sum, row) => sum + row.valueUsd, 0)
-  if (explicitUsd > 0) {
-    if (explicitUsd + 0.02 < increaseUsd) {
-      throw codedError("INSUFFICIENT_BALANCE: not enough Multiply collateral for this action.")
-    }
-    return null
-  }
+  const assetId = liquidAssetIdFromArgs(args.position.assetId, args.position.marketSlug)
   const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
   if (!liquid || !(liquid.amount > 0)) {
     throw codedError("INSUFFICIENT_BALANCE: not enough wallet collateral for this Multiply action.")
@@ -861,7 +913,7 @@ async function multiplyLiquidDebit(
   if (!priceUsd || liquid.amount * priceUsd + 0.02 < increaseUsd) {
     throw codedError("INSUFFICIENT_BALANCE: not enough wallet collateral for this Multiply action.")
   }
-  return { assetId, symbol: liquid.symbol, tokenAmount: increaseUsd / priceUsd }
+  return { assetId, symbol: liquid.symbol, tokenAmount: Math.min(liquid.amount, increaseUsd / priceUsd) }
 }
 
 function _canonicalLedgerDelta(
@@ -1409,6 +1461,15 @@ export const recordTransaction = mutation({
         validateTransactionTransition(args, existing, lendSuppliedBeforeUsd)
         await assertBorrowCollateralConserved(ctx, wallet, args)
         await assertBorrowSolvent(ctx, args)
+        if (args.product === "multiply") {
+          await sweepMultiplyAvailableToLiquid(
+            ctx,
+            wallet,
+            marketSlug,
+            liquidAssetIdFromArgs(args.position.assetId ?? args.assetId, marketSlug),
+            now,
+          )
+        }
         multiplyDebit = await multiplyLiquidDebit(ctx, wallet, args, existing, now)
         const fields = {
           spokeId: args.position.spokeId,
@@ -1974,16 +2035,27 @@ async function applyProductBucketDelta(
         : liquid && liquid.amount > 0 && liquid.valueUsd > 0
           ? liquid.valueUsd / liquid.amount
           : undefined
-    await adjustProductBalanceUsd(
-      ctx,
-      "walletMultiplyBalances",
-      wallet,
-      { marketId: marketSlug, assetId: baseAsset, state: "available" },
-      canonicalTokenSymbolOrUpper(baseAsset),
-      previousEquityUsd - nextEquityUsd,
-      now,
-      multiplyPriceUsd,
-    )
+    // Equity a close or deleverage releases goes back to the wallet as the collateral token, the
+    // way an open took it from there (multiplyLiquidDebit). It used to be parked in a Multiply
+    // "available" bucket, so closing a $10K ETH loop never returned its ETH to the wallet.
+    // Only a close or a deleverage hands equity back, as the engine credits it. A loop rebuilds the position on its own
+    // equity, so what it loses to fees and swap prices is a cost: crediting it back minted $180 of USDC on a 1.5x → 3.8x
+    // USDC/GHO loop.
+    const releasedUsd = args.kind === "close" || args.kind === "deleverage" ? previousEquityUsd - nextEquityUsd : 0
+    if (releasedUsd > 0.000001) {
+      const releasePriceUsd = (await validatedTokenPriceUsd(ctx, baseAsset, now)) ?? multiplyPriceUsd
+      if (releasePriceUsd && releasePriceUsd > 0) {
+        await applyLiquidAssetDelta(
+          ctx,
+          wallet,
+          baseAsset,
+          canonicalTokenSymbolOrUpper(baseAsset),
+          releasedUsd / releasePriceUsd,
+          now,
+          releasePriceUsd,
+        )
+      }
+    }
     await upsertProductBalanceValue(ctx, "walletMultiplyBalances", wallet, {
       marketId: marketSlug,
       assetId: baseAsset,
@@ -2240,17 +2312,45 @@ export const getActivity = query({
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .order("desc")
       .take(limit)
-    // The starter grant and demo fixtures are written as transactions when the session opens.
-    // They are the visitor's starting portfolio, not things they did, so the feed starts after them.
-    const starterRows = await ctx.db
+    // SW3 (Josue, 5 Dec): the feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
+    // wallet's history there (its loops, pledges and supplies), so it is here too; only the demo fixtures written as
+    // the session opens (`seed-…`) are not the visitor's. A cooldown is listed from its tranche, as the notifications
+    // do, which covers the seeded one and the visitor's own alike, so its transaction row is not listed twice.
+    const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
+    // The Umbrella log's rows written with the fixtures (the seeded stakes) are not the visitor's either: the log
+    // lists from when the fixtures were written.
+    const allTxs = await ctx.db
       .query("transactions")
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .collect()
-    const starterCutoff = starterRows
-      .filter((t) => typeof t.intentId === "string" && /^(onboarding|seed)-/.test(t.intentId))
-      .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
-    const afterStarter = <T extends { at?: number }>(row: T) => (row.at ?? 0) > starterCutoff
-    const transactionItems = txs.filter(afterStarter).map((t) => ({
+    const seededAt = allTxs.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+    // When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures,
+    // else its last starter row. The filled swap the notifications open with (`starterHistory`) is listed from it.
+    const startAt =
+      seededAt ||
+      allTxs
+        .filter((t) => typeof t.intentId === "string" && t.intentId.startsWith("onboarding-"))
+        .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+    const starterSwapItems =
+      startAt > 0
+        ? [
+            {
+              source: "history" as const,
+              id: `history:${startAt}:fill`,
+              product: "swap",
+              kind: "swap",
+              status: "success",
+              amountUsd: 2_500,
+              // The token it bought, as a real swap row names it (its label's last token).
+              marketSlug: "usdt",
+              hash: "",
+              at: startAt - 9 * 60 * 60 * 1000,
+            },
+          ]
+        : []
+    const transactionItems = txs
+      .filter((t) => !isSeedFixture(t) && !(t.product === "umbrella" && t.kind === "startCooldown"))
+      .map((t) => ({
       source: "transaction" as const,
       id: t._id as string,
       product: t.product as string,
@@ -2262,7 +2362,9 @@ export const getActivity = query({
       hash: t.syntheticTxHash,
       at: t.at,
     }))
-    const activityItems = acts.filter(afterStarter).map((a) => {
+    const activityItems = acts
+      .filter((a) => a.kind !== "umbrella_startCooldown" && (a.at ?? 0) > seededAt)
+      .map((a) => {
       const umbrellaKind = a.kind.startsWith("umbrella_") ? a.kind.slice("umbrella_".length) : null
       return {
         source: "sandboxActivity" as const,
@@ -2276,10 +2378,50 @@ export const getActivity = query({
         at: a.at,
       }
     })
+    // A points redemption writes no ledger row (rewards.ts `redeemPoints`): it is listed from its own table, with no
+    // receipt to open, so the feed shows Redeem beside the visitor's other actions.
+    const redemptions = (await ctx.db
+      .query("sandboxRedemptions")
+      .filter((q) => q.eq(q.field("wallet"), wallet))
+      .collect()) as Array<{ _id: string; points: number; startsAt: number }>
+    const redemptionItems = redemptions
+      .map((r) => ({
+        source: "redemption" as const,
+        id: String(r._id),
+        product: "rewards",
+        kind: "redeem",
+        status: "success",
+        amountUsd: r.points,
+        marketSlug: null,
+        hash: "",
+        at: r.startsAt,
+      }))
+
+    const tranches = await ctx.db
+      .query("umbrellaCooldownTranches")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect()
+    const cooldownItems = tranches.map((tranche) => ({
+      source: "cooldown" as const,
+      id: String(tranche._id),
+      product: "umbrella",
+      kind: "startCooldown",
+      status: "success",
+      amountUsd: Number(tranche.amountUsd6) / 1e6,
+      marketSlug: tranche.marketId,
+      hash: "",
+      at: tranche.startedAt,
+    }))
     const identity = (item: { hash: string; product: string; kind: string; marketSlug: string | null }) =>
       `${item.hash}\u0000${item.product}\u0000${item.kind}\u0000${item.marketSlug ?? ""}`
     const transactionIdentities = new Set(transactionItems.map(identity))
-    const merged = [...transactionItems, ...activityItems.filter((item) => !transactionIdentities.has(identity(item)))]
+    const merged = [
+      ...transactionItems,
+      ...activityItems.filter((item) => !transactionIdentities.has(identity(item))),
+      ...redemptionItems,
+      ...cooldownItems,
+      ...starterSwapItems,
+    ]
     merged.sort((x, y) => y.at - x.at)
     return merged.slice(0, limit)
   },

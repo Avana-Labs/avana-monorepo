@@ -137,7 +137,8 @@ describe("separate accounts on one Spoke (F-051)", () => {
     expect(byId[custom.id]!.liquidationThresholdUsd).toBeCloseTo(8_955.55, 1)
     expect(byId[custom.id]!.borrowedUsd / byId[custom.id]!.liquidationThresholdUsd).toBeCloseTo(0.558, 3)
     expect(byId[custom.id]!.healthFactor).toBeCloseTo(1.7911, 4)
-    expect(byId[custom.id]!.remainingBorrowPowerUsd).toBeCloseTo(3_955.55, 1)
+    // "Available to borrow" is the borrow form's safe maximum (a health factor of 1.10): 8,955.55 / 1.10 − 5,000.
+    expect(byId[custom.id]!.remainingBorrowPowerUsd).toBeCloseTo(8_955.55 / 1.1 - 5_000, 1)
 
     expect(byId[full.id]!.borrowedUsd).toBeCloseTo(2_000, 2)
     expect(byId[full.id]!.liquidationThresholdUsd).toBeCloseTo(78_749.92, 1)

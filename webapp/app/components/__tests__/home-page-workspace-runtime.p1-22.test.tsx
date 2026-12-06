@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { HomePageWorkspaceRuntime } from "@/app/components/home-page-workspace-runtime"
@@ -8,22 +8,8 @@ const { loadAction, useBorrowSessionContext } = vi.hoisted(() => ({
   useBorrowSessionContext: vi.fn(() => ({ availableCollateralPools: [{ id: "pool" }] })),
 }))
 
-vi.mock("next/dynamic", () => ({
-  default: (loader: () => Promise<ComponentType>, options: { loading: ComponentType }) => {
-    const Component = lazy(async () => {
-      loadAction()
-      return { default: await loader() }
-    })
-    const Loading = options.loading
-    return function DynamicAction(props: Record<string, unknown>) {
-      return (
-        <Suspense fallback={<Loading />}>
-          <Component {...props} />
-        </Suspense>
-      )
-    }
-  },
-}))
+// The idle download is left to the selection here, so the test sees when the form's code is first fetched.
+vi.mock("@/app/components/deferred-render", () => ({ whenPageIdle: () => () => {} }))
 
 vi.mock("@/app/components/home/home-workspace-card", () => ({
   HomeWorkspaceCard: ({ children, onModeChange }: { children: ReactNode; onModeChange: (mode: string) => void }) => (
@@ -42,9 +28,13 @@ vi.mock("@/app/components/home/home-swap-action", () => ({
   HomeSwapAction: () => <div>Swap form</div>,
 }))
 
-vi.mock("@/app/components/action-page/borrow-action-page-client", () => ({
-  BorrowActionPageClient: ({ kind }: { kind: string }) => <div data-testid="borrow-action">{kind} form</div>,
-}))
+vi.mock("@/app/components/action-page/borrow-action-page-client", () => {
+  // Runs when the form's module is first imported: once, on the first non-Swap selection.
+  loadAction()
+  return {
+    BorrowActionPageClient: ({ kind }: { kind: string }) => <div data-testid="borrow-action">{kind} form</div>,
+  }
+})
 
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   AvanaSessionsProvider: ({ children }: { children: ReactNode }) => <>{children}</>,

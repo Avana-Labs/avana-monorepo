@@ -41,7 +41,7 @@ afterEach(() => {
 // Josue, 2 Dec 2026: every page's first line sits Umbrella's distance under the header. The notice strip carries the
 // gap Umbrella used to add by hand, so pages need no offset of their own.
 describe("the gap under the network notice", () => {
-  it.each(["/lend", "/borrow", "/loop/markets/x", "/portfolio", "/actions/lend/deposit", "/umbrella", "/"])(
+  it.each(["/loop/markets/x", "/portfolio", "/actions/lend/deposit", "/umbrella", "/"])(
     "%s: the strip carries the page's top gap",
     (pathname) => {
       nav.pathname = pathname
@@ -49,6 +49,33 @@ describe("the gap under the network notice", () => {
       expect(screen.getByTestId("network-notice-slot").className).toContain("mb-10 md:mb-6")
     },
   )
+
+  // MB3: on a phone the market lists' hero figures sat ~60px under the strip.
+  it.each(["/lend", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
+    nav.pathname = pathname
+    renderSlot("sandbox")
+    const names = screen.getByTestId("network-notice-slot").className.split(/\s+/)
+    expect(names).toEqual(expect.arrayContaining(["mb-4", "md:mb-6"]))
+    expect(names).not.toContain("mb-10")
+  })
+
+  // MB6: on a phone an action flow is full screen with its own "Step 2 of 4" header; the strip sat above it.
+  it("steps aside below lg in an action page's full-screen flow, and shows from lg", () => {
+    nav.pathname = "/actions/loop/loop"
+    render(
+      <NetworkModeProvider mode="sandbox">
+        <NetworkNoticeSlot fullScreenFlow />
+      </NetworkModeProvider>,
+    )
+    const slot = screen.getByTestId("network-notice-slot")
+    expect(slot.className).toContain("max-lg:hidden")
+    expect(screen.getByTestId("network-notice")).toHaveTextContent("You're in Sandbox. All activity is simulated.")
+  })
+
+  it("stays on every other page at every width", () => {
+    renderSlot("sandbox")
+    expect(screen.getByTestId("network-notice-slot").className).not.toContain("hidden")
+  })
 
   it.each(["/swap", "/ask"])("%s keeps its own layout", (pathname) => {
     nav.pathname = pathname

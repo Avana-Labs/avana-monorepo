@@ -16,7 +16,9 @@ export const RAIL_STICKY_CLASS = "lg:sticky lg:top-[88px] lg:z-10 lg:max-h-[calc
 /** The right rail: Hot markets, then Activity, both at full height. `className` places the rail in the page's grid. */
 export function PortfolioRail({ className }: { className?: string }) {
   return (
-    <aside className={cn("min-w-0", className)}>
+    // Below lg the rail stacks in the page column: its rows' 12px inset moves out into the gutter, so the titles and rows
+    // line up with Tokens, Pools and Learn above and below it (MB4). From lg it is its own column again.
+    <aside className={cn("-mx-3 min-w-0 lg:mx-0", className)}>
       <div className={cn("space-y-5", RAIL_STICKY_CLASS)} data-testid="portfolio2-rail">
         {/* P31: the large rows (Activity's are its own), so the rail keeps its weight beside the compact chart. */}
         <HotMarketsCard rowSize="large" />

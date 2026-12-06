@@ -76,24 +76,35 @@ function Surface({ children, className }: BlockProps) {
 }
 
 // Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the main column (the
-// 274px hero: its label, the 200px chart with the balance over its top-left corner and the ranges and line tabs under
-// it; then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
+// 226px hero: its greeting, balance and position summary beside the 184px chart with its line tabs and ranges (UX13); then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
 // with its flat sections: Hot markets (72px rows, 36px icons) and Activity (60px rows, 32px icons). Below lg it is one column with the rail under the
 // tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
 function PortfolioPageSkeleton() {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
-        {/* Hero (PortfolioHero): 20 + 8 + 200 + 8 + 38 = 274px. */}
-        <section className="h-[274px]">
-          <Skeleton className="h-5 w-40 rounded-xs" />
-          <div className="relative mt-2 h-[200px]">
-            <Skeleton className="h-full w-full rounded-radius-md" shimmer />
-            <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
-          </div>
-          <div className="mt-2 flex h-[38px] items-center justify-between gap-3">
-            <Skeleton className="h-6 w-48 rounded-xs" />
-            <Skeleton className="h-6 w-40 rounded-xs" />
+        {/* Hero (PortfolioHero, UX13): the greeting level with Hot markets, the balance and the position summary in a 13rem
+            column, ending level with the row on the 184px chart's foot: its line tabs on the left, the ranges on the
+            right, 226px in all from md; stacked on a phone, the row under the chart. */}
+        <section className="md:h-[226px]">
+          <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10">
+            <div className="flex flex-col md:justify-between md:pt-1.5">
+              <Skeleton className="mb-1.5 h-5 w-40 rounded-xs" />
+              <Skeleton className="h-5 w-32 rounded-xs" />
+              <Skeleton className="mt-2 h-4 w-36 rounded-xs" />
+              <div className="mt-5 space-y-2.5 border-t border-border pt-4">
+                <Skeleton className="h-5 w-full rounded-xs" />
+                <Skeleton className="h-5 w-full rounded-xs" />
+                <Skeleton className="h-5 w-full rounded-xs" />
+              </div>
+            </div>
+            <div>
+              <Skeleton className="h-[184px] w-full rounded-radius-md" shimmer />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <Skeleton className="h-[30px] w-40 rounded-xs" />
+                <Skeleton className="h-[30px] w-48 rounded-xs" />
+              </div>
+            </div>
           </div>
         </section>
 

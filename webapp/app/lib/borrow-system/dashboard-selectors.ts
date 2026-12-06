@@ -18,6 +18,7 @@ import {
   selectWalletBorrowSnapshot,
 } from "@/app/lib/borrow-system/selectors"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 
 function fixedToNumber(value: bigint, decimals: number) {
@@ -32,6 +33,22 @@ function accountHealthFactor(state: BorrowSystemState, walletId: string, marketI
   if (liveDebts.length === 0) return Number.POSITIVE_INFINITY
   const metrics = calculateMarketCreditMetrics(state, walletId, marketId)
   return metrics.totalBorrowedUsd6 > 0n ? fixedToNumber(metrics.healthFactorWad, 18) : Number.POSITIVE_INFINITY
+}
+
+/**
+ * "Available to borrow" on this market's account: what the borrow form's Max fills (`borrowLimits` safe maximum, a
+ * health factor of 1.10 within the borrowing power), from the same market-scoped metrics the borrow preview reads, so
+ * Portfolio and the form show one number. The asset's market liquidity is the form's own extra cap.
+ */
+export function availableToBorrowUsd(state: BorrowSystemState, walletId: string, marketId: string): number {
+  if (!state.accounts[walletId] || !state.markets[marketId]) return 0
+  const metrics = calculateMarketCreditMetrics(state, walletId, marketId)
+  return borrowLimits({
+    liquidationValueUsd: fixedToNumber(metrics.liquidationValueUsd6, 6),
+    debtUsd: fixedToNumber(metrics.totalBorrowedUsd6, 6),
+    borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6, 6),
+    liquidityUsd: null,
+  }).safeUsd
 }
 
 export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: string): SupplyRowContext[] {
@@ -63,14 +80,8 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
     const market = state.markets[pool.id]
     const feesUsd = position && market ? fixedToNumber(collateralInterestEarnedUsd6(position, market), 6) : 0
 
-    // Per-position borrow power: THIS pool's own collateral × its max LTV, minus
-    // this pool's own outstanding debt, clamped at zero. Previously this column read
-    // the whole-spoke available credit, so every collateral position sharing a spoke
-    // reported the SAME number and could exceed a single position's collateral. maxLtv
-    // is a percentage (e.g. 75); clamped at 100 so borrow power never exceeds collateral.
     const borrowedUsd = debts[pool.id] ?? 0
-    const poolBorrowPowerUsd = pool.collateralUsd * (Math.min(pool.maxLtv, 100) / 100)
-    const remainingBorrowPowerUsd = Math.max(0, poolBorrowPowerUsd - borrowedUsd)
+    const remainingBorrowPowerUsd = availableToBorrowUsd(state, walletId, pool.id)
 
     return {
       pool,

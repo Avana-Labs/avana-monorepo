@@ -99,6 +99,8 @@ export type MultiplyAction =
        * target must be above the position's current multiplier.
        */
       releverage?: boolean
+      /** With `releverage`: collateral tokens the wallet adds first (they leave the wallet), see simulateReleverage. */
+      addCollateralAmount?: number
       at?: number
     }
   | {

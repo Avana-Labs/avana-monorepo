@@ -31,6 +31,9 @@ export const STATUS_LINES = {
   noDebt: "No debt yet",
   noLoop: "No loop yet",
   noStake: "No stake yet",
+  // Umbrella's Cooldown when nothing more can start: the stake already cooling, or (on chain) an open unstake window.
+  stakeCooling: "{amount} cooling",
+  readyToUnstake: "Ready to unstake",
   noFees: "No fees yet",
   nothingToCollect: "Nothing to collect",
   cantBorrow: "Can't borrow {symbol}",

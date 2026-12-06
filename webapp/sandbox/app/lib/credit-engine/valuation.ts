@@ -13,6 +13,39 @@ function tokenAmountToUsd6(tokenAmount: bigint, priceUsd6: bigint) {
   return mulDiv(tokenAmount, priceUsd6, TOKEN_SCALE)
 }
 
+/** Unpledged LP tokens in the wallet at the market's live LP price. */
+export function walletLpValueUsd6(tokenAmount: bigint, market: Pick<BorrowMarketRecord, "snapshot">) {
+  return tokenAmountToUsd6(tokenAmount, market.snapshot.lpTokenPriceUsd6)
+}
+
+/**
+ * Every account's tracked wallet LP (`walletLpTokens`) repriced at the markets' current LP prices. Returns the same
+ * accounts object when no figure moved.
+ */
+export function repriceWalletLpBalances(
+  accounts: BorrowSystemState["accounts"],
+  markets: BorrowSystemState["markets"],
+): BorrowSystemState["accounts"] {
+  let next: BorrowSystemState["accounts"] | null = null
+  for (const [walletId, account] of Object.entries(accounts)) {
+    const tokens = account.walletLpTokens
+    if (!tokens) continue
+    let balances: Record<string, bigint> | null = null
+    for (const [marketId, tokenAmount] of Object.entries(tokens)) {
+      const market = markets[marketId]
+      if (!market || !(market.snapshot.lpTokenPriceUsd6 > 0n)) continue
+      const valueUsd6 = walletLpValueUsd6(tokenAmount, market)
+      if (account.walletLpBalancesUsd6[marketId] === valueUsd6) continue
+      balances ??= { ...account.walletLpBalancesUsd6 }
+      balances[marketId] = valueUsd6
+    }
+    if (!balances) continue
+    next ??= { ...accounts }
+    next[walletId] = { ...account, walletLpBalancesUsd6: balances }
+  }
+  return next ?? accounts
+}
+
 function currentCollateralTokenAmount(position: UserCollateralPosition, market: BorrowMarketRecord) {
   return sharesToAssets(position.collateralShares, market.snapshot.supplyIndexRay)
 }

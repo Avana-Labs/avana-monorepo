@@ -48,7 +48,8 @@ export function QuotaBanner({
         />
       </span>
 
-      <div className="flex items-center gap-2">
+      {/* Wraps in a narrow sidebar (260px) so the button never runs past the card's edge. */}
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">Resets at {resetsIn}</span>
         <button
           type="button"

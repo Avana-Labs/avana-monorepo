@@ -1,7 +1,13 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { HereMorph } from "@/app/components/morph"
-import { HERO_FIGURE_CLASS } from "@/app/lib/ui/type-scale"
+import { HERO_FIGURE_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
+
+/**
+ * `hero`: the page's one large figure (Rewards). `stat`: the hero's balance at a stat figure's size, as the Portfolio's
+ * tab figures (Wallet balance), its change line as `hero`'s.
+ */
+export type HeroBalanceVariant = "default" | "strong" | "quiet" | "hero" | "stat"
 
 type HeroBalanceDisplayProps = {
   value: string
@@ -17,7 +23,7 @@ type HeroBalanceDisplayProps = {
   valueSuffix?: ReactNode
   /** Optional node rendered under the delta (e.g. an "Assets · Debt" breakdown). Masked when hidden. */
   subtitle?: ReactNode
-  variant?: "default" | "strong" | "quiet" | "hero"
+  variant?: HeroBalanceVariant
   className?: string
 }
 
@@ -30,13 +36,17 @@ function HeroDeltaText({
   value: string
   tone: "positive" | "negative"
   meta?: string
-  variant?: "default" | "strong" | "quiet" | "hero"
+  variant?: HeroBalanceVariant
 }) {
   return (
-    <div className="flex items-center gap-2">
+    // One line whatever the meta says: hovering the chart swaps the meta for the sample's date, and a wrap there moved
+    // everything under the balance (UX24).
+    <div className="flex min-w-0 items-center gap-2">
       <div
         className={
-          tone === "positive" ? "flex items-center gap-1 text-[#01AACF]" : "flex items-center gap-1 text-rose-500"
+          tone === "positive"
+            ? "flex shrink-0 items-center gap-1 whitespace-nowrap text-[#01AACF]"
+            : "flex shrink-0 items-center gap-1 whitespace-nowrap text-rose-500"
         }
       >
         <span
@@ -54,7 +64,7 @@ function HeroDeltaText({
               ? "text-[15px] font-normal"
               : variant === "quiet"
                 ? "text-[13px] font-normal lg:text-[14px]"
-                : variant === "hero"
+                : variant === "hero" || variant === "stat"
                   ? "text-[13px] font-normal"
                   : "text-[14px] font-medium",
           )}
@@ -62,7 +72,7 @@ function HeroDeltaText({
           {value}
         </span>
       </div>
-      {meta ? <span className="text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
+      {meta ? <span className="min-w-0 truncate text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
     </div>
   )
 }
@@ -97,6 +107,8 @@ export function HeroBalanceDisplay({
               : // The page's one large figure (Portfolio 2's balance), its change line small under it.
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
+                : variant === "stat"
+                ? cn(STAT_VALUE_CLASS, "text-[20px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",

@@ -19,6 +19,7 @@ import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatTokenAmount } from "@/app/lib/format"
+import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -35,7 +36,7 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { cooldownView } from "./cooldown"
+import { cooldownPlan, cooldownView } from "./cooldown"
 import { umbrellaReceiptMetrics, type ClaimedReward } from "./receipt-metrics"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
@@ -52,6 +53,12 @@ const titles: Record<UmbrellaTransaction["action"], string> = {
   unstake: "Unstake",
   stakeSupply: "Stake",
   withdrawSupply: "Withdraw",
+}
+
+/** A reward amount as the form shows it: cents for a stablecoin ("11.43"), the app's token precision otherwise. */
+export function rewardAmountText(value: number, symbol: string) {
+  if (!isStableSymbol(symbol)) return formatTokenAmount(value)
+  return (Number.isFinite(value) ? value : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function enteredAmount(value: string, decimals: number) {
@@ -133,6 +140,8 @@ export function UmbrellaSidebar({
   const network = useActionNetworkGuard()
   const [tab, setTab] = useState<UmbrellaActionKind>(initialTab)
   const [input, setInput] = useState("")
+  // Whether the visitor has typed a cooldown amount; until then the field holds all the stake not already cooling.
+  const [cooldownTyped, setCooldownTyped] = useState(false)
   // The text a Max click filled in: while the field still reads it, the action uses the exact limit, so the rounded
   // display never leaves dust behind.
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
@@ -151,6 +160,7 @@ export function UmbrellaSidebar({
     if (session.busy) return
     setTab(next)
     setInput("")
+    setCooldownTyped(false)
     setReview(false)
     session.clearTransaction()
   }
@@ -194,20 +204,23 @@ export function UmbrellaSidebar({
   const stakeFeeBps = BigInt(frontendFeeBps("stake"))
   const balanceAfterFee = position ? (position.balance * 10_000n) / (10_000n + stakeFeeBps) : 0n
   const maxStake = position ? (balanceAfterFee < position.maxDeposit ? balanceAfterFee : position.maxDeposit) : 0n
-  const limit = tab === "stake" ? maxStake : (position?.maxWithdraw ?? 0n)
+  const plan = cooldownPlan(position)
+  // The Sandbox's cooldown takes a typed amount (concurrent cooldowns); on chain it is always the full balance.
+  const cooldownEditable = tab === "cooldown" && plan.partial
+  const limit = tab === "stake" ? maxStake : tab === "cooldown" ? plan.limit : (position?.maxWithdraw ?? 0n)
   const claimValue = rewardValueUsd(entry)
   const price = Number(market.priceUsd8) / 1e8
+  const typedAmount = maxedAmount !== null ? (maxedAmount < limit ? maxedAmount : limit) : enteredAmount(input, decimals)
   const amount =
     tab === "cooldown"
-      ? (position?.staked ?? 0n)
-      : maxedAmount !== null
-        ? maxedAmount < limit
-          ? maxedAmount
-          : limit
-        : enteredAmount(input, decimals)
+      ? // An untouched field means all the stake not already cooling.
+        cooldownEditable && cooldownTyped
+        ? typedAmount
+        : plan.limit
+      : typedAmount
   const cooldown = cooldownView(t, market, position)
   const status = cooldown.status
-  const canCooldown = !!position?.shares && (status === "idle" || status === "expired")
+  const canCooldown = plan.canStart
   const hasRewards = position?.rewards.some((reward) => reward.amount > 0n) ?? false
   const blockedReason =
     entry.marketError || entry.walletError
@@ -218,15 +231,19 @@ export function UmbrellaSidebar({
           ? "No rewards to claim"
           : tab === "cooldown" && !canCooldown
             ? "Start a new cooldown when the current window has closed."
-            : tab === "unstake" && status !== "ready"
-              ? status === "expired"
-                ? "Withdrawal window expired. Restart cooldown."
-                : "Complete cooldown before withdrawing."
-              : (tab === "stake" || tab === "unstake") && (amount <= 0n || amount > limit)
-                ? amount <= 0n
-                  ? "Enter a positive amount within the token precision."
-                  : "Amount exceeds the available balance."
-                : null
+            : cooldownEditable && (amount <= 0n || amount > limit)
+              ? amount <= 0n
+                ? "Enter a positive amount within the token precision."
+                : "Amount exceeds the available balance."
+              : tab === "unstake" && status !== "ready"
+                ? status === "expired"
+                  ? "Withdrawal window expired. Restart cooldown."
+                  : "Complete cooldown before withdrawing."
+                : (tab === "stake" || tab === "unstake") && (amount <= 0n || amount > limit)
+                  ? amount <= 0n
+                    ? "Enter a positive amount within the token precision."
+                    : "Amount exceeds the available balance."
+                  : null
   const allowed =
     access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
@@ -243,29 +260,39 @@ export function UmbrellaSidebar({
         ? {
             action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
           }
-        : position && position.balance === 0n && tab === "stake" && market.active
-          ? {
-              action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
+        : position && tab === "cooldown" && !canCooldown
+          ? // Why the button waits: the stake already cooling, or an open unstake window on chain.
+            {
+              status:
+                !plan.partial && status === "ready"
+                  ? t(STATUS_LINES.readyToUnstake)
+                  : t(STATUS_LINES.stakeCooling).replace("{amount}", tokenAmount(plan.cooling, decimals, symbol)),
             }
-          : null
+          : position && position.balance === 0n && tab === "stake" && market.active
+            ? {
+                action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
+              }
+            : null
   const amountUsd = tab === "claim" ? claimValue : assetAmount(amount, decimals) * price
   const underlyingRewards = position?.rewards.every(
     (reward) => reward.token.toLowerCase() === entry.deployments[0].asset.toLowerCase(),
   )
+  const rewardTotal = position?.rewards.reduce((sum, reward) => sum + reward.amount, 0n) ?? 0n
   const displayAmount =
-    tab === "cooldown"
-      ? formatTokenAmount(assetAmount(position?.staked ?? 0n, decimals))
+    tab === "cooldown" && !(cooldownEditable && cooldownTyped)
+      ? cooldownEditable
+        ? maxFillAmount(formatUnits(plan.limit, decimals), tokenInputDecimals(price, decimals))
+        : formatTokenAmount(assetAmount(plan.limit, decimals))
       : tab === "claim"
         ? underlyingRewards
-          ? formatTokenAmount(
-              assetAmount(position?.rewards.reduce((sum, reward) => sum + reward.amount, 0n) ?? 0n, decimals),
-            )
+          ? rewardAmountText(assetAmount(rewardTotal, decimals), symbol)
           : "—"
         : input
-  const amountLabel =
-    tab === "claim"
-      ? position?.rewards.map((reward) => tokenAmount(reward.amount, reward.decimals, reward.symbol)).join(", ") || "—"
-      : tokenAmount(amount, decimals, market.symbol)
+  const claimLabel =
+    position?.rewards
+      .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals), reward.symbol)} ${reward.symbol}`)
+      .join(", ") || "—"
+  const amountLabel = tab === "claim" ? claimLabel : tokenAmount(amount, decimals, market.symbol)
   const preview: ActionPreviewUi = {
     allowed,
     amountLabel,
@@ -278,9 +305,12 @@ export function UmbrellaSidebar({
     rateValue: tab === "claim" ? formatUsd(claimValue) : formatPct(market.rewardApr),
     marketLabel: "Covered reserve",
     marketValue: `${market.symbol} Hub Reserve`,
-    balanceLabel: tab === "stake" ? "Wallet balance" : "Staked balance",
+    // Claim's balance line is what it claims, not the stake.
+    balanceLabel: tab === "stake" ? "Wallet balance" : tab === "claim" ? "Claimable rewards" : "Staked balance",
     balanceValue: position
-      ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
+      ? tab === "claim"
+        ? claimLabel
+        : tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
       : "—",
     maxAmount: assetAmount(limit, decimals),
     // The summary shows the Reward APR and the fees; on Cooldown and Unstake the cooldown's state too, since those
@@ -290,6 +320,10 @@ export function UmbrellaSidebar({
       ...(tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
+            // The Sandbox's cooldown takes part of the stake: show how much is already cooling.
+            ...(cooldownEditable && plan.cooling > 0n
+              ? [{ id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) }]
+              : []),
             { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const },
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
@@ -313,7 +347,11 @@ export function UmbrellaSidebar({
         : null,
     warnings:
       tab === "cooldown"
-        ? ["Cooldown applies to your full staking balance. Stake remains slashable during cooldown."]
+        ? [
+            plan.partial
+              ? "Your cooling stake continues to earn rewards and remains slashable."
+              : "Cooldown applies to your full staking balance. Stake remains slashable during cooldown.",
+          ]
         : [],
     ...(walletSteps ? { walletSteps } : {}),
   }
@@ -329,6 +367,7 @@ export function UmbrellaSidebar({
   function reset() {
     session.clearTransaction()
     setInput("")
+    setCooldownTyped(false)
     setReview(false)
   }
 
@@ -396,6 +435,8 @@ export function UmbrellaSidebar({
         blockedReason={network.blockedReason ?? blockedReason}
         primaryPending={session.busy}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
+        // A claim's review has no amount card: the rewards it takes lead the summary.
+        leadRows={tab === "claim" ? [{ id: "claim-amount", label: "Claimable rewards", value: claimLabel }] : undefined}
       />
     ) : (
       <ActionConfigureStage
@@ -403,7 +444,10 @@ export function UmbrellaSidebar({
         verb={title}
         inputLabel={title}
         amount={displayAmount}
-        onAmountChange={setInput}
+        onAmountChange={(value) => {
+          setInput(value)
+          if (tab === "cooldown") setCooldownTyped(true)
+        }}
         preview={preview}
         nextStep={nextStep}
         assetSymbol={market.symbol}
@@ -415,6 +459,7 @@ export function UmbrellaSidebar({
           if (!session.busy) {
             onMarketChange(id)
             setInput("")
+            setCooldownTyped(false)
             setReview(false)
             session.clearTransaction()
           }
@@ -424,7 +469,7 @@ export function UmbrellaSidebar({
         }}
         onSecondary={() => setInput("")}
         singlePrimaryCta
-        amountReadOnly={tab === "claim" || tab === "cooldown"}
+        amountReadOnly={tab === "claim" || (tab === "cooldown" && !cooldownEditable)}
         showBalance
         balanceLabel={preview.balanceLabel}
         balanceValue={preview.balanceValue}
@@ -432,6 +477,7 @@ export function UmbrellaSidebar({
           const filled = maxFillAmount(formatUnits(limit, decimals), tokenInputDecimals(price, decimals))
           setInput(filled)
           setMaxFilled({ text: filled, amount: limit })
+          if (tab === "cooldown") setCooldownTyped(true)
         }}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
         deferDetailsUntilAmount

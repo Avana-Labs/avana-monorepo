@@ -350,7 +350,8 @@ export function ActionConfigureStage({
     const timer = window.setTimeout(() => setHeldPreview(null), HELD_PREVIEW_MS)
     return () => window.clearTimeout(timer)
   }, [amount, amountEntered, preview])
-  const shownPreview = preview ?? (amountEntered ? heldPreview : null)
+  // A blocked preview is not held: its "Action unavailable" stayed up after the amount was corrected (SQ20).
+  const shownPreview = preview ?? (amountEntered && heldPreview?.allowed ? heldPreview : null)
   // The summary states the action's network cost; a preview that carries its own (a swap quote's) keeps it.
   const summaryPreview =
     shownPreview && networkCostLabel !== undefined && shownPreview.networkCostLabel === undefined

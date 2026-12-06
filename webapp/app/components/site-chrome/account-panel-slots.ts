@@ -47,15 +47,40 @@ export function useAccountPanelSlotRef(kind: AccountPanelSlotKind) {
   )
 }
 
-const hasSlots = () => slots.length > 0
+/**
+ * Set when the pointer or focus reaches the account trigger (UX8): the panel's total starts loading and settling then,
+ * so the first open shows it at once instead of a placeholder. It stays set for the page's life once reached.
+ */
+let warm = false
+
+/** Called on the account trigger's hover or focus: start the panel's total before the click. */
+export function warmAccountPanel(): void {
+  if (warm) return
+  warm = true
+  emit()
+}
+
+/** Tests only: forget the warm-up, as a fresh page would. */
+export function resetAccountPanelWarmForTests(): void {
+  warm = false
+}
+
+const isWarmOrOpen = () => warm || slots.length > 0
+const isWarm = () => warm
 const noSlots = () => false
 
 /**
- * Whether an account panel is open (its slots are mounted). The session providers then widen their route's scope to
- * Portfolio's, so the panel's total and Activity read the same sessions on every page (AN-11).
+ * Whether an account panel is open (its slots are mounted) or about to be (its trigger was reached). The session
+ * providers then widen their route's scope to Portfolio's, so the panel's total and Activity read the same sessions on
+ * every page (AN-11).
  */
 export function useAccountPanelOpen(): boolean {
-  return useSyncExternalStore(subscribe, hasSlots, noSlots)
+  return useSyncExternalStore(subscribe, isWarmOrOpen, noSlots)
+}
+
+/** Whether the account trigger has been reached, so the page tree settles the panel's total ahead of the open. */
+export function useAccountPanelWarm(): boolean {
+  return useSyncExternalStore(subscribe, isWarm, noSlots)
 }
 
 /** The slots open right now (read by the page tree's host). */

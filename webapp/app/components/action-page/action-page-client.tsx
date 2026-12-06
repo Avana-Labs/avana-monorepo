@@ -1,18 +1,46 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import { createContext, useContext } from "react"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
-import { isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
+import { getActionDescriptor, isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
 import { ActionNotFound } from "@/app/components/action-page/action-not-found"
+import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { BorrowActionPageClient } from "@/app/components/action-page/borrow-action-page-client"
 import { LendActionPageClient } from "@/app/components/action-page/lend-action-page-client"
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { ActionLoadingPanel, ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+
+/** The Loop page being loaded, so its placeholder is drawn in the page's own frame. */
+type LoopLoading = { kind: "loop" | "deleverage" | "close"; closeHref: string; picker: boolean }
+const LoopLoadingContext = createContext<LoopLoading | null>(null)
+
+/**
+ * The Loop page while its client loads: the page's own shell, title and "Collateral" card with its button, as the
+ * loaded page draws its loading state. A bare "Amount / Continue" box filled the screen for ~3 s first (SQ21).
+ */
+export function LoopActionLoading() {
+  const { t } = useTranslation()
+  const loading = useContext(LoopLoadingContext)
+  if (!loading) return <ActionSessionLoading />
+  const title = loading.kind === "loop" ? t("Loop") : loading.kind === "deleverage" ? t("Deleverage") : t("Close position")
+  return (
+    <ActionPageShell
+      title={title}
+      closeHref={loading.closeHref}
+      mode="page"
+      flowHeaderStage={loading.picker ? "select" : "configure"}
+    >
+      <ActionLoadingPanel label="Collateral" actionLabel={getActionDescriptor("loop", loading.kind).primaryVerb} />
+    </ActionPageShell>
+  )
+}
 
 // The actions route is close to its bundle budget: Loop's client loads only on a Loop action.
 const LoopActionPageClient = dynamic(
   () => import("@/app/components/action-page/loop-action-page-client").then((mod) => mod.LoopActionPageClient),
-  { loading: () => <ActionSessionLoading /> },
+  { loading: () => <LoopActionLoading /> },
 )
 
 export function ActionPageClient({
@@ -70,14 +98,19 @@ export function ActionPageClient({
   }
 
   if (product === "loop") {
+    const loopKind = resolvedKind as "loop" | "deleverage" | "close"
     return (
-      <LoopActionPageClient
-        kind={resolvedKind as "loop" | "deleverage" | "close"}
-        closeHref={closeHref ?? "/loop"}
-        initialMarketId={initialMarketId}
-        initialPositionId={initialPositionId}
-        initialLeverage={initialLeverage}
-      />
+      <LoopLoadingContext.Provider
+        value={{ kind: loopKind, closeHref: closeHref ?? "/loop", picker: !initialMarketId && !initialPositionId }}
+      >
+        <LoopActionPageClient
+          kind={loopKind}
+          closeHref={closeHref ?? "/loop"}
+          initialMarketId={initialMarketId}
+          initialPositionId={initialPositionId}
+          initialLeverage={initialLeverage}
+        />
+      </LoopLoadingContext.Provider>
     )
   }
 

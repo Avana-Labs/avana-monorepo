@@ -63,7 +63,7 @@ describe("borrow debt actions", () => {
     expect(remaining?.debtSharesUsd6).toBe(parseFixed("100", 6))
   })
 
-  it("rejects a borrow when the wallet has no collateral in the target spoke", () => {
+  it("rejects a borrow when the wallet has no collateral in the target market", () => {
     const state = makeExampleBorrowSystemState()
     state.accounts["wallet-1"]!.collateralPositions = state.accounts["wallet-1"]!.collateralPositions.filter(
       (position) => position.marketId !== EXAMPLE_CURVE_MARKET_ID,
@@ -77,10 +77,10 @@ describe("borrow debt actions", () => {
         assetId: EXAMPLE_CURVE_USDT_ASSET_ID,
         amountUsd6: parseFixed("300", 6),
       }),
-    ).toThrow("Wallet wallet-1 has no collateral in spoke pumpswap")
+    ).toThrow(`Wallet wallet-1 has no collateral in market ${EXAMPLE_CURVE_MARKET_ID}`)
   })
 
-  it("rejects a borrow when the target spoke is out of borrowing power even if wallet-wide credit remains", () => {
+  it("rejects a borrow when the target market is out of borrowing power even if wallet-wide credit remains", () => {
     const state = makeExampleBorrowSystemState()
     const uniPosition = state.accounts["wallet-1"]!.collateralPositions.find(
       (position) => position.marketId === EXAMPLE_UNI_MARKET_ID,
@@ -97,7 +97,7 @@ describe("borrow debt actions", () => {
         assetId: EXAMPLE_UNI_USDC_ASSET_ID,
         amountUsd6: parseFixed("300", 6),
       }),
-    ).toThrow("Wallet wallet-1 does not have enough available credit in spoke uni-v3-bluechip")
+    ).toThrow(`Wallet wallet-1 does not have enough available credit in market ${EXAMPLE_UNI_MARKET_ID}`)
   })
 
   it("initializes first debt in a new spoke from the neutral debt index", () => {

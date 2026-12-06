@@ -285,6 +285,12 @@ export function useMorphPartName(key: string, part: MorphPartName, on = true): s
 /**
  * One morphing part. The row and the detail page wrap their matching pieces in the same part; a
  * part with no partner on the other side simply appears or disappears with its page.
+ *
+ * A part remounts when its name changes rather than being renamed in place (UX5). React forgets a name only when the
+ * part carrying it unmounts: renamed in place (the loading shell's parts giving theirs up once the arrival lands, a row
+ * no longer pressed), the old name stays on its books, and the next part to take it, the page's own hero, is reported
+ * as a second ViewTransition under one name. The parts wrap icons, a title or a figure, so remounting them is cheap,
+ * and an icon already shown is drawn again at once from the browser's image cache.
  */
 export function MorphPart({
   morphKey: key,
@@ -297,8 +303,9 @@ export function MorphPart({
   on?: boolean
   children: ReactNode
 }) {
+  const name = useMorphPartName(key, part, on)
   return (
-    <ViewTransition name={useMorphPartName(key, part, on)} share={PART_CLASS[part]} default="none">
+    <ViewTransition key={name ?? "unnamed"} name={name} share={PART_CLASS[part]} default="none">
       {children}
     </ViewTransition>
   )

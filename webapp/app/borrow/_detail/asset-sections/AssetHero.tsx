@@ -33,11 +33,14 @@ export function AssetHeroIdentity({
   leading,
   actions,
   className,
+  spokeName,
 }: {
   detail: AssetDetail
   leading?: React.ReactNode
   actions?: React.ReactNode
   className?: string
+  /** The Spoke's listing name from a market on it ("Uniswap v3 Stable"), when the asset's own labels carry none. */
+  spokeName?: string | null
 }) {
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
@@ -52,6 +55,7 @@ export function AssetHeroIdentity({
     venueLabel: heroVenueLabel(
       detail.row?.contextLabel,
       detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
+      spokeName,
     ),
     chainLabel: detail.hero.chain,
     contract,

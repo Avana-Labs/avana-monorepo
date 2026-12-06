@@ -8,6 +8,7 @@ import type { SandboxActionResult, TransactionHistoryItem } from "@sandbox/app/l
 import type { LendSandboxActionResult } from "@sandbox/app/lib/lend-system/contracts"
 import type { MultiplySandboxActionResult } from "@sandbox/app/lib/multiply-system/contracts"
 import { RAY, TOKEN_SCALE } from "@sandbox/app/lib/credit-engine/units"
+import { totalDebtValueUsd6 } from "@sandbox/app/lib/credit-engine/valuation"
 import { getSwapAsset } from "@sandbox/app/lib/swap-system/catalog"
 import type { SwapTransactionRecord } from "@sandbox/app/lib/swap-system/transaction-adapter"
 
@@ -264,14 +265,32 @@ export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: st
       principalBorrowedUsd6: position.principalBorrowedUsd6.toString(),
     }))
 
+  // This position is one market's, so its collateral is that market's legs. The preview's
+  // collateral is the whole wallet's: stored here it read every pool as fully pledged, so pledging
+  // $10K of a $32K LP (or removing 25% of a pledge) left "Unpledged LP $0.00".
+  const marketCollateralUsd6 = collateral.some((leg) => leg.collateralValueUsd6 !== undefined)
+    ? collateral.reduce((sum, leg) => sum + BigInt(leg.collateralValueUsd6 ?? "0"), 0n)
+    : collateral.length === 0
+      ? 0n
+      : result.preview.after.collateralValueUsd6
+
+  // Likewise its debt is that market's account's debt (each market is its own account; a debt carries one market), the
+  // figure Portfolio's market row reads. The preview's total could be another scope's: the server sums this field per
+  // position, so a wider total counted the same debt once per pool and inflated total debt and health.
+  // Valued as the engine's market account values it (`totalDebtValueUsd6`, repriced to spot).
+  const marketDebtUsd6 = totalDebtValueUsd6(
+    { ...account, debtPositions: account.debtPositions.filter((position) => position.marketId === marketSlug) },
+    result.state.assets,
+  )
+
   return {
     ...base,
     marketSlug,
     position: {
       status: collateral.length === 0 && debt.length === 0 ? "closed" : "open",
       marketSlug,
-      collateralValueUsd6: result.preview.after.collateralValueUsd6.toString(),
-      debtValueUsd6: result.preview.after.totalBorrowedUsd6.toString(),
+      collateralValueUsd6: marketCollateralUsd6.toString(),
+      debtValueUsd6: marketDebtUsd6.toString(),
       collateral,
       debt,
     },

@@ -19,6 +19,7 @@ import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
+import { assertSandboxSnapshotBounds, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
@@ -464,8 +465,10 @@ export const enqueueTurn = mutation({
     model: v.optional(askAiModelValidator),
     /** False runs the turn without the Aave tools; absent uses the wallet's saved choice (default true). */
     aaveData: v.optional(v.boolean()),
+    /** Sent from Sandbox only: the tab's simulated positions, which Ask AI cannot read anywhere else. */
+    sandboxSnapshot: v.optional(sandboxSnapshotValidator),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
     const text = prompt.trim()
@@ -486,6 +489,13 @@ export const enqueueTurn = mutation({
         "ASK_AI_GENERATION_FAILED",
         `Message must contain 1 to ${ASK_AI_CONFIG.maxInputCharacters} characters`,
       )
+    if (sandboxSnapshot) {
+      try {
+        assertSandboxSnapshotBounds(sandboxSnapshot)
+      } catch (error) {
+        throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Sandbox snapshot is invalid")
+      }
+    }
     const [queued, threadTurns] = await Promise.all([
       ctx.db
         .query("askAITurns")
@@ -525,6 +535,7 @@ export const enqueueTurn = mutation({
       prompt: text,
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
+      ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,

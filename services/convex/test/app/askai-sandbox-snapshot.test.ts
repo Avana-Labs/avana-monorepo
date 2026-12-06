@@ -1,0 +1,156 @@
+// @vitest-environment edge-runtime
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+import { register as registerAgent } from "@convex-dev/agent/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
+import { describe, expect, it } from "vitest"
+import schema from "../../convex/schema"
+import { api, internal } from "../../convex/_generated/api"
+import type { SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+
+const modules = import.meta.glob("../../convex/**/*.*s")
+function setup() {
+  const t = convexTest(schema, modules)
+  registerAgent(t)
+  registerRateLimiter(t)
+  return t
+}
+
+const SNAPSHOT: SandboxSnapshot = {
+  asOf: 1_765_000_000_000,
+  netValueUsd: 12_500,
+  walletUsd: 2_000,
+  suppliedUsd: 7_300,
+  borrowedUsd: 4_000,
+  availableToBorrowUsd: 1_500,
+  netApyPct: 4.2,
+  lowestHealthFactor: 1.62,
+  lowestHealthWhere: "WETH / USDC",
+  wallet: [{ symbol: "USDC", amount: 2_000, valueUsd: 2_000 }],
+  lend: [
+    { symbol: "USDC", amount: 5_000, valueUsd: 5_000, apyPct: 5 },
+    { symbol: "WETH", amount: 1, valueUsd: 2_300, apyPct: 2 },
+  ],
+  borrow: [
+    {
+      venue: "Uniswap v3",
+      pair: "WETH / USDC",
+      collateralUsd: 8_000,
+      debtUsd: 3_000,
+      availableUsd: 1_500,
+      healthFactor: 1.62,
+      debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1 }],
+    },
+  ],
+  loops: [{ pair: "wstETH / WETH", collateralUsd: 4_000, debtUsd: 1_000, debtSymbol: "WETH", leverage: 1.33 }],
+}
+
+/** A running turn this test owns, so no scheduled work moves it between the insert and the read. */
+async function runningTurn(t: ReturnType<typeof setup>, sandboxSnapshot?: SandboxSnapshot) {
+  return t.run((ctx) =>
+    ctx.db.insert("askAITurns", {
+      threadId: "thread-sandbox",
+      ownerSubject: "ask-guest:sandbox",
+      clientRequestId: `sandbox-${sandboxSnapshot ? "with" : "without"}`,
+      promptMessageId: `sandbox-message-${sandboxSnapshot ? "with" : "without"}`,
+      prompt: "What's in my portfolio?",
+      ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
+      status: "running",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    }),
+  )
+}
+
+describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
+  it("stores the tab's snapshot on the turn a guest enqueues", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:sandbox-enqueue" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const turn = await guest.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "How is my Sandbox portfolio doing?",
+      clientRequestId: "sandbox-enqueue",
+      sandboxSnapshot: SNAPSHOT,
+    })
+    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ sandboxSnapshot: SNAPSHOT })
+  })
+
+  it("refuses a snapshot past its bounds", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:sandbox-bounds" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const enqueue = (sandboxSnapshot: SandboxSnapshot, clientRequestId: string) =>
+      guest.mutation(api.askAI.enqueueTurn, {
+        threadId: thread.threadId,
+        prompt: "My portfolio",
+        clientRequestId,
+        sandboxSnapshot,
+      })
+    const row = { symbol: "USDC", amount: 1, valueUsd: 1 }
+    await expect(enqueue({ ...SNAPSHOT, wallet: Array.from({ length: 41 }, () => row) }, "rows")).rejects.toThrow(
+      /too many rows/,
+    )
+    await expect(enqueue({ ...SNAPSHOT, lowestHealthWhere: "x".repeat(81) }, "text")).rejects.toThrow(/too long/)
+    await expect(enqueue({ ...SNAPSHOT, netValueUsd: Number.POSITIVE_INFINITY }, "finite")).rejects.toThrow(
+      /finite/,
+    )
+  })
+
+  it("answers the portfolio, capacity, risk and projection tools as simulated Sandbox figures", async () => {
+    const t = setup()
+    const turnId = await runningTurn(t, SNAPSHOT)
+
+    const portfolio = await t.query(internal.askAITools.portfolioForTurn, { turnId })
+    expect(portfolio).toMatchObject({
+      simulated: true,
+      dataSource: "sandbox",
+      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 3_200, netValueUsd: 12_500 },
+    })
+    expect(portfolio.walletRequired).toBeUndefined()
+    expect(portfolio.borrow).toEqual([
+      expect.objectContaining({ symbol: "WETH / USDC", valueUsd: 8_000, state: "collateral" }),
+      expect.objectContaining({ symbol: "GHO", valueUsd: 3_000, state: "debt" }),
+    ])
+
+    // The Borrow product's own figures: the loop's debt is not Borrow debt.
+    expect(await t.query(internal.askAITools.borrowCapacityForTurn, { turnId })).toMatchObject({
+      simulated: true,
+      capacity: {
+        availableBorrowCapacityUsd: 1_500,
+        healthFactor: 1.62,
+        totalBorrowedUsd: 3_000,
+        borrowCapacityUsd: 4_500,
+        collateralValueUsd: 8_000,
+        currentLtv: 0.375,
+      },
+    })
+    expect(await t.query(internal.askAITools.positionRiskForTurn, { turnId })).toMatchObject({
+      simulated: true,
+      engine: { borrow: { healthFactor: 1.62, totalBorrowedUsd: 3_000 } },
+      loops: [{ pair: "wstETH / WETH", debtSymbol: "WETH" }],
+    })
+    // 5,000 at 5% and 2,300 at 2% over 365 days.
+    expect(
+      await t.query(internal.askAITools.engineSnapshotForTurn, { turnId, lendProjectionDays: 365 }),
+    ).toMatchObject({ simulated: true, summary: { lendPrincipalUsd: 7_300, lendProjectedYieldUsd: 296 } })
+    expect(
+      await t.query(internal.askAITools.simulateBorrowForTurn, {
+        turnId,
+        positionId: "any",
+        additionalBorrowAmount: 100,
+        borrowAsset: "GHO",
+      }),
+    ).toMatchObject({ simulated: true, unavailable: true })
+  })
+
+  it("keeps answering 'not available yet' for a turn without a snapshot", async () => {
+    const t = setup()
+    const turnId = await runningTurn(t)
+    expect(await t.query(internal.askAITools.portfolioForTurn, { turnId })).toEqual({
+      walletRequired: true,
+      message: expect.any(String),
+    })
+  })
+})

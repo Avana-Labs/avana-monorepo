@@ -1,9 +1,9 @@
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 
-// The open flow caps collateral at a per-market USD bucket in `walletBalancesUsd`. Convex only
-// writes an explicit multiplyBalances row when a prior multiply flow parked collateral there, so
-// when none exists the bucket is derived from the wallet's real liquid holdings of that token —
-// otherwise a wallet merely holding the token blocks with "Max 0".
+// The open flow caps collateral at a per-market USD bucket in `walletBalancesUsd`: the wallet's real
+// liquid holdings of the market's collateral token, plus any equity an older close parked in an
+// explicit multiplyBalances "available" row (the engine folds that row back into the wallet on the
+// next Multiply write, so both are spendable).
 
 /** A wallet's liquid holding of a single token (walletLiquidBalances view, minimally typed). */
 type MultiplyLiquidHolding = {
@@ -13,9 +13,10 @@ type MultiplyLiquidHolding = {
 }
 
 /**
- * Per-market collateral budget (USD), keyed by market id. Explicit `multiplyBalances` "available"
- * buckets always win; a missing or zero bucket falls back to the wallet's liquid holding of that
- * market's collateral token, matched by symbol case-insensitively.
+ * Per-market collateral budget (USD), keyed by market id: the wallet's liquid holding of that
+ * market's collateral token, matched by symbol case-insensitively, plus the market's explicit
+ * `multiplyBalances` "available" bucket. A bucket used to replace the holding, so $180 parked by
+ * an old deleverage capped a wallet holding $15K of the token at $180.
  */
 export function deriveMultiplyCollateralBudgetUsd({
   explicitBucketsUsd,
@@ -44,11 +45,10 @@ export function deriveMultiplyCollateralBudgetUsd({
 
   const buckets: Record<string, number> = { ...explicitBucketsUsd }
   for (const [marketId, market] of Object.entries(markets)) {
-    if ((buckets[marketId] ?? 0) > 0) continue
     const symbol = market.collateralAsset?.symbol?.toLowerCase()
     if (!symbol) continue
     const liquidUsd = liquidUsdBySymbol.get(symbol)
-    if (liquidUsd && liquidUsd > 0) buckets[marketId] = liquidUsd
+    if (liquidUsd && liquidUsd > 0) buckets[marketId] = Math.max(0, buckets[marketId] ?? 0) + liquidUsd
   }
   return buckets
 }

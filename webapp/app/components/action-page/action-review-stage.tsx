@@ -146,8 +146,15 @@ export function ActionReviewStage({
       ) : null}
 
       {noteWarning ? (
-        <ActionCard>
-          <ActionInfoRow label="Note" value={noteWarning} />
+        // A note is a sentence, not a figure: it sits under its label at the card's full width and wraps, where a
+        // label-and-value row squeezed it beside "Note" and let it run past the card (SQ17).
+        <ActionCard data-testid="action-review-note">
+          <ActionInfoRow
+            label="Note"
+            // Plain text, not the animated figure: its inline-block span and the value cell never wrap, so the sentence ran past the card.
+            value={<span className="block whitespace-normal">{noteWarning}</span>}
+            className="flex-col items-start gap-1 [&>div:last-child]:w-full [&>div:last-child]:font-normal [&>div:last-child]:[overflow-wrap:anywhere]"
+          />
         </ActionCard>
       ) : null}
 

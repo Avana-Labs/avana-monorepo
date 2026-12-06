@@ -161,6 +161,30 @@ describe("action stage flow UI", () => {
     expect(screen.getByText("Liquidity is thin in this market.")).toBeInTheDocument()
   })
 
+  // SQ17: Umbrella Cooldown's note ran past its card beside the "Note" label.
+  it("stacks a review note under its label so the sentence wraps inside its card", () => {
+    const note = "Cooldown applies to your full staking balance. Stake remains slashable during cooldown."
+    render(
+      <ActionReviewStage
+        title="Review start cooldown"
+        preview={{ ...preview, warnings: [note] }}
+        primaryLabel="Start cooldown"
+        onPrimary={() => undefined}
+        onSecondary={() => undefined}
+      />,
+    )
+    const row = screen.getByTestId("action-review-note").firstElementChild as HTMLElement
+    expect(row).toHaveClass("flex-col", "items-start")
+    expect(row).not.toHaveClass("items-center")
+    // The sentence takes the card's full width and may break anywhere rather than overflow.
+    expect(row.className).toContain("[&>div:last-child]:w-full")
+    expect(row.className).toContain("[&>div:last-child]:[overflow-wrap:anywhere]")
+    expect(row.lastElementChild).toHaveTextContent(note)
+    // Plain wrapping text: the animated figure's inline-block span kept it on one line past the card.
+    expect(row.lastElementChild?.firstElementChild).toHaveClass("block", "whitespace-normal")
+    expect(row.lastElementChild?.firstElementChild).not.toHaveClass("inline-block")
+  })
+
   it("requires explicit confirmation for a gated review", async () => {
     const user = userEvent.setup()
     const onPrimary = vi.fn()

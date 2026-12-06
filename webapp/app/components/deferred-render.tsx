@@ -17,7 +17,7 @@ type DeferredRenderProps = {
 }
 
 /** Runs `run` once the page has loaded and the browser is idle (at most `timeoutMs` later); returns a cancel. */
-function whenPageIdle(run: () => void, timeoutMs: number): () => void {
+export function whenPageIdle(run: () => void, timeoutMs: number): () => void {
   let idleId: number | null = null
   let timerId: number | null = null
   const schedule = () => {

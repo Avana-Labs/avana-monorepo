@@ -341,6 +341,7 @@ const dict: TranslationDictionary = {
   "Sign-in verification failed.": "Anmeldeüberprüfung fehlgeschlagen.",
   "Total Collateral": "Gesamtsicherheiten",
   "Total collateral": "Gesamtsicherheiten",
+  "Add collateral": "Sicherheiten hinzufügen",
   "Available Credit": "Verfügbarer Kredit",
   "Outstanding Loans": "Ausstehende Kredite",
   "Total Liquidity": "Gesamtliquidität",
@@ -1707,6 +1708,9 @@ const dict: TranslationDictionary = {
   "Asset on": "Asset auf",
   "Market on": "Markt auf",
   "View on explorer": "Im Explorer ansehen",
+  "Pool on {dex}": "Pool auf {dex}",
+  "Pools on {dex}": "Pools auf {dex}",
+  "{dex} website": "{dex}-Website",
   "View on Etherscan": "Auf Etherscan ansehen",
   Failed: "Fehlgeschlagen",
   "Waiting for this transaction to be included in a block.":

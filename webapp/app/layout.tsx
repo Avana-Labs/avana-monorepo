@@ -15,6 +15,7 @@ import { readActiveSiweSession } from "./lib/siwe/session-store"
 import { Web3ProviderBoundary } from "./lib/web3/web3-provider-boundary"
 import { PageLoadingBar } from "./components/page-loading-bar"
 import { ScrollResetOnNavigate } from "./components/scroll-reset-on-navigate"
+import { ViewTransitionGuard } from "./lib/ui/view-transition-guard"
 import { ConditionalSiteChrome } from "./components/conditional-site-chrome"
 import { OnboardingGate } from "./components/onboarding/onboarding-gate"
 import { ONBOARDED_COOKIE } from "./components/onboarding/onboarded-cookie"
@@ -198,6 +199,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       <PageLoadingBar />
                     </Suspense>
                     <ScrollResetOnNavigate />
+                    <ViewTransitionGuard />
                     <OnboardingGate onboardedWallet={onboardedWallet}>
                       <ProductRuntimeProviders initialTokenPrices={initialTokenPrices}>
                         <CurrencyDisplayBoundary>

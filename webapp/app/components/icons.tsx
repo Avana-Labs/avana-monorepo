@@ -83,6 +83,7 @@ import {
   BankIcon as _Landmark,
   Activity01Icon as _Activity,
   NewTwitterIcon as _XLogo,
+  Comment02Icon as _CommentOutline,
   SearchList01Icon as _SearchList,
   Delete02Icon as _Trash,
   Alert02Icon as _AlertCircle,
@@ -199,6 +200,8 @@ export const Palette: IconComponent = /*#__PURE__*/ makeIcon(_Palette)
 export const Landmark: IconComponent = /*#__PURE__*/ makeIcon(_Landmark)
 export const Activity: IconComponent = /*#__PURE__*/ makeIcon(_Activity)
 export const XLogo: IconComponent = /*#__PURE__*/ makeIcon(_XLogo)
+/** A plain speech bubble, no dots or lines: the detail pages' comment link (UX21). */
+export const CommentOutline: IconComponent = /*#__PURE__*/ makeIcon(_CommentOutline)
 export const SearchList: IconComponent = /*#__PURE__*/ makeIcon(_SearchList)
 export const Trash: IconComponent = /*#__PURE__*/ makeIcon(_Trash)
 export const AlertCircle: IconComponent = /*#__PURE__*/ makeIcon(_AlertCircle)

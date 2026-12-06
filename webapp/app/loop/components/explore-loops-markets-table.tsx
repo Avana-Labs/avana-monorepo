@@ -4,7 +4,7 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronDown, Search } from "@/app/components/icons"
+import { ChevronDown, ChevronRight, Search } from "@/app/components/icons"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -211,6 +211,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Phones: the tabs stay on one line and scroll sideways, edge to edge of the screen, instead of wrapping;
             each edge with more tabs past it fades, and the selected tab scrolls into view (M2). From sm they wrap. */}
+        {/* MB5: the mask's fade alone read as tabs cut off at the screen edge, so the edge with more tabs past it also
+            shows a chevron over a fade to the page colour; it is decoration, the tabs stay reachable by scroll. */}
+        <div className="relative w-full min-w-0 sm:w-auto">
         <div
           ref={tabRail.ref}
           data-fade={tabRail.fade}
@@ -239,6 +242,16 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
               {id === "all" ? t("All") : loopCategoryLabel(t, id)}
             </button>
           ))}
+        </div>
+        {tabRail.fade === "right" || tabRail.fade === "both" ? (
+          <span
+            aria-hidden
+            data-testid="loop-tabs-more"
+            className="pointer-events-none absolute inset-y-0 -right-3 flex w-12 items-center justify-end bg-gradient-to-l from-background via-background/80 to-transparent pr-1 text-muted-foreground sm:hidden"
+          >
+            <ChevronRight className="size-4" />
+          </span>
+        ) : null}
         </div>
         {/* "How it works" just before the search, as Lend's and Borrow's filter rows have it; on phones the row takes
             the full width and the search the room left. */}

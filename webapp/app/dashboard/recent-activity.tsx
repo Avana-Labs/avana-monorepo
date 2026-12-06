@@ -7,8 +7,7 @@ import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { mergeInFlightIntents, type IntentActivityRow, type WalletIntent } from "@/app/lib/activity/intent-rows"
-import { ActionIcon, hasActionIcon } from "@/app/components/action-icon"
-import { ArrowUpRight, ChevronRight } from "@/app/components/icons"
+import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
@@ -57,6 +56,14 @@ function firstLogoCandidate(candidates: Array<string | undefined>) {
  * label words that are NOT tokens ("claim") can never leak through as a
  * letter-circle fallback. Ends on ETH — a real logo — so a row always shows a logo.
  */
+/**
+ * The token a row's title names: its icon's, except a points redemption, which names the points it spent ("Redeem PTS"
+ * beside "1,000 PTS", as its receipt reads) under the AVA logo.
+ */
+export function activityTitleSymbol(row: PortfolioActivityRow): string {
+  return row.product === "rewards" && row.kind === "redeem" ? "PTS" : inferActivityTokenSymbol(row)
+}
+
 export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   if (row.product === "rewards") return "AVA"
 
@@ -129,6 +136,8 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   // A loop or deleverage shows its total borrowed or repaid, which never left or reached the wallet.
   loop: 0,
   deleverage: 0,
+  // Points spent on a fee discount: nothing enters or leaves the wallet.
+  redeem: 0,
 }
 
 /** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */
@@ -139,6 +148,8 @@ function formatRowAmount(row: PortfolioActivityRow) {
   // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
   if (row.amountUsd === undefined) return row.tokenAmountLabel ?? "—"
   const magnitude = Math.abs(row.amountUsd)
+  // A redemption spends points, which the Redeem flow counts in PTS.
+  if (row.kind === "redeem") return `${formatPointsValue(magnitude)} PTS`
   if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
   // A non-zero amount worth less than a cent would round to "$0": it reads as a bound instead.
   if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
@@ -215,33 +226,6 @@ function PendingDot() {
   )
 }
 
-/** ActionIcon's name for a feed kind whose label key ActionIcon does not know. */
-const RAIL_ACTION_ICON: Readonly<Record<string, string>> = {
-  collectFees: "collect fees",
-  startCooldown: "cooldown",
-  addCollateral: "pledge",
-  reduce: "deleverage",
-  open: "loop",
-}
-
-/**
- * Portfolio's rail rows' icon (V27): the action's own icon in brand cyan on a round neutral fill ("supply": the arrow
- * into the market), the arrow out for an action with no icon of its own.
- */
-function RailActionIcon({ row, className }: { row: PortfolioActivityRow; className: string }) {
-  const key = activityKindLabelKey(row.kind, row.product)
-  const action = RAIL_ACTION_ICON[key] ?? key
-  return (
-    <span className={cn("grid place-items-center rounded-full bg-muted text-brand", className)} aria-hidden data-rail-action-icon={action}>
-      {hasActionIcon(action) ? (
-        <ActionIcon label={action} className="size-4" />
-      ) : (
-        <ArrowUpRight className="size-4" strokeWidth={2.1} aria-hidden="true" />
-      )}
-    </span>
-  )
-}
-
 /**
  * The paged and capped rows (P27): the icon column and the row's padding, the icon's box and a pair's two icons in it.
  * "large" is one step up each (P31, Portfolio's rail beside its compact chart): 36px icons in 64px rows, a pair's two
@@ -285,7 +269,7 @@ export function RecentActivity({
   maxRows,
   rowSize = "default",
   variant = "rail",
-  onFeedSize,
+  pager = "numbered",
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
@@ -300,8 +284,11 @@ export function RecentActivity({
    * caption under the title and the age on the right.
    */
   variant?: "rail" | "panel"
-  /** Told the feed's row count and whether older rows can still load, as they change (the rail's "View all"). */
-  onFeedSize?: (count: number, hasMore: boolean) => void
+  /**
+   * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail, UX6):
+   * the detail pages' transaction table pager, the current page between ‹ and ›.
+   */
+  pager?: "numbered" | "plain"
 }) {
   const panel = variant === "panel"
   const listRow = LIST_ROW_SIZES[rowSize]
@@ -359,14 +346,6 @@ export function RecentActivity({
   React.useEffect(() => {
     if (paged && onLastPage && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX) activity.loadMore()
   }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
-  // Capped on the rail, asked for more rows than are loaded ("View all"): read older pages up to the feed's cap.
-  React.useEffect(() => {
-    if (capped && !panel && (maxRows ?? 0) > feed.length && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX)
-      activity.loadMore()
-  }, [activity, capped, feed.length, hasMore, isLoadingMore, maxRows, panel])
-  React.useEffect(() => {
-    onFeedSize?.(feed.length, hasMore)
-  }, [feed.length, hasMore, onFeedSize])
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
@@ -408,8 +387,8 @@ export function RecentActivity({
         </div>
       ) : feed.length && (paged || capped) ? (
         // Paged: compact rows (the icon, "Supply WBTC" over its age, the amount), then the numbered pager with the shown
-        // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. On the rail
-        // (V27) a row opens on its action's icon; the account panel keeps the token's.
+        // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
+        // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
           <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
             {shownItems.map((item) => {
@@ -423,7 +402,7 @@ export function RecentActivity({
               const title =
                 item.type === "intent"
                   ? t(item.row.label)
-                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : inferActivityTokenSymbol(item.row)}`
+                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : activityTitleSymbol(item.row)}`
               return (
                 <li
                   key={item.row.id}
@@ -444,9 +423,7 @@ export function RecentActivity({
                     panel ? "px-4 py-2" : "px-3",
                   )}
                 >
-                  {!panel && item.type === "activity" ? (
-                    <RailActionIcon row={item.row} className={listRow.icon} />
-                  ) : pair ? (
+                  {pair ? (
                     <span className={cn("relative", listRow.icon)} aria-hidden>
                       <TokenIcon symbol={pair[0]} size="sm" className={cn("absolute left-0 top-0", listRow.pairIcon)} />
                       <TokenIcon
@@ -487,7 +464,14 @@ export function RecentActivity({
               )
             })}
           </ul>
-          {paged ? (
+          {paged && pager === "plain" ? (
+            <TablePager
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              onPageChange={pagination.setPage}
+              label={t("Activity pages")}
+            />
+          ) : paged ? (
             <TablePager
               variant="numbered"
               page={pagination.page}

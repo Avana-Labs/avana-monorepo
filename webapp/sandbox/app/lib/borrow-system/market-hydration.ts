@@ -1,4 +1,4 @@
-import { parseFixed, type BorrowSystemState } from "@sandbox/app/lib/credit-engine"
+import { parseFixed, repriceWalletLpBalances, type BorrowSystemState } from "@sandbox/app/lib/credit-engine"
 import { warnLiveFallback } from "@sandbox/app/lib/data/providers/hydration-telemetry"
 
 /** One row from convex/markets.ts `listMarketSnapshots`. */
@@ -167,5 +167,7 @@ export function mergeConvexMarketSnapshots(
     }
   }
 
-  return changed ? { ...state, markets, assets } : state
+  if (!changed) return state
+  // A pool's LP price moved: the wallet's unpledged LP is repriced with it, as Portfolio's rows are.
+  return { ...state, markets, assets, accounts: repriceWalletLpBalances(state.accounts, markets) }
 }

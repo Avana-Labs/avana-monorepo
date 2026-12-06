@@ -20,6 +20,8 @@ export type PortfolioActivityKind =
   | "liquidation"
   | "loop"
   | "deleverage"
+  // Points spent on a fee discount (Rewards' Redeem): no tokens move.
+  | "redeem"
 
 export type PortfolioActivityStatus = "confirmed" | "pending" | "failed"
 

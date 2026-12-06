@@ -64,7 +64,7 @@ describe("credit engine action validation", () => {
     expect(result.validationErrors[0]).toContain("insolvent")
   })
 
-  it("returns clear validation errors for missing collateral in the target spoke", () => {
+  it("returns clear validation errors for missing collateral in the target market", () => {
     const state = makeExampleBorrowSystemState()
     state.accounts["wallet-1"]!.collateralPositions = state.accounts["wallet-1"]!.collateralPositions.filter(
       (position) => position.marketId !== EXAMPLE_CURVE_MARKET_ID,
@@ -79,7 +79,7 @@ describe("credit engine action validation", () => {
     })
 
     expect(result.allowed).toBe(false)
-    expect(result.validationErrors).toContain("Wallet wallet-1 has no collateral in spoke pumpswap")
+    expect(result.validationErrors).toContain(`Wallet wallet-1 has no collateral in market ${EXAMPLE_CURVE_MARKET_ID}`)
   })
 
   it("passes valid actions without validation errors", () => {

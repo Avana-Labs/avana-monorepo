@@ -7,6 +7,7 @@ import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
+import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -19,14 +20,18 @@ export function ActionSuccessStage({
   onPrimary,
   onSecondary,
   secondaryLabel,
+  networkCost,
 }: {
   success: ActionSuccessUi
   closeHref?: string
   onPrimary?: () => void
   onSecondary?: () => void
   secondaryLabel?: string
+  /** The action whose Network cost Configure and Review stated; the receipt repeats it. None: no row. */
+  networkCost?: NetworkCostAction
 }) {
   const receipt = success.receiptContext
+  const networkCostLabel = useNetworkCostLabel(networkCost)
   const hash = success.receiptHash
   const [confirmed, setConfirmed] = useState<{ hash: string; chainId: number; block: number; dateMs: number } | null>(null)
   const chainId = success.receiptChainId
@@ -68,6 +73,7 @@ export function ActionSuccessStage({
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
+    networkCostLabel: hash ? (networkCostLabel ?? null) : null,
     block: metadata?.block ?? null,
     dateMs: metadata?.dateMs ?? null,
     hash,

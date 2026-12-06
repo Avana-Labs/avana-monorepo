@@ -60,7 +60,7 @@ function netApyForPositionState(
  */
 function recordedAmountUsd(action: MultiplyAction, preview: MultiplyTransactionPreview): number {
   const actionType = action.type
-  if (actionType === "multiply" && action.releverage) {
+  if (actionType === "multiply" && action.releverage && !(action.addCollateralAmount && action.addCollateralAmount > 0)) {
     // A re-leverage puts no equity in; its size is the debt it adds.
     return Math.max(0, preview.after.debtValueUsd - preview.before.debtValueUsd)
   }
@@ -122,6 +122,7 @@ function toPreview(
             selectedMultiplier: action.selectedMultiplier,
             collateralPriceOverrideUsd: action.collateralPriceUsd,
             collateralPriceStale: action.collateralPriceStale,
+            addCollateralAmount: action.addCollateralAmount,
           })
         : simulateMultiply({
             market,

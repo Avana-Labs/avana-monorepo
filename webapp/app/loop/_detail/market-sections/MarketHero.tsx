@@ -6,9 +6,11 @@ import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
-import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
+import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_TITLE_CLASS,
@@ -49,16 +51,19 @@ export function MarketHeroIdentity({
   const xHref = isSafeHeroLink(detail.pool?.hero.xUrl)
     ? detail.pool!.hero.xUrl!
     : `https://x.com/search?q=${encodeURIComponent(detail.market.pairLabel)}`
+  // UX21 (Josue, 5 Dec): the globe opens the pool on Uniswap: its own v4 page on a real chain, else the pools list.
+  const dex = dexLinksFor({
+    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
+    chainLabel: detail.hero.chain,
+    poolKey: detail.market.poolId,
+    realNetwork: useNetworkMode() === null,
+  })
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). Every Loop pool is a Uniswap v4
-  // pool with the LoopHook.
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
+  // network and the market's address; the venue and fee tier are in About.
   const identity = {
     chainLabel: detail.hero.chain,
-    meta: [
-      heroVenueLabel(detail.hero.venue, detail.pool?.hero.marketLabel, "Uniswap v4") ?? "",
-      detail.hero.feeTier ?? "",
-    ].filter(Boolean),
     contract,
   }
   useHereMorphTarget({
@@ -96,6 +101,8 @@ export function MarketHeroIdentity({
       // The same three links as the Borrow and Lend detail heroes: website, X and share.
       links={
         <HeroLinks
+          dex={dex}
+          explorerHref={websiteHref}
           xLabel="X"
           onWebsite={() => openExternal(websiteHref)}
           onX={() => openExternal(xHref)}

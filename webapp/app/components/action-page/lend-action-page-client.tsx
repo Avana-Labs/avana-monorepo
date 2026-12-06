@@ -561,7 +561,13 @@ export function LendActionPageClient({
         />
       ) : null}
 
-      {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
+      {stage === "success" && successUi ? (
+        <ActionSuccessStage
+          success={successUi}
+          closeHref={closeHref}
+          networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
+        />
+      ) : null}
 
       {isConfigureVisibleStage(stage) && market ? (
         <ActionConfigureStage

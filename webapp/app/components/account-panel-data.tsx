@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { resolveSeriesChange, resolveSeriesTone } from "@/app/components/charts/chart-data"
 import { formatChartValue } from "@/app/components/charts/format"
+import { HotMarketTrend } from "@/app/components/hot-markets/hot-markets-card"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
@@ -44,6 +45,11 @@ export function portfolioDayChange(
   return { text: pct == null ? abs : `${abs} (${Math.abs(pct).toFixed(2)}%)`, tone: resolveSeriesTone(points) }
 }
 
+/** The day's net values the change is measured on, for the wallet card's little chart (UX30). */
+export function portfolioDaySeries(history: readonly ChartPoint[], today: number, nowMs: number): number[] {
+  return portfolioChartFeed({ history, today, valueFormat: "usd", nowMs }).rangeData["1D"].map((point) => point.value)
+}
+
 /** The Sandbox's seeded history, once Portfolio has anchored it for this tab (`use-portfolio-history.ts`). */
 function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures } | null {
   try {
@@ -53,7 +59,9 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
     const figures = parsed.figures
     if (parsed.wallet !== walletId || typeof parsed.at !== "number" || !figures) return null
     const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = figures
-    if (![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))) {
+    if (
+      ![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))
+    ) {
       return null
     }
     return {
@@ -62,7 +70,8 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
         netValueUsd: netValueUsd ?? 0,
         suppliedUsd: suppliedUsd ?? 0,
         borrowedUsd: borrowedUsd ?? 0,
-        lowestHealthFactor: typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
+        lowestHealthFactor:
+          typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
       },
     }
   } catch {
@@ -82,9 +91,10 @@ function useSnapshotNetValues(wallet: string | null, nowMs: number): ChartPoint[
 
 function useStoredNetValues(wallet: string | null, nowMs: number): ChartPoint[] | null {
   const { isAuthenticated } = useConvexAuth()
-  const rows = useQuery(api.wallet.snapshots.list, wallet && isAuthenticated ? { wallet, days: SNAPSHOT_DAYS } : "skip") as
-    | SnapshotRow[]
-    | undefined
+  const rows = useQuery(
+    api.wallet.snapshots.list,
+    wallet && isAuthenticated ? { wallet, days: SNAPSHOT_DAYS } : "skip",
+  ) as SnapshotRow[] | undefined
   return useMemo(() => (rows ? snapshotHistory(rows, [], nowMs, NO_LABEL).netValue : null), [nowMs, rows])
 }
 
@@ -126,25 +136,107 @@ export function useSettledValue(value: number, ready: boolean, settleMs = BALANC
 }
 
 /**
+ * The last settled total per wallet. The panel mounts afresh on every open, so without it each open waited out the
+ * settle again behind the placeholder; with it, a reopen shows the last total at once and moves to the live one once
+ * that has settled. It is kept in localStorage, so a reload or a new tab opens on it too (UX8), and it is a store, so a
+ * total settled ahead of the open (the trigger's warm-up) reaches a panel already showing.
+ */
+const lastSettledTotals = new Map<string, number>()
+const totalListeners = new Set<() => void>()
+
+/** The same totals in localStorage, so every tab and every reload opens the panel on the last total. */
+const SETTLED_TOTALS_KEY = "avana.account-panel.settled-totals.v1"
+
+function storedTotals(): Record<string, unknown> {
+  try {
+    return JSON.parse(window.localStorage.getItem(SETTLED_TOTALS_KEY) ?? "{}") as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
+
+function rememberedTotal(walletId: string): number | undefined {
+  const inMemory = lastSettledTotals.get(walletId)
+  if (inMemory !== undefined) return inMemory
+  const value = storedTotals()[walletId]
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
+}
+
+function rememberTotal(walletId: string, value: number): void {
+  if (lastSettledTotals.get(walletId) === value) return
+  lastSettledTotals.set(walletId, value)
+  try {
+    window.localStorage.setItem(SETTLED_TOTALS_KEY, JSON.stringify({ ...storedTotals(), [walletId]: value }))
+  } catch {
+    // Storage full or blocked: the in-memory total still serves this page.
+  }
+  for (const listener of [...totalListeners]) listener()
+}
+
+function subscribeTotals(listener: () => void) {
+  totalListeners.add(listener)
+  return () => {
+    totalListeners.delete(listener)
+  }
+}
+
+const noTotal = () => undefined
+
+/** The wallet's last settled total, kept current as later ones settle. */
+function useRememberedTotal(walletId: string): number | undefined {
+  return useSyncExternalStore(subscribeTotals, () => rememberedTotal(walletId), noTotal)
+}
+
+/** Tests only: forget every remembered total, as a fresh browser would. */
+export function resetSettledTotalsForTests(): void {
+  lastSettledTotals.clear()
+}
+
+/**
+ * The panel's total: the live sum once it has settled, the last settled one meanwhile (undefined before any has). Each
+ * settled sum is remembered for the next open.
+ */
+function usePanelTotal(walletId: string): number | undefined {
+  const summary = useDashboardPortfolioSummary(walletId)
+  const settled = useSettledValue(summary.netValueUsd, summary.ready)
+  const remembered = useRememberedTotal(walletId)
+  useEffect(() => {
+    if (settled) rememberTotal(walletId, summary.netValueUsd)
+  }, [settled, summary.netValueUsd, walletId])
+  return settled ? summary.netValueUsd : remembered
+}
+
+/**
+ * The total settling with the panel closed, once the account trigger has been reached (UX8): the click then opens the
+ * panel on it, with no placeholder. It draws nothing.
+ */
+function AccountPanelTotalWarmer({ walletId }: { walletId: string }) {
+  usePanelTotal(walletId)
+  return null
+}
+
+/**
  * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
  * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
- * Portfolio's while the panel is open), and a fixed-size placeholder holds its place until the total has settled, so a
- * partial sum never shows (AN-11).
+ * Portfolio's while the panel is open). Until a total has ever settled a fixed-size placeholder holds its place, so a
+ * partial sum never shows (AN-11); after that the panel opens on the last settled total and moves to the live one.
  */
 function AccountPanelValue({ walletId }: { walletId: string }) {
   const { t } = useTranslation()
-  const summary = useDashboardPortfolioSummary(walletId)
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const sandbox = useIsSandbox()
   const [nowMs] = useState(() => Date.now())
   const history = useNetValueHistory(walletId, sandbox, nowMs)
+  const total = usePanelTotal(walletId)
   const change = useMemo(
-    () => (history ? portfolioDayChange(history, summary.netValueUsd, nowMs) : null),
-    [history, nowMs, summary.netValueUsd],
+    () => (history && total !== undefined ? portfolioDayChange(history, total, nowMs) : null),
+    [history, nowMs, total],
   )
-  const settled = useSettledValue(summary.netValueUsd, summary.ready)
-  const [whole, cents] = splitCents(formatChartValue("usd", summary.netValueUsd))
-  if (!settled) {
+  const series = useMemo(
+    () => (history && total !== undefined ? portfolioDaySeries(history, total, nowMs) : null),
+    [history, nowMs, total],
+  )
+  if (total === undefined) {
     return (
       <div data-testid="account-panel-value" aria-busy="true">
         <div className="flex h-7 items-center" data-account-balance-placeholder="">
@@ -156,25 +248,39 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
       </div>
     )
   }
+  const [whole, cents] = splitCents(formatChartValue("usd", total))
   return (
-    <div data-testid="account-panel-value">
-      <p className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground" data-account-balance="">
-        {showDollarAmounts ? (
-          <>
-            {whole}
-            <span className="text-muted-foreground">{cents}</span>
-          </>
-        ) : (
-          "••••••••"
-        )}
-      </p>
-      {showDollarAmounts && change ? (
-        <p className="mb-0 mt-0.5 flex items-center gap-1.5 text-[12px] leading-4">
-          <span className={change.tone === "positive" ? "text-brand" : "text-rose-500"}>
-            {change.tone === "positive" ? "▲" : "▼"} {change.text}
-          </span>
-          <span className="text-muted-foreground">{t("24h")}</span>
+    <div data-testid="account-panel-value" className="flex items-end justify-between gap-3">
+      {/* No "Net value" label (Josue, 5 Dec): the figure under the account speaks for itself; screen readers get it. */}
+      <div className="min-w-0">
+        <p
+          className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"
+          data-account-balance=""
+          aria-label={showDollarAmounts ? `${t("Net value")}: ${whole}${cents}` : t("Net value")}
+        >
+          {showDollarAmounts ? (
+            <>
+              {whole}
+              <span className="text-muted-foreground">{cents}</span>
+            </>
+          ) : (
+            "••••••••"
+          )}
         </p>
+        {showDollarAmounts && change ? (
+          <p className="mb-0 mt-0.5 flex items-center gap-1.5 text-[12px] leading-4">
+            <span className={change.tone === "positive" ? "text-brand" : "text-rose-500"}>
+              {change.tone === "positive" ? "▲" : "▼"} {change.text}
+            </span>
+            <span className="text-muted-foreground">{t("24h")}</span>
+          </p>
+        ) : null}
+      </div>
+      {/* UX30: the day's net value in small, as a Hot markets row draws its trend. */}
+      {showDollarAmounts && series && change ? (
+        <span className="mb-0.5 shrink-0" data-account-trend="">
+          <HotMarketTrend series={series} up={change.tone === "positive"} width={96} height={36} />
+        </span>
       ) : null}
     </div>
   )
@@ -192,8 +298,10 @@ function AccountPanelActivity() {
 export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[] }) {
   const sessions = useOptionalAvanaSessions()
   if (!sessions) return null
+  const valueShown = slots.some((slot) => slot.kind === "value")
   return (
     <>
+      {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} />}
       {slots.map((slot) =>
         createPortal(
           slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} /> : <AccountPanelActivity />,

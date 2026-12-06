@@ -18,6 +18,10 @@ describe("the redeem action", () => {
     expect(ui).toMatchObject({
       allowed: true,
       amountValue: "1000",
+      // SQ18: the receipt's amount row needs the points, the unit is plain text, and points have no USD line.
+      amountLabel: "1,000 PTS",
+      amountUnitLabel: "PTS",
+      amountUsdLabel: "",
       rateLabel: "Fee discount",
       rateValue: "2 bps off",
       blockedReason: null,

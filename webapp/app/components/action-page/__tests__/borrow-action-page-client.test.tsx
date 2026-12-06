@@ -199,6 +199,26 @@ describe("Borrow pool card with no LP in the wallet", () => {
   })
 })
 
+// SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
+describe("Pledge with LP in the wallet", () => {
+  it("names the pool and offers the wallet's LP as its balance, with Max", async () => {
+    const session = sessionWith({ pledged: false })
+    session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
+    state.session = session
+    renderPledge()
+    await act(async () => undefined)
+
+    const card = screen.getAllByTestId("action-amount-card")[0]!
+    // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
+    expect(within(card).queryByText("USD")).toBeNull()
+    expect(within(card).getByText("LP")).toBeInTheDocument()
+    expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
+    const max = within(card).getByRole("button", { name: /Available: \$32,330\.00/ })
+    fireEvent.click(max)
+    expect(within(card).getByRole("textbox")).toHaveValue("32,330")
+  })
+})
+
 describe("Remove collateral", () => {
   it("starts at 0%, not the whole pledged position", async () => {
     state.session = sessionWith({ pledged: true })
@@ -347,5 +367,22 @@ describe("Borrow asset picker (M22)", () => {
     const scoped = selectBorrowableAssets(borrowState, state.wallet, largestAccount(borrowState))
     expect(pickerRows()).toHaveLength(scoped.length)
     expect(scoped.length).toBeLessThan(Object.keys(borrowState.assets).length)
+  })
+})
+
+// SW5 (5 Dec): the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
+// page's sidebar is that pool's page, so it keeps no card.
+describe("Pledge names its pool", () => {
+  it("on the full page, in the Collateral card over the amount", async () => {
+    state.session = sessionWith({ pledged: false })
+    render(<BorrowActionPageClient kind="supply" initialMarketId={SLUG} closeHref="/portfolio" />)
+    expect(await screen.findByText("Collateral")).toBeInTheDocument()
+  })
+
+  it("not again in a pool page's sidebar", async () => {
+    state.session = sessionWith({ pledged: false })
+    renderPledge()
+    await screen.findByRole("button", { name: "Add liquidity" })
+    expect(screen.queryByText("Collateral")).toBeNull()
   })
 })

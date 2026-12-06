@@ -193,10 +193,17 @@ export const listForWallet = query({
         .query("positionCollateral")
         .withIndex("by_position", (q) => q.eq("positionId", position._id))
         .collect()
+      // The legs are this market's pledge. Older writes stored the WHOLE wallet's collateral on
+      // the position, which read every pool as fully pledged ("Unpledged LP $0.00" after a partial
+      // pledge or remove); the position's own figure is only a fallback for a leg without a value.
+      const legValues = legs
+        .filter((leg) => leg.marketSlug === position.marketSlug && leg.collateralValueUsd6 !== undefined)
+        .map((leg) => Number(leg.collateralValueUsd6) / 1_000_000)
       const valueUsd = Math.max(
         0,
-        Number(position.collateralValueUsd6 ?? "0") / 1_000_000,
-        ...legs.map((leg) => Number(leg.collateralValueUsd6 ?? "0") / 1_000_000),
+        legValues.length > 0
+          ? legValues.reduce((sum, value) => sum + value, 0)
+          : Number(position.collateralValueUsd6 ?? "0") / 1_000_000,
       )
       const existing = pledgedByMarket.get(position.marketSlug)
       if (!existing || position.lastUpdatedAt >= existing.updatedAt) {

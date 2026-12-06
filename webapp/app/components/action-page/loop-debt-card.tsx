@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { ActionConfigureAmountSection } from "@/app/components/action-page/action-configure-stage"
-import { tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { formatActionInputAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
@@ -82,7 +82,8 @@ export function LoopDebtCard({
           amountReadOnly={repay.readOnly}
           showBalance
           balanceLabel="Current debt"
-          balanceValue={owed}
+          // Grouped as every amount in the app: it read "Current debt: 59747.93" (SQ25).
+          balanceValue={groupDecimalInput(owed)}
           onMax={repay.readOnly ? undefined : repay.onMax}
           amountFooter={footer}
         />

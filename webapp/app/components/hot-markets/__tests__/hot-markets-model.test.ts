@@ -23,7 +23,8 @@ describe("row names", () => {
 const market = (overrides: Partial<HotMarketCandidate>): HotMarketCandidate => ({
   id: "m",
   product: "lend",
-  name: "USDC",
+  // Each market its own name unless a test says otherwise: the ranking keeps one row per name.
+  name: overrides.id ?? "USDC",
   apyPct: 5,
   tvlUsd: 1_000_000,
   active: true,
@@ -71,6 +72,20 @@ describe("rankHotMarkets", () => {
     // Four by default: one of each kind.
     expect(HOT_MARKET_LIMIT).toBe(4)
     expect(rankHotMarkets(all).map((entry) => entry.id)).toEqual(["loop-0", "pool", "umbrella", "usdc"])
+  })
+
+  it("lists a token once, at its best APY, when two products offer it (Lend GHO beside Umbrella GHO)", () => {
+    const ranked = rankHotMarkets(
+      [
+        market({ id: "lend-gho", product: "lend", name: "GHO", apyPct: 4 }),
+        market({ id: "stk-gho", product: "umbrella", name: "GHO", apyPct: 7 }),
+        market({ id: "lend-usdc", product: "lend", name: "USDC", apyPct: 5 }),
+        market({ id: "stk-usdc", product: "umbrella", name: "usdc ", apyPct: 3 }),
+        market({ id: "pool", product: "borrow", name: "WETH/USDC", apyPct: 9 }),
+      ],
+      { limit: 6 },
+    )
+    expect(ranked.map((entry) => entry.id)).toEqual(["pool", "stk-gho", "lend-usdc"])
   })
 
   it("ranks only the products asked for, capped at the limit", () => {

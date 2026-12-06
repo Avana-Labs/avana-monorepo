@@ -85,8 +85,12 @@ const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
   5: "max-sm:[&_col:nth-child(5)]:hidden",
   6: "max-sm:[&_col:nth-child(6)]:hidden",
 }
-/** The Asset column (the second, after the #) where the columns kept split the width: 58% on phones, 38% from md to xl. */
-const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[58%] md:max-xl:[&_col:nth-child(2)]:!w-[38%]"
+/**
+ * The Asset column (the second, after the #) where the columns kept split the width: 58% on phones; from md to xl 27% of
+ * the kept columns' percentages, which the browser scales up once the # and the row button hide (about 37% of the row),
+ * so the value columns keep their xl proportions and their sub-lines ("$18,297 available") stay whole (SW5).
+ */
+const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[58%] md:max-xl:[&_col:nth-child(2)]:!w-[27%]"
 
 /**
  * The `<table>` classes that fit a table whole at every width (M1), for its columns: the #, Asset, its value columns
@@ -97,7 +101,7 @@ const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[58%] md:max-xl:[&_col:n
  */
 export function narrowTableClass(showFrom: readonly ColumnShowFrom[]) {
   return cn(
-    "!min-w-0 max-xl:[&_col:first-child]:hidden max-xl:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto md:max-xl:[&_col]:!w-auto",
+    "!min-w-0 max-xl:[&_col:first-child]:hidden max-xl:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto",
     ASSET_COL_WIDTH,
     showFrom.map((from, index) => (from === "sm" ? COL_HIDDEN_BELOW_SM[3 + index] : undefined)),
   )
@@ -258,7 +262,12 @@ export function AccountFigure({
         {toneClassName ? <span className={toneClassName}>{value}</span> : value}
       </div>
       {caption != null ? (
-        <div className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
+        <div
+          // Never cut (SW6): a caption longer than its column ("USDC · 5.21% APR") wraps onto a further line.
+          className={cn(TABLE_CAPTION_CLASS, "break-words", phoneSub != null && "max-sm:hidden")}
+        >
+          {caption}
+        </div>
       ) : null}
       {phoneSub != null ? <PhoneSubline className="truncate">{phoneSub}</PhoneSubline> : null}
     </>
@@ -358,9 +367,10 @@ export function AccountTableRow({
   const { showFrom } = useAccountTableShape()
   const expandable = detail != null
   const toggle = () => setOpen((value) => !value)
-  // DS1's asset cell: the 32px icon or pair, the name over its caption, two lines and never more. Each stays on its one
-  // line: the Asset column holds a pair's name whole, and a longer one ends in an ellipsis rather than wrapping.
-  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" />
+  // DS1's asset cell: the 32px icon or pair, the name over its caption. Never cut (SW6): a name or caption too long for
+  // the column ("80/20 WETH/AAVE", "Uniswap v3 Blue-Chip · Full range") wraps onto a further line, as the list tables'
+  // asset cells do, rather than ending in an ellipsis.
+  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" wrap />
   return (
     <>
       <tr

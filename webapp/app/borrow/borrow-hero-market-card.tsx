@@ -72,7 +72,6 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
   // Trending cards do not morph: only the tables below fly into the detail hero.
   return (
     <MarketDetailLink
-      showPendingUnderline
       href={row.href}
       className="flex h-14 items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
     >

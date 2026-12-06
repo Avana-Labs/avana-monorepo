@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import type { HomeMode } from "@/app/lib/home-view-model"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
@@ -14,11 +14,11 @@ import { getActionDescriptor } from "@/app/lib/action-system/contracts"
 import { AvanaSessionsProvider, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 
-// Swap is the initial mode. Fetch the other action forms only when selected,
-// keeping their configuration/picker graph off the initial workspace load.
-const BorrowActionPageClient = dynamic(
+// Swap is the initial mode. The other action forms stay off the initial workspace load and download once the page is
+// idle, so selecting a tab opens on its form at once (preloaded-component.tsx).
+const BorrowActionPageClient = preloadedComponent(
   () => import("@/app/components/action-page/borrow-action-page-client").then((mod) => mod.BorrowActionPageClient),
-  { loading: ActionSessionLoading },
+  () => <ActionSessionLoading />,
 )
 
 export function HomePageWorkspaceRuntime({

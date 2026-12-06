@@ -67,6 +67,11 @@ describe("Borrow pool Key Statistics", () => {
     ])
     expect(stats.find((s) => s.id === "totalPledged")?.value).toBe("$900.0K")
     expect(stats.find((s) => s.id === "totalBorrowed")?.value).toBe("$320.0K")
+    // SQ12: the governance cap is named a cap and explained, since it can exceed Total Pledged ($564M vs $108.8M).
+    const cap = stats.find((s) => s.id === "borrowCapacity")
+    expect(cap?.label).toBe("Borrow cap")
+    expect(cap?.value).toBe("$5.0M")
+    expect(cap?.tooltip).toMatch(/ceiling.*exceed Total Pledged/)
     expect(poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), { borrowCapacity: "—" }).map((s) => s.id)).not.toContain(
       "borrowCapacity",
     )

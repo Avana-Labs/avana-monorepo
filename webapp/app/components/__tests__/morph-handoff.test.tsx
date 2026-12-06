@@ -5,8 +5,10 @@ const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" 
 
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
 
+import { useEffect } from "react"
 import {
   MorphHandoff,
+  MorphPart,
   morphKey,
   useArmedMorph,
   useHereMorphTarget,
@@ -132,5 +134,49 @@ describe("detail hero as the morph target of its own page", () => {
       </>,
     )
     expect(screen.getByTestId("armed").dataset.title).toBe("Pressed row")
+  })
+})
+
+// UX5: React forgets a ViewTransition's name only when the part carrying it unmounts. Renamed in place, the shell's part
+// left its name behind, and the page's hero taking it was reported as a second ViewTransition under one name.
+describe("a morph part's name change", () => {
+  function MountCounter({ mounts }: { mounts: string[] }) {
+    useEffect(() => {
+      mounts.push("mount")
+    }, [mounts])
+    return null
+  }
+
+  it("remounts the part when it gives up its name, rather than renaming it in place", () => {
+    vi.useFakeTimers()
+    navigation.pathname = "/borrow/markets/uni-v2-wbtc-usdc"
+    const key = morphKey(navigation.pathname)
+    const mounts: string[] = []
+    render(
+      <MorphHandoff>
+        <MorphPart morphKey={key} part="icon">
+          <MountCounter mounts={mounts} />
+        </MorphPart>
+      </MorphHandoff>,
+    )
+    expect(mounts).toHaveLength(1)
+    act(() => {
+      vi.advanceTimersByTime(480)
+    })
+    expect(mounts).toHaveLength(2)
+  })
+
+  it("keeps the part mounted while its name stays the same", () => {
+    navigation.pathname = "/borrow/markets/uni-v2-wbtc-usdc"
+    const key = morphKey(navigation.pathname)
+    const mounts: string[] = []
+    const part = (
+      <MorphPart morphKey={key} part="icon">
+        <MountCounter mounts={mounts} />
+      </MorphPart>
+    )
+    const { rerender } = render(part)
+    rerender(part)
+    expect(mounts).toHaveLength(1)
   })
 })

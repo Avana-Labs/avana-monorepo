@@ -1337,6 +1337,11 @@ export default defineSchema({
         healthFactorWad: v.union(v.string(), v.null()),
       }),
     ),
+    /**
+     * Health per Borrow market with debt: each market is its own account, as the credit engine models it. Absent on
+     * snapshots written before it existed.
+     */
+    markets: v.optional(v.array(v.object({ marketSlug: v.string(), healthFactorWad: v.union(v.string(), v.null()) }))),
     /** Action kind that produced this snapshot (e.g. "borrow"). */
     trigger: v.optional(v.string()),
   }).index("by_wallet_at", ["wallet", "at"]),

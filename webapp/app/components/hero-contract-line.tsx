@@ -84,10 +84,21 @@ export function heroVenueLabel(...labels: readonly (string | null | undefined)[]
   return null
 }
 
-/** The network chip: the market's chain icon and the network's name, in the network's colour. */
+/**
+ * The network chip's icon. UX19 (Josue, 5 Dec): a network mode wears the real Ethereum token, since Sandbox, Anvil and
+ * Sepolia all run Ethereum (Base Sepolia, Base's); with modes off, the market's chain icon.
+ */
+export function useIdentityNetworkIcon(chainLabel: string): string {
+  const mode = useNetworkMode()
+  if (!mode) return chainIconSrc(chainLabel)
+  return mode === "base-sepolia" ? chainIconSrc("base") : chainIconSrc("ethereum")
+}
+
+/** The network chip: the network's icon and name, in the network's colour. */
 export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
   const name = useIdentityNetworkName(chainLabel)
   const tone = useIdentityNetworkTone(chainLabel)
+  const icon = useIdentityNetworkIcon(chainLabel)
   return (
     <span
       className={IDENTITY_TONED_CHIP_CLASS}
@@ -96,7 +107,7 @@ export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
       data-tone={tone}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local chain icon at a fixed box */}
-      <img src={chainIconSrc(chainLabel)} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
+      <img src={icon} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
       <span>{name}</span>
     </span>
   )

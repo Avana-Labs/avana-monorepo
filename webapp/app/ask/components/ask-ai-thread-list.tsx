@@ -72,7 +72,7 @@ export function AskAIThreadList({
       <aside
         ref={asideRef}
         aria-label="Ask AI thread history"
-        className={`fixed bottom-0 left-0 top-16 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
+        className={`fixed bottom-0 left-0 top-16 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
           open ? "translate-x-0 p-3 lg:w-[260px]" : "-translate-x-full p-3 lg:w-0 lg:translate-x-0 lg:p-0"
         }`}
       >
@@ -251,7 +251,9 @@ export function AskAIThreadList({
               triggerPageLoading()
               router.push("/support-center")
             }}
-            className="max-w-none"
+            // The footer card keeps its full height under a long thread list and clears the list above it; it was cut
+            // off at the sidebar's bottom edge (SQ24).
+            className="mt-3 max-w-none shrink-0"
           />
         ) : null}
       </aside>

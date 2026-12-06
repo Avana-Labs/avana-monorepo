@@ -1,12 +1,12 @@
 "use client"
 
-import { useMemo, useRef, type ReactNode } from "react"
-import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui"
+import { type ReactNode } from "react"
+import { Dialog as DialogPrimitive, Popover as PopoverPrimitive, Slot } from "radix-ui"
 import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
-import { headerEndRect } from "./header-end-anchor"
+import { useHeaderEndAnchor } from "./header-end-anchor"
 
 /**
  * Where a wallet panel opens. The desktop header (1024px and up) has room beside its last control for the panel
@@ -46,11 +46,7 @@ export function HeaderPanel({
   testId: string
   children: ReactNode
 }) {
-  const anchorTrigger = useRef<HTMLButtonElement>(null)
-  const anchor = useMemo(
-    () => ({ current: { getBoundingClientRect: () => headerEndRect(anchorTrigger.current) } }),
-    [],
-  )
+  const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
 
   if (variant === "sheet") {
     return (
@@ -74,15 +70,22 @@ export function HeaderPanel({
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <PopoverPrimitive.Anchor virtualRef={anchor} />
-      <PopoverPrimitive.Trigger asChild ref={anchorTrigger}>
+      <Slot.Root
+        ref={anchorTrigger}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-state={open ? "open" : "closed"}
+        onClick={() => onOpenChange(!open)}
+      >
         {trigger}
-      </PopoverPrimitive.Trigger>
+      </Slot.Root>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           align="end"
           sideOffset={ICON_PANEL_OFFSET}
           aria-labelledby={labelledBy}
           onOpenAutoFocus={(event) => event.preventDefault()}
+          {...contentProps}
           className={cn(HEADER_PANEL_CLASS, POPOVER_FRAME_CLASS)}
           data-testid={testId}
         >

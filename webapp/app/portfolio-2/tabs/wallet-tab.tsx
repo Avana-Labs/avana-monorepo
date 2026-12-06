@@ -42,6 +42,7 @@ import {
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
@@ -322,15 +323,21 @@ function TokensTable({
   )
 }
 
-/** One unpledged LP: its pair over venue · range, its LTV and risk premium, its value over its range status, Pledge. */
+/** One unpledged LP: its pair over its range, its LTV and risk premium, its value over its range status, Pledge. */
 function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index: number; facts: WalletPoolFacts }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const name = readablePoolName(row.name)
-  const title = /\bLP$/i.test(name) ? name : `${name} LP`
+  // The pair alone (Josue, 5 Dec): the Pools table already says these are LPs, and " LP" stacked the name in three lines.
+  // Screen readers still hear "LP" in the row's link.
+  const title = name.replace(/\s*\bLP$/i, "")
+  const linkName = `${title} LP`
   const visuals = lpPairVisuals({ ...row, name })
+  // The venue as the detail pages' chips name it, without its Borrow section's " LPs" ("Uniswap v3 Blue-Chip"): the row
+  // already says LP, and the shorter caption fits the narrower Asset column below xl (SW6).
+  const venue = heroVenueLabel(facts.venue)
   const icon = visuals ? <PairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
 
   // An LP NFT no Avana market accepts cannot be pledged: it says so and links to a support request for its pool.
@@ -341,10 +348,10 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
         index={index}
         testId="portfolio2-wallet-pool"
         href={href}
-        linkLabel={`${t("Request support")} ${title}`}
+        linkLabel={`${t("Request support")} ${linkName}`}
         icon={icon}
         title={title}
-        subtitle={[facts.venue, t("Not supported yet")].filter(Boolean).join(" · ")}
+        subtitle={[venue, t("Not supported yet")].filter(Boolean).join(" · ")}
         cells={[
           <AccountFigure key="ltv" value={DASH} />,
           <AccountFigure key="premium" value={DASH} />,
@@ -355,7 +362,9 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
     )
   }
 
-  const subtitle = [facts.venue, facts.range ? translateLoopRangeLabel(t, facts.range) : null].filter(Boolean).join(" · ")
+  // The range alone (Josue, 5 Dec): the venue repeated what the pool already says. The venue stands in only when the
+  // range is unknown, so the row is never without a caption.
+  const subtitle = facts.range ? translateLoopRangeLabel(t, facts.range) : venue
   const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (
@@ -363,7 +372,7 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
       index={index}
       testId="portfolio2-wallet-pool"
       href={href}
-      linkLabel={`${t("Pledge")} ${title}`}
+      linkLabel={`${t("Pledge")} ${linkName}`}
       icon={icon}
       title={title}
       subtitle={subtitle}

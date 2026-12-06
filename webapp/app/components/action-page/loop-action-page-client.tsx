@@ -12,6 +12,7 @@ import {
   mapLoopPreviewToActionUi,
   loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
+  withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
@@ -30,12 +31,18 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { groupDecimalInput, parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
+import {
+  groupDecimalInput,
+  parsePositiveActionAmount,
+  maxFillAmount,
+  tokenInputDecimals,
+} from "@/app/lib/action-system/amount-input"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
   LOOP_ACTION_SLIDER_MAX,
   LOOP_ACTION_SLIDER_STEP,
   getDeleverageLeverageMax,
+  getLoopLeverageMin,
   loopLeverageCap,
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
@@ -52,7 +59,12 @@ import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/lo
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { sandboxOpeningPosition } from "@/app/lib/sandbox-mode/loop-opening"
+import {
+  parseSandboxAdding,
+  sandboxAddingPosition,
+  sandboxOpeningPosition,
+} from "@/app/lib/sandbox-mode/loop-opening"
+import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { LoopDebtCard, loopDebtTokenAmount } from "@/app/components/action-page/loop-debt-card"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
 import {
@@ -95,12 +107,26 @@ type LoopReviewUi = ActionPreviewUi & { leadRows?: ActionMetricRow[] }
  */
 function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
   const debtUsd = quote.allowed ? quote.after.debtValueUsd : quote.before.debtValueUsd
+  // The collateral the loop leaves beside its debt and leverage: Review kept the collateral as it stood, $40,201.50,
+  // while the leverage went to 3.8x (SQ4).
+  const collateralBefore = formatActionUsd(quote.before.collateralValueUsd, { exact: true })
+  const collateralAfter = formatActionUsd(
+    quote.allowed ? quote.after.collateralValueUsd : quote.before.collateralValueUsd,
+    { exact: true },
+  )
   const debtAmount = loopDebtTokenAmount(debtUsd, market.debt.priceUsd, market.debt.symbol)
   const leverage =
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
       ? quote.after.leverage
       : (quote.intent.targetLeverage ?? 1)
   return [
+    {
+      id: "review-collateral",
+      label: "Total collateral",
+      value: collateralBefore === collateralAfter ? collateralAfter : `${collateralBefore} → ${collateralAfter}`,
+      before: collateralBefore,
+      after: collateralAfter,
+    },
     {
       id: "review-debt",
       label: "Debt",
@@ -241,13 +267,20 @@ export function LoopActionPageClient({
   const openingNew = Boolean(
     sandbox && kind === "loop" && market && !walletPositions.some((entry) => entry.marketSlug === market.poolSlug),
   )
-  const openBudgetUsd = openingNew && market ? (session.openingBudgetUsd(market) ?? 0) : 0
+  // A Sandbox loop the wallet already holds takes more collateral the same way: the field is the USD value to add, and
+  // the loop is rebuilt at the ruler's leverage on its equity plus that (SQ4: the field was read-only, so a loop could
+  // not be added to).
+  const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
+  const takesAmount = openingNew || adding
+  const openBudgetUsd = takesAmount && market ? (session.openingBudgetUsd(market) ?? 0) : 0
+  const addUsd = adding ? parsePositiveActionAmount(openAmount) : null
   const position = useMemo<LoopPosition | null>(() => {
+    if (adding && realPosition) return addUsd != null ? sandboxAddingPosition(realPosition, addUsd) : realPosition
     if (!openingNew || !market) return realPosition
     const amountUsd = parsePositiveActionAmount(openAmount)
     if (amountUsd == null) return null
     return sandboxOpeningPosition(market, amountUsd)
-  }, [market, openAmount, openingNew, realPosition])
+  }, [addUsd, adding, market, openAmount, openingNew, realPosition])
   /** The LP market's Loop markets: one per pool token the contract can borrow. */
   const debtMarkets = useMemo(
     () => (market ? session.markets.filter((entry) => entry.poolSlug === market.poolSlug) : []),
@@ -282,7 +315,9 @@ export function LoopActionPageClient({
   // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum
   // health factor): it never offers, and the quote never asks for, a leverage past it. Below the current leverage it
   // reduces it (deleverage).
-  const leverageMin = LOOP_ACTION_MIN_LEVERAGE
+  // A top-up starts from the leverage the added collateral leaves: below it the loop would have to shrink.
+  const leverageMin =
+    adding && position && addUsd != null ? getLoopLeverageMin(position.leverage) : LOOP_ACTION_MIN_LEVERAGE
   const loopLeverageMax = market
     ? Math.max(
         LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP,
@@ -296,13 +331,14 @@ export function LoopActionPageClient({
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
     // An existing position opens at its own leverage: nothing changes until the user moves the ruler.
-    const safeDefault = position
-      ? position.leverage
+    const leverageBase = adding ? realPosition : position
+    const safeDefault = leverageBase
+      ? leverageBase.leverage
       : market
         ? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1)
         : 1.1
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
-  }, [kind, leverageMin, loopLeverageMax, market, position?.leverage])
+  }, [adding, kind, leverageMin, loopLeverageMax, market, position?.leverage, realPosition?.leverage])
 
   // A full page opened without a market or position starts on the picker (step 1), as Lend and Borrow do.
   const [stage, setStage] = useState<ActionStage>(() =>
@@ -330,7 +366,7 @@ export function LoopActionPageClient({
   const [isPending, setIsPending] = useState(false)
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
-  const cashflow = useLoopPositionCashflow(market, position)
+  const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
   // The quote the inputs on screen ask for. A quote is reviewed and signed only while it answers them: a changed
   // amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
   const requested = useMemo(
@@ -351,7 +387,10 @@ export function LoopActionPageClient({
 
   // Deleverage's field unit: the debt token at its price, else USD (a token without a price cannot be converted).
   const debtPriceUsd = market?.debt.priceUsd && market.debt.priceUsd > 0 ? market.debt.priceUsd : null
-  const repayDecimals = debtPriceUsd ? 6 : 2
+  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field
+  // read "17,070.836625" GHO (SQ25).
+  const repayDecimals =
+    debtPriceUsd && market && !isStableSymbol(market.debt.symbol) ? tokenInputDecimals(debtPriceUsd) : 2
   /** The debt to repay as typed, in USD. */
   const repayUsd = useMemo(() => {
     const parsed = parsePositiveActionAmount(repayInput)
@@ -430,9 +469,15 @@ export function LoopActionPageClient({
       })
     }
     const mapped = mapQuote(quote, target)
+    if (!mapped || kind !== "loop") return mapped
+    // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
+    const headed =
+      adding && quote.intent.actionType === "loop"
+        ? withLoopExistingPositionAmount(mapped, quote, parseSandboxAdding(quote.intent.positionId)?.amountUsd ?? null, t)
+        : mapped
     // The rows travel with the review, so a review kept while its expired quote refreshes keeps them too.
-    return mapped && kind === "loop" ? { ...mapped, leadRows: loopReviewLeadRows(quote, market) } : mapped
-  }, [expiredUi, kind, mapQuote, market, marketLabel, quote, t])
+    return { ...headed, leadRows: loopReviewLeadRows(quote, market) }
+  }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
   const previewUi = useMemo<LoopReviewUi | null>(
@@ -771,6 +816,7 @@ export function LoopActionPageClient({
       setSelectedPositionId(kind === "loop" ? undefined : id)
       setHasUserInput(false)
       setRepayInput("")
+      setOpenAmount("")
       setLeverage(kind === "close" ? "1" : "")
       setStage("configure")
       router.replace(
@@ -868,7 +914,14 @@ export function LoopActionPageClient({
       debtSymbol={market.debt.symbol}
       debtUsd={shownDebtUsd}
       debtPriceUsd={market.debt.priceUsd}
-      leverage={realPosition && !openingNew ? realPosition.leverage : undefined}
+      // The leverage the quoted loop runs at, beside the debt it leaves; the position's own until a quote lands (SQ4).
+      leverage={
+        kind === "loop" && quote?.allowed && quoteCurrent && Number.isFinite(quote.after.leverage)
+          ? quote.after.leverage
+          : realPosition && !openingNew
+            ? realPosition.leverage
+            : undefined
+      }
       currentDebt={kind !== "loop" || !quote?.allowed}
       footer={debtFooter}
       repay={
@@ -885,6 +938,14 @@ export function LoopActionPageClient({
     />
   ) : null
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
+  // A top-up states the loop's collateral under the field: as it stands, then as the quoted loop leaves it.
+  const addingUsdLabel =
+    adding && realPosition
+      ? `${t("Total collateral")}: ${formatActionUsd(
+          quote?.allowed && quoteCurrent ? quote.after.collateralValueUsd : realPosition.collateralValueUsd,
+          { exact: true },
+        )}`
+      : undefined
   // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
   // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field.
   const showRuler =
@@ -982,7 +1043,13 @@ export function LoopActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
-          amountLabel="Collateral"
+          amountLabel={
+            adding && quote?.intent.actionType === "loop"
+              ? parseSandboxAdding(quote.intent.positionId)
+                ? "Add collateral"
+                : "Total collateral"
+              : "Collateral"
+          }
           hideHeader={embedded}
           preview={previewUi}
           leadRows={previewUi.leadRows}
@@ -1010,29 +1077,42 @@ export function LoopActionPageClient({
         />
       ) : null}
 
-      {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
+      {stage === "success" && successUi ? (
+        <ActionSuccessStage success={successUi} closeHref={closeHref} networkCost={LOOP_NETWORK_COST[kind]} />
+      ) : null}
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
           networkCost={LOOP_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={primaryVerb}
-          inputLabel={t("Collateral")}
+          inputLabel={adding ? t("Add collateral") : t("Collateral")}
           emptyReason={emptyReason}
           nextStep={nextStep}
           // Deleverage waits for the debt to repay: with none typed the CTA reads "Enter an amount".
-          amount={openingNew ? openAmount : repaying ? repayInput : ""}
-          amountRequired={openingNew || repaying ? true : undefined}
-          displayAmount={openingNew ? undefined : collateralValue || "0"}
-          amountUsdLabel={openingNew ? openUsdLabel : position ? "" : formatActionUsd(0, { exact: true })}
+          amount={takesAmount ? openAmount : repaying ? repayInput : ""}
+          // A top-up is optional: the ruler alone still re-leverages the loop.
+          amountRequired={openingNew || repaying ? true : adding ? false : undefined}
+          displayAmount={takesAmount ? undefined : collateralValue || "0"}
+          amountUsdLabel={
+            openingNew ? openUsdLabel : adding ? addingUsdLabel : position ? "" : formatActionUsd(0, { exact: true })
+          }
           onAmountChange={(value) => {
-            if (!openingNew) return
+            if (!takesAmount) return
             setHasUserInput(true)
             setOpenAmount(value)
           }}
-          onMax={openingNew && openBudgetUsd > 0 ? () => setOpenAmount(maxFillAmount(openBudgetUsd, 2)) : undefined}
-          // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one.
-          preview={requested ? previewUi : null}
+          onMax={
+            takesAmount && openBudgetUsd > 0
+              ? () => {
+                  setHasUserInput(true)
+                  setOpenAmount(maxFillAmount(openBudgetUsd, 2))
+                }
+              : undefined
+          }
+          // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one. A blocked
+          // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
+          preview={requested && previewUi && (quoteCurrent || previewUi.allowed) ? previewUi : null}
           previewOutdated={!quoteCurrent}
           // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
           // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.
@@ -1040,12 +1120,13 @@ export function LoopActionPageClient({
           borrowSymbol={market?.token1.symbol}
           assetLabel={market?.pairLabel}
           assetOptions={openingNew ? undefined : positionOptions}
-          selectedAssetId={position?.id}
+          selectedAssetId={(adding ? realPosition : position)?.id}
           onAssetSelect={(id) => {
             // Another position starts at its own leverage, as the page opens (C21): Loop waits for the ruler again.
             setHasUserInput(kind === "close")
             setSelectedPositionId(id)
             setRepayInput("")
+            setOpenAmount("")
             setLeverage(kind === "close" ? "1" : "")
           }}
           multiplier={showRuler ? rulerValue : undefined}
@@ -1068,11 +1149,11 @@ export function LoopActionPageClient({
           secondaryHref={closeHref}
           isPending={isPending}
           outcome={outcome}
-          // Only a Sandbox loop being opened has a balance to state: an open position's value is the field itself.
-          showBalance={openingNew}
-          balanceLabel={openingNew ? t("Available") : undefined}
-          balanceValue={openingNew ? formatActionUsd(openBudgetUsd) : undefined}
-          amountReadOnly={!openingNew}
+          // Only a Sandbox loop being opened or topped up has a balance to state: an open position's value is the field.
+          showBalance={takesAmount}
+          balanceLabel={takesAmount ? t("Available") : undefined}
+          balanceValue={takesAmount ? formatActionUsd(openBudgetUsd) : undefined}
+          amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
           hideAmountInput={!market}
           belowAmountSlot={debtCard}

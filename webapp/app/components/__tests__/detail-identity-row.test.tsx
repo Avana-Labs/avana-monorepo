@@ -30,10 +30,11 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0x1640...3adf")
   })
 
-  it("names the Sandbox and Anvil networks, with the market's own chain icon", () => {
+  // UX19 (Josue, 5 Dec): Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
+  it("names the Sandbox and Anvil networks, with the Ethereum token's icon", () => {
     render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream", "0.05%"]} contract={null} />)
     expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")
-    expect(screen.getByTestId("identity-network-chip").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/base.webp")
+    expect(screen.getByTestId("identity-network-chip").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/eth.webp")
     cleanup()
     network.mode = "anvil"
     render(<HeroContractLine chainLabel="Ethereum" venueLabel="Uniswap v3 Stable" contract={null} />)

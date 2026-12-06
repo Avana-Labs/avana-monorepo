@@ -1,0 +1,171 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
+import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
+
+const state = vi.hoisted(() => ({
+  replace: vi.fn(),
+  push: vi.fn(),
+  previewTransaction: vi.fn(),
+  session: null as unknown,
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => "/actions/loop/loop",
+}))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useLoopSessionContext: () => state.session,
+  useLoopSessionContextOptional: () => state.session,
+  useAvanaIdentity: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),
+  useBorrowSessionContextOptional: () => null,
+}))
+vi.mock("@/app/lib/loop-system/use-loop-cashflow", () => ({ useLoopPositionCashflow: () => null }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useIsSandbox: () => true,
+  isSandboxPage: () => true,
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
+}))
+vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
+
+import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+
+const token = (symbol: string) => ({ address: "0x0000000000000000000000000000000000000010" as const, symbol, decimals: 18, priceUsd: 1 })
+
+// The Sandbox's USDC / GHO loop market (one band, max 5.5x).
+const market: LoopMarket = {
+  id: "usdc-gho--GHO",
+  chainId: 1,
+  marketId: "17",
+  integrationId: 0,
+  poolSlug: "usdc-gho",
+  poolId: `0x${"0".repeat(64)}`,
+  hook: "0x0000000000000000000000000000000000000000",
+  pairLabel: "USDC / GHO",
+  token0: token("USDC"),
+  token1: token("GHO"),
+  debt: { ...token("GHO"), reserveId: "usdc-gho:GHO", borrowApy: 0.039 },
+  feeMode: "stable",
+  bands: [],
+  tickLower: -887_272,
+  tickUpper: 887_272,
+  collateralFactor: 0.88,
+  liquidationThreshold: 0.92,
+  minHealthFactor: 1.12,
+  maxLeverage: 5.5,
+  swapFeeApr: 0.05,
+  donations24hUsd: 0,
+  netApyAtMax: 0.1,
+  tvlUsd: 0,
+  availableLiquidityUsd: null,
+  status: "active",
+}
+
+// The owner's loop: $40,201.50 of USDC at 1.50x.
+const held: LoopPosition = {
+  id: "pos-1",
+  marketSlug: market.poolSlug,
+  chainId: 1,
+  marketId: market.marketId,
+  positionKey: `0x${"0".repeat(64)}`,
+  tickLower: market.tickLower,
+  tickUpper: market.tickUpper,
+  liquidity: 1n,
+  collateralValueUsd: 40_201.5,
+  debtValueUsd: 13_400.5,
+  healthFactor: 2.76,
+  collateralFactor: 0.88,
+  leverage: 1.5,
+  debtReserveIds: [market.debt.reserveId],
+  sharesAccount: false,
+}
+
+function preview(intent: Record<string, unknown>, after: { collateralValueUsd: number; debtValueUsd: number }): LoopTransactionPreview {
+  const equity = after.collateralValueUsd - after.debtValueUsd
+  return {
+    intent,
+    allowed: true,
+    warnings: [],
+    validationErrors: [],
+    riskLabel: "safe",
+    before: { collateralValueUsd: held.collateralValueUsd, debtValueUsd: held.debtValueUsd, leverage: 1.5, ltv: 0.33, healthFactor: 2.76, netApy: 0.06 },
+    after: { ...after, leverage: after.collateralValueUsd / equity, ltv: after.debtValueUsd / after.collateralValueUsd, healthFactor: 1.6, netApy: 0.08 },
+    stepCount: 1,
+    collateralFactor: 0.88,
+    amounts: { borrowedUsd: after.debtValueUsd - held.debtValueUsd, repaidUsd: 0, liquidityValueChangeUsd: 0, returnedUsd: 0 },
+    rates: { swapFeeApr: 0.05, borrowApr: 0.039 },
+    executionCostUsd: 0,
+    otherSymbol: "USDC",
+    trade: null,
+    platformFee: { action: "loop", usd: 0 },
+    reviewed: { chainId: 1, router: "0x0000000000000000000000000000000000000000", call: { functionName: "loop", args: [] }, deadline: 0, fee: null },
+  } as unknown as LoopTransactionPreview
+}
+
+function sessionWith(positions: LoopPosition[]) {
+  return {
+    walletId: "0x00000000000000000000000000000000000000aa",
+    markets: [market],
+    marketsLoaded: true,
+    positions,
+    positionsLoaded: true,
+    transactionHistory: [],
+    isPending: false,
+    isHydrated: true,
+    hydrateMarkets: vi.fn(),
+    hydratePositionRefs: vi.fn(),
+    createIntent: (input: Record<string, unknown>) => ({ id: "intent-1", requestedAt: 0, walletId: "0xaa", ...input }),
+    previewTransaction: state.previewTransaction,
+    readLive: vi.fn(),
+    openingBudgetUsd: () => 15_636,
+    executeTransaction: vi.fn(),
+  }
+}
+
+beforeEach(() => {
+  state.previewTransaction.mockReset()
+  state.previewTransaction.mockImplementation(async (intent: Record<string, unknown>) =>
+    preview(intent, { collateralValueUsd: 101_158.55, debtValueUsd: 74_537.88 }),
+  )
+})
+afterEach(cleanup)
+
+describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
+  it("takes collateral to add, with the wallet's balance and Max, and quotes the top-up", async () => {
+    state.session = sessionWith([held])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+
+    const field = screen.getByRole("textbox", { name: "Add collateral amount" })
+    expect(field).not.toHaveAttribute("readonly")
+    expect(screen.getByText("Total collateral: $40,201.50")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
+
+    fireEvent.change(field, { target: { value: "5000" } })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    const intent = state.previewTransaction.mock.calls.at(-1)![0] as { actionType: string; positionId: string; targetLeverage: number }
+    expect(intent.actionType).toBe("loop")
+    expect(intent.positionId).toBe("sandbox-add:pos-1:5000")
+    // The ruler holds the loop's own leverage: the top-up keeps it.
+    expect(intent.targetLeverage).toBe(1.5)
+
+    // The quoted loop's collateral and leverage replace the position's own once the quote lands.
+    await waitFor(() => expect(screen.getByText("Total collateral: $101,158.55")).toBeInTheDocument())
+    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 3\.80x/)
+    expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
+  })
+
+  it("names the collateral the loop leaves on Review", async () => {
+    state.session = sessionWith([held])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+    fireEvent.change(screen.getByRole("textbox", { name: "Add collateral amount" }), { target: { value: "5000" } })
+    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toBeEnabled(), { timeout: 2_000 })
+    fireEvent.click(screen.getByTestId("action-footer-primary"))
+
+    const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
+    expect(row).toHaveTextContent("$40,201.50")
+    expect(row).toHaveTextContent("$101,158.55")
+  })
+})

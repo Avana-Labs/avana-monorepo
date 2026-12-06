@@ -3,10 +3,11 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
-import { HeroBalanceDisplay } from "./hero-balance-display"
+import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
@@ -15,6 +16,11 @@ import { ChartSkeleton } from "./chart-skeleton"
 export const HERO_AXIS_MASK = "••"
 
 const NO_POINTS: ChartPoint[] = []
+
+/** The row of line tabs and ranges (30px) and its 12px gap: what the chart grows by when they sit over its foot. */
+export const HERO_CONTROLS_OVER_CHART_HEIGHT = 42
+/** The line's clearance over the chart's bottom edge under those controls: their row and a 20px buffer above it. */
+export const HERO_CONTROLS_OVER_CHART_INSET = 50
 
 /**
  * Y-axis label formatter. When the privacy toggle hides amounts (`hideValue`), the
@@ -53,7 +59,7 @@ type MarketHeroChartProps = {
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
   chartTone?: "positive" | "negative" | "neutral"
-  balanceVariant?: "default" | "strong" | "quiet" | "hero"
+  balanceVariant?: HeroBalanceVariant
   balanceClassName?: string
   /** Inline node next to the headline value (e.g. an info tooltip). */
   balanceSuffix?: ReactNode
@@ -79,6 +85,18 @@ type MarketHeroChartProps = {
    * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout (P24).
    */
   showAxes?: boolean
+  /**
+   * A panel for a left column (UX13, Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
+   * the chart with its ranges and tabs on the right, stacked on a phone. The balance keeps following the hover.
+   */
+  aside?: ReactNode
+  /** With an aside: a title over the balance, at the top of the left column (Portfolio's greeting). */
+  asideTitle?: ReactNode
+  /**
+   * From md, lay the line tabs and ranges over the chart's foot: the chart grows down by their row, the line stays clear
+   * of them and its fill fades out under them. On a phone, where the row wraps, they stay under the chart.
+   */
+  controlsOverChart?: boolean
 }
 
 /**
@@ -107,6 +125,9 @@ export function MarketHeroChart({
   hideIntradayRange = false,
   emptyMessage,
   showAxes = true,
+  aside,
+  asideTitle,
+  controlsOverChart = false,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -166,6 +187,90 @@ export function MarketHeroChart({
   const meta = scrub ? scrub.label || undefined : showMeta ? feed.headlineMeta : undefined
 
   const showFooter = showRangeSelector || Boolean(metricTabs?.length)
+  const wide = useMediaQuery("(min-width: 768px)")
+  const footerOverChart = controlsOverChart && showFooter && wide
+  const chartHeight = footerOverChart && height ? height + HERO_CONTROLS_OVER_CHART_HEIGHT : height
+
+  const balance = (
+    <HeroBalanceDisplay
+      value={hideValue ? "••••••••" : valueText}
+      delta={deltaText}
+      deltaTone={tone}
+      meta={meta}
+      hidden={hideValue}
+      variant={balanceVariant}
+      className={balanceClassName}
+      valueSuffix={balanceSuffix}
+      subtitle={balanceSubtitle}
+      valueMorph
+    />
+  )
+  const ranges = showRangeSelector ? (
+    <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
+  ) : null
+  const footer = showFooter ? (
+    // Beside an aside (Portfolio) the line tabs sit on the left of the row and the ranges on its right; the detail pages
+    // keep the ranges on the left and the tabs on the right.
+    <div
+      className={footerOverChart ? "absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-3" : "mt-3 flex flex-wrap items-center justify-between gap-3"}
+      data-hero-chart-footer={footerOverChart ? "over" : "under"}
+    >
+      {aside ? null : (ranges ?? <span />)}
+      {metricTabs?.length ? (
+        <ChartMetricSelector
+          tabs={metricTabs}
+          activeTab={activeMetricTab ?? metricTabs[0]}
+          onTabChange={onMetricTabChange}
+        />
+      ) : null}
+      {aside ? ranges : null}
+    </div>
+  ) : null
+  const plot = (
+    <>
+      {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
+          page jump when the chart chunk arrives (detail heroes render at 310px). */}
+      <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
+      <HeroAreaChart
+        data={points}
+        activeRange={activeRange}
+        height={chartHeight}
+        gradientId={gradientId}
+        tone={chartTone ?? (scrub ? tone : rangeTone)}
+        formatValue={formatValue}
+        formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
+        onScrubChange={setScrub}
+        showAxes={showAxes}
+        footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
+      />
+      {emptyMessage || points.length < 2 ? (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          {emptyMessage ?? "Not enough history for this range"}
+        </p>
+      ) : null}
+      {footerOverChart ? footer : null}
+      </div>
+      {footerOverChart ? null : footer}
+    </>
+  )
+
+  if (aside) {
+    return (
+      <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10" data-hero-chart-split="">
+        {/* The left column spans the chart's height: its title starts level with the rail's first title (Portfolio's Hot
+            markets, 6px under the column's top) and its aside ends level with the metric tabs. Stacked on a phone, it
+            is only as tall as its content. */}
+        <div className="flex min-w-0 flex-col md:justify-between md:pt-1.5" data-hero-chart-aside="">
+          <div>
+            {asideTitle}
+            {balance}
+          </div>
+          {aside}
+        </div>
+        <div className="relative min-w-0">{plot}</div>
+      </div>
+    )
+  }
 
   return (
     <div className="relative space-y-2">
@@ -173,54 +278,8 @@ export function MarketHeroChart({
       {label ? (
         <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
       ) : null}
-      <HeroBalanceDisplay
-        value={hideValue ? "••••••••" : valueText}
-        delta={deltaText}
-        deltaTone={tone}
-        meta={meta}
-        hidden={hideValue}
-        variant={balanceVariant}
-        className={balanceClassName}
-        valueSuffix={balanceSuffix}
-        subtitle={balanceSubtitle}
-        valueMorph
-      />
-      {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
-          page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
-      <HeroAreaChart
-        data={points}
-        activeRange={activeRange}
-        height={height}
-        gradientId={gradientId}
-        tone={chartTone ?? (scrub ? tone : rangeTone)}
-        formatValue={formatValue}
-        formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
-        onScrubChange={setScrub}
-        showAxes={showAxes}
-      />
-      {emptyMessage || points.length < 2 ? (
-        <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-          {emptyMessage ?? "Not enough history for this range"}
-        </p>
-      ) : null}
-      </div>
-      {showFooter ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {showRangeSelector ? (
-            <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
-          ) : (
-            <span />
-          )}
-          {metricTabs?.length ? (
-            <ChartMetricSelector
-              tabs={metricTabs}
-              activeTab={activeMetricTab ?? metricTabs[0]}
-              onTabChange={onMetricTabChange}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      {balance}
+      {plot}
     </div>
   )
 }

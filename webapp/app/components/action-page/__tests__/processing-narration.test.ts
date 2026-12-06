@@ -15,10 +15,18 @@ describe("processingNarrationScript", () => {
     ["Deposit", "Minting your yield position"],
     ["Withdraw", "Unwinding your supplied position"],
     ["Swap", "Connecting to the swap router"],
+    ["Redeem", "Tallying your rewards"],
   ]
 
   it.each(cases)("maps the %s verb to its own script", (verb, distinctiveLine) => {
     expect(processingNarrationScript(verb)).toContain(distinctiveLine)
+  })
+
+  it("names no venue a pool may not be on, and no market for a redemption", () => {
+    for (const verb of ["Borrow", "Supply", "Pledge", "Redeem"]) {
+      expect(processingNarrationScript(verb)).not.toContain("Connecting to Uniswap v3")
+      expect(processingNarrationScript(verb)).not.toContain("Connecting to Aave v4")
+    }
   })
 
   it("falls back to a generic script for an unrecognized verb", () => {

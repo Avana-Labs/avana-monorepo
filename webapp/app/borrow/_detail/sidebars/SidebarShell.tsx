@@ -25,9 +25,12 @@ export function noop() {}
 /** The sidebar column's stack. */
 export const SIDEBAR_CLASS = "flex w-full flex-col gap-12"
 
-/** Where the tab row starts under the identity row: Lend's sits lower than the other detail pages'. */
-export const LEND_RAIL_TOP = "mt-9"
-export const RAIL_TOP = "mt-6"
+/**
+ * Where the tab row starts: on the title's divider line, every detail page alike (UX18, Josue 5 Dec: the sidebar card
+ * starts where the identity row's line is, as tokens.xyz's). Lend keeps its own name for the same top.
+ */
+export const LEND_RAIL_TOP = "mt-0"
+export const RAIL_TOP = "mt-0"
 
 // The action stays alone in its panel: getting the asset is the Swap tab, never a link under the card.
 export const LEND_TAB_ITEMS = [

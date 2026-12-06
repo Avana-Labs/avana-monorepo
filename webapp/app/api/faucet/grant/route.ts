@@ -17,6 +17,9 @@ import { assertSameOrigin, assertSameOriginRead } from "../../_lib/request-guard
  *   GET  ?chains                            the networks this deployment's faucet serves
  */
 
+/** A full grant (gas, tokens, three LP mints) takes about 70 s on Sepolia: keep the function alive for it. */
+export const maxDuration = 300
+
 const CHAINS = new Set(["ethereum", "base"])
 const NO_STORE = { "cache-control": "no-store" }
 

@@ -38,6 +38,11 @@ type HeroAreaChartProps = {
   /** Fade the series to the right of the scrub cursor. Defaults on. */
   fadeAfterScrub?: boolean
   /**
+   * Room kept clear under the line for controls laid over the chart's foot (Portfolio's line tabs and ranges). The fill
+   * runs on under them to the chart's bottom edge and fades out there, so they sit on the chart's own colour.
+   */
+  footerInset?: number
+  /**
    * The value axis on the right, the dates under the chart and the value pill on the axis. Defaults on (the detail
    * pages); off, the line runs to the chart's right and bottom edges and the hover readout stays (Portfolio 2, P24).
    */
@@ -85,6 +90,8 @@ export function buildHeroAreaGeometry(
   domainMax?: number,
   /** With the value axis and the dates, the plot leaves them a gutter on the right and at the bottom. */
   axes = true,
+  /** Room under the line for controls over the chart's foot; the fill still runs to the bottom edge. */
+  footerInset = 0,
 ) {
   if (data.length === 0) {
     return {
@@ -103,9 +110,11 @@ export function buildHeroAreaGeometry(
   }
   // Match lend/market detail chart padding. Unique series labels keep custom
   // day axes (portfolio) from duplicating ticks when the range label count differs.
-  const top = 58
+  // The detail pages draw their balance over the chart's top 58px. Without the axes (Portfolio) the balance sits beside
+  // the chart, so the empty top is cropped: the line keeps only room for its end dot's pulse.
+  const top = axes ? 58 : 12
   // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
-  const bottom = axes ? 34 : 8
+  const bottom = footerInset > 0 ? footerInset : axes ? 34 : 8
   const left = 0
   const right = axes ? (width < 640 ? 40 : 58) : 0
   const values = data.map((point) => point.value)
@@ -118,7 +127,8 @@ export function buildHeroAreaGeometry(
   // clamp the auto floor at 0 so money charts never render negative gridline ticks.
   const auto = rawMin - Math.max(4, valueSpan * 0.08)
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
-  let max = domainMax ?? rawMax + Math.max(4, valueSpan * 0.28)
+  // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
+  let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
   const yTickCount = width < 640 ? 5 : 6
   const tickValuesOf = (low: number, high: number) =>
     Array.from({ length: yTickCount }, (_, index) => high - (Math.max(1, high - low) * index) / (yTickCount - 1))
@@ -203,7 +213,8 @@ export function buildHeroAreaGeometry(
     labeledXAxisTicks.push(tick)
   }
   const linePath = monotoneLinePath(points)
-  const areaPath = `${linePath} L ${points[points.length - 1].x} ${height - bottom} L ${points[0].x} ${height - bottom} Z`
+  const fillFoot = footerInset > 0 ? height : height - bottom
+  const areaPath = `${linePath} L ${points[points.length - 1].x} ${fillFoot} L ${points[0].x} ${fillFoot} Z`
   return { points, linePath, areaPath, axisTicks, xAxisTicks: labeledXAxisTicks, left, right, top, bottom, min, max }
 }
 
@@ -224,6 +235,7 @@ export function HeroAreaChart({
   showTooltip = false,
   showYAxisPill = true,
   fadeAfterScrub = true,
+  footerInset = 0,
   showAxes = true,
 }: HeroAreaChartProps) {
   const shellRef = useRef<HTMLDivElement | null>(null)
@@ -268,15 +280,20 @@ export function HeroAreaChart({
         domainMin,
         domainMax,
         showAxes,
+        footerInset,
       ),
-    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes],
+    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes, footerInset],
   )
   const cursorBottom = geometry.bottom || 34
   const lastPoint = geometry.points[geometry.points.length - 1]
   const chartShellClassName =
     className ??
     [
-      "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]",
+      // The dots fade out at the edges. Under controls on the chart's foot (Portfolio) they also fade in from nothing at
+      // the top and out again before the controls, so the chart has no hard top edge and no dots behind the controls.
+      footerInset > 0
+        ? "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:linear-gradient(to_bottom,transparent,black_28%,black_58%,transparent_84%),radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:[mask-composite:intersect] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]"
+        : "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]",
       height === 240 ? "h-[210px] sm:h-[240px]" : "",
     ]
       .filter(Boolean)
@@ -329,7 +346,9 @@ export function HeroAreaChart({
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.top} />
-            <stop offset="100%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.bottom} />
+            {/* Under controls on the chart's foot the fill fades out to nothing at the bottom edge, as the line fades in
+                at the left. */}
+            <stop offset="100%" stopColor={color.fill} stopOpacity={footerInset > 0 ? 0 : HERO_CHART_FILL_OPACITY.bottom} />
           </linearGradient>
           <linearGradient id={`${gradientId}-leftFade`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#fff" stopOpacity="0" />

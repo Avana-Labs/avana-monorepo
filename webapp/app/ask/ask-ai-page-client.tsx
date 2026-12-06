@@ -35,6 +35,8 @@ import { AskAIMessagePartsSubscriber, type AskAIMessagePartsRow } from "./messag
 import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
+import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SandboxPortfolioSnapshotSource } from "./sandbox-portfolio-snapshot"
 
 type PendingTurn = {
   id: string
@@ -177,7 +179,8 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       return table(
         "portfolio",
-        "Your Avana portfolio",
+        // Sandbox figures come from the tab's simulated positions (askAITools reads the turn's snapshot).
+        p.simulated === true ? "Your Sandbox portfolio" : "Your Avana portfolio",
         ["Product", "Value"],
         productRows,
         [metricOf("Net value", usd(t.netValueUsd))].filter((metric): metric is AskAIMetric => metric !== null),
@@ -473,6 +476,8 @@ export function AskAIPageClient({
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
   const guest = !sandbox && !siwe?.wallet
+  // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
+  const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
   const renameThread = useMutation(api.askAI.rename)
   const archiveThread = useMutation(api.askAI.archive)
@@ -635,7 +640,15 @@ export function AskAIPageClient({
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData } = getAppSettings()
-        const queued = await enqueueTurn({ threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData })
+        const turn = { threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData }
+        const sandboxSnapshot = sandboxSnapshotRef.current
+        // A backend from before Sandbox snapshots rejects the field: ask again without it, as Ask AI did before.
+        const queued = sandboxSnapshot
+          ? await enqueueTurn({ ...turn, sandboxSnapshot }).catch((error: unknown) => {
+              if (!/sandboxSnapshot/.test(String(error))) throw error
+              return enqueueTurn(turn)
+            })
+          : await enqueueTurn(turn)
         trackEvent("ask_ai_question")
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
@@ -807,6 +820,7 @@ export function AskAIPageClient({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
+      {sandbox ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           open={threadsOpen}

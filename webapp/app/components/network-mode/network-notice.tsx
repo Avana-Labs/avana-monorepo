@@ -125,7 +125,7 @@ export function NetworkNotice({
  * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
  * under it never jumps while the new mode loads.
  */
-export function NetworkNoticeSlot() {
+export function NetworkNoticeSlot({ fullScreenFlow = false }: { fullScreenFlow?: boolean } = {}) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const mode = useNetworkMode()
@@ -143,10 +143,15 @@ export function NetworkNoticeSlot() {
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
   // padding). Swap keeps its own layout, and Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
+  // MB3: below md the market lists (Earn, Borrow, Loop) open on their hero figures, which read as floating ~60px under
+  // the strip; there the gap is 16px, and the page's own 24px top padding makes 40px. From md every page keeps 64px.
+  const listPage = /^\/(lend|borrow|loop)\/?$/.test(pathname)
   return (
     <div
       key={shown}
-      className={cn(fade && "network-notice-swap", spaced && "mb-10 md:mb-6")}
+      // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
+      // there the strip steps aside, and comes back from lg where the flow sits under the site header.
+      className={cn(fade && "network-notice-swap", spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"), fullScreenFlow && "max-lg:hidden")}
       data-testid="network-notice-slot"
     >
       <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />

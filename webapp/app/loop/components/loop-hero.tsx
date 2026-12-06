@@ -59,6 +59,27 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
         </div>
 
       </div>
+
+      {/* Phones: the two figures beside Total Deposits from md sit in a compact row under it, as Borrow's hero does
+          (MB5), so a phone keeps every number the desktop shows. */}
+      <div className="-mt-1 grid grid-cols-2 gap-4 pb-4 md:hidden" data-testid="loop-hero-phone-stats">
+        {stats.map((metric) => (
+          <div key={metric.label} className="min-w-0 space-y-1">
+            <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
+              <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+              {metric.label}
+            </p>
+            <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
+              {metric.preview ? (
+                <span className={cn(STAT_LABEL_CLASS, "mr-1.5 font-sans font-normal")} data-preview-label="">
+                  {t("Preview")}
+                </span>
+              ) : null}
+              {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
+            </p>
+          </div>
+        ))}
+      </div>
     </section>
   )
 }

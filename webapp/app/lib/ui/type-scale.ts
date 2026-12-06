@@ -15,7 +15,8 @@ export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
 
 /**
  * The app's one type scale (DS1), taken from the Rewards page, so nothing competes with a page's one large figure: a
- * 22/24px page title, 16px medium section titles over a 13px muted count, 14px medium tabs, one hero figure under its
+ * 22/24px page title, 15/16px regular section titles and tabs (the breadcrumb's current page, UX4) over a 13px muted
+ * count, one hero figure under its
  * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
  * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 34px
  * header strip), lists and cards in 13px text over 12px captions, and h-7 13px row buttons.
@@ -31,17 +32,26 @@ export const HERO_FIGURE_CLASS = "text-[26px] font-normal tracking-[-0.02em] md:
 /** The small muted label right over the large figure: 14px. */
 export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-foreground"
 
-/** A section's title: 16px medium, under the large figure and over the tabs. */
-export const SECTION_TITLE_CLASS = "text-[16px] font-medium text-foreground"
+/**
+ * A section's title (Trending, Stablecoins, Featured, For you, Tokens, Pools): the detail pages' breadcrumb current
+ * page ("crvUSD / USDC" in "Borrow › crvUSD / USDC"): 15px, 16px from md, normal weight, in the foreground colour (UX4).
+ */
+export const SECTION_TITLE_CLASS = "text-[15px] font-normal text-foreground md:text-[16px]"
 
-/** A Portfolio rail section's title (Hot markets, Activity): the section title's size, at the normal weight, in gray. */
-export const RAIL_TITLE_CLASS = "text-[16px] font-normal text-muted-foreground"
+/**
+ * A Portfolio rail section's title (Hot markets, Activity): the section title itself, For you's (UX22, Josue 5 Dec:
+ * no title of their own; V27's gray is gone).
+ */
+export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS
 
 /** The count or note under a section's title (Rewards' "3 rewards"): 13px muted, 4px under it. */
 export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"
 
-/** A tab's label: 14px medium. The tab strip keeps it muted until it is chosen. */
-export const TAB_CLASS = "text-[14px] font-medium md:text-[14px]"
+/**
+ * A section tab's label (Collateral / Borrowable, Wallet / Earn / Borrow / Loop, Season 1 / Referral): the section
+ * title's type, 15px, 16px from md, normal weight (UX4). The tab strip keeps it muted until it is chosen.
+ */
+export const TAB_CLASS = "text-[15px] font-normal md:text-[16px]"
 
 /** The underline tab strip's list (Rewards' Season 1 / Referral / Leaderboard): 24px gaps, 28px from sm. */
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"

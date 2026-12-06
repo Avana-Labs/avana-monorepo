@@ -108,6 +108,9 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
       walletSession: true,
       marketSnapshots: true,
       hydrateBorrowMarkets: true,
+      // Lend markets too: without them the Earn tab read the seed catalog's APYs (USDC 4.85%) while the Earn page and
+      // the deposit form read the market snapshot (USDC 4.58%).
+      hydrateLendMarkets: true,
       hydrateMultiplyMarkets: true,
       rewards: true,
       umbrella: true,

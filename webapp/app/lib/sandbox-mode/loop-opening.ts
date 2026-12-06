@@ -38,3 +38,33 @@ export function sandboxOpeningPosition(market: LoopMarket, amountUsd: number): L
     sharesAccount: false,
   }
 }
+
+/**
+ * Collateral the wallet adds to a Sandbox loop it already holds travels as a position id
+ * `sandbox-add:<position id>:<USD value added>`: the loop is rebuilt at the chosen leverage on its equity plus that.
+ */
+export const SANDBOX_ADDING_PREFIX = "sandbox-add:"
+
+export function parseSandboxAdding(positionId: string): { positionId: string; amountUsd: number } | null {
+  if (!positionId.startsWith(SANDBOX_ADDING_PREFIX)) return null
+  const rest = positionId.slice(SANDBOX_ADDING_PREFIX.length)
+  const at = rest.lastIndexOf(":")
+  if (at <= 0) return null
+  const amountUsd = Number(rest.slice(at + 1))
+  return Number.isFinite(amountUsd) && amountUsd > 0 ? { positionId: rest.slice(0, at), amountUsd } : null
+}
+
+/**
+ * A Sandbox loop with `amountUsd` of collateral added at 1x: its value and leverage once the top-up lands, before the
+ * ruler loops it. The Sandbox adapter reads the position and the amount back from its id.
+ */
+export function sandboxAddingPosition(position: LoopPosition, amountUsd: number): LoopPosition {
+  const collateralValueUsd = position.collateralValueUsd + amountUsd
+  const equity = Math.max(0, collateralValueUsd - position.debtValueUsd)
+  return {
+    ...position,
+    id: `${SANDBOX_ADDING_PREFIX}${position.id}:${amountUsd}`,
+    collateralValueUsd,
+    leverage: equity > 0 ? collateralValueUsd / equity : 1,
+  }
+}

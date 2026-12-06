@@ -246,21 +246,22 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(figures[0]).toHaveTextContent("1,287 pts")
   })
 
-  it("draws the tabs at 14px medium, muted until chosen", () => {
+  // UX4: tabs and section titles at the breadcrumb current page's 15px/16px normal.
+  it("draws the tabs at 15px/16px normal, muted until chosen", () => {
     renderPage()
     const tabs = within(screen.getByRole("tablist", { name: "Rewards tabs" })).getAllByRole("tab")
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Season 1", "Referral", "Leaderboard", "History"])
     for (const tab of tabs) {
       const classes = classesOf(tab)
-      expect(classes).toEqual(expect.arrayContaining(["text-[14px]", "font-medium"]))
+      expect(classes).toEqual(expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]))
       expect(classes).toContain(tab.getAttribute("aria-selected") === "true" ? "text-foreground" : "text-muted-foreground")
     }
   })
 
-  it("sets the quest cards as list rows: 16px medium titles, 13px text over 12px descriptions, a 13px prize, h-7 13px buttons", () => {
+  it("sets the quest cards as list rows: 15px/16px normal titles, 13px text over 12px descriptions, a 13px prize, h-7 13px buttons", () => {
     const { container } = renderPage()
     expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting Started" }))).toEqual(
-      expect.arrayContaining(["text-[16px]", "font-medium"]),
+      expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]),
     )
     const cards = [...container.querySelectorAll("[data-carousel-card]")]
     expect(cards.length).toBeGreaterThan(0)
@@ -298,11 +299,11 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(more).not.toContain("bg-brand")
   })
 
-  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-7 13px Copy link, 66px rows", async () => {
+  it("sets the referral panel on the scale: a 15px/16px title, 12px labels over 20px counts, an h-7 13px Copy link, 66px rows", async () => {
     renderPage("referral")
     await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     expect(classesOf(screen.getByRole("heading", { level: 2, name: "Invite friends" }))).toEqual(
-      expect.arrayContaining(["text-[16px]", "font-medium"]),
+      expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]),
     )
     const copy = classesOf(screen.getByRole("button", { name: "Copy link" }))
     expect(copy).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))

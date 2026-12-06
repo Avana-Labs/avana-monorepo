@@ -20,7 +20,7 @@ import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-sys
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { formatPointsValue } from "@/app/lib/format"
+import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
 
 const DAY_MS = 86_400_000
@@ -32,7 +32,7 @@ const DAY_MS = 86_400_000
  */
 export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
-  const { t, language } = useTranslation()
+  const { t } = useTranslation()
   const router = useRouter()
   const closeAction = useActionClose(closeHref)
   const { walletId } = useAvanaSessions()
@@ -66,10 +66,8 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
 
   const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", formatPointsValue(n)), [t])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(n)), [t])
-  const formatDate = useCallback(
-    (ms: number) => new Date(ms).toLocaleDateString(language === "EN" ? undefined : language.toLowerCase()),
-    [language],
-  )
+  // The app's one date format, as the receipt and the Rewards page show dates.
+  const formatDate = formatDisplayDate
 
   const previewUi: ActionPreviewUi | null = useMemo(() => {
     if (!quote) return null
@@ -196,6 +194,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
           onAmountChange={() => undefined}
           preview={previewUi}
           assetSymbol="PTS"
+          amountUnitLabel={previewUi.amountUnitLabel}
           amountReadOnly
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}

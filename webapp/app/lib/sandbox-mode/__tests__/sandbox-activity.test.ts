@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest"
+import schema from "@sandbox/app/lib/sandbox-engine/schema"
+import { MemoryDatabase, type IndexMap } from "@sandbox/app/lib/sandbox-engine/runtime/db"
+import { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
+import { mapSandboxActivityRows, type SandboxActivityItem } from "../sandbox-activity"
+
+const item = (overrides: Partial<SandboxActivityItem>): SandboxActivityItem => ({
+  id: "t1",
+  product: "lend",
+  kind: "deposit",
+  status: "success",
+  amountUsd: 1_000,
+  marketSlug: "usdc",
+  hash: "0xabc",
+  at: Date.UTC(2026, 11, 4, 5, 0),
+  ...overrides,
+})
+
+// V32: Portfolio's Activity listed only the seeded supplies; the visitor's own Sandbox actions never showed.
+describe("the Sandbox engine's activity as feed rows", () => {
+  it("names each action as the indexed feed does, with its pair or token and its receipt hash", () => {
+    const rows = mapSandboxActivityRows([
+      item({ id: "a", product: "multiply", kind: "multiply", marketSlug: "usdc-gho--gho", amountUsd: 4_494 }),
+      item({ id: "b", product: "multiply", kind: "deleverage", marketSlug: "cbbtc-wbtc--wbtc", amountUsd: -17_070 }),
+      item({ id: "c", product: "lend", kind: "withdraw", marketSlug: "ethereum-hub:usdc" }),
+      item({ id: "d", product: "borrow", kind: "deposit", marketSlug: "weth-usdc" }),
+      item({ id: "e", product: "borrow", kind: "borrow", marketSlug: "gho" }),
+      item({ id: "f", product: "umbrella", kind: "startCooldown", marketSlug: "gho" }),
+    ])
+    expect(rows.map((row) => [row.product, row.kind, row.primaryLabel])).toEqual([
+      ["pool", "loop", "USDC / GHO"],
+      ["pool", "deleverage", "cbBTC / WBTC"],
+      ["lend", "withdraw", "USDC"],
+      ["pool", "pledge", "WETH / USDC"],
+      ["borrow", "borrow", "GHO"],
+      ["lend", "startCooldown", "GHO"],
+    ])
+    expect(rows[1]).toMatchObject({ amountUsd: 17_070, txHash: "0xabc", status: "confirmed", marketId: "cbbtc-wbtc--wbtc" })
+    expect(rows[0]!.at).toBe("2026-12-04T05:00:00.000Z")
+  })
+
+  it("leaves out failed actions and the onboarding grant", () => {
+    expect(
+      mapSandboxActivityRows([item({ status: "failed" }), item({ product: "onboarding", kind: "starter_grant" })]),
+    ).toEqual([])
+  })
+})
+
+// SQ14: every Sandbox action the visitor takes reaches the account panel's Recent activity and Portfolio's rail.
+describe("the Sandbox engine's activity feed", () => {
+  const WALLET = "0x0000000000000000000000000000000000000a11"
+  const AT = Date.UTC(2026, 11, 4, 6, 0)
+
+  function engineWith(tables: Record<string, Record<string, unknown>[]>) {
+    const indexes: IndexMap = {}
+    for (const [table, definition] of Object.entries(schema.tables)) {
+      indexes[table] = (definition as { indexes: Record<string, string[]> }).indexes
+    }
+    const db = new MemoryDatabase(indexes)
+    for (const [table, rows] of Object.entries(tables)) for (const row of rows) db.insertRaw(table, row)
+    return new SandboxEngine(db, WALLET)
+  }
+
+  const tx = (product: string, kind: string, minutes: number, marketSlug?: string) => ({
+    wallet: WALLET,
+    intentId: `${product}-${kind}-${minutes}`,
+    product,
+    kind,
+    status: "success",
+    marketSlug,
+    requestedAmountUsd6: "0",
+    executedAmountUsd6: "0",
+    amountUsd: 100,
+    simulated: true,
+    syntheticTxHash: `sim-${product}-${kind}-${minutes}`,
+    at: AT + minutes * 60_000,
+  })
+
+  // SW3 (5 Dec): the starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
+  // cooldown is read from its tranche, so the seeded cooldowns show and a visitor's shows once.
+  it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap, and the starter history", async () => {
+    const cooldown = tx("umbrella", "startCooldown", 3, "gho")
+    const engine = engineWith({
+      transactions: [
+        { ...tx("lend", "deposit", -60, "usdc"), intentId: "onboarding-lend-usdc" },
+        tx("multiply", "multiply", 1, "eth-usdt--usdt"),
+        tx("umbrella", "stake", 2, "gho"),
+        cooldown,
+        tx("umbrella", "claim", 4, "gho"),
+        tx("swap", "swap", 6),
+      ],
+      // The Umbrella mirror row of the cooldown is the same action: listed once.
+      sandboxActivity: [
+        { wallet: WALLET, kind: "umbrella_startCooldown", amountUsd: 100, marketSlug: "gho", syntheticTxHash: cooldown.syntheticTxHash, at: cooldown.at },
+      ],
+      sandboxRedemptions: [{ wallet: WALLET, points: 1_000, bps: 2, startsAt: AT + 5 * 60_000, endsAt: AT + 30 * 86_400_000 }],
+      umbrellaCooldownTranches: [
+        {
+          positionId: "p1",
+          wallet: WALLET,
+          marketId: "gho",
+          amountUsd6: "250000000",
+          startedAt: cooldown.at,
+          endsAt: cooldown.at + 86_400_000,
+          windowEndsAt: cooldown.at + 2 * 86_400_000,
+          status: "cooling",
+          createdAt: cooldown.at,
+          updatedAt: cooldown.at,
+        },
+      ],
+    })
+    const items = await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 })
+    const rows = mapSandboxActivityRows(items)
+    expect(rows.map((row) => [row.product, row.kind, row.primaryLabel])).toEqual([
+      ["swap", "swap", "Swap"],
+      ["rewards", "redeem", "PTS"],
+      ["lend", "claim", "GHO"],
+      ["lend", "startCooldown", "GHO"],
+      ["lend", "stake", "GHO"],
+      ["pool", "loop", "ETH / USDT"],
+      ["lend", "supply", "USDC"],
+      ["swap", "swap", "USDT"],
+    ])
+    // The cooldown is the tranche's amount, listed once though the engine logged it twice.
+    expect(rows[3]).toMatchObject({ amountUsd: 250 })
+    // A redemption has no receipt to open.
+    expect(rows[1]).toMatchObject({ amountUsd: 1_000, txHash: "" })
+  })
+})

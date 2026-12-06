@@ -68,7 +68,7 @@ describe("borrow collateral actions", () => {
     ).toThrow("Removing collateral would make wallet wallet-1 insolvent")
   })
 
-  it("rejects collateral removals that only break spoke health while wallet totals still look solvent", () => {
+  it("rejects collateral removals that only break the market account's health while wallet totals still look solvent", () => {
     const state = makeExampleBorrowSystemState()
 
     expect(() =>
@@ -78,6 +78,6 @@ describe("borrow collateral actions", () => {
         positionId: "wallet-1:weth-usdc",
         amountUsd6: parseFixed("8000", 6),
       }),
-    ).toThrow("Removing collateral would make spoke uni-v3-bluechip insolvent")
+    ).toThrow("Removing collateral would make market uni-v3-bluechip-weth-usdc insolvent")
   })
 })

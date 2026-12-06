@@ -10,6 +10,7 @@ import {
 } from "@sandbox/app/lib/credit-engine"
 import { deserializeBorrowSystemState } from "@sandbox/app/lib/borrow-system/codec"
 import { mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@sandbox/app/lib/borrow-system/market-hydration"
+import { walletLpFromBorrowRows } from "@sandbox/app/lib/borrow-system/wallet-lp-balances"
 import { assetsToShares, TOKEN_SCALE } from "@sandbox/app/lib/credit-engine/units"
 import type {
   BaseReadAdapter,
@@ -419,11 +420,8 @@ export function useBorrowSession({
             })
           }
         }
-        const walletLpBalancesUsd6: Record<string, bigint> = {}
-        for (const row of data.borrowBalances ?? []) {
-          if (row.state !== "poolAvailable" || !row.marketId || row.valueUsd <= 0) continue
-          walletLpBalancesUsd6[row.marketId] = usd6FromNumber(row.valueUsd)
-        }
+        // Kept as LP tokens priced at the live LP price, so the Pledge form reprices as Portfolio does.
+        const { walletLpBalancesUsd6, walletLpTokens } = walletLpFromBorrowRows(data.borrowBalances ?? [], current.markets)
         const productRewardPositions = (data.borrowBalances ?? [])
           .filter(
             (row) => row.state === "claimableFees" && row.valueUsd > 0 && row.marketId && current.markets[row.marketId],
@@ -485,6 +483,7 @@ export function useBorrowSession({
                 Math.round((data.balances ?? []).reduce((sum, balance) => sum + balance.valueUsd, 0) * 1_000_000),
               ),
               walletLpBalancesUsd6,
+              walletLpTokens,
               collateralPositions,
               debtPositions,
               // Reduce each seeded claimable to the persisted remaining so it does not reset to
