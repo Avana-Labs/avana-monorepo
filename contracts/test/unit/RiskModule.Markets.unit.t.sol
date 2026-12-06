@@ -374,6 +374,17 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.listPool(p);
     }
 
+    function test_setLiquidationFeeRecipient_revertsOnUnregisteredSpoke() public {
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.SpokeNotRegistered.selector, stranger));
+        rm.setLiquidationFeeRecipient(stranger, 0, address(0xFEE));
+    }
+
+    function test_checkCollateralConfig_revertsOnAListedMarketNotYetActive() public {
+        (uint256 full,) = _list();
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, full, bytes32("inactive")));
+        rm.checkCollateralConfig(full);
+    }
+
     function test_listPool_revertsOnLtv() public {
         IRiskModule.ListPoolParams memory p = _params();
         p.ltvBps = 0;
@@ -764,6 +775,20 @@ contract RiskModuleMarketsUnitTest is Test {
         assertEq(rm.routeOf(POOL, c.bandLower - 10, c.bandUpper), 0);
         assertEq(rm.routeOf(POOL, c.bandLower, c.bandLower), 0);
         assertEq(rm.routeOf(bytes32(uint256(7)), -887_270, 887_270), 0);
+    }
+
+    /// @dev A second pool's Full range market is not market 1: activating it keeps the route of its own pool's Full
+    /// range band on it, not on the first pool's market with the same band.
+    function test_activateMarket_secondPoolKeepsItsOwnFullRangeRoute() public {
+        (uint256 full1,) = _list();
+        IRiskModule.ListPoolParams memory p = _params();
+        p.pool = bytes32(uint256(0xB002));
+        (uint256 full2,) = rm.listPool(p);
+        assertTrue(full2 != full1);
+        (address token, address oracle,) = _prepare(full2);
+        rm.activateMarket(full2, token, oracle);
+        assertEq(rm.routeOf(p.pool, -887_270, 887_270), full2);
+        assertEq(rm.routeOf(POOL, -887_270, 887_270), full1);
     }
 
     function test_isEligible() public {

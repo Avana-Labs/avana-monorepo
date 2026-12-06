@@ -1189,6 +1189,66 @@ contract LoopHookStableIntegrationTest is LoopHookIntegrationTest {
             previous = next;
         }
     }
+
+    /// @notice Outside the optimal range, every swap of a block after the first pays the decaying fee the first one
+    /// set, even after the price moves within the block.
+    function test_stable_laterSwapsOfABlockReuseItsDecayingFee() public {
+        v4Actor.swap(pool, false, -int256(uint256(500e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 first = _beforeSwapFee(pool, true);
+        assertGt(first, 7);
+        assertEq(hook.quoteFee(_poolId(pool), true), first, "same block, same fee");
+        v4Actor.swap(pool, false, -int256(uint256(100e18)), MAX_LIMIT);
+        assertEq(hook.quoteFee(_poolId(pool), true), first, "a move inside the block changes nothing");
+        assertEq(hook.quoteFee(_poolId(pool), false), 0, "away from the reference still pays nothing");
+    }
+
+    /// @notice A next block further from the reference keeps the pre-impact price: the fee a swap toward the
+    /// reference pays is still what the hook charges, and the decay goes on from it.
+    function test_stable_furtherFromTheReferenceAdjustsThePreviousFee() public {
+        v4Actor.swap(pool, false, -int256(uint256(500e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 before = _beforeSwapFee(pool, true);
+        v4Actor.swap(pool, false, -int256(uint256(300e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 further = hook.quoteFee(_poolId(pool), true);
+        assertGt(further, 7);
+        assertGe(further, before, "further from the reference never pays less toward it");
+        assertEq(_beforeSwapFee(pool, true), further);
+    }
+
+    /// @notice A next block back toward the reference, still outside the optimal range: the fee is capped at the new
+    /// far boundary or keeps decaying from the previous one, and the hook charges what it quotes.
+    function test_stable_towardTheReferenceCapsOrKeepsTheFee() public {
+        v4Actor.swap(pool, false, -int256(uint256(800e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 before = _beforeSwapFee(pool, true);
+        v4Actor.swap(pool, true, -int256(uint256(300e18)), MIN_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 toward = hook.quoteFee(_poolId(pool), true);
+        assertLe(toward, before, "closer to the reference pays no more");
+        assertEq(_beforeSwapFee(pool, true), toward);
+
+        v4Actor.swap(pool, true, -int256(uint256(1e18)), MIN_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        uint24 nudged = hook.quoteFee(_poolId(pool), true);
+        assertLe(nudged, toward, "a small step toward the reference keeps decaying");
+        assertEq(_beforeSwapFee(pool, true), nudged);
+    }
+
+    /// @notice A next block on the other side of the reference starts again from the far boundary: the old side's
+    /// trade direction now pays nothing and the other direction pays the decaying fee.
+    function test_stable_crossingTheReferenceStartsAgain() public {
+        v4Actor.swap(pool, false, -int256(uint256(500e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        assertGt(_beforeSwapFee(pool, true), 7);
+        v4Actor.swap(pool, true, -int256(uint256(1500e18)), MIN_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        assertEq(hook.quoteFee(_poolId(pool), true), 0, "now away from the reference");
+        uint24 toward = hook.quoteFee(_poolId(pool), false);
+        assertGt(toward, 7);
+        assertEq(_beforeSwapFee(pool, false), toward);
+    }
 }
 
 /// @title LoopHookVolatileIntegrationTest
@@ -1246,6 +1306,23 @@ contract LoopHookVolatileIntegrationTest is LoopHookIntegrationTest {
         assertTrue(ask != bid, "the spread leans");
         assertEq(_beforeSwapFee(pool, false), ask);
         (, VolatileFeeState memory st) = hook.volatileFee(_poolId(pool));
+        assertEq(st.blockNumber, vm.getBlockNumber());
+    }
+
+    /// @notice A temporary backrun fee lasts across a short gap of blocks only: after more than
+    /// `MAX_TEMP_FEE_BLOCK_GAP` blocks without a swap it is dropped.
+    function test_volatile_temporaryFeeEndsAfterTheBlockGap() public {
+        v4Actor.swap(pool, false, -int256(uint256(200e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + 1);
+        _beforeSwapFee(pool, false);
+        (, VolatileFeeState memory st) = hook.volatileFee(_poolId(pool));
+        assertGt(st.tempFeeE6, 0, "the move left a temporary fee");
+
+        v4Actor.swap(pool, false, -int256(uint256(200e18)), MAX_LIMIT);
+        vm.roll(vm.getBlockNumber() + hook.MAX_TEMP_FEE_BLOCK_GAP() + 1);
+        _beforeSwapFee(pool, false);
+        (, st) = hook.volatileFee(_poolId(pool));
+        assertEq(st.tempFeeE6, 0, "dropped after the gap");
         assertEq(st.blockNumber, vm.getBlockNumber());
     }
 }

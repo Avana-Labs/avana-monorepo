@@ -118,6 +118,63 @@ contract LPVaultUniswapV4IntegrationTest is UniswapV4WorldFixture, AmmParityChec
         vault.registerPool(k);
     }
 
+    /// @dev A hook with code whose address carries none of the forbidden permission flags (0x30F: before and after
+    /// remove liquidity, and every return-delta flag): bits 4 to 7 only.
+    function _cleanHook() internal returns (address hook) {
+        hook = address((uint160(0xA0) << 152) | 0xF0);
+        vm.etch(hook, hex"00");
+    }
+
+    function test_setHookApproval_acceptsACleanHookAndRefusesForbiddenFlagsOrNoCode() public {
+        address hook = _cleanHook();
+        vm.expectEmit(true, false, false, true, address(vault));
+        emit IUniswapV4Integration.HookApprovalSet(hook, true);
+        vault.setHookApproval(hook, true);
+        assertTrue(vault.isApprovedHook(hook));
+
+        uint16[6] memory flags = [uint16(0x001), 0x002, 0x004, 0x008, 0x100, 0x200];
+        for (uint256 i; i < flags.length; ++i) {
+            address flagged = address(((uint160(0xA0) << 152) | 0xF0) | flags[i]);
+            vm.etch(flagged, hex"00");
+            vm.expectRevert(abi.encodeWithSelector(IUniswapV4Integration.InvalidHook.selector, flagged));
+            vault.setHookApproval(flagged, true);
+            assertFalse(vault.isApprovedHook(flagged));
+        }
+
+        address noCode = address((uint160(0xB0) << 152) | 0xF0);
+        vm.expectRevert(abi.encodeWithSelector(IUniswapV4Integration.InvalidHook.selector, noCode));
+        vault.setHookApproval(noCode, true);
+    }
+
+    function test_revokeHook_removesTheApproval() public {
+        address hook = _cleanHook();
+        vault.setHookApproval(hook, true);
+        vm.expectEmit(true, false, false, true, address(vault));
+        emit IUniswapV4Integration.HookApprovalSet(hook, false);
+        vault.revokeHook(hook);
+        assertFalse(vault.isApprovedHook(hook));
+
+        UniswapV4PoolKey memory hooked = _v4Key(key);
+        hooked.hooks = hook;
+        vm.expectRevert(
+            abi.encodeWithSelector(IUniswapV4Integration.UnsupportedPool.selector, keccak256(abi.encode(hooked)))
+        );
+        vault.registerHookedPool(hooked);
+    }
+
+    /// @dev A hooked pool is refused, naming its own pool ID, when its hook is not approved or its fee is not dynamic.
+    function test_registerHookedPool_refusesNamingThePoolId() public {
+        UniswapV4PoolKey memory hooked = _v4Key(key);
+        hooked.hooks = _cleanHook();
+        bytes32 id = keccak256(abi.encode(hooked));
+        vm.expectRevert(abi.encodeWithSelector(IUniswapV4Integration.UnsupportedPool.selector, id));
+        vault.registerHookedPool(hooked);
+
+        vault.setHookApproval(hooked.hooks, true);
+        vm.expectRevert(abi.encodeWithSelector(IUniswapV4Integration.UnsupportedPool.selector, id));
+        vault.registerHookedPool(hooked);
+    }
+
     /// @notice Bug hunted: a vault built on a missing PositionManager, or on one whose PoolManager or WETH is not a
     /// contract. Every position read goes to the PoolManager's storage and the native leg wraps into WETH, so such a
     /// vault reads zeros (no position, no fees) instead of failing at deployment.
