@@ -1,15 +1,16 @@
 /*
  * BandMath (src/libraries/BandMath.sol, design design/risk.md decisions 1 and 3): the search for a market's unit
- * decimals and the ticks a refused Custom range band reports, through BandMathHarness
+ * decimals, through BandMathHarness
  * (test/utils/harness/BandMathHarness.sol), which wraps the library's internal functions and holds no RiskModule code.
  * The band's own placement and safety are proved through `listPool` in RiskModuleBands.spec.
  *
  *   unitDecimalsIsTheFewestWorthADollar    the decimals returned are the fewest in [6, 18] at which a whole vault
  *                                          token (10^d units of liquidity on the band) is worth at least $1, and 0
  *                                          only when none is
- *   rejectionReportsTicksAroundListingTick a band refused as not narrower than the full range reports a lower tick at
- *                                          or below the listing tick and an upper tick at or above it, also when the
- *                                          band runs past the int24 range
+ *
+ * Not here: the ticks a refused band reports (BandMath._clamp). The Prover does not reach the revert data of a caught
+ * call, so a rule on them held vacuously (6 Dec 2026); test_listPool_bandPastTheTickRangeReportsClampedEdges in
+ * test/unit/RiskModule.Markets.unit.t.sol checks both clamped edges.
  *
  * Summaries: the square-root price of a tick, the token amounts of some liquidity and their USD value are ghost
  * functions of their inputs. The rule is about the search, not the price arithmetic (proved in LPOracle.spec and
@@ -69,32 +70,4 @@ rule unitDecimalsIsTheFewestWorthADollar(uint160 s, int24 bandLower, int24 bandU
     assert (6 <= k && (d == 0 ? k <= 18 : k < d)) =>
         wholeTokenValue(s, bandLower, bandUpper, p0, p1, d0, d1, k) < MIN_UNIT_VALUE(),
         "fewer decimals already made a whole token worth $1";
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// The refused band's ticks
-// ---------------------------------------------------------------------------------------------------------------------
-
-rule rejectionReportsTicksAroundListingTick(int24 listingTick, IRiskModule.Width width, int24 spacing) {
-    env e;
-    require spacing > 0;
-    bool rejected;
-    int24 lower;
-    int24 upper;
-    rejected, lower, upper = customRangeRejection(e, listingTick, width, spacing);
-
-    assert rejected => lower <= listingTick, "the refused band reports a lower tick above the listing tick";
-    assert rejected => upper >= listingTick, "the refused band reports an upper tick below the listing tick";
-}
-
-// The refusal is reachable, also past the int24 range: the rule above is not vacuous on the clamped ticks.
-rule rejectionPastInt24RangeIsReachable(int24 listingTick, IRiskModule.Width width, int24 spacing) {
-    env e;
-    require spacing > 0;
-    require to_mathint(listingTick) - width.below < -8388608;
-    bool rejected;
-    int24 lower;
-    int24 upper;
-    rejected, lower, upper = customRangeRejection(e, listingTick, width, spacing);
-    satisfy rejected;
 }
