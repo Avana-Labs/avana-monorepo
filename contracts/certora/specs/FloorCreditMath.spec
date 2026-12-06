@@ -20,8 +20,9 @@
  *                                                      credit at the upper and the lower band edge (and beyond them)
  *   creditMonotoneInLiquidity                          the credit is non-decreasing in L
  *   creditSuperadditive                                credit(L1) + credit(L2) <= credit(L1 + L2), through
- *                                                      token0SideSuperadditive and token1SideSuperadditive: a top-up
- *                                                      credited alone keeps a record within the floor of its total
+ *                                                      token0SideSuperadditive and token1SideSuperadditive (each from
+ *                                                      floorSuperadditive and productDistributes): a top-up credited
+ *                                                      alone keeps a record within the floor of its total
  *   creditValueCovered{Below,Inside,Above}Position     every credit c with 0 <= c, c <= L * r1 and c <= L * r0 (so the
  *                                                      library's, by the two edge rules) is worth at most the position
  *                                                      at every price s in the band: c * V_band(s) <= L * V_position(s)
@@ -275,21 +276,56 @@ function side1Of(mathint L, mathint x, mathint y, mathint X, mathint Y) returns 
     return (L * (y - x) / Q()) * U() / unit1(X, Y);
 }
 
+// floor(n1 / q) + floor(n2 / q) <= floor((n1 + n2) / q) when n1, n2 >= 0 and q > 0, over fresh variables.
+rule floorSuperadditive(mathint n1, mathint n2, mathint q) {
+    require n1 >= 0 && n2 >= 0 && q > 0;
+    assertFloorSuperadditive(n1, n2, q);
+    assert n1 / q + n2 / q <= (n1 + n2) / q, "the floor quotients of two numerators exceed that of their sum";
+}
+
+// (a + b) * k == a * k + b * k, over fresh variables.
+rule productDistributes(mathint a, mathint b, mathint k) {
+    assert (a + b) * k == a * k + b * k, "a product did not distribute over a sum";
+}
+
+// Each `require` below is a proven rule applied to this rule's terms, named on its line; the rule asserts only the
+// claim, which is linear in the named terms. (Checked as one chain of asserted steps, each side rule ran past 20
+// minutes.)
 rule token0SideSuperadditive(mathint L1, mathint L2, mathint x, mathint y, mathint X, mathint Y) {
     requireShape(L1, x, y, X, Y);
     require L2 >= 0;
     mathint d = y - x;
+    mathint D = Y - X;
+    mathint xy = x * y;
+    mathint XY = X * Y;
     mathint u0 = unit0(X, Y);
-    assert u0 > 0;
-    assert (L1 + L2) * Q() * d == L1 * Q() * d + L2 * Q() * d;
-    assertFloorSuperadditive(L1 * Q() * d, L2 * Q() * d, x * y);
-    mathint a1 = L1 * Q() * d / (x * y);
-    mathint a2 = L2 * Q() * d / (x * y);
-    mathint a = (L1 + L2) * Q() * d / (x * y);
-    assert a1 + a2 <= a;
-    assert a1 * U() + a2 * U() <= a * U();
-    assertFloorSuperadditive(a1 * U(), a2 * U(), u0);
-    assertFloorMonotone(a1 * U() + a2 * U(), a * U(), u0);
+    mathint A1 = L1 * Q();
+    mathint A2 = L2 * Q();
+    mathint n1 = A1 * d;
+    mathint n2 = A2 * d;
+    mathint n = (L1 + L2) * Q() * d;
+
+    // productDistributes(a = L1 * Q, b = L2 * Q, k = d); (L1 + L2) * Q == L1 * Q + L2 * Q is linear
+    require (A1 + A2) * d == n1 + n2;
+    // productNonNegative(L1 * Q, d), productNonNegative(L2 * Q, d), productPositive(x, y), productPositive(X, Y)
+    require n1 >= 0 && n2 >= 0 && xy > 0 && XY > 0;
+    // ceilDivUpper(n = U * Q * D, q = X * Y) and productNonPositive(u0, X * Y): u0 > 0
+    require u0 * XY >= U() * Q() * D;
+    require u0 <= 0 => u0 * XY <= 0;
+
+    mathint a1 = n1 / xy;
+    mathint a2 = n2 / xy;
+    mathint a = n / xy;
+    // floorSuperadditive(n1, n2, q = x * y)
+    require a1 + a2 <= (n1 + n2) / xy;
+    // floorDivLower(n1, x * y) and floorDivLower(n2, x * y)
+    require a1 >= 0 && a2 >= 0;
+    // productMonotone(a = a1 + a2, b = a, k = U) is linear (U is a constant); so is (a1 + a2) * U == a1 * U + a2 * U
+    // floorSuperadditive(n1 = a1 * U, n2 = a2 * U, q = u0)
+    require u0 > 0 => a1 * U() / u0 + a2 * U() / u0 <= (a1 * U() + a2 * U()) / u0;
+    // floorMonotone(n1 = a1 * U + a2 * U, n2 = a * U, q = u0)
+    require (0 <= a1 * U() + a2 * U() && a1 * U() + a2 * U() <= a * U() && u0 > 0)
+        => (a1 * U() + a2 * U()) / u0 <= a * U() / u0;
     assert side0Of(L1, x, y, X, Y) + side0Of(L2, x, y, X, Y) <= side0Of(L1 + L2, x, y, X, Y),
         "the token0 side of two liquidities exceeds that of their sum";
 }
@@ -298,17 +334,31 @@ rule token1SideSuperadditive(mathint L1, mathint L2, mathint x, mathint y, mathi
     requireShape(L1, x, y, X, Y);
     require L2 >= 0;
     mathint d = y - x;
+    mathint D = Y - X;
     mathint u1 = unit1(X, Y);
-    assert u1 > 0;
-    assert (L1 + L2) * d == L1 * d + L2 * d;
-    assertFloorSuperadditive(L1 * d, L2 * d, Q());
-    mathint a1 = L1 * d / Q();
-    mathint a2 = L2 * d / Q();
-    mathint a = (L1 + L2) * d / Q();
-    assert a1 + a2 <= a;
-    assert a1 * U() + a2 * U() <= a * U();
-    assertFloorSuperadditive(a1 * U(), a2 * U(), u1);
-    assertFloorMonotone(a1 * U() + a2 * U(), a * U(), u1);
+    mathint n1 = L1 * d;
+    mathint n2 = L2 * d;
+    mathint n = (L1 + L2) * d;
+
+    // productDistributes(a = L1, b = L2, k = d)
+    require n == n1 + n2;
+    // productNonNegative(L1, d) and productNonNegative(L2, d)
+    require n1 >= 0 && n2 >= 0;
+    // ceilDivUpper(n = U * D, q = Q): u1 > 0
+    require u1 * Q() >= U() * D;
+
+    mathint a1 = n1 / Q();
+    mathint a2 = n2 / Q();
+    mathint a = n / Q();
+    // floorSuperadditive(n1, n2, q = Q)
+    require a1 + a2 <= (n1 + n2) / Q();
+    // floorDivLower(n1, Q) and floorDivLower(n2, Q)
+    require a1 >= 0 && a2 >= 0;
+    // floorSuperadditive(n1 = a1 * U, n2 = a2 * U, q = u1)
+    require u1 > 0 => a1 * U() / u1 + a2 * U() / u1 <= (a1 * U() + a2 * U()) / u1;
+    // floorMonotone(n1 = a1 * U + a2 * U, n2 = a * U, q = u1)
+    require (0 <= a1 * U() + a2 * U() && a1 * U() + a2 * U() <= a * U() && u1 > 0)
+        => (a1 * U() + a2 * U()) / u1 <= a * U() / u1;
     assert side1Of(L1, x, y, X, Y) + side1Of(L2, x, y, X, Y) <= side1Of(L1 + L2, x, y, X, Y),
         "the token1 side of two liquidities exceeds that of their sum";
 }
