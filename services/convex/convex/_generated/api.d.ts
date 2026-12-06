@@ -70,6 +70,7 @@ import type * as lib_askAI_providers_liveAdapters from "../lib/askAI/providers/l
 import type * as lib_askAI_providers_registry from "../lib/askAI/providers/registry.js";
 import type * as lib_askAI_queueBackoff from "../lib/askAI/queueBackoff.js";
 import type * as lib_askAI_requestPolicy from "../lib/askAI/requestPolicy.js";
+import type * as lib_askAI_sandboxSnapshot from "../lib/askAI/sandboxSnapshot.js";
 import type * as lib_askAI_serverConfig from "../lib/askAI/serverConfig.js";
 import type * as lib_askAI_sources from "../lib/askAI/sources.js";
 import type * as lib_askAI_widgets from "../lib/askAI/widgets.js";
@@ -225,6 +226,7 @@ declare const fullApi: ApiFromModules<{
   "lib/askAI/providers/registry": typeof lib_askAI_providers_registry;
   "lib/askAI/queueBackoff": typeof lib_askAI_queueBackoff;
   "lib/askAI/requestPolicy": typeof lib_askAI_requestPolicy;
+  "lib/askAI/sandboxSnapshot": typeof lib_askAI_sandboxSnapshot;
   "lib/askAI/serverConfig": typeof lib_askAI_serverConfig;
   "lib/askAI/sources": typeof lib_askAI_sources;
   "lib/askAI/widgets": typeof lib_askAI_widgets;
