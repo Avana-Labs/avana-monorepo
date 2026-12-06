@@ -28,6 +28,26 @@
     "src/routers/AvanaBorrowRouter.sol": 90,
     "src/routers/AvanaActionRouter.sol": 90,
     "src/hooks/LoopHook.sol": 80,
-    "src/hooks/LoopExecutor.sol": 80
+    "src/hooks/LoopExecutor.sol": 80,
+    "src/libraries/AaveAdapterLogic.sol": 100,
+    "src/umbrella/AvanaUmbrella.sol": 95,
+    "src/umbrella/UmbrellaBase.sol": 87,
+    "src/umbrella/UmbrellaConfigurationV4.sol": 98,
+    "src/umbrella/UmbrellaStkManager.sol": 80,
+    "src/umbrella/libraries/AvanaUmbrellaLogic.sol": 98,
+    "src/umbrella/libraries/UmbrellaConfigLogic.sol": 100,
+    "src/umbrella/libraries/UmbrellaMath.sol": 100,
+    "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol": 87
+  },
+  "line_gated": {
+    "src/hooks/LoopExecutor.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/hooks/LoopHook.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/AvanaUmbrella.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/UmbrellaBase.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/UmbrellaConfigurationV4.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/UmbrellaStkManager.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/libraries/AvanaUmbrellaLogic.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/libraries/UmbrellaConfigLogic.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured",
+    "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol": "built with via-IR (stack depth); its source maps drop the branch hits of require, so lines are measured"
   }
 }
