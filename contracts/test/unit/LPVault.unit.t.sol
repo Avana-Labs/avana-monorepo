@@ -497,6 +497,32 @@ contract LPVaultUnitTest is LPVaultTestBase {
         assertLe(p.credit, _floor(-500, 500, p.liquidity));
     }
 
+    /// @dev A narrow position at the band's edge carries little credit per liquidity unit, so the floor credit of what
+    /// is left rounds a unit short of the credit kept; the liquidity kept back for that unit is more than the one unit
+    /// of credit asked for unwinds, and nothing is unwound: the dust stays pledged.
+    function test_unwind_dustCreditUnwindsNothing() public {
+        (bytes32 key, uint128 credit) = _mintPledge(account, -1000, -990, 1e18);
+        assertEq(credit, 4_755_366_738_250_804, "about 0.0048 credit per liquidity unit");
+        vm.prank(liquidator);
+        (uint128 liquidity, uint128 creditRemoved, uint256 a0, uint256 a1) = vault.unwind(key, 1, 0, 0, recipient);
+        assertEq(liquidity, 0);
+        assertEq(creditRemoved, 0);
+        assertEq(a0, 0);
+        assertEq(a1, 0);
+        ILPVault.Position memory p = vault.getPosition(key);
+        assertEq(p.credit, credit, "the record is unchanged");
+        assertEq(p.liquidity, 1e18);
+        assertEq(token0.balanceOf(recipient), 0);
+        assertEq(token1.balanceOf(recipient), 0);
+
+        // A real share of the credit still unwinds as usual.
+        vm.prank(liquidator);
+        (liquidity, creditRemoved,,) = vault.unwind(key, credit / 2, 0, 0, recipient);
+        assertGt(liquidity, 0);
+        assertGt(creditRemoved, 0);
+        assertLe(creditRemoved, credit / 2);
+    }
+
     function test_unwind_capsAtTheRecord() public {
         (bytes32 key, uint128 credit) = _mintPledge(account, -500, 500, 1e18);
         vm.prank(liquidator);
