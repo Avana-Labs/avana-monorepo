@@ -12,6 +12,11 @@
  *   listedBandNeverChanges                      no function changes a listed market's pool or band ticks
  *   listPoolCustomBandContainsListingPrice      the Custom range band contains the tick of the Chainlink listing price
  *   listPoolCustomBandAtLeastMinWidth           the Custom range band spans at least MIN_BAND_SPACINGS (4) tick spacings
+ *   listPoolCustomBandAroundListingTick         the Custom range band is the width around the listing tick, rounded
+ *                                               outward: its lower edge within one tick spacing below
+ *                                               listingTick - below, its upper edge within one above
+ *                                               listingTick + above (the listing's width, or the Spoke kind's default
+ *                                               when the listing gives none)
  *   listPoolCustomBandNarrowerThanFullRange     a pool's first listing: the Custom range band lies inside the Full
  *                                               range band and is not equal
  *   listPoolFullRangeIsUsableTicks              a pool's first listing: the Full range band is [MIN_TICK, MAX_TICK]
@@ -175,6 +180,32 @@ rule listPoolCustomBandAtLeastMinWidth(IRiskModule.ListPoolParams p) {
     fullRange, customRange = listPool(e, p);
     assert bandUpperOf(customRange) - bandLowerOf(customRange) >= MIN_SPACINGS() * p.tickSpacing,
         "the Custom range band spans fewer than MIN_BAND_SPACINGS tick spacings";
+}
+
+// The band's placement, which the rules above do not fix: `listPool` reverts unless the band contains the listing
+// price, so a band computed off the listing tick could still pass them.
+rule listPoolCustomBandAroundListingTick(IRiskModule.ListPoolParams p) {
+    env e;
+    mathint below;
+    mathint above;
+    if (p.width.below == 0 && p.width.above == 0) {
+        IRiskModule.Width d = spokeWidth(currentContract._spokes[p.spoke].kind);
+        below = d.below;
+        above = d.above;
+    } else {
+        below = p.width.below;
+        above = p.width.above;
+    }
+    uint256 fullRange;
+    uint256 customRange;
+    fullRange, customRange = listPool(e, p);
+    mathint lo = bandLowerOf(customRange);
+    mathint hi = bandUpperOf(customRange);
+    mathint s = p.tickSpacing;
+    assert lo <= p.listingTick - below && p.listingTick - below < lo + s,
+        "the Custom range band's lower edge is not listingTick - below rounded down to the spacing";
+    assert hi >= p.listingTick + above && hi - s < p.listingTick + above,
+        "the Custom range band's upper edge is not listingTick + above rounded up to the spacing";
 }
 
 rule listPoolCustomBandNarrowerThanFullRange(IRiskModule.ListPoolParams p) {

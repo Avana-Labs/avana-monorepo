@@ -13,6 +13,8 @@
  *   supplyChangesOnlyByMintOrBurn                          no other function moves the supply
  *   mintRaisesSupplyByAmount, burnLowersSupplyByAmount     a mint adds exactly its amount (to a registered proxy), a
  *                                                          burn removes exactly its amount
+ *   burnOnlyFromProxyOrLiquidationModule                   a burn takes units only from a registered proxy or the
+ *                                                          LiquidationModule
  *   transfersFollowThePathRule                             a transfer moves a non-zero amount on an allowed path
  *
  * Together: the supply equals the credit the authorized roles minted at pledges minus what they burned at withdrawals
@@ -33,6 +35,7 @@ methods {
     function balanceOf(address) external returns (uint256) envfree;
     function isValidProxy(address) external returns (bool) envfree;
     function isAllowedTransfer(address, address) external returns (bool) envfree;
+    function liquidationModule() external returns (address) envfree;
     function mint(address, uint256) external;
     function burn(address, uint256) external;
     function transfer(address, uint256) external returns (bool);
@@ -124,6 +127,17 @@ rule burnLowersSupplyByAmount(address from, uint256 amount) {
 
     assert to_mathint(totalSupply()) == supplyBefore - amount, "a burn did not lower the supply by its amount";
     assert to_mathint(balanceOf(from)) == balanceBefore - amount, "a burn did not debit its amount";
+}
+
+// The burn half of the path rule. Even an authorized caller cannot burn units held anywhere else (the Hub, a wallet):
+// the AaveAdapter burns from the account proxies, the LiquidationModule from its own balance of seized units.
+rule burnOnlyFromProxyOrLiquidationModule(address from, uint256 amount) {
+    env e;
+    bool proxy = isValidProxy(from);
+
+    burn(e, from, amount);
+
+    assert proxy || from == liquidationModule(), "a burn took units from neither a proxy nor the LiquidationModule";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
