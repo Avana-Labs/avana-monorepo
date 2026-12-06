@@ -22,7 +22,10 @@ need no list of files: every harness and every src/ contract found in the build 
         address or contract type is filled in, as a constructor fills it, with an address of its own (`FILL_BASE` + k,
         k = 1, 2, ... in the order of the AST IDs), except those that hold the contract's own address (`SELF_NAMES`),
         which get <self-address> (default 0, where Mythril runs the code); other immutables keep the zero solc leaves
-        in the runtime code. The build needs its build-info/ folder (`forge build --build-info`).
+        in the runtime code. Each external library the code calls is linked to an address of its own (`LINK_BASE` +
+        j, j = 1, 2, ... in the order of its source and name), as the deploy scripts link it to the deployed library;
+        unlinked, solc leaves a `__$...$__` placeholder that is not code. The build needs its build-info/ folder
+        (`forge build --build-info`).
 
 Why the fill: solc leaves immutables as zero words in `deployedBytecode`, and Mythril runs runtime code at address 0.
 With zero immutables every call the contract makes to another contract it was constructed with (the Lock, the Hub, the
@@ -103,6 +106,9 @@ def code(build: Path, contract: str, target: Path, kind: str = "deployedBytecode
 
 
 FILL_BASE = 0xA7A4000000000000000000000000000000000000
+# Addresses the external libraries of a contract are linked to (`link_libraries`). Like a filled immutable, a linked
+# address holds no code where Mythril and hevm run the contract, so a library call returns symbolic data.
+LINK_BASE = 0xA7A5000000000000000000000000000000000000
 DECL = '"nodeType":"VariableDeclaration"'
 IMMUTABLE = '"mutability":"immutable"'
 TYPE = '"typeDescriptions":{"typeIdentifier":"'
@@ -143,15 +149,33 @@ def is_address_type(type_identifier: str) -> bool:
     return type_identifier in ("t_address", "t_address_payable") or type_identifier.startswith("t_contract$")
 
 
+def link_libraries(runtime: str, data: dict) -> str:
+    """The runtime code with every external library placeholder replaced by the library's address (`LINK_BASE` + j)."""
+    links = data.get("deployedBytecode", {}).get("linkReferences", {}) or {}
+    code = list(runtime)
+    j = 0
+    for source in sorted(links):
+        for library in sorted(links[source]):
+            j += 1
+            address = f"{LINK_BASE + j:040x}"
+            for ref in links[source][library]:
+                start, length = ref["start"] * 2, ref["length"] * 2
+                code[start : start + length] = address[40 - length :]
+    linked = "".join(code)
+    if "__$" in linked:
+        raise SystemExit("security-targets: a library placeholder in the runtime code has no link reference")
+    return linked
+
+
 def fill_immutables(name: str, runtime: str, data: dict, units: list[Unit], self_address: int) -> str:
     refs = data.get("deployedBytecode", {}).get("immutableReferences", {}) or {}
     if not refs:
-        return runtime
+        return link_libraries(runtime, data)
     homes = [u for u in units if f'"object":"{runtime}"' in u.text]
     found = [{int(i): u.types.get(int(i)) for i in refs} for u in homes]
     if not found or any(None in f.values() for f in found) or any(f != found[0] for f in found):
         raise SystemExit(f"security-targets: the immutables of {name} have no single declaration in the build info")
-    code = bytearray(bytes.fromhex(runtime))
+    code = bytearray(bytes.fromhex(link_libraries(runtime, data)))
     for k, ast_id in enumerate(sorted(found[0])):
         type_identifier, variable = found[0][ast_id]
         if not is_address_type(type_identifier):
