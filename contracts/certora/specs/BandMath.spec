@@ -86,3 +86,15 @@ rule rejectionReportsTicksAroundListingTick(int24 listingTick, IRiskModule.Width
     assert rejected => lower <= listingTick, "the refused band reports a lower tick above the listing tick";
     assert rejected => upper >= listingTick, "the refused band reports an upper tick below the listing tick";
 }
+
+// The refusal is reachable, also past the int24 range: the rule above is not vacuous on the clamped ticks.
+rule rejectionPastInt24RangeIsReachable(int24 listingTick, IRiskModule.Width width, int24 spacing) {
+    env e;
+    require spacing > 0;
+    require to_mathint(listingTick) - width.below < -8388608;
+    bool rejected;
+    int24 lower;
+    int24 upper;
+    rejected, lower, upper = customRangeRejection(e, listingTick, width, spacing);
+    satisfy rejected;
+}
