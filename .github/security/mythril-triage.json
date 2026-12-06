@@ -6,6 +6,46 @@
       "file": "UniswapV2Integration",
       "reason": "Multiple calls in one transaction: an unwind reads the market's own pair and its factory (getReserves, totalSupply, kLast, feeTo) to size the LP that holds the unwound liquidity (#382), then unwraps and burns. The pair is fixed at listMarket from the factory, every call is to it or to Avana's own wrapper, the LPVault holds its nonReentrant lock for the whole unwind, and any failing call reverts the whole unwind; no call result is trusted for amounts (balance differences are). Covered by test_unwind_burnsTheLiquidityNow_feeGrowthStaysWithThePosition and test_zeroReserveAfterRebase_unwindNeitherRevertsNorBurnsPastTheRecord.",
       "approval": "approved 2026-11-23"
+    },
+    {
+      "fingerprint": "8e0913686c5ceb10",
+      "check": "SWC-123",
+      "file": "LoopHook",
+      "reason": "Requirement violated in a nested call, found by Mythril on setVolatileFeeConfig (run 47619491045, code 2ac985b): Mythril runs the hook's runtime code at address 0x0 with zero storage, so the AccessManaged authority reads as 0x0, the hook itself; the restricted modifier's canCall staticcall lands in the hook's own dispatcher, matches no function and reverts, and the caller is refused (AccessManagedUnauthorized). Deployed, the authority is the AccessManager set in the constructor and replaceable only through setAuthority by the current authority; an unauthorized caller is refused either way and no state changes. The fingerprint covers every 'fallback' requirement violation of LoopHook, so the review is tied to the file's hash below.",
+      "approval": "approved 2026-12-06",
+      "reviewedFiles": {
+        "src/hooks/LoopHook.sol": "9f84f9862f7f0004964af008b6d9395bb03ed2d5f45f709f03759609742a98da"
+      }
+    },
+    {
+      "fingerprint": "c3c68a67f555b4bb",
+      "check": "SWC-123",
+      "file": "RiskModule",
+      "reason": "Requirement violated in a nested call, found by Mythril on removeDebtReserve (run 47619491045, code 2ac985b): as for LoopHook, the module runs at address 0x0 with zero storage, so the AccessManaged authority is the module itself, the restricted modifier's canCall staticcall reverts in its own dispatcher and the caller is refused. Deployed, the authority is the AccessManager; the function is governance-only and an unauthorized call changes nothing. The fingerprint covers every 'fallback' requirement violation of RiskModule, so the review is tied to the file's hash below.",
+      "approval": "approved 2026-12-06",
+      "reviewedFiles": {
+        "src/RiskModule.sol": "32c951ceaaf9d711c95b3721a2a6ba098457fe2cb38de8e72f66f774dcc1d97e"
+      }
+    },
+    {
+      "fingerprint": "37be37a70573e7cc",
+      "check": "SWC-123",
+      "file": "AvanaUmbrellaLogic",
+      "reason": "Requirement violated in a nested call, found twice by Mythril, on checkOffsetWithdrawal and openDeficit (run 47619491045, code 2ac985b): Mythril runs the library on its own at address 0x0 with a zero hub argument, so the calls meant for the Umbrella (address(this)) and the Hub both land in the library's own dispatcher and revert. The library runs only by delegatecall from AvanaUmbrella, where address(this) is the Umbrella and the hub is a governance-configured Aave Hub; both functions are view, so a revert changes no state and moves no funds. The fingerprint covers every 'fallback' requirement violation of AvanaUmbrellaLogic, so the review is tied to the file's hash below.",
+      "approval": "approved 2026-12-06",
+      "reviewedFiles": {
+        "src/umbrella/libraries/AvanaUmbrellaLogic.sol": "e9ec0f48b954f79382176982fdc32043dceb69d9ace4bd1a8cbdba83dc26eaf0"
+      }
+    },
+    {
+      "fingerprint": "ef6245780331fdea",
+      "check": "SWC-113",
+      "file": "AvanaUmbrellaLogic",
+      "reason": "Multiple calls in one transaction, found by Mythril on paymentFor (run 47619491045, code 2ac985b): it reads the Hub twice (previewRemoveByAssets, then previewAddByShares) to size the underlying a slashing adds. Both calls are views on the governance-configured Aave Hub of the covered stake, run by delegatecall from AvanaUmbrella; if the Hub reverts, the slashing or funding transaction reverts as a whole and nothing is left half done.",
+      "approval": "approved 2026-12-06",
+      "reviewedFiles": {
+        "src/umbrella/libraries/AvanaUmbrellaLogic.sol": "e9ec0f48b954f79382176982fdc32043dceb69d9ace4bd1a8cbdba83dc26eaf0"
+      }
     }
   ]
 }
