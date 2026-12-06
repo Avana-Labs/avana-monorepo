@@ -179,6 +179,8 @@ const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
 const CARD_CLASS = cn(
   HIGHLIGHT_CARD_CLASS,
   "group relative isolate flex h-full flex-col overflow-hidden rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+  // Style 2, Corner halo (Josue, 5 Dec): a white card lifted by a faint shadow; the dark theme keeps its card fill.
+  "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:bg-card dark:shadow-none",
 )
 
 /**
@@ -188,12 +190,13 @@ const CARD_CLASS = cn(
  */
 function CornerMark({ symbol }: { symbol: string | undefined }) {
   if (!symbol) return null
-  // UX27 (Josue, 5 Dec, after tokens.xyz's variant cards): under the corner token, the same token blown up and blurred
-  // very wide washes the card in its colours. Both sit behind the card's words (the card isolates, they are -z).
+  // UX27 (Josue, 5 Dec, after tokens.xyz's variant cards): under the corner token, the same token blurred into a soft
+  // halo of its colours. Style 2, Corner halo: the halo stays in the corner, the rest of the card white. Both sit behind
+  // the card's words (the card isolates, they are -z).
   return (
     <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute inset-0 -z-10">
-      <span data-for-you-wash="" className="absolute -right-20 -top-28 opacity-25 blur-[64px]">
-        <TokenIcon symbol={symbol} pixelSize={320} />
+      <span data-for-you-wash="" className="absolute -right-16 -top-16 opacity-45 blur-[32px]">
+        <TokenIcon symbol={symbol} pixelSize={150} />
       </span>
       <span data-for-you-corner-token="" className="absolute -right-5 -top-5">
         <TokenIcon symbol={symbol} pixelSize={96} />

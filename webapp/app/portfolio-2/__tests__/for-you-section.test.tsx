@@ -176,8 +176,8 @@ describe("For you", () => {
   })
 
   // UX7: no round arrow; the card's token, large, fills its top-right corner instead, sharp (Josue, 5 Dec: no blur).
-  // UX27 (Josue, 5 Dec): under it the same token blurred very wide washes the card, both behind the card's words.
-  it("puts the card's token large and sharp in its top-right corner over a wide wash of its colours, with no arrow", () => {
+  // UX27 (Josue, 5 Dec): under it the same token blurred into a halo of its colours, both behind the card's words.
+  it("puts the card's token large and sharp in its top-right corner over a halo of its colours, with no arrow", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
       expect(card.querySelector(".rounded-full.bg-brand")).toBeNull()
@@ -193,6 +193,13 @@ describe("For you", () => {
       expect(token.querySelector("[data-token-icon]")).not.toBeNull()
       const wash = mark.querySelector("[data-for-you-wash]")!
       expect(wash.className).toMatch(/blur-\[\d{2}px\]/)
+      // Style 2, Corner halo (Josue, 5 Dec): the halo stays in the corner of a white card with a faint shadow.
+      expect(wash.className).toContain("-right-16")
+      expect(wash.className).toContain("-top-16")
+      const surface = card.querySelector("a")!.className.split(" ")
+      expect(surface).toContain("bg-white")
+      expect(surface).not.toContain("bg-card")
+      expect(surface.some((name) => name.startsWith("shadow-["))).toBe(true)
       expect(wash.querySelector("[data-token-icon]")).not.toBeNull()
     }
     expect(cardOf("loop")!.querySelector("[data-for-you-corner-mark] [data-token-icon]")?.getAttribute("data-token-icon")).toBe("WETH")
