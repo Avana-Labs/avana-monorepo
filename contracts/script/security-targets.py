@@ -22,10 +22,11 @@ need no list of files: every harness and every src/ contract found in the build 
         address or contract type is filled in, as a constructor fills it, with an address of its own (`FILL_BASE` + k,
         k = 1, 2, ... in the order of the AST IDs), except those that hold the contract's own address (`SELF_NAMES`),
         which get <self-address> (default 0, where Mythril runs the code); other immutables keep the zero solc leaves
-        in the runtime code. Each external library the code calls is linked to an address of its own (`LINK_BASE` +
-        j, j = 1, 2, ... in the order of its source and name), as the deploy scripts link it to the deployed library;
-        unlinked, solc leaves a `__$...$__` placeholder that is not code. The build needs its build-info/ folder
-        (`forge build --build-info`).
+        in the runtime code. Each external library the code calls is linked to an address of its own, the same in
+        every contract that calls it (`link_address`), as the deploy scripts link it to the deployed library;
+        unlinked, solc leaves a `__$...$__` placeholder that is not code. <out-dir>/links.tsv lists
+        "<address><TAB><Library>" per linked library, so hevm can put the library's code at its address. The build
+        needs its build-info/ folder (`forge build --build-info`).
 
 Why the fill: solc leaves immutables as zero words in `deployedBytecode`, and Mythril runs runtime code at address 0.
 With zero immutables every call the contract makes to another contract it was constructed with (the Lock, the Hub, the
@@ -37,6 +38,7 @@ so the call returns symbolic data, as a call to an unknown contract does.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -106,9 +108,15 @@ def code(build: Path, contract: str, target: Path, kind: str = "deployedBytecode
 
 
 FILL_BASE = 0xA7A4000000000000000000000000000000000000
-# Addresses the external libraries of a contract are linked to (`link_libraries`). Like a filled immutable, a linked
-# address holds no code where Mythril and hevm run the contract, so a library call returns symbolic data.
+# Addresses the external libraries are linked to (`link_address`). In Mythril a linked address holds no code, so a
+# library call returns symbolic data, as for a filled immutable; hevm puts the library's own code there (links.tsv).
 LINK_BASE = 0xA7A5000000000000000000000000000000000000
+
+
+def link_address(source: str, library: str) -> int:
+    """The address <source>:<library> is linked to: LINK_BASE plus 8 bytes of the name's SHA-256, the same in every
+    contract that calls the library."""
+    return LINK_BASE + int.from_bytes(hashlib.sha256(f"{source}:{library}".encode()).digest()[:8], "big")
 DECL = '"nodeType":"VariableDeclaration"'
 IMMUTABLE = '"mutability":"immutable"'
 TYPE = '"typeDescriptions":{"typeIdentifier":"'
@@ -149,33 +157,37 @@ def is_address_type(type_identifier: str) -> bool:
     return type_identifier in ("t_address", "t_address_payable") or type_identifier.startswith("t_contract$")
 
 
-def link_libraries(runtime: str, data: dict) -> str:
-    """The runtime code with every external library placeholder replaced by the library's address (`LINK_BASE` + j)."""
+def link_libraries(runtime: str, data: dict, linked: dict[int, str] | None = None) -> str:
+    """The runtime code with every external library placeholder replaced by the library's address (`link_address`);
+    each library linked is added to <linked> (address -> library name)."""
     links = data.get("deployedBytecode", {}).get("linkReferences", {}) or {}
     code = list(runtime)
-    j = 0
     for source in sorted(links):
         for library in sorted(links[source]):
-            j += 1
-            address = f"{LINK_BASE + j:040x}"
+            value = link_address(source, library)
+            if linked is not None:
+                linked[value] = library
+            address = f"{value:040x}"
             for ref in links[source][library]:
                 start, length = ref["start"] * 2, ref["length"] * 2
                 code[start : start + length] = address[40 - length :]
-    linked = "".join(code)
-    if "__$" in linked:
+    result = "".join(code)
+    if "__$" in result:
         raise SystemExit("security-targets: a library placeholder in the runtime code has no link reference")
-    return linked
+    return result
 
 
-def fill_immutables(name: str, runtime: str, data: dict, units: list[Unit], self_address: int) -> str:
+def fill_immutables(
+    name: str, runtime: str, data: dict, units: list[Unit], self_address: int, linked: dict[int, str] | None = None
+) -> str:
     refs = data.get("deployedBytecode", {}).get("immutableReferences", {}) or {}
     if not refs:
-        return link_libraries(runtime, data)
+        return link_libraries(runtime, data, linked)
     homes = [u for u in units if f'"object":"{runtime}"' in u.text]
     found = [{int(i): u.types.get(int(i)) for i in refs} for u in homes]
     if not found or any(None in f.values() for f in found) or any(f != found[0] for f in found):
         raise SystemExit(f"security-targets: the immutables of {name} have no single declaration in the build info")
-    code = bytearray(bytes.fromhex(link_libraries(runtime, data)))
+    code = bytearray(bytes.fromhex(link_libraries(runtime, data, linked)))
     for k, ast_id in enumerate(sorted(found[0])):
         type_identifier, variable = found[0][ast_id]
         if not is_address_type(type_identifier):
@@ -216,13 +228,21 @@ def deployed(build: Path, stem: str, source: str) -> bool:
 def runtime_code(build: Path, out: Path, self_address: int = 0) -> None:
     out.mkdir(parents=True, exist_ok=True)
     units = [Unit(p) for p in sorted((build / "build-info").glob("*.json"))]
+    linked: dict[int, str] = {}
     for name, source, data in artifacts(build):
         runtime = data.get("deployedBytecode", {}).get("object", "0x")
         if not source.startswith("src/") or runtime in ("", "0x") or not deployed(build, name, source):
             continue
         hex_file = out / f"{name}.hex"
-        hex_file.write_text(fill_immutables(name, runtime.removeprefix("0x"), data, units, self_address), encoding="utf8")
+        hex_file.write_text(
+            fill_immutables(name, runtime.removeprefix("0x"), data, units, self_address, linked), encoding="utf8"
+        )
         print(f"{name}\t{hex_file}")
+    (out / "links.tsv").write_text(
+        "".join(f"0x{address:040x}\t{library}\n" for address, library in sorted(linked.items())),
+        encoding="utf8",
+        newline="\n",
+    )
 
 
 def main() -> int:
