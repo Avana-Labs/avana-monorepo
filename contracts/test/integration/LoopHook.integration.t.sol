@@ -1101,7 +1101,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
     }
 
     /// @dev The LP fee of the first `Swap` event of the PoolManager since the logs were recorded.
-    function _firstSwapFee() internal returns (uint24 fee) {
+    function _firstSwapFee() internal view returns (uint24 fee) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].emitter == address(pm) && logs[i].topics[0] == SWAP_TOPIC) {
@@ -1113,7 +1113,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
     }
 
     /// @dev The LP fee of the last `Swap` event of the PoolManager.
-    function _lastSwapFee() internal returns (uint24 fee) {
+    function _lastSwapFee() internal view returns (uint24 fee) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i = logs.length; i > 0; --i) {
             if (logs[i - 1].emitter == address(pm) && logs[i - 1].topics[0] == SWAP_TOPIC) {
