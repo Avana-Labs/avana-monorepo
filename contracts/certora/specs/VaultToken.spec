@@ -16,6 +16,9 @@
  *   burnOnlyFromProxyOrLiquidationModule                   a burn takes units only from a registered proxy or the
  *                                                          LiquidationModule
  *   transfersFollowThePathRule                             a transfer moves a non-zero amount on an allowed path
+ *   hubIsSet                                               the Hub the transfer paths name is never the zero address
+ *   addValidProxyRefusesReservedAddresses                  no registered proxy is the zero address, the Hub, the
+ *                                                          LiquidationModule or the token itself
  *
  * Together: the supply equals the credit the authorized roles minted at pledges minus what they burned at withdrawals
  * and liquidations, and no transfer creates or destroys units.
@@ -36,6 +39,7 @@ methods {
     function isValidProxy(address) external returns (bool) envfree;
     function isAllowedTransfer(address, address) external returns (bool) envfree;
     function liquidationModule() external returns (address) envfree;
+    function hub() external returns (address) envfree;
     function mint(address, uint256) external;
     function burn(address, uint256) external;
     function transfer(address, uint256) external returns (bool);
@@ -155,4 +159,24 @@ rule transfersFollowThePathRule(bool viaTransferFrom, address from, address to, 
         transfer(e, to, amount);
     }
     assert amount > 0 && allowed, "units moved off the proxy-Hub-LiquidationModule paths, or a zero amount moved";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Hub and the proxy registry
+// ---------------------------------------------------------------------------------------------------------------------
+
+// The constructor sets the Hub, refusing the zero address, and nothing changes it: a zero Hub would let units move
+// between a proxy and the zero address as if it were the Hub.
+invariant hubIsSet()
+    hub() != 0;
+
+// A proxy is never one of the addresses the transfer paths treat on their own terms, nor the zero address.
+rule addValidProxyRefusesReservedAddresses(address proxy) {
+    env e;
+
+    addValidProxy(e, proxy);
+
+    assert proxy != 0, "the zero address was registered as a proxy";
+    assert proxy != hub() && proxy != liquidationModule() && proxy != currentContract,
+        "a reserved address was registered as a proxy";
 }

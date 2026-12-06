@@ -63,7 +63,7 @@ HARNESS_WITHOUT_METHODS = {"FloorCreditMathHarness", "LPOracleSummariesHarness"}
 
 # Test harnesses with no interface whose methods block holds only internal library summaries from INTERNAL_SUMMARIES:
 # no ABI is needed, and any other entry still fails (it is not internal, or it names no function of an ABI in out/).
-HARNESS_INTERNAL_SUMMARIES_ONLY = {"LiquidationMathHarness"}
+HARNESS_INTERNAL_SUMMARIES_ONLY = {"LiquidationMathHarness", "BandMathHarness"}
 
 OVER_APPROXIMATION = "over-approximation"
 
@@ -103,6 +103,8 @@ INTERNAL_SUMMARIES = {
     # The LiquidationModule plan's valuation, NONDET (LiquidationModule.spec header, "Plan valuation summaries").
     "ClTickMath.getSqrtPriceAtTick": OVER_APPROXIMATION,
     "LPPriceMath.amounts": OVER_APPROXIMATION,
+    # The USD value of band amounts as an unconstrained ghost function, under the unit-decimals search (BandMath.spec).
+    "LPPriceMath.value": OVER_APPROXIMATION,
     "LiquidationMath.value": OVER_APPROXIMATION,
     "LiquidationMath.capacity": OVER_APPROXIMATION,
     # floor(units · credit / cap), at most the units and the credit when both are at most the cap (LiquidationMath.spec

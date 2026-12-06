@@ -11,6 +11,10 @@
  *   feeIsShareOfBonus              feeUnits = floor(floor(seized * (bonus - 1) / bonus) * share), and none without a
  *                                  bonus; at share 20% it is at most 20% of the bonus units
  *   feePartAtMostAmount            the fee recipient's part of each unwound token is at most the amount
+ *   valueOfWholeTokensIsTheirPrice, debtValueOfWholeTokensIsItsPrice
+ *                                  one whole token of each side (18 and 6 decimals) is worth its 8-decimal price in 18
+ *                                  decimals, and so is one whole debt token at an 8-decimal Aave price; at fixed
+ *                                  decimals so every power of ten is a constant
  *   floorDivAtMost, productMonotone, cancelPositiveFactor
  *                                  one nonlinear step each over fresh integers; the rules above require them at their
  *                                  own terms (named on each line) and assert only the linear step
@@ -90,6 +94,29 @@ rule feePartAtMostAmount(uint256 amount, uint256 fee, uint256 seized) {
     require (seized > 0 && q * seized <= amount * seized) => q <= amount;
 
     assert part <= amount, "the fee part exceeds the unwound amount";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The USD values
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A whole token0 (18 decimals) and a whole token1 (6 decimals) are worth their 8-decimal prices with ten more
+// decimals, summed. Prices at most 1e20 (8 decimals), above any LPOracle answer.
+rule valueOfWholeTokensIsTheirPrice(uint256 price0, uint256 price1) {
+    env e;
+    require price0 <= 10^20 && price1 <= 10^20;
+    mathint v = value(e, 1000000000000000000, 1000000, price0, price1, 18, 6);
+    assert v == price0 * 10^10 + price1 * 10^10, "whole tokens are not worth their prices";
+}
+
+// A whole debt token is worth its Aave price in 18 decimals: 18 token decimals and an 8-decimal price, then 6 token
+// decimals and the same price.
+rule debtValueOfWholeTokensIsItsPrice(uint256 price) {
+    env e;
+    require price <= 10^20;
+    assert debtValue(e, 1000000000000000000, price, 18, 8) == price * 10^10,
+        "a whole 18-decimal debt token is not worth its price";
+    assert debtValue(e, 1000000, price, 6, 8) == price * 10^10, "a whole 6-decimal debt token is not worth its price";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -32,4 +32,24 @@ contract LiquidationMathHarness {
     ) external pure returns (uint256) {
         return LiquidationMath.feePart(amount, fee, seized);
     }
+
+    function value(
+        uint256 amount0,
+        uint256 amount1,
+        uint256 price0,
+        uint256 price1,
+        uint8 decimals0,
+        uint8 decimals1
+    ) external pure returns (uint256) {
+        return LiquidationMath.value(amount0, amount1, price0, price1, decimals0, decimals1);
+    }
+
+    function debtValue(
+        uint256 amount,
+        uint256 price,
+        uint8 decimals,
+        uint8 priceDecimals
+    ) external pure returns (uint256) {
+        return LiquidationMath.debtValue(amount, price, decimals, priceDecimals);
+    }
 }
