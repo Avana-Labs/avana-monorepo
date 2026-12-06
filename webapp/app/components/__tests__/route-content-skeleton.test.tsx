@@ -55,11 +55,11 @@ describe("Route content skeleton", () => {
 
       const main = getByRole("status", { name: "Loading" }).querySelector("main")
       expect(main?.className).toBe("container mx-auto px-3 py-6 sm:px-4 md:py-10")
-      // The Portfolio's grid: the main column and, from lg, the 340px rail 48px to its right, beside the 342px hero (UX13, UX24).
+      // The Portfolio's grid: the main column and, from lg, the 340px rail 48px to its right, beside the 226px hero (UX13).
       expect(main?.firstElementChild?.firstElementChild?.className).toBe(
         "grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12",
       )
-      expect(main?.querySelector(".md\\:h-\\[342px\\]")).not.toBeNull()
+      expect(main?.querySelector(".md\\:h-\\[226px\\]")).not.toBeNull()
     },
   )
 

@@ -60,10 +60,11 @@ export const DETAIL_HERO_CHART_HEIGHT = 310
  */
 /**
  * UX13 (Josue, 5 Dec), after Aave Pro's home: the chart sits on the right of the main column, never past the rail, and
- * a little taller than V33's 160px; the balance and a summary of the position fill the column on its left. UX24: taller
- * again, with the ranges over its top-right corner.
+ * a little taller than V33's 160px; the balance and a summary of the position fill the column on its left. Its empty top
+ * is cropped (no balance over it): the line keeps its height and the chart starts level with Hot markets. From md the
+ * line tabs and ranges add their 42px row over its foot.
  */
-export const PORTFOLIO_HERO_CHART_HEIGHT = 230
+export const PORTFOLIO_HERO_CHART_HEIGHT = 184
 
 /** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
@@ -113,11 +114,7 @@ export function PortfolioHero({
 
   return (
     <section>
-      {/* UX22 (Josue, 5 Dec): the greeting is titled as For you is. */}
-      <h1 className={`truncate ${SECTION_TITLE_CLASS}`}>{greeting}</h1>
-
       <div
-        className="mt-1.5"
         aria-busy={historyPending || undefined}
         data-testid="portfolio2-hero-chart"
       >
@@ -127,10 +124,16 @@ export function PortfolioHero({
           showEmptyRanges
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
-          balanceVariant="hero"
+          // The balance at the tab figures' size (Wallet balance's 20px), not a page-sized figure.
+          balanceVariant="stat"
           // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
           aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} />}
+          // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
+          // markets; the summary ends level with the metric tabs.
+          // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
+          controlsOverChart
+          asideTitle={<h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`}>{greeting}</h1>}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}

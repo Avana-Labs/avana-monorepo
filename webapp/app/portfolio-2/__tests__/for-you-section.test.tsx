@@ -175,9 +175,9 @@ describe("For you", () => {
     }
   })
 
-  // UX7: no round arrow; the card's token, large, fills its top-right corner instead. UX12: blurred, at full colour.
+  // UX7: no round arrow; the card's token, large, fills its top-right corner instead, sharp (Josue, 5 Dec: no blur).
   // UX27 (Josue, 5 Dec): under it the same token blurred very wide washes the card, both behind the card's words.
-  it("puts the card's token large and blurred in its top-right corner over a wide wash of its colours, with no arrow", () => {
+  it("puts the card's token large and sharp in its top-right corner over a wide wash of its colours, with no arrow", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
       expect(card.querySelector(".rounded-full.bg-brand")).toBeNull()
@@ -188,7 +188,7 @@ describe("For you", () => {
       const token = mark.querySelector("[data-for-you-corner-token]")!
       expect(token.className).toContain("-right-5")
       expect(token.className).toContain("-top-5")
-      expect(token.className).toContain("blur-[3px]")
+      expect(token.className).not.toMatch(/blur/)
       expect(token.className).not.toMatch(/opacity-/)
       expect(token.querySelector("[data-token-icon]")).not.toBeNull()
       const wash = mark.querySelector("[data-for-you-wash]")!

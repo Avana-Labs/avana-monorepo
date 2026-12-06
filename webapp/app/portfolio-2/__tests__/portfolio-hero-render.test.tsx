@@ -6,7 +6,7 @@ import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { ComboSeries } from "../chart/combo-chart-model"
-import type { ReactElement } from "react"
+import type { ReactElement, ReactNode } from "react"
 import {
   DETAIL_HERO_BALANCE_CLASS,
   DETAIL_HERO_CHART_HEIGHT,
@@ -20,7 +20,7 @@ const chart = vi.hoisted(() => ({ props: null as null | Record<string, unknown> 
 vi.mock("@/app/components/charts/market-hero-chart", () => ({
   MarketHeroChart: (props: Record<string, unknown>) => {
     chart.props = props
-    return <div data-testid="market-hero-chart" />
+    return <div data-testid="market-hero-chart">{props.asideTitle as ReactNode}</div>
   },
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
@@ -107,12 +107,13 @@ describe("Portfolio 2 hero", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
   })
 
-  // UX22 (Josue, 5 Dec): the greeting is titled as For you is, the balance the one large figure under it.
-  it("titles the greeting as For you, over the balance, the page's one large figure", () => {
+  // UX22 (Josue, 5 Dec): the greeting is titled as For you is. The balance under it is at the tab figures' size (Wallet
+  // balance's 20px).
+  it("titles the greeting as For you, over the balance at a stat figure's size", () => {
     renderHero(EMPTY)
     const greeting = screen.getByRole("heading", { level: 1 })
     expect(greeting.className).toContain(SECTION_TITLE_CLASS)
-    expect(chart.props?.balanceVariant).toBe("hero")
+    expect(chart.props?.balanceVariant).toBe("stat")
   })
 
   // P31: the detail heroes' chart, read from the Borrow pool hero. With no axis it stays shorter than their 310px.
@@ -126,6 +127,8 @@ describe("Portfolio 2 hero", () => {
     expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeGreaterThan(160)
     expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeLessThan(DETAIL_HERO_CHART_HEIGHT)
     expect(chart.props?.showAxes).toBe(false)
+    // The line tabs and ranges sit over the chart's fading foot.
+    expect(chart.props?.controlsOverChart).toBe(true)
   })
 
   // UX13: as Aave Pro's home, the balance and the position on the left and the chart across the rest of the column.

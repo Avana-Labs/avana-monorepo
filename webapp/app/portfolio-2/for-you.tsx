@@ -183,8 +183,8 @@ const CARD_CLASS = cn(
 
 /**
  * UX7: the card's token, 96px, set into its top-right corner and cut by the card's edge, so the corner carries the
- * token's colours instead of standing empty. UX12: blurred, not faded, so its colours keep their strength. Decorative:
- * the name and logo at the foot say which it is.
+ * token's colours instead of standing empty, sharp and at full colour (Josue, 5 Dec: no blur on it). Decorative: the
+ * name and logo at the foot say which it is.
  */
 function CornerMark({ symbol }: { symbol: string | undefined }) {
   if (!symbol) return null
@@ -195,7 +195,7 @@ function CornerMark({ symbol }: { symbol: string | undefined }) {
       <span data-for-you-wash="" className="absolute -right-20 -top-28 opacity-25 blur-[64px]">
         <TokenIcon symbol={symbol} pixelSize={320} />
       </span>
-      <span data-for-you-corner-token="" className="absolute -right-5 -top-5 blur-[3px]">
+      <span data-for-you-corner-token="" className="absolute -right-5 -top-5">
         <TokenIcon symbol={symbol} pixelSize={96} />
       </span>
     </span>
