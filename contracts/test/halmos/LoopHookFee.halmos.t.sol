@@ -112,18 +112,23 @@ contract LoopHookFeeHalmosTest is Test {
 
     // ─── Library: StablePair ───
 
-    /// @notice `toFeeE6` rounds up, never exceeds MAX_FEE_E6, is zero only for a zero fee and never falls as the fee
-    /// rises.
-    function check_toFeeE6BoundedAndMonotone(
+    /// @notice `toFeeE6` never exceeds MAX_FEE_E6 and is zero only for a zero fee.
+    /// @dev Split from the monotonicity check: the two together, over two inputs, ran past the hour budget.
+    function check_toFeeE6BoundedAndZeroOnlyForZero(
+        uint64 a
+    ) public pure {
+        uint24 fee = StableFeeCalculation.toFeeE6(a);
+        assert(fee <= MAX_FEE_E6);
+        assert((fee == 0) == (a == 0));
+    }
+
+    /// @notice `toFeeE6` never falls as the fee rises.
+    function check_toFeeE6Monotone(
         uint64 a,
         uint64 b
     ) public pure {
         vm.assume(a <= b);
-        uint24 feeA = StableFeeCalculation.toFeeE6(a);
-        uint24 feeB = StableFeeCalculation.toFeeE6(b);
-        assert(feeA <= feeB);
-        assert(feeB <= MAX_FEE_E6);
-        assert((feeA == 0) == (a == 0));
+        assert(StableFeeCalculation.toFeeE6(a) <= StableFeeCalculation.toFeeE6(b));
     }
 
     /// @notice The decaying fee stays between the target and the start fee and never rises with the blocks passed,
