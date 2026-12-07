@@ -145,6 +145,8 @@ const dict: TranslationDictionary = {
   Value: "Waarde",
   Utilization: "Benutting",
   "Figure shown": "Getoond cijfer",
+  "Get LP": "LP ophalen",
+  "Add on {dex}": "Toevoegen op {dex}",
   "Supply & Borrow": "Storting & Lenen",
   "Supply {collateral}": "{collateral} aanbieden",
   "Borrow {borrow}": "{borrow} Lenen",

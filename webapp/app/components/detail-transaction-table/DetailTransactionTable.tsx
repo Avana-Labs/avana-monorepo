@@ -1,6 +1,8 @@
 "use client"
 
 import type * as React from "react"
+import { Fragment, useState } from "react"
+import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
@@ -71,36 +73,39 @@ const FIT_TIME_EDGE = {
   header: "max-sm:hidden sm:max-md:rounded-l-lg sm:max-md:pl-4 lg:max-xl:rounded-l-lg lg:max-xl:pl-4",
   cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-l-radius-lg lg:max-xl:group-hover:rounded-l-radius-lg",
 }
-/** The type starts a phone's row; the value ends it, right-aligned. */
-const FIT_PHONE_START = { header: "max-sm:rounded-l-lg max-sm:pl-4", cell: "max-sm:pl-4 max-sm:group-hover:rounded-l-radius-lg" }
-const FIT_PHONE_END = {
-  header: "max-sm:rounded-r-lg max-sm:pr-4 max-sm:text-right",
-  cell: "max-sm:pr-4 max-sm:text-right max-sm:group-hover:rounded-r-radius-lg",
-}
+/** The type follows the # on a phone, the phone figure column after it (C49). */
+const FIT_PHONE_START = { header: "", cell: "" }
 const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
 
 /**
  * The detail pages' Activity History at every width (M23, 3 Dec 2026: at 390px the 640px-wide table scrolled
  * sideways). The table fills the detail page's main column: the whole screen below lg (591px and up at sm, 719px and
- * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show the type and the
- * value, right-aligned, with the time and the wallet as muted lines under them (the M12 phone pattern); sm and lg drop
- * the # (a pool also its wallet, which stays as the value's sub-line there); md and xl show every column. Each
+ * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show #, the type and
+ * one figure its header's menu picks (C49, the list tables' phone look); sm and lg drop the # (a pool also its wallet,
+ * which shows as the value's sub-line there); md and xl show every column. Each
  * `<col>` hides with its cells, so the widths left map to the columns left, and no width scrolls or cuts a column.
  * The md and xl widths are the table's own; a pool's give its type room for "Collect fees".
  */
-const FIT_INDEX: FitColumn = { col: cn("w-12", WIDE_ONLY), header: WIDE_ONLY, cell: WIDE_ONLY }
+const INDEX_PHONE_AND_WIDE = "sm:max-md:hidden lg:max-xl:hidden"
+const FIT_INDEX: FitColumn = {
+  col: cn("w-7 md:w-12", INDEX_PHONE_AND_WIDE),
+  header: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
+  cell: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
+}
+/** The phone figure column's `<col>` (C49): phones only, the rest of the row after # and the type. */
+const FIT_PHONE_FIGURE_COL = "w-[50%] sm:hidden"
 const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {
   standard: {
     time: { col: "w-[12%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
-    type: { col: "w-[13%] max-sm:w-[50%] sm:max-md:w-[19%] lg:max-xl:w-[19%]", ...FIT_PHONE_START },
+    type: { col: "w-[13%] max-sm:w-auto sm:max-md:w-[19%] lg:max-xl:w-[19%]", ...FIT_PHONE_START },
     for: { col: "w-[26%] max-sm:hidden sm:max-md:w-[29%] lg:max-xl:w-[29%]", ...FIT_PHONE_HIDDEN },
-    usd: { col: "w-[16%] max-sm:w-[50%]", ...FIT_PHONE_END },
+    usd: { col: "w-[16%] max-sm:hidden", ...FIT_PHONE_HIDDEN },
     wallet: { col: "w-[25%] max-sm:hidden sm:max-md:w-[22%] lg:max-xl:w-[22%]", ...FIT_PHONE_HIDDEN },
   },
   pool: {
     time: { col: "w-[11%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
-    type: { col: "w-[14%] max-sm:w-[50%] sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_START },
-    usd: { col: "w-[13%] max-sm:w-[50%] sm:max-md:w-[18%] lg:max-xl:w-[18%]", ...FIT_PHONE_END },
+    type: { col: "w-[14%] max-sm:w-auto sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_START },
+    usd: { col: "w-[13%] max-sm:hidden sm:max-md:w-[18%] lg:max-xl:w-[18%]", ...FIT_PHONE_HIDDEN },
     token0: { col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]", ...FIT_PHONE_HIDDEN },
     // Ends the row at sm and lg, where the wallet is the value's sub-line.
     token1: {
@@ -113,15 +118,16 @@ const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransact
 }
 
 /**
- * Where the fitted table shows a row's time under its type (where the Time column is hidden) and its wallet under its
- * value (where the Wallet column is), and the header's " · Time" and " · Wallet" with them.
+ * Where the fitted table shows a row's wallet under its value (a pool at sm and lg, where the Wallet column is hidden),
+ * and the header's " · Wallet" with it; null where the Wallet column always shows from sm. Phones show no sub-line:
+ * their figure menu picks the time or the wallet (C49).
  */
-const FIT_SUBLINE_SHOWN: Record<DetailTransactionPreset, { time: string; wallet: string }> = {
-  standard: { time: "sm:hidden", wallet: "sm:hidden" },
-  pool: { time: "sm:hidden", wallet: "md:max-lg:hidden xl:hidden" },
+const FIT_WALLET_SUBLINE_SHOWN: Record<DetailTransactionPreset, string | null> = {
+  standard: null,
+  pool: "max-sm:hidden md:max-lg:hidden xl:hidden",
 }
 
-/** The sub-lines' look: TABLE_PHONE_SUBLINE's 12px muted line, shown where `FIT_SUBLINE_SHOWN` says. */
+/** The sub-lines' look: TABLE_PHONE_SUBLINE's 12px muted line, shown where `FIT_WALLET_SUBLINE_SHOWN` says. */
 const FIT_SUBLINE_CLASS = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground"
 
 export function DetailTransactionTable({
@@ -204,7 +210,7 @@ export function DetailTransactionRows({
   columns?: readonly DetailTransactionColumnId[]
   /** The shown columns' widths, in order, where a narrow card needs other proportions (Portfolio's rail). */
   columnWidths?: readonly string[]
-  /** The "#" column (phones never show it). */
+  /** The "#" column (phones show it only in the detail pages' fitted table). */
   showIndex?: boolean
   reconcileTokenToLiveUsd?: boolean
   nowMs?: number
@@ -248,16 +254,16 @@ export function DetailTransactionRows({
   )
   // The fitted layout is laid out for the preset's every column; a subset keeps the plain one.
   const fitColumns = fit && !shownColumns ? FIT_COLUMNS[preset] : null
-  const sublineShown = FIT_SUBLINE_SHOWN[preset]
-  /** The header's name for a sub-line where it shows: "Type · Time", "USD · Wallet". */
+  // C49: the fitted table's phone figure, picked from its header's menu: the value first, then the preset's others.
+  const [phoneFigure, setPhoneFigure] = useState<DetailTransactionColumnId>("usd")
+  const phoneFigures = [
+    ...presetColumns.filter((column) => column.id === "usd"),
+    ...presetColumns.filter((column) => column.id !== "usd" && column.id !== "type"),
+  ].map((column) => ({ id: column.id, label: t(resolveColumnLabel(column, context, ctx.currency)) }))
+  const walletSublineShown = fitColumns ? FIT_WALLET_SUBLINE_SHOWN[preset] : null
+  /** The header's name for the wallet's sub-line where it shows: "USD · Wallet". */
   const headerSuffix = (id: DetailTransactionColumnId) =>
-    !fitColumns
-      ? null
-      : id === "type"
-        ? { label: t("Time"), shown: sublineShown.time }
-        : id === "usd"
-          ? { label: t("Wallet"), shown: sublineShown.wallet }
-          : null
+    id === "usd" && walletSublineShown ? { label: t("Wallet"), shown: walletSublineShown } : null
 
   return (
     <div
@@ -279,7 +285,10 @@ export function DetailTransactionRows({
           {columns.map((column, index) => {
             const fitColumn = fitColumns?.[column.id]
             return fitColumn ? (
-              <col key={column.id} className={fitColumn.col} />
+              <Fragment key={column.id}>
+                <col className={fitColumn.col} />
+                {column.id === "type" ? <col className={FIT_PHONE_FIGURE_COL} /> : null}
+              </Fragment>
             ) : (
               <col key={column.id} style={{ width: columnWidth(index) }} />
             )
@@ -287,13 +296,12 @@ export function DetailTransactionRows({
         </colgroup>
         <thead>
           <tr className={TABLE_HEADER_ROW}>
-            {showIndex ? <th className={fitColumns ? cn("pl-4 pr-2", FIT_INDEX.header) : TABLE_INDEX_HEADER}>#</th> : null}
+            {showIndex ? <th className={fitColumns ? FIT_INDEX.header : TABLE_INDEX_HEADER}>#</th> : null}
             {columns.map((column, index) => {
               const columnLabel = t(resolveColumnLabel(column, context, ctx.currency))
               const suffix = headerSuffix(column.id)
-              return (
+              const header = (
                 <th
-                  key={column.id}
                   className={cn(
                     "overflow-hidden",
                     dense ? "px-1.5" : "px-2",
@@ -314,6 +322,14 @@ export function DetailTransactionRows({
                   )}
                 </th>
               )
+              return (
+                <Fragment key={column.id}>
+                  {header}
+                  {fitColumns && column.id === "type" ? (
+                    <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
+                  ) : null}
+                </Fragment>
+              )
             })}
           </tr>
         </thead>
@@ -322,6 +338,68 @@ export function DetailTransactionRows({
             const kindLabel = t(resolveTransactionKindLabel(kindConfig, row.kind))
             const timeLabel = row.timeLabel ?? formatRelativeTime(row.at, language, nowMs)
             const walletText = row.walletLabel ?? row.txHashShort
+            const tokenCell = masked ? (
+              maskCell
+            ) : (
+              <TransactionTokenCell
+                row={row}
+                priceContext={priceContext}
+                reconcileToLiveUsd={reconcileTokenToLiveUsd}
+                compactAmount={compactAmounts}
+              />
+            )
+            const usdCell = masked ? (
+              maskCell
+            ) : (
+              <TransactionUsdCell
+                row={row}
+                priceContext={priceContext}
+                poolSymbols={poolSymbols}
+                reconcileToLiveUsd={reconcileTokenToLiveUsd}
+                phoneFigure={Boolean(fitColumns)}
+              />
+            )
+            const poolLegCell = (leg: "token0" | "token1") =>
+              masked ? (
+                maskCell
+              ) : (
+                <TransactionPoolTokenCell
+                  row={row}
+                  leg={leg}
+                  token0Symbol={token0Symbol}
+                  token1Symbol={token1Symbol}
+                  priceContext={priceContext}
+                />
+              )
+            const walletLink = row.walletHref ? (
+              <a
+                href={row.walletHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block truncate font-data text-[13px] tabular-nums text-foreground underline-offset-2 hover:underline"
+              >
+                {walletText}
+              </a>
+            ) : (
+              <span className="block truncate font-data text-[13px] tabular-nums text-foreground">{walletText}</span>
+            )
+            const timeClass = "font-data text-[13px] font-medium tabular-nums text-muted-foreground"
+            /** The figure a phone's menu picked, in the phone figure column (C49). */
+            const phoneFigureCell = (
+              <PhoneFigureColumnCell className="py-2.5">
+                {phoneFigure === "time" ? (
+                  <span className={timeClass}>{timeLabel}</span>
+                ) : phoneFigure === "for" ? (
+                  tokenCell
+                ) : phoneFigure === "token0" || phoneFigure === "token1" ? (
+                  poolLegCell(phoneFigure)
+                ) : phoneFigure === "wallet" ? (
+                  walletLink
+                ) : (
+                  usdCell
+                )}
+              </PhoneFigureColumnCell>
+            )
             return (
               <tr
                 key={row.id}
@@ -348,7 +426,7 @@ export function DetailTransactionRows({
                 {showIndex ? (
                   <td
                     className={cn(
-                      fitColumns ? cn(TABLE_CELL_INDEX, "pl-4 pr-2", FIT_INDEX.cell) : TABLE_INDEX_BODY,
+                      fitColumns ? cn(TABLE_CELL_INDEX, FIT_INDEX.cell) : TABLE_INDEX_BODY,
                       TABLE_ROW_HOVER_LEFT,
                       "py-2.5 text-[13px] group-hover:rounded-l-radius-lg",
                     )}
@@ -403,7 +481,8 @@ export function DetailTransactionRows({
 
                   if (column.id === "type") {
                     return (
-                      <td key={column.id} className={cellClass}>
+                      <Fragment key={column.id}>
+                      <td className={cellClass}>
                         <span
                           className={cn(
                             "inline-block whitespace-nowrap text-[14px] font-medium tracking-normal",
@@ -412,24 +491,16 @@ export function DetailTransactionRows({
                         >
                           {kindLabel}
                         </span>
-                        {fitColumns ? <div className={cn(FIT_SUBLINE_CLASS, sublineShown.time)}>{timeLabel}</div> : null}
                       </td>
+                      {fitColumns ? phoneFigureCell : null}
+                      </Fragment>
                     )
                   }
 
                   if (column.id === "for") {
                     return (
                       <td key={column.id} className={cellClass}>
-                        {masked ? (
-                          maskCell
-                        ) : (
-                          <TransactionTokenCell
-                            row={row}
-                            priceContext={priceContext}
-                            reconcileToLiveUsd={reconcileTokenToLiveUsd}
-                            compactAmount={compactAmounts}
-                          />
-                        )}
+                        {tokenCell}
                       </td>
                     )
                   }
@@ -437,19 +508,9 @@ export function DetailTransactionRows({
                   if (column.id === "usd") {
                     return (
                       <td key={column.id} className={cellClass}>
-                        {masked ? (
-                          maskCell
-                        ) : (
-                          <TransactionUsdCell
-                            row={row}
-                            priceContext={priceContext}
-                            poolSymbols={poolSymbols}
-                            reconcileToLiveUsd={reconcileTokenToLiveUsd}
-                            phoneFigure={Boolean(fitColumns)}
-                          />
-                        )}
-                        {fitColumns ? (
-                          <div className={cn(FIT_SUBLINE_CLASS, "truncate", sublineShown.wallet)}>
+                        {usdCell}
+                        {walletSublineShown ? (
+                          <div className={cn(FIT_SUBLINE_CLASS, "truncate", walletSublineShown)}>
                             {row.walletHref ? (
                               <a
                                 href={row.walletHref}
@@ -471,17 +532,7 @@ export function DetailTransactionRows({
                   if (column.id === "token0" || column.id === "token1") {
                     return (
                       <td key={column.id} className={cellClass}>
-                        {masked ? (
-                          maskCell
-                        ) : (
-                          <TransactionPoolTokenCell
-                            row={row}
-                            leg={column.id}
-                            token0Symbol={token0Symbol}
-                            token1Symbol={token1Symbol}
-                            priceContext={priceContext}
-                          />
-                        )}
+                        {poolLegCell(column.id)}
                       </td>
                     )
                   }

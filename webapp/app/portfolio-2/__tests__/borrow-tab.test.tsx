@@ -115,7 +115,8 @@ describe("Portfolio 2 Borrow tab", () => {
     const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the room to borrow sits under the collateral.
     expect(headers).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
-    expect(cells[3]!.querySelector("[data-phone-header]")?.textContent).toBe("Debt·Health")
+    // C49: a phone's one figure is picked from the column's menu, Debt first.
+    expect(cells[3]!.querySelector("[data-testid=phone-figure-menu]")?.textContent).toBe("Debt")
     // No card around a Spoke's group: its title, then the table's header strip, as Earn's "My deposits".
     expect(tables[0]!.closest("section")?.className ?? "").not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
     // Every group starts open: all three accounts show, each in its own row with its two-line name.
@@ -141,17 +142,19 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[15px]")
   })
 
-  // M1: no width scrolls the table. Below sm an account keeps its Asset and its debt, right-aligned with the health
-  // factor under it; the collateral and health factor come back from sm; from xl the row ends on its Borrow button.
-  it("fits its accounts whole at every width: on a phone, the asset, then the debt over the health factor", () => {
+  // M1: no width scrolls the table. Below sm an account keeps #, its Asset and its debt, right-aligned, the header's
+  // menu switching to the collateral or health factor (C49); they come back from sm; from xl the row ends on its
+  // Borrow button.
+  it("fits its accounts whole at every width: on a phone, #, the asset, then the debt", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
     // The table drops its min width, and its columns fit the 732px main column at the page's full width.
     expect(table.className).toContain("!min-w-0")
     expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    // The # from xl, as the row button.
-    expect(headers[0]).toContain("max-xl:hidden")
+    // The # on phones and from xl; the row button from xl.
+    expect(headers[0]).toContain("sm:max-xl:hidden")
+    expect(headers[0].split(/\s+/)).not.toContain("max-xl:hidden")
     expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
     expect(headers[2]).toContain("max-sm:hidden")
     expect(headers[3]).toContain("max-sm:text-right")
@@ -160,10 +163,10 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(headers[5]).toContain("max-xl:hidden")
     expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
     expect(table.className).toContain("max-sm:[&_col:nth-child(5)]:hidden")
-    expect(table.className).toContain("max-xl:[&_col:first-child]:hidden")
+    expect(table.className).toContain("sm:max-xl:[&_col:first-child]:hidden")
     expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getByText("Health 1.74").className).toContain("sm:hidden")
+    expect(within(row).queryByText("Health 1.74")).toBeNull()
     expect(within(row).getByText(/^GHO · .*APR$/).className).toContain("max-sm:hidden")
     expect(within(row).getByText(/ available$/)).toBeTruthy()
     // SQ24: whole dollars, as the borrow form's "Available to borrow" ($18,240 × 70% − $8,900). SW6: never cut, so a

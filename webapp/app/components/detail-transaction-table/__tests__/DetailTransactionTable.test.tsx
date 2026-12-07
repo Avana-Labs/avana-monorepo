@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DetailTransactionTable } from "@/app/components/detail-transaction-table/DetailTransactionTable"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { BORROW_POOL_KIND_CONFIG, LEND_KIND_CONFIG } from "@/app/components/detail-transaction-table/kind-configs"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { resetCanonicalPrices, setCanonicalPrices } from "@/app/lib/prices/canonical"
@@ -57,10 +58,12 @@ describe("DetailTransactionTable", () => {
         context={{ assetSymbol: "USDC" }}
       />,
     )
-    expect(screen.getByText("For")).toBeInTheDocument()
-    expect(screen.getByText("USD")).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "For" })).toBeInTheDocument()
+    // The USD column and the phone figure column (C49), which shows USD first.
+    expect(screen.getAllByRole("columnheader", { name: "USD" })).toHaveLength(2)
     expect(screen.getByText("1,200.00 USDC")).toBeInTheDocument()
-    expect(screen.getByText("$1.2K")).toBeInTheDocument()
+    // The USD column's figure, and the phone figure column's (C49), which shows the value first.
+    expect(screen.getAllByText("$1.2K")).toHaveLength(2)
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
   })
 
@@ -159,7 +162,8 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     resetCanonicalPrices()
   })
 
-  it("fits a phone: the type and the value, with the time and the wallet as muted lines under them", () => {
+  // C49 (Josue 7 Dec 2026): a phone row is #, the type and one figure its header's menu picks, as the list tables.
+  it("fits a phone: #, the type and one figure its header's menu picks (the value first)", () => {
     // QA, 3 Dec 2026: at 390px the 640px-wide Activity History scrolled sideways.
     render(<DetailTransactionTable transactions={[walletRow]} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
     const region = screen.getByRole("region", { name: "Activity History" })
@@ -169,51 +173,49 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(table.className).not.toMatch(/min-w-/)
 
     const [header, row] = screen.getAllByRole("row")
-    const [, , typeHeader, , usdHeader] = Array.from(header!.children)
-    const [index, time, type, forCell, usd, wallet] = Array.from(row!.children)
-    // Phones keep the type and the value; the #, Time, For and Wallet columns are hidden there.
-    for (const cell of [time, forCell, wallet]) expect(classesOf(cell)).toContain("max-sm:hidden")
-    expect(hiddenOf(index!)).toEqual(["lg:max-xl:hidden", "max-md:hidden"])
+    const [indexHeader, , typeHeader, phoneHeader] = Array.from(header!.children)
+    const [index, time, type, phone, forCell, usd, wallet] = Array.from(row!.children)
+    // Phones keep the #, the type and the phone figure; the Time, For, USD and Wallet columns are hidden there.
+    for (const cell of [time, forCell, usd, wallet]) expect(classesOf(cell)).toContain("max-sm:hidden")
+    expect(hiddenOf(index!)).toEqual(["lg:max-xl:hidden", "sm:max-md:hidden"])
+    expect(hiddenOf(indexHeader!)).toEqual(["lg:max-xl:hidden", "sm:max-md:hidden"])
     expect(hiddenOf(type!)).toEqual([])
-    expect(hiddenOf(usd!)).toEqual([])
-    expect(classesOf(usd)).toEqual(expect.arrayContaining(["max-sm:text-right", "max-sm:pr-4"]))
+    expect(type!.children).toHaveLength(1)
+    expect(typeHeader!.textContent).toBe("Type")
+    expect(hiddenOf(phone!)).toEqual(["sm:hidden"])
+    expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg", "text-right"]))
 
-    // The time under the type and the wallet under the value: 12px muted lines, on phones only.
-    const timeLine = type!.lastElementChild!
-    const walletLine = usd!.lastElementChild!
-    for (const line of [timeLine, walletLine]) {
-      expect(classesOf(line)).toEqual(expect.arrayContaining(["text-xs", "text-muted-foreground", "tabular-nums", "sm:hidden"]))
-    }
-    expect(timeLine.textContent).toBe(time!.textContent)
-    expect(walletLine.textContent).toBe("0x1234…5678")
+    // The value first, right-aligned; the menu switches every row to the time, the amount or the wallet.
+    expect(phone!.textContent).toBe("$1.2K")
+    const trigger = phoneHeader!.querySelector("[data-testid=phone-figure-menu]")!
+    expect(trigger.textContent).toBe("USD")
+    openPickerMenu(trigger)
+    expect(pickerMenuLabels()).toEqual(["USD", "Time", "For", "Wallet"])
+    pickFromMenu(trigger, "Wallet")
+    expect(screen.getAllByRole("row")[1]!.children[3]!.textContent).toBe(wallet!.textContent)
     expect(wallet!.textContent).toBe("0x1234…5678")
-    // The value is the figure a phone row ends with: right-aligned and in the foreground there.
-    expect(classesOf(screen.getByText("$1.2K"))).toContain("max-sm:text-foreground")
-    expect(classesOf(screen.getByText("$1.2K").parentElement)).toContain("max-sm:justify-end")
-
-    // The header names the sub-lines where they show, and ends the strip at the value on phones.
-    expect(typeHeader!.textContent).toBe("Type · Time")
-    expect(usdHeader!.textContent).toBe("USD · Wallet")
-    expect(classesOf(typeHeader!.lastElementChild)).toEqual(["sm:hidden"])
-    expect(classesOf(usdHeader)).toEqual(expect.arrayContaining(["max-sm:rounded-r-lg", "max-sm:text-right"]))
-    expect(classesOf(typeHeader)).toContain("max-sm:rounded-l-lg")
+    pickFromMenu(trigger, "Time")
+    expect(screen.getAllByRole("row")[1]!.children[3]!.textContent).toBe(time!.textContent)
   })
 
-  it("shows only whole columns: the # where every column fits (md, xl), the rest from sm", () => {
+  it("shows only whole columns: the # on phones and where every column fits (md, xl), the rest from sm", () => {
     render(<DetailTransactionTable transactions={[walletRow]} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
     const table = screen.getByRole("region", { name: "Activity History" }).querySelector("table")!
     const cols = Array.from(table.querySelectorAll("col"))
     const [header, row] = screen.getAllByRole("row")
     const headers = Array.from(header!.children)
     const cells = Array.from(row!.children)
-    expect(cols).toHaveLength(6)
+    expect(cols).toHaveLength(7)
     // Each column hides with its <col>, so the widths left map to the columns left.
     cols.forEach((col, index) => {
       expect(hiddenOf(headers[index]!)).toEqual(hiddenOf(col))
       expect(hiddenOf(cells[index]!)).toEqual(hiddenOf(col))
     })
-    const [, time, type, forCol, usd, wallet] = cols
-    expect(widthOf(type!, "max-sm:") + widthOf(usd!, "max-sm:")).toBe(100)
+    const [indexCol, time, type, phone, forCol, usd, wallet] = cols
+    // Phones: the 28px #, the type, then the figure's half.
+    expect(classesOf(indexCol)).toEqual(expect.arrayContaining(["w-7", "md:w-12"]))
+    expect(classesOf(type)).toContain("max-sm:w-auto")
+    expect(classesOf(phone)).toEqual(expect.arrayContaining(["w-[50%]", "sm:hidden"]))
     for (const tier of ["sm:max-md:", "lg:max-xl:"]) {
       const width = (col: Element) => widthOf(col, tier) || widthOf(col, "")
       expect(width(time!) + width(type!) + width(forCol!) + width(usd!) + width(wallet!)).toBe(100)
@@ -224,7 +226,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(classesOf(headers[1])).toEqual(expect.arrayContaining(["sm:max-md:rounded-l-lg", "lg:max-xl:rounded-l-lg"]))
   })
 
-  it("keeps a pool's token columns from sm and its wallet where every column fits, under the value elsewhere", () => {
+  it("keeps a pool's token columns from sm and its wallet where every column fits, under the value at sm and lg", () => {
     render(
       <DetailTransactionTable
         preset="pool"
@@ -248,25 +250,29 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     const [header, row] = screen.getAllByRole("row")
     const headers = Array.from(header!.children)
     const cells = Array.from(row!.children)
-    expect(headers.map((th) => th.textContent)).toEqual(["#", "Time", "Type · Time", "USD · Wallet", "WETH", "USDT", "Wallet"])
+    expect(headers.map((th) => th.textContent)).toEqual(["#", "Time", "Type", "USD", "USD · Wallet", "WETH", "USDT", "Wallet"])
     cols.forEach((col, index) => {
       expect(hiddenOf(headers[index]!)).toEqual(hiddenOf(col))
       expect(hiddenOf(cells[index]!)).toEqual(hiddenOf(col))
     })
-    const [, time, type, usd, token0, token1, wallet] = cols
+    const [, time, type, , usd, token0, token1, wallet] = cols
     expect(hiddenOf(wallet!)).toEqual(["lg:max-xl:hidden", "max-md:hidden"])
-    expect(widthOf(type!, "max-sm:") + widthOf(usd!, "max-sm:")).toBe(100)
     for (const tier of ["sm:max-md:", "lg:max-xl:"]) {
       expect([time, type, usd, token0, token1].reduce((sum, col) => sum + widthOf(col!, tier), 0)).toBe(100)
     }
     expect([time, type, usd, token0, token1, wallet].reduce((sum, col) => sum + widthOf(col!, ""), 0)).toBe(92)
-    // The wallet is the value's sub-line wherever its column is hidden (phones, sm, lg), and the header says so there.
-    const walletLine = cells[3]!.lastElementChild!
+    // The wallet is the value's sub-line at sm and lg, where its column is hidden, and the header says so there.
+    const walletLine = cells[4]!.lastElementChild!
     expect(walletLine.textContent).toBe("0x1234…5678")
-    expect(classesOf(walletLine)).toEqual(expect.arrayContaining(["md:max-lg:hidden", "xl:hidden"]))
-    expect(classesOf(walletLine)).not.toContain("sm:hidden")
-    expect(classesOf(headers[3]!.lastElementChild)).toEqual(["md:max-lg:hidden", "xl:hidden"])
+    expect(classesOf(walletLine)).toEqual(expect.arrayContaining(["max-sm:hidden", "md:max-lg:hidden", "xl:hidden"]))
+    expect(classesOf(headers[4]!.lastElementChild)).toEqual(["max-sm:hidden", "md:max-lg:hidden", "xl:hidden"])
     // USDT ends the row at sm and lg.
-    expect(classesOf(headers[5])).toEqual(expect.arrayContaining(["sm:max-md:rounded-r-lg", "lg:max-xl:rounded-r-lg"]))
+    expect(classesOf(headers[6])).toEqual(expect.arrayContaining(["sm:max-md:rounded-r-lg", "lg:max-xl:rounded-r-lg"]))
+    // A phone's menu offers each leg by its token.
+    const trigger = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
+    openPickerMenu(trigger)
+    expect(pickerMenuLabels()).toEqual(["USD", "Time", "WETH", "USDT", "Wallet"])
+    pickFromMenu(trigger, "WETH")
+    expect(screen.getAllByRole("row")[1]!.children[3]!.textContent).toBe(cells[5]!.textContent)
   })
 })

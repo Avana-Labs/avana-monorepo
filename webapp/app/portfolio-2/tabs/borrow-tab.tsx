@@ -53,7 +53,7 @@ function repayHref(debt: DebtRowContext) {
 function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone", phoneLabel: t("Health") },
+    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
 }
@@ -213,9 +213,6 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
           key="debt"
           value={debt ? m(exact(block.borrowedUsd)) : "—"}
           caption={debtCaption}
-          phoneSub={
-            block.healthFactor == null ? t("No debt") : `${t("Health")} ${formatHealthFactor(block.healthFactor)}`
-          }
         />,
         <AccountHealthFigure
           key="health"

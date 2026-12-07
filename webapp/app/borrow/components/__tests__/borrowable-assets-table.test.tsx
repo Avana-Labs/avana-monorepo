@@ -1,5 +1,6 @@
-import { render, cleanup, fireEvent, within } from "@testing-library/react"
+import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { BorrowableAssetsPanel } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
 import { ActionIcon } from "@/app/components/action-icon"
@@ -63,16 +64,17 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(classesOf(cells[2])).toContain("max-sm:text-right")
     const phone = () => cells[2]?.querySelector("[data-testid=phone-figure-value]")
     expect(phone()).toHaveClass("sm:hidden")
-    const menu = headers[2]?.querySelector("select[data-testid=phone-figure-menu]") as HTMLSelectElement
-    expect([...menu.options].map((option) => option.textContent)).toEqual([
+    const menu = headers[2]!.querySelector("[data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
       "Total Borrows",
       "Borrow APR",
       "Available",
       "Utilization",
     ])
-    fireEvent.change(menu, { target: { value: "available" } })
+    pickFromMenu(menu, "Available")
     expect(phone()).toHaveTextContent("$4.2M")
-    fireEvent.change(menu, { target: { value: "apr" } })
+    pickFromMenu(menu, "Borrow APR")
     expect(phone()).toHaveTextContent("3.40%")
 
     const hiddenBelow = [null, null, null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]

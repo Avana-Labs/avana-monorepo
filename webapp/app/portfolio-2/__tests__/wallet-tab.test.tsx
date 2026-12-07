@@ -65,6 +65,7 @@ vi.mock("convex/react", async (importOriginal) => {
 })
 
 import { WalletTab } from "../tabs/wallet-tab"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
@@ -181,14 +182,15 @@ describe("Portfolio 2 WalletTab", () => {
 
   // M1: below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
   // back from sm; the # and Swap columns show only in the full table (xl), and below it the row's tap opens Swap (P32).
-  it("fits its tokens to a phone: the asset, then the value over the amount", () => {
+  // C49 (Josue 7 Dec 2026): a phone row is #, the asset and one figure its header's menu picks, the value first.
+  it("fits its tokens to a phone: #, the asset, then the value, the menu switching to the balance", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
     renderTab()
     const table = screen.getByRole("table")
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
     expect(headers).toHaveLength(5)
-    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[0]).toContain("sm:max-xl:hidden")
     expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
     expect(headers[2]).toContain("max-sm:hidden")
     expect(headers[3]).toContain("max-sm:text-right")
@@ -199,18 +201,22 @@ describe("Portfolio 2 WalletTab", () => {
     expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
     expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const token = screen.getByTestId("portfolio2-wallet-token")
-    const amount = within(token).getByText("300 USDC").className.split(/\s+/)
-    expect(amount).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
+    expect(within(token).queryByText("300 USDC")).toBeNull()
     expect(within(token).getByText(/100\.00%/).className).toContain("max-sm:hidden")
     // P32: one Swap button, in the full table's last column; the row's own link opens Swap at every width.
     const swaps = within(token).getAllByRole("link", { name: "Swap" })
     expect(swaps).toHaveLength(1)
     expect(swaps[0]?.closest("td")?.className).toContain("max-xl:hidden")
     expect(within(token).getByRole("link", { name: "Swap USDC" }).getAttribute("href")).toBe("/swap?from=usdc")
-    // The phone header names the value's sub-line: "Value · Balance".
-    expect(within(table).getAllByRole("columnheader")[3]?.querySelector("[data-phone-header]")?.textContent).toBe(
-      "Value·Balance",
-    )
+    // The phone header is the figure menu: Value first, then Balance for every row.
+    const trigger = within(table).getAllByRole("columnheader")[3]!.querySelector("[data-testid=phone-figure-menu]")!
+    expect(trigger.textContent).toBe("Value")
+    openPickerMenu(trigger)
+    expect(pickerMenuLabels()).toEqual(["Balance", "Value"])
+    pickFromMenu(trigger, "Balance")
+    const cells = Array.from(screen.getByTestId("portfolio2-wallet-token").children)
+    expect(cells[2]!.className).not.toContain("max-sm:hidden")
+    expect(cells[3]!.className).toContain("max-sm:hidden")
   })
 
   // DS1: the token table takes every table's size (the Loop table's): 66px rows, 15px text over 13px captions, h-7
@@ -272,7 +278,9 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+    // Each header's label from sm (a phone figure's header also holds its menu, C49).
+    const labelOf = (cell: Element) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent
+    expect(within(tables[1]!).getAllByRole("columnheader").map(labelOf)).toEqual([
       "#",
       "Pool",
       "LTV",

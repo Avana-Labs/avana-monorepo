@@ -86,21 +86,21 @@ export function usePortfolioLoops() {
 function loopColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone", phoneLabel: t("Position") },
+    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone" },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
 }
 
 /**
  * The markets the wallet can still loop, in the same table (P32): what it has available and the most leverage from sm,
- * and at every width the net APR at that leverage over the target, with what is available under it on phones
- * ("Net APR · Available"). Below xl the Open column gives way, and the row's tap opens the market.
+ * and at every width the net APR at that leverage over the target, which a phone shows first, its header's menu
+ * switching to the others (C49). Below xl the Open column gives way, and the row's tap opens the market.
  */
 function availableColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "available", label: t("Available"), kind: "metric", showFrom: "sm" },
     { id: "leverage", label: t("Max leverage"), kind: "compact", showFrom: "sm" },
-    { id: "apr", label: t("Net APR"), kind: "compact", showFrom: "phone", phoneLabel: t("Available") },
+    { id: "apr", label: t("Net APR"), kind: "compact", showFrom: "phone" },
   ]
 }
 
@@ -197,7 +197,6 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       caption={
                         row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined
                       }
-                      phoneSub={available}
                     />,
                   ]}
                   action={<AccountAction href={href} icon="loop" label={t("Open")} primary />}
@@ -245,7 +244,6 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
           value={formatApy(row.netApyPct)}
           toneClassName="text-success"
           caption={`${t("at")} ${position.leverage.toFixed(1)}×`}
-          phoneSub={`${t("Position")} ${m(exact(position.collateralValueUsd))}`}
         />,
         <AccountHealthFigure key="health" value={position.healthFactor} />,
       ]}

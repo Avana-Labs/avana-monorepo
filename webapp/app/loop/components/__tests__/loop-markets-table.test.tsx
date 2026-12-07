@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes } from "react"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
@@ -96,7 +97,7 @@ describe("Loop markets table without a CF column", () => {
     // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu (C42) is left out too.
     const headers = [...container.querySelectorAll("thead th")].map((th) => {
       const copy = th.cloneNode(true) as HTMLElement
-      copy.querySelectorAll("label").forEach((label) => label.remove())
+      copy.querySelectorAll("[data-testid=phone-figure-menu]").forEach((menu) => menu.remove())
       return copy.textContent?.replace(/[\s↑↓]+/g, "")
     })
     expect(headers).toEqual([
@@ -265,22 +266,23 @@ describe("Loop markets table on phones", () => {
     const phone = () => netApy.querySelector("[data-testid=phone-figure-value]")!
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone().textContent).toBe("28.40%")
-    const menu = container.querySelector("thead th:nth-child(5) select[data-testid=phone-figure-menu]") as HTMLSelectElement
-    fireEvent.change(menu, { target: { value: "leverage" } })
+    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
+    pickFromMenu(menu, "Leverage")
     expect(phone().textContent).toBe("5.00x")
   })
 
   it("offers Net APY, Leverage, Borrow APY, Fee APR (24h) and Utilization in the phone menu, # kept", () => {
     const { container } = renderTable([row({ capacityFilledPct: 40 })])
-    const menu = container.querySelector("thead th:nth-child(5) select[data-testid=phone-figure-menu]") as HTMLSelectElement
-    expect([...menu.options].map((option) => option.textContent)).toEqual([
+    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
       "Net APY",
       "Leverage",
       "Borrow APY",
       "Fee APR (24h)",
       "Utilization",
     ])
-    fireEvent.change(menu, { target: { value: "utilization" } })
+    pickFromMenu(menu, "Utilization")
     const ring = container.querySelector("tbody tr:first-child td:nth-child(5) [data-testid=phone-figure-value] [role=img]")
     expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
     expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)

@@ -7,15 +7,13 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatDetailTokenAmount } from "@/app/lib/detail-page/transaction-display"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import type { LanguageCode } from "@/app/components/display-preferences"
-import { PhoneFigureHeader, PhoneSubline, SortHeaderButton } from "@/app/components/market-table-primitives"
-import { TokenIcon } from "@/app/components/token-icon"
 import {
-  TABLE_HEADER_ROW,
-  TABLE_INDEX_COL,
-  TABLE_INDEX_HEADER,
-  TABLE_PHONE_FIGURE_CELL,
-  tableAriaSort,
-} from "@/app/lib/ui/table-row-hover"
+  PhoneFigureColumnCell,
+  PhoneFigureColumnHeader,
+  SortHeaderButton,
+} from "@/app/components/market-table-primitives"
+import { TokenIcon } from "@/app/components/token-icon"
+import { PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW, tableAriaSort } from "@/app/lib/ui/table-row-hover"
 import {
   DETAIL_ADDRESS_CLASS,
   DETAIL_CELL_CLASS,
@@ -77,13 +75,13 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
 /**
  * The columns each width shows (M12, 3 Dec 2026: at 390px the 640px-wide table was cut at "Collatera…"). The table
  * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
- * 1024, 680px from 1152). Phones show the holder and the share, right-aligned, with the position's value as a muted
- * line under it (the M1 phone tables' pattern); sm and lg add # and the position; md and xl show every column. Each
- * `<col>` hides with its cells, so the widths left map to the columns left. No width scrolls or cuts a column.
+ * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (C49, the list tables'
+ * phone look: `PHONE_FIGURE_COL`); sm and lg show the holder, the share and the position; md and xl every column.
+ * Each `<col>` hides with its cells, so the widths left map to the columns left. No width scrolls or cuts a column.
  */
 export const TOP_HOLDERS_COLUMNS = {
-  holder: { col: "w-[18%] max-sm:w-[36%] sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
-  share: { col: "w-[27%] max-sm:w-[64%] sm:max-md:w-[34%] lg:max-xl:w-[34%]", hide: "" },
+  holder: { col: "w-[18%] max-sm:w-auto sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
+  share: { col: "w-[27%] sm:max-md:w-[34%] lg:max-xl:w-[34%]", hide: "max-sm:hidden" },
   amount: { col: "w-[27%] sm:max-md:w-[36%] lg:max-xl:w-[36%]", hide: "max-sm:hidden" },
   /** Latest activity: only where every column fits whole (md's full-width column, xl's 680px one). */
   activity: { col: "w-[20%]", hide: "max-md:hidden lg:max-xl:hidden" },
@@ -96,11 +94,17 @@ export const TOP_HOLDERS_COLUMNS = {
  */
 export const TOP_HOLDERS_TOKEN_COLUMNS = {
   holder: TOP_HOLDERS_COLUMNS.holder,
-  share: { col: "w-[22%] max-sm:w-[64%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "" },
+  share: { col: "w-[22%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "max-sm:hidden" },
   amount: { col: "w-[25%] sm:max-md:w-[29%] lg:max-xl:w-[29%]", hide: "max-sm:hidden" },
   value: { col: "w-[13%] sm:max-md:w-[15%] lg:max-xl:w-[15%]", hide: "max-sm:hidden" },
   activity: { col: "w-[14%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
 } as const
+
+/** The phone figure column's `<col>` (C49): phones only, the rest of the row after # and the holder. */
+const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
+
+/** The figures a phone's menu can show for a holder. */
+type HolderPhoneFigure = "share" | "amount" | "value" | "activity"
 
 function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
@@ -142,6 +146,7 @@ export function TopHoldersSection({
   const { compact } = useCurrency()
   const copy = COPY[variant]
   const [ascending, setAscending] = useState(false)
+  const [phoneFigure, setPhoneFigure] = useState<HolderPhoneFigure>("share")
   const total = useMemo(
     () => totalUsd ?? holders.reduce((sum, holder) => sum + Math.max(0, holder.valueUsd), 0),
     [holders, totalUsd],
@@ -155,6 +160,12 @@ export function TopHoldersSection({
   const tokenSymbol = symbol || null
   const columns = tokenSymbol ? TOP_HOLDERS_TOKEN_COLUMNS : TOP_HOLDERS_COLUMNS
   const valueColumn = tokenSymbol ? TOP_HOLDERS_TOKEN_COLUMNS.value : null
+  const phoneFigures: { id: HolderPhoneFigure; label: string }[] = [
+    { id: "share", label: t(copy.share) },
+    ...(tokenSymbol ? [{ id: "amount" as const, label: t(copy.amount) }] : []),
+    { id: "value", label: t("Value") },
+    { id: "activity", label: t("Latest activity") },
+  ]
 
   return (
     <section aria-label={t(copy.title)} className="space-y-6" data-testid={`top-holders-${variant}`}>
@@ -171,33 +182,29 @@ export function TopHoldersSection({
           {/* The Activity History's look (lib/ui/detail-table.ts): 13px text in one-line rows, 14px figures. */}
           <table className={DETAIL_TABLE_CLASS}>
             <colgroup>
-              <col className={TABLE_INDEX_COL} />
+              <col className={PHONE_INDEX_COL} />
               <col className={columns.holder.col} />
-              <col className={columns.share.col} />
+              <col className={PHONE_FIGURE_COL} />
+              <col className={cn(columns.share.col, columns.share.hide)} />
               <col className={cn(columns.amount.col, columns.amount.hide)} />
               {valueColumn ? <col className={cn(valueColumn.col, valueColumn.hide)} /> : null}
               <col className={cn(columns.activity.col, columns.activity.hide)} />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className={TABLE_INDEX_HEADER}>#</th>
-                <th className="px-2 max-sm:rounded-l-lg max-sm:pl-4">{t("Holder")}</th>
-                {/* Phones: "Share of … · Value", the value being the share's muted sub-line there; the strip ends here. */}
+                <th className={PHONE_INDEX_HEADER}>#</th>
+                <th className="px-2">{t("Holder")}</th>
+                <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
                 <th
-                  className={cn(TABLE_PHONE_FIGURE_CELL, "px-2 max-sm:rounded-r-lg")}
+                  className={cn("px-2", columns.share.hide)}
                   aria-sort={tableAriaSort(true, ascending ? "asc" : "desc")}
                 >
-                  <PhoneFigureHeader
-                    primary={
-                      <SortHeaderButton
-                        label={t(copy.share)}
-                        active
-                        direction={ascending ? "asc" : "desc"}
-                        onClick={() => setAscending((value) => !value)}
-                        truncate
-                      />
-                    }
-                    secondary={<span className="min-w-0 truncate">{t("Value")}</span>}
+                  <SortHeaderButton
+                    label={t(copy.share)}
+                    active
+                    direction={ascending ? "asc" : "desc"}
+                    onClick={() => setAscending((value) => !value)}
+                    truncate
                   />
                 </th>
                 {/* sm and lg end the strip at the last column they show, Latest activity being hidden there. */}
@@ -214,37 +221,61 @@ export function TopHoldersSection({
               {rows.map((holder, index) => {
                 const share = total > 0 ? (holder.valueUsd / total) * 100 : 0
                 const tokenAmount = holder.amount != null && tokenSymbol ? holder.amount : null
+                const activity = holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"
+                const usdPosition = (
+                  // A USD position: its value, with a loop's leverage beside it.
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>{compact(holder.valueUsd)}</span>
+                    {holder.leverage != null ? (
+                      <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
+                        {holder.leverage.toFixed(2)}x
+                      </span>
+                    ) : null}
+                  </div>
+                )
+                const tokenPosition =
+                  tokenAmount != null && tokenSymbol ? (
+                    // The amount with its token's icon, as the Activity History's amounts.
+                    <div className={DETAIL_ICON_ROW_CLASS}>
+                      <TokenIcon symbol={tokenSymbol} size="sm" className={DETAIL_ICON_CLASS} />
+                      <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>
+                        {`${amountLabel(tokenAmount, holder.valueUsd)} ${tokenSymbol}`}
+                      </span>
+                    </div>
+                  ) : null
                 return (
                   <tr key={holder.address} className={DETAIL_ROW_CLASS}>
                     <td className={DETAIL_INDEX_CELL_CLASS}>{pageStart + index + 1}</td>
-                    {/* Phones have no # column: the holder starts the row's hover there. */}
                     <td
-                      className={cn(
-                        DETAIL_CELL_CLASS,
-                        DETAIL_HOVER_CLASS,
-                        DETAIL_ADDRESS_CLASS,
-                        "overflow-hidden px-2 max-sm:pl-4 max-sm:group-hover:rounded-l-radius-lg",
-                      )}
+                      className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, DETAIL_ADDRESS_CLASS, "overflow-hidden px-2")}
                       title={holder.address}
                     >
                       {shortAddress(holder.address)}
                     </td>
-                    <td
-                      className={cn(
-                        DETAIL_CELL_CLASS,
-                        DETAIL_HOVER_CLASS,
-                        TABLE_PHONE_FIGURE_CELL,
-                        "px-2 max-sm:group-hover:rounded-r-radius-lg",
+                    <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
+                      {phoneFigure === "amount" && tokenPosition ? (
+                        tokenPosition
+                      ) : phoneFigure === "value" ? (
+                        tokenSymbol ? (
+                          <span className={DETAIL_FIGURE_CLASS}>{compact(holder.valueUsd)}</span>
+                        ) : (
+                          usdPosition
+                        )
+                      ) : phoneFigure === "activity" ? (
+                        <span className={DETAIL_MUTED_CLASS} suppressHydrationWarning>
+                          {activity}
+                        </span>
+                      ) : (
+                        <span className={DETAIL_FIGURE_CLASS}>{share.toFixed(2)}%</span>
                       )}
-                    >
-                      {/* Phones: the share alone, right-aligned (no bar), with the position's value under it. */}
-                      <div className="flex items-center gap-3 pr-2 max-sm:justify-end max-sm:pr-0">
-                        <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted max-sm:hidden">
+                    </PhoneFigureColumnCell>
+                    <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2", columns.share.hide)}>
+                      <div className="flex items-center gap-3 pr-2">
+                        <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, share)}%` }} />
                         </div>
-                        <span className={cn(DETAIL_FIGURE_CLASS, "w-16 shrink-0 max-sm:w-auto")}>{share.toFixed(2)}%</span>
+                        <span className={cn(DETAIL_FIGURE_CLASS, "w-16 shrink-0")}>{share.toFixed(2)}%</span>
                       </div>
-                      <PhoneSubline>{compact(holder.valueUsd)}</PhoneSubline>
                     </td>
                     <td
                       className={cn(
@@ -256,25 +287,7 @@ export function TopHoldersSection({
                           "sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
                       )}
                     >
-                      {tokenAmount != null && tokenSymbol ? (
-                        // The amount with its token's icon, as the Activity History's amounts.
-                        <div className={DETAIL_ICON_ROW_CLASS}>
-                          <TokenIcon symbol={tokenSymbol} size="sm" className={DETAIL_ICON_CLASS} />
-                          <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>
-                            {`${amountLabel(tokenAmount, holder.valueUsd)} ${tokenSymbol}`}
-                          </span>
-                        </div>
-                      ) : (
-                        // A USD position: its value, with a loop's leverage beside it.
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>{compact(holder.valueUsd)}</span>
-                          {holder.leverage != null ? (
-                            <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
-                              {holder.leverage.toFixed(2)}x
-                            </span>
-                          ) : null}
-                        </div>
-                      )}
+                      {tokenPosition ?? usdPosition}
                     </td>
                     {valueColumn ? (
                       <td
@@ -293,7 +306,7 @@ export function TopHoldersSection({
                       className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, DETAIL_MUTED_CLASS, "pl-2 pr-4", columns.activity.hide)}
                       suppressHydrationWarning
                     >
-                      {holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"}
+                      {activity}
                     </td>
                   </tr>
                 )

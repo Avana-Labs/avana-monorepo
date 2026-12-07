@@ -151,6 +151,8 @@ const dict: TranslationDictionary = {
   Share: "Anteil",
   Utilization: "Auslastung",
   "Figure shown": "Angezeigter Wert",
+  "Get LP": "LP holen",
+  "Add on {dex}": "Auf {dex} hinzufügen",
   "Supply & Borrow": "Einzahlung & Kredit",
   "Supply {collateral}": "{collateral} bereitstellen",
   "Borrow {borrow}": "{borrow} Leihen",

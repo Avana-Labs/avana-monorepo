@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { ChevronDown } from "@/app/components/icons"
+import { PickerMenu } from "@/app/components/picker-menu"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "./types"
 
@@ -63,29 +64,23 @@ export function ChartRangeSelector({
   if (!compactOnPhone) return tabs
   return (
     <>
-      {/* The pill is drawn at the tabs' size; the native select over it is 16px and invisible, so iOS opens its picker
-          without zooming the page, and it reaches 44px tall for a thumb. */}
-      <label
-        className={cn(
-          "relative inline-flex h-[30px] flex-none items-center gap-1 rounded-full border border-border bg-background pl-3 pr-2 text-[12px] font-semibold tabular-nums text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky-400/70 sm:hidden",
-          className,
-        )}
-      >
-        <span aria-hidden>{formatRangeLabel(activeRange)}</span>
-        <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-        <select
-          aria-label={t("Time range")}
+      {/* The pill at the tabs' size opens the app's own dropdown (C47: the native picker did not match the UI). */}
+      <span className={cn("inline-flex flex-none sm:hidden", className)}>
+        <PickerMenu
+          options={ranges.map((range) => ({ id: range, label: formatRangeLabel(range) }))}
           value={activeRange}
-          onChange={(event) => onRangeChange(event.target.value as ChartRangeOption)}
-          className="absolute inset-x-0 -inset-y-[7px] cursor-pointer appearance-none text-[16px] opacity-0"
-        >
-          {ranges.map((range) => (
-            <option key={range} value={range}>
-              {formatRangeLabel(range)}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={onRangeChange}
+          label={t("Time range")}
+          testId="chart-range-menu"
+          triggerClassName="h-[30px] gap-1 rounded-full border border-border bg-background pl-3 pr-2 text-[12px] font-semibold tabular-nums text-foreground focus-visible:ring-sky-400/70"
+          trigger={
+            <>
+              <span>{formatRangeLabel(activeRange)}</span>
+              <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+            </>
+          }
+        />
+      </span>
       {tabs}
     </>
   )

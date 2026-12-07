@@ -1,6 +1,8 @@
 "use client"
 
 import type * as React from "react"
+import { useState } from "react"
+import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { cn } from "@/lib/utils"
 import type { AboutCard as AboutCardData } from "@/app/lib/borrow-detail"
 import { ArrowUpRight } from "@/app/components/icons"
@@ -23,7 +25,7 @@ import {
   isCapParameter,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
-import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_COL, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
+import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
@@ -91,6 +93,13 @@ export function AboutNewsSection({
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   const governanceParameters = normalizeGovernanceParameters(about)
   const changelog = useTablePagination(governanceParameters?.changelog ?? [], 5)
+  // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
+  const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
+  const phoneFigures = [
+    { id: "current" as const, label: t("Current") },
+    { id: "previous" as const, label: t("Previous") },
+    { id: "date" as const, label: t("Date") },
+  ]
 
   return (
     <div className={cn(detailSectionStackClass, "pt-10", className)}>
@@ -169,77 +178,81 @@ export function AboutNewsSection({
             <h2 className={SECTION_TITLE_CLASS}>
               {t("Governance Activity")}
             </h2>
-            {/* Phones fit the table to the screen: the Date column folds under the parameter name, so
-                Previous and Current are never cut off. From `sm` up it keeps its four columns. */}
+            {/* Phones fit the table to the screen: #, the parameter and one figure its header's menu picks (Current,
+                Previous or Date; C49). From `sm` up it keeps its four columns. */}
             <div className="relative overflow-x-auto">
               <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
                 <colgroup>
-                  <col className={TABLE_INDEX_COL} />
-                  <col className="w-[44%] sm:w-[34%]" />
-                  <col className="w-[24%] sm:w-[16%]" />
-                  <col className="w-[32%] sm:w-[20%]" />
+                  <col className={PHONE_INDEX_COL} />
+                  <col className="sm:w-[34%]" />
+                  <col className="w-[42%] sm:hidden" />
+                  <col className="hidden sm:table-column sm:w-[16%]" />
+                  <col className="hidden sm:table-column sm:w-[20%]" />
                   {/* D7: room for "Apr 1, 2026" and its link on one line. */}
                   <col className="hidden sm:table-column sm:w-[22%]" />
                 </colgroup>
                 <thead>
                   <tr className={TABLE_HEADER_ROW}>
-                    <th className={TABLE_INDEX_HEADER}>#</th>
-                    <th className="px-4 max-sm:rounded-l-lg max-sm:pl-4 max-sm:pr-2">{t("Parameter")}</th>
-                    <th className="px-4 max-sm:px-2">{t("Previous")}</th>
-                    <th className="px-4 max-sm:rounded-r-lg max-sm:pl-2 max-sm:pr-4">{t("Current")}</th>
+                    <th className={PHONE_INDEX_HEADER}>#</th>
+                    <th className="px-4 max-sm:px-2">{t("Parameter")}</th>
+                    <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
+                    <th className="hidden px-4 sm:table-cell">{t("Previous")}</th>
+                    <th className="hidden px-4 sm:table-cell">{t("Current")}</th>
                     <th className="hidden px-3 pr-4 sm:table-cell">{t("Date")}</th>
                   </tr>
                 </thead>
                 {/* The Activity History's rows: no line between them, 10px above and below. */}
                 <tbody>
-                  {changelog.pageItems.map((entry, index) => (
+                  {changelog.pageItems.map((entry, index) => {
+                    const date = (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        {t(formatChangelogDate(entry.date, locale))}
+                        {entry.href ? (
+                          <a
+                            href={entry.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t("View transaction")}
+                            className="text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        ) : null}
+                      </span>
+                    )
+                    return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
-                      <td className={cn(TABLE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
-                      <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:pl-4 max-sm:pr-2">
+                      <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
+                      <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
                         <span className="block text-[13px] font-medium text-foreground">{t(entry.parameter)}</span>
                         <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
                         </span>
-                        {/* Phones: the date (and its transaction link) under the parameter, in place of the Date column. */}
-                        <span className="mt-0.5 inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-normal leading-snug text-muted-foreground sm:hidden">
-                          {t(formatChangelogDate(entry.date, locale))}
-                          {entry.href ? (
-                            <a
-                              href={entry.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={t("View transaction")}
-                              className="text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </a>
-                          ) : null}
-                        </span>
                       </th>
-                      <td className="px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground max-sm:px-2 [overflow-wrap:anywhere]">
+                      <PhoneFigureColumnCell className="py-2.5 align-top">
+                        <span
+                          className={cn(
+                            "font-data text-[13px] font-medium leading-snug tabular-nums [overflow-wrap:anywhere]",
+                            phoneFigure === "current" ? "text-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {phoneFigure === "date"
+                            ? date
+                            : shownValue(phoneFigure === "previous" ? entry.previous : entry.current, entry.parameter)}
+                        </span>
+                      </PhoneFigureColumnCell>
+                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell [overflow-wrap:anywhere]">
                         {shownValue(entry.previous, entry.parameter)}
                       </td>
-                      <td className="px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal max-sm:pl-2 max-sm:pr-4 [overflow-wrap:anywhere]">
+                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal sm:table-cell [overflow-wrap:anywhere]">
                         {shownValue(entry.current, entry.parameter)}
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {t(formatChangelogDate(entry.date, locale))}
-                          {entry.href ? (
-                            <a
-                              href={entry.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={t("View transaction")}
-                              className="text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </a>
-                          ) : null}
-                        </span>
+                        {date}
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

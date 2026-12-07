@@ -145,6 +145,8 @@ const dict: TranslationDictionary = {
   Value: "Стоимость",
   Utilization: "Загрузка",
   "Figure shown": "Показатель",
+  "Get LP": "Получить LP",
+  "Add on {dex}": "Добавить на {dex}",
   "Supply & Borrow": "Депозит и заём",
   "Supply {collateral}": "Внести {collateral}",
   "Borrow {borrow}": "Занять {borrow}",

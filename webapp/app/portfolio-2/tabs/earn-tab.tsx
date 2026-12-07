@@ -32,7 +32,7 @@ const RETURN_HREF = "/portfolio?tab=lend"
  */
 function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
-    { id: "supplied", label: t("Supplied"), kind: "metric", showFrom: "phone", phoneLabel: t("APY") },
+    { id: "supplied", label: t("Supplied"), kind: "metric", showFrom: "phone" },
     { id: "apy", label: t("APY"), kind: "compact", showFrom: "sm" },
     { id: "earned", label: t("Earned"), kind: "metric", showFrom: "sm" },
   ]
@@ -134,11 +134,7 @@ export function EarnTab({
                   title={inv.symbol}
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
-                    <AccountFigure
-                      key="supplied"
-                      value={m(exact(inv.suppliedUsd))}
-                      phoneSub={formatApy(inv.apyPct)}
-                    />,
+                    <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
                     <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
                     <AccountFigure key="earned" value={earned != null ? m(exact(earned)) : "—"} />,
                   ]}

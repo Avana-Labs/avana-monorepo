@@ -142,6 +142,8 @@ const dict: TranslationDictionary = {
   Value: "가치",
   Utilization: "이용률",
   "Figure shown": "표시할 수치",
+  "Get LP": "LP 받기",
+  "Add on {dex}": "{dex}에서 추가",
   "Supply & Borrow": "공급 및 대출",
   "Supply {collateral}": "{collateral} 공급",
   "Borrow {borrow}": "{borrow} 대출",

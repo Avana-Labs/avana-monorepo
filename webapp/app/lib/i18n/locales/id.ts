@@ -145,6 +145,8 @@ const dict: TranslationDictionary = {
   Value: "Nilai",
   Utilization: "Utilisasi",
   "Figure shown": "Angka ditampilkan",
+  "Get LP": "Dapatkan LP",
+  "Add on {dex}": "Tambah di {dex}",
   "Supply & Borrow": "Suplai & Pinjam",
   "Supply {collateral}": "Pasok {collateral}",
   "Borrow {borrow}": "Pinjam {borrow}",

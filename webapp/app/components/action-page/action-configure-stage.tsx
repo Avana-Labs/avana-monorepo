@@ -6,6 +6,7 @@ import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contr
 import { ActionAmountCard, ActionFooter, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { cn } from "@/lib/utils"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
@@ -160,10 +161,22 @@ export type ActionEmptyLink = { label: string; href: string; external?: boolean 
 /** A card's status line, if it says more than the button, and the main button's next step (already translated). */
 export type ActionNextStep = {
   status?: string | null
-  action?: { label: string; onSelect?: () => void; href?: string } | null
+  /** `iconSrc`: a logo before the label (the DEX of "Add on Uniswap", C44); `pending`: the step is running. */
+  action?: { label: string; onSelect?: () => void; href?: string; iconSrc?: string; pending?: boolean } | null
 }
 
 export { ActionStatusLine }
+
+/** A next step's logo before its label: the DEX's mark on a white disc, so it reads on the cyan button. */
+function NextStepIcon({ src }: { src?: string }) {
+  if (!src) return null
+  return (
+    <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sizedLocalIconSrc(src, 20)} alt="" width={18} height={18} className="size-[18px] object-contain" />
+    </span>
+  )
+}
 
 export function ActionConfigureAmountSection({
   verb,
@@ -582,19 +595,22 @@ export function ActionConfigureStage({
             <Link
               href={nextAction.href}
               onClick={nextAction.onSelect}
-              className={primaryCtaClass({ className: "mt-1" })}
+              className={primaryCtaClass({ className: "mt-1 gap-2" })}
               data-testid="action-footer-primary"
             >
+              <NextStepIcon src={nextAction.iconSrc} />
               {nextAction.label}
             </Link>
           ) : (
             <button
               type="button"
               onClick={nextAction.onSelect}
-              className={primaryCtaClass({ className: "mt-1" })}
+              disabled={nextAction.pending}
+              className={primaryCtaClass({ pending: nextAction.pending, className: "mt-1 gap-2" })}
               data-testid="action-footer-primary"
             >
-              {nextAction.label}
+              <NextStepIcon src={nextAction.iconSrc} />
+              {nextAction.pending ? t("Processing…") : nextAction.label}
             </button>
           )
         ) : nextAction ? (

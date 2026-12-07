@@ -1,4 +1,4 @@
-import { TABLE_INDEX_BODY, TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_LEFT, TABLE_ROW_HOVER_RIGHT } from "@/app/lib/ui/table-row-hover"
+import { PHONE_INDEX_BODY, TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_LEFT, TABLE_ROW_HOVER_RIGHT } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 
 /**
@@ -24,10 +24,11 @@ export const DETAIL_HOVER_FIRST_CLASS = `${TABLE_ROW_HOVER_LEFT} group-hover:rou
 export const DETAIL_HOVER_LAST_CLASS = `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
 
 /**
- * The # cell: the shared index cell at the table's 13px, with the row's rounded hover start. Merged, so the 13px
- * replaces the shared cell's 15px rather than both reaching the CSS (where the later rule, 15px, won).
+ * The # cell: the shared index cell at the table's 13px, with the row's rounded hover start, phones included (C49:
+ * `PHONE_INDEX_BODY`). Merged, so the 13px replaces the shared cell's 15px rather than both reaching the CSS (where
+ * the later rule, 15px, won).
  */
-export const DETAIL_INDEX_CELL_CLASS = cn(TABLE_INDEX_BODY, DETAIL_HOVER_FIRST_CLASS, "py-2.5 text-[13px]")
+export const DETAIL_INDEX_CELL_CLASS = cn(PHONE_INDEX_BODY, DETAIL_HOVER_FIRST_CLASS, "py-2.5 text-[13px]")
 
 /** A row's text (a name, a label): 14px, as the Activity History's amounts and types. */
 export const DETAIL_TEXT_CLASS = "whitespace-nowrap text-[14px] font-normal tracking-normal text-foreground"

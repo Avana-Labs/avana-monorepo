@@ -46,6 +46,7 @@ import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/for
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
+import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
@@ -587,6 +588,23 @@ export function BorrowActionPageClient({
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
+  // C44 (Josue 7 Dec 2026): the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
+  // turns the wallet's tokens into this pool's LP in place (`session.getLp`, the engine's recordLpMint).
+  const lpDex = useMemo(
+    () => dexLinksFor({ venue: session.state.markets[marketId]?.display.venue, chainLabel: "", realNetwork: false }),
+    [marketId, session.state.markets],
+  )
+  const [lpMint, setLpMint] = useState<{ marketId: string; state: "pending" | "failed" } | null>(null)
+  const getLp = session.getLp
+  const handleGetLp = useCallback(() => {
+    if (!getLp || !marketId) return
+    setLpMint({ marketId, state: "pending" })
+    getLp(marketId).then(
+      () => setLpMint(null),
+      () => setLpMint({ marketId, state: "failed" }),
+    )
+  }, [getLp, marketId])
+  const lpMintState = lpMint?.marketId === marketId ? lpMint.state : null
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
   // from the raw value so it never exceeds what the wallet holds, M26).
@@ -1522,7 +1540,7 @@ export function BorrowActionPageClient({
           pickerTokens={useDialogAssetPicker ? pickerTokens : undefined}
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
@@ -1559,16 +1577,20 @@ export function BorrowActionPageClient({
         }
       : kind === "supply" && lpMissing
         ? {
+            status: lpMintState === "failed" ? t(STATUS_LINES.getLpFailed) : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpSource === "faucet"
                 ? testFundsStep(walletId, t("Get test funds"))
-                : venueHref
-                  ? {
-                      label: t("Add liquidity"),
-                      onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
-                    }
-                  : null,
+                : lpSource === "venue-pools" && getLp
+                  ? { label: t("Get LP"), onSelect: handleGetLp, pending: lpMintState === "pending" }
+                  : venueHref
+                    ? {
+                        label: lpDex ? t("Add on {dex}").replace("{dex}", lpDex.name) : t("Add liquidity"),
+                        iconSrc: lpDex?.logoSrc || undefined,
+                        onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
+                      }
+                    : null,
           }
         : borrowWithoutCollateral
           ? { action: pledgeStep(activePool?.id ?? "") }
@@ -1882,7 +1904,7 @@ export function BorrowActionPageClient({
             kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
           }
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })

@@ -151,6 +151,8 @@ const dict: TranslationDictionary = {
   Value: "Değer",
   Utilization: "Kullanım oranı",
   "Figure shown": "Gösterilen değer",
+  "Get LP": "LP al",
+  "Add on {dex}": "{dex} üzerinde ekle",
   "Supply & Borrow": "Arz ve Borç",
   "Supply {collateral}": "{collateral} teminat ver",
   "Borrow {borrow}": "{borrow} borç al",

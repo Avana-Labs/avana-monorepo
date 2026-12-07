@@ -128,6 +128,8 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   supply: -1,
   repay: -1,
   pledge: -1,
+  // Tokens became LP inside the wallet: nothing left it.
+  addLiquidity: 0,
   stake: -1,
   open: -1,
   addCollateral: -1,

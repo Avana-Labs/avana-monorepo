@@ -147,6 +147,8 @@ const dict: TranslationDictionary = {
   Value: "मूल्य",
   Utilization: "उपयोग दर",
   "Figure shown": "दिखाया गया आंकड़ा",
+  "Get LP": "LP पाएं",
+  "Add on {dex}": "{dex} पर जोड़ें",
   "Supply & Borrow": "सप्लाई और उधार",
   "Supply {collateral}": "{collateral} आपूर्ति करें",
   "Borrow {borrow}": "{borrow} उधार लें",

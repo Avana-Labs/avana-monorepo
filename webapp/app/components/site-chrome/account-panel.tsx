@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { ArrowRight, Check, Copy, Globe2, Power, Sparkles } from "@/app/components/icons"
+import { ArrowRight, Check, Copy, Globe2, Power } from "@/app/components/icons"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { truncateAddress, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
@@ -55,13 +55,16 @@ export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
   "bg-brand text-white hover:bg-brand/90 [&_svg]:text-white",
 )
 
-/** The banner at the panel's top: the Sandbox, a test network, or nothing on mainnet. */
-function useModeBanner(sandbox: boolean): { text: string; sandbox: boolean } | null {
+/**
+ * The banner at the panel's top: a test network, or nothing. The Sandbox has none (Josue 7 Dec 2026): the SANDBOX chip
+ * beside the address already says it.
+ */
+function useModeBanner(sandbox: boolean): string | null {
   const { t } = useTranslation()
   const mode = useDisplayedNetworkMode()
-  if (sandbox || mode === "sandbox") return { text: t("You're in Sandbox mode"), sandbox: true }
+  if (sandbox || mode === "sandbox") return null
   // Every chain mode (Anvil, Ethereum Sepolia) is a test network; with modes off the build's chain says so.
-  if (mode || !MAINNET_CHAIN_IDS.has(chainIds()[activeChainKey()])) return { text: t("You're on testnet"), sandbox: false }
+  if (mode || !MAINNET_CHAIN_IDS.has(chainIds()[activeChainKey()])) return t("You're on testnet")
   return null
 }
 
@@ -170,7 +173,6 @@ function AccountPanelBody({
   const logOut = sandbox ? leaveSandbox : onDisconnect
   const sheet = variant === "sheet"
   const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-9")
-  const BannerIcon = banner?.sandbox ? Sparkles : Globe2
 
   return (
     <div className="pb-4">
@@ -179,8 +181,8 @@ function AccountPanelBody({
           className="flex items-center gap-2 bg-brand-soft px-4 py-2.5 text-[13px] leading-[18px] text-foreground"
           data-testid="account-mode-banner"
         >
-          <BannerIcon aria-hidden className="size-4 shrink-0 text-brand" />
-          <span className="font-medium">{banner.text}</span>
+          <Globe2 aria-hidden className="size-4 shrink-0 text-brand" />
+          <span className="font-medium">{banner}</span>
         </div>
       ) : null}
 

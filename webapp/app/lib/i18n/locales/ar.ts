@@ -147,6 +147,8 @@ const dict: TranslationDictionary = {
   Value: "القيمة",
   Utilization: "معدل الاستخدام",
   "Figure shown": "الرقم المعروض",
+  "Get LP": "احصل على LP",
+  "Add on {dex}": "أضف على {dex}",
   "Supply & Borrow": "الإيداع والاقتراض",
   "Supply {collateral}": "إيداع {collateral}",
   "Borrow {borrow}": "اقتراض {borrow}",

@@ -4,6 +4,7 @@ import { AvanaIdentityContext, BorrowSessionContext } from "@/app/lib/avana-sess
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
 import { AllocationBreakdownCard } from "../AllocationBreakdownCard"
+import { pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const navigation = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
@@ -65,18 +66,24 @@ describe("Supported Collateral in the Activity History's look", () => {
     const [, firstRow] = within(table).getAllByRole("row")
     expect(classesOf(firstRow)).not.toContain("h-[66px]")
     const cells = Array.from(firstRow!.children)
-    expect(cells).toHaveLength(5)
+    expect(cells).toHaveLength(6)
     for (const cell of cells) {
       expect(classesOf(cell)).toEqual(expect.arrayContaining(["py-2.5", "align-middle"]))
     }
-    // The # from xl only; Collateral Factor and Allocation as 14px figures, right-aligned.
+    // The # on phones and from xl; Collateral Factor and Allocation as 14px figures, right-aligned, from sm.
     expect(classesOf(cells[0])).toContain("sm:max-xl:hidden")
+    expect(classesOf(cells[0])).not.toContain("hidden")
     expect(classesOf(within(table).getByRole("columnheader", { name: "#" }))).toContain("sm:max-xl:hidden")
-    for (const figure of [cells[2], cells[3]]) {
-      expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[14px]", "tabular-nums", "text-right"]))
+    for (const figure of [cells[3], cells[4]]) {
+      expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[14px]", "tabular-nums", "text-right", "max-sm:hidden"]))
     }
-    expect(cells[2]!.textContent).toBe("80%")
-    expect(cells[3]!.textContent).toBe("62.50%")
+    expect(cells[3]!.textContent).toBe("80%")
+    expect(cells[4]!.textContent).toBe("62.50%")
+    // C49: a phone shows #, the pair and one figure its header's menu picks, Allocation first.
+    expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
+    expect(cells[2]!.textContent).toBe("62.50%")
+    pickFromMenu(table.querySelector("[data-testid=phone-figure-menu]")!, "Collateral Factor")
+    expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe("80%")
   })
 
   it("draws the pair on one line: two overlapping 20px icons, the pool's name (a link), its venue and fee tier muted", () => {

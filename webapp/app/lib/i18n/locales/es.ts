@@ -398,6 +398,8 @@ const dict: TranslationDictionary = {
   "Total Deposits": "Depositos totales",
   Utilization: "Utilizacion",
   "Figure shown": "Cifra mostrada",
+  "Get LP": "Obtener LP",
+  "Add on {dex}": "Añadir en {dex}",
   "Available Liquidity": "Liquidez disponible",
   "past hour": "ultima hora",
   "this week": "esta semana",

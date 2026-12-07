@@ -392,6 +392,8 @@ const dict: TranslationDictionary = {
   "Total Deposits": "总存款",
   Utilization: "利用率",
   "Figure shown": "显示的数值",
+  "Get LP": "获取 LP",
+  "Add on {dex}": "在 {dex} 添加",
   "Available Liquidity": "可用流动性",
   "past hour": "过去一小时",
   "this week": "本周",

@@ -208,6 +208,8 @@ export function mapBorrowSessionRows(
   return history
     .filter(
       (item) =>
+        // A kind the table has no name for (a row a newer build recorded) is left out rather than drawn unnamed.
+        item.kind in actionToKind &&
         allowsSide(item.kind) &&
         (!marketSlug ||
           scopedAssetKeysMatch(item.marketId, marketSlug) ||

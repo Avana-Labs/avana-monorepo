@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
@@ -71,16 +72,17 @@ describe("Collateral table on phones", () => {
     expect(phone()).toHaveClass("sm:hidden")
     expect(phone()?.textContent).toContain("65.8")
     expect(classesOf(cells[2])).toContain("max-sm:text-right")
-    const menu = table.querySelector("thead th:nth-child(3) select[data-testid=phone-figure-menu]") as HTMLSelectElement
-    expect([...menu.options].map((option) => option.textContent)).toEqual([
+    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
       "Total Pledged",
       "Fee APR (24h)",
       "Max LTV",
       "Utilization",
     ])
-    fireEvent.change(menu, { target: { value: "ltv" } })
+    pickFromMenu(menu, "Max LTV")
     expect(phone()?.textContent).toBe(formatLtvPct(78))
-    fireEvent.change(menu, { target: { value: "utilization" } })
+    pickFromMenu(menu, "Utilization")
     expect(phone()?.querySelector("[role=img]")?.getAttribute("aria-label")).toMatch(/^Utilization /)
   })
 

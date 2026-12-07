@@ -110,8 +110,8 @@ export function HeaderPanel({
 }
 
 /**
- * A wallet panel's close control: a plain × with a muted icon and no fill. On a phone sheet it has a 40px hit area,
- * as the other phone close buttons; on desktop it is the Notifications panel's 28px ×.
+ * A wallet panel's close control: a plain × with no fill. On a phone sheet it is a 44px hit area with a 24px × in the
+ * foreground color (Josue 7 Dec 2026: the 20px muted × read too small); on desktop it is the Notifications panel's 28px ×.
  */
 export function HeaderPanelClose({ variant, onClose }: { variant: HeaderPanelVariant; onClose: () => void }) {
   const { t } = useTranslation()
@@ -121,11 +121,11 @@ export function HeaderPanelClose({ variant, onClose }: { variant: HeaderPanelVar
       aria-label={t("Close")}
       onClick={onClose}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40",
-        variant === "sheet" ? "size-10" : "size-7",
+        "inline-flex shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40",
+        variant === "sheet" ? "size-11 text-foreground" : "size-7 text-muted-foreground",
       )}
     >
-      <X aria-hidden className={variant === "sheet" ? "size-5" : "size-4"} />
+      <X aria-hidden className={variant === "sheet" ? "size-6" : "size-4"} />
     </button>
   )
 }

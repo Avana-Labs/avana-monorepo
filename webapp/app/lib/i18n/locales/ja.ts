@@ -142,6 +142,8 @@ const dict: TranslationDictionary = {
   Share: "シェア",
   Utilization: "利用率",
   "Figure shown": "表示する数値",
+  "Get LP": "LPを取得",
+  "Add on {dex}": "{dex}で追加",
   "Supply & Borrow": "供給と借入",
   "Supply {collateral}": "{collateral} を供給",
   "Borrow {borrow}": "{borrow} を借入",

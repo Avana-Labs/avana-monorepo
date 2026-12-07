@@ -70,6 +70,23 @@ export const TABLE_INDEX_COL = "hidden w-12 sm:table-column"
 export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
 export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
+/**
+ * The `#` column of a detail or Portfolio table, phones included (C49, Josue 7 Dec 2026: those tables take the list
+ * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
+ */
+export const PHONE_INDEX_COL = "w-7 sm:w-12"
+export const PHONE_INDEX_HEADER = "pl-1 pr-0 sm:pl-4 sm:pr-2"
+export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
+
+/**
+ * A detail or Portfolio table's phone figure column (C49): phones only, right after the name, ending the row. Its
+ * header is the figure menu (`PhoneFigureColumnHeader`), its cells the figure picked (`PhoneFigureColumnCell`); every
+ * other figure column hides on phones (`max-sm:hidden`), so a phone row is `#` · name · one figure.
+ */
+export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-r-lg sm:hidden"
+export const PHONE_FIGURE_BODY =
+  "overflow-hidden pl-2 pr-4 text-right align-middle transition-colors group-hover:bg-hover group-hover:rounded-r-radius-lg sm:hidden"
+
 /** Standard data cell padding, for a 66px row. */
 export const TABLE_CELL_PADDING = "py-2 px-4"
 

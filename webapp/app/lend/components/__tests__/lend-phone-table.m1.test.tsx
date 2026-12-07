@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
@@ -54,16 +55,17 @@ describe("Lend table on phones", () => {
     const phone = () => apy?.querySelector("[data-testid=phone-figure-value]")
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone()?.textContent).toBe("$113.9M")
-    const menu = table.querySelector("thead th:nth-child(3) select[data-testid=phone-figure-menu]") as HTMLSelectElement
-    expect([...menu.options].map((option) => option.textContent)).toEqual([
+    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
       "Total Deposits",
       "APY",
       "Available",
       "Utilization",
     ])
-    fireEvent.change(menu, { target: { value: "apy" } })
+    pickFromMenu(menu, "APY")
     expect(phone()?.textContent).toBe("4.58%")
-    fireEvent.change(menu, { target: { value: "available" } })
+    pickFromMenu(menu, "Available")
     expect(phone()?.textContent).toBe("$50.0M")
   })
 

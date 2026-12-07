@@ -26,7 +26,7 @@ import {
   upsertLiquidWalletBalance,
 } from "../wallet/balances"
 import { requireSandboxWallet } from "./auth"
-import { computeSwapQuoteMath, getSwapEngineAsset, isSwapPairRoutable } from "./swapQuoteEngine"
+import { computeSwapQuoteMath, getSwapEngineAsset, isSwapPairRoutable, SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
 import { tokenNotionalToUsd } from "./collateralUsd"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
 import type { Doc } from "../_generated/dataModel"
@@ -2268,6 +2268,132 @@ export const recordSwap = mutation({
       transactionId,
       receipt: { id: transactionId, hash, status, simulated, timestamp: now },
     }
+  },
+})
+
+/** "Get LP" (C44) mints this much LP, or less when the wallet holds less to fund it. */
+export const LP_MINT_TARGET_USD = 10_000
+/** Funds the rest of a "Get LP" when the wallet holds too little of the pool's own tokens (a zap's stable leg). */
+const LP_MINT_FALLBACK_ASSETS = ["usdc", "usdt"] as const
+
+/**
+ * Sandbox "Get LP" (C44, Josue 7 Dec 2026): turns the wallet's tokens into this pool's LP, held unpledged, so the
+ * Pledge card that had no LP to pledge now has some. Half of the target comes from each of the pool's two tokens the
+ * wallet holds (when the Sandbox's swap catalog lists them), the rest from USDC then USDT, as a zap would. Every leg is
+ * priced at the server oracle and debited at that price; the LP is credited at the same USD, at the pool's LP price,
+ * so the wallet's value is unchanged. Idempotent per intent id and inside the hourly cap, as recordSwap.
+ */
+export const recordLpMint = mutation({
+  args: {
+    wallet: v.string(),
+    intentId: v.string(),
+    marketSlug: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    requireBoundedIdentifier(args.intentId, "intentId")
+    requireBoundedIdentifier(args.marketSlug, "marketSlug")
+    const now = Date.now()
+
+    const prior = await ctx.db
+      .query("transactions")
+      .withIndex("by_wallet_intent", (q) => q.eq("wallet", wallet).eq("intentId", args.intentId))
+      .first()
+    if (prior) {
+      return { idempotent: true, transactionId: prior._id, amountUsd: prior.amountUsd, hash: prior.syntheticTxHash }
+    }
+    const recent = await ctx.db
+      .query("transactions")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet).gte("at", now - 60 * 60 * 1000))
+      .take(MAX_TX_PER_HOUR)
+    if (recent.length >= MAX_TX_PER_HOUR) {
+      throw codedError(`RATE_LIMITED: more than ${MAX_TX_PER_HOUR} sandbox transactions in the last hour.`)
+    }
+
+    const pool = await ctx.db
+      .query("pools")
+      .withIndex("by_slug", (q) => q.eq("slug", args.marketSlug))
+      .unique()
+    const market = await ctx.db
+      .query("markets")
+      .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", args.marketSlug))
+      .unique()
+    // The Sandbox seeds its pools as "pool" markets (their tokens and LP price), without `pools` rows: either names it.
+    if (!pool && !market) throw codedError("INVALID_POOL: no Sandbox pool with this id.")
+    const lpPriceUsd = (pool?.lpTokenPriceUsd as number | undefined) ?? (market?.priceUsd as number | undefined)
+    if (!lpPriceUsd || !(lpPriceUsd > 0)) throw codedError("INVALID_POOL: this pool has no LP price.")
+
+    // The pool's own tokens the swap catalog can move, then the stable fallbacks; each asset once.
+    const poolAssetIds = ((pool?.visuals ?? market?.visuals ?? []) as readonly { symbol: string }[])
+      .map((visual) =>
+        SWAP_ENGINE_ASSETS.find(
+          (asset) => asset.isSwapEnabled && !asset.isLpToken && asset.symbol.toUpperCase() === visual.symbol.toUpperCase(),
+        )?.id,
+      )
+      .filter((id: string | undefined): id is string => Boolean(id))
+    // First each pool token, at most half; then the fallbacks top up from what is left (a pool's USDC included).
+    const plan = [
+      ...[...new Set(poolAssetIds)].map((assetId) => ({ assetId, capUsd: LP_MINT_TARGET_USD / 2 })),
+      ...LP_MINT_FALLBACK_ASSETS.map((assetId) => ({ assetId, capUsd: LP_MINT_TARGET_USD })),
+    ]
+    const legs = new Map<string, { symbol: string; amount: number; amountUsd: number }>()
+    let remainingUsd = LP_MINT_TARGET_USD
+    for (const { assetId, capUsd } of plan) {
+      if (remainingUsd < 0.01) break
+      const asset = getSwapEngineAsset(assetId)
+      if (!asset) continue
+      const held = await readWalletLiquidBalance(ctx, wallet, assetId)
+      const spent = legs.get(assetId)
+      const left = (held?.amount ?? 0) - (spent?.amount ?? 0)
+      if (!(left > 0)) continue
+      const priceUsd = await validatedTokenPriceUsd(ctx, asset.symbol, now)
+      if (!priceUsd || !(priceUsd > 0)) continue
+      const amountUsd = Math.min(left * priceUsd, capUsd, remainingUsd)
+      if (!(amountUsd >= 0.01)) continue
+      legs.set(assetId, {
+        symbol: asset.symbol,
+        amount: (spent?.amount ?? 0) + amountUsd / priceUsd,
+        amountUsd: (spent?.amountUsd ?? 0) + amountUsd,
+      })
+      remainingUsd -= amountUsd
+    }
+    const totalUsd = [...legs.values()].reduce((sum, leg) => sum + leg.amountUsd, 0)
+    if (!(totalUsd >= 1)) {
+      throw codedError("INSUFFICIENT_BALANCE: the wallet holds too little of this pool's tokens, USDC or USDT.")
+    }
+
+    for (const [assetId, leg] of legs) {
+      await applyLiquidAssetDelta(ctx, wallet, assetId, leg.symbol, -leg.amount, now)
+    }
+    await adjustProductBalanceUsd(
+      ctx,
+      "walletBorrowBalances",
+      wallet,
+      { marketId: args.marketSlug, poolId: args.marketSlug, state: "poolAvailable" },
+      market?.symbol ?? canonicalTokenSymbolOrUpper(args.marketSlug),
+      totalUsd,
+      now,
+      lpPriceUsd,
+    )
+
+    const usd6 = String(Math.round(totalUsd * 1_000_000))
+    const hash = `sim-lp-${args.intentId.slice(0, 8)}-${now.toString(36)}`
+    const transactionId = await ctx.db.insert("transactions", {
+      wallet,
+      intentId: args.intentId,
+      product: "borrow",
+      kind: "addLiquidity",
+      status: "success",
+      marketSlug: args.marketSlug,
+      requestedAmountUsd6: usd6,
+      executedAmountUsd6: usd6,
+      amountUsd: totalUsd,
+      tokenAmount: totalUsd / lpPriceUsd,
+      syntheticTxHash: hash,
+      simulated: true,
+      at: now,
+    })
+    return { idempotent: false, transactionId, amountUsd: totalUsd, hash }
   },
 })
 
