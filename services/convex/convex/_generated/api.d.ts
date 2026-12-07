@@ -33,6 +33,7 @@ import type * as deployments from "../deployments.js";
 import type * as detailHydration from "../detailHydration.js";
 import type * as detailWorld from "../detailWorld.js";
 import type * as details from "../details.js";
+import type * as faucetGrants from "../faucetGrants.js";
 import type * as frontendFee from "../frontendFee.js";
 import type * as fx from "../fx.js";
 import type * as holders from "../holders.js";
@@ -189,6 +190,7 @@ declare const fullApi: ApiFromModules<{
   detailHydration: typeof detailHydration;
   detailWorld: typeof detailWorld;
   details: typeof details;
+  faucetGrants: typeof faucetGrants;
   frontendFee: typeof frontendFee;
   fx: typeof fx;
   holders: typeof holders;

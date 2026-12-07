@@ -65,7 +65,6 @@ const env = {
   NEXT_PUBLIC_RPC_ETHEREUM: need(`STACK_RPC_${ethereumId}`),
   NEXT_PUBLIC_RPC_BASE: need(`STACK_RPC_${baseId}`),
   NEXT_PUBLIC_AVANA_NETWORK_LABEL: "Local",
-  FAUCET_URL: process.env.FAUCET_URL || need("STACK_FAUCET_URL"),
   NEXT_PUBLIC_SIWE_ISSUER: webapp.origin,
   SIWE_JWT_PRIVATE_JWK: secret("siwe-jwt-private-jwk", sessionJwk),
 }

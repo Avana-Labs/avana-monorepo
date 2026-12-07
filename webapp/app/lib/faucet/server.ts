@@ -1,0 +1,89 @@
+import "server-only"
+import { ConvexHttpClient } from "convex/browser"
+import { createPublicClient, createWalletClient, http, type Hex } from "viem"
+import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts"
+import { CHAIN_KEYS, chainIds, type ChainKey } from "@/app/lib/chains"
+import { REAL_ASSET_CHAIN_IDS, type Rpc } from "./chain"
+import { Faucet } from "./faucet"
+import type { ChainGrantOptions, Minter } from "./grant"
+import { DEFAULT_GAS_ETH, GRANT_TOKENS } from "./grants"
+import { convexGrantStore } from "./store"
+
+/**
+ * The faucet of this deployment, from its server-only environment, or null when it has none:
+ *
+ *   FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): the test tokens' minter, which also pays the gas
+ *                               top-ups. Read here only, never logged, never in a NEXT_PUBLIC_ name.
+ *   FAUCET_RPC_ETHEREUM         each chain's RPC for the faucet's reads and sends; a chain without one gets no grants.
+ *   FAUCET_RPC_BASE
+ *   FAUCET_GAS_ETH              optional: the ETH a wallet is topped up to on its first grant, on both chains
+ *                               (grants.ts DEFAULT_GAS_ETH otherwise; "0" gives none).
+ *   CONVEX_FAUCET_SECRET        the secret Convex's faucetGrants functions require (set on the Convex deployment too).
+ *
+ * The chain ids are the app's own (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID, NEXT_PUBLIC_AVANA_BASE_CHAIN_ID); the token,
+ * feed and market addresses come from the chain's release manifest as Convex keeps it.
+ */
+
+const PRIVATE_KEY = /^0x[0-9a-fA-F]{64}$/
+const ETH_AMOUNT = /^\d+(\.\d{1,18})?$/
+/** How long a grant waits for one transaction's receipt. */
+const RECEIPT_TIMEOUT_MS = 120_000
+
+type Env = Readonly<Record<string, string | undefined>>
+
+/** Each chain's faucet RPC, read by name. */
+function rpcUrls(env: Env): Readonly<Record<ChainKey, string | undefined>> {
+  return { ethereum: env.FAUCET_RPC_ETHEREUM?.trim() || undefined, base: env.FAUCET_RPC_BASE?.trim() || undefined }
+}
+
+function signer(env: Env): PrivateKeyAccount | null {
+  const key = env.FAUCET_SIGNER_PRIVATE_KEY?.trim()
+  if (!key) return null
+  if (!PRIVATE_KEY.test(key)) {
+    // The value is never repeated, not even in part.
+    console.error("faucet: FAUCET_SIGNER_PRIVATE_KEY is not 0x and 64 hex digits; the faucet is off")
+    return null
+  }
+  return privateKeyToAccount(key as Hex)
+}
+
+function minterOn(url: string, rpc: ReturnType<typeof createPublicClient>, account: PrivateKeyAccount): Minter {
+  const wallet = createWalletClient({ account, transport: http(url) })
+  return {
+    address: account.address,
+    nonce: () => rpc.getTransactionCount({ address: account.address, blockTag: "pending" }),
+    send: (tx) => wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value, nonce: tx.nonce, chain: null }),
+    confirmed: async (hash) => (await rpc.waitForTransactionReceipt({ hash, timeout: RECEIPT_TIMEOUT_MS })).status === "success",
+  }
+}
+
+export function faucetFromEnv(env: Env = process.env): Faucet | null {
+  const account = signer(env)
+  const convexUrl = env.NEXT_PUBLIC_CONVEX_URL || env.CONVEX_URL
+  const secret = env.CONVEX_FAUCET_SECRET ?? ""
+  if (!account || !convexUrl || secret.length < 32) return null
+  const gas = env.FAUCET_GAS_ETH?.trim()
+  if (gas && !ETH_AMOUNT.test(gas)) {
+    console.error("faucet: FAUCET_GAS_ETH must be an amount of ETH, such as 0.005; the faucet is off")
+    return null
+  }
+  const store = convexGrantStore(new ConvexHttpClient(convexUrl), secret)
+  const ids = chainIds()
+  const urls = rpcUrls(env)
+  const options: Partial<Record<ChainKey, ChainGrantOptions>> = {}
+  for (const chain of CHAIN_KEYS) {
+    const url = urls[chain]
+    const chainId = ids[chain]
+    if (!url || REAL_ASSET_CHAIN_IDS.includes(chainId)) continue
+    const rpc = createPublicClient({ transport: http(url) })
+    options[chain] = {
+      rpc: rpc as Rpc,
+      chainId,
+      minter: minterOn(url, rpc, account),
+      gasEth: gas || DEFAULT_GAS_ETH[chain],
+      tokens: GRANT_TOKENS[chain],
+      manifest: () => store.manifest(chainId),
+    }
+  }
+  return Object.keys(options).length > 0 ? new Faucet(options, store) : null
+}
