@@ -6,8 +6,6 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-server"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { BorrowPageClient } from "./borrow-page-client"
 import { PageTransition } from "@/app/components/page-transition"
 
@@ -22,20 +20,6 @@ export const metadata: Metadata = buildSeoMetadata({
 export default async function BorrowPage() {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
-  if (isLighthouseAuditMode()) {
-    return (
-      <>
-        <SchemaMarkup
-          data={buildWebPageSchema({
-            name: "Borrow",
-            description: "Unlock liquidity from LP positions and borrow against your collateral.",
-            url: `${SITE_URL}/borrow`,
-          })}
-        />
-        <LighthouseAuditSurface title="Borrow">Borrow markets and available liquidity.</LighthouseAuditSurface>
-      </>
-    )
-  }
 
   const [pageData, requestHeaders] = await Promise.all([fetchBorrowPage(), headers()])
   const userAgent = requestHeaders.get("user-agent") ?? ""

@@ -2,13 +2,12 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ActionIcon } from "@/app/components/action-icon"
-import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import { DetailPageWidth, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { ChevronLeft } from "@/app/components/icons"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { PhoneActionPair, type PhoneAction } from "@/app/components/phone-action-pair"
 import type { BorrowActionKind, LendActionKind, LoopActionKind } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { cn } from "@/lib/utils"
 
 /**
  * The detail pages' frame (Lend, Borrow pool, Borrow asset and Loop): the page's wrappers, the breadcrumb, the two
@@ -21,7 +20,10 @@ import { cn } from "@/lib/utils"
 export type DetailProduct = "lend" | "pool" | "asset" | "loop"
 
 /** The breadcrumb's first link and the page's own name after it. */
-const CRUMB_LINK_CLASS = "transition-colors hover:text-foreground"
+const CRUMB_LINK_CLASS = "inline-flex items-center transition-colors hover:text-foreground"
+
+/** A phone's back chevron before the list page's name (C25): the breadcrumb is a back link there. */
+const BACK_CHEVRON_CLASS = "-ml-1 size-[18px] sm:hidden"
 
 export function DetailPageFrame({
   rootClassName = "bg-background",
@@ -30,8 +32,8 @@ export function DetailPageFrame({
   crumbLabel,
   crumbHref,
   name,
-  crumbLinks,
   identity,
+  crumbLinks,
   children,
   sidebar,
   sidebarTestId,
@@ -47,12 +49,12 @@ export function DetailPageFrame({
   crumbLabel: ReactNode
   crumbHref?: string
   name: ReactNode
+  identity: ReactNode
   /**
-   * The page's round links (website, X, share) at the end of the breadcrumb row on phones. From `sm` up the identity
-   * row shows them instead (HeroIdentityFrame's `linksFrom="sm"`). The loading shell passes the same links.
+   * The page's three round links on the back row's right end, below lg (C40, Josue 7 Dec 2026: phones and tablets have
+   * room there); from lg they sit in the identity row instead.
    */
   crumbLinks?: ReactNode
-  identity: ReactNode
   /** The main column: the hero, then the sections. */
   children: ReactNode
   sidebar: ReactNode
@@ -68,8 +70,8 @@ export function DetailPageFrame({
       <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
-            {/* The breadcrumb, then on phones the page's round links at the row's end: a long name truncates so the
-                links always fit beside it. */}
+            {/* The breadcrumb; a long name truncates. Phones show only a back link, "‹ Loop": the page's name is the
+                title right under it (C25). Below lg the round links end this row (C40); from lg, the identity row's. */}
             <div className="mb-4 flex items-center justify-between gap-3">
               <nav
                 aria-label={t("Breadcrumb")}
@@ -78,19 +80,22 @@ export function DetailPageFrame({
               >
                 {crumbHref ? (
                   <Link href={crumbHref} transitionTypes={[NAV_BACK]} className={CRUMB_LINK_CLASS}>
+                    <ChevronLeft aria-hidden="true" className={BACK_CHEVRON_CLASS} />
                     {crumbLabel}
                   </Link>
                 ) : (
-                  <span className={CRUMB_LINK_CLASS}>{crumbLabel}</span>
+                  <span className={CRUMB_LINK_CLASS}>
+                    <ChevronLeft aria-hidden="true" className={BACK_CHEVRON_CLASS} />
+                    {crumbLabel}
+                  </span>
                 )}
-                <span aria-hidden className="font-normal text-muted-foreground">
+                <span aria-hidden className="font-normal text-muted-foreground max-sm:hidden">
                   ›
                 </span>
-                <span className="min-w-0 truncate font-normal text-foreground">{name}</span>
+                <span className="min-w-0 truncate font-normal text-foreground max-sm:hidden">{name}</span>
               </nav>
               {crumbLinks ? (
-                // The 40px round buttons overhang the text line (-my-2), so the row keeps about its text's height.
-                <div className="-my-2 flex shrink-0 items-center gap-2 sm:hidden" data-frame="crumb-links">
+                <div className="-my-2 flex shrink-0 items-center gap-1 lg:hidden" data-frame="crumb-links">
                   {crumbLinks}
                 </div>
               ) : null}
@@ -124,105 +129,65 @@ export function DetailPageFrame({
 type MobileAction = {
   kind: LendActionKind | BorrowActionKind | LoopActionKind
   label: string
-  tone: "primary" | "secondary"
 }
 
-/** Two wide buttons, each with its icon. */
-const WIDE_ACTION_CLASS = "gap-2.5 font-normal [&_svg]:size-5"
-
-/** Three or four buttons: icons from `sm` up, and a label that may wrap rather than overflow its cell. */
-export const NARROW_ACTION_CLASS =
-  "min-w-0 gap-2.5 whitespace-normal px-2 text-center font-normal leading-tight max-sm:[&_svg]:hidden [&_svg]:size-5"
-
-const BAR_COLUMNS = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" } as const
-
-/** Each page's phone action bar: the same actions as its desktop sidebar, in its grid. */
+/**
+ * Each page's phone action bar (C23, Josue 7 Dec 2026): its main action, then its other actions, which PhoneActionPair
+ * shows as one button when there is one and behind Manage when there are more. The desktop sidebar keeps them all.
+ */
 export const DETAIL_MOBILE_BARS = {
   lend: {
-    gapClassName: "gap-3",
-    itemClassName: WIDE_ACTION_CLASS,
-    actions: [
-      { kind: "deposit", label: "Deposit", tone: "primary" },
-      { kind: "withdraw", label: "Withdraw", tone: "secondary" },
-    ],
+    main: { kind: "deposit", label: "Deposit" },
+    more: [{ kind: "withdraw", label: "Withdraw" }],
   },
   asset: {
-    gapClassName: "gap-3",
-    itemClassName: WIDE_ACTION_CLASS,
-    actions: [
-      { kind: "borrow", label: "Borrow", tone: "primary" },
-      { kind: "repay", label: "Repay", tone: "secondary" },
-    ],
+    main: { kind: "borrow", label: "Borrow" },
+    more: [{ kind: "repay", label: "Repay" }],
   },
   loop: {
-    gapClassName: "gap-2 sm:gap-3",
-    itemClassName: NARROW_ACTION_CLASS,
-    actions: [
-      { kind: "loop", label: "Loop", tone: "primary" },
-      { kind: "deleverage", label: "Deleverage", tone: "secondary" },
-      { kind: "close", label: "Close", tone: "secondary" },
+    main: { kind: "loop", label: "Loop" },
+    more: [
+      { kind: "deleverage", label: "Deleverage" },
+      { kind: "close", label: "Close" },
     ],
   },
   pool: {
-    gapClassName: "gap-2 sm:gap-3",
-    itemClassName: NARROW_ACTION_CLASS,
-    actions: [
-      { kind: "supply", label: "Pledge", tone: "secondary" },
-      { kind: "remove", label: "Remove", tone: "secondary" },
-      { kind: "claim", label: "Collect fees", tone: "secondary" },
+    main: { kind: "supply", label: "Pledge" },
+    more: [
+      { kind: "remove", label: "Remove" },
+      { kind: "claim", label: "Collect fees" },
     ],
   },
-} as const satisfies Record<
-  DetailProduct,
-  { gapClassName: string; itemClassName: string; actions: readonly MobileAction[] }
->
+} as const satisfies Record<DetailProduct, { main: MobileAction; more: readonly MobileAction[] }>
 
 /** The actions a page's bar links to: Deposit and Withdraw on Lend, Pledge (supply), Remove and Claim on a pool… */
-export type DetailMobileActionKind<P extends DetailProduct> = (typeof DETAIL_MOBILE_BARS)[P]["actions"][number]["kind"]
+export type DetailMobileActionKind<P extends DetailProduct> =
+  (typeof DETAIL_MOBILE_BARS)[P]["main"]["kind"] | (typeof DETAIL_MOBILE_BARS)[P]["more"][number]["kind"]
 
 /**
- * A detail page's phone action bar. On the page every button links to its action; in the loading shell (no `href`)
- * each is the same box without a link. A guest's bar is the one access button, on the page and in the shell alike
- * (MobileDetailActionBar). `extra` ends the row (the pool's Increase) and takes a column of its own.
+ * A detail page's phone action bar: two buttons, the main action and its other one or Manage (PhoneActionPair). On the
+ * page every action links to its action page; in the loading shell (no `href`) each is the same box without a link. A
+ * guest's bar is the one access button, on the page and in the shell alike (MobileDetailActionBar). `more` adds actions
+ * that open on the page itself (the pool's Increase) to the Manage sheet.
  */
 export function DetailMobileActions<P extends DetailProduct>({
   product,
   href,
-  extra,
+  more,
 }: {
   product: P
   href?: (kind: DetailMobileActionKind<P>) => string
-  extra?: ReactNode
+  more?: readonly PhoneAction[]
 }) {
-  const { t } = useTranslation()
-  const bar: { gapClassName: string; itemClassName: string; actions: readonly MobileAction[] } =
-    DETAIL_MOBILE_BARS[product]
-  const columns = (bar.actions.length + (extra ? 1 : 0)) as keyof typeof BAR_COLUMNS
+  const bar: { main: MobileAction; more: readonly MobileAction[] } = DETAIL_MOBILE_BARS[product]
+  const action = (entry: MobileAction): PhoneAction => ({
+    key: entry.kind,
+    label: entry.label,
+    href: href?.(entry.kind as DetailMobileActionKind<P>),
+  })
   return (
-    <MobileDetailActionBar className={cn("grid", BAR_COLUMNS[columns], bar.gapClassName)}>
-      {bar.actions.map((action) => {
-        const className = (action.tone === "primary" ? primaryCtaClass : secondaryCtaClass)({
-          size: "compact",
-          className: bar.itemClassName,
-        })
-        const content = (
-          <>
-            <ActionIcon label={action.label} />
-            {t(action.label)}
-          </>
-        )
-        const to = href?.(action.kind as DetailMobileActionKind<P>)
-        return to ? (
-          <Link key={action.kind} href={to} className={className}>
-            {content}
-          </Link>
-        ) : (
-          <span key={action.kind} className={className}>
-            {content}
-          </span>
-        )
-      })}
-      {extra}
+    <MobileDetailActionBar className="grid grid-cols-2 gap-3">
+      <PhoneActionPair main={action(bar.main)} more={[...bar.more.map(action), ...(more ?? [])]} placeholder={!href} />
     </MobileDetailActionBar>
   )
 }

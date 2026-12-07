@@ -7,6 +7,8 @@ export type PortfolioActivityKind =
   | "borrow"
   | "repay"
   | "pledge"
+  // Sandbox "Get LP" (C44): the wallet's tokens turned into a pool's LP.
+  | "addLiquidity"
   | "claim"
   | "stake"
   | "startCooldown"

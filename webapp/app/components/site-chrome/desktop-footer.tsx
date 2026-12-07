@@ -7,7 +7,6 @@ import { ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeGeneration } from "@/app/lib/network-mode/client"
 import type { SiteHealth } from "@/app/lib/site-health"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { cn } from "@/lib/utils"
@@ -33,14 +32,13 @@ function Divider() {
 }
 
 /**
- * Whether the footer reads the site's health: only where it shows (desktop), once the page is idle, and never in the
- * Lighthouse audit build.
+ * Whether the footer reads the site's health: only where it shows (desktop), once the page is idle.
  */
 function useReadsHealth() {
   const desktop = useMediaQuery("(min-width: 1024px)", false, true)
   const [idle, setIdle] = useState(false)
   useEffect(() => scheduleIdle(() => setIdle(true)), [])
-  return desktop && idle && !isLighthouseAuditMode()
+  return desktop && idle
 }
 
 /** The desktop footer: fixed, 32px, a top border; status, help and the operator line left, social and legal right. */

@@ -1,33 +1,41 @@
+/**
+ * Lighthouse gate for the real production build (`npm run lighthouse:build`, then `npm run lighthouse:serve`).
+ *
+ * Each route is measured LH_RUNS times (default 3) with Lighthouse's mobile simulated throttling and its median
+ * is compared with config/lighthouse-baseline.json: a route fails when it gets worse than its baseline by more
+ * than BASELINE_TOLERANCE. `--update-baseline` records the measured medians instead, after a change that made
+ * routes faster (the baseline only ever records real measurements, never targets).
+ *
+ * Env: LH_BASE_URL (default http://127.0.0.1:3001), LH_ROUTES (comma-separated subset), LH_RUNS, LH_OUTPUT_DIR,
+ * LH_FORM_FACTOR (mobile | desktop), LH_ENABLE_GPU=1.
+ */
 import { spawn } from "node:child_process"
 import { createRequire } from "node:module"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import process from "node:process"
-import { URL } from "node:url"
+import { URL, fileURLToPath } from "node:url"
 import {
   CHROME_FLAGS,
-  readLighthouseMetric,
-  LIGHTHOUSE_CATEGORY_BUDGETS,
-  LIGHTHOUSE_NUMERIC_BUDGETS,
   LIGHTHOUSE_ROUTE_MARKERS,
   LIGHTHOUSE_ROUTES,
+  compareToBaseline,
+  lighthouseArgs,
+  summarizeRuns,
 } from "./lighthouse-config.mjs"
 
 const lighthouseCli = path.join(
   path.dirname(createRequire(import.meta.url).resolve("lighthouse/package.json")),
   "cli/index.js",
 )
+const baselinePath = fileURLToPath(new URL("../config/lighthouse-baseline.json", import.meta.url))
 
 const baseUrl = process.env.LH_BASE_URL ?? "http://127.0.0.1:3001"
+const formFactor = process.env.LH_FORM_FACTOR ?? "mobile"
+const updateBaseline = process.argv.includes("--update-baseline")
 const gpuEnabled = process.env.LH_ENABLE_GPU === "1" || process.argv.includes("--enable-gpu")
 const chromeFlags = gpuEnabled ? CHROME_FLAGS.replace(" --disable-gpu", "") : CHROME_FLAGS
-const budgets = {
-  performance: Number(process.env.LH_PERFORMANCE_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS.performance),
-  accessibility: Number(process.env.LH_ACCESSIBILITY_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS.accessibility),
-  "best-practices": Number(process.env.LH_BEST_PRACTICES_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS["best-practices"]),
-  seo: Number(process.env.LH_SEO_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS.seo),
-}
 const runCount = Math.max(1, Number(process.env.LH_RUNS ?? 3))
 const requestedRoutes = process.env.LH_ROUTES?.split(",")
   .map((route) => route.trim())
@@ -37,27 +45,10 @@ const unknownRoutes = routes.filter((route) => !LIGHTHOUSE_ROUTES.includes(route
 if (unknownRoutes.length > 0) {
   throw new Error(`Unknown Lighthouse routes: ${unknownRoutes.join(", ")}`)
 }
-const numericBudgets = {
-  firstContentfulPaintMs: Number(process.env.LH_FCP_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.firstContentfulPaintMs),
-  largestContentfulPaintMs: Number(process.env.LH_LCP_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.largestContentfulPaintMs),
-  totalBlockingTimeMs: Number(process.env.LH_TBT_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.totalBlockingTimeMs),
-  unusedJavaScriptBytes: Number(process.env.LH_UNUSED_JS_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.unusedJavaScriptBytes),
-  totalByteWeightBytes: Number(process.env.LH_TOTAL_BYTES_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.totalByteWeightBytes),
-  domNodes: Number(process.env.LH_DOM_NODES_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.domNodes),
-  mainThreadWorkMs: Number(process.env.LH_MAIN_THREAD_MAX ?? LIGHTHOUSE_NUMERIC_BUDGETS.mainThreadWorkMs),
-}
 
-function runLighthouse(route, outputPath) {
+function runLighthouseOnce(route, outputPath) {
   const url = new URL(route, baseUrl).toString()
-  const args = [
-    lighthouseCli,
-    url,
-    "--output=json",
-    `--output-path=${outputPath}`,
-    `--chrome-flags=${chromeFlags}`,
-    "--throttling-method=provided",
-    "--quiet",
-  ]
+  const args = [lighthouseCli, ...lighthouseArgs({ url, outputPath, chromeFlags, formFactor })]
 
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { stdio: "inherit" })
@@ -73,24 +64,14 @@ function runLighthouse(route, outputPath) {
   })
 }
 
-function score(report, category) {
-  return Math.round((report.categories[category]?.score ?? 0) * 100)
-}
-
-function median(values) {
-  const sorted = [...values].sort((left, right) => left - right)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 0 ? Math.round((sorted[middle - 1] + sorted[middle]) / 2) : sorted[middle]
-}
-
-const numericAuditIds = {
-  firstContentfulPaintMs: "first-contentful-paint",
-  largestContentfulPaintMs: "largest-contentful-paint",
-  totalBlockingTimeMs: "total-blocking-time",
-  unusedJavaScriptBytes: "unused-javascript",
-  totalByteWeightBytes: "total-byte-weight",
-  domNodes: "dom-size-insight",
-  mainThreadWorkMs: "mainthread-work-breakdown",
+/** Lighthouse now and then loses a trace (NO_NAVSTART); one retry keeps a long run from stopping on it. */
+async function runLighthouse(route, outputPath) {
+  try {
+    await runLighthouseOnce(route, outputPath)
+  } catch (error) {
+    process.stderr.write(`${error.message}; retrying once\n`)
+    await runLighthouseOnce(route, outputPath)
+  }
 }
 
 async function assertRouteContent(route) {
@@ -106,60 +87,54 @@ async function assertRouteContent(route) {
   }
 }
 
+async function writeBaseline(baseline, formBaseline) {
+  baseline[formFactor] = Object.fromEntries(
+    LIGHTHOUSE_ROUTES.filter((route) => formBaseline[route]).map((route) => [route, formBaseline[route]]),
+  )
+  await fs.writeFile(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`)
+}
+
+async function readBaseline() {
+  try {
+    return JSON.parse(await fs.readFile(baselinePath, "utf8"))
+  } catch (error) {
+    if (error.code === "ENOENT") return {}
+    throw error
+  }
+}
+
 const requestedOutputDir = process.env.LH_OUTPUT_DIR
 const outputDir = requestedOutputDir
   ? path.resolve(requestedOutputDir)
   : await fs.mkdtemp(path.join(os.tmpdir(), "avana-lighthouse-"))
 await fs.mkdir(outputDir, { recursive: true })
-process.stdout.write(`${JSON.stringify({ lighthouseOutputDir: outputDir, gpuEnabled })}\n`)
+process.stdout.write(`${JSON.stringify({ lighthouseOutputDir: outputDir, formFactor, gpuEnabled, updateBaseline })}\n`)
+
+const baseline = await readBaseline()
+const formBaseline = baseline[formFactor] ?? {}
 const failures = []
 
 for (const route of routes) {
   await assertRouteContent(route)
-  const categoryScores = Object.fromEntries(Object.keys(budgets).map((category) => [category, []]))
-  const numericScores = {
-    firstContentfulPaintMs: [],
-    largestContentfulPaintMs: [],
-    totalBlockingTimeMs: [],
-    unusedJavaScriptBytes: [],
-    totalByteWeightBytes: [],
-    domNodes: [],
-    mainThreadWorkMs: [],
-  }
-
+  const reports = []
   for (let run = 1; run <= runCount; run += 1) {
-    const outputPath = path.join(outputDir, `${route.replaceAll("/", "_") || "home"}-${run}.json`)
+    const outputPath = path.join(outputDir, `${route === "/" ? "home" : route.replaceAll(/[/?&=:%]/g, "_")}-${run}.json`)
     await runLighthouse(route, outputPath)
-    const report = JSON.parse(await fs.readFile(outputPath, "utf8"))
-
-    for (const category of Object.keys(budgets)) {
-      categoryScores[category].push(score(report, category))
-    }
-    for (const [metric, auditId] of Object.entries(numericAuditIds)) {
-      numericScores[metric].push(readLighthouseMetric(report, auditId))
-    }
+    reports.push(JSON.parse(await fs.readFile(outputPath, "utf8")))
   }
 
-  const row = { route, runs: runCount }
-
-  for (const category of Object.keys(budgets)) {
-    row[category] = median(categoryScores[category])
-    if (row[category] < budgets[category]) {
-      failures.push(`${route} ${category}: ${row[category]} < ${budgets[category]}`)
-    }
-  }
-
-  for (const [metric, budget] of Object.entries(numericBudgets)) {
-    row[metric] = median(numericScores[metric])
-    if (row[metric] > budget) {
-      failures.push(`${route} ${metric}: ${row[metric]} > ${budget}`)
-    }
-  }
-
-  process.stdout.write(`${JSON.stringify(row)}\n`)
+  const row = summarizeRuns(reports)
+  process.stdout.write(`${JSON.stringify({ route, runs: runCount, ...row })}\n`)
+  if (updateBaseline) {
+    // Saved after every route, so a run that stops part way keeps what it measured.
+    formBaseline[route] = row
+    await writeBaseline(baseline, formBaseline)
+  } else failures.push(...compareToBaseline(route, row, formBaseline[route]))
 }
 
-if (failures.length > 0) {
-  process.stderr.write(`Lighthouse budgets failed:\n${failures.map((failure) => `- ${failure}`).join("\n")}\n`)
+if (updateBaseline) {
+  process.stdout.write(`Recorded ${routes.length} route(s) in ${baselinePath}\n`)
+} else if (failures.length > 0) {
+  process.stderr.write(`Lighthouse got worse than the baseline:\n${failures.map((failure) => `- ${failure}`).join("\n")}\n`)
   process.exit(1)
 }

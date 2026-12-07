@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
@@ -44,23 +45,35 @@ function renderTable() {
 
 // M1 (3 Dec 2026): on a phone the table cut its third column mid-number ("71.45M") under scroll arrows.
 describe("Lend table on phones", () => {
-  it("keeps the asset and the APY, with the total deposits as the APY's sub-line", () => {
+  // C42 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Deposits first.
+  it("shows one phone figure a header menu picks, Total Deposits first", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(7)
     const apy = cells[2]
     expect(classesOf(apy)).toContain("max-sm:text-right")
-    const subline = apy?.querySelector("div")
-    expect(subline?.textContent).toBe("$113.9M")
-    expect(classesOf(subline)).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
-    expect(apy?.textContent).toBe("4.58%$113.9M")
+    const phone = () => apy?.querySelector("[data-testid=phone-figure-value]")
+    expect(classesOf(phone())).toContain("sm:hidden")
+    expect(phone()?.textContent).toBe("$113.9M")
+    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
+      "Total Deposits",
+      "APY",
+      "Available",
+      "Utilization",
+    ])
+    pickFromMenu(menu, "APY")
+    expect(phone()?.textContent).toBe("4.58%")
+    pickFromMenu(menu, "Available")
+    expect(phone()?.textContent).toBe("$50.0M")
   })
 
   it("hides every other column below the breakpoint it fits from, header and cells alike", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     const headers = [...table.querySelectorAll("thead th")]
-    const expected = ["max-xl:hidden", null, null, "max-sm:hidden", "max-lg:hidden", "max-lg:hidden", "max-md:hidden"]
+    const expected = [null, null, null, "max-sm:hidden", "max-lg:hidden", "max-lg:hidden", "max-md:hidden"]
     expected.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)
@@ -70,19 +83,6 @@ describe("Lend table on phones", () => {
     expect(Object.values(LEND_TABLE_LAYOUT.cell)).toEqual(expected.map((hidden) => hidden ?? ""))
   })
 
-  it("labels the phone figure with both figures' labels, each sorting its own column", () => {
-    const { table } = renderTable()
-    const header = table.querySelectorAll("thead th")[2]
-    const phone = header?.querySelector("[data-phone-header]")
-    expect(phone?.textContent).toBe("APY·Total Deposits")
-    expect(classesOf(phone)).toContain("sm:hidden")
-    // Sorting by Total Deposits from the phone header moves its arrow there.
-    const sortByDeposits = within(phone as HTMLElement).getByRole("button", { name: "Total Deposits" })
-    fireEvent.click(sortByDeposits)
-    expect(table.querySelectorAll("thead th")[2]?.querySelector("[data-phone-header]")?.textContent).toBe(
-      "APY·Total Deposits↓",
-    )
-  })
 
   it("still opens the market's page from the row", () => {
     router.push.mockClear()

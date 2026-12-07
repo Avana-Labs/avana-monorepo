@@ -1,10 +1,8 @@
 import { connection } from "next/server"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { isValidAction, normalizeActionKind, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { PageTransition } from "@/app/components/page-transition"
@@ -72,23 +70,22 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
   }
   const query = await searchParams
 
-  if (isLighthouseAuditMode()) {
-    return <LighthouseAuditSurface title={kind} eyebrow={product} />
-  }
-
   return (
     <PageTransition>
-      <ActionPageClient
-        product={product}
-        kind={kind}
-        closeHref={resolveActionCloseHref(product, readParam(query.return))}
-        initialAssetId={readParam(query.asset)}
-        initialMarketId={readParam(query.market)}
-        initialAmount={readParam(query.amount)}
-        initialPositionId={readParam(query.position)}
-        initialDebtId={readParam(query.debt)}
-        initialLeverage={readParam(query.leverage)}
-      />
+      {/* The page's main landmark, as on every other page. */}
+      <main>
+        <ActionPageClient
+          product={product}
+          kind={kind}
+          closeHref={resolveActionCloseHref(product, readParam(query.return))}
+          initialAssetId={readParam(query.asset)}
+          initialMarketId={readParam(query.market)}
+          initialAmount={readParam(query.amount)}
+          initialPositionId={readParam(query.position)}
+          initialDebtId={readParam(query.debt)}
+          initialLeverage={readParam(query.leverage)}
+        />
+      </main>
     </PageTransition>
   )
 }

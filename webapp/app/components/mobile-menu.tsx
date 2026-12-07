@@ -255,6 +255,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
   const rootSettingsClass =
     "group/row flex w-full items-center justify-between gap-4 text-start text-[1.2rem] font-medium leading-[1.14] text-foreground"
+  // The setting rows are 22px of text 20px apart: a 44px touch area fills the gap without changing their look.
+  const rootSettingsButtonClass = `tap-area-y relative ${rootSettingsClass}`
   const rootSettingsLabelClass = "flex items-center gap-3"
   const rootSettingsIconClass = `h-[1.15rem] w-[1.15rem] stroke-[1.9] ${accentClass} transition-transform duration-200 ease-out motion-safe:group-hover/row:scale-[1.08]`
   const dividerClass = "border-brand/25 dark:border-brand/35"
@@ -312,7 +314,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
         <ul className="mt-8 space-y-5">
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length)}>
-            <button type="button" onClick={() => setView("notifications")} className={rootSettingsClass}>
+            <button type="button" onClick={() => setView("notifications")} className={rootSettingsButtonClass}>
               <span className={rootSettingsLabelClass}>
                 <Bell className={`${rootSettingsIconClass} origin-top motion-safe:group-hover/row:animate-icon-wiggle`} />
                 <span>{t("Notifications")}</span>
@@ -338,7 +340,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </li>
           ) : null}
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
-            <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
+            <button type="button" onClick={() => setView("settings")} className={rootSettingsButtonClass}>
               <span className={rootSettingsLabelClass}>
                 <Settings className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-[60deg]`} />
                 <span>{t("Settings")}</span>
@@ -347,7 +349,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </button>
           </li>
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
-            <button type="button" onClick={() => setView("language")} className={rootSettingsClass}>
+            <button type="button" onClick={() => setView("language")} className={rootSettingsButtonClass}>
               <span className={rootSettingsLabelClass}>
                 <GlobeOutline data-language-icon="" className={rootSettingsIconClass} />
                 <span>{t("Language")}</span>
@@ -359,7 +361,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </button>
           </li>
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 4)}>
-            <button type="button" onClick={() => setView("currency")} className={rootSettingsClass}>
+            <button type="button" onClick={() => setView("currency")} className={rootSettingsButtonClass}>
               <span className={rootSettingsLabelClass}>
                 <Coins className={rootSettingsIconClass} />
                 <span>{t("Currency")}</span>

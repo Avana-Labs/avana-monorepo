@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { priceKey } from "./format"
 
@@ -114,13 +113,12 @@ export function TokenPricesProvider({
   // depends on that subscription for live prices. Token prices are PUBLIC data.
   const seed = initialPrices ?? EMPTY_PRICES
 
-  // Skip the realtime subscription when there's no Convex client (nothing to query) and under the
-  // Lighthouse audit (deterministic static catalog). Open-gate sessions DO subscribe: otherwise the
+  // Skip the realtime subscription when there's no Convex client (nothing to query). Open-gate sessions DO subscribe: otherwise the
   // dashboard's client price context froze at the initial-load seed while detail pages re-SSR'd
   // fresh, so the SAME token showed two prices (e.g. AAVE $123.25 on the wallet card vs $123.33 on
   // the lend detail). The subscription also calls setCanonicalPrices, so the module store the
   // detail pages / Lend / Borrow tabs read stays in lockstep with the wallet card.
-  if (!realtime || !hasConvexClient || isLighthouseAuditMode()) {
+  if (!realtime || !hasConvexClient) {
     return <TokenPricesContext.Provider value={seed}>{children}</TokenPricesContext.Provider>
   }
   return <RealtimeTokenPrices seed={seed} publicMarket={publicMarket} deferRealtime={deferRealtime}>{children}</RealtimeTokenPrices>

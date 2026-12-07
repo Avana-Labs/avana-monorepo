@@ -32,12 +32,12 @@ const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf
 // sub-headings. DS1: tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
 // buttons.
 describe("Portfolio 2's type scale", () => {
-  // UX4: section titles take the detail breadcrumb's current page: 15px, 16px from md, normal weight.
-  it("titles a list's section at the breadcrumb's 15/16px regular", () => {
+  // UX4, C22 (Josue, 7 Dec 2026): section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
+  it("titles a list's section at 17/18px regular, a notch over the body text (C22)", () => {
     render(<ListHeading title="Tokens" note="3 assets" />)
     const heading = screen.getByRole("heading", { level: 3, name: "Tokens" })
     expect(heading.className.split(" ")).toEqual(
-      expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]),
+      expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]),
     )
     expect(heading.className).not.toContain("font-medium")
     expect(heading.className).not.toContain("text-[20px]")
@@ -46,14 +46,15 @@ describe("Portfolio 2's type scale", () => {
   it("titles Learn Avana and For you as sections, with Learn's card titles under them", () => {
     render(<LearnSection />)
     const learn = screen.getByRole("heading", { level: 2, name: "Learn Avana" })
-    expect(learn.className.split(" ")).toEqual(expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]))
+    expect(learn.className.split(" ")).toEqual(expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]))
     for (const title of screen.getAllByRole("heading", { level: 3 })) expect(title.className).toContain("text-[14px]")
     expect(read("for-you.tsx")).toContain('id="for-you-title" className={SECTION_TITLE_CLASS}')
   })
 
-  it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 15/16px regular", () => {
-    expect(read("portfolio-2-client.tsx")).toContain("tabClassName={TAB_CLASS}")
-    expect(TAB_CLASS).toBe("text-[15px] font-normal md:text-[16px]")
+  it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 17/18px regular", () => {
+    // C24: on a phone the four tabs fill the row in equal columns.
+    expect(read("portfolio-2-client.tsx")).toContain("tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}")
+    expect(TAB_CLASS).toBe("text-[17px] font-normal md:text-[18px]")
   })
 
   it("labels a stat at 12px muted", () => {
@@ -118,7 +119,7 @@ describe("Portfolio 2's type scale", () => {
     // P29: the balance a quarter smaller than P25's 34/40px.
     expect(HERO_FIGURE_CLASS).toBe("text-[26px] font-normal tracking-[-0.02em] md:text-[30px]")
     expect(HERO_LABEL_CLASS).toBe("text-[14px] font-normal leading-5 text-muted-foreground")
-    expect(SECTION_TITLE_CLASS).toBe("text-[15px] font-normal text-foreground md:text-[16px]")
+    expect(SECTION_TITLE_CLASS).toBe("text-[17px] font-normal text-foreground md:text-[18px]")
     expect(STAT_LABEL_CLASS).toBe("text-[12px] text-muted-foreground")
     expect(TABLE_ROW_CLASS).toBe("h-[66px]")
     expect(TABLE_CELL_CLASS).toContain("text-[15px]")

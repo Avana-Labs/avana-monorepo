@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
-import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -97,6 +98,12 @@ type MarketHeroChartProps = {
    * of them and its fill fades out under them. On a phone, where the row wraps, they stay under the chart.
    */
   controlsOverChart?: boolean
+  /**
+   * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
+   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43, Josue 7 Dec
+   * 2026: one loading look).
+   */
+  loading?: boolean
 }
 
 /**
@@ -128,6 +135,7 @@ export function MarketHeroChart({
   aside,
   asideTitle,
   controlsOverChart = false,
+  loading = false,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -194,7 +202,7 @@ export function MarketHeroChart({
   const balance = (
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
-      delta={deltaText}
+      delta={loading ? undefined : deltaText}
       deltaTone={tone}
       meta={meta}
       hidden={hideValue}
@@ -206,24 +214,30 @@ export function MarketHeroChart({
     />
   )
   const ranges = showRangeSelector ? (
-    <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
+    <ChartRangeSelector
+      activeRange={activeRange}
+      onRangeChange={setRequestedRange}
+      ranges={availableRanges}
+      compactOnPhone={Boolean(metricTabs?.length)}
+    />
   ) : null
   const footer = showFooter ? (
-    // Beside an aside (Portfolio) the line tabs sit on the left of the row and the ranges on its right; the detail pages
-    // keep the ranges on the left and the tabs on the right.
+    // C26 (Josue, 7 Dec 2026): every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
+    // on the right, so the two never trade sides between pages.
     <div
-      className={footerOverChart ? "absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-3" : "mt-3 flex flex-wrap items-center justify-between gap-3"}
+      className={cn(footerOverChart ? "absolute inset-x-0 bottom-0" : "mt-3", CHART_CONTROLS_ROW_CLASS)}
       data-hero-chart-footer={footerOverChart ? "over" : "under"}
     >
-      {aside ? null : (ranges ?? <span />)}
       {metricTabs?.length ? (
         <ChartMetricSelector
           tabs={metricTabs}
           activeTab={activeMetricTab ?? metricTabs[0]}
           onTabChange={onMetricTabChange}
         />
-      ) : null}
-      {aside ? ranges : null}
+      ) : (
+        <span />
+      )}
+      {ranges}
     </div>
   ) : null
   const plot = (
@@ -231,6 +245,11 @@ export function MarketHeroChart({
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
       <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
+      {loading ? (
+        <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
+          <ChartSkeleton />
+        </div>
+      ) : (
       <HeroAreaChart
         data={points}
         activeRange={activeRange}
@@ -243,7 +262,8 @@ export function MarketHeroChart({
         showAxes={showAxes}
         footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
       />
-      {emptyMessage || points.length < 2 ? (
+      )}
+      {!loading && (emptyMessage || points.length < 2) ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
           {emptyMessage ?? "Not enough history for this range"}
         </p>
@@ -303,7 +323,7 @@ function ChartMetricSelector({
             type="button"
             onClick={() => onTabChange?.(tab)}
             className={[
-              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-[color] sm:text-[10.5px]",
+              CHART_TAB_CLASS,
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             ].join(" ")}
           >

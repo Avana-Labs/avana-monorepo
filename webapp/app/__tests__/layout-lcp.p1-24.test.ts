@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { readFileSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { createRequire } from "node:module"
 
@@ -11,12 +11,19 @@ describe("root layout LCP", () => {
     // waits for it instead of painting another font and swapping widths (T3).
     expect(layout).toMatch(/<link rel="preload" as="font" type="font\/woff2" href=\{DIATYPE_FONT_URL\} crossOrigin="" \/>/)
     expect(layout).toMatch(/<style nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: diatypeFontFaceCss \}\} \/>/)
-    expect(font).toContain('"/fonts/diatype/core/ABCDiatypeVariable-Trial.woff2"')
+    expect(font).toContain('"/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"')
     expect(font).toContain("font-weight:100 900")
     expect(font).toContain("font-display:block")
     expect(font).toContain("--font-diatype-variable")
     expect(font).not.toMatch(/font-display:(optional|swap)/)
     expect(font).not.toContain("ABCDiatype-Regular-Trial.woff2")
+  })
+
+  // The main text waits for this file (display:block), so on a phone its size is the LCP: the subset is about a
+  // third of the full font's 303 KB.
+  it("serves the subset font, small enough not to hold the main text back on a phone", () => {
+    const served = resolve(__dirname, "../../public/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2")
+    expect(statSync(served).size).toBeLessThan(110 * 1024)
   })
 
   // The @font-face must not live in a content-hashed CSS chunk: a 404 for one is cached for a year, which left

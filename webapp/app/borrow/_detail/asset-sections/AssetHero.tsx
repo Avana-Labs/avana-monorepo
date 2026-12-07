@@ -6,8 +6,8 @@ import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getAssetHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
+import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
+import { tokenLearnLinks } from "@/app/lib/detail-page/learn-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   ASSET_SHORT_LABEL_CLASS,
@@ -44,7 +44,6 @@ export function AssetHeroIdentity({
 }) {
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.websiteUrl) ? detail.hero.websiteUrl : (contract?.explorerHref ?? null)
   const showSymbol =
     detail.hero.symbol.trim().length > 0 &&
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
@@ -88,23 +87,16 @@ export function AssetHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      links={
-        <HeroLinks
-          xLabel="X"
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() =>
-            openExternal(
-              isSafeHeroLink(detail.hero.xUrl)
-                ? detail.hero.xUrl
-                : `https://x.com/search?q=${encodeURIComponent(detail.hero.symbol)}`,
-            )
-          }
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      // C36: CoinGecko, X and Google News on the token.
+      links={<AssetHeroLinks detail={detail} />}
       actions={actions}
     />
   )
+}
+
+/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
+export function AssetHeroLinks({ detail }: { detail: AssetDetail }) {
+  return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
 
 export function AssetHero(props: Props) {

@@ -88,7 +88,7 @@ describe("BorrowWorkspace Borrowable tab", () => {
       </DisplayPreferencesProvider>,
     )
 
-    const section = screen.getByRole("heading", { name: "Uniswap v3 Bluechip" }).closest("section") as HTMLElement
+    const section = screen.getByRole("heading", { name: /^Uniswap v3 Bluechip/ }).closest("section") as HTMLElement
     fireEvent.click(within(section).getByRole("button", { name: "Borrowable" }))
 
     expect(within(section).getAllByText("GHO").length).toBeGreaterThan(0)

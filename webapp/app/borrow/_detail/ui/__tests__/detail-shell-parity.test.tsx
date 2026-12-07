@@ -39,7 +39,7 @@ import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import type { DetailProduct } from "../DetailPageFrame"
-import { HERO_TITLE_CLASS, HeroTwoPartTitle } from "../DetailHeroLayout"
+import { HERO_TITLE_CLASS, HERO_TITLE_PHONE_TAG_CLASS, HeroTitlePhoneTag, HeroTwoPartTitle } from "../DetailHeroLayout"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { buildHeroAreaGeometry, HeroAreaChart } from "@/app/components/charts/hero-area-chart"
 import { CHART_RANGE_OPTIONS, type ChartFeed } from "@/app/components/charts/types"
@@ -47,7 +47,6 @@ import { FlatStatsGrid } from "@/app/borrow/_detail/pool-sections/QuickStatsGrid
 import { AboutCard } from "@/app/borrow/_detail/pool-sections/AboutCard"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import {
@@ -57,12 +56,7 @@ import {
   HeroContractLinePlaceholder,
   StatsGridPlaceholder,
 } from "../DetailShellParts"
-import {
-  LendSidebarShell,
-  LoopSidebarShell,
-  SidebarShellLeverage,
-  SidebarShellPanel,
-} from "@/app/borrow/_detail/sidebars/SidebarShell"
+import { LendSidebarShell, LoopSidebarShell, SidebarShellPanel } from "@/app/borrow/_detail/sidebars/SidebarShell"
 
 afterEach(() => {
   cleanup()
@@ -99,7 +93,15 @@ const loopDetail = {
 const lendDetail = {
   id: "gho",
   row: { marketId: "gho", hubLabel: "Avana Earn", asset: { symbol: "GHO" } },
-  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract: simulated, explorerUrl: null, visual: visual("GHO") },
+  hero: {
+    name: "Gho Token",
+    symbol: "GHO",
+    chain: "Ethereum",
+    venue: "Avana",
+    contract: simulated,
+    explorerUrl: null,
+    visual: visual("GHO"),
+  },
 } as unknown as LendMarketDetail
 
 const poolDetail = {
@@ -168,10 +170,26 @@ function shellHeader(pathname: string, testId: string) {
 
 describe("detail shell identity row", () => {
   it.each<[string, string, ReactElement]>([
-    ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton", <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />],
-    ["/lend/markets/gho", "lend-market-detail-skeleton", <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />],
-    ["/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton", <PoolHeroIdentity key="pool" detail={poolDetail} className="pb-0" />],
-    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", <AssetHeroIdentity key="asset" detail={assetDetail} className="pb-0" />],
+    [
+      "/loop/markets/eth-usdt--usdt",
+      "loop-market-detail-skeleton",
+      <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />,
+    ],
+    [
+      "/lend/markets/gho",
+      "lend-market-detail-skeleton",
+      <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />,
+    ],
+    [
+      "/borrow/markets/weth-usdt",
+      "borrow-pool-detail-skeleton",
+      <PoolHeroIdentity key="pool" detail={poolDetail} className="pb-0" />,
+    ],
+    [
+      "/borrow/assets/usdc",
+      "borrow-asset-detail-skeleton",
+      <AssetHeroIdentity key="asset" detail={assetDetail} className="pb-0" />,
+    ],
   ])("%s: the page's identity boxes", (pathname, testId, identity) => {
     navigation.pathname = pathname
     const page = render(identity)
@@ -183,7 +201,9 @@ describe("detail shell identity row", () => {
 
 /** Which chips of a row start with a logo's 14px box (the network's and the venue's). */
 function logoBoxes(row: Element) {
-  return Array.from(row.children).map((chip) => /\bsize-3\.5\b/.test(chip.firstElementChild?.getAttribute("class") ?? ""))
+  return Array.from(row.children).map((chip) =>
+    /\bsize-3\.5\b/.test(chip.firstElementChild?.getAttribute("class") ?? ""),
+  )
 }
 
 describe("detail shell contract line", () => {
@@ -193,7 +213,16 @@ describe("detail shell contract line", () => {
     ["lend", { venueLabel: "Avana Earn", chainLabel: "Ethereum", contract: simulated }],
     ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: simulated }],
     ["pool", { chainLabel: "Ethereum", meta: ["Uniswap v3 Blue-Chip", "0.30%"], contract: simulated }],
-    ["loop", { chainLabel: "Ethereum", meta: ["Sandbox Loop"], contract: simulated }],
+    // C25: a phone's Loop row starts with the title's "Borrow GHO".
+    [
+      "loop",
+      {
+        chainLabel: "Ethereum",
+        meta: ["Sandbox Loop"],
+        contract: simulated,
+        lead: <HeroTitlePhoneTag title="USDC / GHO · Borrow GHO" />,
+      },
+    ],
   ])("%s: the identity row and every chip of it", (product, props) => {
     const page = render(<HeroContractLine {...props} />).container.firstElementChild!
     const shell = render(<HeroContractLinePlaceholder product={product} />).container.firstElementChild!
@@ -201,9 +230,10 @@ describe("detail shell contract line", () => {
     expect(Array.from(shell.children).map((chip) => chip.className)).toEqual(
       Array.from(page.children).map((chip) => chip.className),
     )
-    // The network chip names the network in the network's colour, as the page's does.
-    expect(shell.firstElementChild!.textContent).toBe(page.firstElementChild!.textContent)
-    expect(shell.firstElementChild!.getAttribute("style")).toBe(page.firstElementChild!.getAttribute("style"))
+    // The network chip (the row's first with a logo) names the network in the network's colour, as the page's does.
+    const networkChip = (row: Element) => Array.from(row.children).find((chip) => chip.querySelector("img"))!
+    expect(networkChip(shell).textContent).toBe(networkChip(page).textContent)
+    expect(networkChip(shell).getAttribute("style")).toBe(networkChip(page).getAttribute("style"))
     // The network and venue chips start with their logo's box, the shell's where the page's do.
     expect(logoBoxes(shell)).toEqual(logoBoxes(page))
     // The address chip: the short address and the copy button, with no explorer link on the Sandbox.
@@ -213,16 +243,16 @@ describe("detail shell contract line", () => {
 
   it("adds the address chip, its copy button and its explorer link on a chain network", () => {
     network.mode = "ethereum-sepolia"
-    const page = render(<HeroContractLine venueLabel="Avana Earn" chainLabel="Ethereum" contract={contract} />).container
-      .firstElementChild!
+    const page = render(<HeroContractLine venueLabel="Avana Earn" chainLabel="Ethereum" contract={contract} />)
+      .container.firstElementChild!
     const shell = render(<HeroContractLinePlaceholder product="lend" />).container.firstElementChild!
     // The chain network's colour is known before the data, as its name is.
     expect(shell.firstElementChild!.getAttribute("style")).toBe(page.firstElementChild!.getAttribute("style"))
     const address = (row: Element) => row.lastElementChild!
     expect(address(shell).className).toBe(address(page).className)
-    expect(Array.from(address(shell).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? ""))).toEqual(
-      Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")),
-    )
+    expect(
+      Array.from(address(shell).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")),
+    ).toEqual(Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")))
     // The short address is laid out in the chip's own font, so the chip is the page's width.
     expect(address(shell).firstElementChild!.className).toBe(address(page).firstElementChild!.className)
     expect(address(shell).firstElementChild!.textContent).toHaveLength(shortContractAddress(contract.address).length)
@@ -246,8 +276,11 @@ const feed: ChartFeed = {
 function chartFrame(root: Element) {
   const [balance, slot, footer] = Array.from(root.children)
   const [valueRow, deltaRow] = Array.from(balance!.children)
-  const [ranges, metrics] = Array.from(footer!.children)
+  // C26: the metric switch on the left, then the ranges on the right: a phone's pill (C19) and the sm-up pills.
+  const [metrics, phoneRange, ranges] = Array.from(footer!.children)
   return {
+    phoneRange: phoneRange!.className,
+    phoneRangeOptions: phoneRange!.querySelectorAll("option").length,
     root: root.className,
     balance: balance!.className,
     valueRow: valueRow!.className,
@@ -302,7 +335,13 @@ describe("detail shell stats and About", () => {
     const shell = render(<StatsGridPlaceholder count={3} />).container.firstElementChild!
     const cell = (grid: Element) => {
       const article = grid.firstElementChild!
-      return [grid.className, article.className, article.children[0]!.className, article.children[0]!.firstElementChild!.className, article.children[1]!.className]
+      return [
+        grid.className,
+        article.className,
+        article.children[0]!.className,
+        article.children[0]!.firstElementChild!.className,
+        article.children[1]!.className,
+      ]
     }
     expect(cell(shell)).toEqual(cell(page))
   })
@@ -370,26 +409,6 @@ describe("detail shell sidebar", () => {
       page.firstElementChild!.firstElementChild!.className,
     )
   })
-
-  it("draws the leverage ruler's label, track and scale on the same card inset", () => {
-    const ruler = render(
-      <ActionLeverageRuler value="2" onChange={() => {}} min={1} max={5} step={0.1} label="Leverage" />,
-    ).getByTestId("action-leverage-ruler")
-    const shell = render(<SidebarShellLeverage label="Leverage" />).container.firstElementChild!.firstElementChild!
-    const parts = (root: Element) => {
-      const [head, track, scale] = Array.from(root.children)
-      return {
-        // The inset that lines the label up with the cards above (L9); the label has no value pill since L9.
-        root: root.className,
-        head: head!.className,
-        track: track!.className,
-        trackBar: track!.firstElementChild!.className,
-        scale: scale!.className,
-        ticks: Array.from(scale!.children).map((tick) => tick.className),
-      }
-    }
-    expect(parts(shell)).toEqual(parts(ruler))
-  })
 })
 
 describe("detail Loop Key Statistics (L10)", () => {
@@ -402,27 +421,31 @@ describe("detail Loop Key Statistics (L10)", () => {
     expect(hero.children).toHaveLength(4)
     const card = hero.nextElementSibling!
     expect(card.className).toBe(cn(KEY_STATS_CARD_CLASS, "md:grid-cols-3"))
-    expect(Array.from(card.children).map((group) => group.querySelectorAll(`[class="${KEY_STATS_ROW_CLASS}"]`).length)).toEqual([
-      4, 2, 3,
-    ])
+    expect(
+      Array.from(card.children).map((group) => group.querySelectorAll(`[class="${KEY_STATS_ROW_CLASS}"]`).length),
+    ).toEqual([4, 2, 3])
     expect(card.querySelector("h3")!.className).toBe(cn("mb-1", STAT_LABEL_CLASS))
   })
 })
 
 describe("detail Loop title (M24)", () => {
-  it("keeps the pair on the title line and puts the debt on the line under it on phones, in the shell as on the page", () => {
-    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line.
+  it("keeps only the pair on a phone's title line and the debt on its chip row, in the shell as on the page", () => {
+    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25 (Josue, 7 Dec 2026): one
+    // title line on a phone, the debt muted on the chip row.
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const page = render(<MarketHeroIdentity detail={loopDetail} className="pb-0" />)
     const title = page.container.querySelector("h1")!
     // From sm up it reads as the one line it was: the same h1, the same text.
     expect(title.className).toBe(HERO_TITLE_CLASS)
     expect(title.textContent).toBe("ETH / USDT · Borrow USDT")
-    const [pair, dot, debt] = Array.from(title.children)
+    const [pair, rest] = Array.from(title.children)
     expect(pair!.textContent).toBe("ETH / USDT")
-    expect(dot!.className).toBe("max-sm:hidden")
-    expect(debt!.textContent).toBe("Borrow USDT")
-    expect(debt!.className).toBe("max-sm:block max-sm:truncate")
+    expect(rest!.textContent).toBe(" · Borrow USDT")
+    expect(rest!.className).toBe("max-sm:hidden")
+    const tag = page.getByTestId("hero-title-phone-tag")
+    expect(tag.textContent).toBe("Borrow USDT")
+    expect(tag.className).toBe(HERO_TITLE_PHONE_TAG_CLASS)
+    expect(page.getByTestId("detail-identity-row").firstElementChild).toBe(tag)
     const pageTitle = title.innerHTML
     page.unmount()
 
@@ -432,7 +455,7 @@ describe("detail Loop title (M24)", () => {
     expect(shell.innerHTML).toBe(pageTitle)
   })
 
-  it("keeps a second title bar for Loop phones in the shell before the title is known, and one line elsewhere", () => {
+  it("draws one title bar in every shell before the title is known", () => {
     const shellTitle = (pathname: string, testId: string) => {
       const title = shellHeader(pathname, testId).querySelector("h1")!
       const bars = Array.from(title.children).map((child) => child.className)
@@ -442,7 +465,6 @@ describe("detail Loop title (M24)", () => {
     // Paths no page armed: the shell draws bars where the title goes.
     expect(shellTitle("/loop/markets/btc-usdc--usdc", "loop-market-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
-      "hidden max-sm:block",
     ])
     expect(shellTitle("/lend/markets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
     expect(shellTitle("/borrow/markets/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([

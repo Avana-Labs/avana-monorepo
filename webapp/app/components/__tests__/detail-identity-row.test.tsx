@@ -26,6 +26,8 @@ describe("detail identity row (C13)", () => {
     const networkChip = screen.getByTestId("identity-network-chip")
     expect(networkChip).toHaveTextContent("Sepolia")
     expect(networkChip.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/eth.webp")
+    // C21 (Josue, 7 Dec 2026): a phone has no room for it under the title; desktop keeps it.
+    expect(networkChip.className.split(" ")).toContain("max-sm:hidden")
     expect(chipTexts()).toEqual(["Uniswap v3", "0.05%"])
     expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0x1640...3adf")
   })

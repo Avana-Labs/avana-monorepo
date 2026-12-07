@@ -8,7 +8,7 @@ import {
   useOptionalAvanaSessions as useSandboxSessions,
 } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
-import { useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
+import { useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import {
   AvanaIdentityContext,
@@ -74,6 +74,8 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as LendSession
   }, [sandbox])
 
+  // C44: the Pledge card's "Get LP" turns the Sandbox wallet's tokens into the pool's LP (the engine's recordLpMint).
+  const recordLpMint = useMutation(api.sandbox.transactions.recordLpMint)
   const borrow = useMemo(() => {
     if (!sandbox) return null
     const session = sandbox.borrow as any
@@ -82,8 +84,10 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
       hydrateWalletLpBalances: noop,
       hydrateAccountPositions: noop,
       positionsLoaded: Boolean(session.isHydrated),
+      getLp: (marketId: string) =>
+        recordLpMint({ wallet: SANDBOX_WALLET, intentId: `lp-${crypto.randomUUID()}`, marketSlug: marketId }),
     } as BorrowSession
-  }, [sandbox])
+  }, [recordLpMint, sandbox])
 
   // The app's swap forms ask on this network's chain and read fees in the input token: `sandboxSwapCalls` hands the
   // Sandbox's quotes over in those terms.

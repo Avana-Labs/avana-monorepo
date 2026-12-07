@@ -11,8 +11,6 @@ import { AssetDetailClient } from "@/app/borrow/assets/[assetId]/asset-detail-cl
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -23,15 +21,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { assetId } = await params
-  // Audit build has no live backend: resolve metadata statically (no async data fetch) so the
-  // description lands in the initial <head> for Lighthouse instead of streaming in late.
-  if (isLighthouseAuditMode())
-    return buildSeoMetadata({
-      title: "Asset · Avana Borrow",
-      description: "View asset details, borrow rates, and supply data on Avana.",
-      path: `/borrow/assets/${assetId}`,
-      keywords: ["borrow against LP tokens"],
-    })
   const detail = await getAssetDetailFromConvex(assetId)
   if (!detail)
     return { title: "Asset · Avana", description: "View asset details, borrow rates, and supply data on Avana." }
@@ -48,7 +37,6 @@ export default async function BorrowAssetPage({ params }: PageProps) {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { assetId } = await params
-  if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Asset data" eyebrow={assetId} />
 
   // The route id is the services/convex slug of the debt reserve.
   const canonicalSlug = normalizeBorrowAssetRouteId(assetId)

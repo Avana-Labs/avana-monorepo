@@ -7,8 +7,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   DesktopTableSurface,
   HoverActionGroup,
-  PhoneFigureHeader,
-  PhoneSubline,
+  PhoneFigureCell,
+  PhoneFigureMenu,
   ScrollableTable,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
@@ -49,11 +49,13 @@ import {
   fittedTableLayout,
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
+  TABLE_PHONE_INDEX_CELL,
 } from "@/app/lib/ui/table-row-hover"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -67,6 +69,9 @@ type CollateralPoolsTableProps = {
 
 type SectionTabId = "collateral" | "borrow"
 
+/** The figure a phone's Collateral table shows beside each pair (C41). */
+type CollateralPhoneFigure = "pledged" | "apr" | "ltv" | "utilization"
+
 function SectionTabs({
   activeTab,
   onTabChange,
@@ -76,8 +81,8 @@ function SectionTabs({
 }) {
   const { t } = useTranslation()
   return (
-    // Phones: the two tabs stay side by side (wrapping stacked them under each other beside the title).
-    <div className="flex shrink-0 flex-nowrap gap-4 border-b border-border/50 md:flex-wrap md:gap-8 md:border-b-0">
+    // Phones: two equal tabs across the spoke's card (C41, as Portfolio's equal tabs); from md, side by side.
+    <div className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
       {[
         // UI labels only. The tab `id`s are the backend/routing terms and MUST stay
         // "collateral" / "borrow": the "collateral" tab lists the LP *markets* (see
@@ -92,7 +97,7 @@ function SectionTabs({
           type="button"
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
-            cn("border-b-2 pb-2 text-left transition-colors", TAB_CLASS),
+            cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-left", TAB_CLASS),
             activeTab === tab.id
               ? // The active underline in Avana cyan, as the shared underline tabs' (P34b).
                 "border-brand text-foreground"
@@ -171,11 +176,14 @@ export function liquidationThresholdCaption(pool: Pick<BorrowPoolRow, "ltv">): s
 const CollateralPoolRow = memo(function CollateralPoolRow({
   pool,
   index,
+  phoneFigure,
   onViewMarket,
   onUseAsCollateral,
 }: {
   pool: BorrowPoolRow
   index: number
+  /** The figure a phone shows beside the pair (C41). */
+  phoneFigure: CollateralPhoneFigure
   onViewMarket: (pool: BorrowPoolRow) => void
   onUseAsCollateral?: (pool: BorrowPoolRow) => void
 }) {
@@ -203,7 +211,15 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     onClick={() => onViewMarket(pool)}
     {...morph.handlers}
     >
-    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, COLLATERAL_TABLE_LAYOUT.cell.index, TABLE_ROW_HOVER_BG)}>
+    <td
+      className={cn(
+        TABLE_CELL_PADDING_LEADING,
+        TABLE_CELL_INDEX,
+        TABLE_PHONE_INDEX_CELL,
+        COLLATERAL_TABLE_LAYOUT.cell.index,
+        TABLE_ROW_HOVER_BG,
+      )}
+    >
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
@@ -217,10 +233,22 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <CollateralAssetCell pool={pool} morph={morph} />
       </MarketDetailLink>
     </td>
-    {/* Phones keep the pool's fee APR beside the pair, with its max LTV under it (M1). */}
+    {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
-      {formatApy((pool.aprMin + pool.aprMax) / 2)}
-      <PhoneSubline>{formatLtvPct(pool.ltv)}</PhoneSubline>
+      <PhoneFigureCell
+        phone={
+          phoneFigure === "utilization" ? (
+            <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
+          ) : phoneFigure === "apr" ? (
+            formatApy((pool.aprMin + pool.aprMax) / 2)
+          ) : phoneFigure === "ltv" ? (
+            formatLtvPct(pool.ltv)
+          ) : (
+            compact(pool.tvlUsd)
+          )
+        }
+        desktop={formatApy((pool.aprMin + pool.aprMax) / 2)}
+      />
     </td>
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
@@ -268,9 +296,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
  * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens.
  */
 export const COLLATERAL_TABLE_LAYOUT = fittedTableLayout({
-  index: { kind: "index", from: "xl" },
+  index: { kind: "index", phonePx: 28 },
   asset: { kind: "identity" },
-  apr: { kind: "compact", phonePx: 168 },
+  apr: { kind: "compact", phonePx: 116 },
   pledged: { kind: "metric", from: "lg" },
   ltv: { kind: "compact", from: "sm" },
   utilization: { kind: "gauge", from: "lg" },
@@ -293,6 +321,13 @@ function CollateralDesktopTable({
   const { t } = useTranslation()
   const [sortKey, setSortKey] = useState<"asset" | "apy" | "deposits" | "cf" | "capacityFilled">("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
+  const [phoneFigure, setPhoneFigure] = useState<CollateralPhoneFigure>("pledged")
+  const phoneFigures = [
+    { id: "pledged", label: t("Total Pledged") },
+    { id: "apr", label: t("Fee APR (24h)") },
+    { id: "ltv", label: t("Max LTV") },
+    { id: "utilization", label: t("Utilization") },
+  ] as const
 
   const toggleSort = (nextKey: typeof sortKey) => {
     if (sortKey === nextKey) {
@@ -343,7 +378,9 @@ function CollateralDesktopTable({
     <ScrollableTable layout={COLLATERAL_TABLE_LAYOUT}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", COLLATERAL_TABLE_LAYOUT.header.index)}>#</th>
+          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, COLLATERAL_TABLE_LAYOUT.header.index)}>
+            #
+          </th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), COLLATERAL_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
@@ -354,15 +391,17 @@ function CollateralDesktopTable({
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: "Fee APR (24h) · Max LTV", the max LTV being the fee APR's sub-line there. */}
-            <PhoneFigureHeader
-              primary={sortHeader(
+            {/* Phones: a menu picking the one figure every row shows (C41); Total Pledged first. */}
+            <PhoneFigureMenu
+              options={phoneFigures}
+              value={phoneFigure}
+              onChange={setPhoneFigure}
+              desktop={sortHeader(
                 "apy",
                 t("Fee APR (24h)"),
                 t("Annual trading-fee yield earned by this liquidity pool."),
                 true,
               )}
-              secondary={sortHeader("cf", t("Max LTV"), undefined, true)}
             />
           </th>
           <th
@@ -402,6 +441,7 @@ function CollateralDesktopTable({
             key={pool.id}
             pool={pool}
             index={index}
+            phoneFigure={phoneFigure}
             onViewMarket={onViewMarket}
             onUseAsCollateral={onUseAsCollateral}
           />
@@ -456,6 +496,10 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
+/** A Spoke's bar: phones stack its name over its tabs (C38); from md the tabs and the name share one row. */
+const SPOKE_BAR_LAYOUT_CLASS =
+  "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
+
 function SpokeDesktopSection({
   spoke,
   rows,
@@ -482,14 +526,21 @@ function SpokeDesktopSection({
   // site header, its spoke title and Collateral/Borrowable tabs on an opaque square
   // bar, while its own table scrolls under it; then the next spoke's header takes over.
   return (
-    <section className="mb-2">
-      <div className="mt-4 rounded-radius-xl bg-transparent md:shadow-none">
-        <div className={cn(SECTION_STICKY_BAR_CLASS, "flex items-center justify-between gap-3 py-2 md:py-3")}>
+    // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
+    // its rows. From md the section is open, as before.
+    <section className="mb-2" data-testid="borrow-spoke-section">
+      <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip max-md:border max-md:border-border/70 md:shadow-none">
+        <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
-          {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
-              title wraps to a second line on phones instead of being cut. */}
-          <h3 className={cn("min-w-0 max-md:order-first max-md:line-clamp-2 max-md:flex-1 md:truncate", SECTION_TITLE_CLASS)}>
-            {spoke.label}
+          {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
+              Phones: the name on its own line, the tabs under it; desktop: tabs left, name right. */}
+          <h3
+            className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
+            data-testid="borrow-spoke-title"
+          >
+            <VenueIcon venue={spoke.label} />
+            <span className="min-w-0 md:truncate">{spoke.label}</span>
+            <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
           </h3>
         </div>
         <div className="bg-transparent">

@@ -4,7 +4,6 @@ import { useQuery } from "convex/react"
 import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { PhoneSubline } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
 import {
   ValueWithPnl,
@@ -72,13 +71,13 @@ const DASH = "—"
 const NO_BANDS: readonly CollateralMarketDoc[] = []
 /** The value over its P/L at the shared table size (DS1): 15px over 13px. */
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
-/** A phone shows the amount under the value instead of the P/L (M1). */
+/** A phone shows the value alone, its balance a pick away in the header's menu (C49); the P/L from sm. */
 const WALLET_PNL_CLASS = "mt-0 text-[13px] max-sm:hidden"
 
 /**
- * The token table's value columns, which its loading frame draws too (M1). A phone keeps the value, with the amount
- * under it ("Value · Balance"); Balance joins it from sm. Below xl the # and Swap columns give way, and the row's tap
- * opens its Swap (or Unstake).
+ * The token table's value columns, which its loading frame draws too (M1). A phone shows the value first, its header's
+ * menu switching to the balance (C49); Balance joins it from sm. From sm to xl the # and below xl the Swap column give
+ * way, and the row's tap opens its Swap (or Unstake).
  */
 function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
@@ -87,13 +86,14 @@ function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
       label: <WalletMetricHeader label={t("Balance")} help={t("The amount of this token in your wallet.")} />,
       kind: "metric",
       showFrom: "sm",
+      menuLabel: t("Balance"),
     },
     {
       id: "value",
       label: <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />,
       kind: "metricWide",
       showFrom: "phone",
-      phoneLabel: t("Balance"),
+      menuLabel: t("Value"),
     },
   ]
 }
@@ -311,8 +311,6 @@ function TokensTable({
                     className="max-sm:items-end"
                   />
                 )}
-                {/* A phone's second figure: the amount, with its ticker (M1). */}
-                <PhoneSubline className="truncate">{m(`${formatTokenAmount(row.amount)} ${rowTicker(row)}`)}</PhoneSubline>
               </div>,
             ]}
             action={<AccountAction href={action.href} icon={action.icon} label={action.label} />}

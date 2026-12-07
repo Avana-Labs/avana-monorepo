@@ -4,7 +4,12 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
-import { DesktopTableSurface, SortHeaderButton } from "@/app/components/market-table-primitives"
+import {
+  DesktopTableSurface,
+  PhoneFigureColumnCell,
+  PhoneFigureColumnHeader,
+  SortHeaderButton,
+} from "@/app/components/market-table-primitives"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { WalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
@@ -13,7 +18,7 @@ import type { BorrowableAssetRef } from "@/app/lib/borrow-detail/cross-market"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { TABLE_HEADER_ROW, TABLE_INDEX_HEADER, tableAriaSort } from "@/app/lib/ui/table-row-hover"
+import { PHONE_INDEX_HEADER, TABLE_HEADER_ROW, tableAriaSort } from "@/app/lib/ui/table-row-hover"
 import {
   DETAIL_CAPTION_CLASS,
   DETAIL_CELL_CLASS,
@@ -30,9 +35,8 @@ import {
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
- * The # shows from xl only: below it the row has no room to spare beside the sidebar. The shared index cell already
- * hides it on phones; this hides it from sm to xl. A plain `max-xl:hidden` would lose to the shared cell's
- * `sm:table-cell`, which comes later in the stylesheet.
+ * The # shows on phones (C49: `#` · asset · one figure, the list tables' phone look) and from xl: from sm to xl the
+ * row has no room to spare beside the sidebar.
  */
 const INDEX_XL_ONLY = "sm:max-xl:hidden"
 
@@ -52,6 +56,12 @@ export function AssetsYouCanBorrowSection({
   const [sortKey, setSortKey] = useState<"asset" | "apy">("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   const wallet = useDetailWalletBalances()
+  const [phoneFigure, setPhoneFigure] = useState<"apy" | "wallet">("apy")
+  const shownPhoneFigure = phoneFigure === "wallet" && wallet.connected ? "wallet" : "apy"
+  const phoneFigures = [
+    { id: "apy" as const, label: t("APY") },
+    ...(wallet.connected ? [{ id: "wallet" as const, label: t("Wallet balance") }] : []),
+  ]
 
   const rows = useMemo(() => {
     const direction = sortDirection === "asc" ? 1 : -1
@@ -92,9 +102,9 @@ export function AssetsYouCanBorrowSection({
           <table className={cn(DETAIL_TABLE_CLASS, "table-auto")}>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
+                <th className={cn(PHONE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                 <th
-                  className="px-2 text-left max-xl:rounded-l-lg max-xl:pl-4"
+                  className="px-2 text-left sm:max-xl:rounded-l-lg sm:max-xl:pl-4"
                   aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
                 >
                   <SortHeaderButton
@@ -104,8 +114,9 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => toggleSort("asset")}
                   />
                 </th>
+                <PhoneFigureColumnHeader options={phoneFigures} value={shownPhoneFigure} onChange={setPhoneFigure} />
                 <th
-                  className={cn("px-2 text-right", !wallet.connected && "pr-4")}
+                  className={cn("px-2 text-right max-sm:hidden", !wallet.connected && "pr-4")}
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <SortHeaderButton
@@ -115,7 +126,7 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => toggleSort("apy")}
                   />
                 </th>
-                {wallet.connected ? <th className="pl-2 pr-4 text-right">{t("Wallet balance")}</th> : null}
+                {wallet.connected ? <th className="pl-2 pr-4 text-right max-sm:hidden">{t("Wallet balance")}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -128,15 +139,17 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => router.push(asset.href)}
                   >
                     <td className={cn(DETAIL_INDEX_CELL_CLASS, INDEX_XL_ONLY)}>{index + 1}</td>
-                    {/* Below xl the # is hidden: the asset starts the row and its hover. */}
+                    {/* From sm to xl the # is hidden: the asset starts the row and its hover. */}
                     <td
                       className={cn(
                         DETAIL_CELL_CLASS,
                         DETAIL_HOVER_CLASS,
-                        "px-2 max-xl:pl-4 max-xl:group-hover:rounded-l-radius-lg",
+                        "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-l-radius-lg",
                       )}
                     >
-                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). */}
+                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). On a
+                          phone the ticker is left out: it repeats the name ("GHO GHO") and pushed the table past the
+                          screen. */}
                       <div className={DETAIL_ICON_ROW_CLASS}>
                         <TokenBubble
                           visual={asset.visual}
@@ -151,7 +164,7 @@ export function AssetsYouCanBorrowSection({
                         >
                           {asset.name}
                         </MarketDetailLink>
-                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums")}>
+                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums max-sm:hidden")}>
                           <TickerPriceFlip
                             symbol={asset.symbol}
                             detail={asset.tvlUsd !== undefined ? `${compact(asset.tvlUsd)} ${t("Supply")}` : undefined}
@@ -159,18 +172,29 @@ export function AssetsYouCanBorrowSection({
                         </span>
                       </div>
                     </td>
+                    <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
+                      {shownPhoneFigure === "wallet" ? (
+                        held ? (
+                          <WalletBalanceCell amount={held.amount} symbol={asset.symbol} usd={held.usd} />
+                        ) : (
+                          <span className={DETAIL_FIGURE_CLASS}>—</span>
+                        )
+                      ) : (
+                        <span className={DETAIL_FIGURE_CLASS}>{formatApy(asset.apy)}</span>
+                      )}
+                    </PhoneFigureColumnCell>
                     <td
                       className={cn(
                         DETAIL_CELL_CLASS,
                         DETAIL_FIGURE_CLASS,
-                        "text-right",
+                        "text-right max-sm:hidden",
                         held ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                       )}
                     >
                       {formatApy(asset.apy)}
                     </td>
                     {held ? (
-                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right")}>
+                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>
                         <WalletBalanceCell amount={held.amount} symbol={asset.symbol} usd={held.usd} />
                       </td>
                     ) : null}

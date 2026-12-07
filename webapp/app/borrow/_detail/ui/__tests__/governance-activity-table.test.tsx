@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { AboutCard } from "@/app/lib/borrow-detail"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/borrow/assets/usdc",
@@ -44,7 +45,7 @@ describe("Governance Activity's rows", () => {
     expect(classesOf(table.querySelector("tbody")).filter((name) => name.startsWith("divide-"))).toEqual([])
     const [, firstRow] = within(table).getAllByRole("row")
     const cells = Array.from(firstRow!.children)
-    expect(cells).toHaveLength(5)
+    expect(cells).toHaveLength(6)
     for (const cell of cells) {
       expect(classesOf(cell)).toContain("py-2.5")
       expect(classesOf(cell)).not.toContain("py-3")
@@ -53,5 +54,27 @@ describe("Governance Activity's rows", () => {
     const parameter = within(firstRow!).getByRole("rowheader")
     expect(within(parameter).getByText("Supply cap")).toBeInTheDocument()
     expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
+  })
+
+  // C49 (Josue 7 Dec 2026): a phone row is #, the parameter and one figure its header's menu picks, Current first.
+  it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
+    render(<AboutNewsSection about={about} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    const [header, firstRow] = within(table).getAllByRole("row")
+    const headers = Array.from(header!.children)
+    const cells = Array.from(firstRow!.children)
+    expect(classesOf(headers[0])).not.toContain("hidden")
+    expect(classesOf(cells[0])).not.toContain("hidden")
+    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg"]))
+    expect(classesOf(cells[2])).toContain("sm:hidden")
+    for (const column of [headers[3], headers[4], cells[3], cells[4]]) {
+      expect(classesOf(column)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
+    }
+    expect(cells[2]!.textContent).toBe(cells[4]!.textContent)
+    const trigger = headers[2]!.querySelector("[data-testid=phone-figure-menu]")!
+    openPickerMenu(trigger)
+    expect(pickerMenuLabels()).toEqual(["Current", "Previous", "Date"])
+    pickFromMenu(trigger, "Previous")
+    expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe(cells[3]!.textContent)
   })
 })

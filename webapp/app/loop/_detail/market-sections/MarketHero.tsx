@@ -7,9 +7,7 @@ import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
-import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
-import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
+import { poolLearnLinks } from "@/app/lib/detail-page/learn-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
@@ -20,6 +18,7 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  HeroTitlePhoneTag,
   HeroTwoPartTitle,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
@@ -29,6 +28,22 @@ type MarketHeroProps = {
   actions?: React.ReactNode
   className?: string
   hideIdentity?: boolean
+}
+
+/**
+ * The pool's three links (C36): the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the
+ * pair and DeFiLlama; the page also puts them on a phone's back row (C40).
+ */
+export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
+  const [first, second] = detail.hero.visuals
+  const links = poolLearnLinks({
+    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
+    chainLabel: detail.hero.chain,
+    poolKey: detail.market.poolId,
+    realNetwork: useNetworkMode() === null,
+    symbols: [first?.symbol ?? "", second?.symbol ?? ""],
+  })
+  return <HeroLinks links={links} />
 }
 
 export function MarketHeroIdentity({
@@ -45,19 +60,6 @@ export function MarketHeroIdentity({
   const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : (contract?.explorerHref ?? null)
-  const xHref = isSafeHeroLink(detail.pool?.hero.xUrl)
-    ? detail.pool!.hero.xUrl!
-    : `https://x.com/search?q=${encodeURIComponent(detail.market.pairLabel)}`
-  // UX21 (Josue, 5 Dec): the globe opens the pool on Uniswap: its own v4 page on a real chain, else the pools list.
-  const dex = dexLinksFor({
-    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
-    chainLabel: detail.hero.chain,
-    poolKey: detail.market.poolId,
-    realNetwork: useNetworkMode() === null,
-  })
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
   // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
@@ -90,25 +92,13 @@ export function MarketHeroIdentity({
       }
       titleMorphKey={heroMorphKey}
       title={
-        // Phones: the pair on the title line, "Borrow GHO" on the line under it.
+        // Phones: only the pair on the title line; "Borrow GHO" sits on the chip row (C25).
         <h1 className={HERO_TITLE_CLASS}>
           <HeroTwoPartTitle title={title} />
         </h1>
       }
-      contractLine={
-        <HeroContractLine {...identity} />
-      }
-      // The same three links as the Borrow and Lend detail heroes: website, X and share.
-      links={
-        <HeroLinks
-          dex={dex}
-          explorerHref={websiteHref}
-          xLabel="X"
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() => openExternal(xHref)}
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      contractLine={<HeroContractLine {...identity} lead={<HeroTitlePhoneTag title={title} />} />}
+      links={<MarketHeroLinks detail={detail} />}
       actions={actions}
     />
   )

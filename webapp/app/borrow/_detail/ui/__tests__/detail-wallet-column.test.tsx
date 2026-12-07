@@ -105,12 +105,17 @@ describe("Assets You Can Borrow in the Activity History's look", () => {
     for (const cell of cells) {
       expect(classesOf(cell)).toEqual(expect.arrayContaining(["py-2.5", "align-middle"]))
     }
-    // The # at the table's 13px, and from xl only (it is hidden beside the sidebar below xl).
+    // The # at the table's 13px, on phones and from xl (it is hidden beside the sidebar from sm to xl).
     expect(classesOf(cells[0])).toEqual(expect.arrayContaining(["text-[13px]", "sm:max-xl:hidden"]))
     expect(classesOf(cells[0])).not.toContain("text-[15px]")
+    expect(classesOf(cells[0])).not.toContain("hidden")
     expect(classesOf(within(table).getByRole("columnheader", { name: "#" }))).toContain("sm:max-xl:hidden")
-    // APY: a 14px figure, right-aligned.
-    expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["text-[14px]", "tabular-nums", "text-right"]))
+    // C49: a phone's one figure (APY first), right-aligned; from sm APY's own column, a 14px figure.
+    expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
+    expect(cells[2]!.textContent).toBe(cells[3]!.textContent)
+    expect(classesOf(cells[3])).toEqual(
+      expect.arrayContaining(["text-[14px]", "tabular-nums", "text-right", "max-sm:hidden"]),
+    )
   })
 
   it("draws the asset on one line: its 20px icon, its name (a link) and its ticker muted", () => {

@@ -91,7 +91,7 @@ export function ActionMetricHelp({ text, topic }: { text: string; topic?: string
       <button
         ref={buttonRef}
         type="button"
-        className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-area relative inline-flex size-4 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={ariaLabel}
         aria-describedby={open ? tooltipId : undefined}
         aria-expanded={open}

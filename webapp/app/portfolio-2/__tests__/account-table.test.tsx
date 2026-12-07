@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -17,6 +17,7 @@ import {
   accountTableLayout,
   narrowTableClass,
 } from "../tabs/account-table"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 afterEach(cleanup)
 
@@ -170,9 +171,71 @@ describe("AccountAction", () => {
 // their sub-lines ("$18,297 available", "USDC · 5.21% APR") truncated. The value columns now keep their xl proportions.
 describe("the table between md and xl", () => {
   it("keeps the value columns' proportional widths and narrows the Asset column", () => {
-    const classes = narrowTableClass(["sm", "phone", "sm"]).split(/\s+/)
+    const classes = narrowTableClass(3, 1).split(/\s+/)
     expect(classes).not.toContain("md:max-xl:[&_col]:!w-auto")
     expect(classes).toContain("md:max-xl:[&_col:nth-child(2)]:!w-[27%]")
     expect(classes).toContain("max-sm:[&_col]:!w-auto")
+  })
+})
+
+// C49 (Josue 7 Dec 2026): the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
+// header's menu picks, the column marked "phone" first.
+describe("a Portfolio table on a phone", () => {
+  it("keeps #, the asset and one value column, which its header's menu switches for every row", () => {
+    render(
+      <AccountTable
+        columns={[
+          { id: "collateral", label: "Collateral", kind: "metric", showFrom: "sm" },
+          { id: "debt", label: "Debt", kind: "metric", showFrom: "phone" },
+          { id: "health", label: "Health factor", kind: "compact", showFrom: "sm" },
+        ]}
+      >
+        <AccountTableRow
+          icon={null}
+          title="WETH / USDC"
+          subtitle="Uniswap v3"
+          cells={[
+            <AccountFigure key="collateral" value="$1,000" caption="$600 available" />,
+            <AccountFigure key="debt" value="$400" />,
+            <AccountFigure key="health" value="2.10" />,
+          ]}
+        />
+      </AccountTable>,
+    )
+    const table = screen.getByRole("table")
+    const [header, row] = within(table).getAllByRole("row")
+    const headers = Array.from(header!.children)
+    const cells = Array.from(row!.children)
+    // The # shows on phones (28px) and from xl; the actions only from xl.
+    for (const cell of [headers[0], cells[0]]) {
+      expect(classesOf(cell)).toEqual(expect.arrayContaining(["sm:max-xl:hidden", "max-sm:pl-1"]))
+      expect(classesOf(cell)).not.toContain("max-xl:hidden")
+    }
+    expect(classesOf(table)).toEqual(
+      expect.arrayContaining([
+        "max-sm:[&_col:first-child]:!table-column",
+        "max-sm:[&_col:first-child]:!w-7",
+        "max-sm:[&_col:nth-child(3)]:hidden",
+      ]),
+    )
+    // Debt first: the one value column a phone shows, right-aligned and ending the strip; the others hide there.
+    const shown = (index: number) => !classesOf(cells[2 + index]).includes("max-sm:hidden")
+    expect([0, 1, 2].map(shown)).toEqual([false, true, false])
+    expect(classesOf(cells[3])).toContain("max-sm:text-right")
+    expect(classesOf(headers[3])).toContain("max-sm:rounded-r-lg")
+    // The caption stays from sm: a phone row is one figure.
+    expect(classesOf(screen.getByText("$600 available"))).toContain("max-sm:hidden")
+
+    const trigger = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
+    expect(trigger.textContent).toBe("Debt")
+    openPickerMenu(trigger)
+    expect(pickerMenuLabels()).toEqual(["Collateral", "Debt", "Health factor"])
+    pickFromMenu(trigger, "Health factor")
+    const [nextHeader, nextRow] = within(table).getAllByRole("row")
+    const next = Array.from(nextRow!.children)
+    expect([2, 3, 4].map((index) => !classesOf(next[index]).includes("max-sm:hidden"))).toEqual([false, false, true])
+    expect(nextHeader!.children[4]!.querySelector("[data-testid=phone-figure-menu]")!.textContent).toBe("Health factor")
+    expect(classesOf(table)).toEqual(expect.arrayContaining(["max-sm:[&_col:nth-child(4)]:hidden"]))
+    expect(classesOf(table)).not.toContain("max-sm:[&_col:nth-child(5)]:hidden")
   })
 })

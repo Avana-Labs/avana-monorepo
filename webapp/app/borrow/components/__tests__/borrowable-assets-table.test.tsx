@@ -1,5 +1,6 @@
 import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { BorrowableAssetsPanel } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
 import { ActionIcon } from "@/app/components/action-icon"
@@ -53,20 +54,30 @@ describe("BorrowableAssetsPanel loan variant", () => {
   })
 
   // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
-  it("keeps the borrow APR on phones with Available as its sub-line, and hides the other columns", () => {
+  // C41 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
+  it("shows one phone figure a header menu picks, keeps #, and hides the other columns", () => {
     const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
     const cells = [...container.querySelectorAll("tbody tr:first-child td")]
     const headers = [...container.querySelectorAll("thead th")]
     const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-    expect(cells[2]).toHaveTextContent("3.40%$4.2M")
     expect(classesOf(cells[2])).toContain("max-sm:text-right")
-    const subline = cells[2]?.querySelector("div")
-    expect(subline).toHaveTextContent("$4.2M")
-    expect(subline).toHaveClass("sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums")
-    expect(headers[2]?.querySelector("[data-phone-header]")?.textContent).toBe("Borrow APR·Available")
+    const phone = () => cells[2]?.querySelector("[data-testid=phone-figure-value]")
+    expect(phone()).toHaveClass("sm:hidden")
+    const menu = headers[2]!.querySelector("[data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
+      "Total Borrows",
+      "Borrow APR",
+      "Available",
+      "Utilization",
+    ])
+    pickFromMenu(menu, "Available")
+    expect(phone()).toHaveTextContent("$4.2M")
+    pickFromMenu(menu, "Borrow APR")
+    expect(phone()).toHaveTextContent("3.40%")
 
-    const hiddenBelow = ["max-xl:hidden", null, null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
+    const hiddenBelow = [null, null, null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
     hiddenBelow.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)

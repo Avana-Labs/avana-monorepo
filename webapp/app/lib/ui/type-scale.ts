@@ -15,7 +15,7 @@ export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
 
 /**
  * The app's one type scale (DS1), taken from the Rewards page, so nothing competes with a page's one large figure: a
- * 22/24px page title, 15/16px regular section titles and tabs (the breadcrumb's current page, UX4) over a 13px muted
+ * 22/24px page title, 17/18px regular section titles and tabs (C22: a notch over the 15/16px body text) over a 13px muted
  * count, one hero figure under its
  * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
  * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 34px
@@ -33,10 +33,11 @@ export const HERO_FIGURE_CLASS = "text-[26px] font-normal tracking-[-0.02em] md:
 export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-foreground"
 
 /**
- * A section's title (Trending, Stablecoins, Featured, For you, Tokens, Pools): the detail pages' breadcrumb current
- * page ("crvUSD / USDC" in "Borrow › crvUSD / USDC"): 15px, 16px from md, normal weight, in the foreground colour (UX4).
+ * A section's title (About, Protocol parameters, Transactions, Trending, For you, Tokens, Pools): 17px, 18px from md,
+ * normal weight, in the foreground colour. C22 (Josue, 7 Dec 2026): one notch over the 15/16px paragraphs under it, so
+ * a title reads as a title on every page (detail pages, Portfolio, Umbrella, Rewards), phones and desktop alike.
  */
-export const SECTION_TITLE_CLASS = "text-[15px] font-normal text-foreground md:text-[16px]"
+export const SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground md:text-[18px]"
 
 /**
  * A Portfolio rail section's title (Hot markets, Activity): the section title itself, For you's (UX22, Josue 5 Dec:
@@ -49,12 +50,22 @@ export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-fore
 
 /**
  * A section tab's label (Collateral / Borrowable, Wallet / Earn / Borrow / Loop, Season 1 / Referral): the section
- * title's type, 15px, 16px from md, normal weight (UX4). The tab strip keeps it muted until it is chosen.
+ * title's type, 17px, 18px from md, normal weight (UX4, C22). The tab strip keeps it muted until it is chosen.
  */
-export const TAB_CLASS = "text-[15px] font-normal md:text-[16px]"
+export const TAB_CLASS = "text-[17px] font-normal md:text-[18px]"
 
 /** The underline tab strip's list (Rewards' Season 1 / Referral / Leaderboard): 24px gaps, 28px from sm. */
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
+
+/**
+ * C24 (Josue, 7 Dec 2026): on a phone a page's section tab strip (Portfolio's Wallet / Earn / Borrow / Loop, Rewards')
+ * fills its row: equal columns with centred labels, the chosen tab's underline across its whole column. Added to the
+ * strip's own classes; from sm up the tabs keep their own widths.
+ */
+export const TAB_FILL_LIST_CLASS = "max-sm:w-full max-sm:gap-0 max-sm:px-0"
+
+/** Each tab of such a strip: an equal column on a phone. */
+export const TAB_FILL_CLASS = "max-sm:flex-1 max-sm:text-center"
 
 /** A stat's label over its figure: 12px muted. */
 export const STAT_LABEL_CLASS = "text-[12px] text-muted-foreground"
@@ -118,7 +129,8 @@ export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal 
  * A row's button: the shared button's 28px control size (h-7, 13px; B1), with one minimum width so the buttons of a
  * list line up.
  */
-export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "min-w-[88px]")
+// 28px tall, so a touch screen gets a 44px touch area around it (globals.css `tap-area-y`).
+export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "tap-area-y relative min-w-[88px]")
 
 /** A table's asset icon: 32px (the Loop table's), single or in an overlapped pair. */
 export const ASSET_ICON_PX = 32

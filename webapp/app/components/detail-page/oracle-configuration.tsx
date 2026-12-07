@@ -14,7 +14,7 @@ import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 // The 13px list text and 12px caption: the size this layout was drawn at (the table cell class is now the list pages'
 // 15px), so it matches the page's other detail tables (lib/ui/detail-table.ts).
-import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /**
@@ -108,24 +108,18 @@ const HELP = {
   assetSource: "Aave V4's oracle. The protocol reads this asset's price from it.",
 } as const
 
-const EXPLAIN = {
-  lp: "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.",
-  asset: "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.",
-} as const
-
 /** Providers with a logo in the asset icons. */
 const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "AAVE" }
 
-/** The group row above a market's feeds: the role its price plays. */
-const ROLE_LABEL = {
-  collateral: "Collateral · {asset}",
-  loan: "Loan · {asset}",
-  supply: "Supply · {asset}",
-} as const
+/** What the Updates column's "24h / 0.25%" means. */
+const UPDATES_HELP = "The feed updates at least this often, or sooner when the price moves by this much."
 
 /** A table cell's text: the Portfolio 2 list text, on one line. */
 const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 truncate px-2 align-middle")
-const HEAD_CLASS = cn(STAT_LABEL_CLASS, "h-8 truncate border-b border-border/60 px-2 text-left align-middle font-normal")
+const HEAD_CLASS = cn(
+  STAT_LABEL_CLASS,
+  "h-8 truncate border-b border-border/60 px-2 text-left align-middle font-normal",
+)
 
 function Label({ text, help }: { text: string; help: string }) {
   const { t } = useTranslation()
@@ -224,11 +218,12 @@ function FeedName({ feed }: { feed: OracleFeed }) {
 type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string }
 
 /**
- * The feed table: Feed | Provider | Heartbeat / Deviation | Latest price, grouped under the market's side, with
- * the age of the latest price and who reported it under it. From `sm` a table in 32px rows; on a phone each feed is a
- * stacked block, its name then its values in pairs.
+ * The feed table: Feed | Provider | Updates (the heartbeat and the deviation that make the feed update) | Latest price;
+ * the price's age is the price column's (C29). No group row naming the market's side: the price's unit above says it
+ * (C34, Josue 7 Dec 2026). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
+ * values in pairs.
  */
-function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; nowMs: number; loading: boolean }) {
+function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
   const { t, language } = useTranslation()
   const { price } = useCurrency()
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
@@ -240,7 +235,9 @@ function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; no
         : source === "sandbox"
           ? t("Not on chain")
           : [
-              feed.heartbeatSeconds != null && feed.heartbeatSeconds > 0 ? formatDuration(feed.heartbeatSeconds, locale) : null,
+              feed.heartbeatSeconds != null && feed.heartbeatSeconds > 0
+                ? formatDuration(feed.heartbeatSeconds, locale)
+                : null,
               feed.deviationBps != null && feed.deviationBps > 0 ? formatBps(feed.deviationBps, locale) : null,
             ]
               .filter((part): part is string => part !== null)
@@ -252,14 +249,6 @@ function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; no
       latest: feed.priceUsd != null && feed.priceUsd > 0 ? price(feed.priceUsd) : t("Not read yet"),
     }
   })
-  const group = oracle.role ? t(ROLE_LABEL[oracle.role.kind]).replace("{asset}", oracle.role.asset) : null
-  const reporters = [...new Set(rows.map((row) => t(row.provider)))].join(", ")
-  const footer =
-    oracle.oracleUpdatedAt != null
-      ? t("Last updated {age} · Reported by {provider}")
-          .replace("{age}", formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs))
-          .replace("{provider}", reporters)
-      : t("Reported by {provider}").replace("{provider}", reporters)
   const bar = <Skeleton className="h-3 w-16 rounded-xs" />
   const cell = (value: ReactNode) => (loading ? bar : value)
 
@@ -276,18 +265,13 @@ function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; no
           <tr>
             <th className={cn(HEAD_CLASS, "pl-0")}>{t("Feed")}</th>
             <th className={HEAD_CLASS}>{t("Provider")}</th>
-            <th className={HEAD_CLASS}>{t("Heartbeat / Deviation")}</th>
+            <th className={HEAD_CLASS} title={t(UPDATES_HELP)}>
+              {t("Updates")}
+            </th>
             <th className={cn(HEAD_CLASS, "pr-0 text-right")}>{t("Latest price")}</th>
           </tr>
         </thead>
         <tbody>
-          {group ? (
-            <tr>
-              <td colSpan={4} className={cn(STAT_LABEL_CLASS, "h-8 truncate pt-1 align-bottom font-medium text-foreground")}>
-                {group}
-              </td>
-            </tr>
-          ) : null}
           {rows.map((row, index) => (
             <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
               <td className={cn(CELL_CLASS, "pl-0")}>{cell(<FeedName feed={row.feed} />)}</td>
@@ -302,15 +286,18 @@ function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; no
       </table>
 
       <div className="sm:hidden">
-        {group ? <div className={cn(STAT_LABEL_CLASS, "pb-1 font-medium text-foreground")}>{group}</div> : null}
         {rows.map((row, index) => (
-          <div key={`${row.feed.pair}:${index}`} className="border-t border-border/60 py-2.5" data-testid="oracle-feed-card">
+          <div
+            key={`${row.feed.pair}:${index}`}
+            className="border-t border-border/60 py-2.5"
+            data-testid="oracle-feed-card"
+          >
             <div className={cn(LIST_TEXT_CLASS, "flex min-w-0")}>{cell(<FeedName feed={row.feed} />)}</div>
             <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
               {(
                 [
                   ["Provider", <ProviderValue key="provider" provider={row.provider} />],
-                  ["Heartbeat / Deviation", row.cadence],
+                  ["Updates", row.cadence],
                   ["Latest price", row.latest],
                 ] as const
               ).map(([label, value]) => (
@@ -324,10 +311,6 @@ function FeedTable({ oracle, nowMs, loading }: { oracle: OracleConfiguration; no
             </dl>
           </div>
         ))}
-      </div>
-
-      <div className={cn(LIST_CAPTION_CLASS, "mt-2 flex min-h-4 items-center")} suppressHydrationWarning>
-        {loading ? bar : footer}
       </div>
     </div>
   )
@@ -367,9 +350,11 @@ function LiveDot({ pulse }: { pulse: number }) {
 }
 
 /**
- * Oracle Configuration, in two columns from `lg`: the oracle and market prices (each figure on one line, its unit
- * under it), how the price is built and the contract the protocol reads; beside them the feed table. One column below
- * `lg`, the table under the text. While the oracle loads every row keeps its place with bars, so the height holds.
+ * Oracle Configuration: the title with the contract the protocol reads at its end, then, in two columns from `lg`, the
+ * oracle price (on one line, its unit and its age under it) and the feed table. C29 (Josue, 7 Dec 2026, version C): no
+ * paragraph on how the price is built (the contract's help says it) and no "Last updated · Reported by" line under the
+ * table (the price's age says it), so both columns are short and the section reads as one block. One column below `lg`,
+ * the table under the price. While the oracle loads every row keeps its place with bars, so the height holds.
  */
 export function OracleConfigurationSection({
   oracle,
@@ -395,8 +380,22 @@ export function OracleConfigurationSection({
 
   return (
     <section aria-label={t("Oracle Configuration")} className="space-y-6" data-testid="oracle-configuration">
-      {/* The detail pages' shared section title, as every other section on the page. */}
-      <h2 className={SECTION_TITLE_CLASS}>{t("Oracle Configuration")}</h2>
+      {/* The detail pages' shared section title, as every other section on the page, the contract at its end. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className={SECTION_TITLE_CLASS}>{t("Oracle Configuration")}</h2>
+        {contract ? (
+          <div className="relative flex min-w-0" data-testid="oracle-contract">
+            <AddressChip
+              address={contract.address}
+              label={t("Oracle Contract")}
+              help={lp ? HELP.lpSource : HELP.assetSource}
+              explorerHref={contract.href ?? null}
+              iconSrc={aboutChipIconSrc(contract.href ?? null, mode, contract.address)}
+              testId="oracle-address-chip"
+            />
+          </div>
+        ) : null}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
         <div className="min-w-0">
@@ -422,26 +421,9 @@ export function OracleConfigurationSection({
               </>
             ) : null}
           </div>
-
-          {/* The oracle price alone: the market price beside it added a second, near-identical figure. */}
-          <div className="my-5 border-t border-border" />
-          <p className="text-[13px] leading-5 text-muted-foreground">{t(lp ? EXPLAIN.lp : EXPLAIN.asset)}</p>
-          {contract ? (
-            <div className="mt-4">
-              <Label text="Oracle Contract" help={lp ? HELP.lpSource : HELP.assetSource} />
-              <div className="relative mt-2 flex min-w-0 flex-wrap">
-                <AddressChip
-                  address={contract.address}
-                  explorerHref={contract.href ?? null}
-                  iconSrc={aboutChipIconSrc(contract.href ?? null, mode, contract.address)}
-                  testId="oracle-address-chip"
-                />
-              </div>
-            </div>
-          ) : null}
         </div>
 
-        <FeedTable oracle={oracle} nowMs={nowMs} loading={loading} />
+        <FeedTable oracle={oracle} loading={loading} />
       </div>
     </section>
   )

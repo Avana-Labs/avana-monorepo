@@ -50,7 +50,7 @@ export function NetworkSwitchBanner() {
           type="button"
           onClick={finishNetworkSwitch}
           aria-label={t("Dismiss")}
-          className="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-amber-500/10"
+          className="tap-area relative inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-amber-500/10"
         >
           <X className="size-4" />
         </button>

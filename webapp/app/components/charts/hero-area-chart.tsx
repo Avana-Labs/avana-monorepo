@@ -116,7 +116,9 @@ export function buildHeroAreaGeometry(
   // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
   const bottom = footerInset > 0 ? footerInset : axes ? 34 : 8
   const left = 0
-  const right = axes ? (width < 640 ? 40 : 58) : 0
+  // C35 (Josue, 7 Dec 2026): the gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
+  // pulse (18px radius), so the line and its live dot stop short of the numbers instead of running into them.
+  const right = axes ? (width < 640 ? 68 : 78) : 0
   const values = data.map((point) => point.value)
   const rawMin = Math.min(...values)
   const rawMax = Math.max(...values)

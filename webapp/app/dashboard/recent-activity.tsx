@@ -23,7 +23,10 @@ import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activ
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
-import { activityKindLabelKey, PORTFOLIO_ACTIVITY_KIND_CONFIG } from "@/app/components/detail-transaction-table/kind-configs"
+import {
+  activityKindLabelKey,
+  PORTFOLIO_ACTIVITY_KIND_CONFIG,
+} from "@/app/components/detail-transaction-table/kind-configs"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -125,6 +128,8 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   supply: -1,
   repay: -1,
   pledge: -1,
+  // Tokens became LP inside the wallet: nothing left it.
+  addLiquidity: 0,
   stake: -1,
   open: -1,
   addCollateral: -1,
@@ -404,62 +409,74 @@ export function RecentActivity({
                   ? t(item.row.label)
                   : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : activityTitleSymbol(item.row)}`
               return (
-                <li
-                  key={item.row.id}
-                  role="link"
-                  tabIndex={0}
-                  aria-label={`${t("View transaction")}: ${title}`}
-                  onClick={open}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault()
-                      open()
-                    }
-                  }}
-                  data-testid="activity-rail-row"
-                  className={cn(
-                    "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
-                    listRow.row,
-                    panel ? "px-4 py-2" : "px-3",
-                  )}
-                >
-                  {pair ? (
-                    <span className={cn("relative", listRow.icon)} aria-hidden>
-                      <TokenIcon symbol={pair[0]} size="sm" className={cn("absolute left-0 top-0", listRow.pairIcon)} />
-                      <TokenIcon
-                        symbol={pair[1]}
-                        size="sm"
-                        className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-background", listRow.pairIcon)}
-                      />
-                    </span>
-                  ) : item.type === "activity" ? (
-                    <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className={listRow.icon} />
-                  ) : (
-                    <span className={cn("grid place-items-center rounded-full bg-muted", listRow.icon)} aria-hidden>
-                      {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <div className={cn("truncate text-foreground", panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5")}>
-                      {title}
-                    </div>
-                    <div
-                      className={cn(
-                        "flex min-w-0 items-center gap-1.5 leading-4 text-muted-foreground",
-                        panel ? "text-[12px]" : "text-[12.5px]",
-                      )}
-                    >
-                      {pending && item.type === "activity" ? <PendingDot /> : null}
-                      <span className="truncate">
-                        {pending ? t("Pending") : panel ? value(item) : age}
+                // The list item stays a list item (a role on the <li> itself hid it from the list); the row inside is the link.
+                <li key={item.row.id}>
+                  <div
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`${t("View transaction")}: ${title}`}
+                    onClick={open}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault()
+                        open()
+                      }
+                    }}
+                    data-testid="activity-rail-row"
+                    className={cn(
+                      "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+                      listRow.row,
+                      panel ? "px-4 py-2" : "px-3",
+                    )}
+                  >
+                    {pair ? (
+                      <span className={cn("relative", listRow.icon)} aria-hidden>
+                        <TokenIcon
+                          symbol={pair[0]}
+                          size="sm"
+                          className={cn("absolute left-0 top-0", listRow.pairIcon)}
+                        />
+                        <TokenIcon
+                          symbol={pair[1]}
+                          size="sm"
+                          className={cn(
+                            "absolute bottom-0 right-0 rounded-full ring-2 ring-background",
+                            listRow.pairIcon,
+                          )}
+                        />
                       </span>
+                    ) : item.type === "activity" ? (
+                      <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className={listRow.icon} />
+                    ) : (
+                      <span className={cn("grid place-items-center rounded-full bg-muted", listRow.icon)} aria-hidden>
+                        {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div
+                        className={cn(
+                          "truncate text-foreground",
+                          panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
+                        )}
+                      >
+                        {title}
+                      </div>
+                      <div
+                        className={cn(
+                          "flex min-w-0 items-center gap-1.5 leading-4 text-muted-foreground",
+                          panel ? "text-[12px]" : "text-[12.5px]",
+                        )}
+                      >
+                        {pending && item.type === "activity" ? <PendingDot /> : null}
+                        <span className="truncate">{pending ? t("Pending") : panel ? value(item) : age}</span>
+                      </div>
                     </div>
+                    {panel ? (
+                      <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
+                    ) : (
+                      <span className="font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
+                    )}
                   </div>
-                  {panel ? (
-                    <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
-                  ) : (
-                    <span className="font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
-                  )}
                 </li>
               )
             })}

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
@@ -60,26 +61,36 @@ function renderTable(onViewMarket = vi.fn()) {
   return { ...view, table }
 }
 
-// M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word.
+// M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41 (7 Dec
+// 2026): a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
-  it("keeps the pair and its fee APR, with the max LTV as the APR's sub-line", () => {
+  it("shows one figure a header menu picks, Total Pledged first, and the fee APR from sm", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(7)
-    const subline = cells[2]?.querySelector("div")
-    expect(subline?.textContent).toBe(formatLtvPct(78))
-    expect(subline).toHaveClass("sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums")
+    const phone = () => cells[2]?.querySelector("[data-testid=phone-figure-value]")
+    expect(phone()).toHaveClass("sm:hidden")
+    expect(phone()?.textContent).toContain("65.8")
     expect(classesOf(cells[2])).toContain("max-sm:text-right")
-    expect(table.querySelectorAll("thead th")[2]?.querySelector("[data-phone-header]")?.textContent).toBe(
-      "Fee APR (24h)·Max LTV",
-    )
+    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    openPickerMenu(menu)
+    expect(pickerMenuLabels()).toEqual([
+      "Total Pledged",
+      "Fee APR (24h)",
+      "Max LTV",
+      "Utilization",
+    ])
+    pickFromMenu(menu, "Max LTV")
+    expect(phone()?.textContent).toBe(formatLtvPct(78))
+    pickFromMenu(menu, "Utilization")
+    expect(phone()?.querySelector("[role=img]")?.getAttribute("aria-label")).toMatch(/^Utilization /)
   })
 
-  it("hides Total Pledged, Max LTV, Utilization, the action and # below the width each fits from", () => {
+  it("hides Total Pledged, Max LTV, Utilization and the action below the width each fits from; # stays", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     const headers = [...table.querySelectorAll("thead th")]
-    const hiddenBelow = ["max-xl:hidden", null, null, "max-lg:hidden", "max-sm:hidden", "max-lg:hidden", "max-md:hidden"]
+    const hiddenBelow = [null, null, null, "max-lg:hidden", "max-sm:hidden", "max-lg:hidden", "max-md:hidden"]
     hiddenBelow.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)

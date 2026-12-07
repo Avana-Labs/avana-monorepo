@@ -36,6 +36,12 @@ import {
  * collateral and debt positions come from the chain (the Spoke and the LP vault, see
  * `use-chain-borrow-positions`). Actions go through the production transaction adapter.
  */
+/**
+ * Turns the wallet's tokens into a pool's LP in place (C44's "Get LP"): the Sandbox's engine has it; a chain session has
+ * none (null), where the Pledge card links to the pool's DEX or the faucet instead.
+ */
+export type GetLp = (marketId: string) => Promise<unknown>
+
 export function useBorrowSession({
   walletId,
   readAdapter: injectedReadAdapter,
@@ -203,6 +209,7 @@ export function useBorrowSession({
       hydrateWalletLpBalances,
       hydrateAccountPositions,
       positionsLoaded: Boolean(injectedReadAdapter) || loadedPositionsWallet === walletId,
+      getLp: null as GetLp | null,
     }),
     [
       state,

@@ -2,6 +2,10 @@ import "@testing-library/jest-dom/vitest"
 import { beforeEach, vi } from "vitest"
 import { setActiveCurrency } from "@/app/lib/currency/active-rate"
 import { resetCanonicalPrices } from "@/app/lib/prices/canonical"
+import { preloadPickerMenu } from "@/app/components/picker-menu"
+
+// PickerMenu loads its Radix dropdown on first use in the app; tests drive the loaded menu straight away.
+await preloadPickerMenu()
 
 // The shared USD formatters read a module-level active currency. Reset it to USD
 // before every test so one test selecting a non-USD currency can't leak into

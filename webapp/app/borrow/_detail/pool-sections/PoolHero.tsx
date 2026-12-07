@@ -6,9 +6,8 @@ import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getPoolHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
-import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
+import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
+import { poolLearnLinks } from "@/app/lib/detail-page/learn-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
@@ -19,7 +18,6 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
-  POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
 type PoolHeroProps = {
@@ -31,33 +29,17 @@ type PoolHeroProps = {
 }
 
 /**
- * The pool's round links (website, X, share). The identity row shows them from `sm` up; on phones the page puts them
- * at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`), so they no longer take a row of their own.
+ * The pool's three links (C36): the pool's DEX (its pools list: the page has no DEX pool address), X on the pair and
+ * DeFiLlama, in the identity row on desktop only (C20).
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
-  const { t } = useTranslation()
-  const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : (contract?.explorerHref ?? null)
-  const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
-  // UX21 (Josue, 5 Dec): the globe opens the pool's DEX. The page has no DEX pool address, so its row is the pools list.
-  const dex = dexLinksFor({
+  const links = poolLearnLinks({
     venue: detail.row.dexLabel || detail.hero.venue,
     chainLabel: detail.hero.chain,
     realNetwork: useNetworkMode() === null,
+    symbols: detail.hero.visuals.map((visual) => visual.symbol),
   })
-  return (
-    <HeroLinks
-      dex={dex}
-      explorerHref={websiteHref}
-      xLabel={t("X")}
-      onWebsite={() => openExternal(websiteHref)}
-      onX={() => openExternal(xHref)}
-      onShare={() => navigator.clipboard.writeText(window.location.href)}
-      shareIconClassName={POOL_SHARE_ICON_CLASS}
-    />
-  )
+  return <HeroLinks links={links} />
 }
 
 export function PoolHeroIdentity({
@@ -98,7 +80,6 @@ export function PoolHeroIdentity({
     <HeroIdentityFrame
       className={className}
       leading={leading}
-      linksFrom="sm"
       icons={
         <HeroAvatarPair>
           <MorphPart morphKey={heroMorphKey} part="icon">

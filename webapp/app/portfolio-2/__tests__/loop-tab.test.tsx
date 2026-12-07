@@ -102,7 +102,8 @@ describe("Portfolio 2 Loop tab", () => {
     const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the leverage sits under the net APY.
     expect(headers).toEqual(["#", "Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
-    expect(cells[3]!.querySelector("[data-phone-header]")?.textContent).toBe("Net APY·Position")
+    // C49: a phone's one figure is picked from the column's menu, Net APY first.
+    expect(cells[3]!.querySelector("[data-testid=phone-figure-menu]")?.textContent).toBe("Net APY")
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     // Riskiest first: health 1.80 before 2.70.
@@ -129,20 +130,20 @@ describe("Portfolio 2 Loop tab", () => {
 
   // M1: no width scrolls the table. Below sm a loop keeps its Asset and its net APY, right-aligned with the
   // position's value under it; the collateral and health factor come back from sm; from xl the row ends on Loop.
-  it("fits its loops whole at every width: on a phone, the asset, then the net APY over the position's value", () => {
+  it("fits its loops whole at every width: on a phone, #, the asset, then the net APY", () => {
     renderLoopTab()
     const table = screen.getAllByRole("table")[0]!
     expect(table.className).toContain("!min-w-0")
     expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[0]).toContain("sm:max-xl:hidden")
     expect(headers[2]).toContain("max-sm:hidden")
     expect(headers[3]).toContain("max-sm:text-right")
     expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
     expect(headers[4]).toContain("max-sm:hidden")
     expect(headers[5]).toContain("max-xl:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getByText(/^Position \$/).className).toContain("sm:hidden")
+    expect(within(row).queryByText(/^Position \$/)).toBeNull()
     expect(within(row).getByText(/^at \d\.\d×$/).className).toContain("max-sm:hidden")
   })
 

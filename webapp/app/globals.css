@@ -607,23 +607,30 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 640px;
   }
-}
 
-html[data-lighthouse-audit="true"] *,
-html[data-lighthouse-audit="true"] *::before,
-html[data-lighthouse-audit="true"] *::after {
-  animation-duration: 0ms !important;
-  animation-delay: 0ms !important;
-  transition-duration: 0ms !important;
-  transition-delay: 0ms !important;
-  scroll-behavior: auto !important;
-}
+  /*
+   * Touch area for a control drawn smaller than a finger: on a touch screen an invisible box at least
+   * --tap-min (44px, Apple's minimum) wide and tall is centred on the control, so its look does not change.
+   * `tap-area` grows both ways, for a control on its own (an info or close icon); `tap-area-y` grows only
+   * in height, for controls side by side (range tabs, sort headers), so neighbours do not overlap. The
+   * control must be positioned (`relative`) and must not use its own ::after.
+   */
+  @media (pointer: coarse) {
+    .tap-area::after,
+    .tap-area-y::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, var(--tap-min, 44px));
+      height: max(100%, var(--tap-min, 44px));
+      transform: translate(-50%, -50%);
+    }
 
-html[data-lighthouse-audit="true"] .reveal-in {
-  opacity: 1 !important;
-  transform: none !important;
-  animation: none !important;
-  will-change: auto !important;
+    .tap-area-y::after {
+      width: 100%;
+    }
+  }
 }
 
 .loading-progress-head {
@@ -706,8 +713,7 @@ html[data-lighthouse-audit="true"] .reveal-in {
 
 /* Content reveal: the real view fades + lifts in as the client-gated skeleton
    clears, so the placeholder→content swap reads as a smooth reveal instead of a
-   hard pop. Honors reduced-motion below and is disabled under the
-   lighthouse-audit reset above. Skeleton bodies themselves intentionally have no
+   hard pop. Honors reduced-motion below. Skeleton bodies themselves intentionally have no
    entrance animation because the runtime can remount an identical loading tree
    several times while providers hydrate; replaying an entrance on every remount
    flashes the whole page. */
@@ -753,6 +759,66 @@ button,
   100% {
     opacity: 1;
     transform: translateX(6px);
+  }
+}
+
+/* The wallet panels' phone sheet (header-panel.tsx, C46): up from the bottom like the phone menu's sheets. */
+@keyframes header-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes header-sheet-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes header-sheet-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes header-sheet-scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.header-sheet[data-state="open"] {
+  animation: header-sheet-up 300ms ease-out;
+}
+
+.header-sheet[data-state="closed"] {
+  animation: header-sheet-down 220ms ease-in forwards;
+}
+
+.header-sheet-scrim[data-state="open"] {
+  animation: header-sheet-scrim-in 200ms ease-out;
+}
+
+.header-sheet-scrim[data-state="closed"] {
+  animation: header-sheet-scrim-out 200ms ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-sheet,
+  .header-sheet-scrim {
+    animation: none !important;
   }
 }
 

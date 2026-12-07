@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowUpRightLong, ChevronLeft, ChevronRight } from "@/app/components/icons"
+import { ArrowUpRightLong, ChevronDown, ChevronLeft, ChevronRight } from "@/app/components/icons"
+import { PickerMenu } from "@/app/components/picker-menu"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
@@ -11,6 +12,8 @@ import {
   TABLE_FIT_MIN_WIDTH_CLASS,
   TABLE_FIXED,
   TABLE_PHONE_SUBLINE,
+  PHONE_FIGURE_BODY,
+  PHONE_FIGURE_HEADER,
   type TableColumnLayout,
   type TableSortDirection,
 } from "@/app/lib/ui/table-row-hover"
@@ -47,7 +50,8 @@ export function SortHeaderButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
+        // A 32px touch area (not 44): a taller one would reach into the first row, which opens a market.
+        "tap-area-y relative inline-flex items-center gap-1 whitespace-nowrap transition-colors [--tap-min:32px] hover:text-foreground",
         active && "text-foreground",
         truncate && "min-w-0 max-w-full",
       )}
@@ -86,6 +90,94 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
         </span>
         <span className="flex min-w-0">{secondary}</span>
       </span>
+    </>
+  )
+}
+
+/** One figure a phone table's switchable column can show. */
+export type PhoneFigureOption<K extends string> = { id: K; label: string }
+
+/**
+ * A phone table's switchable figure (C41/C42, Josue 7 Dec 2026): on a phone each list keeps `#`, the asset and one
+ * figure, and the figure's header is a small menu (the app's dropdown, C47) that switches the figure for every row at once.
+ * From sm the table's own header shows instead (`desktop`). Labels are passed translated.
+ */
+export function PhoneFigureMenu<K extends string>({
+  options,
+  value,
+  onChange,
+  desktop,
+}: {
+  options: readonly PhoneFigureOption<K>[]
+  value: K
+  onChange: (value: K) => void
+  /** The header shown from sm; omitted in a phone-only column (`PhoneFigureColumnHeader`). */
+  desktop?: ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {desktop !== undefined ? <span className="max-sm:hidden">{desktop}</span> : null}
+      <span className="inline-flex min-w-0 max-w-full justify-end sm:hidden">
+        <PickerMenu
+          options={options}
+          value={value}
+          onChange={onChange}
+          label={t("Figure shown")}
+          testId="phone-figure-menu"
+          triggerClassName="min-w-0 max-w-full gap-1 rounded-sm text-right text-inherit"
+          trigger={
+            <>
+              <span className="truncate">{options.find((option) => option.id === value)?.label}</span>
+              <ChevronDown aria-hidden className="size-3 shrink-0" />
+            </>
+          }
+        />
+      </span>
+    </>
+  )
+}
+
+/**
+ * The header of a detail or Portfolio table's phone figure column (C49, Josue 7 Dec 2026): phones only, the figure
+ * menu right-aligned at the strip's end. Put it right after the name's header; `PhoneFigureColumnCell` fills the rows.
+ */
+export function PhoneFigureColumnHeader<K extends string>({
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  options: readonly PhoneFigureOption<K>[]
+  value: K
+  onChange: (value: K) => void
+  className?: string
+}) {
+  return (
+    <th className={cn(PHONE_FIGURE_HEADER, className)}>
+      <PhoneFigureMenu options={options} value={value} onChange={onChange} />
+    </th>
+  )
+}
+
+/** A row's cell in a phone figure column (C49): phones only, the figure the header's menu picked, right-aligned. */
+export function PhoneFigureColumnCell({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <td className={cn(PHONE_FIGURE_BODY, className)} data-testid="phone-figure-value">
+      {/* A cell that lays itself out from the left (a token amount's `justify-start` row) ends at the right here. */}
+      <div className="flex min-w-0 justify-end [&>div]:justify-end">{children}</div>
+    </td>
+  )
+}
+
+/** A row's cell in a phone table's switchable column: the picked figure on a phone, the table's own value from sm. */
+export function PhoneFigureCell({ phone, desktop }: { phone: ReactNode; desktop: ReactNode }) {
+  return (
+    <>
+      <div className="sm:hidden" data-testid="phone-figure-value">
+        {phone}
+      </div>
+      <div className="max-sm:hidden">{desktop}</div>
     </>
   )
 }

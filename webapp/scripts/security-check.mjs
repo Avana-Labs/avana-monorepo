@@ -68,7 +68,6 @@ if (process.env.VERCEL_ENV === "production" || process.env.AVANA_DEPLOYMENT_ENV 
 const publicBypassFlags = [
   "NEXT_PUBLIC_DEV_OPEN_GATE",
   "NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE",
-  "NEXT_PUBLIC_LIGHTHOUSE_AUDIT_MODE",
 ]
 
 if (process.env.VERCEL || process.env.CI) {

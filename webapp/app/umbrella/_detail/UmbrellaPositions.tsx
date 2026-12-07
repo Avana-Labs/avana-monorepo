@@ -16,7 +16,13 @@ import { AssetCell } from "@/app/components/asset-cell"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { assetAmount, rewardValueUsd, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
+import {
+  assetAmount,
+  rewardValueUsd,
+  useUmbrella,
+  type UmbrellaActionKind,
+  type UmbrellaEntry,
+} from "@/app/lib/umbrella/session"
 import {
   TABLE_INDEX_BODY,
   TABLE_INDEX_HEADER,
@@ -175,100 +181,16 @@ export function UmbrellaPositions({
                   </td>
                 </tr>
               ) : (
-                rows.map((entry, index) => {
-                  const market = entry.market!
-                  const position = entry.position!
-                  const price = Number(market.priceUsd8) / 1e8
-                  const status = cooldownStatus(position)
-                  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
-                  const claimable = rewardValueUsd(entry)
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={cn(TABLE_ROW_CLASS, "group cursor-pointer transition-colors")}
-                      onClick={() => onSelectMarket(entry.id)}
-                    >
-                      <td className={cn(TABLE_INDEX_BODY, TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_LEFT)}>
-                        {index + 1}
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG)}>
-                        <button
-                          type="button"
-                          className="flex min-w-0 text-left"
-                          onClick={() => onSelectMarket(entry.id)}
-                        >
-                          <AssetCell
-                            icon={<TokenIcon symbol={market.symbol} size="md" />}
-                            name={`${market.symbol} ${t("reserve")}`}
-                            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
-                          />
-                        </button>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
-                        <div className="flex flex-col items-end">
-                          <span className={TABLE_CELL_NUMERIC_CLASS}>
-                            {masked(tokenAmount(position.staked, market.decimals, market.symbol))}
-                          </span>
-                          <span className={TABLE_CAPTION_CLASS}>
-                            {masked(formatUsd(assetAmount(position.staked, market.decimals) * price))}
-                          </span>
-                          {position.idle > 0n ? (
-                            <span className={TABLE_CAPTION_CLASS}>
-                              <Toned tone="text-warning">
-                                {t("{amount} not staked").replace(
-                                  "{amount}",
-                                  masked(tokenAmount(position.idle, market.decimals, market.symbol)),
-                                )}
-                              </Toned>
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
-                        <div className="flex flex-col items-end">
-                          <span className={TABLE_CELL_NUMERIC_CLASS}>
-                            <Toned tone={status === "cooling" ? "text-warning" : undefined}>
-                              {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
-                            </Toned>
-                          </span>
-                          {/* The same state the summary counts it under (AN-14): it read $1,000 under "In cooldown"
-                              while the summary had it as Ready to unstake. */}
-                          {status === "cooling" || status === "ready" ? (
-                            <span className={TABLE_CAPTION_CLASS}>
-                              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
-                                {status === "ready" ? t("Ready to unstake") : t("In cooldown")}
-                              </Toned>
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
-                        <div className="flex flex-col items-end">
-                          <span className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</span>
-                          <span className={TABLE_CAPTION_CLASS}>
-                            <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
-                          </span>
-                        </div>
-                      </td>
-                      <td
-                        className={cn("py-1.5 pr-5", TABLE_ROW_HOVER_RIGHT)}
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <HoverActionGroup className="justify-end">
-                          <Button
-                            size="table"
-                            variant="table-secondary"
-                            className={ROW_BUTTON_CLASS}
-                            disabled={!position.rewards.some((reward) => reward.amount > 0n)}
-                            onClick={() => onAction(entry.id, "claim")}
-                          >
-                            {t("Claim")}
-                          </Button>
-                        </HoverActionGroup>
-                      </td>
-                    </tr>
-                  )
-                })
+                rows.map((entry, index) => (
+                  <UmbrellaPositionRow
+                    key={entry.id}
+                    entry={entry}
+                    index={index}
+                    masked={masked}
+                    onSelectMarket={onSelectMarket}
+                    onAction={onAction}
+                  />
+                ))
               )}
             </tbody>
           </table>
@@ -278,75 +200,190 @@ export function UmbrellaPositions({
         {!rows.length ? (
           <div className="rounded-radius-lg border border-border bg-card px-4 py-6">{emptyContent}</div>
         ) : (
-          rows.map((entry) => {
-            const market = entry.market!
-            const position = entry.position!
-            return (
-              <MarketMobileCard key={entry.id} onClick={() => onSelectMarket(entry.id)}>
-                {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
-                <MarketMobileCardHeader
-                  identity={
-                    <AssetCell
-                      icon={<TokenIcon symbol={market.symbol} size="md" />}
-                      name={`${market.symbol} ${t("reserve")}`}
-                      caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
-                    />
-                  }
-                  metric={
-                    <>
-                      <div className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</div>
-                      <div className={TABLE_CAPTION_CLASS}>{t("Reward APR")}</div>
-                    </>
-                  }
-                />
-                <MarketMobileStatList>
-                  <MarketMobileStatRow
-                    label={t("Deposited")}
-                    value={masked(tokenAmount(position.staked, market.decimals, market.symbol))}
-                    valueClassName={TABLE_CELL_NUMERIC_CLASS}
-                  />
-                  {position.idle > 0n ? (
-                    <MarketMobileStatRow
-                      label={t("Supplied, not staked")}
-                      value={
-                        <Toned tone="text-warning">
-                          {masked(tokenAmount(position.idle, market.decimals, market.symbol))}
-                        </Toned>
-                      }
-                      valueClassName={TABLE_CELL_NUMERIC_CLASS}
-                    />
-                  ) : null}
-                  <MarketMobileStatRow
-                    label={t("Claimable rewards")}
-                    value={<Toned tone="text-success">{masked(formatUsd(rewardValueUsd(entry)))}</Toned>}
-                    valueClassName={TABLE_CELL_NUMERIC_CLASS}
-                  />
-                </MarketMobileStatList>
-                <div onClick={(event) => event.stopPropagation()}>
-                  <MarketMobileActionFooter>
-                    <Button
-                      variant="brand"
-                      className={CARD_BUTTON_CLASS}
-                      disabled={!position.rewards.some((reward) => reward.amount > 0n)}
-                      onClick={() => onAction(entry.id, "claim")}
-                    >
-                      {/* B2: no leading icon on a card's buttons. */}
-                      {t("Claim")}
-                    </Button>
-                    <Button
-                      variant="brand-secondary"
-                      className={CARD_BUTTON_CLASS}
-                      onClick={() => onAction(entry.id, "stake")}
-                    >
-                      {t("Stake")}
-                    </Button>
-                  </MarketMobileActionFooter>
-                </div>
-              </MarketMobileCard>
-            )
-          })
+          rows.map((entry) => (
+            <UmbrellaPositionCard
+              key={entry.id}
+              entry={entry}
+              masked={masked}
+              onSelectMarket={onSelectMarket}
+              onAction={onAction}
+            />
+          ))
         )}
       </div>
     </section>
+  )
+}
+
+/** A position on a phone: the table's row as a card, its figures, then Claim and Stake. */
+function UmbrellaPositionCard({
+  entry,
+  masked,
+  onSelectMarket,
+  onAction,
+}: {
+  entry: UmbrellaEntry
+  masked: (value: string) => string
+  onSelectMarket: (id: string) => void
+  onAction: SelectAction
+}) {
+  const { t } = useTranslation()
+  const market = entry.market!
+  const position = entry.position!
+  return (
+    <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
+      {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
+      <MarketMobileCardHeader
+        identity={
+          <AssetCell
+            icon={<TokenIcon symbol={market.symbol} size="md" />}
+            name={`${market.symbol} ${t("reserve")}`}
+            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+          />
+        }
+        metric={
+          <>
+            <div className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</div>
+            <div className={TABLE_CAPTION_CLASS}>{t("Reward APR")}</div>
+          </>
+        }
+      />
+      <MarketMobileStatList>
+        <MarketMobileStatRow
+          label={t("Deposited")}
+          value={masked(tokenAmount(position.staked, market.decimals, market.symbol))}
+          valueClassName={TABLE_CELL_NUMERIC_CLASS}
+        />
+        {position.idle > 0n ? (
+          <MarketMobileStatRow
+            label={t("Supplied, not staked")}
+            value={
+              <Toned tone="text-warning">{masked(tokenAmount(position.idle, market.decimals, market.symbol))}</Toned>
+            }
+            valueClassName={TABLE_CELL_NUMERIC_CLASS}
+          />
+        ) : null}
+        <MarketMobileStatRow
+          label={t("Claimable rewards")}
+          value={<Toned tone="text-success">{masked(formatUsd(rewardValueUsd(entry)))}</Toned>}
+          valueClassName={TABLE_CELL_NUMERIC_CLASS}
+        />
+      </MarketMobileStatList>
+      <div onClick={(event) => event.stopPropagation()}>
+        <MarketMobileActionFooter>
+          <Button
+            variant="brand"
+            className={CARD_BUTTON_CLASS}
+            disabled={!position.rewards.some((reward) => reward.amount > 0n)}
+            onClick={() => onAction(entry.id, "claim")}
+          >
+            {/* B2: no leading icon on a card's buttons. */}
+            {t("Claim")}
+          </Button>
+          <Button variant="brand-secondary" className={CARD_BUTTON_CLASS} onClick={() => onAction(entry.id, "stake")}>
+            {t("Stake")}
+          </Button>
+        </MarketMobileActionFooter>
+      </div>
+    </MarketMobileCard>
+  )
+}
+
+/** A position in the table: its reserve, stake, cooldown and rewards, with Claim on hover. */
+function UmbrellaPositionRow({
+  entry,
+  index,
+  masked,
+  onSelectMarket,
+  onAction,
+}: {
+  entry: UmbrellaEntry
+  index: number
+  masked: (value: string) => string
+  onSelectMarket: (id: string) => void
+  onAction: SelectAction
+}) {
+  const { t } = useTranslation()
+  const market = entry.market!
+  const position = entry.position!
+  const price = Number(market.priceUsd8) / 1e8
+  const status = cooldownStatus(position)
+  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
+  const claimable = rewardValueUsd(entry)
+  return (
+    <tr
+      className={cn(TABLE_ROW_CLASS, "group cursor-pointer transition-colors")}
+      onClick={() => onSelectMarket(entry.id)}
+    >
+      <td className={cn(TABLE_INDEX_BODY, TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_LEFT)}>{index + 1}</td>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG)}>
+        <button type="button" className="flex min-w-0 text-left" onClick={() => onSelectMarket(entry.id)}>
+          <AssetCell
+            icon={<TokenIcon symbol={market.symbol} size="md" />}
+            name={`${market.symbol} ${t("reserve")}`}
+            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+          />
+        </button>
+      </td>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+        <div className="flex flex-col items-end">
+          <span className={TABLE_CELL_NUMERIC_CLASS}>
+            {masked(tokenAmount(position.staked, market.decimals, market.symbol))}
+          </span>
+          <span className={TABLE_CAPTION_CLASS}>
+            {masked(formatUsd(assetAmount(position.staked, market.decimals) * price))}
+          </span>
+          {position.idle > 0n ? (
+            <span className={TABLE_CAPTION_CLASS}>
+              <Toned tone="text-warning">
+                {t("{amount} not staked").replace(
+                  "{amount}",
+                  masked(tokenAmount(position.idle, market.decimals, market.symbol)),
+                )}
+              </Toned>
+            </span>
+          ) : null}
+        </div>
+      </td>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+        <div className="flex flex-col items-end">
+          <span className={TABLE_CELL_NUMERIC_CLASS}>
+            <Toned tone={status === "cooling" ? "text-warning" : undefined}>
+              {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
+            </Toned>
+          </span>
+          {/* The same state the summary counts it under (AN-14): it read $1,000 under "In cooldown"
+              while the summary had it as Ready to unstake. */}
+          {status === "cooling" || status === "ready" ? (
+            <span className={TABLE_CAPTION_CLASS}>
+              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
+                {status === "ready" ? t("Ready to unstake") : t("In cooldown")}
+              </Toned>
+            </span>
+          ) : null}
+        </div>
+      </td>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+        <div className="flex flex-col items-end">
+          <span className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</span>
+          <span className={TABLE_CAPTION_CLASS}>
+            <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
+          </span>
+        </div>
+      </td>
+      <td className={cn("py-1.5 pr-5", TABLE_ROW_HOVER_RIGHT)} onClick={(event) => event.stopPropagation()}>
+        <HoverActionGroup className="justify-end">
+          <Button
+            size="table"
+            variant="table-secondary"
+            className={ROW_BUTTON_CLASS}
+            disabled={!position.rewards.some((reward) => reward.amount > 0n)}
+            onClick={() => onAction(entry.id, "claim")}
+          >
+            {t("Claim")}
+          </Button>
+        </HoverActionGroup>
+      </td>
+    </tr>
   )
 }

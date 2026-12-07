@@ -117,12 +117,11 @@ const classes = (element: Element | null | undefined) => (element?.className ?? 
 // U1 (3 Dec 2026): /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
 // 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
-  // U4 (3 Dec 2026): the summary is four stats in one row at one size, with no large figure above them.
+  // U4 (3 Dec 2026): from sm, the summary is four stats in one row at one size, with no large figure above them.
   it("draws Net Value, Weighted APR, In cooldown and Ready to unstake as four equal stats in one row", () => {
     renderUmbrella(<UmbrellaHero />)
-    const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-    const grid = hero.querySelector(".grid")
-    expect(classes(grid)).toEqual(expect.arrayContaining(["grid-cols-2", "sm:grid-cols-4"]))
+    const grid = screen.getByTestId("umbrella-hero-stats")
+    expect(classes(grid)).toEqual(expect.arrayContaining(["grid", "grid-cols-4", "max-sm:hidden"]))
     const cells = Array.from(grid?.children ?? [])
     expect(cells.map((cell) => cell.firstElementChild?.textContent)).toEqual([
       "Net Value",
@@ -138,34 +137,57 @@ describe("Umbrella's type scale", () => {
     expect(screen.queryByTestId("umbrella-net-value")).toBeNull()
   })
 
-  it("puts thin lines between the stats: one row from sm, two by two on a phone with a line across", () => {
+  it("puts thin lines between the four stats", () => {
     renderUmbrella(<UmbrellaHero />)
-    const cell = classes(screen.getByText("Net Value").parentElement?.parentElement)
-    expect(cell).toEqual(
-      expect.arrayContaining([
-        "border-border",
-        "sm:[&:nth-child(n+2)]:border-l",
-        "sm:first:pl-0",
-        "max-sm:[&:nth-child(even)]:border-l",
-        "max-sm:[&:nth-child(n+3)]:border-t",
-      ]),
+    const cell = classes(screen.getByTestId("umbrella-hero-stats").firstElementChild)
+    expect(cell).toEqual(expect.arrayContaining(["border-border", "[&:nth-child(n+2)]:border-l", "first:pl-0"]))
+  })
+
+  // C27 (Josue, 7 Dec 2026): a phone has no grey card; Net value is the large figure, the weighted APR under it in
+  // brand, then In cooldown and Ready to unstake as label and value rows.
+  it("gives a phone Net value as the large figure, the APR under it and two rows, with no card", () => {
+    renderUmbrella(<UmbrellaHero />)
+    const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
+    for (const name of ["sm:bg-card", "sm:rounded-radius-md"]) expect(classes(hero)).toContain(name)
+    expect(classes(hero)).not.toContain("bg-card")
+    const phone = screen.getByTestId("umbrella-hero-phone")
+    expect(classes(phone)).toContain("sm:hidden")
+    // The same four figures as the desktop row, in its order.
+    const desktop = Array.from(screen.getByTestId("umbrella-hero-stats").children).map(
+      (cell) => cell.lastElementChild?.textContent,
     )
+    expect(
+      [...phone.querySelectorAll("span")].find((element) => element.classList.contains("text-[26px]"))?.textContent,
+    ).toBe(desktop[0])
+    expect(phone.querySelector(".text-brand")?.textContent).toBe(desktop[1])
+    const rows = Array.from(phone.querySelectorAll("dl > div"))
+    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["In cooldown", "Ready to unstake"])
+    expect(rows.map((row) => row.querySelector("dd")?.textContent)).toEqual(desktop.slice(2))
   })
 
   it("draws no large figure anywhere on the page", () => {
     const { container } = renderUmbrella(<MainColumn />)
-    // Only the page's title (DS1) is 22/24px; no figure keeps the hero's 26/30px or older 18px and 34/40px sizes.
+    // Only the page's title (DS1) is 22/24px; no figure keeps the older 18px and 34/40px sizes, and only a phone's Net
+    // value (C27) takes the hero's 26/30px.
     for (const size of ["text-[22px]", "md:text-[24px]"]) {
       expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
     }
-    for (const size of ["text-[18px]", "text-[26px]", "md:text-[30px]", "text-[34px]", "text-[40px]"]) {
-      expect(container.querySelectorAll(`[class*="${size}"]`)).toHaveLength(0)
+    // Whole class names: the section titles' `md:text-[18px]` (C22) is a title, not an 18px figure.
+    const all = [...container.querySelectorAll("*")]
+    for (const size of ["text-[18px]", "text-[34px]", "text-[40px]"]) {
+      expect(all.filter((element) => element.classList.contains(size))).toHaveLength(0)
+    }
+    const phone = screen.getByTestId("umbrella-hero-phone")
+    for (const size of ["text-[26px]", "md:text-[30px]"]) {
+      for (const element of all.filter((element) => element.classList.contains(size))) {
+        expect(phone.contains(element)).toBe(true)
+      }
     }
   })
 
   it("keeps every stat's loading bar as tall as a 20px stat value", () => {
     renderUmbrella(<UmbrellaHero />, { loaded: false, entries: [entry({ position: undefined })] })
-    const bars = screen.getAllByTestId("umbrella-value-skeleton")
+    const bars = within(screen.getByTestId("umbrella-hero-stats")).getAllByTestId("umbrella-value-skeleton")
     expect(bars).toHaveLength(4)
     for (const bar of bars) expect(classes(bar)).toEqual(expect.arrayContaining(["h-5", "w-20"]))
   })

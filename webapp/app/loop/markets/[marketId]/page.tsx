@@ -9,8 +9,6 @@ import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
 import { LoopMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -29,14 +27,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  // Audit build has no live backend: resolve metadata statically so the description lands in the initial <head>.
-  if (isLighthouseAuditMode())
-    return buildSeoMetadata({
-      title: FALLBACK_TITLE,
-      description: FALLBACK_DESCRIPTION,
-      path: `/loop/markets/${marketId}`,
-      keywords: ["leveraged LP", "loop market", "Uniswap v4"],
-    })
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
   if (!detail) return { title: FALLBACK_TITLE, description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
@@ -52,7 +42,6 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total value locked" eyebrow={marketId} />
 
   const detail = await fetchLoopMarketDetail(marketId)
   if (!detail) notFound()

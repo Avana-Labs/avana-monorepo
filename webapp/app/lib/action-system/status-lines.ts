@@ -37,6 +37,8 @@ export const STATUS_LINES = {
   noFees: "No fees yet",
   nothingToCollect: "Nothing to collect",
   cantBorrow: "Can't borrow {symbol}",
+  // Sandbox Get LP did not mint (C44): the button offers it again.
+  getLpFailed: "Something went wrong",
 
   // The Swap form: no swap on this chain, a quote that failed, an amount it can't swap.
   noSwaps: "No swaps here",

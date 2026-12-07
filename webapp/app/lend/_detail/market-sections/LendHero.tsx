@@ -13,8 +13,7 @@ import {
 import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
-import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
+import { tokenLearnLinks } from "@/app/lib/detail-page/learn-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_SUBTITLE_CLASS,
@@ -45,12 +44,8 @@ export function LendHeroIdentity({
   actions?: React.ReactNode
   className?: string
 }) {
-  const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : `https://www.google.com/search?q=${encodeURIComponent(detail.hero.name)}`
   const { visual } = detail.hero
   // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
   // network and the market's address.
@@ -86,17 +81,16 @@ export function LendHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      links={
-        <HeroLinks
-          xLabel={t("X")}
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() => openExternal(`https://x.com/search?q=${encodeURIComponent(detail.hero.symbol)}`)}
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      // C36: CoinGecko, X and Google News on the token.
+      links={<LendHeroLinks detail={detail} />}
       actions={actions}
     />
   )
+}
+
+/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
+export function LendHeroLinks({ detail }: { detail: LendMarketDetail }) {
+  return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
 
 export function LendHero(props: LendHeroProps) {

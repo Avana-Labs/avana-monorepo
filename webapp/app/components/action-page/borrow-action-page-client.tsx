@@ -19,7 +19,7 @@ import { buildCollateralPicker, walletLpUsdByMarket } from "@/app/lib/borrow-sys
 import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
-import type { ActionKind, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import type { ActionKind, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   mapBorrowSuccessToActionUi,
@@ -46,8 +46,9 @@ import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/for
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
+import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
-import { actionErrorMessage, humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
+import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
 import {
@@ -79,6 +80,7 @@ import {
 } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
@@ -217,6 +219,11 @@ export function BorrowActionPageClient({
     if (kind === "remove" && !initialMarketId && !initialPositionId) return "select"
     return "configure"
   })
+  // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
+  const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
+    setStage,
+    fallbackMessage: "Transaction was cancelled",
+  })
   const [assetId, setAssetId] = useState(resolvedInitialAsset)
   /**
    * The asset the user chose that the current collateral cannot lend (anvil-qa F-056): the page asks for another one
@@ -249,7 +256,6 @@ export function BorrowActionPageClient({
   const [riskAccepted, setRiskAccepted] = useState(false)
   const riskAcceptedRef = useRef(false)
   riskAcceptedRef.current = riskAccepted
-  const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
   const [removePositionId, setRemovePositionId] = useState(initialPositionId ?? "")
   const removePosition = useMemo(() => {
@@ -259,13 +265,11 @@ export function BorrowActionPageClient({
     const matching = positions.filter((position) => position.marketId === marketId)
     return matching.length === 1 ? matching[0] : undefined
   }, [kind, marketId, removePositionId, session.state.accounts, walletId])
-  const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   // Wrong-network submit gate. Read through a ref inside handlePrimary so the (heavily-memoised)
   // callback always sees the current chain without being rebuilt on every network change.
   const networkGuard = useActionNetworkGuard()
   const networkGuardRef = useRef(networkGuard)
   networkGuardRef.current = networkGuard
-  const [isPending, setIsPending] = useState(false)
   const lastInitialAssetIdRef = useRef(initialAssetId)
   const lastInitialMarketIdRef = useRef(initialMarketId)
 
@@ -584,6 +588,23 @@ export function BorrowActionPageClient({
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
+  // C44 (Josue 7 Dec 2026): the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
+  // turns the wallet's tokens into this pool's LP in place (`session.getLp`, the engine's recordLpMint).
+  const lpDex = useMemo(
+    () => dexLinksFor({ venue: session.state.markets[marketId]?.display.venue, chainLabel: "", realNetwork: false }),
+    [marketId, session.state.markets],
+  )
+  const [lpMint, setLpMint] = useState<{ marketId: string; state: "pending" | "failed" } | null>(null)
+  const getLp = session.getLp
+  const handleGetLp = useCallback(() => {
+    if (!getLp || !marketId) return
+    setLpMint({ marketId, state: "pending" })
+    getLp(marketId).then(
+      () => setLpMint(null),
+      () => setLpMint({ marketId, state: "failed" }),
+    )
+  }, [getLp, marketId])
+  const lpMintState = lpMint?.marketId === marketId ? lpMint.state : null
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
   // from the raw value so it never exceeds what the wallet holds, M26).
@@ -1155,22 +1176,9 @@ export function BorrowActionPageClient({
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
     if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
-    if (isPending) return // guard against double-submit (rapid double-click)
-    if (networkGuardRef.current.isWrongNetwork) {
-      // Hard gate: never submit against a chain the app doesn't support (the banner alone
-      // did not stop this). The confirm CTA is also disabled via ActionReviewStage.
-      setOutcome({
-        tone: "error",
-        title: "Wrong network",
-        message: networkGuardRef.current.blockedReason ?? "Switch networks to continue.",
-      })
-      return
-    }
+    if (blockWrongNetwork(networkGuardRef.current)) return
 
-    setOutcome(null)
-    setIsPending(true)
-
-    try {
+    await submit(async () => {
       const safeAmount = parsePositiveActionAmount(amount) ?? 0
       let intent
 
@@ -1343,20 +1351,7 @@ export function BorrowActionPageClient({
         }),
       )
       setStage("success")
-    } catch (error) {
-      const rawMessage = error instanceof Error ? error.message : "Transaction was cancelled"
-      // Keep the raw backend code (UNAUTHENTICATED / WALLET_MISMATCH / RATE_LIMITED / …)
-      // in logs only; users see plain-language copy.
-      if (process.env.NODE_ENV !== "production") console.error(rawMessage)
-      setOutcome({
-        tone: "error",
-        title: "Something went wrong",
-        message: actionErrorMessage(error, "Transaction was cancelled"),
-      })
-      setStage("error")
-    } finally {
-      setIsPending(false)
-    }
+    })
   }, [
     activeMarketId,
     amount,
@@ -1364,7 +1359,8 @@ export function BorrowActionPageClient({
     closeHref,
     debtPosition,
     descriptor.primaryVerb,
-    isPending,
+    submit,
+    blockWrongNetwork,
     kind,
     marketId,
     percent,
@@ -1544,7 +1540,7 @@ export function BorrowActionPageClient({
           pickerTokens={useDialogAssetPicker ? pickerTokens : undefined}
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
@@ -1581,16 +1577,20 @@ export function BorrowActionPageClient({
         }
       : kind === "supply" && lpMissing
         ? {
+            status: lpMintState === "failed" ? t(STATUS_LINES.getLpFailed) : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpSource === "faucet"
                 ? testFundsStep(walletId, t("Get test funds"))
-                : venueHref
-                  ? {
-                      label: t("Add liquidity"),
-                      onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
-                    }
-                  : null,
+                : lpSource === "venue-pools" && getLp
+                  ? { label: t("Get LP"), onSelect: handleGetLp, pending: lpMintState === "pending" }
+                  : venueHref
+                    ? {
+                        label: lpDex ? t("Add on {dex}").replace("{dex}", lpDex.name) : t("Add liquidity"),
+                        iconSrc: lpDex?.logoSrc || undefined,
+                        onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
+                      }
+                    : null,
           }
         : borrowWithoutCollateral
           ? { action: pledgeStep(activePool?.id ?? "") }
@@ -1904,7 +1904,7 @@ export function BorrowActionPageClient({
             kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
           }
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Available" : undefined}
+          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })

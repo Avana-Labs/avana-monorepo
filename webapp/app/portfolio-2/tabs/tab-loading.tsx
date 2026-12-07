@@ -19,6 +19,7 @@ import {
   ASSET_CELL_PADDING_CLASS,
   AccountTable,
   FULL_TABLE_ONLY,
+  INDEX_CELL_SHOWN,
   useAccountCellClass,
   type AccountTableColumn,
 } from "./account-table"
@@ -75,7 +76,7 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
   return (
     <tr className={TABLE_ROW_CLASS} data-testid="portfolio2-account-row-loading">
-      <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, FULL_TABLE_ONLY)}>
+      <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, INDEX_CELL_SHOWN)}>
         <Bar className="w-3" />
       </td>
       <td className={cn(ASSET_CELL_PADDING_CLASS, tableStickyCell("body"))}>

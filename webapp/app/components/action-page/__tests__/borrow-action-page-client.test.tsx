@@ -152,14 +152,16 @@ afterEach(() => {
 })
 
 describe("Borrow pool card with no LP in the wallet", () => {
-  it("on mainnet, opens the pool on its venue to add liquidity", async () => {
+  // C44 (Josue 7 Dec 2026): the button names the DEX and carries its logo.
+  it("on mainnet, opens the pool on its venue: Add on Uniswap, with the DEX's logo", async () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "8453")
     const open = vi.spyOn(window, "open").mockReturnValue(null)
     state.session = sessionWith({ pledged: false })
     renderPledge()
 
-    const button = await screen.findByRole("button", { name: "Add liquidity" })
+    const button = await screen.findByRole("button", { name: "Add on Uniswap" })
+    expect(button.querySelector("img")?.getAttribute("src")).toMatch(/\/uni\./)
     // C29: the button alone, no "No LP yet" line over it.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByText("No LP yet")).toBeNull()
@@ -176,14 +178,44 @@ describe("Borrow pool card with no LP in the wallet", () => {
     renderPledge()
 
     expect(await screen.findByRole("button", { name: "Get test funds" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add liquidity" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Add on Uniswap" })).toBeNull()
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     expect(listing).not.toHaveBeenCalled()
   })
 
-  // C20 (3 Dec 2026): Sandbox shows the mainnet step. Its simulated pool has no address, so Add liquidity opens the
-  // venue's own pools page.
-  it("in Sandbox, opens the venue's pools page to add liquidity", async () => {
+  // C44 (Josue 7 Dec 2026): in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
+  it("in Sandbox, Get LP mints the pool's LP through the session, then the button waits", async () => {
+    state.mode = "sandbox"
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    let finish: () => void = () => undefined
+    const getLp = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    state.session = { ...sessionWith({ pledged: false }), getLp }
+    renderPledge()
+    await act(async () => undefined)
+
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Get LP" }))
+    expect(getLp).toHaveBeenCalledWith(SLUG)
+    expect(screen.getByRole("button", { name: "Processing…" })).toBeDisabled()
+    await act(async () => finish())
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it("in Sandbox, says so when Get LP fails, and offers it again", async () => {
+    state.mode = "sandbox"
+    const getLp = vi.fn(() => Promise.reject(new Error("INSUFFICIENT_BALANCE")))
+    state.session = { ...sessionWith({ pledged: false }), getLp }
+    renderPledge()
+    await act(async () => undefined)
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Get LP" })))
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Something went wrong")
+    expect(screen.getByRole("button", { name: "Get LP" })).toBeEnabled()
+  })
+
+  // C20 (3 Dec 2026): a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
+  // the button opens the venue's own pools page.
+  it("in Sandbox without Get LP, opens the venue's pools page", async () => {
     state.mode = "sandbox"
     const open = vi.spyOn(window, "open").mockReturnValue(null)
     state.session = sessionWith({ pledged: false })
@@ -193,7 +225,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Add liquidity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add on Uniswap" }))
     expect(open).toHaveBeenCalledWith("https://app.uniswap.org/explore/pools", "_blank", "noopener,noreferrer")
     expect(listing).not.toHaveBeenCalled()
   })
@@ -213,7 +245,7 @@ describe("Pledge with LP in the wallet", () => {
     expect(within(card).queryByText("USD")).toBeNull()
     expect(within(card).getByText("LP")).toBeInTheDocument()
     expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
-    const max = within(card).getByRole("button", { name: /Available: \$32,330\.00/ })
+    const max = within(card).getByRole("button", { name: /Balance: \$32,330\.00/ })
     fireEvent.click(max)
     expect(within(card).getByRole("textbox")).toHaveValue("32,330")
   })
@@ -382,7 +414,7 @@ describe("Pledge names its pool", () => {
   it("not again in a pool page's sidebar", async () => {
     state.session = sessionWith({ pledged: false })
     renderPledge()
-    await screen.findByRole("button", { name: "Add liquidity" })
+    await screen.findByRole("button", { name: "Add on Uniswap" })
     expect(screen.queryByText("Collateral")).toBeNull()
   })
 })

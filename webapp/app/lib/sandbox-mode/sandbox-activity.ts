@@ -63,6 +63,8 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
       if (item.kind === "deposit") return { product: "pool", kind: "pledge", primaryLabel: pairLabel(slug) }
       if (item.kind === "withdraw") return { product: "pool", kind: "withdraw", primaryLabel: pairLabel(slug) }
       if (item.kind === "claim") return { product: "pool", kind: "claim", primaryLabel: pairLabel(slug) }
+      // C44's "Get LP": the wallet's tokens turned into the pool's LP.
+      if (item.kind === "addLiquidity") return { product: "pool", kind: "addLiquidity", primaryLabel: pairLabel(slug) }
       if (item.kind === "borrow" || item.kind === "repay")
         return { product: "borrow", kind: item.kind, primaryLabel: tokenLabel(slug) }
       if (item.kind === "liquidate") return { product: "borrow", kind: "liquidation", primaryLabel: pairLabel(slug) }

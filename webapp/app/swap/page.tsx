@@ -1,9 +1,7 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { safeInternalHref } from "@/app/lib/safe-links"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { SwapPageClient } from "./swap-page-client"
 import { PageTransition } from "@/app/components/page-transition"
 
@@ -29,14 +27,6 @@ function safeReturnHref(value: string | undefined) {
 export default async function SwapPage({ searchParams }: SwapPageProps) {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
-  // In the Lighthouse audit build the client session provider is not mounted
-  // server-side (AvanaSessionProviders is ssr:false), so rendering SwapPageClient —
-  // which calls useSwapSessionContext — throws during SSR. Every other product page
-  // renders a static audit surface in this mode; do the same here.
-  if (isLighthouseAuditMode()) {
-    return <LighthouseAuditSurface title="Swap">Swap assets on Avana.</LighthouseAuditSurface>
-  }
-
   const query = await searchParams
   return (
     <PageTransition>

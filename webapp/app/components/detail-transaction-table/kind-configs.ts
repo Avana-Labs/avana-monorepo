@@ -100,6 +100,7 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     borrow: "Borrow",
     repay: "Repay",
     pledge: "Pledge",
+    addLiquidity: "Add liquidity",
     claim: "Claim",
     // Borrow's fee claim, which shares the feed's "claim" kind with Umbrella's reward claim (`activityKindLabelKey`).
     collectFees: "Collect fees",
@@ -120,6 +121,7 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
   tones: {
     supply: INFLOW_TONE,
     pledge: INFLOW_TONE,
+    addLiquidity: INFLOW_TONE,
     repay: INFLOW_TONE,
     stake: INFLOW_TONE,
     addCollateral: INFLOW_TONE,

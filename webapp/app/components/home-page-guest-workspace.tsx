@@ -11,6 +11,18 @@ const HomePageGuestRuntime = lazy(async () => ({
   default: (await import("./home-page-guest-runtime")).HomePageGuestRuntime,
 }))
 
+/** The workspace card while its runtime downloads: the card, its tabs and the form's loading state. */
+export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; onModeChange?: (mode: HomeMode) => void }) {
+  return (
+    <main className="bg-background">
+      <h1 className="sr-only">Avana workspace</h1>
+      <HomeWorkspaceCard mode={mode} onModeChange={onModeChange ?? (() => {})}>
+        <ActionSessionLoading />
+      </HomeWorkspaceCard>
+    </main>
+  )
+}
+
 /** The guest swap preview uses oracle prices without starting a wallet session. */
 export function HomePageGuestWorkspace() {
   const [mode, setMode] = useState<HomeMode>("swap")
@@ -19,16 +31,7 @@ export function HomePageGuestWorkspace() {
   // sessions and tab switching have exactly the same lifetime as before.
   if (mode !== "swap") {
     return (
-      <Suspense
-        fallback={
-          <main className="bg-background">
-            <h1 className="sr-only">Avana workspace</h1>
-            <HomeWorkspaceCard mode={mode} onModeChange={setMode}>
-              <ActionSessionLoading />
-            </HomeWorkspaceCard>
-          </main>
-        }
-      >
+      <Suspense fallback={<HomeWorkspaceLoading mode={mode} onModeChange={setMode} />}>
         <HomePageGuestRuntime initialMode={mode} />
       </Suspense>
     )

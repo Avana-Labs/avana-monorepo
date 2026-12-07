@@ -38,9 +38,11 @@ export type ForYouOffer = {
 const LOWEST_RATE_FIRST: Record<ForYouProduct, boolean> = { lend: false, borrow: true, loop: false }
 
 /**
- * The product's offer for this wallet: among the markets whose every icon exists and whose rate is known, the held
+ * The product's offer for this wallet: among the markets whose every icon exists and whose rate is above zero, the held
  * ones first, then those at or over `minTvlUsd` (Hot markets' floor, where a rate means something), then any; within
- * a tier the best rate, then the deepest market. Null when the product has no market to offer.
+ * a tier the best rate, then the deepest market. Null when the product has no market to offer: a 0% rate is never
+ * offered (C31, Josue 7 Dec 2026: on a new network no one has borrowed yet, so every supply APY is a true 0.00%, and a
+ * card saying so tells the wallet nothing; the product's card is left out until its market earns).
  */
 export function pickForYouOffer(
   offers: readonly ForYouOffer[],
@@ -52,7 +54,7 @@ export function pickForYouOffer(
     (offer) =>
       offer.product === product &&
       Number.isFinite(offer.ratePct) &&
-      offer.ratePct >= 0 &&
+      offer.ratePct > 0 &&
       offer.iconSymbols.length > 0 &&
       offer.iconSymbols.every(hasIcon),
   )

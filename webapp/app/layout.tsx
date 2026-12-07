@@ -23,7 +23,6 @@ import { CurrencyDisplayBoundary } from "./components/currency-display-boundary"
 import { AccountPanelDataHost } from "./components/account-panel-data-host"
 import { ProductRuntimeProviders } from "./components/product-runtime-providers"
 import { ReferralCapture } from "./components/referral-capture"
-import { isLighthouseAuditMode } from "./lib/test-mode"
 import { SITE_URL } from "./lib/site-url"
 import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "./components/seo/schema"
 import { loadServerTokenPrices } from "./lib/prices/server-hydrate"
@@ -114,16 +113,6 @@ export const metadata: Metadata = {
 export const instant = false
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const isAuditMode = isLighthouseAuditMode()
-
-  if (isAuditMode) {
-    return (
-      <html lang="en" data-lighthouse-audit="true" suppressHydrationWarning>
-        <body className="min-h-screen bg-background">{children}</body>
-      </html>
-    )
-  }
-
   // Fetch the live oracle prices once on the server: this hydrates the server-side canonical
   // store (server-computed price surfaces render live) AND yields the seed handed to the client
   // TokenPricesContext, so CLIENT-rendered prices are live from SSR. FX is intentionally not
@@ -150,7 +139,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="en"
-      data-lighthouse-audit={isAuditMode ? "true" : undefined}
       data-network-mode={networkMode ?? undefined}
       suppressHydrationWarning
     >

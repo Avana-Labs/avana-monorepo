@@ -196,7 +196,8 @@ describe("account panel", () => {
 
   it("logs the Sandbox out through the header switch's chain tab, then asks for Connect", () => {
     const { panel } = open({ label: "Sandbox", chip: true, sandbox: true, onDisconnect: undefined })
-    expect(within(panel()).getByTestId("account-mode-banner")).toHaveTextContent("You're in Sandbox mode")
+    // No Sandbox banner: the SANDBOX chip beside the address says it (Josue 7 Dec 2026).
+    expect(within(panel()).queryByTestId("account-mode-banner")).toBeNull()
     expect(within(within(panel()).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
     fireEvent.click(within(panel()).getByRole("button", { name: "Log out" }))
     expect(network.select).toHaveBeenCalledTimes(1)
@@ -241,16 +242,25 @@ describe("account panel", () => {
     expect(screen.queryByTestId("account-panel")).toBeNull()
   })
 
-  it("covers the whole screen on phones, with a plain 40px × and a 40px Log out", () => {
+  // C46 (Josue 7 Dec 2026): a bottom sheet like Settings, not a full page; the × at 44px with a 24px icon.
+  it("rises as a bottom sheet on phones, with a plain 44px × and a 40px Log out", () => {
     open({ size: "mobile" })
     const content = screen.getByTestId("account-panel")
     expect(content).toHaveAttribute("role", "dialog")
-    expect(classes(content)).toEqual(expect.arrayContaining(["fixed", "inset-0", "overflow-y-auto"]))
-    for (const name of ["Close", "Log out"]) {
+    expect(classes(content)).toEqual(
+      expect.arrayContaining(["header-sheet", "fixed", "inset-x-0", "bottom-0", "rounded-t-[1.75rem]", "overflow-y-auto"]),
+    )
+    expect(classes(content)).not.toContain("inset-0")
+    expect(screen.getByTestId("account-panel-scrim")).toBeInTheDocument()
+    for (const [name, size] of [
+      ["Close", "size-11"],
+      ["Log out", "size-10"],
+    ] as const) {
       const button = within(content).getByRole("button", { name })
-      expect(classes(button)).toContain("size-10")
+      expect(classes(button)).toContain(size)
       expect(button.className).not.toMatch(/(^|\s)bg-brand/)
     }
+    expect(classes(within(content).getByRole("button", { name: "Close" }).querySelector("svg"))).toContain("size-6")
     expect(within(within(content).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
     fireEvent.click(within(content).getByRole("button", { name: "Close" }))
     expect(screen.queryByTestId("account-panel")).toBeNull()

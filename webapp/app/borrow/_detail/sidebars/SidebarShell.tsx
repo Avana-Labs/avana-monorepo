@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
-import { Skeleton } from "@/components/ui/skeleton"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
-import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { transactAccessCtaLabel, useTransactAccess } from "@/app/lib/transact-access"
 
 /**
  * The detail sidebars' frame (their tab rows and the panel under them) and the loading shell's copy of each sidebar.
@@ -210,67 +209,23 @@ export function SidebarShellAmountCard({
 }
 
 /**
- * The main button as the page draws it when its action can go ahead: the brand fill with white text (T4), its label
- * laid out but not shown, since the page's label depends on the wallet ("Deposit", "Swap for EURC") and the shell
- * cannot know it. The label appears in place when the page arrives, with no colour change; it does change when the
- * page's button turns out disabled. Nothing in the shell can be clicked (aria-disabled, no pointer events).
+ * The main button as the panel draws it while its data loads (ActionLoadingPanel, A13): the action's verb on the grey
+ * disabled button, or, for a viewer who can't transact yet, the brand access button ("Enter the testnet", as
+ * ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
+ * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ label }: { label: string }) {
   const { t } = useTranslation()
+  const accessLabel = transactAccessCtaLabel(useTransactAccess())
+  const text = t(accessLabel ?? label)
   return (
     <div
-      className={primaryCtaClass({ className: "mt-1" })}
+      className={primaryCtaClass({ disabled: accessLabel === null, className: "mt-1" })}
       style={{ pointerEvents: "none" }}
       aria-disabled="true"
-      aria-label={t(label)}
       data-testid="action-footer-primary"
     >
-      <span aria-hidden className="invisible">
-        {t(label)}
-      </span>
-    </div>
-  )
-}
-
-/** A grey bar inside a line of text, centred on it so the line keeps its height. */
-function LineBar({ className }: { className?: string }) {
-  return <Skeleton className={cn("inline-block rounded-xs align-middle", className)} />
-}
-
-/** How many labels the leverage ruler puts under its track (SCALE_TICK_COUNT in action-leverage-ruler.tsx). */
-const RULER_TICKS = 5
-
-/**
- * The Loop panel's leverage ruler (ActionLeverageRuler, embedded, in the configure stage's wrapper), with bars for its
- * scale: its label (no value pill since L9), the track, and the tick labels under it, on the ruler's card inset.
- */
-export function SidebarShellLeverage({ label }: { label: string }) {
-  const { t } = useTranslation()
-  return (
-    <div>
-      <div className={ACTION_INSET_CLASS}>
-        <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
-        <div className="relative px-2 mt-6">
-          <div className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70" />
-          <div className="relative z-20 h-7 w-full" />
-        </div>
-        <div
-          className="mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground"
-          style={{ gridTemplateColumns: `repeat(${RULER_TICKS}, minmax(0, 1fr))` }}
-        >
-          {Array.from({ length: RULER_TICKS }, (_, index) => (
-            <span
-              key={index}
-              className={cn(
-                "tabular-nums",
-                index === 0 ? "text-left" : index === RULER_TICKS - 1 ? "text-right" : "text-center",
-              )}
-            >
-              <LineBar className="h-3 w-7" />
-            </span>
-          ))}
-        </div>
-      </div>
+      {text}
     </div>
   )
 }
@@ -295,8 +250,9 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
 }
 
 /**
- * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt) and the leverage
- * ruler, with bars. `pair` and `debt` are the market's tokens, when known.
+ * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt). No leverage
+ * ruler: the page shows it only once there is collateral to loop (C32, Josue 7 Dec 2026: the shell's ruler flashed and
+ * went). `pair` and `debt` are the market's tokens, when known.
  */
 export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]; debt?: string }) {
   return (
@@ -313,7 +269,6 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
           <div>
             <SidebarShellAmountCard label="Debt" symbols={debt ? [debt] : []} variant="inset" />
           </div>
-          <SidebarShellLeverage label="Leverage" />
         </SidebarShellPanel>
       </DetailRailFrame>
     </div>

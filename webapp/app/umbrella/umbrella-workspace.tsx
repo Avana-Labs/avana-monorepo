@@ -1,13 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ActionIcon } from "@/app/components/action-icon"
-import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import {
   DeferredDetailContent,
   detailSectionStackClass,
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
+import { PhoneActionPair } from "@/app/components/phone-action-pair"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { cn } from "@/lib/utils"
@@ -19,6 +18,13 @@ import { UmbrellaLearn } from "./_detail/UmbrellaLearn"
 import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { UmbrellaSuppliedShares } from "./_detail/SuppliedShares"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
+
+/** The phone bar's Manage sheet on Umbrella (C23): every action but Stake, in the sidebar's order. */
+const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string }[] = [
+  { kind: "claim", label: "Claim" },
+  { kind: "cooldown", label: "Cooldown" },
+  { kind: "unstake", label: "Unstake" },
+]
 
 /**
  * The sandbox Umbrella page layout, with live coverage and per-wallet positions. `initialAction` (the page's
@@ -97,25 +103,21 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
               </div>
             </aside>
           </div>
+          {/* C23: Stake on the left in brand, then Manage with Claim, Cooldown and Unstake, as on the detail pages. */}
           <MobileDetailActionBar className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => openAction(selectedId, "unstake")}
-              aria-label={t("Unstake from umbrella")}
-              className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-bold [&_svg]:size-5" })}
-            >
-              <ActionIcon label={t("Unstake")} />
-              {t("Unstake")}
-            </button>
-            <button
-              type="button"
-              onClick={() => openAction(selectedId, "stake")}
-              aria-label={t("Stake in umbrella")}
-              className={primaryCtaClass({ size: "compact", className: "gap-2.5 font-bold [&_svg]:size-5" })}
-            >
-              <ActionIcon label={t("Stake")} />
-              {t("Stake")}
-            </button>
+            <PhoneActionPair
+              main={{
+                key: "stake",
+                label: "Stake",
+                ariaLabel: "Stake in umbrella",
+                onSelect: () => openAction(selectedId, "stake"),
+              }}
+              more={UMBRELLA_MORE_ACTIONS.map(({ kind, label }) => ({
+                key: kind,
+                label,
+                onSelect: () => openAction(selectedId, kind),
+              }))}
+            />
           </MobileDetailActionBar>
           <UmbrellaMobileSidebarSheet
             open={sheet}

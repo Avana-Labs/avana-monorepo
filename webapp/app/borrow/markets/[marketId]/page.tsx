@@ -12,8 +12,6 @@ import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-o
 import { BorrowMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -24,15 +22,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  // Audit build has no live backend: resolve metadata statically so the description lands in the
-  // initial <head> for Lighthouse instead of streaming in late.
-  if (isLighthouseAuditMode())
-    return buildSeoMetadata({
-      title: "Market · Avana Borrow",
-      description: "Explore borrow market details, supported collateral, and available liquidity on Avana.",
-      path: `/borrow/markets/${marketId}`,
-      keywords: ["LP collateral", "borrow against AMM positions"],
-    })
   const detail = await getPoolDetailFromConvex(marketId)
   if (!detail)
     return {
@@ -52,7 +41,6 @@ export default async function MarketDetailPage({ params }: PageProps) {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
   // One page per pair on its Spoke: a band market's URL (any band of any of its pools) moves to the canonical band.
   const slug = decodeURIComponent(marketId)

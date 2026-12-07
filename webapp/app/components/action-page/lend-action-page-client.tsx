@@ -11,7 +11,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
-import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   mapLendDepositPreviewToActionUi,
@@ -46,8 +46,8 @@ import {
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 
 export function lendSuccessMetrics(
   metrics: ActionPreviewUi["metrics"],
@@ -137,6 +137,11 @@ export function LendActionPageClient({
     if (kind === "deposit" && !validInitialMarketId) return "select"
     return "configure"
   })
+  // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
+  const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
+    setStage,
+    fallbackMessage: "Unable to sign the transaction",
+  })
   const [amount, setAmount] = useState(initialAmount)
   // Input stays bound to `amount`; the engine preview below keys off the deferred value so
   // it runs on the settled input, not once per keystroke (the INP lever). See borrow client.
@@ -145,13 +150,10 @@ export function LendActionPageClient({
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   // Invalidate during the input render, before the deferred calculation or an effect runs.
   const previewUi = previewResult?.key === previewKey ? previewResult.value : null
-  const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
-  const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   // Wrong-network submit gate (read via ref inside handlePrimary; see borrow client).
   const networkGuard = useActionNetworkGuard()
   const networkGuardRef = useRef(networkGuard)
   networkGuardRef.current = networkGuard
-  const [isPending, setIsPending] = useState(false)
 
   const market = useMemo(
     () => (marketId ? (session.state.markets[marketId] ?? null) : null),
@@ -367,20 +369,9 @@ export function LendActionPageClient({
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!market || !previewUi?.allowed) return
-    if (isPending) return // guard against double-submit (rapid double-click)
-    if (networkGuardRef.current.isWrongNetwork) {
-      setOutcome({
-        tone: "error",
-        title: "Wrong network",
-        message: networkGuardRef.current.blockedReason ?? "Switch networks to continue.",
-      })
-      return
-    }
+    if (blockWrongNetwork(networkGuardRef.current)) return
 
-    setIsPending(true)
-    setOutcome(null)
-
-    try {
+    await submit(async () => {
       const parsed = parsePositiveActionAmount(amount)
       if (parsed == null) throw new Error(t("Enter a valid amount"))
       const action =
@@ -461,25 +452,14 @@ export function LendActionPageClient({
         }),
       )
       setStage("success")
-    } catch (error) {
-      const rawMessage = error instanceof Error ? error.message : t("Unable to sign the transaction")
-      // Raw backend codes stay in logs; users see plain-language copy (issue #143).
-      if (process.env.NODE_ENV !== "production") console.error(rawMessage)
-      setOutcome({
-        tone: "error",
-        title: t("Something went wrong"),
-        message: actionErrorMessage(error, t("Unable to sign the transaction")),
-      })
-      setStage("error")
-    } finally {
-      setIsPending(false)
-    }
+    })
   }, [
     amount,
     closeHref,
     descriptor.primaryVerb,
     exact,
-    isPending,
+    submit,
+    blockWrongNetwork,
     kind,
     market,
     position,

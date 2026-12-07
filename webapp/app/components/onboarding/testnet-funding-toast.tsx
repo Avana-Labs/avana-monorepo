@@ -76,7 +76,7 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
           type="button"
           onClick={dismissTestnetFunding}
           aria-label={t("Dismiss")}
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <X aria-hidden="true" className="size-3.5" />
         </button>

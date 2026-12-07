@@ -60,6 +60,16 @@ function serializeSessionSnapshot(
   )
 }
 
+/** The kinds the borrow session's history holds (`TransactionActionType`). */
+const BORROW_HISTORY_KINDS: ReadonlySet<string> = new Set<TransactionHistoryItem["kind"]>([
+  "deposit",
+  "borrow",
+  "repay",
+  "withdraw",
+  "liquidate",
+  "claim",
+])
+
 type ConvexBorrowWalletData = {
   balances?: Array<{ valueUsd: number }>
   borrowBalances?: Array<{
@@ -323,7 +333,9 @@ export function useBorrowSession({
       }
       const borrowPositions = [...latestBorrowPositionByMarket.values()]
       const nextHistory: TransactionHistoryItem[] = data.transactions
-        .filter((transaction) => transaction.product === "borrow")
+        // The credit ledger's kinds only: Get LP's "addLiquidity" (C44) is a wallet move, which the Portfolio's
+        // activity shows, not a credit action this history or its tables know.
+        .filter((transaction) => transaction.product === "borrow" && BORROW_HISTORY_KINDS.has(transaction.kind))
         .map((transaction) => ({
           id: String(transaction._id),
           intentId: transaction.intentId ?? String(transaction._id),

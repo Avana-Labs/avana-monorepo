@@ -55,6 +55,14 @@ describe("transaction-history helpers", () => {
     expect(rows[0]?.walletLabel).toBe("0x1234…5678")
   })
 
+  // 7 Dec 2026: a Sandbox Get LP ("addLiquidity") reached a pool's Activity History unnamed and broke the page.
+  it("mapBorrowSessionRows leaves out a kind the table has no name for", () => {
+    const item = (id: string, kind: string) =>
+      ({ id, marketId: "pool-a", kind, executedAmountUsd6: 1_000_000n, timestamp: Date.now(), hash: "0xabc1234567" }) as never
+    const rows = mapBorrowSessionRows([item("x", "addLiquidity"), item("y", "deposit")], "pool-a", undefined, "pool")
+    expect(rows.map((row) => [row.id, row.kind])).toEqual([["y", "supply"]])
+  })
+
   it("mapBorrowSessionRows maps borrow actions with token symbol", () => {
     const rows = mapBorrowSessionRows(
       [

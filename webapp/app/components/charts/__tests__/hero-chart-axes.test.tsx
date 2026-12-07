@@ -59,7 +59,9 @@ describe("hero chart axes", () => {
   it("without axes runs the line to the right edge and keeps only room for its end dot at the bottom", () => {
     const withAxes = buildHeroAreaGeometry(points, 800, 240, "1D")
     const without = buildHeroAreaGeometry(points, 800, 240, "1D", undefined, undefined, undefined, false)
-    expect(withAxes.right).toBe(58)
+    // C35: the value labels plus the end dot's pulse; a phone (under 640px) keeps 68.
+    expect(withAxes.right).toBe(78)
+    expect(buildHeroAreaGeometry(points, 375, 240, "1D").right).toBe(68)
     expect(withAxes.bottom).toBe(34)
     expect(without.right).toBe(0)
     expect(without.bottom).toBe(8)

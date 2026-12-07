@@ -1,8 +1,8 @@
 "use client"
 
-import { lazy, Suspense, useState, type ReactNode } from "react"
-import { CommentOutline, GlobeOutline, XLogo } from "@/app/components/icons"
-import type { DexLinks } from "@/app/lib/detail-page/dex-links"
+import { useState, type ReactNode } from "react"
+import { GlobeOutline, XLogo } from "@/app/components/icons"
+import type { LearnLink } from "@/app/lib/detail-page/learn-links"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -25,42 +25,58 @@ export const HERO_TITLE_CLASS = "min-w-0 truncate text-[24px] font-normal leadin
 /** The dot between a Loop title's pair and its debt ("USDC / GHO · Borrow GHO", translateLoopMarketTitle). */
 const TITLE_PART_SEPARATOR = " · "
 
+/** A two-part title's part after the dot ("Borrow GHO"), or null for a title without one. */
+function titleSecondPart(title: string): string | null {
+  const at = title.indexOf(TITLE_PART_SEPARATOR)
+  return at < 0 ? null : title.slice(at + TITLE_PART_SEPARATOR.length)
+}
+
 /**
- * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. Phones keep the pair on the
- * title line and give the part after the dot the line under it (QA, 3 Dec 2026: at 390px the one 24px line was cut);
- * from sm up it is the one line it was. The page's hero and its loading shell both draw it, so the shell's title
- * block is the page's. A title without the dot is drawn as it is.
+ * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. From sm up it is one line; a
+ * phone keeps only the pair on the title line (C25, Josue 7 Dec 2026: one line, never two) and shows the part after
+ * the dot muted on the chip row (HeroTitlePhoneTag). The page's hero and its loading shell both draw it, so the shell's
+ * title block is the page's. A title without the dot is drawn as it is.
  */
 export function HeroTwoPartTitle({ title }: { title: string }) {
-  const at = title.indexOf(TITLE_PART_SEPARATOR)
-  if (at < 0) return <>{title}</>
+  const second = titleSecondPart(title)
+  if (second === null) return <>{title}</>
   return (
     <>
-      <span>{title.slice(0, at)}</span>
-      <span className="max-sm:hidden">{TITLE_PART_SEPARATOR}</span>
-      <span className="max-sm:block max-sm:truncate">{title.slice(at + TITLE_PART_SEPARATOR.length)}</span>
+      <span>{title.slice(0, title.indexOf(TITLE_PART_SEPARATOR))}</span>
+      <span className="max-sm:hidden">
+        {TITLE_PART_SEPARATOR}
+        {second}
+      </span>
     </>
   )
 }
 
-export const HERO_SUBTITLE_CLASS =
-  "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
+/** The muted text a phone's chip row starts with: a two-part title's part after the dot (C25). */
+export const HERO_TITLE_PHONE_TAG_CLASS =
+  "inline-flex h-6 shrink-0 items-center text-[13px] text-muted-foreground sm:hidden"
 
-/** The Borrow pool hero draws its share icon smaller than the other pages'. */
-export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
+/** A phone's "Borrow GHO" on the chip row, beside the address (C25); nothing for a one-part title or from sm up. */
+export function HeroTitlePhoneTag({ title }: { title: string }) {
+  const second = titleSecondPart(title)
+  if (second === null) return null
+  return (
+    <span className={HERO_TITLE_PHONE_TAG_CLASS} data-testid="hero-title-phone-tag">
+      {second}
+    </span>
+  )
+}
+
+export const HERO_SUBTITLE_CLASS = "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
 
 /** The Borrow asset hero draws a token without an icon with a slightly larger short label. */
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * Where the identity row shows its round links: from `lg` up on most pages; from `sm` up on the Borrow pool page,
- * whose phones show them at the end of the breadcrumb row instead (DetailPageFrame's `crumbLinks`). They sit on the
- * chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under the 24px chips, so both share one centre line.
+ * The identity row's round links, from `lg` up on every detail page; below lg the page's back row carries them instead
+ * (C40, DetailPageFrame's `crumbLinks`). They sit on the chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under
+ * the 24px chips, so both share one centre line.
  */
-const LINKS_CLASS = {
-  sm: "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 sm:flex",
-  lg: "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex",
-} as const
+const LINKS_CLASS = "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex"
 
 /** The identity row: token icons, the title with the contract line under it, and the round links at the end. */
 export function HeroIdentityFrame({
@@ -72,7 +88,6 @@ export function HeroIdentityFrame({
   contractLine,
   links,
   actions,
-  linksFrom = "lg",
   titleMorphKey,
   className,
 }: {
@@ -84,8 +99,6 @@ export function HeroIdentityFrame({
   contractLine: ReactNode
   links: ReactNode
   actions?: ReactNode
-  /** The smallest screen the row shows its round links on (LINKS_CLASS). */
-  linksFrom?: keyof typeof LINKS_CLASS
   /**
    * The morph key of the title row (T4): the title and the symbol after it fly as one part ("title"), so the symbol
    * never sits off the title's baseline while the title moves.
@@ -96,7 +109,7 @@ export function HeroIdentityFrame({
   return (
     <header className={cn("pb-5", className)}>
       <div className="flex items-center justify-between gap-6">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <div className="relative shrink-0" data-frame="icons">
             {leading}
             {icons}
@@ -120,7 +133,7 @@ export function HeroIdentityFrame({
           </div>
         </div>
 
-        <div className={LINKS_CLASS[linksFrom]} data-frame="links">
+        <div className={LINKS_CLASS} data-frame="links">
           {links}
           {actions}
         </div>
@@ -135,11 +148,14 @@ export function HeroAvatarPair({ children }: { children: ReactNode }) {
 }
 
 /**
- * The 48px icon box. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * The icon box: 48px at every width, the Borrow page's Trending cards' size (C45, Josue 7 Dec 2026: C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
  * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
  * the cell is the same height before and after the page comes in (T3).
  */
 export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
+
+/** The icon itself and the loading shell's grey circle: the box's size. */
+export const HERO_AVATAR_SIZE_CLASS = "size-12"
 
 /** One 48px token icon, or its short label when the token has no icon. */
 export function HeroTokenAvatar({
@@ -165,7 +181,7 @@ export function HeroTokenAvatar({
         <img
           src={sizedLocalIconSrc(iconUrl, 64)}
           alt=""
-          className="size-12 object-contain"
+          className={cn(HERO_AVATAR_SIZE_CLASS, "object-contain")}
           width={48}
           height={48}
           fetchPriority="high"
@@ -182,84 +198,58 @@ export function HeroTokenAvatar({
 export const HERO_LINK_BUTTON_CLASS =
   "flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover md:size-9"
 
-export function HeroLinkButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} className={HERO_LINK_BUTTON_CLASS}>
-      {children}
-    </button>
-  )
+/** A learn-more link's mark: the site's own logo at 18px (C36: real logos only), X's mark for X. */
+function LearnLinkIcon({ link }: { link: LearnLink }) {
+  if (link.logoSrc) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a site's small local logo at a fixed box
+      <img
+        src={sizedLocalIconSrc(link.logoSrc, 18)}
+        alt=""
+        width={18}
+        height={18}
+        className="size-[18px] rounded-full object-contain"
+      />
+    )
+  }
+  return link.kind === "x" ? <XLogo className="h-[18px] w-[18px]" /> : <GlobeOutline className="h-[18px] w-[18px]" />
 }
 
 /**
- * The identity row's three round links: website, X and share, drawn as tokens.xyz draws them (UX21, Josue 5 Dec): one
- * outline family at 18px, a plain globe, the X mark and a plain speech bubble, in the foreground colour.
+ * The identity row's three round links, each opening its page in a new tab (C36, Josue 7 Dec 2026: no menu, no
+ * copy-link button). Pool pages: the pool on its DEX, X, DeFiLlama; token pages: CoinGecko, X, Google News
+ * (lib/detail-page/learn-links.ts). `links` null is the loading shell: three empty round slots of the same size.
  */
-export function HeroLinks({
-  xLabel,
-  onWebsite,
-  onX,
-  onShare,
-  shareIconClassName = "h-[18px] w-[18px]",
-  dex,
-  explorerHref = null,
-}: {
-  xLabel: string
-  onWebsite: () => void
-  onX: () => void
-  onShare: () => void
-  shareIconClassName?: string
-  /** An LP page's DEX: the globe then opens a menu of the pool on its DEX, the DEX's website and the explorer. */
-  dex?: DexLinks | null
-  /** The pool contract's explorer page, the menu's last row; left out when there is none. */
-  explorerHref?: string | null
-}) {
+export function HeroLinks({ links }: { links: readonly LearnLink[] | null }) {
   const { t } = useTranslation()
+  if (!links) {
+    return (
+      <>
+        {[0, 1, 2].map((slot) => (
+          <span key={slot} aria-hidden className={HERO_LINK_BUTTON_CLASS} data-testid="hero-link-slot">
+            <span className="size-[18px] rounded-full bg-muted" />
+          </span>
+        ))}
+      </>
+    )
+  }
   return (
     <>
-      {dex ? (
-        <HeroDexMenuSlot dex={dex} explorerHref={explorerHref} />
-      ) : (
-        <HeroLinkButton label={t("Website")} onClick={onWebsite}>
-          <GlobeOutline className="h-[18px] w-[18px]" />
-        </HeroLinkButton>
-      )}
-      <HeroLinkButton label={xLabel} onClick={onX}>
-        <XLogo className="h-[18px] w-[18px]" />
-      </HeroLinkButton>
-      <HeroLinkButton label={t("Share")} onClick={onShare}>
-        <CommentOutline className={shareIconClassName} />
-      </HeroLinkButton>
+      {links.map((link) => (
+        <a
+          key={link.kind}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t(link.label)}
+          title={t(link.label)}
+          className={HERO_LINK_BUTTON_CLASS}
+          data-testid={`hero-link-${link.kind}`}
+        >
+          <LearnLinkIcon link={link} />
+        </a>
+      ))}
     </>
-  )
-}
-
-/**
- * An LP page's globe menu, loaded only where a page has a DEX: the dropdown it needs (Radix and its positioning) stays
- * out of every other page using this title row (the token pages, Rewards). Until it loads, the same globe holds its
- * place, so the row does not move.
- */
-const HeroDexMenu = lazy(() => import("./hero-dex-menu").then((module) => ({ default: module.HeroDexMenu })))
-
-function HeroDexMenuSlot({ dex, explorerHref }: { dex: DexLinks; explorerHref: string | null }) {
-  const { t } = useTranslation()
-  return (
-    <Suspense
-      fallback={
-        <button type="button" aria-label={t("Website")} className={HERO_LINK_BUTTON_CLASS}>
-          <GlobeOutline className="h-[18px] w-[18px]" />
-        </button>
-      }
-    >
-      <HeroDexMenu dex={dex} explorerHref={explorerHref} />
-    </Suspense>
   )
 }
 

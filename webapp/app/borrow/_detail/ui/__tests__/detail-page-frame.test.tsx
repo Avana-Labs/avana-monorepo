@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { cleanup, render, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext } from "@/app/lib/transact-access"
+import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
 const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/gho" }))
 
@@ -19,12 +20,7 @@ import LendLoading from "@/app/lend/markets/[marketId]/loading"
 import PoolLoading from "@/app/borrow/markets/[marketId]/loading"
 import AssetLoading from "@/app/borrow/assets/[assetId]/loading"
 import LoopLoading from "@/app/loop/markets/[marketId]/loading"
-import {
-  DETAIL_MOBILE_BARS,
-  DetailMobileActions,
-  DetailPageFrame,
-  type DetailProduct,
-} from "../DetailPageFrame"
+import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailProduct } from "../DetailPageFrame"
 
 afterEach(cleanup)
 
@@ -80,7 +76,7 @@ function frameBoxes(root: Element) {
     crumb: [nav.children[0]!.className, nav.children[0]!.textContent],
     separator: nav.children[1]!.className,
     name: nav.children[2]!.className,
-    // The round links a page shows on phones at the end of the breadcrumb row (the Borrow pool page's).
+    // C40: below lg the round links end the back row; the shell's slot is the page's.
     crumbLinks: crumbLinks?.className ?? null,
     grid: grid!.className,
     identity: identity!.className,
@@ -97,11 +93,13 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
   const code = readFileSync(resolve(WEBAPP, source), "utf8").replace(/\r\n/g, "\n")
   const frame = code.slice(code.indexOf("<DetailPageFrame"), code.indexOf("</DetailPageFrame>"))
   expect(frame, `${source} draws DetailPageFrame`).not.toBe("")
-  expect(frame).toContain(`<DetailMobileActions\n          product="${product}"`)
+  // The pool's bar sits in a fragment with its Increase dialog, one level deeper.
+  expect(frame).toMatch(new RegExp(`<DetailMobileActions\\n\\s+product="${product}"`))
   const rootClassName = /rootClassName="([^"]+)"/.exec(frame)?.[1]
   const crumbLabel = /crumbLabel=\{t\("([^"]+)"\)\}/.exec(frame)?.[1]
   const crumbHref = /crumbHref="([^"]+)"/.exec(frame)?.[1]
-  const crumbLinks = /\n\s+crumbLinks=\{/.test(frame)
+  // C40: every page puts its round links on the back row below lg.
+  expect(frame).toMatch(/crumbLinks=\{<\w+HeroLinks detail=\{detail\} \/>\}/)
   expect(crumbLabel, `${source}: crumb label`).toBeTruthy()
   expect(crumbHref, `${source}: crumb link`).toBeTruthy()
   return render(
@@ -110,8 +108,8 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
       crumbLabel={crumbLabel}
       crumbHref={crumbHref}
       name="Name"
-      crumbLinks={crumbLinks ? <span /> : undefined}
       identity={<div />}
+      crumbLinks={<span />}
       sidebar={<div />}
       stickySidebar={/\n\s+stickySidebar\n/.test(frame)}
       mobileBar={<DetailMobileActions product={product} href={() => "/actions"} />}
@@ -161,10 +159,11 @@ describe("detail page frame", () => {
       width: "mx-auto max-w-[1120px]",
       crumbRow: "mb-4 flex items-center justify-between gap-3",
       nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
-      crumb: ["transition-colors hover:text-foreground", "Earn"],
-      separator: "font-normal text-muted-foreground",
-      // A long name truncates, so a page's round links still fit at the end of the row.
-      name: "min-w-0 truncate font-normal text-foreground",
+      crumb: ["inline-flex items-center transition-colors hover:text-foreground", "Earn"],
+      // C25: a phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
+      separator: "font-normal text-muted-foreground max-sm:hidden",
+      // A long name truncates.
+      name: "min-w-0 truncate font-normal text-foreground max-sm:hidden",
       crumbLinks: null,
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
@@ -175,6 +174,8 @@ describe("detail page frame", () => {
       bar: null,
     })
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/lend")
+    // The back chevron is a phone's only.
+    expect(root.querySelector("nav a svg")?.getAttribute("class")).toContain("sm:hidden")
   })
 })
 
@@ -186,29 +187,19 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  it("draws the Borrow pool page's round links at the end of the breadcrumb row below sm, in the identity row from sm", () => {
-    // QA, 3 Dec 2026: at 390px the links sat alone on a centred row under the title.
-    const root = shellRoot("/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton")
-    const crumbRow = root.querySelector('[data-frame="crumb"]')!.parentElement!
-    const crumbLinks = crumbRow.querySelector('[data-frame="crumb-links"]')
-    expect(classes(crumbLinks)).toContain("sm:hidden")
-    expect(Array.from(crumbLinks!.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Website",
-      "X",
-      "Share",
-    ])
-    // The identity row keeps them from `sm` up, so a phone shows one set and a wider screen the other.
-    expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "sm:flex"]))
-  })
-
+  // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
+    ["/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton"],
     ["/lend/markets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
-  ])("%s keeps its round links for lg up and none on the breadcrumb row", (path, testId) => {
+  ])("%s keeps its round links in the identity row from lg and on the back row below it (C40)", (path, testId) => {
     const root = shellRoot(path, testId)
-    expect(root.querySelector('[data-frame="crumb-links"]')).toBeNull()
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
+    const crumbLinks = root.querySelector('[data-frame="crumb-links"]')
+    expect(classes(crumbLinks)).toEqual(expect.arrayContaining(["lg:hidden"]))
+    // The shell holds the three links' places: three round slots, as the page's three links.
+    expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(3)
   })
 })
 
@@ -221,14 +212,17 @@ describe("detail phone action bar", () => {
     expect(shell.className).toBe(page.className)
     const pageButtons = Array.from(page.children)
     const shellButtons = Array.from(shell.children)
-    expect(pageButtons.map((button) => button.tagName)).toEqual(pageButtons.map(() => "A"))
-    expect(shellButtons.map((button) => button.tagName)).toEqual(shellButtons.map(() => "SPAN"))
+    // C23: two buttons, the main action a link and the other a link too, or Manage (a button opening its sheet).
+    const manage = DETAIL_MOBILE_BARS[product].more.length > 1
+    expect(pageButtons.map((button) => button.tagName)).toEqual(["A", manage ? "BUTTON" : "A"])
+    expect(shellButtons.map((button) => button.tagName)).toEqual(["SPAN", "SPAN"])
     expect(shellButtons.map((button) => [button.className, button.textContent])).toEqual(
       pageButtons.map((button) => [button.className, button.textContent]),
     )
-    expect(shellButtons.map((button) => button.textContent)).toEqual(
-      DETAIL_MOBILE_BARS[product].actions.map((action) => action.label),
-    )
+    expect(shellButtons.map((button) => button.textContent)).toEqual([
+      DETAIL_MOBILE_BARS[product].main.label,
+      manage ? "Manage" : DETAIL_MOBILE_BARS[product].more[0].label,
+    ])
     // Every button is the compact CTA, one 48px row (the bar's height does not depend on its labels).
     for (const button of shellButtons) expect(button.className).toMatch(/\bh-12\b/)
   })
@@ -242,17 +236,53 @@ describe("detail phone action bar", () => {
       ).container.firstElementChild!
     const page = bar((kind) => `/actions/loop/${kind}`)
     const shell = bar()
-    expect(within(shell as HTMLElement).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Enter the testnet",
-    ])
+    expect(
+      within(shell as HTMLElement)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Enter the testnet"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
 
-  it("gives the pool's Increase a column of its own", () => {
-    const bar = render(<DetailMobileActions product="pool" href={() => "/actions"} extra={<button type="button" />} />)
-      .container.firstElementChild!
-    expect(bar.className).toMatch(/\bgrid grid-cols-4 gap-2 sm:gap-3$/)
-    expect(bar.children).toHaveLength(4)
+  // C23 (Josue, 7 Dec 2026): never three or four buttons on a phone. The main action stays in brand on the left; two or
+  // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect fees and Increase) go behind Manage.
+  it("keeps two buttons, the rest in the Manage sheet, the pool's Increase among them", async () => {
+    const onIncrease = vi.fn()
+    const bar = render(
+      <DetailMobileActions
+        product="pool"
+        href={(kind) => `/actions/borrow/${kind}`}
+        more={[{ key: "increase", label: "Increase", onSelect: onIncrease }]}
+      />,
+    ).container.firstElementChild!
+    expect(bar.className).toMatch(/\bgrid grid-cols-2 gap-3$/)
+    expect(Array.from(bar.children).map((button) => button.textContent)).toEqual(["Pledge", "Manage"])
+    // The main action is the brand CTA, Manage the outlined one.
+    expect(bar.children[0]!.className).toBe(
+      primaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }),
+    )
+    expect(bar.children[1]!.className).toBe(
+      secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }),
+    )
+
+    fireEvent.click(within(bar as HTMLElement).getByRole("button", { name: "Manage" }))
+    const sheet = await screen.findByTestId("manage-sheet-actions")
+    expect(
+      within(sheet)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Remove", "/actions/borrow/remove"],
+      ["Collect fees", "/actions/borrow/claim"],
+    ])
+    fireEvent.click(within(sheet).getByRole("button", { name: "Increase" }))
+    expect(onIncrease).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows a page's one other action directly, without Manage", () => {
+    const bar = render(<DetailMobileActions product="lend" href={(kind) => `/actions/lend/${kind}`} />).container
+      .firstElementChild!
+    expect(Array.from(bar.children).map((button) => button.textContent)).toEqual(["Deposit", "Withdraw"])
   })
 })
