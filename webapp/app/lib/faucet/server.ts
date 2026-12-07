@@ -14,13 +14,13 @@ import { convexGrantStore } from "./store"
  *
  *   FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): the test tokens' minter, which also pays the gas
  *                               top-ups. Read here only, never logged, never in a NEXT_PUBLIC_ name.
- *   FAUCET_RPC_ETHEREUM         each chain's RPC for the faucet's reads and sends; a chain without one gets no grants.
- *   FAUCET_RPC_BASE
- *   FAUCET_GAS_ETH              optional: the ETH a wallet is topped up to on its first grant, on both chains
+ *   FAUCET_RPC_URL              the RPC of the app's main chain (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID) for the faucet's
+ *                               reads and sends; without it the faucet is off.
+ *   FAUCET_GAS_ETH              optional: the ETH a wallet is topped up to on its first grant
  *                               (grants.ts DEFAULT_GAS_ETH otherwise; "0" gives none).
  *   CONVEX_FAUCET_SECRET        the secret Convex's faucetGrants functions require (set on the Convex deployment too).
  *
- * The chain ids are the app's own (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID, NEXT_PUBLIC_AVANA_BASE_CHAIN_ID); the token,
+ * The chain id is the app's own; the token,
  * feed and market addresses come from the chain's release manifest as Convex keeps it.
  */
 
@@ -31,9 +31,9 @@ const RECEIPT_TIMEOUT_MS = 120_000
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/** Each chain's faucet RPC, read by name. */
+/** The faucet's RPC per chain: FAUCET_RPC_URL serves the app's main chain; no other chain has one. */
 function rpcUrls(env: Env): Readonly<Record<ChainKey, string | undefined>> {
-  return { ethereum: env.FAUCET_RPC_ETHEREUM?.trim() || undefined, base: env.FAUCET_RPC_BASE?.trim() || undefined }
+  return { ethereum: env.FAUCET_RPC_URL?.trim() || undefined, base: undefined }
 }
 
 function signer(env: Env): PrivateKeyAccount | null {

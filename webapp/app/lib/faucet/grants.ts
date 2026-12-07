@@ -22,7 +22,7 @@ export interface TokenGrant {
 
 /**
  * The ETH a wallet is topped up to on its first grant on each chain, from the faucet wallet, when it holds less: it
- * pays the wallet's first transactions. FAUCET_GAS_ETH replaces it on both chains; "0" gives none.
+ * pays the wallet's first transactions. FAUCET_GAS_ETH replaces it; "0" gives none.
  */
 export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.005", base: "0.0005" }
 
