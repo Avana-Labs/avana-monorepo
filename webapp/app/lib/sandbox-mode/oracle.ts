@@ -103,6 +103,35 @@ export const MAINNET_FEEDS: Readonly<Record<"ethereum" | "base", Readonly<Record
   },
 }
 
+/**
+ * Ethereum's Chainlink BTC feeds, which the fork tests do not list: each proxy's `description()` and `decimals()` read
+ * on mainnet (7 Dec 2026), and its heartbeat and deviation from Chainlink's feed directory
+ * (reference-data-directory feeds-mainnet.json). WBTC reads BTC / USD, the leg Aave's WBTC price source ends on
+ * (C34, Josue 7 Dec 2026: the WBTC row links its feed like USDC / USD).
+ */
+export const DIRECTORY_FEEDS: Readonly<Record<string, MainnetFeed>> = {
+  BTC: {
+    pair: "BTC / USD",
+    address: "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+    heartbeatSeconds: 3_600,
+    deviationBps: 50,
+    decimals: 8,
+  },
+  CBBTC: {
+    pair: "cbBTC / USD",
+    address: "0x2665701293fCbEB223D11A08D826563EDcCE423A",
+    heartbeatSeconds: 86_400,
+    deviationBps: 200,
+    decimals: 8,
+  },
+}
+
+/** The recorded feed of a token on a mainnet: the fork tests' first, then Ethereum's directory feeds. */
+function recordedFeed(key: "ethereum" | "base", upper: string): MainnetFeed | undefined {
+  const token = upper === "WETH" ? "ETH" : upper === "WBTC" ? "BTC" : upper
+  return MAINNET_FEEDS[key][token] ?? (key === "ethereum" ? DIRECTORY_FEEDS[token] : undefined)
+}
+
 /** The mainnet a Sandbox market mirrors, from its chain label: Ethereum (also when none is given) or Base. */
 function mainnetOf(chain: string | null | undefined): { key: "ethereum" | "base"; chainId: number } | null {
   const label = chain?.trim().toLowerCase() ?? ""
@@ -127,9 +156,10 @@ export function mainnetFeedFor(symbol: string, chain?: string | null, priceUsd: 
   // GHO: Aave's fixed GHO price source (contracts/script/deploy/local/FixedPriceSource.sol is its test-network stand-in).
   if (upper === "GHO") return { pair: "GHO / USD", provider: "Aave", token: symbol, source: "fixed", priceUsd: 1 }
   const mainnet = mainnetOf(chain)
-  const feed = mainnet ? MAINNET_FEEDS[mainnet.key][upper === "WETH" ? "ETH" : upper] : undefined
-  // No feed recorded for the token: the Sandbox prices it from its own market price, and says so.
-  if (!mainnet || !feed) return { pair: `${symbol} / USD`, provider: "Avana Sandbox", token: symbol, source: "sandbox", priceUsd }
+  const feed = mainnet ? recordedFeed(mainnet.key, upper) : undefined
+  // No feed recorded for the token: the Sandbox prices it from its own market price, and says so in the cadence
+  // column ("Not on chain"); the provider is Avana (C34: no "Sandbox" in the name).
+  if (!mainnet || !feed) return { pair: `${symbol} / USD`, provider: "Avana", token: symbol, source: "sandbox", priceUsd }
   const plain: OracleFeed = { pair: feed.pair, provider: "Chainlink", token: symbol, source: "feed", priceUsd }
   const explorer = chainExplorerBase(mainnet.chainId, undefined)
   return {

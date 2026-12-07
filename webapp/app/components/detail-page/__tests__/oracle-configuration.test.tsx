@@ -27,7 +27,7 @@ const usdcFeed: OracleFeed = {
 
 const crvusdFeed: OracleFeed = {
   pair: "crvUSD / USD",
-  provider: "Avana Sandbox",
+  provider: "Avana",
   source: "sandbox",
   token: "crvUSD",
   priceUsd: 0.9991,
@@ -91,9 +91,11 @@ describe("OracleConfigurationSection", () => {
   it("lists a pool's feeds under its collateral, every cell filled and nothing invented", () => {
     render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} />)
     const table = screen.getByTestId("oracle-feed-table")
-    expect(within(table).getAllByText("Collateral · crvUSD / USDC LP").length).toBeGreaterThan(0)
+    // C34: no group row naming the market's side, and the cadence column is "Updates".
+    expect(within(table).queryByText(/Collateral ·/)).toBeNull()
+    expect(within(table).getByRole("columnheader", { name: "Updates" })).toBeInTheDocument()
     expect(tableRows()).toEqual([
-      ["crvUSD / USD", "Avana Sandbox", "Not on chain", "$0.9991"],
+      ["crvUSD / USD", "Avana", "Not on chain", "$0.9991"],
       ["USDC / USD", "Chainlink", "24h / 0.25%", "$1.00"],
     ])
     // No Type column.
@@ -141,7 +143,7 @@ describe("OracleConfigurationSection", () => {
     expect(cards).toHaveLength(2)
     const usdc = cards[1]
     if (!usdc) throw new Error("no card")
-    expect(within(usdc).getByText("Heartbeat / Deviation")).toBeInTheDocument()
+    expect(within(usdc).getByText("Updates")).toBeInTheDocument()
     expect(within(usdc).getByText("24h / 0.25%")).toBeInTheDocument()
   })
 

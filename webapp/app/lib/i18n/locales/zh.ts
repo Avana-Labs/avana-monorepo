@@ -2440,7 +2440,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "使用你的 {pair} LP",
   "Lowest borrow rate": "最低借款利率",
   "Feed": "喂价源",
-  "Heartbeat / Deviation": "心跳 / 偏差",
+  "Updates": "更新",
   "Latest price": "最新价格",
   "Collateral · {asset}": "抵押品 · {asset}",
   "Loan · {asset}": "借款 · {asset}",

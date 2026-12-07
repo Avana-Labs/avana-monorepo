@@ -2421,7 +2421,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "आपके {pair} LP से",
   "Lowest borrow rate": "सबसे कम उधार दर",
   "Feed": "फ़ीड",
-  "Heartbeat / Deviation": "हार्टबीट / विचलन",
+  "Updates": "अपडेट",
   "Latest price": "नवीनतम मूल्य",
   "Collateral · {asset}": "कोलैटरल · {asset}",
   "Loan · {asset}": "ऋण · {asset}",

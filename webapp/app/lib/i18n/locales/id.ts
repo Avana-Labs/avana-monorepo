@@ -2431,7 +2431,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "Dengan LP {pair} Anda",
   "Lowest borrow rate": "Bunga pinjaman terendah",
   "Feed": "Sumber feed",
-  "Heartbeat / Deviation": "Heartbeat / Deviasi",
+  "Updates": "Pembaruan",
   "Latest price": "Harga terbaru",
   "Collateral · {asset}": "Jaminan · {asset}",
   "Loan · {asset}": "Pinjaman · {asset}",

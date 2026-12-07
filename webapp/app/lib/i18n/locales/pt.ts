@@ -2485,7 +2485,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "Com seu LP {pair}",
   "Lowest borrow rate": "Menor taxa de empréstimo",
   "Feed": "Fonte",
-  "Heartbeat / Deviation": "Heartbeat / Desvio",
+  "Updates": "Atualizações",
   "Latest price": "Último preço",
   "Collateral · {asset}": "Colateral · {asset}",
   "Loan · {asset}": "Empréstimo · {asset}",

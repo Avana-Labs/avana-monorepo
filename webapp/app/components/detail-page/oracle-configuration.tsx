@@ -111,12 +111,8 @@ const HELP = {
 /** Providers with a logo in the asset icons. */
 const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "AAVE" }
 
-/** The group row above a market's feeds: the role its price plays. */
-const ROLE_LABEL = {
-  collateral: "Collateral · {asset}",
-  loan: "Loan · {asset}",
-  supply: "Supply · {asset}",
-} as const
+/** What the Updates column's "24h / 0.25%" means. */
+const UPDATES_HELP = "The feed updates at least this often, or sooner when the price moves by this much."
 
 /** A table cell's text: the Portfolio 2 list text, on one line. */
 const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 truncate px-2 align-middle")
@@ -222,9 +218,10 @@ function FeedName({ feed }: { feed: OracleFeed }) {
 type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string }
 
 /**
- * The feed table: Feed | Provider | Heartbeat / Deviation | Latest price, grouped under the market's side; the price's
- * age is the price column's (C29). From `sm` a table in 32px rows; on a phone each feed is a
- * stacked block, its name then its values in pairs.
+ * The feed table: Feed | Provider | Updates (the heartbeat and the deviation that make the feed update) | Latest price;
+ * the price's age is the price column's (C29). No group row naming the market's side: the price's unit above says it
+ * (C34, Josue 7 Dec 2026). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
+ * values in pairs.
  */
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
   const { t, language } = useTranslation()
@@ -252,7 +249,6 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
       latest: feed.priceUsd != null && feed.priceUsd > 0 ? price(feed.priceUsd) : t("Not read yet"),
     }
   })
-  const group = oracle.role ? t(ROLE_LABEL[oracle.role.kind]).replace("{asset}", oracle.role.asset) : null
   const bar = <Skeleton className="h-3 w-16 rounded-xs" />
   const cell = (value: ReactNode) => (loading ? bar : value)
 
@@ -269,21 +265,13 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
           <tr>
             <th className={cn(HEAD_CLASS, "pl-0")}>{t("Feed")}</th>
             <th className={HEAD_CLASS}>{t("Provider")}</th>
-            <th className={HEAD_CLASS}>{t("Heartbeat / Deviation")}</th>
+            <th className={HEAD_CLASS} title={t(UPDATES_HELP)}>
+              {t("Updates")}
+            </th>
             <th className={cn(HEAD_CLASS, "pr-0 text-right")}>{t("Latest price")}</th>
           </tr>
         </thead>
         <tbody>
-          {group ? (
-            <tr>
-              <td
-                colSpan={4}
-                className={cn(STAT_LABEL_CLASS, "h-8 truncate pt-1 align-bottom font-medium text-foreground")}
-              >
-                {group}
-              </td>
-            </tr>
-          ) : null}
           {rows.map((row, index) => (
             <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
               <td className={cn(CELL_CLASS, "pl-0")}>{cell(<FeedName feed={row.feed} />)}</td>
@@ -298,7 +286,6 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
       </table>
 
       <div className="sm:hidden">
-        {group ? <div className={cn(STAT_LABEL_CLASS, "pb-1 font-medium text-foreground")}>{group}</div> : null}
         {rows.map((row, index) => (
           <div
             key={`${row.feed.pair}:${index}`}
@@ -310,7 +297,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
               {(
                 [
                   ["Provider", <ProviderValue key="provider" provider={row.provider} />],
-                  ["Heartbeat / Deviation", row.cadence],
+                  ["Updates", row.cadence],
                   ["Latest price", row.latest],
                 ] as const
               ).map(([label, value]) => (

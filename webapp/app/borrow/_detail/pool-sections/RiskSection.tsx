@@ -8,6 +8,7 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import {
   RiskGauge,
   RiskLevelPill,
+  riskLevelTextClass,
   SectionCard,
   SectionCardCopy,
   SectionCardPrimaryMetric,
@@ -197,7 +198,12 @@ export function RiskSection({ detail }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
-                <SectionCardPrimaryMetric>
+                {/* C37 (Josue, 7 Dec 2026): the premium in the card's level color, the pill's green, amber or red. */}
+                <SectionCardPrimaryMetric
+                  className={riskLevelTextClass(headlineLevel)}
+                  data-risk-level={headlineLevel}
+                  data-testid="risk-premium-figure"
+                >
                   {risk.premiumMaxBps != null
                     ? `${formatBpsAsPct(risk.premiumBps)}–${formatBpsAsPct(risk.premiumMaxBps)}`
                     : formatBpsAsPct(risk.premiumBps)}

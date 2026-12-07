@@ -1,8 +1,8 @@
 "use client"
 
-import { lazy, Suspense, useState, type ReactNode } from "react"
-import { CommentOutline, GlobeOutline, XLogo } from "@/app/components/icons"
-import type { DexLinks } from "@/app/lib/detail-page/dex-links"
+import { useState, type ReactNode } from "react"
+import { Coins, GlobeOutline, Newspaper, PieChart, XLogo } from "@/app/components/icons"
+import type { LearnLink } from "@/app/lib/detail-page/learn-links"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -67,9 +67,6 @@ export function HeroTitlePhoneTag({ title }: { title: string }) {
 }
 
 export const HERO_SUBTITLE_CLASS = "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
-
-/** The Borrow pool hero draws its share icon smaller than the other pages'. */
-export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
 
 /** The Borrow asset hero draws a token without an icon with a slightly larger short label. */
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
@@ -201,84 +198,63 @@ export function HeroTokenAvatar({
 export const HERO_LINK_BUTTON_CLASS =
   "flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover md:size-9"
 
-export function HeroLinkButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} className={HERO_LINK_BUTTON_CLASS}>
-      {children}
-    </button>
-  )
+/** A learn-more link's icon: the DEX's own mark, or one outline icon at 18px. */
+function LearnLinkIcon({ link }: { link: LearnLink }) {
+  const icon = "h-[18px] w-[18px]"
+  switch (link.kind) {
+    case "dex":
+      return link.logoSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the DEX's small local mark at a fixed box
+        <img src={link.logoSrc} alt="" width={18} height={18} className="size-[18px] rounded-full object-contain" />
+      ) : (
+        <GlobeOutline className={icon} />
+      )
+    case "x":
+      return <XLogo className={icon} />
+    case "defillama":
+      return <PieChart className={icon} />
+    case "coingecko":
+      return <Coins className={icon} />
+    case "news":
+      return <Newspaper className={icon} />
+  }
 }
 
 /**
- * The identity row's three round links: website, X and share, drawn as tokens.xyz draws them (UX21, Josue 5 Dec): one
- * outline family at 18px, a plain globe, the X mark and a plain speech bubble, in the foreground colour.
+ * The identity row's three round links, each opening its page in a new tab (C36, Josue 7 Dec 2026: no menu, no
+ * copy-link button). Pool pages: the pool on its DEX, X, DeFiLlama; token pages: CoinGecko, X, Google News
+ * (lib/detail-page/learn-links.ts). `links` null is the loading shell: three empty round slots of the same size.
  */
-export function HeroLinks({
-  xLabel,
-  onWebsite,
-  onX,
-  onShare,
-  shareIconClassName = "h-[18px] w-[18px]",
-  dex,
-  explorerHref = null,
-}: {
-  xLabel: string
-  onWebsite: () => void
-  onX: () => void
-  onShare: () => void
-  shareIconClassName?: string
-  /** An LP page's DEX: the globe then opens a menu of the pool on its DEX, the DEX's website and the explorer. */
-  dex?: DexLinks | null
-  /** The pool contract's explorer page, the menu's last row; left out when there is none. */
-  explorerHref?: string | null
-}) {
+export function HeroLinks({ links }: { links: readonly LearnLink[] | null }) {
   const { t } = useTranslation()
+  if (!links) {
+    return (
+      <>
+        {[0, 1, 2].map((slot) => (
+          <span key={slot} aria-hidden className={HERO_LINK_BUTTON_CLASS} data-testid="hero-link-slot">
+            <span className="size-[18px] rounded-full bg-muted" />
+          </span>
+        ))}
+      </>
+    )
+  }
   return (
     <>
-      {dex ? (
-        <HeroDexMenuSlot dex={dex} explorerHref={explorerHref} />
-      ) : (
-        <HeroLinkButton label={t("Website")} onClick={onWebsite}>
-          <GlobeOutline className="h-[18px] w-[18px]" />
-        </HeroLinkButton>
-      )}
-      <HeroLinkButton label={xLabel} onClick={onX}>
-        <XLogo className="h-[18px] w-[18px]" />
-      </HeroLinkButton>
-      <HeroLinkButton label={t("Share")} onClick={onShare}>
-        <CommentOutline className={shareIconClassName} />
-      </HeroLinkButton>
+      {links.map((link) => (
+        <a
+          key={link.kind}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t(link.label)}
+          title={t(link.label)}
+          className={HERO_LINK_BUTTON_CLASS}
+          data-testid={`hero-link-${link.kind}`}
+        >
+          <LearnLinkIcon link={link} />
+        </a>
+      ))}
     </>
-  )
-}
-
-/**
- * An LP page's globe menu, loaded only where a page has a DEX: the dropdown it needs (Radix and its positioning) stays
- * out of every other page using this title row (the token pages, Rewards). Until it loads, the same globe holds its
- * place, so the row does not move.
- */
-const HeroDexMenu = lazy(() => import("./hero-dex-menu").then((module) => ({ default: module.HeroDexMenu })))
-
-function HeroDexMenuSlot({ dex, explorerHref }: { dex: DexLinks; explorerHref: string | null }) {
-  const { t } = useTranslation()
-  return (
-    <Suspense
-      fallback={
-        <button type="button" aria-label={t("Website")} className={HERO_LINK_BUTTON_CLASS}>
-          <GlobeOutline className="h-[18px] w-[18px]" />
-        </button>
-      }
-    >
-      <HeroDexMenu dex={dex} explorerHref={explorerHref} />
-    </Suspense>
   )
 }
 

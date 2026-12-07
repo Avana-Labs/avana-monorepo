@@ -46,6 +46,11 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.getByText("Risk Module")).toBeInTheDocument()
+    // C37: the premium takes the card's level color, the pill's (a "Moderate" check lifts the card to amber).
+    const figure = screen.getByTestId("risk-premium-figure")
+    expect(figure).toHaveAttribute("data-risk-level", "moderate")
+    expect(figure).toHaveClass("text-warning")
+    expect(figure).not.toHaveClass("text-foreground")
     expect([...container.querySelectorAll("[data-risk-row]")].map((row) => row.getAttribute("data-risk-row"))).toEqual([
       "collateralRiskPremium",
       "debtLiquidity",

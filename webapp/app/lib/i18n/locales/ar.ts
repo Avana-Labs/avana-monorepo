@@ -2397,7 +2397,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "بـ LP {pair} الخاص بك",
   "Lowest borrow rate": "أدنى معدل اقتراض",
   "Feed": "التغذية",
-  "Heartbeat / Deviation": "النبضة / الانحراف",
+  "Updates": "التحديثات",
   "Latest price": "آخر سعر",
   "Collateral · {asset}": "ضمان · {asset}",
   "Loan · {asset}": "قرض · {asset}",

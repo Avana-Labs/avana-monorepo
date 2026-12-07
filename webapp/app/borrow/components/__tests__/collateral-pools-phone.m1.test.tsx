@@ -66,8 +66,12 @@ describe("Collateral table on phones", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(7)
-    const subline = cells[2]?.querySelector("div")
+    const subline = cells[2]?.querySelector(".text-xs")
     expect(subline?.textContent).toBe(formatLtvPct(78))
+    // C38: the pool's utilization ring sits on the cell's left on phones only (from lg it has its own column).
+    const ring = cells[2]?.querySelector("[role=img]")
+    expect(ring).toHaveClass("sm:hidden")
+    expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
     expect(subline).toHaveClass("sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums")
     expect(classesOf(cells[2])).toContain("max-sm:text-right")
     expect(table.querySelectorAll("thead th")[2]?.querySelector("[data-phone-header]")?.textContent).toBe(

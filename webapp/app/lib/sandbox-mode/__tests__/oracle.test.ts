@@ -59,7 +59,7 @@ describe("sandboxOracleConfiguration", () => {
     expect(oracle.oracleContract).toBeNull()
     const [crvusd, usdc] = oracle.feeds
     // No crvUSD feed is recorded: the row names the Sandbox's own market price, never an invented feed.
-    expect(crvusd).toEqual({ pair: "crvUSD / USD", provider: "Avana Sandbox", token: "crvUSD", source: "sandbox", priceUsd: 0.999 })
+    expect(crvusd).toEqual({ pair: "crvUSD / USD", provider: "Avana", token: "crvUSD", source: "sandbox", priceUsd: 0.999 })
     expect(usdc).toMatchObject({
       pair: "USDC / USD",
       provider: "Chainlink",
@@ -89,11 +89,29 @@ describe("sandboxOracleConfiguration", () => {
     )
   })
 
+  it("links WBTC and cbBTC on Ethereum to Chainlink's BTC feeds, and leaves Base's WBTC unlinked (C34)", () => {
+    expect(mainnetFeedFor("WBTC", "Ethereum", 90_000)).toMatchObject({
+      pair: "BTC / USD",
+      provider: "Chainlink",
+      source: "feed",
+      href: "https://etherscan.io/address/0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      heartbeatSeconds: 3_600,
+      deviationBps: 50,
+    })
+    expect(mainnetFeedFor("cbBTC", "Ethereum")).toMatchObject({
+      pair: "cbBTC / USD",
+      href: "https://etherscan.io/address/0x2665701293fCbEB223D11A08D826563EDcCE423A",
+      heartbeatSeconds: 86_400,
+      deviationBps: 200,
+    })
+    expect(mainnetFeedFor("WBTC", "Base")).toMatchObject({ provider: "Avana", source: "sandbox" })
+  })
+
   it("names the source for what it is where the repo records no feed: GHO's fixed price, a Solana market", () => {
     expect(mainnetFeedFor("GHO", "Ethereum")).toEqual({ pair: "GHO / USD", provider: "Aave", token: "GHO", source: "fixed", priceUsd: 1 })
     expect(mainnetFeedFor("USDC", "Solana", 1)).toEqual({
       pair: "USDC / USD",
-      provider: "Avana Sandbox",
+      provider: "Avana",
       token: "USDC",
       source: "sandbox",
       priceUsd: 1,

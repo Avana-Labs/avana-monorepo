@@ -2429,7 +2429,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "{pair} LP'nizle",
   "Lowest borrow rate": "En düşük borç faizi",
   "Feed": "Besleme",
-  "Heartbeat / Deviation": "Heartbeat / Sapma",
+  "Updates": "Güncelleme",
   "Latest price": "Son fiyat",
   "Collateral · {asset}": "Teminat · {asset}",
   "Loan · {asset}": "Borç · {asset}",

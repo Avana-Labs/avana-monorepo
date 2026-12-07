@@ -54,6 +54,7 @@ import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morp
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -217,10 +218,21 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <CollateralAssetCell pool={pool} morph={morph} />
       </MarketDetailLink>
     </td>
-    {/* Phones keep the pool's fee APR beside the pair, with its max LTV under it (M1). */}
+    {/* Phones keep the pool's fee APR beside the pair, with its max LTV under it (M1), and its utilization ring on
+        the cell's left, where the row was empty (C38, Josue 7 Dec 2026; from lg it has its own column). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
-      {formatApy((pool.aprMin + pool.aprMax) / 2)}
-      <PhoneSubline>{formatLtvPct(pool.ltv)}</PhoneSubline>
+      <div className="max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-3">
+        <CapacityFilled
+          value={pool.capacityFilledPct}
+          metricLabel={t("Utilization")}
+          size="sm"
+          className="sm:hidden"
+        />
+        <div>
+          {formatApy((pool.aprMin + pool.aprMax) / 2)}
+          <PhoneSubline>{formatLtvPct(pool.ltv)}</PhoneSubline>
+        </div>
+      </div>
     </td>
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
@@ -456,6 +468,10 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
+/** A Spoke's bar: phones stack its name over its tabs (C38); from md the tabs and the name share one row. */
+const SPOKE_BAR_LAYOUT_CLASS =
+  "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
+
 function SpokeDesktopSection({
   spoke,
   rows,
@@ -484,12 +500,16 @@ function SpokeDesktopSection({
   return (
     <section className="mb-2">
       <div className="mt-4 rounded-radius-xl bg-transparent md:shadow-none">
-        <div className={cn(SECTION_STICKY_BAR_CLASS, "flex items-center justify-between gap-3 py-2 md:py-3")}>
+        <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS)}>
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
-          {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
-              title wraps to a second line on phones instead of being cut. */}
-          <h3 className={cn("min-w-0 max-md:order-first max-md:line-clamp-2 max-md:flex-1 md:truncate", SECTION_TITLE_CLASS)}>
-            {spoke.label}
+          {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
+              Phones: the name on its own line, the tabs under it; desktop: tabs left, name right. */}
+          <h3
+            className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
+            data-testid="borrow-spoke-title"
+          >
+            <VenueIcon venue={spoke.label} />
+            <span className="min-w-0 md:truncate">{spoke.label}</span>
           </h3>
         </div>
         <div className="bg-transparent">

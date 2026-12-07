@@ -13,7 +13,9 @@ describe("PoolHero share actions", () => {
     expect(page).not.toMatch(/crumbLinks|PoolHeroLinks/)
     expect(source).not.toMatch(/google\.com\/search/)
     expect(source).not.toMatch(/x\.com\/search/)
-    expect(source).toMatch(/detail\.hero\.explorerUrl/)
-    expect(source).toMatch(/detail\.hero\.xUrl/)
+    // C36 (Josue, 7 Dec 2026): the three links are the shared learn-more links (the pool's DEX, X on the pair,
+    // DeFiLlama), built in lib/detail-page/learn-links.ts, with no menu.
+    expect(source).toMatch(/poolLearnLinks\(/)
+    expect(source).not.toMatch(/HeroDexMenu|onShare/)
   })
 })

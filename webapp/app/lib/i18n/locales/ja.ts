@@ -2456,7 +2456,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "保有中の {pair} LP で",
   "Lowest borrow rate": "最低借入金利",
   "Feed": "フィード",
-  "Heartbeat / Deviation": "ハートビート / 乖離",
+  "Updates": "更新",
   "Latest price": "最新価格",
   "Collateral · {asset}": "担保 · {asset}",
   "Loan · {asset}": "借入 · {asset}",

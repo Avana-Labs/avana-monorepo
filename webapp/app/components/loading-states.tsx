@@ -23,7 +23,6 @@ import {
   HeroTokenAvatar,
   HeroTitlePhoneTag,
   HeroTwoPartTitle,
-  POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { DetailMobileActions, DetailPageFrame, type DetailProduct } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import {
@@ -362,8 +361,6 @@ function makeInert(node: HTMLElement | null) {
   node?.setAttribute("aria-hidden", "true")
 }
 
-function noopShell() {}
-
 function ShellHeroIcons({
   paired,
   hero,
@@ -432,16 +429,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { key, hero } = useHereArmedMorph()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's round links, without their actions, in the identity row on desktop as the page draws them.
-  const links = (
-    <HeroLinks
-      xLabel="X"
-      onWebsite={noopShell}
-      onX={noopShell}
-      onShare={noopShell}
-      shareIconClassName={product === "pool" ? POOL_SHARE_ICON_CLASS : undefined}
-    />
-  )
+  // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
+  const links = <HeroLinks links={null} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>

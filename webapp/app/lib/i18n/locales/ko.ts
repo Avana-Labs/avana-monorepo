@@ -2392,7 +2392,7 @@ const dict: TranslationDictionary = {
   "With your {pair} LP": "보유한 {pair} LP로",
   "Lowest borrow rate": "최저 차입 금리",
   "Feed": "피드",
-  "Heartbeat / Deviation": "하트비트 / 편차",
+  "Updates": "업데이트",
   "Latest price": "최신 가격",
   "Collateral · {asset}": "담보 · {asset}",
   "Loan · {asset}": "대출 · {asset}",
