@@ -270,7 +270,7 @@ contract LiquidationModuleSettlementTest is LiquidationModuleTestBase {
         assertTrue(sawCoverGas, "too little gas for the cover reverts with InsufficientCoverGas");
     }
 
-    function _coverPaid() internal returns (bool) {
+    function _coverPaid() internal view returns (bool) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].emitter == address(module) && logs[i].topics[0] == ILiquidationModule.RemainderPaid.selector) {

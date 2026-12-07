@@ -633,6 +633,13 @@ hevm_targets() {
     cast rpc --rpc-url "$HEVM_RPC" anvil_setCode "$( [ "$k" = 0 ] && printf '0x%040x' 0 || printf '0xa7a4%036x' "$k")" \
       0x5f5ffd >/dev/null || return 1
   done
+  # Each external library a contract calls is linked to an address of its own (security-targets.py `link_address`,
+  # listed in links.tsv); the library's own runtime code goes there, so a library call runs the library as deployed.
+  local laddr lname
+  while IFS=$'\t' read -r laddr lname; do
+    [ -n "$laddr" ] || continue
+    cast rpc --rpc-url "$HEVM_RPC" anvil_setCode "$laddr" "0x$(cat "$OUT/hevm/code/$lname.hex")" >/dev/null || return 1
+  done <"$OUT/hevm/code/links.tsv"
   if [ -z "$list" ]; then
     echo "hevm src: skipped, no contract or library under src/ compiles to runtime code"
   fi
@@ -751,9 +758,16 @@ isolated_root() {
   solc=$(solc_bin) || return 1
   rm -rf "$root" && mkdir -p "$root/bin"
   cp -R src test "$root/"
-  for f in script dependencies foundry.toml remappings.txt $DEP_OUTS; do
+  for f in script foundry.toml remappings.txt $DEP_OUTS; do
     [ -e "$f" ] && ln -s "$ROOT/$f" "$root/$f"
   done
+  # dependencies/ is hard-linked, not symlinked: forge follows a symlink out of the copy to the workspace's
+  # dependencies/, where the context remappings of remappings.txt (dependencies/aave-v4-<commit>/:src/=...) no longer
+  # match, so Aave V4's own `src/...` imports are not found. The tools never edit dependencies/.
+  if [ -e dependencies ]; then
+    cp -al "$ROOT/dependencies" "$root/dependencies" 2>/dev/null ||
+      { rm -rf "$root/dependencies" && cp -R "$ROOT/dependencies" "$root/dependencies"; } || return 1
+  fi
   ln -s "$solc" "$root/bin/solc"
 }
 

@@ -683,8 +683,8 @@ jobs:
 
   fork:
     name: Ethereum and Base fork tests
-    # Runs the fork profile when the RPC_MAINNET and RPC_BASE secrets are set and both blocks of
-    # test/utils/fixtures/ForkConstants.sol are pinned (TEST-003). Otherwise, or when every fork test skips, the job
+    # Runs the fork profile when the RPC_MAINNET secret is set and both blocks of
+    # test/utils/fixtures/ForkConstants.sol are pinned (TEST-003); without RPC_BASE the Base fork tests skip. Otherwise, or when every fork test skips, the job
     # writes "not run" and why to its summary and sets `ran` to false; the gate fails on that in the runs where the job
     # is due (a long run). Any failing fork test fails the job.
     needs: build
@@ -709,7 +709,12 @@ jobs:
         # Fork blocks are pinned in test/utils/fixtures/ForkConstants.sol (TEST-003), never taken from CI variables.
         run: |
           why=()
-          [ -n "$RPC_MAINNET" ] && [ -n "$RPC_BASE" ] || why+=("the RPC_MAINNET or RPC_BASE secret is not set")
+          [ -n "$RPC_MAINNET" ] || why+=("the RPC_MAINNET secret is not set")
+          # Base is not deployed yet: without RPC_BASE its fork tests skip (vm.skip) and the Ethereum ones still run.
+          if [ -z "$RPC_BASE" ]; then
+            echo "::warning title=Base fork tests skipped::the RPC_BASE secret is not set"
+            echo "**Base fork tests: skipped.** The RPC_BASE secret is not set." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if grep -Eq '(MAINNET|BASE)_FORK_BLOCK = 0;' test/utils/fixtures/ForkConstants.sol; then
             why+=("a fork block in test/utils/fixtures/ForkConstants.sol is still 0, so every fork test would skip")
           fi
