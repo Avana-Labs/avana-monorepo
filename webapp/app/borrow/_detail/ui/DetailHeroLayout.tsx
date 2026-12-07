@@ -25,26 +25,48 @@ export const HERO_TITLE_CLASS = "min-w-0 truncate text-[24px] font-normal leadin
 /** The dot between a Loop title's pair and its debt ("USDC / GHO · Borrow GHO", translateLoopMarketTitle). */
 const TITLE_PART_SEPARATOR = " · "
 
+/** A two-part title's part after the dot ("Borrow GHO"), or null for a title without one. */
+function titleSecondPart(title: string): string | null {
+  const at = title.indexOf(TITLE_PART_SEPARATOR)
+  return at < 0 ? null : title.slice(at + TITLE_PART_SEPARATOR.length)
+}
+
 /**
- * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. Phones keep the pair on the
- * title line and give the part after the dot the line under it (QA, 3 Dec 2026: at 390px the one 24px line was cut);
- * from sm up it is the one line it was. The page's hero and its loading shell both draw it, so the shell's title
- * block is the page's. A title without the dot is drawn as it is.
+ * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. From sm up it is one line; a
+ * phone keeps only the pair on the title line (C25, Josue 7 Dec 2026: one line, never two) and shows the part after
+ * the dot muted on the chip row (HeroTitlePhoneTag). The page's hero and its loading shell both draw it, so the shell's
+ * title block is the page's. A title without the dot is drawn as it is.
  */
 export function HeroTwoPartTitle({ title }: { title: string }) {
-  const at = title.indexOf(TITLE_PART_SEPARATOR)
-  if (at < 0) return <>{title}</>
+  const second = titleSecondPart(title)
+  if (second === null) return <>{title}</>
   return (
     <>
-      <span>{title.slice(0, at)}</span>
-      <span className="max-sm:hidden">{TITLE_PART_SEPARATOR}</span>
-      <span className="max-sm:block max-sm:truncate">{title.slice(at + TITLE_PART_SEPARATOR.length)}</span>
+      <span>{title.slice(0, title.indexOf(TITLE_PART_SEPARATOR))}</span>
+      <span className="max-sm:hidden">
+        {TITLE_PART_SEPARATOR}
+        {second}
+      </span>
     </>
   )
 }
 
-export const HERO_SUBTITLE_CLASS =
-  "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
+/** The muted text a phone's chip row starts with: a two-part title's part after the dot (C25). */
+export const HERO_TITLE_PHONE_TAG_CLASS =
+  "inline-flex h-6 shrink-0 items-center text-[13px] text-muted-foreground sm:hidden"
+
+/** A phone's "Borrow GHO" on the chip row, beside the address (C25); nothing for a one-part title or from sm up. */
+export function HeroTitlePhoneTag({ title }: { title: string }) {
+  const second = titleSecondPart(title)
+  if (second === null) return null
+  return (
+    <span className={HERO_TITLE_PHONE_TAG_CLASS} data-testid="hero-title-phone-tag">
+      {second}
+    </span>
+  )
+}
+
+export const HERO_SUBTITLE_CLASS = "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
 
 /** The Borrow pool hero draws its share icon smaller than the other pages'. */
 export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
@@ -90,7 +112,7 @@ export function HeroIdentityFrame({
   return (
     <header className={cn("pb-5", className)}>
       <div className="flex items-center justify-between gap-6">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <div className="relative shrink-0" data-frame="icons">
             {leading}
             {icons}
@@ -125,15 +147,18 @@ export function HeroIdentityFrame({
 
 /** A pair's two token icons, the second tucked under the first. */
 export function HeroAvatarPair({ children }: { children: ReactNode }) {
-  return <div className="flex -space-x-2.5">{children}</div>
+  return <div className="flex -space-x-2 sm:-space-x-2.5">{children}</div>
 }
 
 /**
- * The 48px icon box. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * The icon box: 36px on a phone (C25, Josue 7 Dec 2026: a shorter header), 48px from sm. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
  * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
  * the cell is the same height before and after the page comes in (T3).
  */
-export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
+export const HERO_AVATAR_CLASS = "inline-flex size-9 items-center justify-center sm:size-12"
+
+/** The icon itself and the loading shell's grey circle: the box's size. */
+export const HERO_AVATAR_SIZE_CLASS = "size-9 sm:size-12"
 
 /** One 48px token icon, or its short label when the token has no icon. */
 export function HeroTokenAvatar({
@@ -159,7 +184,7 @@ export function HeroTokenAvatar({
         <img
           src={sizedLocalIconSrc(iconUrl, 64)}
           alt=""
-          className="size-12 object-contain"
+          className={cn(HERO_AVATAR_SIZE_CLASS, "object-contain")}
           width={48}
           height={48}
           fetchPriority="high"

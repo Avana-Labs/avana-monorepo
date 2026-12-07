@@ -57,6 +57,16 @@ export const TAB_CLASS = "text-[17px] font-normal md:text-[18px]"
 /** The underline tab strip's list (Rewards' Season 1 / Referral / Leaderboard): 24px gaps, 28px from sm. */
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
 
+/**
+ * C24 (Josue, 7 Dec 2026): on a phone a page's section tab strip (Portfolio's Wallet / Earn / Borrow / Loop, Rewards')
+ * fills its row: equal columns with centred labels, the chosen tab's underline across its whole column. Added to the
+ * strip's own classes; from sm up the tabs keep their own widths.
+ */
+export const TAB_FILL_LIST_CLASS = "max-sm:w-full max-sm:gap-0 max-sm:px-0"
+
+/** Each tab of such a strip: an equal column on a phone. */
+export const TAB_FILL_CLASS = "max-sm:flex-1 max-sm:text-center"
+
 /** A stat's label over its figure: 12px muted. */
 export const STAT_LABEL_CLASS = "text-[12px] text-muted-foreground"
 

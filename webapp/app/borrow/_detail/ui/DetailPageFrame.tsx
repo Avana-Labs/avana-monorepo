@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { DetailPageWidth, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { ChevronLeft } from "@/app/components/icons"
 import { NAV_BACK } from "@/app/components/page-transition"
 import { PhoneActionPair, type PhoneAction } from "@/app/components/phone-action-pair"
 import type { BorrowActionKind, LendActionKind, LoopActionKind } from "@/app/lib/action-system/contracts"
@@ -19,7 +20,10 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 export type DetailProduct = "lend" | "pool" | "asset" | "loop"
 
 /** The breadcrumb's first link and the page's own name after it. */
-const CRUMB_LINK_CLASS = "transition-colors hover:text-foreground"
+const CRUMB_LINK_CLASS = "inline-flex items-center transition-colors hover:text-foreground"
+
+/** A phone's back chevron before the list page's name (C25): the breadcrumb is a back link there. */
+const BACK_CHEVRON_CLASS = "-ml-1 size-[18px] sm:hidden"
 
 export function DetailPageFrame({
   rootClassName = "bg-background",
@@ -60,7 +64,8 @@ export function DetailPageFrame({
       <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
-            {/* The breadcrumb; a long name truncates. Phones show no round links (C20, Josue 7 Dec: desktop only). */}
+            {/* The breadcrumb; a long name truncates. Phones show no round links (C20, Josue 7 Dec: desktop only), and
+                only a back link, "‹ Loop": the page's name is the title right under it (C25). */}
             <div className="mb-4 flex items-center justify-between gap-3">
               <nav
                 aria-label={t("Breadcrumb")}
@@ -69,15 +74,19 @@ export function DetailPageFrame({
               >
                 {crumbHref ? (
                   <Link href={crumbHref} transitionTypes={[NAV_BACK]} className={CRUMB_LINK_CLASS}>
+                    <ChevronLeft aria-hidden="true" className={BACK_CHEVRON_CLASS} />
                     {crumbLabel}
                   </Link>
                 ) : (
-                  <span className={CRUMB_LINK_CLASS}>{crumbLabel}</span>
+                  <span className={CRUMB_LINK_CLASS}>
+                    <ChevronLeft aria-hidden="true" className={BACK_CHEVRON_CLASS} />
+                    {crumbLabel}
+                  </span>
                 )}
-                <span aria-hidden className="font-normal text-muted-foreground">
+                <span aria-hidden className="font-normal text-muted-foreground max-sm:hidden">
                   ›
                 </span>
-                <span className="min-w-0 truncate font-normal text-foreground">{name}</span>
+                <span className="min-w-0 truncate font-normal text-foreground max-sm:hidden">{name}</span>
               </nav>
             </div>
 
@@ -142,8 +151,7 @@ export const DETAIL_MOBILE_BARS = {
 
 /** The actions a page's bar links to: Deposit and Withdraw on Lend, Pledge (supply), Remove and Claim on a pool… */
 export type DetailMobileActionKind<P extends DetailProduct> =
-  | (typeof DETAIL_MOBILE_BARS)[P]["main"]["kind"]
-  | (typeof DETAIL_MOBILE_BARS)[P]["more"][number]["kind"]
+  (typeof DETAIL_MOBILE_BARS)[P]["main"]["kind"] | (typeof DETAIL_MOBILE_BARS)[P]["more"][number]["kind"]
 
 /**
  * A detail page's phone action bar: two buttons, the main action and its other one or Manage (PhoneActionPair). On the

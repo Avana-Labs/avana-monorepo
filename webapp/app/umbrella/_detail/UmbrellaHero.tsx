@@ -5,7 +5,14 @@ import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { PAGE_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import {
+  HERO_FIGURE_CLASS,
+  HERO_LABEL_CLASS,
+  PAGE_TITLE_CLASS,
+  STAT_LABEL_CLASS,
+  STAT_VALUE_CLASS,
+  statValueSizeClass,
+} from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
@@ -16,18 +23,11 @@ type Tile = { label: string; hint: string; value: string }
 const STAT_BAR_CLASS = "h-5 w-20"
 
 /**
- * U4: the four stats in one row at one size, thin vertical lines between them. On a phone they sit two by two: the
- * line stays between the two in a row and a thin horizontal line runs between the rows; from sm one row of four.
+ * U4: from sm, the four stats in one row at one size, thin vertical lines between them. A phone shows them as the large
+ * figure and rows instead (C27).
  */
-const STAT_GRID_CLASS = "grid grid-cols-2 sm:grid-cols-4"
-const STAT_CELL_CLASS = cn(
-  "min-w-0 border-border px-4",
-  // Phones: two columns, a line left of the second; the second row under a line across, the two lines meeting.
-  "max-sm:[&:nth-child(odd)]:pl-0 max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(-n+2)]:pb-4",
-  "max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:pt-4",
-  // sm up: one row, a line left of every stat but the first.
-  "sm:[&:nth-child(n+2)]:border-l sm:first:pl-0 sm:last:pr-0",
-)
+const STAT_GRID_CLASS = "grid grid-cols-4"
+const STAT_CELL_CLASS = "min-w-0 border-border px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -99,8 +99,9 @@ export function UmbrellaHero() {
   ]
 
   // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
+  // `size` is the figure's own type (the phone's large Net value, its rows); the stat size by default.
   const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
-  const figure = (tile: Tile) =>
+  const figure = (tile: Tile, size?: string, tone = "text-foreground") =>
     loading ? (
       <span
         aria-hidden
@@ -108,12 +109,19 @@ export function UmbrellaHero() {
         className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
       />
     ) : unavailable ? (
-      <span title={unavailableReason} className={cn("text-muted-foreground", statValue(notAvailable))}>
+      <span title={unavailableReason} className={cn("text-muted-foreground", size ?? statValue(notAvailable))}>
         {notAvailable}
       </span>
     ) : (
-      <span className={cn("text-foreground", statValue(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
+      <span className={cn(tone, size ?? statValue(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
     )
+  const label = (tile: Tile, className: string) => (
+    <span className={cn("flex items-center gap-1", className)}>
+      <span>{t(tile.label)}</span>
+      <ActionMetricHelp text={t(tile.hint)} topic={t(tile.label)} />
+    </span>
+  )
+  const [netValue, apr, ...rows] = stats
 
   return (
     <div>
@@ -122,28 +130,49 @@ export function UmbrellaHero() {
         {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
       </div>
+      {/* C27 (Josue, 7 Dec 2026): on a phone no grey card; Portfolio's pattern instead (the large figure, then rows). */}
       <section
-        className="relative rounded-radius-md bg-card px-4 py-5 dark:bg-white/[0.04] sm:px-5"
+        className="relative sm:rounded-radius-md sm:bg-card sm:px-5 sm:py-5 sm:dark:bg-white/[0.04]"
         aria-label={t("Umbrella portfolio summary")}
         aria-busy={(!guest && loading) || undefined}
       >
-        <div className="pointer-events-none absolute inset-0 rounded-radius-md opacity-40 [background-image:radial-gradient(circle,rgba(148,163,184,0.16)_1px,transparent_1.2px)] [background-position:18px_18px] [background-size:16px_16px] dark:opacity-20 dark:[background-image:radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1.2px)]" />
+        <div className="pointer-events-none absolute inset-0 rounded-radius-md opacity-40 max-sm:hidden [background-image:radial-gradient(circle,rgba(148,163,184,0.16)_1px,transparent_1.2px)] [background-position:18px_18px] [background-size:16px_16px] dark:opacity-20 dark:[background-image:radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1.2px)]" />
         {guest ? (
           <p className="relative mb-0 text-[13px] text-muted-foreground" data-testid="umbrella-hero-guest">
             {t("Connect a wallet to see your positions.")}
           </p>
         ) : (
-          <div className={cn("relative", STAT_GRID_CLASS)}>
-            {stats.map((item) => (
-              <div key={item.label} className={STAT_CELL_CLASS}>
-                <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
-                  <span>{t(item.label)}</span>
-                  <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
-                </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
+          <>
+            {/* A phone: Net value as the page's large figure, the weighted APR in brand under it, then In cooldown and
+                Ready to unstake as label and value rows. */}
+            <div className="sm:hidden" data-testid="umbrella-hero-phone">
+              {label(netValue!, HERO_LABEL_CLASS)}
+              <div className="mt-1">{figure(netValue!, HERO_FIGURE_CLASS)}</div>
+              <div className="mt-1 flex items-center gap-1.5 text-[14px]">
+                {figure(apr!, "text-[14px]", "text-brand")}
+                {label(apr!, "text-muted-foreground")}
               </div>
-            ))}
-          </div>
+              <dl className="mt-4 grid gap-3 border-t border-border pt-4">
+                {rows.map((row) => (
+                  <div key={row.label} className="flex items-center justify-between gap-3 text-[15px]">
+                    <dt>{label(row, "text-muted-foreground")}</dt>
+                    <dd>{figure(row, "text-[15px] tabular-nums")}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
+              {stats.map((item) => (
+                <div key={item.label} className={STAT_CELL_CLASS}>
+                  <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
+                    <span>{t(item.label)}</span>
+                    <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </section>
     </div>

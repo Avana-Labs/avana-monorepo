@@ -215,21 +215,22 @@ export function MarketHeroChart({
     />
   ) : null
   const footer = showFooter ? (
-    // Beside an aside (Portfolio) the line tabs sit on the left of the row and the ranges on its right; the detail pages
-    // keep the ranges on the left and the tabs on the right.
+    // C26 (Josue, 7 Dec 2026): every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
+    // on the right, so the two never trade sides between pages.
     <div
       className={cn(footerOverChart ? "absolute inset-x-0 bottom-0" : "mt-3", CHART_CONTROLS_ROW_CLASS)}
       data-hero-chart-footer={footerOverChart ? "over" : "under"}
     >
-      {aside ? null : (ranges ?? <span />)}
       {metricTabs?.length ? (
         <ChartMetricSelector
           tabs={metricTabs}
           activeTab={activeMetricTab ?? metricTabs[0]}
           onTabChange={onMetricTabChange}
         />
-      ) : null}
-      {aside ? ranges : null}
+      ) : (
+        <span />
+      )}
+      {ranges}
     </div>
   ) : null
   const plot = (

@@ -20,6 +20,7 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  HeroTitlePhoneTag,
   HeroTwoPartTitle,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
@@ -90,14 +91,12 @@ export function MarketHeroIdentity({
       }
       titleMorphKey={heroMorphKey}
       title={
-        // Phones: the pair on the title line, "Borrow GHO" on the line under it.
+        // Phones: only the pair on the title line; "Borrow GHO" sits on the chip row (C25).
         <h1 className={HERO_TITLE_CLASS}>
           <HeroTwoPartTitle title={title} />
         </h1>
       }
-      contractLine={
-        <HeroContractLine {...identity} />
-      }
+      contractLine={<HeroContractLine {...identity} lead={<HeroTitlePhoneTag title={title} />} />}
       // The same three links as the Borrow and Lend detail heroes: website, X and share.
       links={
         <HeroLinks

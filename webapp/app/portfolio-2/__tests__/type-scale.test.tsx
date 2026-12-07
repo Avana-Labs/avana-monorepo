@@ -52,7 +52,8 @@ describe("Portfolio 2's type scale", () => {
   })
 
   it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 17/18px regular", () => {
-    expect(read("portfolio-2-client.tsx")).toContain("tabClassName={TAB_CLASS}")
+    // C24: on a phone the four tabs fill the row in equal columns.
+    expect(read("portfolio-2-client.tsx")).toContain("tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}")
     expect(TAB_CLASS).toBe("text-[17px] font-normal md:text-[18px]")
   })
 

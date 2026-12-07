@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { ArrowUpRight, Check, Copy } from "@/app/components/icons"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -193,7 +193,10 @@ export function HeroContractLine({
   contract,
   meta,
   addressPending = false,
+  lead,
 }: {
+  /** What a phone's row starts with: the Loop title's "Borrow GHO" (HeroTitlePhoneTag, C25). */
+  lead?: ReactNode
   /** The Spoke or market a Lend or Borrow asset is on ("Uniswap v3 Stable", "Avana Ethereum Hub"). */
   venueLabel?: string | null
   /** A pool's or a Loop's venue and fee tier, e.g. ["Uniswap v4", "0.30%"]; the venue leads when left out of it. */
@@ -216,6 +219,7 @@ export function HeroContractLine({
 
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-identity-row">
+      {lead}
       <IdentityNetworkChip chainLabel={chainLabel} />
       {facts.map((fact) =>
         isFeeTierLabel(fact) ? (

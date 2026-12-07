@@ -38,6 +38,12 @@ const ORACLE_ROW_LABEL = "Oracle Router Address"
 /** Collapsed description length before a "read more" toggle appears. */
 const DESCRIPTION_CLAMP = 280
 
+/**
+ * C28 (Josue, 7 Dec 2026): a phone folds any description longer than about four of its lines (15px on a 375px screen,
+ * ~45 characters a line), templates included, behind the same Show more as desktop.
+ */
+const PHONE_DESCRIPTION_CLAMP = 180
+
 function translateAboutDescription(description: string, t: (key: string) => string) {
   const lendMatch = description.match(
     /^(.*?) \((.*?)\) is a single-asset supply market on Avana\. Suppliers earn the supply APY( plus active rewards)? from borrower interest, net of the reserve factor\. Yield tracks utilization, so the page focuses on the live supply rate, the supply\/utilization mix, and the latest risk posture for this (stablecoin|tier-[a-z]+) market\.$/,
@@ -381,6 +387,7 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
   // A template is written to its full four lines; only a listing's own longer text folds.
   const isLong = !template && typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `
+  const isPhoneLong = typeof description === "string" && description.length > PHONE_DESCRIPTION_CLAMP
   const tokenStat = about.stats.find((stat) => stat.label === TOKEN_ROW_LABEL)
   // Only contract rows (an address the chip can show and copy): figures such as a price, the source DEX, the Spoke or
   // an LTV belong to Key Statistics and the other sections, not to the About links.
@@ -415,13 +422,19 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
       </div>
 
       <SectionCardCopy className={plain ? undefined : "px-4"}>
-        {shownDescription}
-        {isLong ? (
+        <span className={cn(isPhoneLong && !expanded && "max-sm:line-clamp-4")} data-testid="about-description">
+          {shownDescription}
+        </span>
+        {isLong || isPhoneLong ? (
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="font-medium text-foreground transition-colors hover:text-foreground/70 focus-visible:outline-none focus-visible:underline"
+            className={cn(
+              "font-medium text-foreground transition-colors hover:text-foreground/70 focus-visible:outline-none focus-visible:underline max-sm:mt-1 max-sm:block",
+              // A description only a phone folds shows its Show more on phones only.
+              !isLong && "sm:hidden",
+            )}
           >
             {expanded ? t("Show less") : t("Show more")}
           </button>

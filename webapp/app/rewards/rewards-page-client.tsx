@@ -31,6 +31,8 @@ import {
   TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
   TAB_CLASS,
+  TAB_FILL_CLASS,
+  TAB_FILL_LIST_CLASS,
   TAB_LIST_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
@@ -415,8 +417,9 @@ export function RewardsPageClient() {
               ariaLabel={t("Rewards tabs")}
               className="mb-6"
               // Portfolio 2's tab strip: its gaps from sm, and 14px medium labels, muted until chosen.
-              listClassName={TAB_LIST_CLASS}
-              tabClassName={TAB_CLASS}
+              listClassName={cn(TAB_LIST_CLASS, TAB_FILL_LIST_CLASS)}
+              // Equal columns on a phone (C24), as Portfolio's.
+              tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
             {tab === "rewards" ? (
               <div className={detailSectionStackClass}>

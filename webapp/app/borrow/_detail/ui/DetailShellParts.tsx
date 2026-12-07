@@ -16,6 +16,7 @@ import {
 import { identityToneStyle } from "@/app/lib/detail-page/identity-tones"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { DetailProduct } from "./DetailPageFrame"
+import { HERO_TITLE_PHONE_TAG_CLASS } from "./DetailHeroLayout"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
 import { CHART_CONTROLS_ROW_CLASS, CHART_TAB_CLASS, type ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -129,6 +130,12 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
   const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
+      {/* A phone's Loop row starts with its title's "Borrow GHO" (HeroTitlePhoneTag, C25). */}
+      {product === "loop" ? (
+        <span className={HERO_TITLE_PHONE_TAG_CLASS}>
+          <Skeleton className="h-3 w-[72px] rounded-xs" />
+        </span>
+      ) : null}
       <span className={IDENTITY_NETWORK_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
         <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
@@ -276,8 +283,8 @@ export function HeroChartPlaceholder({
         <ChartFramePlaceholder />
       </div>
       <div className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}>
-        <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
         <MetricTabsCopy tabs={[t("Deposited"), t("Borrowed"), t("Utilization")]} />
+        <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
       </div>
     </div>
   )

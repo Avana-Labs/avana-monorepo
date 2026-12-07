@@ -8,7 +8,8 @@ import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { TAB_CLASS, TAB_FILL_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
@@ -100,10 +101,10 @@ export function Portfolio2Client() {
                 value={tab}
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
-                className="border-b-0"
-                listClassName="w-max gap-6 sm:gap-7"
-                // 14px medium, muted until chosen (P28): under the section titles and the balance.
-                tabClassName={TAB_CLASS}
+                className="border-b-0 max-sm:w-full"
+                listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS)}
+                // The section title's type, muted until chosen (P28); four equal columns on a phone (C24).
+                tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
               />
             </div>
             <div className="mt-[18px] min-w-0">

@@ -13,6 +13,7 @@ import {
   ASSET_SHORT_LABEL_CLASS,
   HERO_SUBTITLE_CLASS,
   HERO_AVATAR_CLASS,
+  HERO_AVATAR_SIZE_CLASS,
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
@@ -20,6 +21,7 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  HeroTitlePhoneTag,
   HeroTwoPartTitle,
   POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
@@ -376,13 +378,13 @@ function ShellHeroIcons({
   if (!hero) {
     return paired ? (
       <HeroAvatarPair>
-        <Skeleton className="size-12 rounded-full" />
-        <Skeleton className="size-12 rounded-full" />
+        <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
+        <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </HeroAvatarPair>
     ) : (
       // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height (T3).
       <span className={HERO_AVATAR_CLASS}>
-        <Skeleton className="size-12 rounded-full" />
+        <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </span>
     )
   }
@@ -482,12 +484,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 ) : (
                   <h1 className={HERO_TITLE_CLASS}>
                     <LineBar className="h-6 w-48" />
-                    {/* Loop's second title line on phones (HeroTwoPartTitle), so the rows under it start where the page's do. */}
-                    {spec.twoPartTitle ? (
-                      <span className="hidden max-sm:block">
-                        <LineBar className="h-6 w-28" />
-                      </span>
-                    ) : null}
                   </h1>
                 )
               }
@@ -501,6 +497,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     meta={hero.identity.meta}
                     contract={hero.identity.contract}
                     addressPending
+                    lead={spec.twoPartTitle ? <HeroTitlePhoneTag title={hero.title} /> : undefined}
                   />
                 ) : (
                   <HeroContractLinePlaceholder product={product} />

@@ -20,12 +20,7 @@ import LendLoading from "@/app/lend/markets/[marketId]/loading"
 import PoolLoading from "@/app/borrow/markets/[marketId]/loading"
 import AssetLoading from "@/app/borrow/assets/[assetId]/loading"
 import LoopLoading from "@/app/loop/markets/[marketId]/loading"
-import {
-  DETAIL_MOBILE_BARS,
-  DetailMobileActions,
-  DetailPageFrame,
-  type DetailProduct,
-} from "../DetailPageFrame"
+import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailProduct } from "../DetailPageFrame"
 
 afterEach(cleanup)
 
@@ -162,10 +157,11 @@ describe("detail page frame", () => {
       width: "mx-auto max-w-[1120px]",
       crumbRow: "mb-4 flex items-center justify-between gap-3",
       nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
-      crumb: ["transition-colors hover:text-foreground", "Earn"],
-      separator: "font-normal text-muted-foreground",
-      // A long name truncates, so a page's round links still fit at the end of the row.
-      name: "min-w-0 truncate font-normal text-foreground",
+      crumb: ["inline-flex items-center transition-colors hover:text-foreground", "Earn"],
+      // C25: a phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
+      separator: "font-normal text-muted-foreground max-sm:hidden",
+      // A long name truncates.
+      name: "min-w-0 truncate font-normal text-foreground max-sm:hidden",
       crumbLinks: null,
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
@@ -176,6 +172,8 @@ describe("detail page frame", () => {
       bar: null,
     })
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/lend")
+    // The back chevron is a phone's only.
+    expect(root.querySelector("nav a svg")?.getAttribute("class")).toContain("sm:hidden")
   })
 })
 
@@ -233,9 +231,11 @@ describe("detail phone action bar", () => {
       ).container.firstElementChild!
     const page = bar((kind) => `/actions/loop/${kind}`)
     const shell = bar()
-    expect(within(shell as HTMLElement).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Enter the testnet",
-    ])
+    expect(
+      within(shell as HTMLElement)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Enter the testnet"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
@@ -254,12 +254,20 @@ describe("detail phone action bar", () => {
     expect(bar.className).toMatch(/\bgrid grid-cols-2 gap-3$/)
     expect(Array.from(bar.children).map((button) => button.textContent)).toEqual(["Pledge", "Manage"])
     // The main action is the brand CTA, Manage the outlined one.
-    expect(bar.children[0]!.className).toBe(primaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }))
-    expect(bar.children[1]!.className).toBe(secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }))
+    expect(bar.children[0]!.className).toBe(
+      primaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }),
+    )
+    expect(bar.children[1]!.className).toBe(
+      secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" }),
+    )
 
     fireEvent.click(within(bar as HTMLElement).getByRole("button", { name: "Manage" }))
     const sheet = await screen.findByTestId("manage-sheet-actions")
-    expect(within(sheet).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    expect(
+      within(sheet)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
       ["Remove", "/actions/borrow/remove"],
       ["Collect fees", "/actions/borrow/claim"],
     ])
