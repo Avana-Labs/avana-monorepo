@@ -92,7 +92,7 @@ function SectionTabs({
           type="button"
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
-            cn("border-b-2 pb-2 text-left transition-colors", TAB_CLASS),
+            cn("tap-area-y relative border-b-2 pb-2 text-left transition-colors", TAB_CLASS),
             activeTab === tab.id
               ? // The active underline in Avana cyan, as the shared underline tabs' (P34b).
                 "border-brand text-foreground"

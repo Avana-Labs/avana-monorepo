@@ -158,8 +158,10 @@ describe("Umbrella's type scale", () => {
     for (const size of ["text-[22px]", "md:text-[24px]"]) {
       expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
     }
+    // Whole class names: the section titles' `md:text-[18px]` (C22) is a title, not an 18px figure.
+    const all = [...container.querySelectorAll("*")]
     for (const size of ["text-[18px]", "text-[26px]", "md:text-[30px]", "text-[34px]", "text-[40px]"]) {
-      expect(container.querySelectorAll(`[class*="${size}"]`)).toHaveLength(0)
+      expect(all.filter((element) => element.classList.contains(size))).toHaveLength(0)
     }
   })
 

@@ -89,7 +89,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
               if (active || network.switching) return
               network.select(tab.id)
             }}
-            className={cn(TAB_CLASS, TAB_WIDTH[variant])}
+            className={cn(TAB_CLASS, TAB_WIDTH[variant], "tap-area-y relative")}
           >
             <img src={tab.icon} alt="" width={14} height={14} className="size-3.5 shrink-0 rounded-full" />
             <span className={variant === "header" ? "sr-only min-[1440px]:not-sr-only" : undefined}>{tab.label}</span>

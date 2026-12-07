@@ -86,6 +86,7 @@ function FeaturedLoopCard({
   onLeave,
   eager,
   index,
+  interactive,
 }: {
   market: LoopFeaturedMarket
   hover: HoverState | null
@@ -93,6 +94,8 @@ function FeaturedLoopCard({
   onLeave: () => void
   eager: boolean
   index: number
+  /** False on the carousel's hidden second copy: its card stays clickable but leaves the tab order. */
+  interactive: boolean
 }) {
   const { t } = useTranslation()
   const graph = useMemo(() => graphOf(market.series.values), [market.series.values])
@@ -109,6 +112,7 @@ function FeaturedLoopCard({
       data-preview={market.preview ? "true" : undefined}
       href={market.href}
       prefetch={false}
+      tabIndex={interactive ? undefined : -1}
       onMouseLeave={onLeave}
       onMouseMove={(event) => {
         if (graph.points.length < 2) return
@@ -221,7 +225,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           syncKey="loop-featured"
           gapClassName="gap-3"
           durationSeconds={featuredCarouselSeconds(markets.length)}
-          renderSequence={() =>
+          renderSequence={(interactive) =>
             markets.map((market, index) => (
               <FeaturedLoopCard
                 key={market.marketId}
@@ -231,6 +235,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
                 onLeave={() => setHover(null)}
                 eager={index < 3}
                 index={index}
+                interactive={interactive}
               />
             ))
           }

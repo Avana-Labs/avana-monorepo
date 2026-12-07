@@ -1,8 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { PageTransition } from "@/app/components/page-transition"
 import { Portfolio2Content } from "@/app/portfolio-2/portfolio-2-content"
 
@@ -21,9 +19,6 @@ export const metadata: Metadata = buildSeoMetadata({
 export default async function PortfolioPage() {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
-  if (isLighthouseAuditMode()) {
-    return <LighthouseAuditSurface title="Portfolio">Track your accounts and positions.</LighthouseAuditSurface>
-  }
 
   return (
     <PageTransition>

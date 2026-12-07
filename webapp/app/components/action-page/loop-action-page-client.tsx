@@ -52,7 +52,6 @@ import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limi
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
-import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
 import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow"
 import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
@@ -73,6 +72,7 @@ import {
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
@@ -344,6 +344,11 @@ export function LoopActionPageClient({
   const [stage, setStage] = useState<ActionStage>(() =>
     !embedded && !initialMarketId && !initialPositionId ? "select" : "configure",
   )
+  // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
+  const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit } = useActionSubmit({
+    setStage,
+    fallbackMessage: "Transaction was cancelled",
+  })
   const [leverage, setLeverage] = useState(() =>
     kind === "close" ? "1" : (initialLeverage ?? (kind === "deleverage" ? "" : defaultLoopLeverage)),
   )
@@ -361,9 +366,6 @@ export function LoopActionPageClient({
   const quote = quoted?.preview ?? null
   /** The review shown while an expired quote is refreshed. */
   const [expiredUi, setExpiredUi] = useState<LoopReviewUi | null>(null)
-  const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
-  const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
-  const [isPending, setIsPending] = useState(false)
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
   const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
@@ -590,11 +592,8 @@ export function LoopActionPageClient({
     if (!market || !quote || !reviewed || !previewUi?.allowed || !quoted || !quoteCurrent) return
     const executedKey = quoted.key
     if (largePriceDifference && !priceAck) return
-    if (isPending) return
 
-    setIsPending(true)
-    setOutcome(null)
-    try {
+    await submit(async () => {
       const reviewedUi = previewUi
       const result = await runActionSubmitFlow({
         simulated: isSandboxPage(),
@@ -680,21 +679,10 @@ export function LoopActionPageClient({
           : success,
       )
       setStage("success")
-    } catch (error) {
-      const rawMessage = error instanceof Error ? error.message : "Transaction was cancelled"
-      if (process.env.NODE_ENV !== "production") console.error(rawMessage)
-      setOutcome({
-        tone: "error",
-        title: t("Something went wrong"),
-        message: actionErrorMessage(error, t("Transaction was cancelled")),
-      })
-      setStage("error")
-    } finally {
-      setIsPending(false)
-    }
+    })
   }, [
     primaryVerb,
-    isPending,
+    submit,
     kind,
     market,
     position,

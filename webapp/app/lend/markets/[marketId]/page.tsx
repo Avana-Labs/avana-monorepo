@@ -9,8 +9,6 @@ import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-o
 import { LendMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
-import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
-import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -21,15 +19,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  // Audit build has no live backend: resolve metadata statically so the description lands in the
-  // initial <head> for Lighthouse instead of streaming in late.
-  if (isLighthouseAuditMode())
-    return buildSeoMetadata({
-      title: "Earn market · Avana",
-      description: "Explore lend market details, supply APY, and available liquidity on Avana.",
-      path: `/lend/markets/${marketId}`,
-      keywords: ["supply yield", "DeFi lend market"],
-    })
   const detail = await getLendMarketDetailFromConvex(marketId)
   if (!detail)
     return {
@@ -49,7 +38,6 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
-  if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Supply APY" eyebrow={marketId} />
 
   const [detailRaw, feeds, quickStatsPreload] = await Promise.all([
     getLendMarketDetailFromConvex(marketId),

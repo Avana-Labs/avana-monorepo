@@ -294,7 +294,7 @@ function CopyAddressButton({ address, sheet }: { address: string; sheet: boolean
           .then(() => setCopied(true))
           .catch(() => {})
       }}
-      className={cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-7")}
+      className={cn(ICON_BUTTON_CLASS, "tap-area relative", sheet ? "size-10" : "size-7")}
       aria-label={`${t("Copy address")} ${address}`}
     >
       {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}

@@ -67,7 +67,7 @@ export function HealthRiskBanner({
           type="button"
           onClick={() => setDismissed(true)}
           aria-label={t("Dismiss")}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-radius-sm text-[16px] leading-none text-muted-foreground hover:text-foreground"
+          className="tap-area relative inline-flex h-8 w-8 items-center justify-center rounded-radius-sm text-[16px] leading-none text-muted-foreground hover:text-foreground"
         >
           ×
         </button>

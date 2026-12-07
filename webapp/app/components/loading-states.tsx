@@ -259,11 +259,6 @@ type DetailShellSpec = {
   titleRow: "tight" | "wide"
   /** The single-asset pages show the symbol after the title. */
   subtitle: boolean
-  /**
-   * The smallest screen the identity row shows the round links on: the Borrow pool page shows them from `sm` up and on
-   * phones at the end of the breadcrumb row; the others from `lg` up.
-   */
-  linksFrom: "sm" | "lg"
   heroBottom: string
   ranges: readonly ChartRangeOption[]
   /** Loop's title is two parts ("USDC / GHO · Borrow GHO"): on phones the second takes a line of its own. */
@@ -289,7 +284,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     paired: false,
     titleRow: "wide",
     subtitle: true,
-    linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
@@ -304,7 +298,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     paired: true,
     titleRow: "tight",
     subtitle: false,
-    linksFrom: "sm",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
@@ -319,7 +312,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     paired: false,
     titleRow: "tight",
     subtitle: true,
-    linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: false,
@@ -334,7 +326,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     paired: true,
     titleRow: "tight",
     subtitle: false,
-    linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: true,
@@ -439,8 +430,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { key, hero } = useHereArmedMorph()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's round links, without their actions: in the identity row, and on the Borrow pool page's phones at the end
-  // of the breadcrumb row, as the page draws them.
+  // The page's round links, without their actions, in the identity row on desktop as the page draws them.
   const links = (
     <HeroLinks
       xLabel="X"
@@ -471,11 +461,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           sidebarTestId="detail-sidebar-skeleton"
           crumbLabel={t(spec.crumb)}
           name={hero ? hero.title : <LineBar className="h-[1em] w-44" />}
-          crumbLinks={spec.linksFrom === "sm" ? links : undefined}
           identity={
             <HeroIdentityFrame
               className="pb-0"
-              linksFrom={spec.linksFrom}
               titleRow={spec.titleRow}
               icons={
                 <ShellHeroIcons

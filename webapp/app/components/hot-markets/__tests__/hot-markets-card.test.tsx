@@ -244,7 +244,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const title = screen.getByRole("heading", { name: "Hot markets" })
     expect(title.className).toContain("text-foreground")
     expect(title.className).toContain("font-normal")
-    expect(title.className).toContain("text-[16px]")
+    expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
   it("shows its empty state, not a broken page, when a read fails", () => {

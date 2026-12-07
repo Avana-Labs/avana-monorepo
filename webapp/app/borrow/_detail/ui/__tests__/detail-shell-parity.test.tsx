@@ -246,8 +246,11 @@ const feed: ChartFeed = {
 function chartFrame(root: Element) {
   const [balance, slot, footer] = Array.from(root.children)
   const [valueRow, deltaRow] = Array.from(balance!.children)
-  const [ranges, metrics] = Array.from(footer!.children)
+  // C19: a phone's range pill (with its picker), then the sm-up pills, then the metric switch.
+  const [phoneRange, ranges, metrics] = Array.from(footer!.children)
   return {
+    phoneRange: phoneRange!.className,
+    phoneRangeOptions: phoneRange!.querySelectorAll("option").length,
     root: root.className,
     balance: balance!.className,
     valueRow: valueRow!.className,

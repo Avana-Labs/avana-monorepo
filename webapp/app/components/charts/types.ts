@@ -1,5 +1,18 @@
 export const CHART_RANGE_OPTIONS = ["1D", "1W", "1M", "3M", "1Y", "All"] as const
 
+/**
+ * A hero chart's series tab (Net value, Supplied, Borrowed), shared by the chart and its loading skeleton so both
+ * draw the same box: 12px on a phone (10px was too small to read), with a 44px touch area (globals.css).
+ */
+export const CHART_TAB_CLASS =
+  "tap-area-y relative flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[12px] font-semibold transition-[color] sm:text-[10.5px]"
+
+/**
+ * C19: the row under a hero chart, the ranges at one side and the series tabs at the other. On a phone it never wraps
+ * (the ranges collapse into one pill there, ChartRangeSelector's compactOnPhone); wider screens may wrap.
+ */
+export const CHART_CONTROLS_ROW_CLASS = "flex items-center justify-between gap-2 sm:flex-wrap sm:gap-3"
+
 export type ChartRangeOption = (typeof CHART_RANGE_OPTIONS)[number]
 
 export type ChartPoint = {

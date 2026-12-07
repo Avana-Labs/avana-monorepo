@@ -47,7 +47,8 @@ export function SortHeaderButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
+        // A 32px touch area (not 44): a taller one would reach into the first row, which opens a market.
+        "tap-area-y relative inline-flex items-center gap-1 whitespace-nowrap transition-colors [--tap-min:32px] hover:text-foreground",
         active && "text-foreground",
         truncate && "min-w-0 max-w-full",
       )}

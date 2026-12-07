@@ -53,14 +53,11 @@ export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * Where the identity row shows its round links: from `lg` up on most pages; from `sm` up on the Borrow pool page,
- * whose phones show them at the end of the breadcrumb row instead (DetailPageFrame's `crumbLinks`). They sit on the
- * chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under the 24px chips, so both share one centre line.
+ * The identity row's round links (website, X, share): a desktop thing, from `lg` up on every detail page; phones and
+ * tablets show none (C20, Josue 7 Dec). They sit on the chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under
+ * the 24px chips, so both share one centre line.
  */
-const LINKS_CLASS = {
-  sm: "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 sm:flex",
-  lg: "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex",
-} as const
+const LINKS_CLASS = "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex"
 
 /** The identity row: token icons, the title with the contract line under it, and the round links at the end. */
 export function HeroIdentityFrame({
@@ -72,7 +69,6 @@ export function HeroIdentityFrame({
   contractLine,
   links,
   actions,
-  linksFrom = "lg",
   titleMorphKey,
   className,
 }: {
@@ -84,8 +80,6 @@ export function HeroIdentityFrame({
   contractLine: ReactNode
   links: ReactNode
   actions?: ReactNode
-  /** The smallest screen the row shows its round links on (LINKS_CLASS). */
-  linksFrom?: keyof typeof LINKS_CLASS
   /**
    * The morph key of the title row (T4): the title and the symbol after it fly as one part ("title"), so the symbol
    * never sits off the title's baseline while the title moves.
@@ -120,7 +114,7 @@ export function HeroIdentityFrame({
           </div>
         </div>
 
-        <div className={LINKS_CLASS[linksFrom]} data-frame="links">
+        <div className={LINKS_CLASS} data-frame="links">
           {links}
           {actions}
         </div>

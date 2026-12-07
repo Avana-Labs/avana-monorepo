@@ -47,7 +47,10 @@ describe("critical-path import guardrails", () => {
 
   it("keeps the guest home entry off the session/Convex workspace graph", () => {
     const home = read("app/components/home-page-client.tsx")
-    expect(home).toMatch(/dynamic\(/)
+    // React.lazy: next/dynamic lists a server-rendered component's chunks with its caller, which shipped the whole
+    // workspace runtime to every guest.
+    expect(home).toMatch(/lazy\(/)
+    expect(home).not.toMatch(/next\/dynamic/)
     expect(home).toMatch(/home-page-workspace-runtime/)
     expect(home).not.toMatch(/from ["']@\/app\/components\/home-page-workspace-runtime["']/)
     expect(home).not.toMatch(/avana-sessions-provider/)

@@ -26,23 +26,11 @@ if (
 // A `build` with NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE=1 inlines IS_OPEN_GATE_TEST_MODE=true
 // — a full SIWE/onboarding bypass authenticating every visitor as the test wallet.
 // Refuse it so a poisoned artifact can never be produced or shipped.
-const isLocalLighthouseAuditBuild =
-  process.env.NEXT_PUBLIC_LIGHTHOUSE_AUDIT_MODE === "1" &&
-  process.env.AVANA_NEXT_DIST_DIR === ".next-lighthouse" &&
-  process.env.NEXT_PUBLIC_LIGHTHOUSE_AUDIT_ARTIFACT === "1" &&
-  !process.env.VERCEL &&
-  !process.env.CI
-
 if (mode === "build" && process.env.NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE === "1") {
   process.stderr.write(
     "Refusing to build with an open-gate test mode: that bakes the open auth gate\n" +
       "(and the test wallet) into the production artifact. Unset it for production builds.\n",
   )
-  process.exit(1)
-}
-
-if (mode === "build" && process.env.NEXT_PUBLIC_LIGHTHOUSE_AUDIT_MODE === "1" && !isLocalLighthouseAuditBuild) {
-  process.stderr.write("Refusing to build Lighthouse audit mode outside the local .next-lighthouse artifact.\n")
   process.exit(1)
 }
 

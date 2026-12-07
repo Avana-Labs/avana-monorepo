@@ -10,8 +10,12 @@
 // preload puts the file on the critical path, so it is there before first paint. `block`, not `swap`:
 // text waits for that short fetch instead of painting another font and swapping to Diatype's own
 // widths, which moved titles and wrapped lines (T3); `block` paints once, in Diatype.
+//
+// Because the main text waits for this file, it is kept small: scripts/subset-diatype-font.py builds it from
+// the full font (assets/fonts/) with only the Latin and Greek letters, symbols and layout features the app uses,
+// at slant 0, every weight kept (99 KB instead of 303 KB).
 
-export const DIATYPE_FONT_URL = "/fonts/diatype/core/ABCDiatypeVariable-Trial.woff2"
+export const DIATYPE_FONT_URL = "/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"
 
 export const DIATYPE_FONT_FAMILY = "Diatype"
 

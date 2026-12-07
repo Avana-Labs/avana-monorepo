@@ -136,7 +136,9 @@ export function AssetsYouCanBorrowSection({
                         "px-2 max-xl:pl-4 max-xl:group-hover:rounded-l-radius-lg",
                       )}
                     >
-                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). */}
+                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). On a
+                          phone the ticker is left out: it repeats the name ("GHO GHO") and pushed the table past the
+                          screen. */}
                       <div className={DETAIL_ICON_ROW_CLASS}>
                         <TokenBubble
                           visual={asset.visual}
@@ -151,7 +153,7 @@ export function AssetsYouCanBorrowSection({
                         >
                           {asset.name}
                         </MarketDetailLink>
-                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums")}>
+                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums max-sm:hidden")}>
                           <TickerPriceFlip
                             symbol={asset.symbol}
                             detail={asset.tvlUsd !== undefined ? `${compact(asset.tvlUsd)} ${t("Supply")}` : undefined}

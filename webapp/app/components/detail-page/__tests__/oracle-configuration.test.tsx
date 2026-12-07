@@ -65,7 +65,7 @@ describe("OracleConfigurationSection", () => {
     render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
     const section = screen.getByTestId("oracle-configuration")
     // The section title matches every other section title on the detail page.
-    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass("text-[15px]", "md:text-[16px]", "font-normal")
+    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass("text-[17px]", "md:text-[18px]", "font-normal")
     expect(within(section).getAllByText("$60,200.28")[0]).toHaveClass("whitespace-nowrap", "text-[20px]")
     expect(within(section).getByText("per cbBTC")).toHaveClass("text-[12px]", "text-muted-foreground")
     expect(within(section).getByText("Last price 35m ago")).toBeInTheDocument()

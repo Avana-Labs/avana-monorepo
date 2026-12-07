@@ -8,6 +8,7 @@ import {
   IDENTITY_LOGO_CLASS,
   IDENTITY_NEUTRAL_CHIP_CLASS,
   IDENTITY_ROW_CLASS,
+  IDENTITY_NETWORK_CHIP_CLASS,
   IDENTITY_TONED_CHIP_CLASS,
   useIdentityNetworkName,
   useIdentityNetworkTone,
@@ -16,7 +17,7 @@ import { identityToneStyle } from "@/app/lib/detail-page/identity-tones"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { DetailProduct } from "./DetailPageFrame"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
-import type { ChartRangeOption } from "@/app/components/charts/types"
+import { CHART_CONTROLS_ROW_CLASS, CHART_TAB_CLASS, type ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HERO_LABEL_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
@@ -128,7 +129,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
   const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
-      <span className={IDENTITY_TONED_CHIP_CLASS} style={identityToneStyle(tone)}>
+      <span className={IDENTITY_NETWORK_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
         <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
         {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
@@ -227,7 +228,7 @@ function MetricTabsCopy({ tabs }: { tabs: readonly string[] }) {
           type="button"
           tabIndex={-1}
           className={[
-            "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-[color] sm:text-[10.5px]",
+            CHART_TAB_CLASS,
             index === 0 ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
           ].join(" ")}
         >
@@ -274,8 +275,8 @@ export function HeroChartPlaceholder({
       <div data-hero-chart-slot className="relative" style={{ minHeight: CHART_HEIGHT }}>
         <ChartFramePlaceholder />
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} />
+      <div className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}>
+        <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
         <MetricTabsCopy tabs={[t("Deposited"), t("Borrowed"), t("Utilization")]} />
       </div>
     </div>

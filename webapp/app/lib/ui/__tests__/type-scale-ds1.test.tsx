@@ -48,16 +48,16 @@ describe("the app's type scale", () => {
     )
   })
 
-  // UX4: the detail breadcrumb's current page ("crvUSD / USDC"): 15px, 16px from md, normal weight, foreground.
-  it("titles a section at the breadcrumb's 15/16px regular over a 13px muted count, as Rewards' Getting Started", () => {
-    expect(SECTION_TITLE_CLASS).toBe("text-[15px] font-normal text-foreground md:text-[16px]")
+  // C22 (Josue, 7 Dec 2026): 17px, 18px from md, normal weight, foreground: a notch over the 15/16px paragraphs.
+  it("titles a section at 17/18px regular, a notch over the body text (C22) over a 13px muted count, as Rewards' Getting Started", () => {
+    expect(SECTION_TITLE_CLASS).toBe("text-[17px] font-normal text-foreground md:text-[18px]")
     // UX22 (Josue, 5 Dec): the Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
     expect(RAIL_TITLE_CLASS).toBe(SECTION_TITLE_CLASS)
     expect(words(SECTION_COUNT_CLASS)).toEqual(expect.arrayContaining(["mt-1", "text-[13px]", "text-muted-foreground"]))
   })
 
-  it("draws tabs at the section title's 15/16px regular on Rewards' strip", () => {
-    expect(words(TAB_CLASS)).toEqual(expect.arrayContaining(["text-[15px]", "md:text-[16px]", "font-normal"]))
+  it("draws tabs at the section title's 17/18px regular on Rewards' strip", () => {
+    expect(words(TAB_CLASS)).toEqual(expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]))
     expect(words(TAB_LIST_CLASS)).toEqual(expect.arrayContaining(["gap-6", "sm:gap-7"]))
   })
 

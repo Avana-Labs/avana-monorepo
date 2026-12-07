@@ -35,6 +35,12 @@ export const IDENTITY_CHIP_CLASS =
  */
 export const IDENTITY_TONED_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-[color:var(--identity-tint)] text-[color:var(--identity-text)] dark:bg-[color:var(--identity-tint-dark)] dark:text-[color:var(--identity-text-dark)]`
 
+/**
+ * The network chip's box: toned, and hidden on a phone (C21, Josue 7 Dec 2026), where the title's chips would stack
+ * three lines; the header's network switch already names the network there. Desktop keeps it.
+ */
+export const IDENTITY_NETWORK_CHIP_CLASS = `${IDENTITY_TONED_CHIP_CLASS} max-sm:hidden`
+
 /** A neutral chip, the fee tier's and the address's: the inset grey, with the text in the foreground colour. */
 export const IDENTITY_NEUTRAL_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-surface-inset text-foreground`
 
@@ -101,7 +107,7 @@ export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
   const icon = useIdentityNetworkIcon(chainLabel)
   return (
     <span
-      className={IDENTITY_TONED_CHIP_CLASS}
+      className={IDENTITY_NETWORK_CHIP_CLASS}
       style={identityToneStyle(tone)}
       data-testid="identity-network-chip"
       data-tone={tone}
@@ -158,7 +164,7 @@ function IdentityAddressChip({ contract }: { contract: HeroContract }) {
             .then(() => setCopied(true))
             .catch(() => {})
         }}
-        className="inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-area relative inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${t("Copy address")} ${contract.address}`}
       >
         {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}

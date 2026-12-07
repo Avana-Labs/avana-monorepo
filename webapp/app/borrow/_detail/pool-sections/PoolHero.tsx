@@ -30,11 +30,8 @@ type PoolHeroProps = {
   hideIdentity?: boolean
 }
 
-/**
- * The pool's round links (website, X, share). The identity row shows them from `sm` up; on phones the page puts them
- * at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`), so they no longer take a row of their own.
- */
-export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
+/** The pool's round links (website, X, share), in the identity row on desktop only (C20). */
+function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
   const { t } = useTranslation()
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
@@ -98,7 +95,6 @@ export function PoolHeroIdentity({
     <HeroIdentityFrame
       className={className}
       leading={leading}
-      linksFrom="sm"
       icons={
         <HeroAvatarPair>
           <MorphPart morphKey={heroMorphKey} part="icon">

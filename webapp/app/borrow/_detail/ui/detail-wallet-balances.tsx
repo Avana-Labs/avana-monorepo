@@ -79,7 +79,8 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
   const { exact } = useCurrency()
   const held = amount !== undefined ? amount > 0 : (usd ?? 0) > 0
   return (
-    <div className="flex items-center justify-end gap-2">
+    // On a phone the amount and its value stack, so the column stays narrow enough for the screen.
+    <div className="flex items-center justify-end gap-2 max-sm:flex-col max-sm:items-end max-sm:gap-0">
       {!held ? (
         <span className={DETAIL_FIGURE_MUTED_CLASS}>—</span>
       ) : amount === undefined ? (

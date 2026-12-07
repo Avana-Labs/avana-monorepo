@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
-import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -206,13 +207,18 @@ export function MarketHeroChart({
     />
   )
   const ranges = showRangeSelector ? (
-    <ChartRangeSelector activeRange={activeRange} onRangeChange={setRequestedRange} ranges={availableRanges} />
+    <ChartRangeSelector
+      activeRange={activeRange}
+      onRangeChange={setRequestedRange}
+      ranges={availableRanges}
+      compactOnPhone={Boolean(metricTabs?.length)}
+    />
   ) : null
   const footer = showFooter ? (
     // Beside an aside (Portfolio) the line tabs sit on the left of the row and the ranges on its right; the detail pages
     // keep the ranges on the left and the tabs on the right.
     <div
-      className={footerOverChart ? "absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-3" : "mt-3 flex flex-wrap items-center justify-between gap-3"}
+      className={cn(footerOverChart ? "absolute inset-x-0 bottom-0" : "mt-3", CHART_CONTROLS_ROW_CLASS)}
       data-hero-chart-footer={footerOverChart ? "over" : "under"}
     >
       {aside ? null : (ranges ?? <span />)}
@@ -303,7 +309,7 @@ function ChartMetricSelector({
             type="button"
             onClick={() => onTabChange?.(tab)}
             className={[
-              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-[color] sm:text-[10.5px]",
+              CHART_TAB_CLASS,
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             ].join(" ")}
           >

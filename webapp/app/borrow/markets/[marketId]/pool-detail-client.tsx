@@ -6,16 +6,15 @@ import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import type { AboutCard, PoolDetail } from "@/app/lib/borrow-detail"
 import { poolPageKeyStatistics } from "@/app/lib/borrow-detail/pool-key-stats"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
-import { DetailMobileActions, DetailPageFrame, NARROW_ACTION_CLASS } from "@/app/borrow/_detail/ui/DetailPageFrame"
+import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import {
   withGovernanceParameterView,
 } from "@/app/borrow/_detail/lib/governance-parameters"
-import { PoolHero, PoolHeroIdentity, PoolHeroLinks } from "@/app/borrow/_detail/pool-sections"
+import { PoolHero, PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections"
 import { KeyStatisticsPanel, splitKeyStats } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
@@ -25,7 +24,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -105,8 +103,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       crumbLabel={t("Borrow")}
       crumbHref="/borrow"
       name={detail.hero.name}
-      // Phones show the round links on the breadcrumb row; the identity row shows them from `sm` up.
-      crumbLinks={<PoolHeroLinks detail={detail} />}
       identity={<PoolHeroIdentity detail={detail} className="pb-0" />}
       sidebar={
         <DetailSidebarSession>
@@ -114,44 +110,41 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         </DetailSidebarSession>
       }
       mobileBar={
-        // The same actions as the desktop sidebar (Pledge, Remove, Collect fees, and Increase when the wallet has a
-        // pledged position). Phones drop the icons so three or four labels fit side by side.
-        <DetailMobileActions
-          product="pool"
-          href={(kind) =>
-            actionPagePath("borrow", kind, {
-              market: band.bandFor(kind) || detail.id,
-              return: `/borrow/markets/${detail.id}`,
-            })
-          }
-          extra={
-            authedWallet && canIncrease ? (
-              <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
-                <DialogTrigger asChild>
-                  <button
-                    type="button"
-                    className={secondaryCtaClass({ size: "compact", className: NARROW_ACTION_CLASS })}
-                  >
-                    {t("Increase")}
-                  </button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{t("Increase liquidity")}</DialogTitle>
-                    <DialogDescription>{detail.hero.name}</DialogDescription>
-                  </DialogHeader>
-                  <PledgedLiquidityIncrease
-                    key={`${authedWallet}:${detail.id}`}
-                    wallet={authedWallet}
-                    marketId={detail.id}
-                    positions={pledgedPositions}
-                    valuesUsd={pledgedValuesUsd}
-                  />
-                </DialogContent>
-              </Dialog>
-            ) : null
-          }
-        />
+        // C23: Pledge, then Manage with the sidebar's other actions (Remove, Collect fees, and Increase when the wallet
+        // has a pledged position, which opens its dialog on this page).
+        <>
+          <DetailMobileActions
+            product="pool"
+            href={(kind) =>
+              actionPagePath("borrow", kind, {
+                market: band.bandFor(kind) || detail.id,
+                return: `/borrow/markets/${detail.id}`,
+              })
+            }
+            more={
+              authedWallet && canIncrease
+                ? [{ key: "increase", label: "Increase", onSelect: () => setIncreaseOpen(true) }]
+                : undefined
+            }
+          />
+          {authedWallet && canIncrease ? (
+            <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{t("Increase liquidity")}</DialogTitle>
+                  <DialogDescription>{detail.hero.name}</DialogDescription>
+                </DialogHeader>
+                <PledgedLiquidityIncrease
+                  key={`${authedWallet}:${detail.id}`}
+                  wallet={authedWallet}
+                  marketId={detail.id}
+                  positions={pledgedPositions}
+                  valuesUsd={pledgedValuesUsd}
+                />
+              </DialogContent>
+            </Dialog>
+          ) : null}
+        </>
       }
     >
       <PoolHero detail={detail} hideIdentity className="mb-12" />
