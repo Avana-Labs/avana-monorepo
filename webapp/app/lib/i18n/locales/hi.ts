@@ -1605,13 +1605,6 @@ const dict: TranslationDictionary = {
     "इस नेटवर्क से बहुत सारे नए Ask AI सत्र। बाद में फिर से प्रयास करें।",
   "Ask AI is temporarily unavailable. Try again in a moment.":
     "Ask AI अस्थायी रूप से उपलब्ध नहीं है। कुछ देर में फिर से प्रयास करें।",
-  "Report this bug": "इस बग की रिपोर्ट करें",
-  "Report a bug": "बग की रिपोर्ट करें",
-  "What happened?": "क्या हुआ?",
-  "Tell us what you were doing when this happened.": "हमें बताएं कि जब यह हुआ तब आप क्या कर रहे थे।",
-  "(required)": "(आवश्यक)",
-  "Send report": "रिपोर्ट भेजें",
-  "Thanks! Your report was sent.": "धन्यवाद! आपकी रिपोर्ट भेज दी गई है।",
   "Capacity Filled": "उपयोग की गई क्षमता",
   "A token in your wallet you can put to work here.": "आपके वॉलेट का एक टोकन जिसे आप यहाँ काम में ला सकते हैं।",
   "Amount still available to borrow from this market.": "इस मार्केट से अभी भी उधार लेने के लिए उपलब्ध राशि।",

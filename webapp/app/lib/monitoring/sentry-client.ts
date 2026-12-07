@@ -1,8 +1,10 @@
 /**
- * Lazy browser Sentry. The SDK is tens of KB gzipped; a static import puts download, parse and
- * `init()` on every page's critical path ahead of hydration, so it loads on idle after `load`
- * instead, and not at all when reporting is off (local builds). Errors thrown in the gap are
- * buffered by two plain listeners and replayed once `init` completes.
+ * Lazy browser error reporting: the Sentry SDK, sending to Better Stack (which ingests Sentry
+ * events by DSN) through the same-origin tunnel at /monitoring (app/monitoring/route.ts). The SDK
+ * is tens of KB gzipped; a static import puts download, parse and `init()` on every page's
+ * critical path ahead of hydration, so it loads on idle after `load` instead, and not at all when
+ * reporting is off (local builds). Errors thrown in the gap are buffered by two plain listeners
+ * and replayed once `init` completes.
  */
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { isSentryEnabled } from "@/app/lib/monitoring/sentry-enabled"
@@ -49,14 +51,17 @@ function loadSentry(): Promise<SentryModule> {
     const isProd = process.env.NODE_ENV === "production"
     Sentry.init({
       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      // Envelopes go to our own route, which forwards only to this DSN's host: same-origin for the
+      // CSP, and not dropped by ad-blockers that block error-reporting hosts.
+      tunnel: "/monitoring",
       // Local `npm run dev` and a local `next start` still have a DSN in `.env.local`. Keep the SDK
       // quiet there so expected Convex OCC/auth noise, Fast Refresh unhandledRejections and laptop
-      // test runs are not shipped to the shared project as production errors.
+      // test runs are not shipped to the shared Better Stack source as production errors.
       enabled: isSentryEnabled(),
 
       // Session Replay is intentionally NOT enabled. replayIntegration pulls in rrweb (~hundreds
       // of KB). Error + performance reporting is unaffected. If replay is ever needed again,
-      // load it from Sentry's CDN (a separate bundle + a CSP script-src allowance).
+      // load it as a separate bundle (with a CSP script-src allowance).
       integrations: [],
 
       // Sampled at 10% in production to bound trace volume; raise locally if needed.
@@ -100,7 +105,7 @@ function loadSentry(): Promise<SentryModule> {
 
 /**
  * Report an error now if the SDK is up, otherwise after it loads. Never throws. Resolves to the
- * Sentry event id (undefined when reporting is off or the SDK failed to load).
+ * event id (undefined when reporting is off or the SDK failed to load).
  */
 export function captureException(error: unknown): Promise<string | undefined> {
   if (!isSentryEnabled()) return Promise.resolve(undefined)
@@ -108,71 +113,6 @@ export function captureException(error: unknown): Promise<string | undefined> {
   return loadSentry()
     .then((Sentry) => Sentry.captureException(error))
     .catch(() => undefined)
-}
-
-export type BugReportLabels = {
-  formTitle: string
-  messageLabel: string
-  messagePlaceholder: string
-  isRequiredLabel: string
-  submitButtonLabel: string
-  cancelButtonLabel: string
-  successMessageText: string
-}
-
-type FeedbackSdk = typeof import("./sentry-feedback-sdk")
-let feedbackPromise: Promise<ReturnType<FeedbackSdk["feedbackIntegration"]> | null> | null = null
-
-function loadFeedback() {
-  feedbackPromise ??= loadSentry()
-    .then(() => import("./sentry-feedback-sdk"))
-    .then(({ feedbackIntegration, getClient }) => {
-      const client = getClient()
-      if (!client) return null
-      const feedback = feedbackIntegration({
-        // No floating widget: the form only opens from an error page.
-        autoInject: false,
-        showBranding: false,
-        showName: false,
-        showEmail: false,
-        // Screen capture prompts for screen-share permission; not worth it on an error page.
-        enableScreenshot: false,
-      })
-      client.addIntegration(feedback)
-      return feedback
-    })
-    .catch(() => {
-      feedbackPromise = null
-      return null
-    })
-  return feedbackPromise
-}
-
-/**
- * Open Sentry's bug-report form for an error the user just hit. The report is tagged with the
- * error's event id so it can be found next to that error in Sentry. Resolves to false when
- * reporting is off (local builds) or the form could not load, so callers can hide the entry point.
- */
-export async function openBugReportForm(eventId: string, labels: BugReportLabels): Promise<boolean> {
-  if (typeof window === "undefined" || !isSentryEnabled()) return false
-  const feedback = await loadFeedback()
-  if (!feedback) return false
-  try {
-    let form: Awaited<ReturnType<typeof feedback.createForm>> | null = null
-    form = await feedback.createForm({
-      ...labels,
-      colorScheme: document.documentElement.classList.contains("dark") ? "dark" : "light",
-      tags: { error_event_id: eventId },
-      onFormClose: () => form?.removeFromDom(),
-      // Fires after the success message times out (a submit never calls onFormClose).
-      onFormSubmitted: () => form?.removeFromDom(),
-    })
-    form.appendToDom()
-    form.open()
-    return true
-  } catch {
-    return false
-  }
 }
 
 /** Forwarded from `instrumentation-client.ts` so App Router navigations still become spans. */

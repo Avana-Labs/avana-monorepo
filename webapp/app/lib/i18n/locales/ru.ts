@@ -1620,13 +1620,6 @@ const dict: TranslationDictionary = {
     "Слишком много новых сеансов Ask AI из этой сети. Повторите попытку позже.",
   "Ask AI is temporarily unavailable. Try again in a moment.":
     "Ask AI временно недоступен. Повторите попытку через минуту.",
-  "Report this bug": "Сообщить об этой ошибке",
-  "Report a bug": "Сообщить об ошибке",
-  "What happened?": "Что произошло?",
-  "Tell us what you were doing when this happened.": "Расскажите, что вы делали, когда это произошло.",
-  "(required)": "(обязательно)",
-  "Send report": "Отправить отчёт",
-  "Thanks! Your report was sent.": "Спасибо! Ваш отчёт отправлен.",
   "Capacity Filled": "Использованная емкость",
   "A token in your wallet you can put to work here.": "Токен в вашем кошельке, который можно задействовать здесь.",
   "Amount still available to borrow from this market.": "Сумма, которую ещё можно занять на этом рынке.",

@@ -102,15 +102,15 @@ describe("FeedMirror", () => {
   it("reports a failed source as a failed feed and goes on with the next", async () => {
     const mirror = new FeedMirror(
       { feeds, ...C, intervalMs: 0 },
-      { chain: chain as never, source: { readContract: async () => { throw new Error("mainnet down"); } } as never, signers, send: async () => "0x01", log: () => {} },
+      { chain: chain as never, source: { readContract: async () => { throw new Error("source down"); } } as never, signers, send: async () => "0x01", log: () => {} },
     );
     const out = await mirror.step(5);
-    expect(out[0]).toMatchObject({ kind: "failed", detail: "mainnet down" });
+    expect(out[0]).toMatchObject({ kind: "failed", detail: "source down" });
     expect(out[1]!.kind).toBe("current");
   });
 
   it("redacts the source RPC URL from a failure before logging or returning it", async () => {
-    const url = "https://mainnet.example/v2/secret-key-123";
+    const url = "https://source.example/v2/secret-key-123";
     const logged: string[] = [];
     const mirror = new FeedMirror(
       { feeds, ...C, intervalMs: 0 },
@@ -120,11 +120,11 @@ describe("FeedMirror", () => {
         signers,
         send: async () => "0x01",
         log: (_m, f) => logged.push(JSON.stringify(f)),
-        redact: (m) => m.split(url).join("<RPC_MAINNET>"),
+        redact: (m) => m.split(url).join("<source RPC>"),
       },
     );
     const out = await mirror.step(5);
-    expect(out[0]!.detail).toBe("HTTP request failed. URL: <RPC_MAINNET>");
+    expect(out[0]!.detail).toBe("HTTP request failed. URL: <source RPC>");
     expect(logged.join(" ")).not.toContain("secret-key-123");
     expect(out[1]!.kind).toBe("current");
   });

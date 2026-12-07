@@ -1822,13 +1822,6 @@ const dict: TranslationDictionary = {
     "Zu viele neue Ask-AI-Sitzungen aus diesem Netzwerk. Versuche es später erneut.",
   "Ask AI is temporarily unavailable. Try again in a moment.":
     "Ask AI ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
-  "Report this bug": "Diesen Fehler melden",
-  "Report a bug": "Fehler melden",
-  "What happened?": "Was ist passiert?",
-  "Tell us what you were doing when this happened.": "Erzähl uns, was du gerade gemacht hast, als das passiert ist.",
-  "(required)": "(erforderlich)",
-  "Send report": "Bericht senden",
-  "Thanks! Your report was sent.": "Danke! Dein Bericht wurde gesendet.",
   "Capacity Filled": "Genutzte Kapazität",
   "A token in your wallet you can put to work here.": "Ein Token in deiner Wallet, das du hier einsetzen kannst.",
   "Amount still available to borrow from this market.": "Betrag, der in diesem Markt noch zum Leihen verfügbar ist.",

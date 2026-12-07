@@ -1,5 +1,5 @@
 /**
- * Whether Sentry may report: a production build deployed on Vercel. Literal `process.env` reads
+ * Whether errors may be reported (to Better Stack): a production build deployed on Vercel. Literal `process.env` reads
  * so Next inlines both values into the client bundle.
  */
 export function isSentryEnabled() {

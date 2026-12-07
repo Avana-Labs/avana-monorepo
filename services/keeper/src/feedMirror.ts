@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The feed mirror (test networks only): keeps our OCR2 test feeds (script/deploy/lib/WorldFeeds.sol, deployed by
-// 02-sepolia-world) at a real price. Each mirrored feed names its source: mainnet Aave V3's AaveOracle price of a mainnet
-// asset (the assets Sepolia has no Chainlink feed for), or a real feed on this chain (the alternate, standby and second
-// feeds of an asset whose primary is Sepolia's own Chainlink feed). A feed gets a new report when its answer is
+// The feed mirror, for a deployment that brings its own price feeds: keeps our OCR2 feeds
+// (script/deploy/lib/WorldFeeds.sol, deployed with the deployment's world) at a real price. Each mirrored feed names its
+// source: Ethereum Aave V3's AaveOracle price of an Ethereum asset (the assets the chain has no Chainlink feed for), or a
+// real feed on this chain (the alternate, standby and second feeds of an asset whose primary is the chain's own
+// Chainlink feed). It never runs on a chain whose feeds Chainlink runs (CHAINLINK_RUN_FEED_CHAIN_IDS). A feed gets a new report when its answer is
 // `deviationBps` or more away from the source, or older than `heartbeatSeconds`, as a Chainlink feed updates.
 // Reports are built the way Chainlink's OCR2 aggregator decodes them (libocr contract2/OCR2Aggregator.sol, as
 // contracts/script/e2e/scenarios/ocr2.ts builds them): f + 1 of the four oracles sign, oracle 0 sends `transmit`.
@@ -27,7 +28,7 @@ export interface MirroredFeed {
 
 export interface MirrorConfig {
   readonly feeds: readonly MirroredFeed[];
-  /** The chain the `aaveOracle` sources are read on (mainnet). */
+  /** The chain the `aaveOracle` sources are read on (Ethereum). */
   readonly sourceRpcUrl: string;
   readonly ocrKeystores: readonly string[];
   readonly ocrPasswordFile: string;
@@ -37,8 +38,14 @@ export interface MirrorConfig {
   readonly intervalMs: number;
 }
 
-/** The deviation and heartbeat of Chainlink's Sepolia ETH / USD feed (0.5 % is GHO / USD's), and one pass a minute. */
+/** The deviation and heartbeat of Chainlink's ETH / USD feed (0.5 % is GHO / USD's), and one pass a minute. */
 export const MIRROR_DEFAULTS = { deviationBps: 50, heartbeatSeconds: 3_600, intervalMs: 60_000 } as const;
+
+/**
+ * Chains whose price feeds Chainlink's own oracle networks run (Ethereum 1, Base 8453): the deployment there reads
+ * those feeds, so the mirror refuses to start and never writes a price.
+ */
+export const CHAINLINK_RUN_FEED_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453]);
 
 const F = 1;
 export const ORACLES = 4;
@@ -97,7 +104,7 @@ export async function reportArgs(digest: Hex, epoch: number, timestamp: number, 
   return [ctx, report, rs, ss, `0x${rawVs.toString(16).padStart(64, "0")}`];
 }
 
-/** Reads the mirror file (ops writes it from world.json: sepolia-real.ts mirrorFeeds). */
+/** Reads the mirror file (ops writes it from world.json's mirror feeds). */
 export function loadMirrorFeeds(path: string, readText: (p: string) => string = (p) => readFileSync(p, "utf8")): MirroredFeed[] {
   const feeds = JSON.parse(readText(path)) as MirroredFeed[];
   if (!Array.isArray(feeds) || feeds.length === 0) throw new Error(`${path} lists no feeds`);

@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Avana Labs
 // The bot runner's configuration (.env.example lists every name). The LiquidationBot's own settings are its
 // LIQUIDATION_BOT_* names (packages/liquidator/README.md); the runner adds the release manifest the bots' contracts come from,
-// the indexer's bot stream, the monitoring service, the kill switch, the metrics port, the supply sync and the health
-// reports to Convex (healthSink.ts), under KEEPER_* names. Secrets are read from files, never from the environment: the
-// signer is an encrypted Foundry keystore with its password file, the stream key, the monitor token and the health secret
-// are files too.
+// the indexer's bot stream, the monitoring service, the kill switch, the metrics port, the supply sync, the health
+// reports to Convex (healthSink.ts) and the uptime heartbeat (uptimeHeartbeat.ts), under KEEPER_* names. Secrets are read
+// from files, never from the environment: the signer is an encrypted Foundry keystore with its password file, the stream
+// key, the monitor token, the health secret and the heartbeat URL are files too.
 
 import { readFileSync } from "node:fs";
 import { ABI_HASH } from "@avana/protocol/abis";
@@ -13,7 +13,8 @@ import { type ServiceManifest, intEnv, loadManifest, optionalEnv, requireEnv } f
 import { type Settings, loadSettings } from "@avana/liquidator/bot";
 import type { Address } from "viem";
 import type { SupplySyncMode } from "./supplySync.ts";
-import { MIRROR_DEFAULTS, type MirrorConfig, ORACLES, loadMirrorFeeds } from "./feedMirror.ts";
+import { CHAINLINK_RUN_FEED_CHAIN_IDS, MIRROR_DEFAULTS, type MirrorConfig, ORACLES, loadMirrorFeeds } from "./feedMirror.ts";
+import { parseHeartbeatUrl } from "./uptimeHeartbeat.ts";
 
 export interface RunnerConfig {
   readonly manifest: ServiceManifest;
@@ -28,8 +29,10 @@ export interface RunnerConfig {
   readonly supplySync: SupplySyncMode;
   /** Convex's health report route and its shared secret; null sends no reports. */
   readonly health: { readonly url: string; readonly secret: string } | null;
-  /** The test-network feed mirror (feedMirror.ts); null on every other chain. */
+  /** The feed mirror (feedMirror.ts), for a deployment that brings its own price feeds; null otherwise. */
   readonly feedMirror: MirrorConfig | null;
+  /** The Better Stack heartbeat URL (uptimeHeartbeat.ts), never logged; null sends no beats. */
+  readonly uptimeHeartbeatUrl: string | null;
 }
 
 const SUPPLY_SYNC_MODES: readonly SupplySyncMode[] = ["on", "dry-run", "off"];
@@ -62,9 +65,10 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     ? { url: requireEnv(e, "KEEPER_HEALTH_URL"), secret: readText(requireEnv(e, "KEEPER_HEALTH_SECRET_FILE")).trim() }
     : null;
   if (health && !health.secret) throw new Error("KEEPER_HEALTH_SECRET_FILE is empty");
-  // The feed mirror of a test network: our OCR2 feeds kept at real prices (feedMirror.ts). The oracles' keystores and
-  // password are files; the mirror file names each feed and its source. Mainnet is read over RPC_MAINNET, the
-  // operator's own variable, which is never logged (main.ts redacts it from every mirror line).
+  // The feed mirror of a deployment that brings its own feeds: our OCR2 feeds kept at real prices (feedMirror.ts). The
+  // oracles' keystores and password are files; the mirror file names each feed and its source. The Aave oracle prices
+  // are read on Ethereum over RPC_MAINNET (the operator's Ethereum RPC, the RPC_<SUFFIX> name every service shares), which
+  // is never logged (main.ts redacts it from every mirror line).
   const feedMirror = together(env, ["KEEPER_FEED_MIRROR_FILE", "KEEPER_OCR_KEYSTORES", "KEEPER_OCR_PASSWORD_FILE"])
     ? {
         feeds: loadMirrorFeeds(requireEnv(e, "KEEPER_FEED_MIRROR_FILE"), readText),
@@ -77,7 +81,9 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
       }
     : null;
   if (feedMirror && feedMirror.ocrKeystores.length !== ORACLES) throw new Error(`KEEPER_OCR_KEYSTORES must name ${ORACLES} keystores (;-separated)`);
-  if (feedMirror && (settings.chainId === 1 || settings.chainId === 8453)) throw new Error("the feed mirror is for test networks only");
+  if (feedMirror && CHAINLINK_RUN_FEED_CHAIN_IDS.has(settings.chainId)) throw new Error(`the feed mirror never writes prices on chain ${settings.chainId}: Chainlink runs its feeds`);
+  const heartbeatFile = optionalEnv(e, "KEEPER_UPTIME_HEARTBEAT_URL_FILE");
+  const uptimeHeartbeatUrl = heartbeatFile ? parseHeartbeatUrl(readText(heartbeatFile), "KEEPER_UPTIME_HEARTBEAT_URL_FILE") : null;
   return {
     manifest,
     settings,
@@ -89,6 +95,7 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     supplySync,
     health,
     feedMirror,
+    uptimeHeartbeatUrl,
   };
 }
 

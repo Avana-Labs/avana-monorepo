@@ -7,7 +7,7 @@ import { captureException } from "@/app/lib/monitoring/sentry-client"
 /** How long the home tabs wait for markets before showing the failed-load state. */
 export const MARKETS_LOAD_TIMEOUT_MS = 15_000
 
-/** One Sentry event per page session for a markets outage, however many times the user retries. */
+/** One error report per page session for a markets outage, however many times the user retries. */
 let outageReported = false
 
 export type MarketsLoadState = "loading" | "ready" | "failed"
@@ -15,7 +15,7 @@ export type MarketsLoadState = "loading" | "ready" | "failed"
 /**
  * Whether the session's markets arrived. Without a Convex URL they never will (a local
  * misconfiguration, reported nowhere), so the state is "failed" at once; with one, markets still
- * missing after {@link MARKETS_LOAD_TIMEOUT_MS} is an outage, sent to Sentry once. `attempt`
+ * missing after {@link MARKETS_LOAD_TIMEOUT_MS} is an outage, reported once. `attempt`
  * restarts the wait (Try again).
  */
 export function useMarketsLoadState(ready: boolean, attempt: number, convexConfigured = hasConvexClient): MarketsLoadState {

@@ -18,6 +18,7 @@ import { FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
+import { uptimeHeartbeat } from "./uptimeHeartbeat.ts";
 import { integrationsOf, loadRunnerConfig, spokeDebtReservesOf } from "./config.ts";
 import { readHalt, startKillSwitch } from "./killSwitch.ts";
 import { type Instance, type StreamRead, Runner, instanceConfig } from "./runner.ts";
@@ -47,6 +48,7 @@ async function main(): Promise<void> {
   const healthBook = config.health ? new HealthBook() : null;
   const botChain = healthBook ? recordingChain(chain, healthBook) : chain;
   const health = config.health ? healthPoster(config.health, { log: (r) => log("healthSink", r) }) : null;
+  const uptime = config.uptimeHeartbeatUrl ? uptimeHeartbeat(config.uptimeHeartbeatUrl, { log: (r) => log("uptimeHeartbeat", r) }) : null;
   // One inventory for the signer's wallet, shared by every integration's bot.
   const inventory = settings.cow ? new CowInventory(settings.cow, settings.chainId, chain, signer, undefined, log) : null;
   const integrations = integrationsOf(manifest, signer.address);
@@ -102,9 +104,9 @@ async function main(): Promise<void> {
 
   const client = createPublicClient({ transport: http(settings.rpcUrl) });
   const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, client as PublicClient, settings.rpcUrl) : null;
-  const mainnetUrl = config.feedMirror?.sourceRpcUrl ?? "";
-  const redactMainnet = (m: string) => (mainnetUrl.length >= 8 ? m.split(mainnetUrl).join("<RPC_MAINNET>") : m);
-  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
+  const sourceUrl = config.feedMirror?.sourceRpcUrl ?? "";
+  const redactSource = (m: string) => (sourceUrl.length >= 8 ? m.split(sourceUrl).join("<source RPC>") : m);
+  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, uptimeHeartbeat: uptime !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
   for (;;) {
     try {
       const block = await client.getBlock();
@@ -113,8 +115,10 @@ async function main(): Promise<void> {
       counters.lastBlock = block.number;
       // Not awaited: a slow or failing report never holds up the next pass.
       if (health && healthBook) void health.post(settings.chainId, block.number, healthBook.take());
+      // Not awaited either: at most one beat a minute, and only after a pass that completed.
+      if (uptime) void uptime.beat();
       // Not awaited either: the feed mirror runs at most once a minute and logs its own failures.
-      if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactMainnet(e instanceof Error ? e.message : String(e)) }));
+      if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
       for (const o of report.outcomes) {
         if ((o as { hash?: string }).hash) counters.liquidations++;
         if (o.decision.kind === "error") counters.failures++;
@@ -141,8 +145,8 @@ async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string
   const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
   const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
   log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
-  // RPC_MAINNET is the operator's endpoint (an API key in its path): never in a log line.
-  const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<RPC_MAINNET>") : m);
+  // The source RPC is the operator's endpoint (an API key in its path): never in a log line.
+  const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<source RPC>") : m);
   return new FeedMirror(c, {
     redact,
     chain,
