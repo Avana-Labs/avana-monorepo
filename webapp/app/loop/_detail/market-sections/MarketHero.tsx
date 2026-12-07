@@ -30,6 +30,22 @@ type MarketHeroProps = {
   hideIdentity?: boolean
 }
 
+/**
+ * The pool's three links (C36): the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the
+ * pair and DeFiLlama; the page also puts them on a phone's back row (C40).
+ */
+export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
+  const [first, second] = detail.hero.visuals
+  const links = poolLearnLinks({
+    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
+    chainLabel: detail.hero.chain,
+    poolKey: detail.market.poolId,
+    realNetwork: useNetworkMode() === null,
+    symbols: [first?.symbol ?? "", second?.symbol ?? ""],
+  })
+  return <HeroLinks links={links} />
+}
+
 export function MarketHeroIdentity({
   detail,
   leading,
@@ -46,14 +62,6 @@ export function MarketHeroIdentity({
   const contract = detail.hero.contract
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
-  // C36: the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the pair, DeFiLlama.
-  const links = poolLearnLinks({
-    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
-    chainLabel: detail.hero.chain,
-    poolKey: detail.market.poolId,
-    realNetwork: useNetworkMode() === null,
-    symbols: [first?.symbol ?? "", second?.symbol ?? ""],
-  })
   // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
   // network and the market's address; the venue and fee tier are in About.
   const identity = {
@@ -90,7 +98,7 @@ export function MarketHeroIdentity({
         </h1>
       }
       contractLine={<HeroContractLine {...identity} lead={<HeroTitlePhoneTag title={title} />} />}
-      links={<HeroLinks links={links} />}
+      links={<MarketHeroLinks detail={detail} />}
       actions={actions}
     />
   )

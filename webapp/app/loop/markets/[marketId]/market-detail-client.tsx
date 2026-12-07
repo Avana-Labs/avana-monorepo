@@ -15,7 +15,7 @@ import {
   detailAnalyticsSectionClass,
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
-import { MarketHero, MarketHeroIdentity, MarketSidebar } from "@/app/loop/_detail"
+import { MarketHero, MarketHeroIdentity, MarketHeroLinks, MarketSidebar } from "@/app/loop/_detail"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import { buildLoopKeyStatistics, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription } from "@/app/lib/loop-system/content"
@@ -75,6 +75,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
       crumbHref="/loop"
       name={translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)}
       identity={<MarketHeroIdentity detail={detail} className="pb-0" />}
+      crumbLinks={<MarketHeroLinks detail={detail} />}
       sidebar={
         // Guests browse on public data: the embedded actions mount their own session, as on Borrow.
         <DetailSidebarSession>

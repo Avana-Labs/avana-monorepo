@@ -51,3 +51,22 @@ describe("the detail pages' learn-more links (C36)", () => {
     expect(tokenLearnLinks({ symbol: "GOOGLc" })[0]?.href).toBe("https://www.coingecko.com/en/search?query=GOOGLc")
   })
 })
+
+describe("the learn-more links' logos (C36: real logos, no generic icons)", () => {
+  it("gives every link but X its site's own logo, each a file in public/", async () => {
+    const { existsSync } = await import("node:fs")
+    const { join } = await import("node:path")
+    const links = [
+      ...poolLearnLinks({ venue: "Uniswap v3 Stable LPs", chainLabel: "Ethereum", realNetwork: false, symbols: ["DAI", "USDC"] }),
+      ...tokenLearnLinks({ symbol: "USDC" }),
+    ]
+    for (const link of links) {
+      if (link.kind === "x") {
+        expect(link.logoSrc).toBeUndefined()
+        continue
+      }
+      expect(link.logoSrc, link.kind).toBeTruthy()
+      expect(existsSync(join(process.cwd(), "public", link.logoSrc!)), link.logoSrc).toBe(true)
+    }
+  })
+})

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { Coins, GlobeOutline, Newspaper, PieChart, XLogo } from "@/app/components/icons"
+import { GlobeOutline, XLogo } from "@/app/components/icons"
 import type { LearnLink } from "@/app/lib/detail-page/learn-links"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
@@ -72,8 +72,8 @@ export const HERO_SUBTITLE_CLASS = "shrink-0 text-[18px] font-medium leading-non
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * The identity row's round links (website, X, share): a desktop thing, from `lg` up on every detail page; phones and
- * tablets show none (C20, Josue 7 Dec). They sit on the chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under
+ * The identity row's round links, from `lg` up on every detail page; below lg the page's back row carries them instead
+ * (C40, DetailPageFrame's `crumbLinks`). They sit on the chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under
  * the 24px chips, so both share one centre line.
  */
 const LINKS_CLASS = "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex"
@@ -144,18 +144,18 @@ export function HeroIdentityFrame({
 
 /** A pair's two token icons, the second tucked under the first. */
 export function HeroAvatarPair({ children }: { children: ReactNode }) {
-  return <div className="flex -space-x-2 sm:-space-x-2.5">{children}</div>
+  return <div className="flex -space-x-2.5">{children}</div>
 }
 
 /**
- * The icon box: 36px on a phone (C25, Josue 7 Dec 2026: a shorter header), 48px from sm. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * The icon box: 48px at every width, the Borrow page's Trending cards' size (C45, Josue 7 Dec 2026: C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
  * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
  * the cell is the same height before and after the page comes in (T3).
  */
-export const HERO_AVATAR_CLASS = "inline-flex size-9 items-center justify-center sm:size-12"
+export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
 
 /** The icon itself and the loading shell's grey circle: the box's size. */
-export const HERO_AVATAR_SIZE_CLASS = "size-9 sm:size-12"
+export const HERO_AVATAR_SIZE_CLASS = "size-12"
 
 /** One 48px token icon, or its short label when the token has no icon. */
 export function HeroTokenAvatar({
@@ -198,26 +198,21 @@ export function HeroTokenAvatar({
 export const HERO_LINK_BUTTON_CLASS =
   "flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover md:size-9"
 
-/** A learn-more link's icon: the DEX's own mark, or one outline icon at 18px. */
+/** A learn-more link's mark: the site's own logo at 18px (C36: real logos only), X's mark for X. */
 function LearnLinkIcon({ link }: { link: LearnLink }) {
-  const icon = "h-[18px] w-[18px]"
-  switch (link.kind) {
-    case "dex":
-      return link.logoSrc ? (
-        // eslint-disable-next-line @next/next/no-img-element -- the DEX's small local mark at a fixed box
-        <img src={link.logoSrc} alt="" width={18} height={18} className="size-[18px] rounded-full object-contain" />
-      ) : (
-        <GlobeOutline className={icon} />
-      )
-    case "x":
-      return <XLogo className={icon} />
-    case "defillama":
-      return <PieChart className={icon} />
-    case "coingecko":
-      return <Coins className={icon} />
-    case "news":
-      return <Newspaper className={icon} />
+  if (link.logoSrc) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a site's small local logo at a fixed box
+      <img
+        src={sizedLocalIconSrc(link.logoSrc, 18)}
+        alt=""
+        width={18}
+        height={18}
+        className="size-[18px] rounded-full object-contain"
+      />
+    )
   }
+  return link.kind === "x" ? <XLogo className="h-[18px] w-[18px]" /> : <GlobeOutline className="h-[18px] w-[18px]" />
 }
 
 /**

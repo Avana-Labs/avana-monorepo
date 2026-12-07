@@ -452,6 +452,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           sidebarTestId="detail-sidebar-skeleton"
           crumbLabel={t(spec.crumb)}
           name={hero ? hero.title : <LineBar className="h-[1em] w-44" />}
+          crumbLinks={links}
           identity={
             <HeroIdentityFrame
               className="pb-0"

@@ -76,6 +76,12 @@ export const TABLE_CELL_PADDING = "py-2 px-4"
 /** First column padding when it holds row identity. */
 export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
 
+/**
+ * The `#` cell and header on a phone (C41, Josue 7 Dec 2026: phones number their rows): a narrow column hugging the
+ * table's left edge, the asset right after it.
+ */
+export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
+
 /** Trailing data column padding. */
 export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
 

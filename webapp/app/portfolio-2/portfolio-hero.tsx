@@ -122,6 +122,8 @@ export function PortfolioHero({
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
+          // C43: the detail pages' loading wave until the history is in, never a flat line at today's figure.
+          loading={historyPending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.

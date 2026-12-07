@@ -8,9 +8,9 @@ describe("Lend asset table on every viewport", () => {
     expect(source).not.toMatch(/function AssetCardView/)
     expect(source).not.toMatch(/MarketMobileCard/)
     expect(source).not.toMatch(/useMediaQuery/)
-    // The # column hides below xl (M1), so the asset column starts every narrower row at the edge.
+    // C41/C42 (7 Dec 2026): the # column stays on phones, a narrow 28px, before the asset column starts every narrower row at the edge.
     expect(source).toMatch(/LEND_TABLE_LAYOUT\.cell\.index/)
-    expect(source).toMatch(/index: \{ kind: "index", from: "xl" \}/)
+    expect(source).toMatch(/index: \{ kind: "index", phonePx: 28 \}/)
   })
 
   it("keeps the desktop action column compact instead of leaving excess space on the right", () => {

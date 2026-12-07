@@ -98,6 +98,12 @@ type MarketHeroChartProps = {
    * of them and its fill fades out under them. On a phone, where the row wraps, they stay under the chart.
    */
   controlsOverChart?: boolean
+  /**
+   * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
+   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43, Josue 7 Dec
+   * 2026: one loading look).
+   */
+  loading?: boolean
 }
 
 /**
@@ -129,6 +135,7 @@ export function MarketHeroChart({
   aside,
   asideTitle,
   controlsOverChart = false,
+  loading = false,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -195,7 +202,7 @@ export function MarketHeroChart({
   const balance = (
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
-      delta={deltaText}
+      delta={loading ? undefined : deltaText}
       deltaTone={tone}
       meta={meta}
       hidden={hideValue}
@@ -238,6 +245,11 @@ export function MarketHeroChart({
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
       <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
+      {loading ? (
+        <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
+          <ChartSkeleton />
+        </div>
+      ) : (
       <HeroAreaChart
         data={points}
         activeRange={activeRange}
@@ -250,7 +262,8 @@ export function MarketHeroChart({
         showAxes={showAxes}
         footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
       />
-      {emptyMessage || points.length < 2 ? (
+      )}
+      {!loading && (emptyMessage || points.length < 2) ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
           {emptyMessage ?? "Not enough history for this range"}
         </p>

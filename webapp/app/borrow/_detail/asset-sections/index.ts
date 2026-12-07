@@ -1,3 +1,3 @@
-export { AssetHero, AssetHeroIdentity } from "./AssetHero"
+export { AssetHero, AssetHeroIdentity, AssetHeroLinks } from "./AssetHero"
 export { InterestRateModelCard, interestRateModelFromAssetDetail } from "./InterestRateModelCard"
 export { AllocationBreakdownCard } from "./AllocationBreakdownCard"

@@ -30,21 +30,26 @@ import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
-import { HoverActionGroup, PhoneFigureHeader, SortHeaderButton } from "@/app/components/market-table-primitives"
+import {
+  HoverActionGroup,
+  PhoneFigureCell,
+  PhoneFigureMenu,
+  SortHeaderButton,
+} from "@/app/components/market-table-primitives"
 import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_HEADER_ROW,
-  TABLE_INDEX_COL,
-  TABLE_INDEX_HEADER,
-  TABLE_PHONE_SUBLINE,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopTab = "all" | LoopCategory
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
+/** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). Loop has no size
+ * column, so it starts on Net APY. */
+type LoopPhoneFigure = "apy" | "leverage" | "borrowApy" | "feeApr" | "utilization"
 
 const isLoopCategory = (value: string): value is LoopCategory =>
   LOOP_CATEGORIES.some((category) => category.id === value)
@@ -82,15 +87,18 @@ function searchTextOf(row: LoopRow) {
 /**
  * The Loop table's columns (C28). Collateral and Debt keep their widths, the row ends on its Loop button from lg, and
  * the figure columns share the rest evenly, Fee APR a little wider for its longer header ("Fee APR (24h)"). At the
- * 1120px table that leaves about 112px for each figure column. Phones (M1) keep Collateral and Net APY, with the
- * leverage under the Net APY, as the Lend and Borrow tables keep one figure. Literal class names so Tailwind can see
- * them.
+ * 1120px table that leaves about 112px for each figure column. Phones (C42) keep the #, Collateral and one figure their
+ * header's menu picks, as the Lend and Borrow tables do. Literal class names so Tailwind can see them.
  */
+/** The # column: 28px on a phone (C42), 48px from sm. */
+const LOOP_INDEX_COL = "w-7 sm:w-12"
+const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
+
 export const LOOP_COLUMN_CLASS = {
   collateral: "sm:w-[34%] md:w-[30%] lg:w-[196px]",
   debt: "hidden sm:table-column sm:w-[148px] lg:w-[168px]",
   leverage: "hidden sm:table-column",
-  netApy: "w-[152px] sm:w-auto",
+  netApy: "w-[116px] sm:w-auto",
   borrowApy: "hidden md:table-column",
   feeApr: "hidden lg:table-column lg:w-[124px]",
   utilization: "hidden xl:table-column",
@@ -129,6 +137,14 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [chain, setChain] = React.useState("all")
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
+  const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
+  const phoneFigures = [
+    { id: "apy", label: t("Net APY") },
+    { id: "leverage", label: t("Leverage") },
+    { id: "borrowApy", label: t("Borrow APY") },
+    { id: "feeApr", label: t("Fee APR (24h)") },
+    { id: "utilization", label: t("Utilization") },
+  ] as const
   const query = search.trim().toLowerCase()
 
   const chainOptions = React.useMemo(() => {
@@ -314,7 +330,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           <table className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
             {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
-              <col className={TABLE_INDEX_COL} />
+              <col className={LOOP_INDEX_COL} />
               {/* Collateral and Debt keep fixed widths side by side, and from lg the row ends on its Loop button
                   (C28); the figure columns between share the rest evenly, so no empty band is left at the right
                   edge (Utilization's ring used to end the row well short of it). Fee APR keeps room for its
@@ -332,9 +348,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className={TABLE_INDEX_HEADER}>#</th>
+                <th className={LOOP_INDEX_PAD}>#</th>
                 <th
-                  className="rounded-l-lg px-3 sm:rounded-none"
+                  className="px-3"
                   aria-sort={tableAriaSort(sortKey === "protocol" || sortKey === "collateralFactor", sortDirection)}
                 >
                   {/* CF has no column: it is the Collateral sub-line's figure, so it sorts from this header. */}
@@ -360,27 +376,21 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                 </th>
                 {header("asset", t("Debt"), "hidden sm:table-cell")}
                 {header("leverage", t("Leverage"), "hidden text-right sm:table-cell")}
-                {/* Phones: "Net APY · Leverage", the leverage being the Net APY's sub-line there. */}
+                {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
                 <th
                   className="px-3 text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2"
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
-                  <PhoneFigureHeader
-                    primary={
+                  <PhoneFigureMenu
+                    options={phoneFigures}
+                    value={phoneFigure}
+                    onChange={setPhoneFigure}
+                    desktop={
                       <SortHeaderButton
                         label={t("Net APY")}
                         active={sortKey === "apy"}
                         direction={sortDirection}
                         onClick={() => toggleSort("apy")}
-                        truncate
-                      />
-                    }
-                    secondary={
-                      <SortHeaderButton
-                        label={t("Leverage")}
-                        active={sortKey === "leverage"}
-                        direction={sortDirection}
-                        onClick={() => toggleSort("leverage")}
                         truncate
                       />
                     }
@@ -397,7 +407,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </thead>
             <tbody>
               {visibleRows.map((row, index) => (
-                <LoopTableRow key={row.href} row={row} index={index} />
+                <LoopTableRow key={row.href} row={row} index={index} phoneFigure={phoneFigure} />
               ))}
             </tbody>
           </table>
@@ -416,7 +426,15 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
 }
 
 /** One market: every cell links to its page, so the whole row is the link. */
-const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
+const LoopTableRow = React.memo(function LoopTableRow({
+  row,
+  index,
+  phoneFigure,
+}: {
+  row: LoopRow
+  index: number
+  phoneFigure: LoopPhoneFigure
+}) {
   const { t } = useTranslation()
   const router = useRouter()
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
@@ -451,7 +469,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
   const negative = isNegativeLoopApy(row.apy)
   return (
     <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
-    <td className={cn("hidden p-0 sm:table-cell", TABLE_CELL_INDEX)}>{cell(index + 1, "pl-4 pr-2")}</td>
+    <td className={cn("p-0", TABLE_CELL_INDEX)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className="p-0">
       {cell(
         // DS1's asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
@@ -513,13 +531,26 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     <td className="hidden p-0 text-right tabular-nums sm:table-cell">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
     <td className="p-0 text-right tabular-nums">
       {cell(
-        <span className="flex flex-col items-end">
-          <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-            {row.apy ?? "—"}
-          </span>
-          {/* Phones have no Leverage column: the leverage takes the Net APY's sub-line. */}
-          <span className={cn("block whitespace-nowrap", TABLE_PHONE_SUBLINE)}>{row.partnerRewards ?? "—"}</span>
-        </span>,
+        <PhoneFigureCell
+          phone={
+            phoneFigure === "utilization" ? (
+              <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
+            ) : phoneFigure === "leverage" ? (
+              (row.partnerRewards ?? "—")
+            ) : phoneFigure === "borrowApy" ? (
+              (row.borrowApy ?? "—")
+            ) : phoneFigure === "feeApr" ? (
+              (row.swapFeeApr ?? "—")
+            ) : (
+              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+            )
+          }
+          desktop={
+            <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+              {row.apy ?? "—"}
+            </span>
+          }
+        />,
         "justify-end max-sm:px-2",
       )}
     </td>

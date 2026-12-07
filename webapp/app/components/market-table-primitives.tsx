@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowUpRightLong, ChevronLeft, ChevronRight } from "@/app/components/icons"
+import { ArrowUpRightLong, ChevronDown, ChevronLeft, ChevronRight } from "@/app/components/icons"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
@@ -87,6 +87,62 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
         </span>
         <span className="flex min-w-0">{secondary}</span>
       </span>
+    </>
+  )
+}
+
+/** One figure a phone table's switchable column can show. */
+export type PhoneFigureOption<K extends string> = { id: K; label: string }
+
+/**
+ * A phone table's switchable figure (C41/C42, Josue 7 Dec 2026): on a phone each list keeps `#`, the asset and one
+ * figure, and the figure's header is a small menu (the native picker) that switches the figure for every row at once.
+ * From sm the table's own header shows instead (`desktop`). Labels are passed translated.
+ */
+export function PhoneFigureMenu<K extends string>({
+  options,
+  value,
+  onChange,
+  desktop,
+}: {
+  options: readonly PhoneFigureOption<K>[]
+  value: K
+  onChange: (value: K) => void
+  desktop: ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <span className="max-sm:hidden">{desktop}</span>
+      <label className="relative inline-flex min-w-0 max-w-full items-center justify-end sm:hidden">
+        <span className="sr-only">{t("Figure shown")}</span>
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value as K)}
+          onClick={(event) => event.stopPropagation()}
+          className="min-w-0 max-w-full cursor-pointer appearance-none truncate bg-transparent pr-4 text-right text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="phone-figure-menu"
+        >
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-0 size-3" />
+      </label>
+    </>
+  )
+}
+
+/** A row's cell in a phone table's switchable column: the picked figure on a phone, the table's own value from sm. */
+export function PhoneFigureCell({ phone, desktop }: { phone: ReactNode; desktop: ReactNode }) {
+  return (
+    <>
+      <div className="sm:hidden" data-testid="phone-figure-value">
+        {phone}
+      </div>
+      <div className="max-sm:hidden">{desktop}</div>
     </>
   )
 }

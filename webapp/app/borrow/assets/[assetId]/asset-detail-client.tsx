@@ -11,7 +11,7 @@ import {
   detailAnalyticsSectionClass,
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
-import { AssetHero, AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections"
+import { AssetHero, AssetHeroIdentity, AssetHeroLinks } from "@/app/borrow/_detail/asset-sections"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { withGovernanceParameterView } from "@/app/borrow/_detail/lib/governance-parameters"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
@@ -94,6 +94,7 @@ export function AssetDetailClient({ detail }: Props) {
       crumbHref="/borrow"
       name={detail.hero.name}
       identity={<AssetHeroIdentity detail={detail} spokeName={spokeName} className="pb-0" />}
+      crumbLinks={<AssetHeroLinks detail={detail} />}
       sidebar={
         <DetailSidebarSession>
           <AssetTokenSidebar detail={detail} />

@@ -13,9 +13,16 @@ export type LearnLink = {
   /** The link's name, read out and shown on hover ("Uniswap pool", "X", "DeFiLlama"). */
   label: string
   href: string
-  /** The DEX's mark, for the "dex" link. */
+  /** The site's own logo (C36: real logos, never a generic icon); X draws its own mark. */
   logoSrc?: string
 }
+
+/** Each site's logo in public/: CoinGecko's and DeFiLlama's from their own sites, Google's the app's stock icon. */
+const LOGO = {
+  coingecko: "/asset-icons/coingecko.png",
+  defillama: "/asset-icons/defillama.png",
+  news: "/stock-Icons/google.png",
+} as const
 
 /**
  * Each DEX's DeFiLlama page. The slugs are DeFiLlama's own (api.llama.fi/protocols, 7 Dec 2026); Aerodrome's Basic
@@ -102,12 +109,13 @@ export function tokenLearnLinks({ symbol, name }: { symbol: string; name?: strin
     {
       kind: "coingecko",
       label: "CoinGecko",
+      logoSrc: LOGO.coingecko,
       href: id
         ? `https://www.coingecko.com/en/coins/${id}`
         : `https://www.coingecko.com/en/search?query=${encodeURIComponent(symbol.trim())}`,
     },
     { kind: "x", label: "X", href: xSearch(cashtag(symbol)) },
-    { kind: "news", label: "News", href: googleNews(name?.trim() || symbol.trim()) },
+    { kind: "news", label: "News", href: googleNews(name?.trim() || symbol.trim()), logoSrc: LOGO.news },
   ]
 }
 
@@ -133,13 +141,14 @@ export function poolLearnLinks({
   const pair = symbols.map((symbol) => symbol.trim()).filter(Boolean)
   const x: LearnLink = { kind: "x", label: "X", href: xSearch(pair.map(cashtag).join(" ")) }
   const dex = dexLinksFor({ venue, chainLabel, poolKey, realNetwork })
-  if (!dex) return [x, { kind: "news", label: "News", href: googleNews(pair.join(" ")) }]
+  if (!dex) return [x, { kind: "news", label: "News", href: googleNews(pair.join(" ")), logoSrc: LOGO.news }]
   return [
     { kind: "dex", label: `${dex.name} pool`, href: dex.poolHref, logoSrc: dex.logoSrc },
     x,
     {
       kind: "defillama",
       label: "DeFiLlama",
+      logoSrc: LOGO.defillama,
       href: `https://defillama.com/protocol/${defiLlamaSlug(dex.dex, venue ?? "")}`,
     },
   ]

@@ -17,7 +17,7 @@ vi.mock("next/link", () => ({
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
-import { fireEvent, screen, within } from "@testing-library/react"
+import { fireEvent, screen } from "@testing-library/react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -93,15 +93,18 @@ describe("Loop markets table without a CF column", () => {
 
   it("has no CF column, header or cell", () => {
     const { container } = renderTable([row()])
-    // The sort arrow is left out: it marks Net APY, the default sort. The Net APY header holds its own label and the
-    // phones' "Net APY · Leverage" (M1).
-    const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent?.replace(/[\s↑↓]+/g, ""))
+    // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu (C42) is left out too.
+    const headers = [...container.querySelectorAll("thead th")].map((th) => {
+      const copy = th.cloneNode(true) as HTMLElement
+      copy.querySelectorAll("label").forEach((label) => label.remove())
+      return copy.textContent?.replace(/[\s↑↓]+/g, "")
+    })
     expect(headers).toEqual([
       "#",
       "Collateral·CF",
       "Debt",
       "Leverage",
-      "NetAPYNetAPY·Leverage",
+      "NetAPY",
       "BorrowAPY",
       "FeeAPR(24h)",
       "Utilization",
@@ -249,7 +252,8 @@ describe("Loop category tabs on phones", () => {
 describe("Loop markets table on phones", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
 
-  it("drops the Leverage column below sm and puts the leverage under the Net APY", () => {
+  // C42 (7 Dec 2026): a phone row is # · pair · one figure its header's menu picks, Net APY first.
+  it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
     expect(LOOP_COLUMN_CLASS.leverage).toBe("hidden sm:table-column")
     const leverageHeader = container.querySelectorAll("thead th")[3]
@@ -258,25 +262,28 @@ describe("Loop markets table on phones", () => {
     expect(classesOf(leverageCell!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
 
     const netApy = container.querySelectorAll("tbody tr:first-child td")[4]!
-    expect(netApy.textContent).toBe("28.40%5.00x")
-    const subline = [...netApy.querySelectorAll("span")].find((span) => span.textContent === "5.00x")!
-    expect(classesOf(subline)).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
+    const phone = () => netApy.querySelector("[data-testid=phone-figure-value]")!
+    expect(classesOf(phone())).toContain("sm:hidden")
+    expect(phone().textContent).toBe("28.40%")
+    const menu = container.querySelector("thead th:nth-child(5) select[data-testid=phone-figure-menu]") as HTMLSelectElement
+    fireEvent.change(menu, { target: { value: "leverage" } })
+    expect(phone().textContent).toBe("5.00x")
   })
 
-  it("labels the Net APY column with both figures on phones, each sorting its own column", () => {
-    const { container } = renderTable([
-      row({ href: "/a", protocol: "A / A", apy: "12.00%", partnerRewards: "2.00x" }),
-      row({ href: "/b", protocol: "B / B", apy: "20.00%", partnerRewards: "1.50x" }),
+  it("offers Net APY, Leverage, Borrow APY, Fee APR (24h) and Utilization in the phone menu, # kept", () => {
+    const { container } = renderTable([row({ capacityFilledPct: 40 })])
+    const menu = container.querySelector("thead th:nth-child(5) select[data-testid=phone-figure-menu]") as HTMLSelectElement
+    expect([...menu.options].map((option) => option.textContent)).toEqual([
+      "Net APY",
+      "Leverage",
+      "Borrow APY",
+      "Fee APR (24h)",
+      "Utilization",
     ])
-    const phoneHeader = container.querySelector("thead th:nth-child(5) [data-phone-header]")!
-    expect(phoneHeader.textContent).toBe("Net APY↓·Leverage")
-    expect(classesOf(phoneHeader)).toContain("sm:hidden")
-    const order = () =>
-      [...container.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("td:nth-child(2) a")!.getAttribute("href"))
-    expect(order()).toEqual(["/b", "/a"])
-    fireEvent.click(within(phoneHeader as HTMLElement).getByRole("button", { name: /^Leverage/ }))
-    expect(order()).toEqual(["/a", "/b"])
-    expect(container.querySelector("thead th:nth-child(5) [data-phone-header]")!.textContent).toBe("Net APY·Leverage↓")
+    fireEvent.change(menu, { target: { value: "utilization" } })
+    const ring = container.querySelector("tbody tr:first-child td:nth-child(5) [data-testid=phone-figure-value] [role=img]")
+    expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
+    expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)
   })
 })
 

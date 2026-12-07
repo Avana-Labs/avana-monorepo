@@ -88,10 +88,15 @@ export function AssetHeroIdentity({
         <HeroContractLine {...identity} />
       }
       // C36: CoinGecko, X and Google News on the token.
-      links={<HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />}
+      links={<AssetHeroLinks detail={detail} />}
       actions={actions}
     />
   )
+}
+
+/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
+export function AssetHeroLinks({ detail }: { detail: AssetDetail }) {
+  return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
 
 export function AssetHero(props: Props) {

@@ -32,7 +32,7 @@ type PoolHeroProps = {
  * The pool's three links (C36): the pool's DEX (its pools list: the page has no DEX pool address), X on the pair and
  * DeFiLlama, in the identity row on desktop only (C20).
  */
-function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
+export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
   const links = poolLearnLinks({
     venue: detail.row.dexLabel || detail.hero.venue,
     chainLabel: detail.hero.chain,

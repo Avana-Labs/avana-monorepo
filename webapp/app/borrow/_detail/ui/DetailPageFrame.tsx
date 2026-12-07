@@ -33,6 +33,7 @@ export function DetailPageFrame({
   crumbHref,
   name,
   identity,
+  crumbLinks,
   children,
   sidebar,
   sidebarTestId,
@@ -49,6 +50,11 @@ export function DetailPageFrame({
   crumbHref?: string
   name: ReactNode
   identity: ReactNode
+  /**
+   * The page's three round links on the back row's right end, below lg (C40, Josue 7 Dec 2026: phones and tablets have
+   * room there); from lg they sit in the identity row instead.
+   */
+  crumbLinks?: ReactNode
   /** The main column: the hero, then the sections. */
   children: ReactNode
   sidebar: ReactNode
@@ -64,8 +70,8 @@ export function DetailPageFrame({
       <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
-            {/* The breadcrumb; a long name truncates. Phones show no round links (C20, Josue 7 Dec: desktop only), and
-                only a back link, "‹ Loop": the page's name is the title right under it (C25). */}
+            {/* The breadcrumb; a long name truncates. Phones show only a back link, "‹ Loop": the page's name is the
+                title right under it (C25). Below lg the round links end this row (C40); from lg, the identity row's. */}
             <div className="mb-4 flex items-center justify-between gap-3">
               <nav
                 aria-label={t("Breadcrumb")}
@@ -88,6 +94,11 @@ export function DetailPageFrame({
                 </span>
                 <span className="min-w-0 truncate font-normal text-foreground max-sm:hidden">{name}</span>
               </nav>
+              {crumbLinks ? (
+                <div className="-my-2 flex shrink-0 items-center gap-1 lg:hidden" data-frame="crumb-links">
+                  {crumbLinks}
+                </div>
+              ) : null}
             </div>
 
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">

@@ -10,8 +10,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   DesktopTableSurface,
   HoverActionGroup,
-  PhoneFigureHeader,
-  PhoneSubline,
+  PhoneFigureCell,
+  PhoneFigureMenu,
   ScrollableTable,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
@@ -42,6 +42,7 @@ import {
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   fittedTableLayout,
+  TABLE_PHONE_INDEX_CELL,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
@@ -69,13 +70,18 @@ export function BorrowableAssetsPanel({ rows, onBorrow }: BorrowableAssetsTableP
 // Memoized loan-variant row: reads price via the reactive `useCanonicalPriceFor` hook
 // and pulls router/currency/translation from hooks internally, so the only props are
 // stable (asset, index, onBorrow) and React.memo can skip unchanged rows.
+/** The figure a phone's Borrowable table shows beside each asset (C41). */
+type LoanPhoneFigure = "borrows" | "apr" | "available" | "utilization"
+
 const LoanAssetsRow = memo(function LoanAssetsRow({
   asset,
   index,
+  phoneFigure,
   onBorrow,
 }: {
   asset: BorrowableAsset
   index: number
+  phoneFigure: LoanPhoneFigure
   onBorrow: (asset: BorrowableAsset) => void
 }) {
   const priceFor = useCanonicalPriceFor()
@@ -101,7 +107,15 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
     {...morph.handlers}
     >
-    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, LOAN_TABLE_LAYOUT.cell.index, TABLE_ROW_HOVER_BG)}>
+    <td
+      className={cn(
+        TABLE_CELL_PADDING_LEADING,
+        TABLE_CELL_INDEX,
+        TABLE_PHONE_INDEX_CELL,
+        LOAN_TABLE_LAYOUT.cell.index,
+        TABLE_ROW_HOVER_BG,
+      )}
+    >
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
@@ -142,10 +156,22 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         />
       </MarketDetailLink>
     </td>
-    {/* Phones keep the borrow APR beside the asset, with what is still available (USD) under it (M1). */}
+    {/* The borrow APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
-      {asset.borrowApr.toFixed(2)}%
-      <PhoneSubline>{compact(asset.availableUsd)}</PhoneSubline>
+      <PhoneFigureCell
+        phone={
+          phoneFigure === "utilization" ? (
+            <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} size="sm" />
+          ) : phoneFigure === "apr" ? (
+            `${asset.borrowApr.toFixed(2)}%`
+          ) : phoneFigure === "available" ? (
+            compact(asset.availableUsd)
+          ) : (
+            compact(asset.totalBorrowedUsd)
+          )
+        }
+        desktop={`${asset.borrowApr.toFixed(2)}%`}
+      />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
@@ -188,9 +214,9 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
  * borrows and Utilization, xl the # column. A phone reaches Borrow on the asset's page, which the row opens.
  */
 export const LOAN_TABLE_LAYOUT = fittedTableLayout({
-  index: { kind: "index", from: "xl" },
+  index: { kind: "index", phonePx: 28 },
   asset: { kind: "identity" },
-  apr: { kind: "compact", phonePx: 168 },
+  apr: { kind: "compact", phonePx: 116 },
   borrows: { kind: "metric", from: "lg" },
   utilization: { kind: "gauge", from: "lg" },
   available: { kind: "metric", from: "sm" },
@@ -209,6 +235,13 @@ function LoanAssetsSection({
   const [sortKey, setSortKey] = useState<"asset" | "apy" | "borrows" | "capacityFilled" | "liquidity">("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   const { t } = useTranslation()
+  const [phoneFigure, setPhoneFigure] = useState<LoanPhoneFigure>("borrows")
+  const phoneFigures = [
+    { id: "borrows", label: t("Total Borrows") },
+    { id: "apr", label: t("Borrow APR") },
+    { id: "available", label: t("Available") },
+    { id: "utilization", label: t("Utilization") },
+  ] as const
 
   const toggleSort = (nextKey: typeof sortKey) => {
     if (sortKey === nextKey) {
@@ -255,7 +288,7 @@ function LoanAssetsSection({
     <ScrollableTable layout={LOAN_TABLE_LAYOUT}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", LOAN_TABLE_LAYOUT.header.index)}>#</th>
+          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LOAN_TABLE_LAYOUT.header.index)}>#</th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LOAN_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
@@ -266,15 +299,17 @@ function LoanAssetsSection({
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: "Borrow APR · Available", what is available being the APR's sub-line there. */}
-            <PhoneFigureHeader
-              primary={sortHeader(
+            {/* Phones: a menu picking the one figure every row shows (C41); Total Borrows first. */}
+            <PhoneFigureMenu
+              options={phoneFigures}
+              value={phoneFigure}
+              onChange={setPhoneFigure}
+              desktop={sortHeader(
                 "apy",
                 t("Borrow APR"),
                 t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
                 true,
               )}
-              secondary={sortHeader("liquidity", t("Available"), undefined, true)}
             />
           </th>
           <th
@@ -311,7 +346,7 @@ function LoanAssetsSection({
 
       <tbody key={`loan-${sortKey}-${sortDirection}-${sortedAssets.length}`}>
         {sortedAssets.map((asset, index) => (
-          <LoanAssetsRow key={asset.id} asset={asset} index={index} onBorrow={onBorrow} />
+          <LoanAssetsRow key={asset.id} asset={asset} index={index} phoneFigure={phoneFigure} onBorrow={onBorrow} />
         ))}
       </tbody>
     </ScrollableTable>

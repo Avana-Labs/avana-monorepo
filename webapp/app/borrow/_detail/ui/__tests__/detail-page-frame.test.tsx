@@ -76,7 +76,7 @@ function frameBoxes(root: Element) {
     crumb: [nav.children[0]!.className, nav.children[0]!.textContent],
     separator: nav.children[1]!.className,
     name: nav.children[2]!.className,
-    // C20: no page draws round links on the breadcrumb row any more (they are desktop only, in the identity row).
+    // C40: below lg the round links end the back row; the shell's slot is the page's.
     crumbLinks: crumbLinks?.className ?? null,
     grid: grid!.className,
     identity: identity!.className,
@@ -98,7 +98,8 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
   const rootClassName = /rootClassName="([^"]+)"/.exec(frame)?.[1]
   const crumbLabel = /crumbLabel=\{t\("([^"]+)"\)\}/.exec(frame)?.[1]
   const crumbHref = /crumbHref="([^"]+)"/.exec(frame)?.[1]
-  expect(frame).not.toMatch(/crumbLinks/)
+  // C40: every page puts its round links on the back row below lg.
+  expect(frame).toMatch(/crumbLinks=\{<\w+HeroLinks detail=\{detail\} \/>\}/)
   expect(crumbLabel, `${source}: crumb label`).toBeTruthy()
   expect(crumbHref, `${source}: crumb link`).toBeTruthy()
   return render(
@@ -108,6 +109,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
       crumbHref={crumbHref}
       name="Name"
       identity={<div />}
+      crumbLinks={<span />}
       sidebar={<div />}
       stickySidebar={/\n\s+stickySidebar\n/.test(frame)}
       mobileBar={<DetailMobileActions product={product} href={() => "/actions"} />}
@@ -191,10 +193,13 @@ describe("detail round links on phones", () => {
     ["/lend/markets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
-  ])("%s keeps its round links for lg up and none on the breadcrumb row", (path, testId) => {
+  ])("%s keeps its round links in the identity row from lg and on the back row below it (C40)", (path, testId) => {
     const root = shellRoot(path, testId)
-    expect(root.querySelector('[data-frame="crumb-links"]')).toBeNull()
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
+    const crumbLinks = root.querySelector('[data-frame="crumb-links"]')
+    expect(classes(crumbLinks)).toEqual(expect.arrayContaining(["lg:hidden"]))
+    // The shell holds the three links' places: three round slots, as the page's three links.
+    expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(3)
   })
 })
 

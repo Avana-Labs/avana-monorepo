@@ -14,7 +14,7 @@ import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/De
 import {
   withGovernanceParameterView,
 } from "@/app/borrow/_detail/lib/governance-parameters"
-import { PoolHero, PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections"
+import { PoolHero, PoolHeroIdentity, PoolHeroLinks } from "@/app/borrow/_detail/pool-sections"
 import { KeyStatisticsPanel, splitKeyStats } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
@@ -104,6 +104,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       crumbHref="/borrow"
       name={detail.hero.name}
       identity={<PoolHeroIdentity detail={detail} className="pb-0" />}
+      crumbLinks={<PoolHeroLinks detail={detail} />}
       sidebar={
         <DetailSidebarSession>
           <PoolBorrowSidebar detail={detail} bandSlugs={bandSlugs} />
