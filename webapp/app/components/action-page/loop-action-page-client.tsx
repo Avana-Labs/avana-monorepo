@@ -935,10 +935,12 @@ export function LoopActionPageClient({
         )}`
       : undefined
   // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
-  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field.
+  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
+  // ruler waits for collateral to loop: a new loop shows it once an amount is typed (C32, Josue 7 Dec 2026: a ruler
+  // before any amount looked like a glitch), an open one at once.
   const showRuler =
     kind === "loop"
-      ? openingNew || position != null
+      ? position != null
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).

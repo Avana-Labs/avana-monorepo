@@ -21,6 +21,7 @@ import { readDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
 import { HERO_AVATAR_CLASS, HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { HERO_FIGURE_CLASS } from "@/app/borrow/_detail/ui/DetailShellParts"
 import { formatChartValue } from "@/app/components/charts/format"
+import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
 
 afterEach(cleanup)
 
@@ -276,15 +277,30 @@ describe("a first visit's shell from the row's data", () => {
   })
 })
 
-// T4 part 3: the shell's main button already has the page's enabled look, its label hidden, and takes no clicks.
+// C33 (Josue, 7 Dec 2026): the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
+// the action's verb on the grey disabled button, or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
-  it("is the brand button with its label hidden, marked disabled and not clickable", () => {
+  const shellButton = (access: TransactAccess) => {
     navigation.pathname = "/lend/markets/handoff-button"
-    const { getByTestId } = render(<RouteContentSkeleton />)
-    const button = getByTestId("detail-sidebar-skeleton").querySelector('[data-testid="action-footer-primary"]')
-    expect(button?.getAttribute("aria-disabled")).toBe("true")
-    expect((button as HTMLElement | null)?.style.pointerEvents).toBe("none")
-    expect(button?.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
-    expect(button?.firstElementChild?.className).toBe("invisible")
+    const { getByTestId } = render(
+      <TransactAccessContext.Provider value={access}>
+        <RouteContentSkeleton />
+      </TransactAccessContext.Provider>,
+    )
+    return getByTestId("detail-sidebar-skeleton").querySelector<HTMLElement>('[data-testid="action-footer-primary"]')!
+  }
+
+  it("is the grey disabled button with the action's verb, not clickable", () => {
+    const button = shellButton("ready")
+    expect(button.getAttribute("aria-disabled")).toBe("true")
+    expect(button.style.pointerEvents).toBe("none")
+    expect(button.className).toMatch(/(^|\s)bg-field-bottom(\s|$)/)
+    expect(button).toHaveTextContent("Deposit")
+  })
+
+  it("is the brand access button for a guest, as the panel's", () => {
+    const button = shellButton("guest")
+    expect(button.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
+    expect(button).toHaveTextContent("Enter the testnet")
   })
 })

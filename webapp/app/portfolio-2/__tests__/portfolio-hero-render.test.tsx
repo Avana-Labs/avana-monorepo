@@ -107,8 +107,8 @@ describe("Portfolio 2 hero", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
   })
 
-  // UX22 (Josue, 5 Dec): the greeting is titled as For you is. The balance under it is at the tab figures' size (Wallet
-  // balance's 20px).
+  // UX22 (Josue, 5 Dec): the greeting is titled as For you is. The balance under it is the stat figure, one notch over
+  // the tab figures' 20px (24px, C30).
   it("titles the greeting as For you, over the balance at a stat figure's size", () => {
     renderHero(EMPTY)
     const greeting = screen.getByRole("heading", { level: 1 })

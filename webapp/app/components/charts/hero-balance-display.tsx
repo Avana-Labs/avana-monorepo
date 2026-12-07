@@ -108,7 +108,8 @@ export function HeroBalanceDisplay({
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
                 : variant === "stat"
-                ? cn(STAT_VALUE_CLASS, "text-[20px]")
+                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30, Josue 7 Dec).
+                  cn(STAT_VALUE_CLASS, "text-[24px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",

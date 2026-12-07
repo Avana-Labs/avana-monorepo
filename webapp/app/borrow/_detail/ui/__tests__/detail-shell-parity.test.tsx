@@ -47,7 +47,6 @@ import { FlatStatsGrid } from "@/app/borrow/_detail/pool-sections/QuickStatsGrid
 import { AboutCard } from "@/app/borrow/_detail/pool-sections/AboutCard"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import {
@@ -57,12 +56,7 @@ import {
   HeroContractLinePlaceholder,
   StatsGridPlaceholder,
 } from "../DetailShellParts"
-import {
-  LendSidebarShell,
-  LoopSidebarShell,
-  SidebarShellLeverage,
-  SidebarShellPanel,
-} from "@/app/borrow/_detail/sidebars/SidebarShell"
+import { LendSidebarShell, LoopSidebarShell, SidebarShellPanel } from "@/app/borrow/_detail/sidebars/SidebarShell"
 
 afterEach(() => {
   cleanup()
@@ -414,26 +408,6 @@ describe("detail shell sidebar", () => {
     expect(shell.firstElementChild!.firstElementChild!.className).toBe(
       page.firstElementChild!.firstElementChild!.className,
     )
-  })
-
-  it("draws the leverage ruler's label, track and scale on the same card inset", () => {
-    const ruler = render(
-      <ActionLeverageRuler value="2" onChange={() => {}} min={1} max={5} step={0.1} label="Leverage" />,
-    ).getByTestId("action-leverage-ruler")
-    const shell = render(<SidebarShellLeverage label="Leverage" />).container.firstElementChild!.firstElementChild!
-    const parts = (root: Element) => {
-      const [head, track, scale] = Array.from(root.children)
-      return {
-        // The inset that lines the label up with the cards above (L9); the label has no value pill since L9.
-        root: root.className,
-        head: head!.className,
-        track: track!.className,
-        trackBar: track!.firstElementChild!.className,
-        scale: scale!.className,
-        ticks: Array.from(scale!.children).map((tick) => tick.className),
-      }
-    }
-    expect(parts(shell)).toEqual(parts(ruler))
   })
 })
 

@@ -57,23 +57,34 @@ const pool: OracleConfiguration = {
 
 /** The desktop table's rows as their cells' text. */
 function tableRows(): string[][] {
-  return screen.getAllByTestId("oracle-feed-row").map((row) => [...row.querySelectorAll("td")].map((td) => td.textContent ?? ""))
+  return screen
+    .getAllByTestId("oracle-feed-row")
+    .map((row) => [...row.querySelectorAll("td")].map((td) => td.textContent ?? ""))
 }
 
 describe("OracleConfigurationSection", () => {
-  it("shows each price on one line with its unit under it, the price's age and how the price is built", () => {
+  it("shows each price on one line with its unit under it, the price's age and the contract", () => {
     render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
     const section = screen.getByTestId("oracle-configuration")
     // The section title matches every other section title on the detail page.
-    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass("text-[17px]", "md:text-[18px]", "font-normal")
+    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass(
+      "text-[17px]",
+      "md:text-[18px]",
+      "font-normal",
+    )
     expect(within(section).getAllByText("$60,200.28")[0]).toHaveClass("whitespace-nowrap", "text-[20px]")
     expect(within(section).getByText("per cbBTC")).toHaveClass("text-[12px]", "text-muted-foreground")
     expect(within(section).getByText("Last price 35m ago")).toBeInTheDocument()
     // The oracle price alone: no market price beside it.
     expect(within(section).queryByText("$60,256.59")).toBeNull()
     expect(within(section).queryByText("Market Price")).toBeNull()
-    expect(within(section).getByText(/Aave V4's oracle reads this asset's price/)).toBeInTheDocument()
-    expect(within(section).getByTestId("oracle-address-chip")).toBeInTheDocument()
+    // C29 (Josue, 7 Dec 2026, version C): no paragraph on how the price is built, and the contract at the end of the
+    // section's title row, named in its copy button.
+    expect(within(section).queryByText(/Aave V4's oracle reads this asset's price/)).toBeNull()
+    const title = within(section).getByRole("heading", { name: "Oracle Configuration" })
+    expect(title.nextElementSibling).toBe(screen.getByTestId("oracle-contract"))
+    expect(within(screen.getByTestId("oracle-contract")).getByTestId("oracle-address-chip")).toBeInTheDocument()
+    expect(within(section).getByRole("button", { name: /^Copy address Oracle Contract/ })).toBeInTheDocument()
     expect(within(section).getByTestId("oracle-live-dot")).toHaveAttribute("data-pulse", "0")
   })
 
@@ -88,7 +99,8 @@ describe("OracleConfigurationSection", () => {
     // No Type column.
     expect(within(table).queryByRole("columnheader", { name: "Type" })).toBeNull()
     expect(screen.queryByText("—")).toBeNull()
-    expect(within(table).getByText("Last updated 22s ago · Reported by Avana Sandbox, Chainlink")).toBeInTheDocument()
+    // C29: no "Last updated · Reported by" line; the price column's "Last price" says the age.
+    expect(within(table).queryByText(/Last updated|Reported by/)).toBeNull()
     // No contract is named without an address.
     expect(screen.queryByTestId("oracle-address-chip")).toBeNull()
   })
