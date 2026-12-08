@@ -1,15 +1,15 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import Link from "next/link"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
-import { ActionAmountCard, ActionFooter, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ActionAmountCard, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { cn } from "@/lib/utils"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
-import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
+import { ActionOutcomeBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
   ActionSummary,
   actionSummaryRows,
@@ -21,36 +21,14 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
-import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
   primaryCtaLabel,
   secondaryCtaLabel,
-  shouldDisablePrimaryCta,
   shouldShowWalletToast,
   walletToastMessage,
 } from "@/app/lib/action-system/stage-machine"
-
-function formatBlockedOutcomeMessage(blockedReason: string, balanceValue?: string | null) {
-  const normalizedBalance = balanceValue?.replace(/[^\d.]/g, "") ?? ""
-  const isZeroBalance = normalizedBalance === "" || normalizedBalance === "0" || /^0\.0+$/.test(normalizedBalance)
-  const isBalanceBlock = /insufficient/i.test(blockedReason) || /balance/i.test(blockedReason.toLowerCase())
-  if (isBalanceBlock && isZeroBalance) {
-    return `${blockedReason} Fund your wallet or switch accounts to continue.`
-  }
-  return blockedReason
-}
-
-/**
- * A plain insufficient-balance block is already stated by the button ("Insufficient USDC"): the banner only shows
- * when it adds something, such as how to fund the wallet.
- */
-function bannerRepeatsCta(blockedReason: string | null, message: string) {
-  return (
-    Boolean(blockedReason) && message === blockedReason && /insufficient/i.test(message) && /balance/i.test(message)
-  )
-}
 
 /** How long the last preview stays on screen while the next amount is quoted. */
 const HELD_PREVIEW_MS = 1200
@@ -121,10 +99,7 @@ type ActionConfigureStageProps = {
   assetPickerVariant?: "menu" | "dialog"
   pickerTokens?: import("@/app/lib/borrow-system/home-contracts").HomeBorrowToken[]
   assetPickerDisabled?: boolean
-  assetPickerHint?: string
   onAssetPickerBlocked?: () => void
-  /** Shown under the amount when the wallet holds nothing this card can act on (already translated). */
-  assetEmptyHint?: string
   /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
    *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
@@ -141,10 +116,9 @@ type ActionConfigureStageProps = {
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
   /**
-   * Why the action can't run, and the next useful step (empty-states spec): the button does the step ("Swap for USDC",
-   * "Deposit USDC"); without a step it stays disabled with `emptyReason`. A status line sits right above the button only
-   * when it says what the button doesn't (a pause, a missing price, a failed read): an empty state the button already
-   * names has none (C29). Nothing renders under the card.
+   * Why the action can't run, and the next useful step: the main button does the step ("Swap for USDC", "Deposit
+   * USDC"), says the reason while disabled ("Deposits paused"), or offers "Try again" after a failed read. The button
+   * is the only text: no status line, no hint under the amount (owner's button design, 8 Dec 2026).
    */
   nextStep?: ActionNextStep | null
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
@@ -158,24 +132,14 @@ type ActionConfigureStageProps = {
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
 
-/** A card's status line, if it says more than the button, and the main button's next step (already translated). */
+/** The main button's next step, the reason it is disabled, or a retry (already translated). */
 export type ActionNextStep = {
-  status?: string | null
+  /** Why the action can't run, on the disabled button ("Deposits paused", "No ETH price"). */
+  reason?: string | null
+  /** A read failed and reading again can work: the button reads "Try again". */
+  retry?: (() => void) | null
   /** `iconSrc`: a logo before the label (the DEX of "Add on Uniswap", C44); `pending`: the step is running. */
   action?: { label: string; onSelect?: () => void; href?: string; iconSrc?: string; pending?: boolean } | null
-}
-
-export { ActionStatusLine }
-
-/** A next step's logo before its label: the DEX's mark on a white disc, so it reads on the cyan button. */
-function NextStepIcon({ src }: { src?: string }) {
-  if (!src) return null
-  return (
-    <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={sizedLocalIconSrc(src, 20)} alt="" width={18} height={18} className="size-[18px] object-contain" />
-    </span>
-  )
 }
 
 export function ActionConfigureAmountSection({
@@ -197,9 +161,7 @@ export function ActionConfigureAmountSection({
   assetPickerVariant = "menu",
   pickerTokens,
   assetPickerDisabled,
-  assetPickerHint,
   onAssetPickerBlocked,
-  assetEmptyHint,
   amountFooter,
   showBalance = false,
   onMax,
@@ -234,9 +196,7 @@ export function ActionConfigureAmountSection({
   | "assetPickerVariant"
   | "pickerTokens"
   | "assetPickerDisabled"
-  | "assetPickerHint"
   | "onAssetPickerBlocked"
-  | "assetEmptyHint"
   | "amountFooter"
   | "showBalance"
   | "onMax"
@@ -275,9 +235,7 @@ export function ActionConfigureAmountSection({
       assetPickerVariant={assetPickerVariant}
       pickerTokens={pickerTokens}
       assetPickerDisabled={assetPickerDisabled}
-      assetPickerHint={assetPickerHint}
       onAssetPickerBlocked={onAssetPickerBlocked}
-      assetEmptyHint={assetEmptyHint}
       allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
     />
   )
@@ -339,7 +297,6 @@ export function ActionConfigureStage({
   emptyReason,
   nextStep,
   amountRequired,
-  assetEmptyHint,
   belowAmountSlot,
   networkCost,
 }: ActionConfigureStageProps) {
@@ -392,17 +349,6 @@ export function ActionConfigureStage({
     amountExpected: amountRequired ?? (!hideAmountInput && !amountReadOnly),
     blockedSymbol: assetSymbol,
   })
-  const primaryDisabled =
-    quotePending ||
-    shouldDisablePrimaryCta({
-      stage: configureStage,
-      isValid,
-      isPending,
-      blockedReason,
-    })
-  const handlePrimary = () => {
-    onPrimary?.()
-  }
   // A guest (or a wallet still onboarding) keeps the form to explore quotes, but the CTA sends
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
@@ -414,17 +360,37 @@ export function ActionConfigureStage({
   // status line repeats it (C29).
   const network = useActionNetworkGuard()
   const wrongNetwork = network.isWrongNetwork && !accessLabel
-  const statusLine = wrongNetwork ? null : (nextStep?.status ?? null)
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
-  const nextAction = wrongNetwork
-    ? {
-        label: t("Switch to {chain}").replace("{chain}", network.targetShortName),
-        onSelect: () => void network.switchToTarget(),
-      }
-    : (nextStep?.action ?? null)
+  const nextAction = nextStep?.action ?? null
   // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
   // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
+  // A risk that does not block (a low health factor, high leverage) turns the button amber: "Borrow · Risky".
+  const risky = Boolean(shownPreview?.allowed && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
+  // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
+  const buttonState = mainButtonState({
+    access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
+    wrongNetwork: wrongNetwork
+      ? { label: t("Switch to {chain}").replace("{chain}", network.targetShortName), onClick: () => void network.switchToTarget() }
+      : null,
+    working: isPending,
+    step: nextAction ? { label: nextAction.label, onClick: nextAction.onSelect, href: nextAction.href, iconSrc: nextAction.iconSrc, pending: nextAction.pending } : null,
+    retry: nextStep?.retry ?? null,
+    reason:
+      nextStep?.reason ??
+      (blockedReason && primaryLabel !== "Enter an amount"
+        ? primaryLabel
+        : !blockedReason && !isValid && amountEntered && !quotePending
+          ? STATUS_LINES.invalidAmount
+          : null),
+    needsAmount: !isValid && !amountEntered,
+    quoting: quotePending,
+    risk: risky ? MAIN_BUTTON_LABELS.risky : null,
+    action: {
+      label: configureStage === "configure" ? actionVerbLabel(t(verb), shownPreview?.amountLabel) : primaryLabel,
+      onClick: () => onPrimary?.(),
+    },
+  })
   const walletStage = stage === "approve_allowance" || stage === "wallet_sign" ? stage : null
   const showStackedAmount = amountPlacement === "stacked"
   const showInlineAmount = !hideAmountInput && !showStackedAmount
@@ -434,12 +400,6 @@ export function ActionConfigureStage({
   // after === before, so showing the metrics would misrepresent a SAFE, unchanged
   // position. Hide the projected metrics and let the block reason speak instead.
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
-  // Match reference UX: keep the amount card clean until the user types, then
-  // surface the inline Action unavailable banner (also show for amount-less actions).
-  const showBlockedBanner = previewBlocked && Boolean(blockedReason) && (hideAmountInput || amountEntered)
-  const blockedMessage = blockedReason
-    ? formatBlockedOutcomeMessage(blockedReason, balanceValue ?? shownPreview?.balanceLabel)
-    : null
   const healthFactorRow = previewBlocked
     ? undefined
     : shownPreview?.metrics.find((row) => isHealthFactorMetric(row.label, row.id))
@@ -500,8 +460,7 @@ export function ActionConfigureStage({
           amountUsdLabel={amountUsdLabel}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
-          assetEmptyHint={assetEmptyHint}
-        />
+            />
       ) : null}
 
       {belowAmountSlot}
@@ -552,104 +511,21 @@ export function ActionConfigureStage({
             />
           )}
 
-          {showDeferredDetails && summaryPreview.risk?.title && summaryPreview.risk.message ? (
-            <ActionRiskBanner
-              level={summaryPreview.risk.level}
-              title={summaryPreview.risk.title}
-              message={summaryPreview.risk.message}
-            />
-          ) : null}
         </div>
       ) : null}
 
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && !nextAction && !nextStep && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
-        <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
-      ) : null}
-
-      {statusLine && !accessLabel && isConfigureVisibleStage(stage) ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
-
       {isConfigureVisibleStage(stage) ? (
-        accessLabel && (homeLayout || singlePrimaryCta) ? (
-          <Link
-            href={TRANSACT_ACCESS_HREF}
-            onClick={accessCta.onClick}
-            className={primaryCtaClass({ className: "mt-1" })}
-            data-testid="action-footer-primary"
-          >
-            {t(accessLabel)}
-          </Link>
-        ) : accessLabel ? (
-          <ActionFooter
-            primaryLabel={accessLabel}
-            primaryHref={TRANSACT_ACCESS_HREF}
-            onPrimary={accessCta.onClick}
-            secondaryLabel={secondaryLabel}
-            onSecondary={onSecondary}
-            secondaryHref={secondaryHref}
-            sticky
-          />
-        ) : nextAction && (homeLayout || singlePrimaryCta) ? (
-          nextAction.href ? (
-            <Link
-              href={nextAction.href}
-              onClick={nextAction.onSelect}
-              className={primaryCtaClass({ className: "mt-1 gap-2" })}
-              data-testid="action-footer-primary"
-            >
-              <NextStepIcon src={nextAction.iconSrc} />
-              {nextAction.label}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={nextAction.onSelect}
-              disabled={nextAction.pending}
-              className={primaryCtaClass({ pending: nextAction.pending, className: "mt-1 gap-2" })}
-              data-testid="action-footer-primary"
-            >
-              <NextStepIcon src={nextAction.iconSrc} />
-              {nextAction.pending ? t("Processing…") : nextAction.label}
-            </button>
-          )
-        ) : nextAction ? (
-          <ActionFooter
-            primaryLabel={nextAction.label}
-            primaryHref={nextAction.href}
-            onPrimary={nextAction.onSelect}
-            secondaryLabel={secondaryLabel}
-            onSecondary={onSecondary}
-            secondaryHref={secondaryHref}
-            sticky
-          />
-        ) : homeLayout || singlePrimaryCta ? (
-          <button
-            type="button"
-            onClick={handlePrimary}
-            disabled={primaryDisabled}
-            className={primaryCtaClass({
-              disabled: primaryDisabled,
-              pending: isPending,
-              className: "mt-1",
-            })}
-            data-testid="action-footer-primary"
-          >
-            {isPending ? t("Processing…") : t(primaryLabel).replace("{symbol}", assetSymbol ?? "")}
-          </button>
-        ) : (
-          <ActionFooter
-            primaryLabel={primaryLabel}
-            primaryLabelSymbol={assetSymbol}
-            secondaryLabel={secondaryLabel}
-            onPrimary={handlePrimary}
-            onSecondary={onSecondary}
-            secondaryHref={secondaryHref}
-            primaryDisabled={primaryDisabled}
-            primaryPending={isPending}
-            sticky
-          />
-        )
+        <ActionMainButton
+          state={buttonState}
+          vars={{ symbol: assetSymbol }}
+          secondary={
+            secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
+          }
+          sticky={!(homeLayout || singlePrimaryCta)}
+          className={homeLayout || singlePrimaryCta ? "mt-1" : undefined}
+        />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

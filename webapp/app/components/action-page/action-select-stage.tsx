@@ -5,8 +5,7 @@ import { ChevronRight, Search } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
-import Link from "next/link"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionEmptyLink } from "@/app/components/action-page/action-configure-stage"
@@ -138,23 +137,15 @@ export function ActionSelectStage({
         )}
       </div>
       {accessLabel ? (
-        <Link
-          href={TRANSACT_ACCESS_HREF}
-          onClick={accessCta.onClick}
-          className={primaryCtaClass({ className: "mt-4" })}
-          data-testid="action-footer-primary"
-        >
-          {t(accessLabel)}
-        </Link>
+        <ActionMainButton
+          state={{ kind: "step", label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
+          className="mt-4"
+        />
       ) : nextStep ? (
-        <Link
-          href={nextStep.href}
-          className={primaryCtaClass({ className: "mt-4" })}
-          data-testid="action-footer-primary"
-          {...(nextStep.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-        >
-          {nextStep.label}
-        </Link>
+        <ActionMainButton
+          state={{ kind: "step", label: nextStep.label, href: nextStep.href, external: nextStep.external }}
+          className="mt-4"
+        />
       ) : null}
     </div>
   )

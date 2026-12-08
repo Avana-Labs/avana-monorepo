@@ -99,8 +99,9 @@ describe("a detail page's Swap tab", () => {
     await import("@/app/components/action-page/action-review-stage")
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
-    const review = await screen.findByRole("button", { name: "Review" })
-    await waitFor(() => expect(review).toBeEnabled())
+    // The button turns into the swap itself ("Swap 1 ETH") once the quote is in.
+    const review = screen.getByTestId("action-footer-primary")
+    await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
     fireEvent.click(review)
 
     const stage = await screen.findByTestId("action-review-stage")
@@ -145,7 +146,7 @@ describe("a detail page's Swap tab", () => {
     )
 
     await import("@/app/components/action-page/action-review-stage")
-    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    fireEvent.click(screen.getByTestId("action-footer-primary"))
     const stage = await screen.findByTestId("action-review-stage")
     expect(within(stage).queryByTestId("swap-quote-summary")).toBeNull()
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
@@ -170,7 +171,7 @@ describe("a detail page's Swap tab", () => {
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     await waitFor(() => expect(screen.getByLabelText("Buy")).not.toHaveValue("0"))
     expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value)).toBeGreaterThan(0)
-    expect(screen.getByRole("button", { name: "Review" })).toBeEnabled()
+    expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready")
     expect(screen.queryByText("Try again")).toBeNull()
   })
 })

@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react"
-import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
@@ -10,7 +9,8 @@ import {
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
-import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -120,15 +120,11 @@ type ActionAmountCardProps = {
    *  The pill dims and, when a blocked handler is provided, clicking runs it
    *  (e.g. open the Connect flow) instead of opening the picker. */
   assetPickerDisabled?: boolean
-  assetPickerHint?: string
   onAssetPickerBlocked?: () => void
   /** Keep the asset picker interactive even when the amount is read-only (e.g. a claim
    *  whose amount is the fixed pending-rewards total, where the user still chooses which
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
-  /** Shown under the amount when the wallet holds nothing to act on here, e.g. "No Uniswap v4 USDC / USDT
-   *  positions in this wallet" (already translated). */
-  assetEmptyHint?: string
   /**
    * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
    * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
@@ -162,10 +158,8 @@ export function ActionAmountCard({
   assetPickerVariant = "menu",
   pickerTokens,
   assetPickerDisabled = false,
-  assetPickerHint,
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
-  assetEmptyHint,
   pendingSource = false,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
@@ -479,15 +473,6 @@ export function ActionAmountCard({
     </div>
   )
 
-  const gatedHintRow =
-    gated && assetPickerHint ? (
-      <div className="mt-1.5 text-[13px] text-muted-foreground">{t(assetPickerHint)}</div>
-    ) : assetEmptyHint ? (
-      <div role="status" className="mt-1.5 text-[13px] text-muted-foreground">
-        {assetEmptyHint}
-      </div>
-    ) : null
-
   const assetPickerDialog =
     useDialogPicker && switchable && pickerTokens ? (
       <TokenPickerDialog
@@ -530,7 +515,6 @@ export function ActionAmountCard({
         >
           {amountRow}
           {usdRow}
-          {gatedHintRow}
           {showReceiveWethToggle ? (
             <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[14px]">
               <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -579,7 +563,6 @@ export function ActionAmountCard({
           <div className="text-[14px] font-medium text-muted-foreground">{t(label)}</div>
           {amountRow}
           {usdRow}
-          {gatedHintRow}
         </div>
 
         {showReceiveWethToggle ? (
@@ -650,47 +633,21 @@ export function ActionFooter({
   sticky?: boolean
   className?: string
 }) {
-  const { t } = useTranslation()
-  const primaryClassName = primaryCtaClass({ disabled: primaryDisabled, pending: primaryPending })
-  const secondaryClassName = SECONDARY_CTA_CLASS
-  const primaryText = t(primaryLabel).replace("{symbol}", primaryLabelSymbol ?? "")
-
+  // The review and success screens' footer: the same main button as every action form (`ActionMainButton`).
+  const state: MainButtonState = primaryPending
+    ? { kind: "working" }
+    : primaryDisabled
+      ? { kind: "blocked", reason: primaryLabel }
+      : { kind: "ready", label: primaryLabel, onClick: onPrimary, href: onPrimary ? undefined : primaryHref }
   return (
-    <div
-      className={cn(
-        "grid gap-3",
-        secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",
-        sticky &&
-          "sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none",
-        className,
-      )}
-      data-testid="action-footer"
-    >
-      {secondaryLabel === null ? null : secondaryHref && !onSecondary ? (
-        <Link href={secondaryHref} className={secondaryClassName}>
-          {t(secondaryLabel)}
-        </Link>
-      ) : (
-        <button type="button" onClick={onSecondary} className={secondaryClassName}>
-          {t(secondaryLabel)}
-        </button>
-      )}
-      {primaryHref && !onPrimary ? (
-        <Link href={primaryHref} className={primaryClassName} data-testid="action-footer-primary">
-          {primaryPending ? t("Processing…") : primaryText}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={onPrimary}
-          disabled={primaryDisabled || primaryPending}
-          className={primaryClassName}
-          data-testid="action-footer-primary"
-        >
-          {primaryPending ? t("Processing…") : primaryText}
-        </button>
-      )}
-    </div>
+    <ActionMainButton
+      state={state}
+      vars={{ symbol: primaryLabelSymbol }}
+      secondary={secondaryLabel === null ? null : { label: secondaryLabel, onClick: onSecondary, href: secondaryHref }}
+      sticky={sticky}
+      framed
+      className={className}
+    />
   )
 }
 

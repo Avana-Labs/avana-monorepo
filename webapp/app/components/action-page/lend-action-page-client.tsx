@@ -569,16 +569,16 @@ export function LendActionPageClient({
                 : undefined
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec). A pause or a
-          // missing price keeps its status line; "No deposit yet" and "No {symbol} yet" only repeated the button (C29).
+          // missing price is the disabled button's own label.
           nextStep={
             market.status === "paused"
               ? {
-                  status: kind === "withdraw" ? t(STATUS_LINES.withdrawalsPaused) : t(STATUS_LINES.depositsPaused),
+                  reason: kind === "withdraw" ? t(STATUS_LINES.withdrawalsPaused) : t(STATUS_LINES.depositsPaused),
                   action: null,
                 }
               : !(assetPriceUsd > 0)
                 ? {
-                    status: t(STATUS_LINES.noPrice).replace("{symbol}", market.asset.symbol),
+                    reason: t(STATUS_LINES.noPrice).replace("{symbol}", market.asset.symbol),
                     action: null,
                   }
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)

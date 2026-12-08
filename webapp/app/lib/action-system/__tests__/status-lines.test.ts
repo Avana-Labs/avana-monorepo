@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { translate, TRANSLATIONS } from "@/app/lib/i18n/translations"
 import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
-import { quoteFailureStatus, SWAP_RESTRICTION_STATUS } from "@/app/lib/swap-system/swap-labels"
+import { swapButtonState, SWAP_RESTRICTION_STATUS } from "@/app/lib/swap-system/swap-labels"
 
 /**
  * Status lines are two words, three at most (3 Dec 2026; empty-states spec, section 4). Every line lives in
@@ -45,9 +45,15 @@ describe("the status-line registry", () => {
     const reasons = Object.keys(SWAP_RESTRICTION_STATUS) as SwapRestrictionReason[]
     expect(reasons.length).toBeGreaterThan(10)
     for (const reason of reasons) expect(REGISTERED.has(SWAP_RESTRICTION_STATUS[reason])).toBe(true)
-    for (const status of ["unsupported", "stale", "expired", "error", null]) {
-      expect(REGISTERED.has(quoteFailureStatus(status))).toBe(true)
-    }
+    // A pair no venue quotes is the one quote failure the button names; the others offer Try again.
+    const noop = () => {}
+    const unsupported = swapButtonState({
+      swapsAvailable: true, hasInput: true, hasOutput: true, onSelectToken: noop, hasBalance: true, amountMissing: false,
+      restriction: null, quoteState: "unsupported", quoteReady: false, priceImpactPct: 0, actionLabel: "Swap", onReview: noop,
+      onRetry: noop,
+    })
+    expect(unsupported.kind).toBe("blocked")
+    expect(unsupported.kind === "blocked" && REGISTERED.has(unsupported.reason)).toBe(true)
   })
 
   it("keeps the blocked button labels to three words too", () => {
@@ -263,22 +269,16 @@ describe("the source scan for status lines", () => {
   it("finds the status lines of every action surface", () => {
     // A scan that finds nothing would pass anything: each surface that shows a status line must be seen.
     const files = new Set(SITES.map((site) => site.file))
+    // Since the button design (8 Dec 2026) only empty pickers and the next steps that feed the button keep a line.
     for (const file of [
-      "app/components/action-page/action-configure-stage.tsx",
-      "app/components/action-page/action-session-loading.tsx",
       "app/components/action-page/action-select-stage.tsx",
       "app/components/action-page/borrow-action-page-client.tsx",
       "app/components/action-page/lend-action-page-client.tsx",
       "app/components/action-page/loop-action-page-client.tsx",
-      "app/components/home/home-swap-action.tsx",
-      "app/components/home/pool-picker-dialog.tsx",
-      "app/components/home/token-picker-dialog.tsx",
-      "app/swap/swap-page-client.tsx",
-      "app/umbrella/_detail/UmbrellaSidebar.tsx",
     ]) {
       expect(files, file).toContain(file)
     }
-    expect(SITES.length).toBeGreaterThan(20)
+    expect(SITES.length).toBeGreaterThan(5)
   })
 
   it("shows every status line from STATUS_LINES", () => {
@@ -304,5 +304,15 @@ describe("the source scan for status lines", () => {
       [],
     )
     expect(check(`<ActionStatusLine>{t("Can't load")}</ActionStatusLine>`)).toEqual([])
+  })
+})
+
+describe("an action card says nothing but its button", () => {
+  // Owner's rule (8 Dec 2026): no status line above the button and no hint under the amount, on any action form. The
+  // reason goes on the shared main button (`ActionMainButton`); only the receipt pages keep their own message.
+  const RECEIPT_PAGES = /^app\/transactions\//
+  it("renders no ActionStatusLine and no amount hint outside the receipt pages", () => {
+    const offenders = SITES.filter((site) => (site.kind === "<ActionStatusLine>" || site.kind === "assetEmptyHint") && !RECEIPT_PAGES.test(site.file))
+    expect(offenders.map((site) => `${site.file}:${site.line}`)).toEqual([])
   })
 })

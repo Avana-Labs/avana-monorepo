@@ -47,8 +47,9 @@ function renderSwap(requests: Request[]) {
 }
 
 async function openReview() {
-  const review = await screen.findByRole("button", { name: "Review" })
-  await waitFor(() => expect(review).toBeEnabled())
+  // The button turns into the swap itself ("Swap 1 ETH") once the quote is in.
+  const review = screen.getByTestId("action-footer-primary")
+  await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
   fireEvent.click(review)
   const stage = await screen.findByTestId("action-review-stage")
   // Max slippage is one of the two longer rows, shown flat with no "Show more" (A14).

@@ -1,30 +1,90 @@
 import { STATUS_LINES, type StatusLineKey } from "@/app/lib/action-system/status-lines"
+import { mainButtonState, MAIN_BUTTON_LABELS, type MainButtonState, type MainButtonStep } from "@/app/lib/action-system/main-button"
 import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
 
 /**
- * The swap card's main button, one function for the Swap page and every Swap tab (empty-states spec, Josue
- * 2 Dec 2026): the first state that matches wins. Labels are translation keys; "{symbol}" is the token the swap
- * spends, filled in at render.
+ * The main button of every swap form (the home Swap card, /swap and every Swap tab), as one state for
+ * `ActionMainButton` (owner's button design, 8 Dec 2026): the button is the form's only text. The first match wins:
+ * no swap on this chain, a token to pick, an empty wallet, no amount, an amount the swap rules refuse, a pair no venue
+ * quotes, a quote that failed for now ("Try again"), a quote loading, then the swap itself, amber past 3 % impact.
+ * The access and network steps and a swap being sent come first (`mainButtonState`).
  */
-export function swapPrimaryLabel(state: {
+export function swapButtonState(o: {
+  access?: MainButtonStep | null
+  wrongNetwork?: MainButtonStep | null
+  working?: boolean
   swapsAvailable: boolean
   hasInput: boolean
   hasOutput: boolean
+  /** Opens the picker of the side still empty. */
+  onSelectToken: () => void
   hasBalance: boolean
-  amountValid: boolean
-  /** The amount is missing or not a positive number (`validation.reason === "invalid_amount"`). */
+  /** No amount typed (or not a number yet). */
   amountMissing: boolean
-  quoteState: string
-}): string {
-  if (!state.swapsAvailable) return "Swap unavailable"
-  if (!state.hasInput || !state.hasOutput) return "Select token"
-  if (!state.hasBalance) return "Insufficient {symbol}"
-  if (!state.amountValid) return state.amountMissing ? "Enter an amount" : "Swap unavailable"
-  if (state.quoteState === "loading") return "Getting quote…"
-  // A pair no venue quotes stays unquotable: a plain, disabled button, never "Try again" (the status line says why).
-  if (state.quoteState === "unsupported") return "Swap unavailable"
-  if (state.quoteState === "error") return "Try again"
-  return "Review"
+  /** Why the swap rules refuse the amount, already filled in (`swapRestrictionLabel`); null when they accept it. */
+  restriction: string | null
+  quoteState: SwapQuoteState
+  /** The quote for the amount on screen is in and can be reviewed. */
+  quoteReady: boolean
+  priceImpactPct: number
+  /** The ready label, already translated: "Swap 50 USDC". */
+  actionLabel: string
+  onReview: () => void
+  onRetry: () => void
+}): MainButtonState {
+  const step = o.swapsAvailable && (!o.hasInput || !o.hasOutput) ? { label: "Select token", onClick: o.onSelectToken } : null
+  const reason = !o.swapsAvailable
+    ? STATUS_LINES.noSwaps
+    : !o.hasBalance
+      ? STATUS_LINES.insufficient
+      : !o.amountMissing && o.restriction
+        ? o.restriction
+        : !o.amountMissing && o.quoteState === "unsupported"
+          ? STATUS_LINES.pairUnavailable
+          : null
+  return mainButtonState({
+    access: o.access,
+    wrongNetwork: o.wrongNetwork,
+    working: o.working,
+    step,
+    // Only a failure retrying can fix: a quote that timed out or expired, never an amount or pair the swap refuses.
+    retry: !reason && !o.amountMissing && o.quoteState === "error" ? o.onRetry : null,
+    reason,
+    needsAmount: o.amountMissing,
+    quoting: o.quoteState === "loading" || (o.quoteState === "valid" && !o.quoteReady),
+    risk: o.priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? MAIN_BUTTON_LABELS.impact : null,
+    action: { label: o.actionLabel, onClick: o.onReview },
+  })
+}
+
+/** Price impact from which the swap button turns amber and Review asks the user to accept it. */
+export const HIGH_PRICE_IMPACT_PCT = 3
+
+/** The impact the amber button names, rounded for a 2–3 word label ("6% impact", "3.4% impact"). */
+export function impactPctLabel(pct: number): string {
+  return pct >= 10 ? pct.toFixed(0) : String(Number(pct.toFixed(1)))
+}
+
+/**
+ * Why the swap rules refuse an amount, filled in for the button: `{amount}` is the limit with its token ("0.001 ETH"),
+ * `{symbol}` the token the swap spends.
+ */
+export function swapRestrictionLabel(
+  reason: SwapRestrictionReason,
+  asset: { symbol: string; minimumSwapAmount: number; maximumSwapAmount: number },
+  t: (key: string) => string,
+  formatAmount: (value: number) => string,
+  gasReserve: number,
+): string {
+  const limit =
+    reason === "below_minimum"
+      ? `${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}`
+      : reason === "above_maximum"
+        ? `${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}`
+        : reason === "insufficient_native_gas"
+          ? formatAmount(gasReserve)
+          : ""
+  return t(SWAP_RESTRICTION_STATUS[reason]).replace("{amount}", limit).replace("{symbol}", asset.symbol)
 }
 
 /** The swap form's quote state. "unsupported" is final for the pair; "error" is a transient failure worth retrying. */
@@ -63,13 +123,6 @@ export function swapNetworkCostLabel(
   return Number.isFinite(usd) && usd > 0 ? formatUsd(usd) : "—"
 }
 
-/** The status line for a quote that failed, from the quote's status: why it failed, in three words at most. */
-export function quoteFailureStatus(status: string | null): StatusLineKey {
-  if (status === "unsupported") return STATUS_LINES.pairNotSupported
-  if (status === "stale" || status === "expired") return STATUS_LINES.quoteExpired
-  return STATUS_LINES.quoteFailed
-}
-
 /**
  * The status line for an amount the Swap form can't swap, by the reason the swap rules give. `{amount}` is the
  * limit with its token ("0.001 ETH"); `{symbol}` is the token the swap spends.
@@ -81,7 +134,7 @@ export const SWAP_RESTRICTION_STATUS: Record<SwapRestrictionReason, StatusLineKe
   insufficient_native_gas: STATUS_LINES.keepGasReserve,
   insufficient_balance: STATUS_LINES.insufficient,
   same_asset: STATUS_LINES.sameToken,
-  unsupported_pair: STATUS_LINES.pairNotSupported,
+  unsupported_pair: STATUS_LINES.pairUnavailable,
   ineligible_deposited: STATUS_LINES.depositedInLend,
   ineligible_pledged: STATUS_LINES.pledgedAsCollateral,
   ineligible_protocol_locked: STATUS_LINES.lockedByProtocol,

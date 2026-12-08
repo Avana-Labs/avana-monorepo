@@ -47,7 +47,8 @@ describe("ActionConfigureStage", () => {
     expect(screen.getByTestId("action-amount-card")).toBeInTheDocument()
     expect(screen.getByText("Health factor")).toBeInTheDocument()
     expect(screen.getByTestId("action-footer")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Review" })).toBeInTheDocument()
+    // Ready: the button names the action and its amount, and opens the review.
+    expect(screen.getByRole("button", { name: "Borrow 100 USDC" })).toBeEnabled()
     expect(screen.queryByRole("button", { name: "Max" })).not.toBeInTheDocument()
   })
 
@@ -93,7 +94,8 @@ describe("ActionConfigureStage", () => {
     // No misleading SAFE health-factor card / metrics block for a blocked action.
     expect(screen.queryByTestId("action-metrics-block")).not.toBeInTheDocument()
     expect(screen.queryByTestId("action-health-factor-card")).not.toBeInTheDocument()
-    expect(screen.getByText("This borrow exceeds your available credit.")).toBeInTheDocument()
+    // The card says nothing: the reason is the disabled button's short label, never a sentence on the card.
+    expect(screen.queryByText("This borrow exceeds your available credit.")).not.toBeInTheDocument()
     // The gate is the CTA itself: a disabled button with a short in-place reason.
     const cta = screen.getByRole("button", { name: "Reduce amount" })
     expect(cta).toBeInTheDocument()
@@ -115,13 +117,13 @@ describe("ActionConfigureStage", () => {
       />
     )
     const { rerender } = render(stage("20000", blocked))
-    expect(screen.getByText("Action unavailable")).toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "blocked")
 
     rerender(stage("15000", null))
-    expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).not.toHaveAttribute("data-look", "blocked")
   })
 
-  it("shows the Action unavailable banner only after an amount is entered", () => {
+  it("names a block on the button only after an amount is entered, with nothing on the card", () => {
     const blockedPreview = {
       ...preview,
       allowed: false as const,
@@ -140,7 +142,6 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
     expect(
       screen.queryByText("You have no collateral in this market yet. Supply collateral before borrowing."),
     ).not.toBeInTheDocument()
@@ -157,10 +158,12 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    expect(screen.getByText("Action unavailable")).toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "blocked")
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
     expect(
-      screen.getByText("You have no collateral in this market yet. Supply collateral before borrowing."),
-    ).toBeInTheDocument()
+      screen.queryByText("You have no collateral in this market yet. Supply collateral before borrowing."),
+    ).not.toBeInTheDocument()
   })
 
   it("shows receive WETH toggle when enabled", () => {
@@ -261,7 +264,9 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    expect(screen.getByText(/Fund your wallet or switch accounts to continue\./)).toBeInTheDocument()
+    // No guidance sentence on the card: the disabled button carries the reason.
+    expect(screen.queryByText(/Fund your wallet or switch accounts to continue\./)).not.toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
   })
 
   it("states a plain insufficient balance once, on the button", () => {
@@ -362,7 +367,7 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  it("keeps the button disabled when there is no next step, with a status line only when it says why", () => {
+  it("keeps the button disabled when there is no next step, with the reason on the button itself", () => {
     const { rerender } = render(
       <ActionConfigureStage
         stage="configure"
@@ -371,12 +376,13 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="Market paused"
-        nextStep={{ status: "Deposits paused", action: null }}
+        nextStep={{ reason: "Deposits paused", action: null }}
         singlePrimaryCta
       />,
     )
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Deposits paused")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposits paused")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     rerender(
       <ActionConfigureStage
         stage="configure"
@@ -407,7 +413,7 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter amount")
     expect(screen.queryByText("Not available")).not.toBeInTheDocument()
   })
 
@@ -461,8 +467,8 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter the testnet")
   })
 
-  it("keeps the normal Review CTA for a ready wallet", () => {
+  it("keeps the normal action CTA for a ready wallet", () => {
     renderWith("ready")
-    expect(screen.getByRole("button", { name: "Review" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Borrow 100 USDC" })).toBeEnabled()
   })
 })

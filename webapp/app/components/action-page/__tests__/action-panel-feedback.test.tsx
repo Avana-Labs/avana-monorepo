@@ -128,10 +128,10 @@ describe("configure stage while typing", () => {
     // The same node: the card was never unmounted, so the bar moves from its last value instead of jumping.
     expect(screen.getByTestId("action-health-factor-card")).toBe(healthCard)
     expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
-    // The label holds; the button waits for the new quote.
+    // The button waits for the new quote, and says so.
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Review")
-    expect(cta).toBeDisabled()
+    expect(cta).toHaveTextContent("Getting quote…")
+    expect(cta).toHaveAttribute("aria-busy", "true")
   })
 
   it("offers one primary button on a full page with no step to go back to", () => {
@@ -148,7 +148,7 @@ describe("configure stage while typing", () => {
     )
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Cancel" })).toBeNull()
-    expect(screen.getByRole("button", { name: "Review" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Borrow/ })).toBeInTheDocument()
   })
 })
 

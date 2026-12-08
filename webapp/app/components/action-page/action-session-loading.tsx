@@ -2,9 +2,8 @@
 
 import { createContext, useContext } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
-import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
-import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
+import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { usePendingAmount, usePendingAmountKey, writePendingAmount } from "@/app/components/action-page/pending-amount"
 
@@ -77,21 +76,15 @@ function WaitingAmountCard({ label }: { label: string }) {
 }
 
 /**
- * The card when its market data can't be read (empty-states spec, state 5): the same card, one status line and a
- * "Try again" button that reads again. Reads also retry on their own in the background.
+ * The card when its market data can't be read (empty-states spec, state 5): the same card and a "Try again" button
+ * that reads again, the card's only text. Reads also retry on their own in the background.
  */
 export function ActionSessionUnavailable({ label, onRetry }: { label?: string; onRetry?: () => void }) {
-  const { t } = useTranslation()
   const contextLabel = useContext(ActionLoadingLabelContext)
   return (
     <div role="alert" className="space-y-3" data-testid="action-session-unavailable">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
-      <ActionStatusLine>{t(STATUS_LINES.cantLoad)}</ActionStatusLine>
-      <ActionFooter
-        primaryLabel="Try again"
-        onPrimary={onRetry ?? (() => window.location.reload())}
-        secondaryLabel={null}
-      />
+      <ActionMainButton state={{ kind: "retry", onClick: onRetry ?? (() => window.location.reload()) }} framed />
     </div>
   )
 }
@@ -107,11 +100,9 @@ export function ActionAccessPanel({ label }: { label?: string }) {
   return (
     <div className="space-y-3" data-testid="action-access-panel">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
-      <ActionFooter
-        primaryLabel={access.label ?? "Enter the testnet"}
-        primaryHref={access.href}
-        onPrimary={access.onClick}
-        secondaryLabel={null}
+      <ActionMainButton
+        state={{ kind: "step", label: access.label ?? "Enter the testnet", href: access.href, onClick: access.onClick }}
+        framed
       />
     </div>
   )
@@ -140,11 +131,7 @@ export function ActionLoadingPanel({ label, actionLabel }: { label?: string; act
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-3" data-testid="action-session-loading">
       <WaitingAmountCard label={cardLabel} />
-      <ActionFooter
-        primaryLabel={actionLabel ?? contextVerb ?? contextLabel ?? label ?? "Continue"}
-        primaryDisabled
-        secondaryLabel={null}
-      />
+      <ActionMainButton state={{ kind: "blocked", reason: actionLabel ?? contextVerb ?? contextLabel ?? label ?? "Continue" }} framed />
       <span className="sr-only">{t("Loading wallet position")}</span>
     </div>
   )

@@ -96,9 +96,9 @@ describe("action stage flow UI", () => {
       />,
     )
 
-    expect(screen.getByRole("button", { name: "Review" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Borrow/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Review" }))
+    await user.click(screen.getByRole("button", { name: /^Borrow/ }))
     expect(onPrimary).toHaveBeenCalledTimes(1)
 
     rerender(

@@ -64,10 +64,10 @@ describe("ActionSessionLoading", () => {
     expect(panel.querySelector(".h-11.rounded-full")).toBeNull()
   })
 
-  // State 5: a failed read is the card's own state, with one status line and Try again.
+  // State 5: a failed read is the card's own state: no status line, the button says Try again.
   it("shows a read that failed inside the card, with Try again", () => {
     render(<ActionSessionUnavailable />)
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Can't load$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
   })
 

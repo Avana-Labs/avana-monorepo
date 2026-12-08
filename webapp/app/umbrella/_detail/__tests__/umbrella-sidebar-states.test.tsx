@@ -92,7 +92,6 @@ function renderSidebar(
   return render(<>{wrap ? wrap(node) : node}</>)
 }
 
-const statusLine = () => screen.getByTestId("action-status-line")
 const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec (Josue, 2 Dec 2026), sections 3 and 4, on Umbrella's action card.
@@ -118,7 +117,7 @@ describe("Umbrella action card states", () => {
       fireEvent.click(mainButton())
       expect(screen.getByRole("tab", { name: "Stake" })).toHaveAttribute("aria-selected", "true")
       expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
-      expect(mainButton()).toHaveTextContent("Enter an amount")
+      expect(mainButton()).toHaveTextContent("Enter amount")
     },
   )
 
@@ -157,7 +156,7 @@ describe("Umbrella action card states", () => {
     expect(field.value).toBe("3,505")
     expect(screen.getByText("2,495 GHO")).toBeInTheDocument()
     fireEvent.change(field, { target: { value: "1000" } })
-    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    fireEvent.click(mainButton())
     fireEvent.click(screen.getByRole("button", { name: "Start cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(1_000))
   })
@@ -175,8 +174,9 @@ describe("Umbrella action card states", () => {
       ]),
       { tab: "cooldown" },
     )
-    expect(statusLine()).toHaveTextContent(/^4 GHO cooling$/)
-    expect(mainButton()).toHaveTextContent("Wait for cooldown")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expect(mainButton()).toHaveTextContent(/^4 GHO cooling$/)
+    expect(mainButton()).toBeDisabled()
   })
 
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {
@@ -194,7 +194,7 @@ describe("Umbrella action card states", () => {
     // Read-only: the amount is text, not a field.
     expect(screen.queryAllByRole("textbox")).toHaveLength(0)
     expect(screen.getByTitle("4")).toBeInTheDocument()
-    expect(statusLine()).toHaveTextContent(/^4 GHO cooling$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   // SQ16: Claim shows what it claims, in cents for a stablecoin, and Review repeats it.
@@ -204,7 +204,7 @@ describe("Umbrella action card states", () => {
     expect(screen.getByTitle("11.43")).toBeInTheDocument()
     expect(screen.queryByText(/Staked balance/)).not.toBeInTheDocument()
     expect(screen.getByText(/Claimable rewards:/)).toHaveTextContent("Claimable rewards: 11.43")
-    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    fireEvent.click(mainButton())
     expect(screen.getByText("11.43 GHO")).toBeInTheDocument()
   })
 
@@ -212,7 +212,7 @@ describe("Umbrella action card states", () => {
     const value = session([entry({ market: undefined, position: undefined, marketError: true })])
     renderSidebar(value)
     expect(screen.getByRole("tablist", { name: "Umbrella actions" })).toBeInTheDocument()
-    expect(statusLine()).toHaveTextContent(/^Can't load$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     const retry = screen.getByRole("button", { name: "Try again" })
     expect(retry).toBeEnabled()
     fireEvent.click(retry)
@@ -223,7 +223,7 @@ describe("Umbrella action card states", () => {
   it("shows a wallet read that failed with Try again, not Enter an amount", () => {
     const value = session([entry({ position: undefined, walletError: true })])
     renderSidebar(value)
-    expect(statusLine()).toHaveTextContent(/^Can't load$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(mainButton()).toHaveTextContent("Try again")
     fireEvent.click(mainButton())
     expect(value.refresh).toHaveBeenCalledTimes(1)
@@ -310,7 +310,7 @@ describe("Umbrella action card states", () => {
     )
     const { rerender } = render(tree(false))
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "1" } })
-    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    fireEvent.click(mainButton())
     const confirm = screen.getByRole("button", { name: "Stake" })
     expect(confirm).toBeEnabled()
     rerender(tree(true))

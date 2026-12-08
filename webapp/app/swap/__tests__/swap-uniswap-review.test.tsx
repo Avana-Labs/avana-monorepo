@@ -78,8 +78,9 @@ describe("the Swap review on Ethereum Sepolia", () => {
       </SepoliaSwap>,
     )
     fireEvent.change(await screen.findByLabelText("Sell"), { target: { value: "100" } })
-    const review = await screen.findByRole("button", { name: "Review" })
-    await waitFor(() => expect(review).toBeEnabled())
+    // The button turns into the swap itself ("Swap 1 ETH") once the quote is in.
+    const review = screen.getByTestId("action-footer-primary")
+    await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
     fireEvent.click(review)
 
     const stage = await screen.findByTestId("action-review-stage")
@@ -106,8 +107,9 @@ describe("the Swap review on Ethereum Sepolia", () => {
       </SepoliaSwap>,
     )
     fireEvent.change(await screen.findByLabelText("Sell"), { target: { value: "100" } })
-    expect(await screen.findByText("Pair not supported")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Swap unavailable" })).toBeDisabled()
+    // The button says it; no text on the card.
+    expect(await screen.findByRole("button", { name: "Pair unavailable" })).toBeDisabled()
+    expect(screen.queryByText("Pair not supported")).toBeNull()
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
   })
 })

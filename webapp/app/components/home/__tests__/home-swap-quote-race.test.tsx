@@ -83,7 +83,7 @@ it("sends the server quote even when the local estimate lands after it", async (
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
 
   const review = screen.getByTestId("action-footer-primary")
-  await waitFor(() => expect(review).toBeEnabled(), { timeout: 2_000 })
+  await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"), { timeout: 2_000 })
   // The local estimate of the same request lands late: it must not replace the server quote.
   await act(async () => landEstimate(estimate))
   expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500")

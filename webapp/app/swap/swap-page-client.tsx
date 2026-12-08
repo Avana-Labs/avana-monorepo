@@ -12,7 +12,8 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
-import { ActionFooter } from "@/app/components/action-page/action-amount-card"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import {
   NATIVE_GAS_RESERVE_ETH,
   SWAP_ASSETS,
@@ -21,7 +22,6 @@ import {
   getMaxSwapInputText,
   swapQuoteAmount,
   validateSwapInputAmount,
-  type SwapRestrictionReason,
 } from "@/app/lib/swap-system"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
@@ -35,16 +35,15 @@ import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/ac
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 import {
-  quoteFailureStatus,
+  HIGH_PRICE_IMPACT_PCT,
+  impactPctLabel,
   quoteStateOf,
-  SWAP_RESTRICTION_STATUS,
   slippageValueLabel,
+  swapButtonState,
   swapNetworkCostLabel,
-  swapPrimaryLabel,
+  swapRestrictionLabel,
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
-import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -92,22 +91,6 @@ function initialAssets(initialFrom?: string, initialTo?: string): { from: string
 const formatAmount = (value: number) => formatTokenAmount(value)
 
 /** The status line for an amount the swap rules reject (`SWAP_RESTRICTION_STATUS`), with its limit filled in. */
-function swapValidationMessage(
-  reason: SwapRestrictionReason,
-  asset: (typeof SWAP_ASSETS)[number],
-  t: (key: string) => string,
-) {
-  const limit =
-    reason === "below_minimum"
-      ? `${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}`
-      : reason === "above_maximum"
-        ? `${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}`
-        : reason === "insufficient_native_gas"
-          ? formatAmount(NATIVE_GAS_RESERVE_ETH)
-          : ""
-  return t(SWAP_RESTRICTION_STATUS[reason]).replace("{amount}", limit).replace("{symbol}", asset.symbol)
-}
-
 export function SwapPageClient({
   initialFrom,
   initialTo,
@@ -153,7 +136,6 @@ export function SwapPageClient({
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
-  const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [stage, setStage] = useState<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
@@ -225,19 +207,16 @@ export function SwapPageClient({
     }
     setQuoted(null)
     setQuoteState("loading")
-    setQuoteFailure(null)
 
     const timeout = window.setTimeout(() => {
       void getQuote(request)
         .then((nextQuote) => {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key: swapQuoteKey(request), quote: nextQuote })
-          else setQuoteFailure(nextQuote.status)
           setQuoteState(quoteStateOf(nextQuote.status))
         })
         .catch(() => {
           if (cancelled) return
-          setQuoteFailure("error")
           setQuoteState("error")
         })
     }, 250)
@@ -290,7 +269,7 @@ export function SwapPageClient({
           id: "price-impact",
           label: t("Price impact"),
           value: `${priceImpactPct.toFixed(2)}%`,
-          tone: priceImpactPct >= 3 ? "danger" : "default",
+          tone: priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
@@ -304,7 +283,7 @@ export function SwapPageClient({
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
-        priceImpactPct >= 3
+        priceImpactPct >= HIGH_PRICE_IMPACT_PCT
           ? {
               level: "danger",
               title: t("Large price difference"),
@@ -355,7 +334,7 @@ export function SwapPageClient({
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     if (networkGuard.isWrongNetwork) return
-    if (priceImpactPct >= 3 && !acceptedPriceImpact) return
+    if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
     try {
@@ -472,32 +451,38 @@ export function SwapPageClient({
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
-  // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
   // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
   const quoteFailed = quoteState === "error" || quoteState === "unsupported"
-  const statusLine =
-    accessLabel || networkGuard.isWrongNetwork
-      ? null
-      : !swap.swapsAvailable
-        ? t(STATUS_LINES.noSwaps)
-        : amount.trim() && inputAsset && !validation.valid && validation.reason
-          ? swapValidationMessage(validation.reason, inputAsset, t)
-          : quoteFailed
-            ? t(quoteFailureStatus(quoteFailure))
-            : null
-  const primaryLabel = swapPrimaryLabel({
+  // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
+  const buttonState = swapButtonState({
+    access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
+    wrongNetwork: networkGuard.isWrongNetwork
+      ? {
+          label: t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName),
+          onClick: () => void networkGuard.switchToTarget(),
+          pending: networkGuard.isSwitching,
+        }
+      : null,
+    working: isPending,
     swapsAvailable: swap.swapsAvailable,
     hasInput: Boolean(inputAsset),
     hasOutput: Boolean(outputAsset),
+    onSelectToken: () => setPickerSide(outputAsset ? "input" : "output"),
     hasBalance: Boolean(inputBalance),
-    amountValid: validation.valid,
-    amountMissing: !validation.valid && "reason" in validation && validation.reason === "invalid_amount",
+    amountMissing: quoteAmount === null,
+    restriction:
+      !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
+        ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+        : null,
     quoteState,
+    quoteReady: Boolean(quote && previewUi),
+    priceImpactPct: quote ? priceImpactPct : 0,
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    onReview: () => {
+      if (previewUi) setStage("review")
+    },
+    onRetry: () => setQuoteRetry((current) => current + 1),
   })
-  // A line that reads as the button does (an empty wallet's "Insufficient ETH" over "Insufficient ETH") is dropped.
-  const primaryText = t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")
-  const shownStatus = statusLine && statusLine !== primaryText ? statusLine : null
 
   const isTransactionStage = [
     "approve_allowance",
@@ -540,7 +525,7 @@ export function SwapPageClient({
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
           confirmationGate={
-            quote && priceImpactPct >= 3
+            quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -611,49 +596,12 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
-          {shownStatus ? <ActionStatusLine>{shownStatus}</ActionStatusLine> : null}
-          {/* A guest saw a disabled "Select assets" with no way forward; match the configure stage. One action
-              button only: the page's close (x) leaves it (decision 11). */}
-          {accessLabel ? (
-            <ActionFooter
-              primaryLabel={t(accessLabel)}
-              primaryHref={TRANSACT_ACCESS_HREF}
-              onPrimary={accessCta.onClick}
-              secondaryLabel={null}
-              sticky={!embedded}
-            />
-          ) : (
-            <ActionFooter
-              // A wallet on another chain is asked to switch first; a rejected prompt leaves the button (spec, state 2).
-              primaryLabel={
-                networkGuard.isWrongNetwork
-                  ? t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName)
-                  : primaryLabel
-              }
-              primaryLabelSymbol={inputAsset?.symbol}
-              secondaryLabel={null}
-              sticky={!embedded}
-              primaryDisabled={
-                networkGuard.isWrongNetwork
-                  ? networkGuard.isSwitching
-                  : !swap.swapsAvailable ||
-                    !validation.valid ||
-                    quoteState === "loading" ||
-                    (!quote && quoteState !== "error")
-              }
-              onPrimary={() => {
-                if (networkGuard.isWrongNetwork) {
-                  void networkGuard.switchToTarget()
-                  return
-                }
-                if (quoteState === "error") {
-                  setQuoteRetry((current) => current + 1)
-                  return
-                }
-                if (previewUi) setStage("review")
-              }}
-            />
-          )}
+          {/* One action button only: the page's close (x) leaves it (decision 11). */}
+          <ActionMainButton
+            state={buttonState}
+            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+            sticky={!embedded}
+          />
         </div>
       ) : null}
 

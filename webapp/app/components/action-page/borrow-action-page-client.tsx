@@ -1567,7 +1567,7 @@ export function BorrowActionPageClient({
           .length
       : 0
   const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
-    ? { status: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
+    ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
       ? {
           action: {
@@ -1577,10 +1577,13 @@ export function BorrowActionPageClient({
         }
       : kind === "supply" && lpMissing
         ? {
-            status: lpMintState === "failed" ? t(STATUS_LINES.getLpFailed) : null,
+            // Get LP that failed is worth running again: the button reads "Try again" and runs it.
+            retry: lpMintState === "failed" && lpSource === "venue-pools" && getLp ? handleGetLp : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
-              lpSource === "faucet"
+              lpMintState === "failed" && lpSource === "venue-pools" && getLp
+                ? null
+                : lpSource === "faucet"
                 ? testFundsStep(walletId, t("Get test funds"))
                 : lpSource === "venue-pools" && getLp
                   ? { label: t("Get LP"), onSelect: handleGetLp, pending: lpMintState === "pending" }
@@ -1600,7 +1603,6 @@ export function BorrowActionPageClient({
               // apply to no position, and the button sat on "Enter a valid amount" (AN-8). The full page picks one.
               kind === "remove" && embedded && !removePosition && removeChoices > 1
               ? {
-                  status: t(STATUS_LINES.multiplePositions),
                   action: {
                     label: t("Remove LP"),
                     // A link, not this panel's own Remove tab: the full page has the position picker.
@@ -1823,17 +1825,11 @@ export function BorrowActionPageClient({
                 : borrowWithoutCollateral
                   ? "No collateral"
                   : kind === "borrow" && unavailableAsset && !assetId
-                    ? "Select asset"
+                    ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)
                     : undefined
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={borrowNextStep}
-          // A Pledge card without LP has its button only, so no hint under the amount (C20, C29).
-          assetEmptyHint={
-            kind === "borrow" && unavailableAsset && !assetId
-              ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)
-              : undefined
-          }
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair
