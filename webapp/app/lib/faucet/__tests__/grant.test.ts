@@ -30,7 +30,9 @@ const FEEDS = { USDC: token(0xb2), USDT: token(0xb3) }
 const ERC20 = parseAbi([
   "function MINTER() view returns (address)",
   "function decimals() view returns (uint8)",
+  "function balanceOf(address) view returns (uint256)",
   "function mint(address to, uint256 amount)",
+  "function transfer(address to, uint256 amount) returns (bool)",
   "function approve(address spender, uint256 amount) returns (bool)",
 ])
 const FEED = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"])
@@ -52,7 +54,11 @@ const manifest: LpManifest = {
   ],
 }
 
-function chain(options: { chainId?: number; balance?: bigint } = {}): Rpc {
+/** The faucet wallet's stock: no MINTER for these tokens, and this balance of each. */
+type Stock = Partial<Record<Address, bigint>>
+
+function chain(options: { chainId?: number; balance?: bigint; stock?: Stock } = {}): Rpc {
+  const stocked = (at: string) => Object.entries(options.stock ?? {}).find(([t]) => t.toLowerCase() === at)
   const selector = (data: Hex) => data.slice(0, 10)
   return {
     async request({ method, params }) {
@@ -63,7 +69,11 @@ function chain(options: { chainId?: number; balance?: bigint } = {}): Rpc {
       const { to, data } = (params as [{ to: Address; data: Hex }])[0]
       const at = to.toLowerCase()
       if (selector(data) === toFunctionSelector("MINTER()")) {
-        return encodeFunctionResult({ abi: ERC20, functionName: "MINTER", result: at === TOKENS.LINK.toLowerCase() ? OTHER_MINTER : SIGNER })
+        return encodeFunctionResult({ abi: ERC20, functionName: "MINTER", result: at === TOKENS.LINK.toLowerCase() || stocked(at) ? OTHER_MINTER : SIGNER })
+      }
+      if (selector(data) === toFunctionSelector("balanceOf(address)")) {
+        const [holder] = decodeFunctionData({ abi: ERC20, data }).args as [Address]
+        return encodeFunctionResult({ abi: ERC20, functionName: "balanceOf", result: holder === SIGNER ? (stocked(at)?.[1] ?? 0n) : 0n })
       }
       if (selector(data) === toFunctionSelector("decimals()")) {
         const decimals = [TOKENS.USDC, TOKENS.USDT].some((t) => t.toLowerCase() === at) ? 6 : Object.values(FEEDS).some((f) => f.toLowerCase() === at) ? 8 : 18
@@ -126,7 +136,8 @@ describe("runGrant", () => {
       ["Loop LP", true],
       ["Uniswap v3 LP", false],
     ])
-    expect(steps.find((s) => s.step === "token LINK")?.detail).toMatch(/not minted by the faucet wallet/)
+    // LINK has another minter and the faucet wallet holds none of it.
+    expect(steps.find((s) => s.step === "token LINK")?.detail).toMatch(/LINK: the faucet wallet's stock is 0, short of the 694\.4444 needed/)
     expect(steps.find((s) => s.step === "token AAVE")?.detail).toMatch(/real token/)
     expect(steps.find((s) => s.step === "token WBTC")?.detail).toMatch(/no WBTC token in the manifest/)
     expect(steps.find((s) => s.step === "Loop LP")?.detail).toMatch(/no Loop market listed/)
@@ -146,6 +157,35 @@ describe("runGrant", () => {
     const { args } = decodeFunctionData({ abi: UNI_NPM, data: position.data! })
     expect(args[0]).toMatchObject({ recipient: WALLET, tickLower: -887_200, tickUpper: 887_200, fee: 100, token0: TOKENS.USDC, token1: TOKENS.USDT })
     expect(steps.at(-1)?.txHash).toBe(pad("0x" + position.nonce.toString(16)))
+  })
+
+  it("sends from the faucet wallet's stock the tokens it does not mint, and funds the LP from that stock too", async () => {
+    const stock = { [TOKENS.WETH]: parseUnits("50", 18), [TOKENS.USDC]: parseUnits("100000", 6), [TOKENS.USDT]: parseUnits("100000", 6) }
+    const { m, sent } = minter()
+    const steps = await runGrant(options(chain({ stock }), m), WALLET)
+
+    expect(steps.find((s) => s.step === "token WETH")).toMatchObject({ detail: "5 WETH (5000000000000000000 units) sent" })
+    expect(steps.find((s) => s.step === "Uniswap v3 LP")?.failed).toBeUndefined()
+    const calls = sent.filter((tx) => tx.data && tx.to !== NPM).map((tx) => [tx.to, decodeFunctionData({ abi: ERC20, data: tx.data! })] as const)
+    // No mint at all: the token lines are transfers to the wallet; the LP's pool tokens are already the faucet's.
+    expect(calls.some(([, call]) => call.functionName === "mint")).toBe(false)
+    expect(calls.filter(([, call]) => call.functionName === "transfer").map(([to, call]) => [to, call.args])).toEqual([
+      [TOKENS.WETH, [WALLET, parseUnits("5", 18)]],
+      [TOKENS.USDC, [WALLET, parseUnits("25000", 6)]],
+    ])
+    expect(calls.filter(([, call]) => call.functionName === "approve").map(([to]) => to)).toEqual([TOKENS.USDC, TOKENS.USDT])
+  })
+
+  it("counts what earlier lines took: a stock that covers the token line but not the LP fails the LP line only", async () => {
+    // 25,000 USDC for the token line plus 1,000 for the LP: 25,500 is short by 500.
+    const stock = { [TOKENS.WETH]: parseUnits("5", 18), [TOKENS.USDC]: parseUnits("25500", 6), [TOKENS.USDT]: parseUnits("100000", 6) }
+    const { m, sent } = minter()
+    const steps = await runGrant(options(chain({ stock }), m), WALLET)
+
+    expect(steps.find((s) => s.step === "token USDC")?.failed).toBeUndefined()
+    expect(steps.find((s) => s.step === "Uniswap v3 LP")).toMatchObject({ failed: true })
+    expect(steps.find((s) => s.step === "Uniswap v3 LP")?.detail).toMatch(/USDC: the faucet wallet's stock is 500, short of the 1000 needed/)
+    expect(sent.some((tx) => tx.to === NPM)).toBe(false)
   })
 
   it("sends no gas to a wallet that holds enough", async () => {

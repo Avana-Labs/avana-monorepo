@@ -12,7 +12,8 @@ import { convexGrantStore } from "./store"
 /**
  * The faucet of this deployment, from its server-only environment, or null when it has none:
  *
- *   FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): the test tokens' minter, which also pays the gas
+ *   FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): a fresh wallet holding a stock of the test tokens
+ *                               (supply.ts, scripts/faucet-stock.mjs), never the deployer's; it also pays the gas
  *                               top-ups. Read here only, never logged, never in a NEXT_PUBLIC_ name.
  *   FAUCET_RPC_URL              the RPC of the app's main chain (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID) for the faucet's
  *                               reads and sends; without it the faucet is off.
