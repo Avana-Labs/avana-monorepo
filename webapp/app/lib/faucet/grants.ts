@@ -3,11 +3,12 @@ import type { Address } from "viem"
 import type { ChainKey } from "@/app/lib/chains"
 
 /**
- * What a wallet receives on each chain: the wallet part of the reference app's starting grant, at its amounts (eight
- * tokens worth $12,500 each at the reference prices, after its overwrite of USDC to 25,000, GHO to 20,000, USDT to
- * 15,000 and WETH to 5). Tokens are named by symbol; their addresses come from the chain's release manifest (its
- * "token" group) when the grant runs. On Base the stablecoin and $12,500 lines are USD values, turned into tokens at
- * the token's "<SYMBOL> / USD (primary)" feed when the grant runs.
+ * What a wallet receives on each chain: every test token of the world, so each Earn, Borrow and Loop market's tokens
+ * are in the wallet. The first seven are the reference app's starting grant at its amounts (eight tokens worth $12,500
+ * each at the reference prices, after its overwrite of USDC to 25,000, GHO to 20,000, USDT to 15,000 and WETH to 5);
+ * the other nine are $12,500 each. Tokens are named by symbol; their addresses come from the chain's release manifest
+ * (its "token" group) when the grant runs. A USD line is turned into tokens at the token's "<SYMBOL> / USD (primary)"
+ * feed when the grant runs. A token the chain does not list fails its line only.
  */
 
 /** One token line: whole tokens, or a USD value priced at grant time. */
@@ -35,6 +36,15 @@ export const GRANT_TOKENS: Readonly<Record<ChainKey, readonly TokenLine[]>> = {
     { symbol: "WBTC", amount: "0.19230769" },
     { symbol: "LINK", amount: "694.4444" },
     { symbol: "AAVE", amount: "119.047619" },
+    { symbol: "DAI", usd: 12_500 },
+    { symbol: "USDe", usd: 12_500 },
+    { symbol: "USDS", usd: 12_500 },
+    { symbol: "UNI", usd: 12_500 },
+    { symbol: "cbETH", usd: 12_500 },
+    { symbol: "wstETH", usd: 12_500 },
+    { symbol: "rETH", usd: 12_500 },
+    { symbol: "cbBTC", usd: 12_500 },
+    { symbol: "tBTC", usd: 12_500 },
   ],
   base: [
     { symbol: "WETH", amount: "5" },
@@ -44,5 +54,14 @@ export const GRANT_TOKENS: Readonly<Record<ChainKey, readonly TokenLine[]>> = {
     { symbol: "WBTC", usd: 12_500 },
     { symbol: "LINK", usd: 12_500 },
     { symbol: "AAVE", usd: 12_500 },
+    { symbol: "DAI", usd: 12_500 },
+    { symbol: "USDe", usd: 12_500 },
+    { symbol: "USDS", usd: 12_500 },
+    { symbol: "UNI", usd: 12_500 },
+    { symbol: "cbETH", usd: 12_500 },
+    { symbol: "wstETH", usd: 12_500 },
+    { symbol: "rETH", usd: 12_500 },
+    { symbol: "cbBTC", usd: 12_500 },
+    { symbol: "tBTC", usd: 12_500 },
   ],
 }

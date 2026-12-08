@@ -6,7 +6,7 @@ import { LP_USD_EACH, stockRow, WALLET_LINES } from "../../scripts/faucet-stock.
 
 describe("faucet-stock", () => {
   it("keeps the grant's wallet lines and LP size", () => {
-    const lines = Object.fromEntries(GRANT_TOKENS.ethereum.map((l) => [l.symbol, "amount" in l ? l.amount : ""]))
+    const lines = Object.fromEntries(GRANT_TOKENS.ethereum.map((l) => [l.symbol, "amount" in l ? { amount: l.amount } : { usd: l.usd }]))
     expect(WALLET_LINES).toEqual(lines)
     expect(LP_USD_EACH).toBe(GRANT_LP_USD_EACH)
   })
@@ -18,8 +18,12 @@ describe("faucet-stock", () => {
     expect(row.target).toBe(parseUnits("290000", 6))
     expect(row.send).toBe(parseUnits("190000", 6))
 
+    // A USD line at the feed price: DAI at $1 is 12,500 plus 4,000 for the LP lines.
+    expect(stockRow({ symbol: "DAI", decimals: 18, price: 100_000_000n, held: 0n, grants: 1 }).perGrant).toBe(parseUnits("16500", 18))
+    expect(() => stockRow({ symbol: "DAI", decimals: 18, price: undefined, held: 0n, grants: 1 })).toThrow(/no primary USD feed/)
+
     // A token with no wallet line is not stocked, even with a feed; a full stock sends nothing.
-    expect(stockRow({ symbol: "DAI", decimals: 18, price: 100_000_000n, held: 0n, grants: 10 }).send).toBe(0n)
+    expect(stockRow({ symbol: "FRAX", decimals: 18, price: 100_000_000n, held: 0n, grants: 10 }).send).toBe(0n)
     expect(stockRow({ symbol: "WETH", decimals: 18, price: undefined, held: parseUnits("100", 18), grants: 10 }).send).toBe(0n)
   })
 })

@@ -9,9 +9,9 @@
  *
  *   node scripts/faucet-stock.mjs --manifest <release manifest.json> --wallet <faucet wallet address> [--grants 1000]
  *
- * The RPC is FAUCET_RPC_URL (or --rpc). A grant needs each token's wallet line (GRANT_TOKENS) plus LP_LINES positions of
- * LP_USD_EACH (app/lib/faucet/lp-mint.ts) at its "<SYMBOL> / USD (primary)" feed's price today. Only the wallet-line
- * tokens are stocked: the LP lines' pools pair them. An LP line whose pool needs another token fails alone, saying so.
+ * The RPC is FAUCET_RPC_URL (or --rpc). A grant needs each token's wallet line (GRANT_TOKENS: whole tokens, or USD at
+ * the token's "<SYMBOL> / USD (primary)" feed price today) plus LP_LINES positions of LP_USD_EACH (app/lib/faucet/lp-mint.ts)
+ * at that price. Only the grant's tokens are stocked: they are every test token of the world.
  */
 import fs from "node:fs"
 import process from "node:process"
@@ -19,20 +19,43 @@ import { pathToFileURL } from "node:url"
 import { createPublicClient, formatUnits, getAddress, http, parseAbi, parseUnits } from "viem"
 
 /** The wallet lines of a grant (app/lib/faucet/grants.ts GRANT_TOKENS.ethereum; a unit test keeps them equal). */
-export const WALLET_LINES = { WETH: "5", USDC: "25000", USDT: "15000", GHO: "20000", WBTC: "0.19230769", LINK: "694.4444", AAVE: "119.047619" }
+export const WALLET_LINES = {
+  WETH: { amount: "5" },
+  USDC: { amount: "25000" },
+  USDT: { amount: "15000" },
+  GHO: { amount: "20000" },
+  WBTC: { amount: "0.19230769" },
+  LINK: { amount: "694.4444" },
+  AAVE: { amount: "119.047619" },
+  DAI: { usd: 12_500 },
+  USDe: { usd: 12_500 },
+  USDS: { usd: 12_500 },
+  UNI: { usd: 12_500 },
+  cbETH: { usd: 12_500 },
+  wstETH: { usd: 12_500 },
+  rETH: { usd: 12_500 },
+  cbBTC: { usd: 12_500 },
+  tBTC: { usd: 12_500 },
+}
 /** At most one LP line per kind: Loop, Uniswap v3, Uniswap v4, Slipstream. */
 export const LP_LINES = 4
 export const LP_USD_EACH = 1_000
 
+/** Token units of `usd` dollars at `price` (8 decimals). */
+const unitsOf = (usd, decimals, price) => (BigInt(Math.round(usd * 100)) * 10n ** BigInt(decimals) * 10n ** 8n) / (price * 100n)
+
 /**
  * One row per token: the units one grant needs (its wallet line, plus the LP lines' USD at `price`, 8 decimals, when it
  * has one) and what the faucet wallet must be sent to cover `grants` grants. `held` and the result are in token units.
- * A token with no wallet line needs nothing.
+ * A token with no wallet line needs nothing; a USD line needs a price.
  */
 export function stockRow({ symbol, decimals, price, held, grants }) {
-  if (WALLET_LINES[symbol] === undefined) return { symbol, perGrant: 0n, target: 0n, held, send: 0n }
-  let perGrant = parseUnits(WALLET_LINES[symbol], decimals)
-  if (price !== undefined && price > 0n) perGrant += (BigInt(LP_LINES * LP_USD_EACH) * 10n ** BigInt(decimals) * 10n ** 8n) / price
+  const line = WALLET_LINES[symbol]
+  if (line === undefined) return { symbol, perGrant: 0n, target: 0n, held, send: 0n }
+  const priced = price !== undefined && price > 0n
+  if (line.usd !== undefined && !priced) throw new Error(`${symbol}: its wallet line is in USD and it has no primary USD feed`)
+  let perGrant = line.amount !== undefined ? parseUnits(line.amount, decimals) : unitsOf(line.usd, decimals, price)
+  if (priced) perGrant += unitsOf(LP_LINES * LP_USD_EACH, decimals, price)
   const target = perGrant * BigInt(grants)
   return { symbol, perGrant, target, held, send: target > held ? target - held : 0n }
 }
