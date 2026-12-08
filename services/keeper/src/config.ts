@@ -67,12 +67,12 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
   if (health && !health.secret) throw new Error("KEEPER_HEALTH_SECRET_FILE is empty");
   // The feed mirror of a deployment that brings its own feeds: our OCR2 feeds kept at real prices (feedMirror.ts). The
   // oracles' keystores and password are files; the mirror file names each feed and its source. The Aave oracle prices
-  // are read on Ethereum over RPC_MAINNET (the operator's Ethereum RPC, the RPC_<SUFFIX> name every service shares), which
+  // are read on Ethereum over PRICE_SOURCE_RPC_URL (the operator's Ethereum RPC, the price source of every mirrored feed), which
   // is never logged (main.ts redacts it from every mirror line).
   const feedMirror = together(env, ["KEEPER_FEED_MIRROR_FILE", "KEEPER_OCR_KEYSTORES", "KEEPER_OCR_PASSWORD_FILE"])
     ? {
         feeds: loadMirrorFeeds(requireEnv(e, "KEEPER_FEED_MIRROR_FILE"), readText),
-        sourceRpcUrl: requireEnv(e, "RPC_MAINNET"),
+        sourceRpcUrl: requireEnv(e, "PRICE_SOURCE_RPC_URL"),
         ocrKeystores: requireEnv(e, "KEEPER_OCR_KEYSTORES").split(";").filter(Boolean),
         ocrPasswordFile: requireEnv(e, "KEEPER_OCR_PASSWORD_FILE"),
         deviationBps: optionalEnv(e, "KEEPER_MIRROR_DEVIATION_BPS") ? intEnv(e, "KEEPER_MIRROR_DEVIATION_BPS") : MIRROR_DEFAULTS.deviationBps,

@@ -11,13 +11,10 @@ import { factory } from "ponder";
 import {
   type ChainInfo,
   DEV_CHAIN_IDS,
-  type NetworkSet,
   type ServiceManifest,
   aaveTopology,
-  chainsOf,
-  optionalEnv,
-  requireEnv,
-  rpcEnvName,
+  chainById,
+  rpcEndpoints,
   uniswapV4PoolManager,
 } from "@avana/services-common";
 import { type ChainDeployment, chainDeploymentOf } from "@avana/services-common/views";
@@ -27,29 +24,28 @@ import { manifests as loadedManifests, poolAddressOf } from "./integrations.ts";
 
 export { integrationOfRiskModule, lpVaultOfAdapter, poolAddressOf } from "./integrations.ts";
 
-const NETWORK_SET = (optionalEnv(process.env, "INDEXER_NETWORK_SET") ?? "testnet") as NetworkSet;
-if (NETWORK_SET !== "production" && NETWORK_SET !== "testnet") {
-  throw new Error("INDEXER_NETWORK_SET must be production or testnet");
-}
-
 const manifests = loadedManifests();
 
-/** The chains of the selected set that have a manifest; a chain without one is not indexed. */
-export const activeChains: ChainInfo[] = chainsOf(NETWORK_SET).filter((c) => manifests.has(c.id));
-if (activeChains.length === 0) throw new Error(`no verified manifest for any ${NETWORK_SET} chain`);
+/**
+ * The one chain indexed: the chain of the release manifest AVANA_MANIFEST names, read over RPC_URL. A chain the services
+ * do not support, no manifest, or more than one stops startup.
+ */
+if (manifests.size !== 1) throw new Error(`AVANA_MANIFEST must name one release manifest (the chain RPC_URL serves); it names ${manifests.size}`);
+export const activeChains: ChainInfo[] = [...manifests.keys()].map(chainById);
 
 /**
  * `reorgWindow` 600 s, the largest Ponder accepts: rows younger than that stay reversible at the head.
  * The export never serves above the chain's `finalized` block, so Convex sees only rows past every reorg.
  */
 export function chainSources() {
+  const rpc = rpcEndpoints(process.env);
   return Object.fromEntries(
     activeChains.map((c) => [
       c.key,
       {
         id: c.id,
-        rpc: [requireEnv(process.env, rpcEnvName(c, "PRIMARY")), requireEnv(process.env, rpcEnvName(c, "FALLBACK"))],
-        ws: optionalEnv(process.env, rpcEnvName(c, "WS")),
+        rpc: [rpc.url, rpc.fallback],
+        ws: rpc.ws,
         reorgWindow: 600,
         ethGetLogsBlockRange: 10_000,
       },
@@ -115,7 +111,7 @@ export const spokeSource = () =>
 
 /**
  * Every Spoke a manifest Hub adds to one of its assets, a Lend Spoke added after the manifest included. On a development
- * node (CHAIN_ID_<SUFFIX> 31337 or 31338), every Spoke any Hub adds: it holds only Avana's Hubs, and a Hub the operator
+ * node (a manifest of chain 31337 or 31338), every Spoke any Hub adds: it holds only Avana's Hubs, and a Hub the operator
  * adds to a running local stack is not in the manifest the indexer started on, so its Lend
  * Spoke is followed from its `AddSpoke` too. Elsewhere a new Hub comes with a new release manifest.
  */

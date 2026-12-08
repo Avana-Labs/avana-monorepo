@@ -3,14 +3,20 @@
 // Environment reads, chain lookup and the keys shared by the indexer, the export and Convex.
 
 import { describe, expect, it } from "vitest";
-import { CHAINS, blocksFor, chainById, chainsOf } from "../src/chains.ts";
-import { intEnv, listEnv, optionalEnv, requireEnv, rpcEnvName } from "../src/env.ts";
+import { blocksFor, chainById } from "../src/chains.ts";
+import { intEnv, listEnv, optionalEnv, requireEnv, rpcEndpoints } from "../src/env.ts";
 import { accountKey, compareProvenance, logKey, type Provenance } from "../src/provenance.ts";
 
 describe("environment", () => {
-  it("names RPC variables by chain and role", () => {
-    expect(rpcEnvName(CHAINS.mainnet, "PRIMARY")).toBe("RPC_MAINNET");
-    expect(rpcEnvName(CHAINS.baseSepolia, "PRIVATE")).toBe("RPC_BASE_SEPOLIA_PRIVATE");
+  it("reads the chain's node from RPC_URL, RPC_URL_FALLBACK and RPC_URL_WS", () => {
+    expect(rpcEndpoints({ RPC_URL: "http://a", RPC_URL_FALLBACK: "http://b" })).toEqual({ url: "http://a", fallback: "http://b", ws: undefined });
+    expect(rpcEndpoints({ RPC_URL: "http://a", RPC_URL_FALLBACK: "http://b", RPC_URL_WS: "ws://a" }).ws).toBe("ws://a");
+    expect(() => rpcEndpoints({ RPC_URL: "http://a" })).toThrow(/missing environment variable RPC_URL_FALLBACK/);
+    expect(() => rpcEndpoints({ RPC_URL_FALLBACK: "http://b" })).toThrow(/missing environment variable RPC_URL$/);
+  });
+
+  it("refuses a fallback that is RPC_URL again", () => {
+    expect(() => rpcEndpoints({ RPC_URL: "http://a", RPC_URL_FALLBACK: " http://a " })).toThrow(/RPC_URL_FALLBACK must be a second endpoint/);
   });
 
   it("treats a blank required value as missing", () => {
@@ -32,20 +38,18 @@ describe("environment", () => {
 });
 
 describe("chains", () => {
-  it("splits production and testnet", () => {
-    expect(chainsOf("production").map((c) => c.id)).toEqual([1, 8453]);
-    expect(chainsOf("testnet").map((c) => c.id)).toEqual([11155111, 84532]);
-  });
-
-  it("refuses an unsupported chain ID", () => {
-    expect(chainById(8453).key).toBe("base");
+  it("looks a chain up by its ID and refuses an unsupported one", () => {
+    expect(chainById(8453)).toEqual({ id: 8453, key: "chain8453", blockTimeSeconds: 2, hasSequencer: true, privateFlow: "sequencer" });
+    expect(chainById(11155111)).toMatchObject({ key: "chain11155111", blockTimeSeconds: 12, hasSequencer: false, privateFlow: "builders" });
+    expect(chainById(31337).blockTimeSeconds).toBe(12);
+    expect(chainById(31338).blockTimeSeconds).toBe(2);
     expect(() => chainById(10)).toThrow(/unsupported chain 10/);
   });
 
   it("rounds block counts up: 60 s is 5 Ethereum blocks and 30 Base blocks, 13 s is 2 Ethereum blocks", () => {
-    expect(blocksFor(CHAINS.mainnet, 60)).toBe(5);
-    expect(blocksFor(CHAINS.base, 60)).toBe(30);
-    expect(blocksFor(CHAINS.mainnet, 13)).toBe(2);
+    expect(blocksFor(chainById(1), 60)).toBe(5);
+    expect(blocksFor(chainById(8453), 60)).toBe(30);
+    expect(blocksFor(chainById(1), 13)).toBe(2);
   });
 });
 

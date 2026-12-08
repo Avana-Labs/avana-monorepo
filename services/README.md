@@ -63,13 +63,13 @@ Every row of one read carries its block, so the indexer's hourly sampler and Con
 
 ## Running against a manifest
 
-Both services take every address from the release manifests listed in `AVANA_MANIFEST` (the indexer: comma-separated, one per chain, with the network set from `INDEXER_NETWORK_SET`; the bot runner: one chain's manifest): `production` (Ethereum, Base) and `testnet` (Sepolia, Base Sepolia) load manifests from `contracts/deployments/verified/`; `local` (anvil, chain 31337) loads a rehearsal manifest from `contracts/deployments-local/<network>/manifest.json` and is never used for a published deployment. A manifest for a chain outside the set is ignored, and a set with no manifest stops startup.
+Both services take every address from the one release manifest `AVANA_MANIFEST` names, and the chain from it: a published deployment's from `contracts/deployments/verified/`, a rehearsal's from `contracts/deployments-local/<network>/manifest.json` (anvil, chain 31337, never used for a published deployment). Every deployment and a local run use the same names: the indexer reads its node from `RPC_URL`, `RPC_URL_FALLBACK` (a second provider; the same URL twice stops startup) and the optional `RPC_URL_WS`; the bot runner from `LIQUIDATION_BOT_RPC_URL`, and the feed mirror its price source from `PRICE_SOURCE_RPC_URL`. A manifest of a chain the services do not support, no manifest, or more than one stops the indexer at startup.
 
 ```bash
 # Rehearsal on a local anvil node, after contracts/script/e2e/e2e-local.sh (or its deploy and manifest steps):
 export AVANA_MANIFEST=$PWD/contracts/deployments-local/anvil/manifest.json
-export RPC_ANVIL=http://127.0.0.1:8545 RPC_ANVIL_FALLBACK=http://127.0.0.1:8545 RPC_ANVIL_WS=ws://127.0.0.1:8545
-(cd services/indexer && INDEXER_NETWORK_SET=local npx ponder start)       # PGlite store; production uses DATABASE_URL
+export RPC_URL=http://127.0.0.1:8545 RPC_URL_FALLBACK=http://127.0.0.1:8545/ RPC_URL_WS=ws://127.0.0.1:8545
+(cd services/indexer && INDEXER_DATABASE=pglite npx ponder start)         # PGlite store; a deployment uses DATABASE_URL
 (cd services/keeper && LIQUIDATION_BOT_RPC_URL=http://127.0.0.1:8545 LIQUIDATION_BOT_CHAIN_ID=31337 LIQUIDATION_BOT_KEYSTORE=... KEEPER_HALT_STATE_PATH=/tmp/halt.json npx tsx src/main.ts)
 ```
 

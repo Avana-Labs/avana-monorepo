@@ -50,8 +50,9 @@ status_block() { # The block the indexer's checkpoint has reached, 0 when it doe
 
 start_indexer() { # schema log
   # The subshell's PID is the handle: stop_indexer stops its children (ponder) and then it.
-  (cd "$INDEXER_DIR" && AVANA_MANIFEST="$MANIFEST" CHAIN_ID_MAINNET=31337 RPC_MAINNET="$INDEXER_RPC" RPC_MAINNET_FALLBACK="$INDEXER_RPC" RPC_MAINNET_WS="${RPC/http/ws}" \
-    INDEXER_NETWORK_SET=production INDEXER_DATABASE=pglite DATABASE_SCHEMA="$1" PONDER_TELEMETRY_DISABLED=true \
+  # RPC_URL_FALLBACK must differ from RPC_URL: the same recorder, with a trailing slash.
+  (cd "$INDEXER_DIR" && AVANA_MANIFEST="$MANIFEST" RPC_URL="$INDEXER_RPC" RPC_URL_FALLBACK="$INDEXER_RPC/" RPC_URL_WS="${RPC/http/ws}" \
+    INDEXER_DATABASE=pglite DATABASE_SCHEMA="$1" PONDER_TELEMETRY_DISABLED=true \
     INDEXER_EXPORT_KEYS="$EXPORT_KEY_ID:$(cat "$STATE/export-secret")" \
     exec "$REPO/node_modules/.bin/ponder" start --port "$PORT" --log-format json > "$2" 2>&1) &
   echo $! > "$STATE/indexer.pid"

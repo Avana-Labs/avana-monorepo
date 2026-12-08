@@ -4,7 +4,7 @@
 // release, and the series start at the first Lend Spoke, while the release is still being deployed: a sample can fall
 // at a block where a CDP Spoke is live but some of its markets' vault tokens, LPOracles or reserves do not exist yet.
 // The snapshot reads every market of a live Spoke in one all-or-nothing call, so such a block failed the handler, and
-// the indexer stopped there on every restart (Sepolia, 3 Dec 2026: `decimals` of market 1's LPOracle, which had no code
+// the indexer stopped there on every restart (3 Dec 2026: `decimals` of market 1's LPOracle, which had no code
 // yet at the sample block). A sample reads what exists at its block: when the full read fails on a reverted call, the
 // markets and debt reserves whose own reads fail at that block are left out of that sample, with a warning, and the
 // read runs once more. A block where everything exists reads exactly as before, with no extra call; any other failure

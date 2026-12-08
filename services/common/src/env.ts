@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Environment reads shared by the services. Names follow services/README.md (Keeper > Configuration):
-// RPC_<CHAIN> for the primary endpoint and RPC_<CHAIN>_<ROLE> for each extra endpoint of the same chain.
+// Environment reads shared by the services. Every service names its chain's node the same way on every deployment:
+// RPC_URL (the primary HTTP endpoint), RPC_URL_FALLBACK (a second provider, never RPC_URL again) and RPC_URL_WS (an
+// optional WebSocket endpoint for new heads). The chain itself comes from the release manifest (AVANA_MANIFEST).
 
-import type { ChainInfo } from "./chains.ts";
+export const RPC_URL = "RPC_URL";
+export const RPC_URL_FALLBACK = "RPC_URL_FALLBACK";
+export const RPC_URL_WS = "RPC_URL_WS";
 
-export type RpcRole = "PRIMARY" | "FALLBACK" | "WS" | "PRIVATE";
+export interface RpcEndpoints {
+  readonly url: string;
+  readonly fallback: string;
+  readonly ws: string | undefined;
+}
 
-export function rpcEnvName(chain: ChainInfo, role: RpcRole): string {
-  return role === "PRIMARY" ? `RPC_${chain.envSuffix}` : `RPC_${chain.envSuffix}_${role}`;
+/** RPC_URL and RPC_URL_FALLBACK (both required, and different) and the optional RPC_URL_WS. */
+export function rpcEndpoints(env: NodeJS.ProcessEnv): RpcEndpoints {
+  const url = requireEnv(env, RPC_URL);
+  const fallback = requireEnv(env, RPC_URL_FALLBACK);
+  if (fallback === url) throw new Error(`${RPC_URL_FALLBACK} must be a second endpoint, not ${RPC_URL} again`);
+  return { url, fallback, ws: optionalEnv(env, RPC_URL_WS) };
 }
 
 /** Reads a required variable; a missing or empty value stops the process at startup. */
@@ -23,7 +34,7 @@ export function optionalEnv(env: NodeJS.ProcessEnv, name: string): string | unde
   return value === undefined || value === "" ? undefined : value;
 }
 
-/** Comma-separated list, empty entries dropped (RPC_<CHAIN>_PRIVATE may name several builder endpoints). */
+/** Comma-separated list, empty entries dropped. */
 export function listEnv(env: NodeJS.ProcessEnv, name: string): string[] {
   return (optionalEnv(env, name) ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
 }
