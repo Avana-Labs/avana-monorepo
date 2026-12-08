@@ -292,8 +292,8 @@ describe("the shell's main button", () => {
 
   it("is the grey disabled button with the action's verb, not clickable", () => {
     const button = shellButton("ready")
-    expect(button.getAttribute("aria-disabled")).toBe("true")
-    expect(button.style.pointerEvents).toBe("none")
+    // The shared main button's blocked state: a real disabled button, so a press does nothing.
+    expect(button).toBeDisabled()
     expect(button.className).toMatch(/(^|\s)bg-field-bottom(\s|$)/)
     expect(button).toHaveTextContent("Deposit")
   })
