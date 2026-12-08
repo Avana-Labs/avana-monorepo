@@ -1,6 +1,7 @@
-import { decodeEventLog, formatUnits, parseAbi, type Address, type Hex, type Log } from "viem"
+import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
+import { approveCall, ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
+import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { UniswapOrderQuote, UniswapSwapConfig, UniswapSwapProvider, UniswapToken } from "./providers/uniswap"
@@ -35,12 +36,15 @@ import {
  *    transaction, never again for that token on that chain), and the router's Permit2 allowance is signed for this
  *    swap's amount (a `PermitSingle`, sent as the call's first command) unless what is left of it covers the amount.
  *    Native ETH is the call's value.
+ *    A wallet that sends atomic batches instead gets the Permit2 approval and the router's Permit2 allowance
+ *    (`Permit2.approve`, no signature) in the same batch as the call: one wallet prompt.
  * 2. The call swaps along the quoted route (V4_SWAP, or V3_SWAP_EXACT_IN), takes Avana's front-end fee as a portion of
  *    the output, and gives the wallet the rest, at least the minimum the review showed; less than that reverts.
  */
 
 export const PERMIT2_ALLOWANCE_ABI = parseAbi([
   "function allowance(address user, address token, address spender) view returns (uint160 amount, uint48 expiration, uint48 nonce)",
+  "function approve(address token, address spender, uint160 amount, uint48 expiration)",
 ])
 
 const TRANSFER_EVENT_ABI = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
@@ -139,7 +143,11 @@ export async function permitForSwap(args: {
     functionName: "allowance",
     args: [wallet.account, permit2],
   })) as bigint
-  if (toPermit2 < amount) await approveUnlimited(chain, wallet, token, permit2, toPermit2, args.onApproval)
+  if (toPermit2 < amount && wallet.batch) {
+    // Tokens such as USDT refuse to change a non-zero allowance.
+    if (toPermit2 > 0n) wallet.batch.queued.push(approveCall(token, permit2, 0n))
+    wallet.batch.queued.push(approveCall(token, permit2, maxUint256))
+  } else if (toPermit2 < amount) await approveUnlimited(chain, wallet, token, permit2, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({
     address: permit2,
@@ -149,6 +157,14 @@ export async function permitForSwap(args: {
   })) as readonly [bigint, number, number]
   const now = await chain.latestBlockTimestamp()
   if (allowed >= amount && BigInt(expiration) > now) return null
+  if (wallet.batch) {
+    // The same allowance as the signed permit (this amount, until the deadline), set on-chain in the batch.
+    wallet.batch.queued.push({
+      to: permit2,
+      data: encodeFunctionData({ abi: PERMIT2_ALLOWANCE_ABI, functionName: "approve", args: [token, router, amount, Number(deadline)] }),
+    })
+    return null
+  }
 
   // Exactly this swap's amount, for as long as the call is valid: the router can never pull more with it.
   const permit: PermitSingle = {
@@ -224,14 +240,24 @@ export async function sendUniswapSwap(
             recordSent("approve")(hash)
           },
         })
-    const hash = await wallet.sendTransaction({
+    const call = {
       to: router,
       data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit), deadline),
       ...(order.sell.isNative ? { value: order.amountIn } : {}),
-    })
-    hashes.swapTransactionHash = hash
-    recordSent("swap")(hash)
-    const receipt = await deps.chain.waitForReceipt(hash)
+    }
+    const onSent = (hash: Hex) => {
+      hashes.swapTransactionHash = hash
+      recordSent("swap")(hash)
+    }
+    let receipt: { status: "success" | "reverted"; logs: readonly Log[] }
+    if (wallet.batch) {
+      // The approvals queued above and the swap: one atomic batch, one prompt.
+      receipt = await sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
+    } else {
+      const hash = await wallet.sendTransaction(call)
+      onSent(hash)
+      receipt = await deps.chain.waitForReceipt(hash)
+    }
     if (receipt.status !== "success") throw new TransactionRevertedError()
     const received = receivedAmount(receipt.logs, order.buy, wallet.account)
     return record("confirmed", {

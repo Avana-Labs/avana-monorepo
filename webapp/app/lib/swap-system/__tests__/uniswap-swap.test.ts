@@ -269,6 +269,39 @@ describe("sending a Uniswap swap", () => {
     expect(args[2]).toBe(1_900n)
   })
 
+  it("sends a batching wallet's Permit2 approval, the router's Permit2 allowance and the swap as one batch", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
+    const quote = await provider.quote(request)
+    const { chain, wallet, sent } = sending(99_800_000_000_000_000_000n)
+    const sendCalls = vi.fn(async (_calls: readonly { to: Address; data: Hex }[]) => "batch-1")
+    const batching = { ...wallet, batch: { queued: [], sendCalls, waitForCalls: async () => ({ status: "success" as const, hashes: [`0x${"02".repeat(32)}` as Hex] }) } }
+    const record = await sendUniswapSwap(
+      {
+        chainId: SEPOLIA,
+        chain,
+        wallet: async () => batching,
+        provider,
+        config: { universalRouter: UR, permit2: PERMIT2 },
+        deadlineSeconds: 900,
+        recordIntent: vi.fn(async () => undefined),
+      },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record).toMatchObject({ status: "confirmed", swapTransactionHash: `0x${"02".repeat(32)}` })
+    expect(record.outputAmount).toBeCloseTo(99.8, 9)
+    expect(sent).toEqual([])
+    expect(wallet.signTypedData).not.toHaveBeenCalled()
+    const calls = sendCalls.mock.calls[0]![0]
+    expect(calls.map((c) => c.to)).toEqual([USDC, PERMIT2, UR])
+    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[0]!.data }).args).toEqual([PERMIT2, 2n ** 256n - 1n])
+    expect(
+      decodeFunctionData({ abi: parseAbi(["function approve(address,address,uint160,uint48)"]), data: calls[1]!.data }).args,
+    ).toEqual([USDC, UR, 100_000_000n, 1_900])
+    // No PERMIT2_PERMIT command: the router uses the allowance set in the batch.
+    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: calls[2]!.data }).args[0]).toBe("0x10")
+  })
+
   it("pays a native ETH input as the call's value, with no approval or signature", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 3_000_000_000n, v3: null }))
     const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
