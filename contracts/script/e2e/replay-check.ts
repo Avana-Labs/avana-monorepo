@@ -143,11 +143,11 @@ async function convexMode() {
   const integrations = manifest.avana.integrations as Json[];
 
   // ── Import ──
-  // The chain's own variables (RPC_MAINNET and CHAIN_ID_MAINNET for a node standing in for Ethereum, RPC_BASE and
-  // CHAIN_ID_BASE for Base), so a check of one chain never repoints Convex's reads of another. This process resolves
-  // the chain the same way: CHAIN_ID_<SUFFIX> in its environment.
-  const { chainById } = await import("@avana/services-common/chains");
-  const suffix = chainById(chainId).envSuffix;
+  // Convex's own variables for the chain (services/convex/convex/lib/rpc.ts: RPC_<CHAIN> with CHAIN_ID_<CHAIN> for a
+  // node standing in for that chain), so a check of one chain never repoints Convex's reads of another. This process
+  // names the chain the same way: the CHAIN_ID_<CHAIN> in its environment that holds the node's chain ID.
+  const suffix = ["MAINNET", "BASE"].find((s) => process.env[`CHAIN_ID_${s}`]?.trim() === String(chainId));
+  if (!suffix) throw new Error(`no CHAIN_ID_MAINNET or CHAIN_ID_BASE names chain ${chainId}`);
   for (const [k, v] of Object.entries({
     [`RPC_${suffix}`]: rpc,
     [`CHAIN_ID_${suffix}`]: String(chainId),

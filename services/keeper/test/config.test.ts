@@ -24,7 +24,7 @@ const load = (env: Record<string, string>) => loadRunnerConfig(env, () => manife
 
 describe("loadRunnerConfig", () => {
   it("reads the feed mirror only when its four names are set, on a chain whose feeds Chainlink does not run", () => {
-    const mirror = { KEEPER_FEED_MIRROR_FILE: "/k/mirror.json", RPC_MAINNET: "http://source", KEEPER_OCR_KEYSTORES: "/o/0;/o/1;/o/2;/o/3", KEEPER_OCR_PASSWORD_FILE: "/o/password" };
+    const mirror = { KEEPER_FEED_MIRROR_FILE: "/k/mirror.json", PRICE_SOURCE_RPC_URL: "http://source", KEEPER_OCR_KEYSTORES: "/o/0;/o/1;/o/2;/o/3", KEEPER_OCR_PASSWORD_FILE: "/o/password" };
     const feeds = JSON.stringify([{ name: "USDT primary", aggregator: A(0x10), source: { kind: "aaveOracle", oracle: A(0x20), asset: A(0x30) } }]);
     const ownFeeds = { ...base, LIQUIDATION_BOT_CHAIN_ID: "11155111" };
     const ownFeedsManifest = { ...manifest, chainId: 11155111 } as unknown as ServiceManifest;
@@ -33,10 +33,10 @@ describe("loadRunnerConfig", () => {
     const c = loadOn({ ...ownFeeds, ...mirror }).feedMirror!;
     expect([c.feeds.length, c.sourceRpcUrl, c.ocrKeystores.length, c.deviationBps, c.heartbeatSeconds]).toEqual([1, "http://source", 4, 50, 3600]);
     expect(() => loadOn({ ...ownFeeds, KEEPER_FEED_MIRROR_FILE: "/k/mirror.json" })).toThrow(/together/);
-    // RPC_MAINNET alone (the operator's own variable, set for other tools) turns nothing on; the mirror needs it.
-    expect(loadOn({ ...ownFeeds, RPC_MAINNET: "http://source" }).feedMirror).toBeNull();
-    const { RPC_MAINNET: _, ...noSource } = mirror;
-    expect(() => loadOn({ ...ownFeeds, ...noSource })).toThrow(/RPC_MAINNET/);
+    // PRICE_SOURCE_RPC_URL alone turns nothing on; the mirror needs it.
+    expect(loadOn({ ...ownFeeds, PRICE_SOURCE_RPC_URL: "http://source" }).feedMirror).toBeNull();
+    const { PRICE_SOURCE_RPC_URL: _, ...noSource } = mirror;
+    expect(() => loadOn({ ...ownFeeds, ...noSource })).toThrow(/PRICE_SOURCE_RPC_URL/);
     expect(() => loadOn({ ...ownFeeds, ...mirror, KEEPER_OCR_KEYSTORES: "/o/0;/o/1" })).toThrow(/4 keystores/);
     // Chainlink runs the feeds on chains 1 and 8453: the mirror is refused there, whatever else is set.
     for (const id of [1, 8453]) {

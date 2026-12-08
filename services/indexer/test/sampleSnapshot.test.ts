@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The hourly sampler at a block inside the release's deployment (lib/sampleSnapshot.ts). On Sepolia (3 Dec 2026) the
+// The hourly sampler at a block inside the release's deployment (lib/sampleSnapshot.ts). On 3 Dec 2026 the
 // second sample fell at a block where a CDP Spoke was live but market 1's LPOracle had no code yet; the snapshot's
 // all-or-nothing read failed on its `decimals`, and the indexer restarted into the same block. The fixture chain below
 // is that block: the deployment lists a market (and, in one case, a debt reserve) the chain does not have yet.
@@ -27,7 +27,7 @@ function refusing(client: ViewClient, functionName: string): ViewClient {
 }
 
 describe("a sample inside the release's deployment", () => {
-  it("fails the plain snapshot read, as the indexer did on Sepolia", async () => {
+  it("fails the plain snapshot read, as the indexer did on 3 Dec 2026", async () => {
     await expect(readChainSnapshot(fakeChainClient(midDeploy), fixtureHubsDeployment, at)).rejects.toThrow(/ reverted: /);
   });
 

@@ -1,6 +1,6 @@
 # indexer
 
-Ponder indexer with a PostgreSQL store for Avana and Aave V4 events on Ethereum and Base (or Sepolia and Base Sepolia). It keeps the full history, feeds the keeper and monitoring at the chain head, and hands finalized data to Convex through the [private export](EXPORT.md). Every event it handles and every value it does not hold are listed in [EVENTS.md](EVENTS.md).
+Ponder indexer with a PostgreSQL store for Avana and Aave V4 events on the chain of its release manifest. It keeps the full history, feeds the keeper and monitoring at the chain head, and hands finalized data to Convex through the [private export](EXPORT.md). Every event it handles and every value it does not hold are listed in [EVENTS.md](EVENTS.md).
 
 | Path | Contents |
 |---|---|
@@ -14,7 +14,7 @@ Ponder indexer with a PostgreSQL store for Avana and Aave V4 events on Ethereum 
 
 ## Configuration
 
-Names are in [`.env.example`](.env.example). `INDEXER_NETWORK_SET` selects `production` (Ethereum, Base) or `testnet` (Sepolia, Base Sepolia); a chain is indexed only when `AVANA_MANIFEST` names a verified manifest for it. Each chain uses `RPC_<CHAIN>` and `RPC_<CHAIN>_FALLBACK` for HTTP and `RPC_<CHAIN>_WS` for new heads, the same names as the keeper and `contracts/.env.example`. At startup the indexer loads each manifest and compares its ABI hash with the hash of the ABIs it was built with; a mismatch stops it.
+Names are in [`.env.example`](.env.example), the same on every deployment. `AVANA_MANIFEST` names one release manifest; its chain is the one indexed (no manifest, more than one, or a chain the services do not support stops startup). The node is `RPC_URL` and `RPC_URL_FALLBACK` (a second provider; the same URL twice stops startup) for HTTP and the optional `RPC_URL_WS` for new heads. At startup the indexer loads the manifest and compares its ABI hash with the hash of the ABIs it was built with; a mismatch stops it.
 
 ## Provenance
 

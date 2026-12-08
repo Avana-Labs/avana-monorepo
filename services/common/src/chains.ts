@@ -1,27 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The chains the services run on, with the names that pick their environment variables: Ethereum and Base in
-// production, Sepolia and Base Sepolia for the public test deployment. The environment chooses the node: each chain's
-// RPC (RPC_<SUFFIX>) and, for a development node, its chain ID (CHAIN_ID_<SUFFIX>, for example CHAIN_ID_MAINNET=31337
-// for a local anvil node standing in for Ethereum). Names never change between a local run, Sepolia and production.
-
-export type ChainKey = "mainnet" | "base" | "sepolia" | "baseSepolia";
-
-/** Ethereum and Base in production; Sepolia and Base Sepolia for the public test deployment. */
-export type NetworkSet = "production" | "testnet";
+// The chains the services can run on, by chain ID. A service runs on one chain: the release manifest (AVANA_MANIFEST)
+// names it, and the environment names its node (RPC_URL, RPC_URL_FALLBACK, RPC_URL_WS; env.ts). The names are the same
+// on every deployment and on a local run; only the manifest and the URLs differ.
 
 export interface ChainInfo {
-  readonly key: ChainKey;
   readonly id: number;
-  /** Suffix of every `RPC_<SUFFIX>`, `CHAIN_ID_<SUFFIX>` and `KEEPER_KMS_KEY_ID_<SUFFIX>` name, the same names as
-   * `contracts/.env.example`. */
-  readonly envSuffix: "MAINNET" | "BASE" | "SEPOLIA" | "BASE_SEPOLIA";
-  readonly networkSet: NetworkSet;
+  /** The chain's name in the indexer's Ponder config and its `publicClients`: `chain<id>`. */
+  readonly key: string;
   /** Block time in seconds; sets the 3-block liquidation deadline (REQ-SWAP-074) and the M-09 block counts. */
   readonly blockTimeSeconds: number;
   /** True on an L2 run by a sequencer, with a sequencer-uptime feed (recorded in the ParameterStore). */
   readonly hasSequencer: boolean;
-  /** Ethereum sends to builder endpoints; Base sends to the sequencer endpoint (no public mempool). */
+  /** Ethereum-like chains send to builder endpoints; Base-like chains send to the sequencer endpoint (no public mempool). */
   readonly privateFlow: "builders" | "sequencer";
 }
 
@@ -39,31 +30,26 @@ export const isDevChain = (c: Pick<ChainInfo, "id">) => DEV_CHAIN_IDS.has(c.id);
  */
 export const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 
-/** CHAIN_ID_<SUFFIX> when set (a development node), else the network's own chain ID. */
-function chainId(suffix: ChainInfo["envSuffix"], id: number): number {
-  const v = typeof process === "undefined" ? undefined : process.env?.[`CHAIN_ID_${suffix}`];
-  if (v === undefined || v.trim() === "") return id;
-  const n = Number(v);
-  if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`CHAIN_ID_${suffix} must be a positive integer`);
-  if (n !== id && !DEV_CHAIN_IDS.has(n)) throw new Error(`CHAIN_ID_${suffix} ${n} is neither the network's ${id} nor a development node's (${[...DEV_CHAIN_IDS].join(", ")})`);
-  return n;
-}
+const ETHEREUM_LIKE = { blockTimeSeconds: 12, hasSequencer: false, privateFlow: "builders" } as const;
+const BASE_LIKE = { blockTimeSeconds: 2, hasSequencer: true, privateFlow: "sequencer" } as const;
 
-export const CHAINS: Readonly<Record<ChainKey, ChainInfo>> = {
-  mainnet: { key: "mainnet", id: chainId("MAINNET", 1), envSuffix: "MAINNET", networkSet: "production", blockTimeSeconds: 12, hasSequencer: false, privateFlow: "builders" },
-  base: { key: "base", id: chainId("BASE", 8453), envSuffix: "BASE", networkSet: "production", blockTimeSeconds: 2, hasSequencer: true, privateFlow: "sequencer" },
-  sepolia: { key: "sepolia", id: chainId("SEPOLIA", 11155111), envSuffix: "SEPOLIA", networkSet: "testnet", blockTimeSeconds: 12, hasSequencer: false, privateFlow: "builders" },
-  baseSepolia: { key: "baseSepolia", id: chainId("BASE_SEPOLIA", 84532), envSuffix: "BASE_SEPOLIA", networkSet: "testnet", blockTimeSeconds: 2, hasSequencer: true, privateFlow: "sequencer" },
+/** Each supported chain ID with its block time and transaction flow; 31337 runs like Ethereum and 31338 like Base. */
+const PROFILES: Readonly<Record<number, Omit<ChainInfo, "id" | "key">>> = {
+  1: ETHEREUM_LIKE,
+  8453: BASE_LIKE,
+  11155111: ETHEREUM_LIKE,
+  84532: BASE_LIKE,
+  31337: ETHEREUM_LIKE,
+  31338: BASE_LIKE,
 };
 
-export function chainsOf(set: NetworkSet): ChainInfo[] {
-  return Object.values(CHAINS).filter((c) => c.networkSet === set);
-}
+/** Every supported chain ID, in the order of the table above. */
+export const SUPPORTED_CHAIN_IDS: readonly number[] = Object.keys(PROFILES).map(Number);
 
 export function chainById(id: number): ChainInfo {
-  const found = Object.values(CHAINS).find((c) => c.id === id);
-  if (!found) throw new Error(`unsupported chain ${id}`);
-  return found;
+  const profile = PROFILES[id];
+  if (!profile) throw new Error(`unsupported chain ${id}`);
+  return { id, key: `chain${id}`, ...profile };
 }
 
 /** Number of blocks covering `seconds` on a chain, rounded up. */

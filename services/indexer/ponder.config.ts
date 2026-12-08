@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Ponder configuration: Ethereum and Base, or Sepolia and Base Sepolia (INDEXER_NETWORK_SET), from the verified
-// manifests named in AVANA_MANIFEST. EVENTS.md lists every event each source is indexed for.
+// Ponder configuration: the chain of the verified release manifest named in AVANA_MANIFEST, read over RPC_URL and
+// RPC_URL_FALLBACK (RPC_URL_WS for new heads). EVENTS.md lists every event each source is indexed for.
 
 import { createConfig } from "ponder";
 import { abis } from "./src/config/abis.ts";
@@ -31,7 +31,7 @@ const a = (x: { address: `0x${string}`; startBlock: number }) => ({ address: x.a
 
 export default createConfig({
   ordering: "multichain",
-  // PostgreSQL in production and on the test networks; the embedded PGlite store (INDEXER_DATABASE=pglite) only for a
+  // PostgreSQL on every deployment; the embedded PGlite store (INDEXER_DATABASE=pglite) only for a
   // local run on development nodes, so the rehearsal and the local stack need no database server.
   database: process.env.INDEXER_DATABASE === "pglite" ? { kind: "pglite", directory: ".ponder/pglite" } : { kind: "postgres" },
   chains: chainSources(),

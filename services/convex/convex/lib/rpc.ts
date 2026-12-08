@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Convex's own RPC (README, "Scheduled pull": hashes are checked against it, never against the indexer's), from
-// the Convex environment variables `RPC_<CHAIN>` and `RPC_<CHAIN>_FALLBACK`, the names every service uses.
+// the Convex environment variables `RPC_<CHAIN>` and `RPC_<CHAIN>_FALLBACK`. One Convex deployment may serve several
+// chains (AVANA_CHAIN_IDS), so each chain keeps its own pair of names here; the off-chain services, which run on one
+// chain each, read RPC_URL and RPC_URL_FALLBACK instead (@avana/services-common/env).
 
 import { createPublicClient, fallback, http, type PublicClient } from "viem";
 import { MULTICALL3_ADDRESS, chainById } from "@avana/services-common/chains";
-import { optionalEnv, requireEnv, rpcEnvName } from "@avana/services-common/env";
+import { optionalEnv, requireEnv } from "@avana/services-common/env";
 import type { CallResult, ContractCall, ViewClient } from "@avana/services-common/views";
 
+/** The `<CHAIN>` of each chain's variables, by chain ID. */
+const CHAIN_SUFFIX: Readonly<Record<number, string>> = { 1: "MAINNET", 8453: "BASE", 11155111: "SEPOLIA", 84532: "BASE_SEPOLIA" };
+
+/**
+ * The `<CHAIN>` naming a chain's RPC variables. A development node (31337, 31338) is read under the names of the chain
+ * it stands in for: the one whose `CHAIN_ID_<CHAIN>` is set to its ID.
+ */
+export function rpcSuffix(chainId: number, env: Readonly<Record<string, string | undefined>> = process.env): string {
+  chainById(chainId);
+  const own = CHAIN_SUFFIX[chainId];
+  const standIn = Object.values(CHAIN_SUFFIX).find((s) => env[`CHAIN_ID_${s}`]?.trim() === String(chainId));
+  const suffix = standIn ?? own;
+  if (!suffix) throw new Error(`unsupported chain ${chainId}`);
+  return suffix;
+}
+
 export function rpcClient(chainId: number): PublicClient {
-  const chain = chainById(chainId);
-  const urls = [requireEnv(process.env, rpcEnvName(chain, "PRIMARY")), optionalEnv(process.env, rpcEnvName(chain, "FALLBACK"))].filter((u): u is string => u !== undefined);
+  const suffix = rpcSuffix(chainId);
+  const urls = [requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)].filter((u): u is string => u !== undefined);
   return createPublicClient({ transport: fallback(urls.map((u) => http(u))) }) as PublicClient;
 }
 

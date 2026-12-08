@@ -43,14 +43,16 @@ trap 'stop_all; rm -rf "$WORK" "$CONVEX_DIR/.convex" "$CONVEX_DIR/.env.local" $C
 for t in node openssl curl; do command -v "$t" >/dev/null || { echo "not run: $t missing"; exit 3; }; done
 [ -x "$REPO/node_modules/.bin/ponder" ] && [ -x "$REPO/node_modules/.bin/tsx" ] && [ -x "$REPO/node_modules/.bin/convex" ] || { echo "not run: npm ci at the repo root first"; exit 3; }
 
-# The services run on the production set with the node standing in for Ethereum (CHAIN_ID_MAINNET).
-export AVANA_MANIFEST="$MANIFEST" CHAIN_ID_MAINNET=31337 RPC_MAINNET="$RPC" RPC_MAINNET_FALLBACK="$RPC" RPC_MAINNET_WS="${RPC/http/ws}"
+# The services run on the manifest's chain over RPC_URL. The fallback must differ from RPC_URL: one node here, so it is
+# the same URL with its trailing slash toggled.
+RPC_FALLBACK="${RPC%/}/"; [ "$RPC_FALLBACK" = "$RPC" ] && RPC_FALLBACK="${RPC%/}"
+export AVANA_MANIFEST="$MANIFEST" RPC_URL="$RPC" RPC_URL_FALLBACK="$RPC_FALLBACK" RPC_URL_WS="${RPC/http/ws}"
 
 # Indexer: PGlite store in services/indexer/.ponder/pglite (ponder.config.ts), emptied first so no earlier run's rows
 # can pass the check.
 PGLITE="$REPO/services/indexer/.ponder/pglite"
 rm -rf "$PGLITE"
-(cd "$REPO/services/indexer" && INDEXER_NETWORK_SET=production INDEXER_DATABASE=pglite DATABASE_SCHEMA=e2e PONDER_TELEMETRY_DISABLED=true \
+(cd "$REPO/services/indexer" && INDEXER_DATABASE=pglite DATABASE_SCHEMA=e2e PONDER_TELEMETRY_DISABLED=true \
   INDEXER_EXPORT_KEYS="$EXPORT_KEY_ID:$EXPORT_SECRET" \
   "$REPO/node_modules/.bin/ponder" start --port "$INDEXER_PORT" > "$WORK/indexer.log" 2>&1) &
 PIDS="$PIDS $!"

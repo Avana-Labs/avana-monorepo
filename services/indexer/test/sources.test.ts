@@ -12,9 +12,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ABI_HASH } from "@avana/protocol/abis";
 import { sampleManifest } from "@avana/protocol/manifest/sample";
-import { chainById, rpcEnvName } from "@avana/services-common";
+import { chainById } from "@avana/services-common";
 
-const SEPOLIA = 11_155_111;
+const CHAIN_ID = 11_155_111;
+const KEY = chainById(CHAIN_ID).key;
 const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
 const hash = `0x${"00".repeat(32)}`;
 const up = (n: number, startBlock: number) => ({ address: addr(n), codeHash: hash, implementation: addr(n + 0x1000), implementationCodeHash: hash, startBlock });
@@ -36,7 +37,7 @@ const POOL = `0x${"00".repeat(12)}${addr(0x70).slice(2)}`;
 const sample = sampleManifest();
 const manifest = {
   ...sample,
-  chainId: SEPOLIA,
+  chainId: CHAIN_ID,
   release: "v1.0.0-test",
   abiHash: ABI_HASH,
   avana: {
@@ -57,37 +58,35 @@ const dir = mkdtempSync(join(tmpdir(), "avana-sources-"));
 let sources: typeof import("../src/config/sources.ts");
 
 beforeAll(async () => {
-  const path = join(dir, "sepolia.json");
+  const path = join(dir, "manifest.json");
   writeFileSync(path, JSON.stringify(manifest));
-  const chain = chainById(SEPOLIA);
-  process.env.INDEXER_NETWORK_SET = "testnet";
   process.env.AVANA_MANIFEST = path;
-  process.env[rpcEnvName(chain, "PRIMARY")] = "http://127.0.0.1:1";
-  process.env[rpcEnvName(chain, "FALLBACK")] = "http://127.0.0.1:2";
+  process.env.RPC_URL = "http://127.0.0.1:1";
+  process.env.RPC_URL_FALLBACK = "http://127.0.0.1:2";
   sources = await import("../src/config/sources.ts");
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("indexer sources", () => {
   it("covers each core contract kind of every integration with one source", () => {
-    expect(sources.coreSource("aaveAdapter").sepolia).toEqual({ address: [addr(0x103), addr(0x303)], startBlock: 105 });
-    expect(sources.coreSource("riskModule").sepolia).toEqual({ address: [addr(0x101), addr(0x301)], startBlock: 105 });
-    expect(sources.coreSource("flashloanRepay").sepolia).toEqual({ address: [addr(0x104), addr(0x304)], startBlock: 106 });
+    expect(sources.coreSource("aaveAdapter")[KEY]).toEqual({ address: [addr(0x103), addr(0x303)], startBlock: 105 });
+    expect(sources.coreSource("riskModule")[KEY]).toEqual({ address: [addr(0x101), addr(0x301)], startBlock: 105 });
+    expect(sources.coreSource("flashloanRepay")[KEY]).toEqual({ address: [addr(0x104), addr(0x304)], startBlock: 106 });
   });
 
   it("follows every manifest Hub and every Lend and CDP Spoke from its own deployment block", () => {
-    expect(sources.hubSource().sepolia).toEqual({ address: [addr(0x21), addr(0x22), addr(0x23)], startBlock: 90 });
-    expect(sources.spokeSource().sepolia).toEqual({ address: [addr(0x31), addr(0x32), addr(0x33), addr(0x34), addr(0x35)], startBlock: 110 });
+    expect(sources.hubSource()[KEY]).toEqual({ address: [addr(0x21), addr(0x22), addr(0x23)], startBlock: 90 });
+    expect(sources.spokeSource()[KEY]).toEqual({ address: [addr(0x31), addr(0x32), addr(0x33), addr(0x34), addr(0x35)], startBlock: 110 });
   });
 
   it("follows vault tokens every RiskModule announces later, from Avana's deployment", () => {
-    const tokens = sources.vaultTokenSource().sepolia!;
+    const tokens = sources.vaultTokenSource()[KEY]!;
     expect(tokens.startBlock).toBe(100);
     expect(tokens.address).toMatchObject({ address: [addr(0x101), addr(0x301)], parameter: "vaultToken", event: { name: "MarketActivated" } });
   });
 
   it("follows the manifest's vault tokens from their deployment blocks", () => {
-    expect(sources.vaultTokenListedSource().sepolia).toMatchObject({ startBlock: 120 });
+    expect(sources.vaultTokenListedSource()[KEY]).toMatchObject({ startBlock: 120 });
   });
 
   it("follows no flash liquidator on a chain whose manifest lists none", () => {
@@ -95,17 +94,17 @@ describe("indexer sources", () => {
   });
 
   it("follows every Spoke a manifest Hub adds later, a Lend Spoke included", () => {
-    const added = sources.spokeAddedSource().sepolia!;
+    const added = sources.spokeAddedSource()[KEY]!;
     expect(added.startBlock).toBe(90);
     expect(added.address).toMatchObject({ address: [addr(0x21), addr(0x22), addr(0x23)], parameter: "spoke", event: { name: "AddSpoke" } });
   });
 
   it("follows the pool both markets of a concentrated-liquidity pool share, once", () => {
-    expect(sources.ammPoolSource()).toEqual({ sepolia: { address: [addr(0x70)], startBlock: 100 } });
+    expect(sources.ammPoolSource()).toEqual({ [KEY]: { address: [addr(0x70)], startBlock: 100 } });
   });
 
   it("gives the sampler every Hub, Spoke and market, and starts it at the first Lend Spoke", () => {
-    const d = sources.deploymentOf(SEPOLIA);
+    const d = sources.deploymentOf(CHAIN_ID);
     expect(d.hubs.map((h) => [h.address, h.label, h.tier])).toEqual([
       [addr(0x21), "Stable LP", 1],
       [addr(0x22), "Core", 2],
@@ -116,22 +115,27 @@ describe("indexer sources", () => {
       [1n, "full-range", addr(0x101)],
       [2n, "custom-range", addr(0x101)],
     ]);
-    expect(sources.samplerSource().sepolia).toMatchObject({ startBlock: 125 });
+    expect(sources.samplerSource()[KEY]).toMatchObject({ startBlock: 125 });
   });
 
   it("maps a RiskModule to its integration and an AaveAdapter to its LPVault", () => {
-    expect(sources.integrationOfRiskModule(SEPOLIA, addr(0x301))).toEqual({ integrationId: 3, kind: "uniswap-v4" });
-    expect(sources.integrationOfRiskModule(SEPOLIA, addr(0x999))).toBeUndefined();
-    expect(sources.lpVaultOfAdapter(SEPOLIA, addr(0x103))).toBe(addr(0x100));
+    expect(sources.integrationOfRiskModule(CHAIN_ID, addr(0x301))).toEqual({ integrationId: 3, kind: "uniswap-v4" });
+    expect(sources.integrationOfRiskModule(CHAIN_ID, addr(0x999))).toBeUndefined();
+    expect(sources.lpVaultOfAdapter(CHAIN_ID, addr(0x103))).toBe(addr(0x100));
   });
 
   it("follows the Uniswap v4 LPVault's own events and every hook it approves, from Avana's deployment", () => {
-    expect(sources.v4IntegrationSource()).toEqual({ sepolia: { address: [addr(0x300)], startBlock: 108 } });
-    const hooks = sources.loopHookSource().sepolia!;
+    expect(sources.v4IntegrationSource()).toEqual({ [KEY]: { address: [addr(0x300)], startBlock: 108 } });
+    const hooks = sources.loopHookSource()[KEY]!;
     expect(hooks.startBlock).toBe(100);
     expect(hooks.address).toMatchObject({ address: [addr(0x300)], parameter: "hook", event: { name: "HookApprovalSet" } });
     // The executor is the hook's EXECUTOR(), announced by no event: matched by topic, filtered by the handlers.
-    expect(sources.loopExecutorSource()).toEqual({ sepolia: { startBlock: 100 } });
+    expect(sources.loopExecutorSource()).toEqual({ [KEY]: { startBlock: 100 } });
+  });
+
+  it("indexes the manifest's chain over RPC_URL and RPC_URL_FALLBACK", () => {
+    expect(sources.activeChains.map((c) => c.id)).toEqual([CHAIN_ID]);
+    expect(sources.chainSources()).toEqual({ [KEY]: { id: CHAIN_ID, rpc: ["http://127.0.0.1:1", "http://127.0.0.1:2"], ws: undefined, reorgWindow: 600, ethGetLogsBlockRange: 10_000 } });
   });
 
   it("follows no PoolManager on a chain whose manifest names none", () => {

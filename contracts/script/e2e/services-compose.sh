@@ -45,8 +45,8 @@ RPC="${RPC_ANVIL:-http://127.0.0.1:8545}"
 # The containers reach the host's node through host.docker.internal.
 RPC_IN="${RPC/127.0.0.1/host.docker.internal}"
 RPC_IN="${RPC_IN/localhost/host.docker.internal}"
-# The monitor refuses a fallback equal to its primary. A rehearsal has one node, so the fallback reaches the same node
-# through a second host name (anvil-fallback, compose.anvil.yaml).
+# The indexer and the monitor refuse a fallback equal to the primary. A rehearsal has one node, so the fallback reaches
+# the same node through a second host name (anvil-fallback, compose.anvil.yaml).
 RPC_FB="${RPC_IN/host.docker.internal/anvil-fallback}"
 
 for t in docker openssl curl node; do command -v "$t" >/dev/null || { echo "not run: $t missing"; exit 3; }; done
@@ -73,13 +73,11 @@ cp "$WORK/tls/server.pem" "$WORK/tls/client-ca.pem"
 chmod 644 "$WORK/tls/"*
 
 cat > "$WORK/indexer.env" <<EOF
-INDEXER_NETWORK_SET=production
 INDEXER_DATABASE=pglite
-CHAIN_ID_MAINNET=31337
 AVANA_MANIFEST=/local/$MANIFEST_FILE
-RPC_MAINNET=$RPC_IN
-RPC_MAINNET_FALLBACK=$RPC_FB
-RPC_MAINNET_WS=${RPC_IN/http/ws}
+RPC_URL=$RPC_IN
+RPC_URL_FALLBACK=$RPC_FB
+RPC_URL_WS=${RPC_IN/http/ws}
 DATABASE_SCHEMA=rehearsal
 INDEXER_EXPORT_KEYS=keeper:$EXPORT_SECRET
 PONDER_TELEMETRY_DISABLED=true
