@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -26,12 +27,31 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
       className="relative overflow-hidden rounded-radius-xl border border-border/70 bg-card p-5 md:p-6"
       data-testid="lend-featured-gho"
     >
-      {/* Decoration on the right side, in the brand colour. */}
+      {/* The card's art: someone saving GHO in a piggy bank. The whole scene beside the text on wide screens, a
+          cropped banner above it on narrow ones. */}
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/3 md:w-1/2">
         <div className="absolute inset-0 bg-gradient-to-l from-brand/15 via-brand/5 to-transparent" />
-        <div className="absolute -right-10 -top-16 size-56 rounded-full bg-brand/20 blur-3xl" />
-        <div className="absolute -bottom-20 right-24 size-48 rounded-full bg-brand/10 blur-3xl" />
       </div>
+      <Image
+        src="/illustrations/gho-savings.svg"
+        alt=""
+        aria-hidden
+        width={800}
+        height={232}
+        unoptimized
+        className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-auto lg:block"
+        data-testid="lend-featured-gho-art"
+      />
+      <Image
+        src="/illustrations/gho-savings-phone.svg"
+        alt=""
+        aria-hidden
+        width={420}
+        height={232}
+        unoptimized
+        className="pointer-events-none relative mx-auto -mt-1 mb-3 block h-auto w-full max-w-[380px] lg:hidden"
+        data-testid="lend-featured-gho-art-narrow"
+      />
 
       <div className="relative flex items-start justify-between gap-3">
         <span className="flex size-12 items-center justify-center rounded-full bg-muted">
