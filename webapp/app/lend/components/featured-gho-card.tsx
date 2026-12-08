@@ -30,7 +30,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
       {/* The card's art: someone saving GHO in a piggy bank. The whole scene beside the text on wide screens, a
           cropped banner above it on narrow ones. */}
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/3 md:w-1/2">
-        <div className="absolute inset-0 bg-gradient-to-l from-brand/15 via-brand/5 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#2EBA4A]/15 via-[#2EBA4A]/5 to-transparent" />
       </div>
       <Image
         src="/illustrations/gho-savings.svg"
@@ -46,7 +46,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         src="/illustrations/gho-savings-phone.svg"
         alt=""
         aria-hidden
-        width={420}
+        width={490}
         height={232}
         unoptimized
         className="pointer-events-none relative mx-auto -mt-1 mb-3 block h-auto w-full max-w-[380px] lg:hidden"
@@ -80,10 +80,10 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* A primary CTA: the brand fill with white text in both themes (B2), like every other primary button. */}
+        {/* The primary CTA in GHO green (the art's darker green, so the white text keeps its contrast) in both themes. */}
         <Link
           href={actionPagePath("lend", "deposit", { market: gho.marketId })}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 text-[15px] font-medium text-brand-foreground transition-colors hover:bg-brand/90"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#1E8F37] px-6 text-[15px] font-medium text-white transition-colors hover:bg-[#1A7D30]"
         >
           {t("Deposit")}
         </Link>
