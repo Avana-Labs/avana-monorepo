@@ -43,13 +43,38 @@ export function networkSwitchTabs(current: string | null = null): NetworkSwitchT
 
 /**
  * A tab: the same width and classes whatever its label and state, so switching never moves the logo, the nav or the
- * icons. The active tab is a raised pill on the grey track: white with a soft shadow in light mode, the raised
- * surface in dark mode (the page background there is darker than the track). Its label is the foreground colour, the
- * other tab's is muted and brightens on hover; a hover fill would look like the dark-mode pill. `aria-checked` sets
- * the active look, so both tabs share one class list.
+ * icons. The active tab is an Avana-cyan pill with white text and a white icon, filling the round track up to a
+ * barely-there gap; the other tab's label is muted and brightens on hover. `aria-checked` sets the active look, so
+ * both tabs share one class list.
  */
 const TAB_CLASS =
-  "inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[4px] px-1.5 text-[13px] leading-none text-muted-foreground outline-none transition-[color,background-color,box-shadow] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-elev-1 dark:aria-checked:bg-surface-raised"
+  "group inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] leading-none text-muted-foreground outline-none transition-[color,background-color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-brand aria-checked:text-white aria-checked:hover:text-white"
+
+/** The Ethereum mark alone, without the coin's circle, in the tab's text colour. */
+function EthereumGlyph() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="currentColor">
+      <path d="M8 1 3.6 8.2 8 10.8l4.4-2.6Z" opacity="0.85" />
+      <path d="M8 11.7 3.6 9.1 8 15l4.4-5.9Z" />
+    </svg>
+  )
+}
+
+/** A tab's icon with no circle around it: Avana's mark for Sandbox (white on the active pill), the chain's mark. */
+function TabIcon({ id, src }: { id: NetworkModeId; src: string }) {
+  if (id === "sandbox" || src.includes("base")) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={14}
+        height={14}
+        className="size-3.5 shrink-0 group-aria-checked:brightness-0 group-aria-checked:invert"
+      />
+    )
+  }
+  return <EthereumGlyph />
+}
 
 /**
  * Header tabs show only their logo below 1440px, where the nav needs the room in its longer languages; the label
@@ -58,7 +83,7 @@ const TAB_CLASS =
 const TAB_WIDTH = { header: "w-[30px] min-[1440px]:w-[82px]", menu: "w-[82px]" } as const
 
 /**
- * Sandbox | chain mode, as a two-tab switch on a light grey track (the search field's fill and hairline border), as
+ * Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as
  * tall as the header's icon buttons. A pick runs the in-place network switch (`useNetworkMenu().select`): the tab
  * shows the destination at once, the page stays, and the mode's notice shows when the switch lands. Nothing renders
  * with the network-mode rollout off.
@@ -74,7 +99,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
       role="radiogroup"
       aria-label={t("Network")}
       data-network-switch={variant}
-      className="inline-flex h-8 shrink-0 items-stretch self-center rounded-[6px] border border-border bg-input p-0.5"
+      className="inline-flex h-8 shrink-0 items-stretch self-center rounded-full border border-border bg-input p-px"
     >
       {networkSwitchTabs(network.current).map((tab) => {
         const active = tab.id === network.current
@@ -91,7 +116,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             }}
             className={cn(TAB_CLASS, TAB_WIDTH[variant], "tap-area-y relative")}
           >
-            <img src={tab.icon} alt="" width={14} height={14} className="size-3.5 shrink-0 rounded-full" />
+            <TabIcon id={tab.id} src={tab.icon} />
             <span className={variant === "header" ? "sr-only min-[1440px]:not-sr-only" : undefined}>{tab.label}</span>
           </button>
         )

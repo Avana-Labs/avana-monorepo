@@ -6,9 +6,22 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { LendFeaturedGho } from "@/app/lib/lend-system/read-model"
 import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+
+/**
+ * What the card shows on a test chain: a fixed savings rate and size. Nobody borrows GHO there, so its live supply APY
+ * reads 0%; the card stays the GHO Savings pitch. Sandbox and the market rows keep their own live numbers.
+ */
+export const TEST_CHAIN_GHO_SAVINGS = { supplyApyPct: 5.8, suppliedUsd: 20_200_000 } as const
+
+/** The card's numbers: the fixed ones on a test chain, the market's live ones elsewhere. */
+export function ghoSavingsShown(gho: LendFeaturedGho, mode: NetworkModeId | null): LendFeaturedGho {
+  return mode && networkModeFor(mode).kind === "chain" ? { ...gho, ...TEST_CHAIN_GHO_SAVINGS } : gho
+}
 
 /**
  * The Lend page's featured card: GHO savings, with GHO's live supply APY and the GHO supplied, and a Deposit button
@@ -17,9 +30,11 @@ import { cn } from "@/lib/utils"
 export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
+  const mode = useNetworkMode()
   if (!gho) return null
-  const supplied = gho.suppliedUsd
-  const apy = Number.isFinite(gho.supplyApyPct) ? `${gho.supplyApyPct.toFixed(2)}%` : "—"
+  const shown = ghoSavingsShown(gho, mode)
+  const supplied = shown.suppliedUsd
+  const apy = Number.isFinite(shown.supplyApyPct) ? `${shown.supplyApyPct.toFixed(2)}%` : "—"
 
   return (
     <section
@@ -54,9 +69,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
       />
 
       <div className="relative flex items-start justify-between gap-3">
-        <span className="flex size-12 items-center justify-center rounded-full bg-muted">
-          <TokenIcon symbol="GHO" size="md" eager />
-        </span>
+        <TokenIcon symbol="GHO" pixelSize={56} eager />
       </div>
 
       <div className="relative mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
