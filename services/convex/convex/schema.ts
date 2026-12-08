@@ -1189,6 +1189,33 @@ export default defineSchema({
   }).index("by_key", ["key"]),
 
   /**
+   * The faucet's grants (faucetGrants.ts), one row per (chain, wallet): "pending" while the web app's server runs the
+   * grant (it holds the chain's lock until `lockedUntil`), then "done" with the recorded steps, or "failed" (the next
+   * claim retries it). A chain runs one grant at a time, since every grant signs from the same faucet wallet.
+   */
+  faucetGrants: defineTable({
+    chainId: v.number(),
+    /** The chain's name in the app ("ethereum", "base"), as the grant record shows it. */
+    chain: v.string(),
+    /** Lower case. */
+    wallet: address,
+    status: v.union(v.literal("pending"), v.literal("done"), v.literal("failed")),
+    /** The claim that holds the row; only it may finish the grant. */
+    claimId: v.string(),
+    claimedAt: v.number(),
+    /** A pending claim older than this is stale: its run ended without finishing, and the next claim takes over. */
+    lockedUntil: v.number(),
+    grantedAt: v.optional(v.number()),
+    steps: v.optional(
+      v.array(v.object({ step: v.string(), detail: v.string(), txHash: v.optional(hex), failed: v.optional(v.boolean()) })),
+    ),
+    error: v.optional(v.string()),
+    failedStep: v.optional(v.string()),
+  })
+    .index("by_wallet", ["wallet", "chainId"])
+    .index("by_chain_status", ["chainId", "status"]),
+
+  /**
    * Block timestamps read from Convex's RPC for older activity (`wallet/history:older`), by chain and block number.
    * A row is used only while its hash matches the record's block hash.
    */

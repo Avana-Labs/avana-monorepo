@@ -178,6 +178,10 @@ After the user's wallet submits, the app calls `intents.submit` (signed-in walle
 
 The web app's server opens a session after it verifies a SIWE signature (`siweSessions.open`, keyed by the SHA-256 of the session JWT's ID, at most 7 days), revokes it on logout (`revoke`) or for every device (`revokeWallet`), and checks it (`status`). Each call needs `CONVEX_SESSION_SECRET` (at least 32 characters; unset refuses every call). A Convex JWT carrying that hash as its `sid` claim authorizes per-wallet features only while the session is open (`walletAuth.requireWalletSession`); intents use it. Expired sessions are pruned daily.
 
+## Faucet grants
+
+The web app's faucet (`webapp/app/lib/faucet`) keeps its grants in `faucetGrants`, one row per chain and wallet: `claim` marks it pending and holds the chain's lock (one grant per chain at a time, since every grant signs from the same faucet wallet; a pending claim expires after 6 minutes), `finish` records it done with its steps or failed (the next claim retries it), `recorded` reads a wallet's grants and `chainManifest` serves the deployment's markets, bands, LPVaults and `external` list to the grant. Each call needs `CONVEX_FAUCET_SECRET` (at least 32 characters; unset refuses every call).
+
 ## Wallet activity
 
 `wallet.live.accounts` reads the signed-in wallet's accounts at the head over Convex's RPC: each market's account from its integration's `AaveAdapter.accountOf` (one per wallet and market), then the market Spoke's `getUserAccountData` and each debt reserve's `getUserTotalDebt`. Live reads allow 30 requests per minute per wallet and history allows 20. `wallet.backfill.run` requires the same wallet session and has a separate budget of one run per minute. These three actions check the authenticated wallet before charging its budget.
@@ -186,7 +190,7 @@ The web app's server opens a session after it verifies a SIWE signature (`siweSe
 
 ## Configuration
 
-Convex environment variables: `RPC_<CHAIN>` and `RPC_<CHAIN>_FALLBACK` (`MAINNET`, `BASE`), `INDEXER_EXPORT_URL`, `INDEXER_EXPORT_KEY_ID`, `INDEXER_EXPORT_SECRET` (base64, at least 32 bytes), `LISTING_CONTENT_URL`, `POOL_HISTORY_DAYS`, `CONVEX_SESSION_SECRET`. Each chain's `deployments` row is written from its verified release manifest (schema 2) with `deployments.setFromManifest` (internal; the manifest JSON, the explorer URL and the native USD feed), or field by field with `deployments.setDeployment`.
+Convex environment variables: `RPC_<CHAIN>` and `RPC_<CHAIN>_FALLBACK` (`MAINNET`, `BASE`), `INDEXER_EXPORT_URL`, `INDEXER_EXPORT_KEY_ID`, `INDEXER_EXPORT_SECRET` (base64, at least 32 bytes), `LISTING_CONTENT_URL`, `POOL_HISTORY_DAYS`, `CONVEX_SESSION_SECRET`, `CONVEX_FAUCET_SECRET`. Each chain's `deployments` row is written from its verified release manifest (schema 2) with `deployments.setFromManifest` (internal; the manifest JSON, the explorer URL and the native USD feed), or field by field with `deployments.setDeployment`.
 
 ## Build and test
 

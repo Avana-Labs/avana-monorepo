@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// The faucet's grant records and its lock. The web app's server (app/lib/faucet) grants a signed-in wallet its test
+// funds on a chain once: it claims the (chain, wallet) row, runs the grant, then finishes the row as done (with the
+// steps it recorded) or failed (the next claim retries it). Mutations are serializable, so two requests for one wallet
+// cannot both claim it, and a chain runs one grant at a time: every grant signs from the same faucet wallet, whose
+// nonces two grants side by side would race for. A pending claim whose run ended without finishing (the server
+// function was stopped) holds the lock until `lockedUntil`, then the next claim takes over.
+//
+// The functions are public because their only caller is the web app's server through an external Convex client; each
+// requires `CONVEX_FAUCET_SECRET`, compared in constant time, and fails closed when it is unset or short.
+
+import { v } from "convex/values";
+import { codedError } from "./codedError";
+import { mutation, query } from "./_generated/server";
+
+/** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
+export const LOCK_MS = 6 * 60 * 1000;
+const WALLET = /^0x[0-9a-f]{40}$/;
+const CHAIN = /^[a-z]{1,16}$/;
+const CLAIM_ID = /^[0-9a-f-]{16,64}$/;
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function checkSecret(secret: string): void {
+  const required = process.env.CONVEX_FAUCET_SECRET;
+  if (!required || required.length < 32 || !safeEqual(secret, required)) throw codedError("UNAUTHORIZED: faucet secret required");
+}
+
+function checkWallet(wallet: string): string {
+  const w = wallet.toLowerCase();
+  if (!WALLET.test(w)) throw codedError("INVALID_GRANT: wallet is a 20-byte address");
+  return w;
+}
+
+function checkChainId(chainId: number): void {
+  if (!Number.isSafeInteger(chainId) || chainId <= 0) throw codedError("INVALID_GRANT: chainId is a positive integer");
+}
+
+const step = v.object({ step: v.string(), detail: v.string(), txHash: v.optional(v.string()), failed: v.optional(v.boolean()) });
+
+type Row = {
+  chainId: number;
+  chain: string;
+  wallet: string;
+  grantedAt?: number;
+  steps?: { step: string; detail: string; txHash?: string; failed?: boolean }[];
+};
+
+/** A done row as the faucet answers it: the chain's name, the wallet, when it was granted and its steps. */
+const recordOf = (row: Row) => ({ chainId: row.chainId, chain: row.chain, wallet: row.wallet, grantedAt: row.grantedAt ?? 0, steps: row.steps ?? [] });
+
+/**
+ * Claims the wallet's grant on the chain. "done": the wallet has its grant (the record); "busy": a grant for this wallet
+ * or another on the same chain is running, ask again shortly; "claimed": the caller holds the lock under `claimId` and
+ * runs the grant, then calls `finish`.
+ */
+export const claim = mutation({
+  args: { secret: v.string(), chainId: v.number(), chain: v.string(), wallet: v.string(), claimId: v.string() },
+  handler: async (ctx, { secret, chainId, chain, wallet, claimId }) => {
+    checkSecret(secret);
+    checkChainId(chainId);
+    const w = checkWallet(wallet);
+    if (!CHAIN.test(chain)) throw codedError("INVALID_GRANT: chain is a chain name");
+    if (!CLAIM_ID.test(claimId)) throw codedError("INVALID_GRANT: claimId is a UUID");
+    const now = Date.now();
+    const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
+    if (row?.status === "done") return { state: "done" as const, record: recordOf(row) };
+    const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
+    if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
+    const claimed = { status: "pending" as const, chain, claimId, claimedAt: now, lockedUntil: now + LOCK_MS };
+    if (row) await ctx.db.patch(row._id, { ...claimed, error: undefined, failedStep: undefined, steps: undefined, grantedAt: undefined });
+    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed });
+    return { state: "claimed" as const };
+  },
+});
+
+/**
+ * Finishes the claimed grant: "done" records the steps, "failed" the error (and the step that failed). Only the claim
+ * that holds the row finishes it; a claim that lost the row (it went stale and another took over) changes nothing.
+ */
+export const finish = mutation({
+  args: {
+    secret: v.string(),
+    chainId: v.number(),
+    wallet: v.string(),
+    claimId: v.string(),
+    outcome: v.union(
+      v.object({ status: v.literal("done"), steps: v.array(step) }),
+      v.object({ status: v.literal("failed"), error: v.string(), failedStep: v.optional(v.string()), steps: v.array(step) }),
+    ),
+  },
+  handler: async (ctx, { secret, chainId, wallet, claimId, outcome }) => {
+    checkSecret(secret);
+    checkChainId(chainId);
+    const w = checkWallet(wallet);
+    const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
+    if (!row || row.status !== "pending" || row.claimId !== claimId) return { finished: false };
+    const now = Date.now();
+    if (outcome.status === "done") {
+      await ctx.db.patch(row._id, { status: "done", grantedAt: now, steps: outcome.steps, lockedUntil: now });
+      return { finished: true, record: recordOf({ ...row, grantedAt: now, steps: outcome.steps }) };
+    }
+    await ctx.db.patch(row._id, {
+      status: "failed",
+      steps: outcome.steps,
+      error: outcome.error.slice(0, 500),
+      ...(outcome.failedStep !== undefined ? { failedStep: outcome.failedStep.slice(0, 100) } : {}),
+      lockedUntil: now,
+    });
+    return { finished: true };
+  },
+});
+
+/** The wallet's recorded (done) grants: on one chain when `chainId` is given, else on every chain. */
+export const recorded = query({
+  args: { secret: v.string(), wallet: v.string(), chainId: v.optional(v.number()) },
+  handler: async (ctx, { secret, wallet, chainId }) => {
+    checkSecret(secret);
+    const w = checkWallet(wallet);
+    if (chainId !== undefined) checkChainId(chainId);
+    const rows = await ctx.db
+      .query("faucetGrants")
+      .withIndex("by_wallet", (q) => (chainId === undefined ? q.eq("wallet", w) : q.eq("wallet", w).eq("chainId", chainId)))
+      .collect();
+    return rows.filter((r) => r.status === "done").map(recordOf);
+  },
+});
+
+/**
+ * What a grant's LP lines read from the chain's release manifest, as the deployment row keeps it: the integrations'
+ * LPVaults, the markets with their bands (from `markets`; a market not indexed yet is left out) and the `external`
+ * list. Null for a chain with no deployment.
+ */
+export const chainManifest = query({
+  args: { secret: v.string(), chainId: v.number() },
+  handler: async (ctx, { secret, chainId }) => {
+    checkSecret(secret);
+    checkChainId(chainId);
+    const d = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    if (!d) return null;
+    const markets = [];
+    for (const m of d.markets ?? []) {
+      const indexed = await ctx.db
+        .query("markets")
+        .withIndex("by_key", (q) => q.eq("chainId", chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
+        .unique();
+      if (!indexed) continue;
+      markets.push({
+        marketId: m.marketId,
+        name: m.name,
+        integrationId: m.integrationId,
+        kind: m.kind,
+        pool: m.pool,
+        tokens: m.tokens,
+        bandLower: indexed.bandLower,
+        bandUpper: indexed.bandUpper,
+      });
+    }
+    return {
+      chainId,
+      integrations: (d.integrations ?? []).map((x) => ({ integrationId: x.integrationId, kind: x.kind, lpVault: x.lpVault })),
+      markets,
+      external: (d.external ?? []).map((e) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
+    };
+  },
+});

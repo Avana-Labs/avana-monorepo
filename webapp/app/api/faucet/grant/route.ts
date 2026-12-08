@@ -1,88 +1,84 @@
 import { cookies } from "next/headers"
+import type { ChainKey } from "@/app/lib/chains"
+import { faucetFromEnv } from "@/app/lib/faucet/server"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
-import { assertSameOrigin, assertSameOriginRead } from "../../_lib/request-guards"
+import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
 /**
- * Test funds for the signed-in wallet, from the operator faucet. The faucet listens on 127.0.0.1 only,
- * so the app asks it from the server, for the wallet of the session cookie, never for an address the browser names.
- * FAUCET_URL (server-only) is set where a faucet runs; elsewhere the route answers 404.
+ * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet wallet mints the test
+ * tokens, tops up gas and mints the LP positions, for the wallet of the session cookie, never for an address the
+ * browser names. Grant records and the one-grant-at-a-time lock are in Convex (faucetGrants). A deployment without
+ * the faucet's server-only settings (app/lib/faucet/server.ts) answers 404.
  *
- *   POST {}                                  every network the faucet serves, once each, safe to repeat (the one-click
- *                                            "Enter the testnet"). The faucet answers { wallet, grants, failed }: 201 when
- *                                            this call granted a network, 200 when all were granted already, 500 when one
- *                                            failed (the others are kept; the next call retries only the failed one)
- *   POST { "chain": "ethereum" | "base" }   one network: grants once per wallet and chain; a repeat returns the record
+ *   POST {}                                  every chain the faucet serves, once each, safe to repeat (the one-click
+ *                                            onboarding button): { wallet, grants, failed }, 201 when this call granted
+ *                                            a chain, 200 when all were granted already, 500 when one failed (the others
+ *                                            are kept; the next call retries only the failed one)
+ *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record
  *   GET                                      the recorded grants
- *   GET  ?chain=ethereum|base               one network's recorded grant, or 404
- *   GET  ?chains                            the networks this deployment's faucet serves
+ *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
+ *   GET  ?chains                            the chains this deployment's faucet serves
  */
 
-/** A full grant (gas, tokens, three LP mints) takes about 70 s on Sepolia: keep the function alive for it. */
+/** A full grant (gas, tokens, three LP mints) takes about 70 s: keep the function alive for it. */
 export const maxDuration = 300
 
-const CHAINS = new Set(["ethereum", "base"])
 const NO_STORE = { "cache-control": "no-store" }
-
-function faucetUrl(): string | null {
-  return process.env.FAUCET_URL?.trim().replace(/\/+$/, "") || null
-}
-
-function faucetChains() {
-  const configured = process.env.FAUCET_CHAINS
-  if (configured === undefined) return [...CHAINS]
-  return [...new Set(configured.split(",").map((chain) => chain.trim()).filter((chain) => CHAINS.has(chain)))]
-}
+const MAX_BODY = 4 * 1024
 
 async function sessionWallet(): Promise<string | null> {
   const session = (await cookies()).get("avana_siwe")?.value
   return (await readActiveSiweSession(session))?.wallet ?? null
 }
 
-async function relay(response: Response): Promise<Response> {
-  const body = await response.text()
-  return new Response(body, { status: response.status, headers: { "content-type": "application/json", ...NO_STORE } })
-}
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE })
 
 export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
-  const base = faucetUrl()
-  if (!base) return Response.json({ error: "no faucet on this network" }, { status: 404, headers: NO_STORE })
+  const faucet = faucetFromEnv()
+  if (!faucet) return json({ error: "no faucet in this deployment" }, 404)
+  if (!(await rateLimitShared(`faucet-grant:${clientKey(req)}`, 10, 60_000))) return json({ error: "too many grant requests" }, 429)
   const wallet = await sessionWallet()
-  if (!wallet) return Response.json({ error: "sign in first" }, { status: 401, headers: NO_STORE })
-  const { chain } = ((await req.json().catch(() => ({}))) ?? {}) as { chain?: unknown }
-  // No chain: every network the faucet serves. A named chain must be one this deployment's faucet serves.
-  if (chain !== undefined && (typeof chain !== "string" || !faucetChains().includes(chain))) {
-    return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
+  if (!wallet) return json({ error: "sign in first" }, 401)
+  if (!(await rateLimitShared(`faucet-grant-wallet:${wallet.toLowerCase()}`, 5, 60_000))) {
+    return json({ error: "too many grant requests" }, 429)
   }
+  const text = await req.text().catch(() => "")
+  if (text.length > MAX_BODY) return json({ error: "body too large" }, 413)
+  let body: { chain?: unknown } = {}
   try {
-    return await relay(
-      await fetch(`${base}/v1/grant`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(chain === undefined ? { wallet } : { chain, wallet }),
-      }),
-    )
+    body = ((text ? JSON.parse(text) : {}) ?? {}) as typeof body
   } catch {
-    return Response.json({ error: "the faucet is not running" }, { status: 502, headers: NO_STORE })
+    body = {}
   }
+  const { chain } = body
+  // No chain: every chain the faucet serves. A named chain must be one this deployment's faucet serves.
+  if (chain === undefined) {
+    const all = await faucet.grantAll(wallet)
+    return json(all, all.status)
+  }
+  if (typeof chain !== "string" || !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
+  const result = await faucet.grant(chain, wallet)
+  if (!result.ok) return json({ error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) }, result.status)
+  return json(result.record, result.existing ? 200 : 201)
 }
 
 export async function GET(req: Request) {
   if (!assertSameOriginRead(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
-  const base = faucetUrl()
+  const faucet = faucetFromEnv()
   const params = new URL(req.url).searchParams
-  if (params.has("chains")) return Response.json({ chains: base ? faucetChains() : [] }, { headers: NO_STORE })
-  if (!base) return Response.json({ error: "no faucet on this network" }, { status: 404, headers: NO_STORE })
+  if (params.has("chains")) return json({ chains: faucet ? faucet.chains() : [] })
+  if (!faucet) return json({ error: "no faucet in this deployment" }, 404)
+  if (!(await rateLimitShared(`faucet-read:${clientKey(req)}`, 60, 60_000))) return json({ error: "too many requests" }, 429)
   const wallet = await sessionWallet()
-  if (!wallet) return Response.json({ error: "sign in first" }, { status: 401, headers: NO_STORE })
+  if (!wallet) return json({ error: "sign in first" }, 401)
   const chain = params.get("chain")
-  if (chain !== null && !faucetChains().includes(chain)) {
-    return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
-  }
+  if (chain !== null && !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
   try {
-    const query: Record<string, string> = chain === null ? { wallet } : { chain, wallet }
-    return await relay(await fetch(`${base}/v1/grant?${new URLSearchParams(query)}`))
+    if (chain === null) return json({ wallet, grants: await faucet.lookupAll(wallet) })
+    const record = await faucet.lookup(chain as ChainKey, wallet)
+    return record ? json(record) : json({ error: "no grant" }, 404)
   } catch {
-    return Response.json({ error: "the faucet is not running" }, { status: 502, headers: NO_STORE })
+    return json({ error: "the grant store is unavailable" }, 503)
   }
 }

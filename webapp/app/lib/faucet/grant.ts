@@ -1,0 +1,183 @@
+import "server-only"
+import { getAddress, parseEther, parseUnits, type Address, type Hex } from "viem"
+import { checkChain, mintData, tokenDecimals, tokenMinter, type Rpc } from "./chain"
+import type { TokenLine } from "./grants"
+import { lpCandidates, lpRoles, planLp, roleName, type LpManifest, type LpPlan, type LpRole } from "./lp-mint"
+import { LineFailed, resolveLine } from "./manifest"
+
+/**
+ * How a grant is carried out on a chain: the chain id is checked, the wallet is topped up to the gas amount from the
+ * faucet wallet when it holds less, each token line is minted to the wallet by the faucet wallet (TestToken.mint, the
+ * faucet wallet being the tokens' minter), then the faucet wallet mints the "Loop LP" position and one per venue with
+ * the wallet as owner, unpledged (lp-mint.ts). A token the faucet wallet cannot mint fails its line only; each LP line
+ * fails on its own (no such market listed, a token it cannot mint, a revert) without failing the grant.
+ * No step charges the front-end fee: the faucet is not an app action, and it never calls the app's fee module.
+ */
+
+export interface GrantStep {
+  readonly step: string
+  readonly detail: string
+  /** Transaction hash, for steps that send one. */
+  readonly txHash?: Hex
+  /** A line the chain cannot serve (no such token or feed, a token the faucet does not mint); the grant goes on. */
+  readonly failed?: true
+}
+
+export class StepFailed extends Error {
+  constructor(
+    readonly step: string,
+    readonly done: readonly GrantStep[],
+    cause: unknown,
+  ) {
+    super(`grant step "${step}" failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+  }
+}
+
+/**
+ * The faucet wallet on one chain. Sends take an explicit nonce, so one grant's mints go out together and are
+ * confirmed after; a chain runs one grant at a time (the Convex lock), so the nonces never race.
+ */
+export interface Minter {
+  readonly address: Address
+  /** The next nonce, pending transactions counted. */
+  nonce(): Promise<number>
+  /** Signs and sends; returns the transaction hash. */
+  send(tx: { readonly to: Address; readonly data?: Hex; readonly value?: bigint; readonly nonce: number }): Promise<Hex>
+  /** Waits for the transaction's receipt; true when it succeeded. */
+  confirmed(hash: Hex): Promise<boolean>
+}
+
+export interface ChainGrantOptions {
+  readonly rpc: Rpc
+  /** The chain id the app runs this chain on: the RPC must report it. */
+  readonly chainId: number
+  readonly minter: Minter
+  /** Native ETH the wallet is topped up to from the faucet wallet, in ETH; "0" gives none. */
+  readonly gasEth: string
+  readonly tokens: readonly TokenLine[]
+  /** The chain's release manifest, read when the grant runs (Convex's deployment row). */
+  readonly manifest: () => Promise<LpManifest | null>
+}
+
+/** Runs every step of a grant in order; the first step that fails as a whole stops it and is named in the error. */
+export async function runGrant(options: ChainGrantOptions, wallet: Address): Promise<GrantStep[]> {
+  const { rpc, minter } = options
+  const done: GrantStep[] = []
+  const step = async <T,>(name: string, action: () => Promise<T>): Promise<T> => {
+    try {
+      return await action()
+    } catch (error) {
+      throw new StepFailed(name, done, error)
+    }
+  }
+  const chainId = await step("check chain", () => checkChain(rpc, options.chainId))
+  done.push({ step: "check chain", detail: `chain ${chainId}` })
+  const manifest = await step("manifest", async () => {
+    const m = await options.manifest()
+    if (!m) throw new Error(`no deployment of chain ${chainId} in Convex`)
+    return m
+  })
+  let nonce = await step("nonce", () => minter.nonce())
+  const sent: { step: GrantStep; hash: Hex }[] = []
+
+  const gasWei = parseEther(options.gasEth)
+  if (gasWei > 0n) {
+    await step("gas", async () => {
+      const balance = BigInt((await rpc.request({ method: "eth_getBalance", params: [wallet, "latest"] })) as string)
+      if (balance >= gasWei) {
+        done.push({ step: "gas", detail: `${options.gasEth} ETH already held` })
+        return
+      }
+      const hash = await minter.send({ to: wallet, value: gasWei - balance, nonce })
+      nonce++
+      sent.push({ step: { step: "gas", detail: `topped up to ${options.gasEth} ETH (${gasWei - balance} wei)`, txHash: hash }, hash })
+    })
+  }
+
+  for (const line of options.tokens) {
+    const name = `token ${line.symbol}`
+    let token
+    try {
+      token = await resolveLine(rpc, manifest.external, line)
+    } catch (error) {
+      if (!(error instanceof LineFailed)) throw new StepFailed(name, done, error)
+      done.push({ step: name, detail: error.message, failed: true })
+      continue
+    }
+    const minterOf = await step(name, () => tokenMinter(rpc, token.address))
+    if (minterOf === null || getAddress(minterOf) !== getAddress(minter.address)) {
+      done.push({ step: name, detail: `${token.symbol} is not minted by the faucet wallet`, failed: true })
+      continue
+    }
+    const units = await step(name, async () => parseUnits(token.amount, await tokenDecimals(rpc, token.address)))
+    const hash = await step(name, () => minter.send({ to: token.address, data: mintData(wallet, units), nonce }))
+    nonce++
+    sent.push({ step: { step: name, detail: `${token.amount} ${token.symbol} (${units} units) minted`, txHash: hash }, hash })
+  }
+
+  // LP lines: each prepared (pool tokens minted to the faucet wallet, approvals) along with the token mints, then minted
+  // to the wallet once its preparation is confirmed. A line that fails is recorded and the grant goes on.
+  const lp = new Map<LpRole, GrantStep>()
+  const failLine = (role: LpRole, error: unknown) =>
+    lp.set(role, { step: `${roleName(role)} LP`, detail: error instanceof Error ? error.message : String(error), failed: true })
+  const prepared: { role: LpRole; plan: LpPlan; hashes: Hex[] }[] = []
+  const roles = lpRoles(manifest)
+  const candidates = await lpCandidates(rpc, manifest).catch((error: unknown) => {
+    for (const role of roles) failLine(role, error)
+    return null
+  })
+  for (const role of candidates ? roles : []) {
+    const list = candidates![role] ?? []
+    if (list.length === 0) {
+      failLine(role, new Error(`no ${roleName(role)} market listed on chain ${chainId}`))
+      continue
+    }
+    let plan: LpPlan | undefined
+    let reason: unknown
+    for (const candidate of list) {
+      try {
+        plan = await planLp(rpc, manifest, candidate, minter.address, wallet)
+        break
+      } catch (error) {
+        reason ??= error
+      }
+    }
+    if (!plan) {
+      failLine(role, reason)
+      continue
+    }
+    const hashes: Hex[] = []
+    try {
+      for (const tx of plan.prep) {
+        hashes.push(await minter.send({ to: tx.to, data: tx.data, nonce }))
+        nonce++
+      }
+      prepared.push({ role, plan, hashes })
+    } catch (error) {
+      failLine(role, error)
+    }
+  }
+
+  for (const s of sent) {
+    const ok = await step(s.step.step, () => minter.confirmed(s.hash))
+    if (!ok) throw new StepFailed(s.step.step, done, new Error(`transaction ${s.hash} reverted`))
+    done.push(s.step)
+  }
+
+  for (const { role, plan, hashes } of prepared) {
+    try {
+      for (const hash of hashes) if (!(await minter.confirmed(hash))) throw new Error(`preparation transaction ${hash} reverted`)
+      const hash = await minter.send({ to: plan.position.to, data: plan.position.data, nonce })
+      nonce++
+      if (!(await minter.confirmed(hash))) throw new Error(`position mint ${hash} reverted`)
+      lp.set(role, { step: `${roleName(role)} LP`, detail: plan.detail, txHash: hash })
+    } catch (error) {
+      failLine(role, error)
+    }
+  }
+  for (const role of roles) {
+    const line = lp.get(role)
+    if (line) done.push(line)
+  }
+  return done
+}
