@@ -7,6 +7,7 @@ import { ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeGeneration } from "@/app/lib/network-mode/client"
 import type { SiteHealth } from "@/app/lib/site-health"
+import { useStatusPageHealth, worseHealth } from "@/app/lib/status-page"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { cn } from "@/lib/utils"
@@ -48,9 +49,11 @@ export function DesktopFooter() {
   const mode = useNetworkMode()
   const generation = useNetworkModeGeneration()
   const [health, setHealth] = useState<SiteHealth | null>(null)
-  // The site's health (empty-states spec, section 5): "Operational" only when markets, wallet reads and prices load.
-  // Until the signal is known, and in the server render, the status keeps its default look.
-  const status = health ?? "operational"
+  const pageHealth = useStatusPageHealth(readsHealth)
+  // The site's health (empty-states spec, section 5): "Operational" only when markets, wallet reads and prices load,
+  // and only while status.avana.cc says so too: the footer shows the worse of the two, so it never disagrees with the
+  // page it links to. Until a signal is known, and in the server render, the status keeps its default look.
+  const status = worseHealth(health, pageHealth) ?? "operational"
   const statusLabel = status === "outage" ? t("Outage") : status === "degraded" ? t("Degraded") : t("Operational")
 
   return (
