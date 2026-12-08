@@ -1,10 +1,12 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { Check, LoaderCircle } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { atomicBatching, refreshAtomicBatching, subscribeAtomicBatching } from "@/app/lib/routers/atomic-batch"
 import {
+  batchedWalletSteps,
   hasExtraWalletSteps,
   subscribeWalletStepProgress,
   walletStepProgress,
@@ -45,6 +47,7 @@ export function walletStepLabel(step: WalletStep, actionLabel: string, t: Transl
               : t("Authorise this transfer (no gas)"),
       }
     case "transaction":
+      if (step.batched) return { prefix: "", text: t("Confirm in wallet") }
       return { prefix: t("Confirm"), text: t(actionLabel) }
   }
 }
@@ -57,6 +60,14 @@ function useWalletStepProgress(live: boolean) {
     () => (live ? walletStepProgress() : NO_PROGRESS),
     () => NO_PROGRESS,
   )
+}
+
+/** Whether the connected wallet sends atomic batches, asked again whenever a plan has setup steps to fold. */
+function useAtomicBatching(hasSetup: boolean) {
+  useEffect(() => {
+    if (hasSetup) void refreshAtomicBatching()
+  }, [hasSetup])
+  return useSyncExternalStore(subscribeAtomicBatching, atomicBatching, () => false)
 }
 
 function StatusIcon({ status }: { status: WalletStepStatus }) {
@@ -74,8 +85,9 @@ const STATUS_LABEL: Record<WalletStepStatus, string> = {
 
 /**
  * The wallet prompts of a router action, one line each in order. On the review it lists what the wallet will ask
- * for; with `live`, during execution, it marks each prompt pending, waiting for the wallet, or done. Renders nothing
- * when the plan is only the router transaction.
+ * for; with `live`, during execution, it marks each prompt pending, waiting for the wallet, or done. A wallet that
+ * sends atomic batches gets one line, "Confirm in wallet", for the whole plan. Renders nothing when the plan is only
+ * the router transaction.
  */
 export function ActionWalletSteps({
   steps,
@@ -88,15 +100,18 @@ export function ActionWalletSteps({
 }) {
   const { t } = useTranslation()
   const progress = useWalletStepProgress(live)
-  if (!hasExtraWalletSteps(steps)) return null
-  const statuses = live ? walletStepStatuses(steps, progress) : null
+  const hasSetup = hasExtraWalletSteps(steps)
+  const batches = useAtomicBatching(hasSetup)
+  if (!steps || !hasSetup) return null
+  const shown = batches ? batchedWalletSteps(steps) : steps
+  const statuses = live ? walletStepStatuses(shown, progress) : null
 
   return (
     // Plain lines under a thin divider, as the summary above them (A12): no filled box on the review.
     <div className="border-t border-border/70 pt-1" data-testid="action-wallet-steps">
       <div className={cn(ACTION_INSET_CLASS, "pb-1 pt-3.5 text-[14px] text-muted-foreground")}>{t("Wallet steps")}</div>
       <ol className="pb-2">
-        {steps.map((step, index) => {
+        {shown.map((step, index) => {
           const { prefix, text } = walletStepLabel(step, actionLabel, t)
           const status = statuses?.[index]
           return (
@@ -117,8 +132,12 @@ export function ActionWalletSteps({
                 <span className="w-4 shrink-0 text-center text-[12px] tabular-nums text-muted-foreground">{index + 1}</span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="text-muted-foreground">{prefix}</span>
-                <span className="text-muted-foreground"> · </span>
+                {prefix ? (
+                  <>
+                    <span className="text-muted-foreground">{prefix}</span>
+                    <span className="text-muted-foreground"> · </span>
+                  </>
+                ) : null}
                 <span>{text}</span>
               </span>
               {step.oneTime ? (
