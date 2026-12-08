@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
+import { refreshAtomicBatching, setAtomicBatchProbe } from "@/app/lib/routers/atomic-batch"
 import { reportWalletStep, resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
 
 const USDT = "0x00000000000000000000000000000000000000e2" as const
@@ -12,9 +13,13 @@ const firstRepay: WalletStep[] = [
   { kind: "transaction" },
 ]
 
-afterEach(() => {
+beforeEach(() => setAtomicBatchProbe(async () => false))
+
+afterEach(async () => {
   cleanup()
   resetWalletStepProgress()
+  await act(() => refreshAtomicBatching())
+  setAtomicBatchProbe(undefined)
 })
 
 describe("ActionWalletSteps", () => {
@@ -28,6 +33,16 @@ describe("ActionWalletSteps", () => {
       "4Confirm · Repay",
     ])
     expect(screen.getAllByRole("button", { name: "More information about One-time" })).toHaveLength(2)
+  })
+
+  it("shows one line, Confirm in wallet, for a wallet that sends atomic batches", async () => {
+    setAtomicBatchProbe(async () => true)
+    render(<ActionWalletSteps steps={firstRepay} actionLabel="Repay" live />)
+    expect(await screen.findByText("Confirm in wallet")).toBeInTheDocument()
+    const lines = () => screen.getAllByTestId("action-wallet-step")
+    expect(lines().map((line) => line.textContent)).toEqual(["Confirm in walletPending"])
+    act(() => reportWalletStep({ kind: "transaction", phase: "waiting" }))
+    expect(lines()[0]!.dataset.status).toBe("waiting")
   })
 
   it("shows nothing when the plan is only the transaction", () => {
