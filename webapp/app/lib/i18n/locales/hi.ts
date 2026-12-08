@@ -2365,6 +2365,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} उधार नहीं ले सकते",
   "No swaps here": "यहाँ स्वैप नहीं",
   "Pair not supported": "जोड़ी समर्थित नहीं",
+
+  "Pair unavailable": "जोड़ी उपलब्ध नहीं",
+
+  "Enter amount": "राशि दर्ज करें",
+
+  "Risky": "जोखिम भरा",
+
+  "{pct}% impact": "{pct}% प्रभाव",
   "Quote failed": "कोट विफल",
   "Invalid amount": "अमान्य राशि",
   "Minimum {amount}": "न्यूनतम {amount}",
@@ -2416,6 +2424,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "आपके {pair} LP से",
   "Lowest borrow rate": "सबसे कम उधार दर",
+  // C40: For you's fallback cards.
+  "Test tokens": "टेस्ट टोकन",
+  "Faucet": "फॉसेट",
+  "Empty wallet": "खाली वॉलेट",
+  "Deepest market": "सबसे गहरा बाज़ार",
+  "Protect the Hub": "हब की रक्षा करें",
+  "Any token": "कोई भी टोकन",
+  "MEV protected": "MEV से सुरक्षित",
   "Feed": "फ़ीड",
   "Updates": "अपडेट",
   "Latest price": "नवीनतम मूल्य",

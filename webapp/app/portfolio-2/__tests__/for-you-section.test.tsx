@@ -20,6 +20,9 @@ const state = vi.hoisted(() => ({
   tokens: [] as unknown[],
   holdings: [] as unknown[],
   borrow: null as unknown,
+  loaded: true,
+  points: 0,
+  mode: null as string | null,
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -30,8 +33,10 @@ vi.mock("@/app/components/hot-markets/use-hot-markets", () => ({
   useHotMarkets: () => ({ markets: state.markets, loading: state.loading }),
 }))
 vi.mock("../use-depositable-tokens", () => ({
-  useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings }),
+  useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings, loaded: state.loaded }),
 }))
+vi.mock("@/app/lib/rewards/use-wallet-rewards", () => ({ useWalletRewards: () => ({ availablePoints: state.points }) }))
+vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => state.mode }))
 vi.mock("@/app/components/token-icon", () => ({
   TokenIcon: ({ symbol, size }: { symbol: string; size?: string }) => <span data-token-icon={symbol} data-size={size} />,
 }))
@@ -87,6 +92,9 @@ beforeEach(() => {
   state.tokens = []
   state.holdings = []
   state.borrow = borrowSession()
+  state.loaded = true
+  state.points = 0
+  state.mode = null
 })
 
 afterEach(() => {
@@ -205,7 +213,7 @@ describe("For you", () => {
     expect(cardOf("loop")!.querySelector("[data-for-you-corner-mark] [data-token-icon]")?.getAttribute("data-token-icon")).toBe("WETH")
   })
 
-  it("holds three placeholders while the markets load, and shows nothing when there are none", () => {
+  it("holds three placeholders while the markets load, then always three cards, with no market at all", () => {
     state.markets = []
     state.borrow = null
     state.loading = true
@@ -214,8 +222,54 @@ describe("For you", () => {
 
     cleanup()
     state.loading = false
-    const { container } = render(<ForYouSection />)
-    expect(container.innerHTML).toBe("")
+    render(<ForYouSection />)
+    expect(screen.queryByTestId("for-you-card-skeleton")).toBeNull()
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["loop", "umbrella", "swap"])
+    expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/loop")
+    expect(cardOf("umbrella")?.querySelector("a")?.getAttribute("href")).toBe("/umbrella")
+    expect(cardOf("swap")?.querySelector("a")?.getAttribute("href")).toBe("/swap")
+  })
+
+  // C40 (Josue, 8 Dec 2026): on a new network every supply APY is 0%, so a wallet with one lend deposit saw only the
+  // Borrow card and empty space.
+  it("fills a new network's strip to three: Borrow, then Loop and Umbrella named by their action where no rate earns", () => {
+    state.markets = [
+      market({ id: "usdc", product: "lend", name: "USDC", apyPct: 0 }),
+      market({ id: "loop-usdc-usdt", product: "loop", name: "USDC/USDT", apyPct: 0 }),
+      market({ id: "stk-gho", product: "umbrella", name: "GHO", apyPct: 0 }),
+    ]
+    state.borrow = borrowSession({ "pool-usdc-usdt": 1_000_000n })
+    render(<ForYouSection />)
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["borrow", "loop", "umbrella"])
+    expect(cardOf("borrow")).toHaveTextContent("With your {pair} LP".replace("{pair}", "USDC/USDT"))
+    expect(cardOf("loop")!.querySelector("[data-for-you-rate]")?.textContent).toBe("Loop")
+    expect(headline("loop")).toBe("USDC/USDT")
+    expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/actions/loop/loop?market=loop-usdc-usdt&return=%2Fportfolio")
+    expect(cardOf("umbrella")!.querySelector("[data-for-you-rate]")?.textContent).toBe("Stake")
+    // Every card is the same card: one link, the figure first, the token in the corner.
+    for (const card of cards()) {
+      expect(card.querySelectorAll("a")).toHaveLength(1)
+      expect(card.querySelector("a > :not([data-for-you-corner-mark])")?.hasAttribute("data-for-you-rate")).toBe(true)
+      expect(card.textContent).not.toMatch(/0\.00%/)
+    }
+  })
+
+  it("offers a brand-new empty wallet test tokens, and a wallet with points its rewards", () => {
+    state.markets = []
+    state.borrow = null
+    state.mode = "ethereum-sepolia"
+    render(<ForYouSection />)
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["faucet", "loop", "umbrella"])
+    expect(cardOf("faucet")?.querySelector("a")?.getAttribute("href")).toBe("/onboarding")
+
+    cleanup()
+    state.holdings = [{ symbol: "USDC", balance: 50, valueUsd: 50 }]
+    state.points = 1_250
+    state.markets = [market({ id: "stk-gho", product: "umbrella", name: "GHO", apyPct: 6.1 })]
+    render(<ForYouSection />)
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["loop", "umbrella", "rewards"])
+    expect(cardOf("umbrella")!.querySelector("[data-for-you-rate]")?.textContent).toBe("6.10%")
+    expect(cardOf("rewards")!.querySelector("[data-for-you-rate]")?.textContent).toBe("1,250")
   })
 
   it("opens the notifications panel from Show more, and leaves an open panel open", () => {

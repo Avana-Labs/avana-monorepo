@@ -2433,6 +2433,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} nicht leihbar",
   "No swaps here": "Hier keine Swaps",
   "Pair not supported": "Paar nicht unterstützt",
+
+  "Pair unavailable": "Paar nicht verfügbar",
+
+  "Enter amount": "Betrag eingeben",
+
+  "Risky": "Riskant",
+
+  "{pct}% impact": "{pct}% Auswirkung",
   "Quote failed": "Angebot fehlgeschlagen",
   "Invalid amount": "Ungültiger Betrag",
   "Minimum {amount}": "Mindestens {amount}",
@@ -2484,6 +2492,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} Rendite",
   "With your {pair} LP": "Mit deinem {pair}-LP",
   "Lowest borrow rate": "Niedrigster Kreditzins",
+  // C40: For you's fallback cards.
+  "Test tokens": "Test-Token",
+  "Faucet": "Test-Faucet",
+  "Empty wallet": "Leere Wallet",
+  "Deepest market": "Tiefster Markt",
+  "Protect the Hub": "Schütze den Hub",
+  "Any token": "Jeder Token",
+  "MEV protected": "MEV-geschützt",
   "Feed": "Quelle",
   "Updates": "Aktualisierung",
   "Latest price": "Letzter Preis",

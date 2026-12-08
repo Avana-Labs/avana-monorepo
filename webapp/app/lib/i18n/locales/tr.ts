@@ -2373,6 +2373,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} borç alınamaz",
   "No swaps here": "Burada takas yok",
   "Pair not supported": "Çift desteklenmiyor",
+
+  "Pair unavailable": "Parite kullanılamıyor",
+
+  "Enter amount": "Tutar girin",
+
+  "Risky": "Riskli",
+
+  "{pct}% impact": "%{pct} etki",
   "Quote failed": "Teklif alınamadı",
   "Invalid amount": "Geçersiz tutar",
   "Minimum {amount}": "En az {amount}",
@@ -2424,6 +2432,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "{pair} LP'nizle",
   "Lowest borrow rate": "En düşük borç faizi",
+  // C40: For you's fallback cards.
+  "Test tokens": "Test tokenları",
+  "Faucet": "Musluk",
+  "Empty wallet": "Boş cüzdan",
+  "Deepest market": "En derin piyasa",
+  "Protect the Hub": "Hub'ı koru",
+  "Any token": "Herhangi bir token",
+  "MEV protected": "MEV korumalı",
   "Feed": "Besleme",
   "Updates": "Güncelleme",
   "Latest price": "Son fiyat",

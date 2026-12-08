@@ -2336,6 +2336,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} 대출 불가",
   "No swaps here": "여기서는 스왑 불가",
   "Pair not supported": "지원되지 않는 페어",
+
+  "Pair unavailable": "페어 사용 불가",
+
+  "Enter amount": "금액 입력",
+
+  "Risky": "위험",
+
+  "{pct}% impact": "{pct}% 영향",
   "Quote failed": "견적 실패",
   "Invalid amount": "잘못된 금액",
   "Minimum {amount}": "최소 {amount}",
@@ -2387,6 +2395,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "보유한 {pair} LP로",
   "Lowest borrow rate": "최저 차입 금리",
+  // C40: For you's fallback cards.
+  "Test tokens": "테스트 토큰",
+  "Faucet": "파우셋",
+  "Empty wallet": "빈 지갑",
+  "Deepest market": "가장 깊은 마켓",
+  "Protect the Hub": "허브 보호",
+  "Any token": "모든 토큰",
+  "MEV protected": "MEV 보호",
   "Feed": "피드",
   "Updates": "업데이트",
   "Latest price": "최신 가격",

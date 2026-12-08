@@ -7,9 +7,9 @@
  * offered. Notifications (points, swaps, confirmations) stay in the bell's panel, behind Show more.
  */
 
-export type ForYouProduct = "lend" | "borrow" | "loop"
+export type ForYouProduct = "lend" | "borrow" | "loop" | "umbrella"
 
-/** The strip's cards, in order. */
+/** The wallet's own cards, in order (the strip is then filled to three by `forYouFallbacks`). */
 export const FOR_YOU_PRODUCTS: readonly ForYouProduct[] = ["lend", "borrow", "loop"]
 
 /** Why a market suits the wallet: a token it holds, or the LP it holds or has pledged. */
@@ -32,10 +32,12 @@ export type ForYouOffer = {
   held?: ForYouHeld
   /** M34: the figure is the market's preview (a new chain's market with under 14 days of history). */
   preview?: boolean
+  /** Umbrella: the stake's own page, as the Hot markets rail links it. */
+  href?: string
 }
 
-/** Borrow offers its cheapest market; Lend and Loop their best paying. */
-const LOWEST_RATE_FIRST: Record<ForYouProduct, boolean> = { lend: false, borrow: true, loop: false }
+/** Borrow offers its cheapest market; Lend, Loop and Umbrella their best paying. */
+const LOWEST_RATE_FIRST: Record<ForYouProduct, boolean> = { lend: false, borrow: true, loop: false, umbrella: false }
 
 /**
  * The product's offer for this wallet: among the markets whose every icon exists and whose rate is above zero, the held
@@ -67,6 +69,133 @@ export function pickForYouOffer(
     if (best) return best
   }
   return null
+}
+
+/**
+ * C40 (Josue, 8 Dec 2026): For you always shows three cards, for every wallet, a new one included. The wallet's own
+ * cards (the product offers above) come first; the strip is filled from these, in order. A card with no rate to quote
+ * (a Loop or Umbrella market at 0%, which C31 never quotes) names its action where the rate would be.
+ */
+export type ForYouAction =
+  /** Test funds from the faucet, for a wallet that holds nothing. */
+  | { kind: "faucet" }
+  /** A Loop with no rate to quote yet: its deepest market, or the Loop page when there is none. */
+  | { kind: "loop"; marketId?: string; name?: string; iconSymbols: readonly string[] }
+  /** An Umbrella stake with no rate to quote yet: its deepest stake, or the Umbrella page when there is none. */
+  | { kind: "umbrella"; name?: string; iconSymbols: readonly string[]; href?: string }
+  /** Reward points the wallet can redeem. */
+  | { kind: "rewards"; points: number }
+  /** A swap of the wallet's largest token, or of GHO when it holds none. */
+  | { kind: "swap"; symbol: string; held?: { symbol: string; balance: number } }
+
+/** A For you card: a product's market at its rate, or an action. */
+export type ForYouCard = { kind: "offer"; offer: ForYouOffer } | { kind: "action"; action: ForYouAction }
+
+/** The strip's length once the markets have loaded: always three. */
+export const FOR_YOU_CARD_COUNT = 3
+
+/** What a card is about: two cards on one topic (two Loops, two Umbrella stakes) never share the strip. */
+export function forYouCardTopic(card: ForYouCard): string {
+  return card.kind === "offer" ? card.offer.product : card.action.kind
+}
+
+/**
+ * The strip: the wallet's own cards first, then the fallbacks in order, one card per topic, `count` in all. The
+ * fallbacks always hold Loop, Umbrella and Swap, so the strip is never short.
+ */
+export function fillForYouCards(
+  personal: readonly ForYouCard[],
+  fallbacks: readonly ForYouCard[],
+  count = FOR_YOU_CARD_COUNT,
+): ForYouCard[] {
+  const out: ForYouCard[] = []
+  const topics = new Set<string>()
+  for (const card of [...personal, ...fallbacks]) {
+    if (out.length >= count) break
+    const topic = forYouCardTopic(card)
+    if (topics.has(topic)) continue
+    topics.add(topic)
+    out.push(card)
+  }
+  return out
+}
+
+/** The deepest market of `product` whose every icon exists, whatever its rate; null with none. */
+export function deepestForYouMarket(
+  offers: readonly ForYouOffer[],
+  product: ForYouProduct,
+  hasIcon: (symbol: string) => boolean,
+): ForYouOffer | null {
+  return (
+    offers
+      .filter((offer) => offer.product === product && offer.iconSymbols.length > 0 && offer.iconSymbols.every(hasIcon))
+      .sort((left, right) => right.tvlUsd - left.tvlUsd)[0] ?? null
+  )
+}
+
+/** What the wallet holds, as the fallbacks read it. */
+export type ForYouWallet = {
+  /** The wallet's liquid tokens, largest value first; null while its balances load. */
+  holdings: readonly { symbol: string; balance: number; valueUsd: number }[] | null
+  /** Points the wallet can redeem; undefined while they load. */
+  availablePoints: number | undefined
+  /** Whether this network has a faucet (the testnet's networks). */
+  faucet: boolean
+}
+
+/** The token Swap names when the wallet holds none: GHO, the Hub's main asset. */
+export const FOR_YOU_SWAP_DEFAULT = "GHO"
+
+/**
+ * The fallbacks, best first: test funds for an empty wallet (nothing else can be done without them), then Loop,
+ * Umbrella (at its rate when it earns, else its action), points to redeem, and Swap. Loop, Umbrella and Swap are
+ * always there.
+ */
+export function forYouFallbacks(
+  offers: readonly ForYouOffer[],
+  wallet: ForYouWallet,
+  hasIcon: (symbol: string) => boolean,
+  minTvlUsd: number,
+): ForYouCard[] {
+  const out: ForYouCard[] = []
+  const holdings = wallet.holdings
+  if (wallet.faucet && holdings !== null && holdings.every((holding) => !(holding.valueUsd > 0))) {
+    out.push({ kind: "action", action: { kind: "faucet" } })
+  }
+  const loop = pickForYouOffer(offers, "loop", hasIcon, minTvlUsd)
+  const loopMarket = loop ? null : deepestForYouMarket(offers, "loop", hasIcon)
+  out.push(
+    loop
+      ? { kind: "offer", offer: loop }
+      : {
+          kind: "action",
+          action: loopMarket
+            ? { kind: "loop", marketId: loopMarket.marketId, name: loopMarket.name, iconSymbols: loopMarket.iconSymbols }
+            : { kind: "loop", iconSymbols: [] },
+        },
+  )
+  const umbrella = pickForYouOffer(offers, "umbrella", hasIcon, minTvlUsd)
+  const stake = umbrella ? null : deepestForYouMarket(offers, "umbrella", hasIcon)
+  out.push(
+    umbrella
+      ? { kind: "offer", offer: umbrella }
+      : {
+          kind: "action",
+          action: stake
+            ? { kind: "umbrella", name: stake.name, iconSymbols: stake.iconSymbols, ...(stake.href ? { href: stake.href } : {}) }
+            : { kind: "umbrella", iconSymbols: [] },
+        },
+  )
+  const points = wallet.availablePoints ?? 0
+  if (points > 0) out.push({ kind: "action", action: { kind: "rewards", points } })
+  const held = (holdings ?? []).find((holding) => holding.valueUsd > 0 && hasIcon(holding.symbol))
+  out.push({
+    kind: "action",
+    action: held
+      ? { kind: "swap", symbol: held.symbol, held: { symbol: held.symbol, balance: held.balance } }
+      : { kind: "swap", symbol: FOR_YOU_SWAP_DEFAULT },
+  })
+  return out
 }
 
 /** One symbol as markets and wallets compare it: upper case, native ETH as WETH. */

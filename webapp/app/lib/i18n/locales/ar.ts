@@ -2341,6 +2341,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "لا يمكن اقتراض {symbol}",
   "No swaps here": "لا مبادلات هنا",
   "Pair not supported": "الزوج غير مدعوم",
+
+  "Pair unavailable": "الزوج غير متاح",
+
+  "Enter amount": "أدخل المبلغ",
+
+  "Risky": "محفوف بالمخاطر",
+
+  "{pct}% impact": "تأثير {pct}%",
   "Quote failed": "فشل عرض السعر",
   "Invalid amount": "مبلغ غير صالح",
   "Minimum {amount}": "الحد الأدنى {amount}",
@@ -2392,6 +2400,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · عائد سنوي {apy}",
   "With your {pair} LP": "بـ LP {pair} الخاص بك",
   "Lowest borrow rate": "أدنى معدل اقتراض",
+  // C40: For you's fallback cards.
+  "Test tokens": "رموز تجريبية",
+  "Faucet": "صنبور",
+  "Empty wallet": "محفظة فارغة",
+  "Deepest market": "أعمق سوق",
+  "Protect the Hub": "احمِ المركز",
+  "Any token": "أي رمز",
+  "MEV protected": "محمي من MEV",
   "Feed": "التغذية",
   "Updates": "التحديثات",
   "Latest price": "آخر سعر",

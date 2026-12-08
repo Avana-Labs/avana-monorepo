@@ -2384,6 +2384,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "无法借入 {symbol}",
   "No swaps here": "此处无法兑换",
   "Pair not supported": "不支持该交易对",
+
+  "Pair unavailable": "交易对不可用",
+
+  "Enter amount": "输入金额",
+
+  "Risky": "有风险",
+
+  "{pct}% impact": "{pct}% 影响",
   "Quote failed": "报价失败",
   "Invalid amount": "金额无效",
   "Minimum {amount}": "最少 {amount}",
@@ -2435,6 +2443,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "使用你的 {pair} LP",
   "Lowest borrow rate": "最低借款利率",
+  // C40: For you's fallback cards.
+  "Test tokens": "测试代币",
+  "Faucet": "水龙头",
+  "Empty wallet": "空钱包",
+  "Deepest market": "最深市场",
+  "Protect the Hub": "守护 Hub",
+  "Any token": "任意代币",
+  "MEV protected": "MEV 保护",
   "Feed": "喂价源",
   "Updates": "更新",
   "Latest price": "最新价格",

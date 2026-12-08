@@ -2400,6 +2400,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol}は借りられません",
   "No swaps here": "ここではスワップ不可",
   "Pair not supported": "非対応のペア",
+
+  "Pair unavailable": "ペアは利用できません",
+
+  "Enter amount": "金額を入力",
+
+  "Risky": "リスクあり",
+
+  "{pct}% impact": "{pct}% の影響",
   "Quote failed": "見積もり失敗",
   "Invalid amount": "無効な金額",
   "Minimum {amount}": "最小 {amount}",
@@ -2451,6 +2459,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "保有中の {pair} LP で",
   "Lowest borrow rate": "最低借入金利",
+  // C40: For you's fallback cards.
+  "Test tokens": "テスト用トークン",
+  "Faucet": "フォーセット",
+  "Empty wallet": "空のウォレット",
+  "Deepest market": "最も厚い市場",
+  "Protect the Hub": "Hub を守る",
+  "Any token": "任意のトークン",
+  "MEV protected": "MEV 保護",
   "Feed": "フィード",
   "Updates": "更新",
   "Latest price": "最新価格",

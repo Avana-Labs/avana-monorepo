@@ -2375,6 +2375,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} tak bisa dipinjam",
   "No swaps here": "Tak ada swap di sini",
   "Pair not supported": "Pasangan tidak didukung",
+
+  "Pair unavailable": "Pasangan tidak tersedia",
+
+  "Enter amount": "Masukkan jumlah",
+
+  "Risky": "Berisiko",
+
+  "{pct}% impact": "Dampak {pct}%",
   "Quote failed": "Kuotasi gagal",
   "Invalid amount": "Jumlah tidak valid",
   "Minimum {amount}": "Minimal {amount}",
@@ -2426,6 +2434,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "Dengan LP {pair} Anda",
   "Lowest borrow rate": "Bunga pinjaman terendah",
+  // C40: For you's fallback cards.
+  "Test tokens": "Token uji",
+  "Faucet": "Keran",
+  "Empty wallet": "Dompet kosong",
+  "Deepest market": "Pasar terdalam",
+  "Protect the Hub": "Lindungi Hub",
+  "Any token": "Token apa pun",
+  "MEV protected": "Terlindungi dari MEV",
   "Feed": "Sumber feed",
   "Updates": "Pembaruan",
   "Latest price": "Harga terbaru",

@@ -2380,6 +2380,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} нельзя занять",
   "No swaps here": "Здесь нет обмена",
   "Pair not supported": "Пара не поддерживается",
+
+  "Pair unavailable": "Пара недоступна",
+
+  "Enter amount": "Введите сумму",
+
+  "Risky": "Рискованно",
+
+  "{pct}% impact": "Влияние {pct}%",
   "Quote failed": "Котировка не получена",
   "Invalid amount": "Неверная сумма",
   "Minimum {amount}": "Минимум {amount}",
@@ -2431,6 +2439,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "С вашим LP {pair}",
   "Lowest borrow rate": "Самая низкая ставка займа",
+  // C40: For you's fallback cards.
+  "Test tokens": "Тестовые токены",
+  "Faucet": "Кран",
+  "Empty wallet": "Пустой кошелёк",
+  "Deepest market": "Самый глубокий рынок",
+  "Protect the Hub": "Защитите Hub",
+  "Any token": "Любой токен",
+  "MEV protected": "Защита от MEV",
   "Feed": "Фид",
   "Updates": "Обновления",
   "Latest price": "Последняя цена",

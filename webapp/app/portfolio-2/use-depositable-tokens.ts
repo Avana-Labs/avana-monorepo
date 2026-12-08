@@ -88,6 +88,8 @@ export function useDepositableTokens(walletId: string | null | undefined): {
   holdings: WalletHolding[]
   walletRowCount: number
   walletValueUsd: number
+  /** False while the wallet's balances load. */
+  loaded: boolean
 } {
   const balances = useConvexProductWalletBalances(walletId)
   const priceFor = useCanonicalPriceFor()
@@ -102,6 +104,7 @@ export function useDepositableTokens(walletId: string | null | undefined): {
       holdings: walletHoldings(rows),
       walletRowCount: priced.length,
       walletValueUsd: priced.reduce((sum, row) => sum + row.valueUsd, 0),
+      loaded: balances !== undefined,
     }
   }, [balances, lendSession.state.markets, priceFor, walletId])
 }
