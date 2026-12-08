@@ -14,8 +14,24 @@
   }
 }
 
+/* A light that sweeps along the onboarding rail's fill while the test funds are on their way. */
+.sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.75) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: rail-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes rail-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .reveal,
+  .sweep {
     animation: none;
   }
 }
