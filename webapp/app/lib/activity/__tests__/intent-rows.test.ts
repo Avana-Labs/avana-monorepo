@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { intentLabel, mergeInFlightIntents, type WalletIntent } from "../intent-rows"
+import { intentLabel, mergeInFlightIntents, withIntentTokens, type IntentActivityRow, type WalletIntent } from "../intent-rows"
 
 const H1 = `0x${"1".repeat(64)}`
 const H2 = `0x${"2".repeat(64)}`
@@ -76,5 +76,40 @@ describe("in-flight intents in Activity (QA F-050)", () => {
     expect(intentLabel("claimFees")).toBe("Collect fees")
     expect(intentLabel("deleverage")).toBe("Deleverage")
     expect(intentLabel("rebalance")).toBe("Rebalance")
+  })
+})
+
+describe("withIntentTokens", () => {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 2, 12, minutes)).toISOString()
+  const intentRow = (txHash: string, kind: string, minutes: number): IntentActivityRow => ({
+    id: `intent:11155111:${txHash}`,
+    chainId: 11155111,
+    txHash,
+    kind,
+    label: intentLabel(kind),
+    status: "included",
+    at: at(minutes),
+  })
+
+  it("names a row's token from its receipt and an approval's from the action it was sent for", () => {
+    const rows = withIntentTokens(
+      [intentRow(H1, "approve", 0), intentRow(H2.toUpperCase().replace("0X", "0x"), "supply", 1)],
+      { [H2]: { symbol: "GHO", amountLabel: "100 GHO" } },
+      [],
+    )
+    expect(rows[1]!.token).toEqual({ symbol: "GHO", amountLabel: "100 GHO" })
+    expect(rows[0]!.token).toEqual({ symbol: "GHO" })
+  })
+
+  it("takes an approval's token from an Activity row sent after it, never from one long after", () => {
+    const [near] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(2), token: { symbol: "USDC" } }])
+    expect(near!.token).toEqual({ symbol: "USDC" })
+    const [far] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(30), token: { symbol: "USDC" } }])
+    expect(far!.token).toBeUndefined()
+  })
+
+  it("leaves a non-approval with no receipt unnamed", () => {
+    const [row] = withIntentTokens([intentRow(H3, "borrow", 0)], {}, [{ at: at(1), token: { symbol: "GHO" } }])
+    expect(row!.token).toBeUndefined()
   })
 })

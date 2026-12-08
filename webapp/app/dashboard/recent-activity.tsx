@@ -6,7 +6,13 @@ import { useConvexAuth, useQuery } from "convex/react"
 import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { mergeInFlightIntents, type IntentActivityRow, type WalletIntent } from "@/app/lib/activity/intent-rows"
+import {
+  mergeInFlightIntents,
+  withIntentTokens,
+  type IntentActivityRow,
+  type WalletIntent,
+} from "@/app/lib/activity/intent-rows"
+import { useIntentTokenHints } from "@/app/lib/activity/intent-token-hints"
 import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -221,6 +227,44 @@ type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "inten
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
 
+/** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
+function intentTitle(row: IntentActivityRow, label: string) {
+  if (!row.token) return label
+  return `${label} ${row.token.pairSymbol ? `${row.token.symbol}/${row.token.pairSymbol}` : row.token.symbol}`
+}
+
+/** An in-flight row's icon: its token's (a pair's two), else a plain dot (the ping dot while pending). */
+function IntentIcon({
+  row,
+  pending,
+  className,
+  pairClassName,
+}: {
+  row: IntentActivityRow
+  pending: boolean
+  className: string
+  pairClassName: string
+}) {
+  if (row.token?.pairSymbol) {
+    return (
+      <span className={cn("relative shrink-0", className)} aria-hidden>
+        <TokenIcon symbol={row.token.symbol} size="sm" className={cn("absolute left-0 top-0", pairClassName)} />
+        <TokenIcon
+          symbol={row.token.pairSymbol}
+          size="sm"
+          className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-background", pairClassName)}
+        />
+      </span>
+    )
+  }
+  if (row.token) return <TokenIcon symbol={row.token.symbol} size="md" className={cn("shrink-0", className)} />
+  return (
+    <span className={cn("grid shrink-0 place-items-center rounded-full bg-muted", className)} aria-hidden>
+      {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
+    </span>
+  )
+}
+
 /** The ping dot of a transaction sent and not mined yet. */
 function PendingDot() {
   return (
@@ -318,10 +362,19 @@ export function RecentActivity({
   // right after the action, an approval) gets its own row until it is indexed. One transaction is one row.
   const sandbox = useIsSandbox()
   const intents = useWalletIntents(walletId, sandbox)
-  const { pendingHashes, intentRows } = React.useMemo(
-    () => mergeInFlightIntents(intents, sortedRows),
-    [intents, sortedRows],
-  )
+  const tokenHints = useIntentTokenHints()
+  const { pendingHashes, intentRows } = React.useMemo(() => {
+    const merged = mergeInFlightIntents(intents, sortedRows)
+    // Each in-flight row names its token: its receipt's, or (an approval) the action's it was sent for.
+    const others = sortedRows.map((row) => {
+      const pair = inferActivityTokenSymbols(row)
+      return {
+        at: row.at,
+        token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: activityTitleSymbol(row) },
+      }
+    })
+    return { ...merged, intentRows: withIntentTokens(merged.intentRows, tokenHints, others) }
+  }, [intents, sortedRows, tokenHints])
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
       ...intentRows.map((row) => ({ type: "intent" as const, row })),
@@ -354,8 +407,15 @@ export function RecentActivity({
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
-  /** A row's figure: an in-flight transaction's short hash, else its amount. */
-  const value = (item: FeedItem) => (item.type === "intent" ? shortHash(item.row.txHash) : amount(item.row))
+  /** A row's figure: an in-flight transaction's amount from its receipt (else its short hash), else its amount. */
+  const value = (item: FeedItem) =>
+    item.type === "intent"
+      ? item.row.token?.amountLabel
+        ? showDollarAmounts
+          ? item.row.token.amountLabel
+          : MASK
+        : shortHash(item.row.txHash)
+      : amount(item.row)
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
@@ -406,7 +466,7 @@ export function RecentActivity({
               const pair = item.type === "activity" ? inferActivityTokenSymbols(item.row) : null
               const title =
                 item.type === "intent"
-                  ? t(item.row.label)
+                  ? intentTitle(item.row, t(item.row.label))
                   : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : activityTitleSymbol(item.row)}`
               return (
                 // The list item stays a list item (a role on the <li> itself hid it from the list); the row inside is the link.
@@ -448,9 +508,12 @@ export function RecentActivity({
                     ) : item.type === "activity" ? (
                       <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className={listRow.icon} />
                     ) : (
-                      <span className={cn("grid place-items-center rounded-full bg-muted", listRow.icon)} aria-hidden>
-                        {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
-                      </span>
+                      <IntentIcon
+                        row={item.row}
+                        pending={pending}
+                        className={listRow.icon}
+                        pairClassName={listRow.pairIcon}
+                      />
                     )}
                     <div className="min-w-0">
                       <div
@@ -467,7 +530,7 @@ export function RecentActivity({
                           panel ? "text-[12px]" : "text-[12.5px]",
                         )}
                       >
-                        {pending && item.type === "activity" ? <PendingDot /> : null}
+                        {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
                         <span className="truncate">{pending ? t("Pending") : panel ? value(item) : age}</span>
                       </div>
                     </div>
@@ -516,7 +579,7 @@ export function RecentActivity({
             {shownItems.map((item) => {
               if (item.type === "intent") {
                 const intent = item.row
-                const label = t(intent.label)
+                const label = intentTitle(intent, t(intent.label))
                 const linked = Boolean(intent.href) || receiptLink(intent.txHash) !== null
                 return (
                   <div
@@ -543,16 +606,12 @@ export function RecentActivity({
                         "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40",
                     )}
                   >
-                    <span
-                      className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted"
-                      aria-hidden
-                    >
-                      {intent.status === "pending" ? (
-                        <PendingDot />
-                      ) : (
-                        <span className="size-2 rounded-full bg-muted-foreground/50" />
-                      )}
-                    </span>
+                    <IntentIcon
+                      row={intent}
+                      pending={intent.status === "pending"}
+                      className="size-8"
+                      pairClassName="size-[22px]"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[14px] font-medium leading-5 tracking-[-0.02em] text-foreground">
                         {label}
@@ -568,7 +627,7 @@ export function RecentActivity({
                         className="shrink-0 font-data text-[13px] tabular-nums text-muted-foreground"
                         title={intent.txHash}
                       >
-                        {shortHash(intent.txHash)}
+                        {value(item)}
                       </span>
                       <ChevronRight
                         className={cn(
