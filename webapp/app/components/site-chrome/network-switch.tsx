@@ -80,7 +80,7 @@ function TabIcon({ id, src }: { id: NetworkModeId; src: string }) {
  * Header tabs show only their logo below 1440px, where the nav needs the room in its longer languages; the label
  * stays for screen readers. Each width is fixed per breakpoint, whatever the label or the active tab.
  */
-const TAB_WIDTH = { header: "w-[30px] min-[1440px]:w-[82px]", menu: "w-[82px]" } as const
+const TAB_WIDTH = { header: "w-[34px] min-[1440px]:w-[88px]", menu: "w-[88px]" } as const
 
 /**
  * Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as
@@ -99,7 +99,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
       role="radiogroup"
       aria-label={t("Network")}
       data-network-switch={variant}
-      className="inline-flex h-8 shrink-0 items-stretch self-center rounded-full border border-border bg-input p-px"
+      className="inline-flex h-8 shrink-0 items-stretch self-center rounded-full border border-border bg-input p-px gap-1"
     >
       {networkSwitchTabs(network.current).map((tab) => {
         const active = tab.id === network.current
