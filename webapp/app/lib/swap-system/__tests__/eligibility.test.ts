@@ -5,6 +5,7 @@ import {
   getMaxSwapInputAmount,
   getMaxSwapInputText,
   getSwapEligibility,
+  swapQuoteAmount,
   validateSwapInputAmount,
   type SwapContext,
   type UserAssetBalance,
@@ -159,5 +160,17 @@ describe("swap amount validation", () => {
       valid: false,
       reason: "insufficient_balance",
     })
+  })
+})
+
+describe("the amount to quote", () => {
+  it("is the typed number as soon as it is positive, whatever the wallet holds", () => {
+    expect(swapQuoteAmount("1")).toBe(1)
+    expect(swapQuoteAmount(" .5 ")).toBe(0.5)
+    expect(swapQuoteAmount("1000000")).toBe(1_000_000)
+  })
+
+  it("is null for nothing, zero or text that is not a number", () => {
+    for (const text of ["", "0", "0.0", ".", "1.", "-1", "1e3", "abc"]) expect(swapQuoteAmount(text)).toBeNull()
   })
 })

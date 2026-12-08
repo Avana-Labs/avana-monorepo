@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { quoteFailureStatus, SWAP_RESTRICTION_STATUS, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureStatus, quoteStateOf, SWAP_RESTRICTION_STATUS, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 
 const ready = {
   swapsAvailable: true,
@@ -21,8 +21,17 @@ describe("the swap card's main button", () => {
     expect(swapPrimaryLabel({ ...ready, amountValid: false, amountMissing: true })).toBe("Enter an amount")
     expect(swapPrimaryLabel({ ...ready, amountValid: false })).toBe("Swap unavailable")
     expect(swapPrimaryLabel({ ...ready, quoteState: "loading" })).toBe("Getting quote…")
+    expect(swapPrimaryLabel({ ...ready, quoteState: "unsupported" })).toBe("Swap unavailable")
     expect(swapPrimaryLabel({ ...ready, quoteState: "error" })).toBe("Try again")
     expect(swapPrimaryLabel(ready)).toBe("Review")
+  })
+
+  it("offers Try again only after a transient quote failure, never for an unsupported pair", () => {
+    expect(quoteStateOf("valid")).toBe("valid")
+    expect(quoteStateOf("unsupported")).toBe("unsupported")
+    expect(quoteStateOf("expired")).toBe("error")
+    expect(quoteStateOf("error")).toBe("error")
+    expect(swapPrimaryLabel({ ...ready, quoteState: quoteStateOf("unsupported") })).not.toBe("Try again")
   })
 })
 

@@ -71,6 +71,17 @@ export function getMaxSwapInputAmount(balance: UserAssetBalance, context: SwapCo
   return Number(getMaxSwapInputText(balance, context))
 }
 
+/**
+ * The amount to quote: the typed Sell amount as soon as it is a positive number, whatever the wallet holds, so Buy
+ * shows the swap's output while the user types; null otherwise. The swap itself still waits for a valid amount.
+ */
+export function swapQuoteAmount(amountText: string): number | null {
+  const trimmed = amountText.trim()
+  if (!/^(?:\d+|\d*\.\d+)$/.test(trimmed)) return null
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
 export function validateSwapInputAmount({
   amountText,
   balance,

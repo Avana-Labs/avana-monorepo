@@ -86,4 +86,28 @@ describe("the Swap review on Ethereum Sepolia", () => {
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Uniswap")
     expect(within(stage).queryByText("CoW Protocol")).toBeNull()
   })
+
+  // Sepolia E2E (8 Dec 2026): Buy stayed empty while typing, and an unsupported pair offered "Try again".
+  it("quotes Buy as soon as Sell has a number, even past the balance", async () => {
+    render(
+      <SepoliaSwap>
+        <SwapPageClient initialFrom="usdc" initialTo="gho" />
+      </SepoliaSwap>,
+    )
+    fireEvent.change(await screen.findByLabelText("Sell"), { target: { value: "5000" } })
+    await waitFor(() => expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value.replace(/,/g, ""))).toBeGreaterThan(0))
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull()
+  })
+
+  it("shows an unsupported pair as a disabled button, never Try again", async () => {
+    render(
+      <SepoliaSwap>
+        <SwapPageClient initialFrom="usdc" initialTo="link" />
+      </SepoliaSwap>,
+    )
+    fireEvent.change(await screen.findByLabelText("Sell"), { target: { value: "100" } })
+    expect(await screen.findByText("Pair not supported")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Swap unavailable" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+  })
 })
