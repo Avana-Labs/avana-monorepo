@@ -101,6 +101,7 @@ describe("CSP connect-src (#137)", () => {
       "https://*.coinbase.com",
       "wss://*.coinbase.com",
       "https://api.cow.fi",
+      "https://status.avana.cc",
     ])
   })
 

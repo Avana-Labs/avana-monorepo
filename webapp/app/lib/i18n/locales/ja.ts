@@ -140,7 +140,8 @@ const dict: TranslationDictionary = {
   Low: "低",
   High: "高",
   Share: "シェア",
-  Utilization: "利用率",
+  Utilization: "利用率",
+
   "Figure shown": "表示する数値",
   "Get LP": "LPを取得",
   "Add on {dex}": "{dex}で追加",
@@ -2289,6 +2290,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "テスト用資金をウォレットに送信しています…",
   "Your test funds are in your wallet.": "テスト用資金がウォレットに届きました。",
   "Test funds could not be sent.": "テスト用資金を送信できませんでした。",
+  "No faucet here": "フォーセットなし",
+  "Sending funds…": "資金を送信中…",
+  "Sign in again": "再度サインイン",
   "This network has no faucet yet.": "このネットワークにはまだフォーセットがありません。",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia で本物のテストネットを試す",
   "Try the real testnet on {network}": "{network} で本物のテストネットを試す",
@@ -2400,6 +2404,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol}は借りられません",
   "No swaps here": "ここではスワップ不可",
   "Pair not supported": "非対応のペア",
+
+  "Pair unavailable": "ペアは利用できません",
+
+  "Enter amount": "金額を入力",
+
+  "Risky": "リスクあり",
+
+  "{pct}% impact": "{pct}% の影響",
   "Quote failed": "見積もり失敗",
   "Invalid amount": "無効な金額",
   "Minimum {amount}": "最小 {amount}",
@@ -2451,6 +2463,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "保有中の {pair} LP で",
   "Lowest borrow rate": "最低借入金利",
+  // C40: For you's fallback cards.
+  "Test tokens": "テスト用トークン",
+  "Faucet": "フォーセット",
+  "Empty wallet": "空のウォレット",
+  "Deepest market": "最も厚い市場",
+  "Protect the Hub": "Hub を守る",
+  "Any token": "任意のトークン",
+  "MEV protected": "MEV 保護",
   "Feed": "フィード",
   "Updates": "更新",
   "Latest price": "最新価格",

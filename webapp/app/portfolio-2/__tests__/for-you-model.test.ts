@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { heldSymbolKey, pairKey, pickForYouOffer, type ForYouOffer } from "../for-you-model"
+import {
+  FOR_YOU_CARD_COUNT,
+  fillForYouCards,
+  forYouCardTopic,
+  forYouFallbacks,
+  heldSymbolKey,
+  pairKey,
+  pickForYouOffer,
+  type ForYouCard,
+  type ForYouOffer,
+  type ForYouWallet,
+} from "../for-you-model"
 
 const FLOOR = 50_000
 const withIcon = (symbol: string) => symbol !== "NOICON"
@@ -104,5 +115,66 @@ describe("For you offers", () => {
     expect(heldSymbolKey(" eth ")).toBe("WETH")
     expect(heldSymbolKey("usdc")).toBe("USDC")
     expect(pairKey(["USDC", "ETH"])).toBe(pairKey(["weth", "usdc"]))
+  })
+})
+
+// C40 (Josue, 8 Dec 2026): a new wallet with one lend deposit saw one card and empty space. Always three.
+describe("For you fill", () => {
+  const card = (product: ForYouOffer["product"], marketId: string): ForYouCard => ({
+    kind: "offer",
+    offer: offer({ product, marketId, ratePct: 5 }),
+  })
+  const EMPTY: ForYouWallet = { holdings: [], availablePoints: 0, faucet: false }
+  const topics = (cards: readonly ForYouCard[]) => cards.map(forYouCardTopic)
+
+  it.each([
+    ["no", []],
+    ["one", [card("borrow", "pool-a")]],
+    ["two", [card("lend", "usdc"), card("borrow", "pool-a")]],
+    ["three", [card("lend", "usdc"), card("borrow", "pool-a"), card("loop", "weth-usdc")]],
+    ["four", [card("lend", "usdc"), card("borrow", "pool-a"), card("loop", "weth-usdc"), card("umbrella", "gho")]],
+  ])("shows three cards with %s personal suggestions, the wallet's own first, never two on one topic", (_, personal) => {
+    for (const offers of [[], [offer({ product: "loop", marketId: "weth-usdc", ratePct: 18 })]]) {
+      const cards = fillForYouCards(personal, forYouFallbacks(offers, EMPTY, withIcon, FLOOR))
+      expect(cards).toHaveLength(FOR_YOU_CARD_COUNT)
+      expect(new Set(topics(cards)).size).toBe(FOR_YOU_CARD_COUNT)
+      expect(cards.slice(0, Math.min(personal.length, 3))).toEqual(personal.slice(0, 3))
+    }
+  })
+
+  it("never shows the same market twice: a personal Loop keeps the fallback Loop out", () => {
+    const loop = offer({ product: "loop", marketId: "weth-usdc", ratePct: 18 })
+    const cards = fillForYouCards([{ kind: "offer", offer: loop }], forYouFallbacks([loop], EMPTY, withIcon, FLOOR))
+    expect(topics(cards)).toEqual(["loop", "umbrella", "swap"])
+  })
+
+  it("offers test tokens first to an empty wallet on a faucet network, and only once its balances have loaded", () => {
+    const faucet = { ...EMPTY, faucet: true }
+    expect(topics(fillForYouCards([card("borrow", "pool-a")], forYouFallbacks([], faucet, withIcon, FLOOR)))).toEqual([
+      "borrow",
+      "faucet",
+      "loop",
+    ])
+    const loading = forYouFallbacks([], { ...faucet, holdings: null }, withIcon, FLOOR)
+    expect(topics(loading)).not.toContain("faucet")
+    const funded = { ...faucet, holdings: [{ symbol: "USDC", balance: 10, valueUsd: 10 }] }
+    expect(topics(forYouFallbacks([], funded, withIcon, FLOOR))).not.toContain("faucet")
+  })
+
+  it("quotes Loop and Umbrella at their rate when they earn, else names their deepest market, and swaps the largest token", () => {
+    const offers = [
+      offer({ product: "loop", marketId: "thin", ratePct: 0, tvlUsd: 10 }),
+      offer({ product: "loop", marketId: "deep", ratePct: 0, tvlUsd: 9_000_000 }),
+      offer({ product: "umbrella", marketId: "gho", ratePct: 6.2 }),
+    ]
+    const wallet = { ...EMPTY, holdings: [{ symbol: "WETH", balance: 2, valueUsd: 6_000 }], availablePoints: 120 }
+    const fallbacks = forYouFallbacks(offers, wallet, withIcon, FLOOR)
+    expect(fallbacks).toEqual([
+      { kind: "action", action: { kind: "loop", marketId: "deep", name: "DEEP", iconSymbols: ["DEEP"] } },
+      { kind: "offer", offer: offers[2] },
+      { kind: "action", action: { kind: "rewards", points: 120 } },
+      { kind: "action", action: { kind: "swap", symbol: "WETH", held: { symbol: "WETH", balance: 2 } } },
+    ])
+    expect(forYouFallbacks([], EMPTY, withIcon, FLOOR).at(-1)).toEqual({ kind: "action", action: { kind: "swap", symbol: "GHO" } })
   })
 })

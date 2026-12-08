@@ -396,7 +396,8 @@ const dict: TranslationDictionary = {
   UTILIZATION: "UTILIZACION",
   "AVAILABLE LIQUIDITY": "LIQUIDEZ DISPONIBLE",
   "Total Deposits": "Depositos totales",
-  Utilization: "Utilizacion",
+  Utilization: "Utilizacion",
+
   "Figure shown": "Cifra mostrada",
   "Get LP": "Obtener LP",
   "Add on {dex}": "Añadir en {dex}",
@@ -2366,6 +2367,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Enviando fondos de prueba a tu wallet…",
   "Your test funds are in your wallet.": "Tus fondos de prueba están en tu wallet.",
   "Test funds could not be sent.": "No se pudieron enviar los fondos de prueba.",
+  "No faucet here": "Sin faucet",
+  "Sending funds…": "Enviando fondos…",
+  "Sign in again": "Inicia sesión de nuevo",
   "This network has no faucet yet.": "Esta red aún no tiene faucet.",
   "Try the real testnet on Ethereum Sepolia": "Prueba la testnet real en Ethereum Sepolia",
   "Try the real testnet on {network}": "Prueba la testnet real en {network}",
@@ -2476,6 +2480,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} no prestable",
   "No swaps here": "Sin intercambios aquí",
   "Pair not supported": "Par no admitido",
+
+  "Pair unavailable": "Par no disponible",
+
+  "Enter amount": "Introduce un importe",
+
+  "Risky": "Arriesgado",
+
+  "{pct}% impact": "Impacto del {pct}%",
   "Quote failed": "Cotización fallida",
   "Invalid amount": "Monto no válido",
   "Minimum {amount}": "Mínimo {amount}",
@@ -2527,6 +2539,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} de APY",
   "With your {pair} LP": "Con tu LP {pair}",
   "Lowest borrow rate": "Menor tasa de préstamo",
+  // C40: For you's fallback cards.
+  "Test tokens": "Tokens de prueba",
+  "Faucet": "Grifo",
+  "Empty wallet": "Cartera vacía",
+  "Deepest market": "Mercado más profundo",
+  "Protect the Hub": "Protege el Hub",
+  "Any token": "Cualquier token",
+  "MEV protected": "Protegido de MEV",
   "Feed": "Fuente",
   "Updates": "Actualización",
   "Latest price": "Último precio",

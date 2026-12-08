@@ -143,7 +143,8 @@ const dict: TranslationDictionary = {
   High: "Высокий",
   Share: "Доля",
   Value: "Стоимость",
-  Utilization: "Загрузка",
+  Utilization: "Загрузка",
+
   "Figure shown": "Показатель",
   "Get LP": "Получить LP",
   "Add on {dex}": "Добавить на {dex}",
@@ -2269,6 +2270,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Отправляем тестовые средства в ваш кошелёк…",
   "Your test funds are in your wallet.": "Тестовые средства в вашем кошельке.",
   "Test funds could not be sent.": "Не удалось отправить тестовые средства.",
+  "No faucet here": "Нет крана",
+  "Sending funds…": "Отправка средств…",
+  "Sign in again": "Войти снова",
   "This network has no faucet yet.": "В этой сети пока нет крана.",
   "Try the real testnet on Ethereum Sepolia": "Попробуйте настоящую тестовую сеть Ethereum Sepolia",
   "Try the real testnet on {network}": "Попробуйте настоящую тестовую сеть {network}",
@@ -2380,6 +2384,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} нельзя занять",
   "No swaps here": "Здесь нет обмена",
   "Pair not supported": "Пара не поддерживается",
+
+  "Pair unavailable": "Пара недоступна",
+
+  "Enter amount": "Введите сумму",
+
+  "Risky": "Рискованно",
+
+  "{pct}% impact": "Влияние {pct}%",
   "Quote failed": "Котировка не получена",
   "Invalid amount": "Неверная сумма",
   "Minimum {amount}": "Минимум {amount}",
@@ -2431,6 +2443,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "С вашим LP {pair}",
   "Lowest borrow rate": "Самая низкая ставка займа",
+  // C40: For you's fallback cards.
+  "Test tokens": "Тестовые токены",
+  "Faucet": "Кран",
+  "Empty wallet": "Пустой кошелёк",
+  "Deepest market": "Самый глубокий рынок",
+  "Protect the Hub": "Защитите Hub",
+  "Any token": "Любой токен",
+  "MEV protected": "Защита от MEV",
   "Feed": "Фид",
   "Updates": "Обновления",
   "Latest price": "Последняя цена",

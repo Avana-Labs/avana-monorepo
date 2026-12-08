@@ -145,7 +145,8 @@ const dict: TranslationDictionary = {
   High: "مرتفع",
   Share: "الحصة",
   Value: "القيمة",
-  Utilization: "معدل الاستخدام",
+  Utilization: "معدل الاستخدام",
+
   "Figure shown": "الرقم المعروض",
   "Get LP": "احصل على LP",
   "Add on {dex}": "أضف على {dex}",
@@ -2230,6 +2231,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "جارٍ إرسال الأموال التجريبية إلى محفظتك…",
   "Your test funds are in your wallet.": "أموالك التجريبية في محفظتك.",
   "Test funds could not be sent.": "تعذّر إرسال الأموال التجريبية.",
+  "No faucet here": "لا يوجد صنبور",
+  "Sending funds…": "جارٍ إرسال الأموال…",
+  "Sign in again": "سجّل الدخول مجددًا",
   "This network has no faucet yet.": "لا يوجد صنبور على هذه الشبكة بعد.",
   "Try the real testnet on Ethereum Sepolia": "جرّب الشبكة التجريبية الحقيقية على Ethereum Sepolia",
   "Try the real testnet on {network}": "جرّب الشبكة التجريبية الحقيقية على {network}",
@@ -2341,6 +2345,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "لا يمكن اقتراض {symbol}",
   "No swaps here": "لا مبادلات هنا",
   "Pair not supported": "الزوج غير مدعوم",
+
+  "Pair unavailable": "الزوج غير متاح",
+
+  "Enter amount": "أدخل المبلغ",
+
+  "Risky": "محفوف بالمخاطر",
+
+  "{pct}% impact": "تأثير {pct}%",
   "Quote failed": "فشل عرض السعر",
   "Invalid amount": "مبلغ غير صالح",
   "Minimum {amount}": "الحد الأدنى {amount}",
@@ -2392,6 +2404,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · عائد سنوي {apy}",
   "With your {pair} LP": "بـ LP {pair} الخاص بك",
   "Lowest borrow rate": "أدنى معدل اقتراض",
+  // C40: For you's fallback cards.
+  "Test tokens": "رموز تجريبية",
+  "Faucet": "صنبور",
+  "Empty wallet": "محفظة فارغة",
+  "Deepest market": "أعمق سوق",
+  "Protect the Hub": "احمِ المركز",
+  "Any token": "أي رمز",
+  "MEV protected": "محمي من MEV",
   "Feed": "التغذية",
   "Updates": "التحديثات",
   "Latest price": "آخر سعر",

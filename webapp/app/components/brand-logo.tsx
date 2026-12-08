@@ -26,7 +26,8 @@ export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandL
       height={36}
       loading="eager"
       fetchPriority="high"
-      className={mobileOnly ? "h-[60px] w-auto" : "h-[36px] w-auto"}
+      // White in dark mode: the wordmark drawn in the page's light text colour.
+      className={cn(mobileOnly ? "h-[60px] w-auto" : "h-[36px] w-auto", "dark:brightness-0 dark:invert")}
     />
   )
   return (
@@ -61,7 +62,7 @@ export function BrandIcon({ className }: BrandIconProps) {
         height={32}
         loading="eager"
         fetchPriority="high"
-        className="h-8 w-8"
+        className="h-8 w-8 dark:brightness-0 dark:invert"
       />
     </span>
   )

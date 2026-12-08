@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { render } from "@testing-library/react"
-import { FeaturedGhoCard } from "../featured-gho-card"
+import { FeaturedGhoCard, ghoSavingsShown } from "../featured-gho-card"
 import { buildLendFeaturedGho } from "@/app/lib/lend-system/read-model"
 import type { LendMarket } from "@/app/lib/lend-system/model"
 
@@ -32,6 +32,13 @@ describe("Featured GHO card", () => {
     expect(getByText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
     expect(getByRole("link", { name: "Deposit" }).getAttribute("href")).toContain("/actions/lend/deposit")
+  })
+
+  it("shows fixed savings numbers on a test chain and the live ones in Sandbox", () => {
+    const live = { marketId: "gho-b", supplyApyPct: 0, suppliedUsd: 20_280_000 }
+    expect(ghoSavingsShown(live, "ethereum-sepolia")).toEqual({ marketId: "gho-b", supplyApyPct: 5.8, suppliedUsd: 20_200_000 })
+    expect(ghoSavingsShown(live, "sandbox")).toEqual(live)
+    expect(ghoSavingsShown(live, null)).toEqual(live)
   })
 
   it("is hidden when GHO is not listed", () => {

@@ -47,6 +47,8 @@ const thirdPartyConnectOrigins = [
   // one host (/mainnet, /sepolia, /base, …). The SDK runs with env "prod" and no API key, so it never calls
   // barn.api.cow.fi (staging) or partners.cow.fi (API key), and the swap path uploads no appData to IPFS.
   "https://api.cow.fi",
+  // The public status page's JSON feed (app/lib/status-page.ts): the desktop footer shows the same state it links to.
+  "https://status.avana.cc",
 ]
 
 /**

@@ -92,6 +92,8 @@ function stateAt(step: OnboardingGateState["onboardingStep"]): OnboardingGateSta
 const row = (id: "gas" | "tokens" | "positions") => screen.getByTestId(`grant-row-${id}`)
 const statuses = () => ["gas", "tokens", "positions"].map((id) => row(id as "gas").getAttribute("data-status"))
 const enterButton = () => screen.getByRole("button", { name: "Enter the testnet" })
+/** The card's one button, whatever it says. */
+const mainButton = () => screen.getByTestId("onboarding-button")
 
 beforeEach(() => {
   mode = "ethereum-sepolia"
@@ -183,17 +185,21 @@ describe("testnet onboarding: one click", () => {
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
 
-  it("shows the real reason with Retry, and Retry runs the setup again", async () => {
+  it("puts the failure on the button: Try again, the real reason in its title, and it runs the setup again", async () => {
     claim.mockRejectedValueOnce(new Error("Connection lost while the request was in flight"))
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost while the request was in flight")
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    const retry = await screen.findByRole("button", { name: "Try again" })
+    expect(retry).toHaveAttribute("title", "Connection lost while the request was in flight")
+    // No text line on the card: only the button speaks.
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
+    fireEvent.click(retry)
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(2))
-    // The first entry failed at its last step; Retry ran every step again.
+    // The first entry failed at its last step; Try again ran every step again.
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "beginAnalysis", "startAnalysis", "finishSetup"])
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull())
   })
 
   it("names a coded server reason instead of a bare server error", async () => {
@@ -204,10 +210,10 @@ describe("testnet onboarding: one click", () => {
     )
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("button", { name: "Try again" })).toHaveAttribute(
+      "title",
       "Your wallet's setup did not finish. Retry to run it again.",
     )
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument()
   })
 
   it("asks an expired session to sign in again instead of retrying the same failure", async () => {
@@ -219,11 +225,10 @@ describe("testnet onboarding: one click", () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Your session has expired. Reconnect your wallet and sign in to continue.",
-    )
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
+    const signIn = await screen.findByRole("button", { name: "Sign in again" })
+    expect(signIn).toHaveAttribute("title", "Your session has expired. Reconnect your wallet and sign in to continue.")
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+    fireEvent.click(signIn)
     expect(getStarted).toHaveBeenCalledTimes(1)
     // Signed in again, the wallet enters without a second click.
     expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
@@ -233,9 +238,9 @@ describe("testnet onboarding: one click", () => {
     claim.mockResolvedValueOnce({ status: "waitlisted", allocatedUsd: 0 })
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
-    const alert = await screen.findByRole("alert")
-    expect(alert).toHaveTextContent("Your wallet's setup did not finish. Retry to run it again.")
-    for (const word of FORBIDDEN) expect(alert.textContent).not.toMatch(word)
+    const retry = await screen.findByRole("button", { name: "Try again" })
+    expect(retry).toHaveAttribute("title", "Your wallet's setup did not finish. Retry to run it again.")
+    for (const word of FORBIDDEN) expect(retry.getAttribute("title")).not.toMatch(word)
   })
 
   it("enters at once after sign-in when the click was made before it, once", async () => {
@@ -269,14 +274,14 @@ describe("testnet onboarding: the funds arriving, in the same card", () => {
     const view = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     const again = () => view.rerender(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     fireEvent.click(enterButton())
-    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-    // The setup's last step returns; the grant is still being sent.
     await act(async () => undefined)
+    // The grant is still being sent: the wallet is not marked done before the faucet answers.
+    expect(claim).not.toHaveBeenCalled()
 
     // The click reads the wallet; the gas row waits first, the others after it, and the button waits too.
     expect(readWallets).toContain(WALLET)
     expect(statuses()).toEqual(["waiting", "pending", "pending"])
-    expect(enterButton()).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Sending funds…" })).toBeDisabled()
 
     holdings = { gas: true, tokens: false, positions: false }
     again()
@@ -290,8 +295,12 @@ describe("testnet onboarding: the funds arriving, in the same card", () => {
     holdings = { gas: true, tokens: true, positions: true }
     again()
     expect(statuses()).toEqual(["done", "done", "done"])
+    // Every row is in, but the setup waits for the faucet's answer.
+    expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
+    await act(async () => releaseGrant())
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
     // The same card: no navigation, the button becomes Start and opens the app.
-    expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/")
+    expect(await screen.findByRole("link", { name: "Start" })).toHaveAttribute("href", "/")
     expect(screen.queryByRole("button", { name: "Enter the testnet" })).toBeNull()
 
     await act(async () => releaseGrant())
@@ -322,35 +331,40 @@ describe("testnet onboarding: the funds arriving, in the same card", () => {
     await act(async () => undefined)
     expect(statuses()).toEqual(["done", "done", "done"])
     expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
-    expect(enterButton()).toBeDisabled()
+    expect(mainButton()).toBeDisabled()
     await act(async () => finish({ status: "done", allocatedUsd: 0 }))
     expect(screen.getByRole("link", { name: "Start" })).toBeInTheDocument()
   })
 
-  it("says when the funds could not be sent, and Retry asks the faucet again", async () => {
+  it("says on the button when the funds could not be sent, and its click asks the faucet again", async () => {
     grant.mockResolvedValueOnce(
       new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: ["ethereum"] }), { status: 500 }),
     )
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     fireEvent.click(enterButton())
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Test funds could not be sent.")
+    const retry = await screen.findByRole("button", { name: "Try again" })
+    expect(retry).toHaveAttribute("title", "Test funds could not be sent.")
     expect(statuses()).toEqual(["pending", "pending", "pending"])
     expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    // An unfunded wallet is never marked done.
+    expect(claim).not.toHaveBeenCalled()
+    fireEvent.click(retry)
     await waitFor(() => expect(grant).toHaveBeenCalledTimes(2))
     expect(await screen.findByRole("link", { name: "Start" })).toBeInTheDocument()
-    expect(screen.queryByRole("alert")).toBeNull()
+    expect(claim).toHaveBeenCalledTimes(1)
   })
 
-  it("on a network without a faucet, says so and still offers Start", async () => {
+  it("on a network without a faucet, the button says so, and the wallet is not marked done", async () => {
     holdings = { gas: true, tokens: false, positions: false }
     grant.mockResolvedValueOnce(new Response(JSON.stringify({ error: "no faucet on this network" }), { status: 404 }))
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     fireEvent.click(enterButton())
 
-    expect(await screen.findByRole("link", { name: "Start" })).toBeInTheDocument()
-    expect(screen.getByText("This network has no faucet yet.")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "No faucet here" })).toBeDisabled()
+    expect(screen.queryByText("This network has no faucet yet.")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
+    expect(claim).not.toHaveBeenCalled()
     expect(statuses()).toEqual(["done", "pending", "pending"])
   })
 })

@@ -6,9 +6,8 @@ import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
-import Link from "next/link"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -17,19 +16,22 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
-import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
-import { getMaxSwapInputText, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
+import { NATIVE_GAS_RESERVE_ETH, SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
+import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import {
-  quoteFailureStatus,
+  HIGH_PRICE_IMPACT_PCT,
+  impactPctLabel,
+  quoteStateOf,
   slippageValueLabel,
+  swapButtonState,
   swapNetworkCostLabel,
-  swapPrimaryLabel,
+  swapRestrictionLabel,
+  type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
-import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -77,9 +79,8 @@ export function HomeSwapAction() {
   const autoSlippage = appSettings.slippageBps == null
   /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
-  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
+  const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
-  const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -111,15 +112,18 @@ export function HomeSwapAction() {
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
     [amount, inputAsset, inputBalance, outputAsset, outputAssetId],
   )
+  // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
+  // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
+  const quoteAmount = swapQuoteAmount(amount)
   // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and
   // the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
   const requestKey =
-    inputAsset && outputAsset && validation.valid
+    inputAsset && outputAsset && quoteAmount !== null
       ? swapQuoteKey({
           chainId: SWAP_CHAIN_ID,
           inputAssetId,
           outputAssetId,
-          inputAmount: validation.amount,
+          inputAmount: quoteAmount,
           slippageBps,
           autoSlippage,
         })
@@ -135,7 +139,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     // A fresh quote invalidates any prior high-impact acknowledgement.
     setAcceptedPriceImpact(false)
-    if (!getQuote || !getIndicativeQuote || !validation.valid || !inputAsset || !outputAsset) {
+    if (!getQuote || !getIndicativeQuote || quoteAmount === null || !inputAsset || !outputAsset) {
       setQuoted(null)
       setQuoteState("idle")
       return
@@ -146,14 +150,13 @@ export function HomeSwapAction() {
       chainId: SWAP_CHAIN_ID,
       inputAssetId,
       outputAssetId,
-      inputAmount: validation.amount,
+      inputAmount: quoteAmount,
       slippageBps,
       autoSlippage,
     }
     const key = swapQuoteKey(request)
     setQuoted(null)
     setQuoteState("loading")
-    setQuoteFailure(null)
 
     // Update the Buy card from the local shared swap engine immediately. Convex remains
     // authoritative: review stays disabled until the server quote replaces this estimate, and an
@@ -170,12 +173,10 @@ export function HomeSwapAction() {
         .then((nextQuote) => {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key, quote: nextQuote, indicative: false })
-          else setQuoteFailure(nextQuote.status)
-          setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
+          setQuoteState(quoteStateOf(nextQuote.status))
         })
         .catch(() => {
           if (cancelled) return
-          setQuoteFailure("error")
           setQuoteState("error")
         })
     }, 250)
@@ -192,9 +193,9 @@ export function HomeSwapAction() {
     inputAssetId,
     outputAsset,
     outputAssetId,
+    quoteAmount,
     quoteRetry,
     slippageBps,
-    validation,
   ])
 
   useEffect(() => {
@@ -235,7 +236,7 @@ export function HomeSwapAction() {
           id: "price-impact",
           label: t("Price impact"),
           value: `${priceImpactPct.toFixed(2)}%`,
-          tone: priceImpactPct >= 3 ? "danger" : "default",
+          tone: priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
@@ -249,7 +250,7 @@ export function HomeSwapAction() {
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
-        priceImpactPct >= 3
+        priceImpactPct >= HIGH_PRICE_IMPACT_PCT
           ? {
               level: "danger",
               title: t("Large price difference"),
@@ -302,7 +303,7 @@ export function HomeSwapAction() {
     // Safety parity with /swap: never submit on the wrong network, and require an
     // explicit acknowledgement for a high price-impact swap. (#24)
     if (networkGuard.isWrongNetwork) return
-    if (priceImpactPct >= 3 && !acceptedPriceImpact) return
+    if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
 
@@ -401,16 +402,8 @@ export function HomeSwapAction() {
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
-  // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
-  const statusLine =
-    accessLabel || networkGuard.isWrongNetwork
-      ? null
-      : swap?.swapsAvailable === false
-        ? t(STATUS_LINES.noSwaps)
-        : quoteState === "error"
-          ? t(quoteFailureStatus(quoteFailure))
-          : null
+  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
+  const quoteFailed = quoteState === "error" || quoteState === "unsupported"
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
     /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
@@ -419,16 +412,39 @@ export function HomeSwapAction() {
     : null
   const outputAmount = quote?.estimatedOutputAmount ?? oracleEstimate
 
-  // With Sell prefilled, ask for the Buy token first: a wallet without ETH should see
-  // "Select token", not "Insufficient ETH", before it has picked anything.
-  const primaryLabel = swapPrimaryLabel({
+  // The card's only text is its main button (`swapButtonState`, shared with /swap and the Swap tabs). With Sell
+  // prefilled it asks for the Buy token first: a wallet without ETH sees "Select token" before "Insufficient ETH".
+  const buttonState = swapButtonState({
+    access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
+    wrongNetwork: networkGuard.isWrongNetwork
+      ? {
+          label: t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName),
+          onClick: () => void networkGuard.switchToTarget(),
+          pending: networkGuard.isSwitching,
+        }
+      : null,
+    working: isPending,
     swapsAvailable: swap?.swapsAvailable !== false,
     hasInput: Boolean(inputAssetId),
     hasOutput: Boolean(outputAssetId),
+    onSelectToken: () => setPickerSide(outputAssetId ? "input" : "output"),
     hasBalance: Boolean(inputBalance),
-    amountValid: validation.valid,
-    amountMissing: !validation.valid && "reason" in validation && validation.reason === "invalid_amount",
+    amountMissing: quoteAmount === null,
+    restriction:
+      !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
+        ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+        : null,
     quoteState,
+    quoteReady: quoteReviewable && validation.valid,
+    priceImpactPct: quoteReviewable ? priceImpactPct : 0,
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    onReview: () => {
+      if (previewUi) {
+        setReviewPreviewUi(previewUi)
+        setStage("review")
+      }
+    },
+    onRetry: () => setQuoteRetry((current) => current + 1),
   })
 
   const isTransactionStage = [
@@ -473,7 +489,7 @@ export function HomeSwapAction() {
           hideHeader
           amountVariant="raised"
           confirmationGate={
-            quote && priceImpactPct >= 3
+            quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -516,12 +532,12 @@ export function HomeSwapAction() {
               <HomeSwapAssetField
                 label={t("Buy")}
                 // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
-                amount={outputAmount === null ? (quoteState === "error" ? "" : "0") : formatAmount(outputAmount)}
+                amount={outputAmount === null ? (quoteFailed ? "" : "0") : formatAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
                 fiatLabel={
                   outputAmount === null
-                    ? quoteState === "error"
+                    ? quoteFailed
                       ? t("Not available")
                       : exact(0)
                     : exact(outputAmount * outputPriceUsd)
@@ -545,63 +561,11 @@ export function HomeSwapAction() {
             </div>
           ) : null}
 
-          {statusLine ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
-          {accessLabel ? (
-            <Link
-              href={TRANSACT_ACCESS_HREF}
-              prefetch={false}
-              onClick={accessCta.onClick}
-              className={primaryCtaClass({ className: "mt-1" })}
-              data-testid="action-footer-primary"
-            >
-              {t(accessLabel)}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              // A wallet on another chain is asked to switch first; a rejected prompt leaves the button (spec, state 2).
-              disabled={
-                networkGuard.isWrongNetwork
-                  ? networkGuard.isSwitching
-                  : swap?.swapsAvailable === false ||
-                    !validation.valid ||
-                    quoteState === "loading" ||
-                    (!quoteReviewable && quoteState !== "error") ||
-                    isPending
-              }
-              onClick={() => {
-                if (networkGuard.isWrongNetwork) {
-                  void networkGuard.switchToTarget()
-                  return
-                }
-                if (quoteState === "error") {
-                  setQuoteRetry((current) => current + 1)
-                  return
-                }
-                if (previewUi) {
-                  setReviewPreviewUi(previewUi)
-                  setStage("review")
-                }
-              }}
-              className={primaryCtaClass({
-                disabled: networkGuard.isWrongNetwork
-                  ? networkGuard.isSwitching
-                  : swap?.swapsAvailable === false ||
-                    !validation.valid ||
-                    quoteState === "loading" ||
-                    (!quoteReviewable && quoteState !== "error"),
-                pending: isPending,
-                className: "mt-1",
-              })}
-              data-testid="action-footer-primary"
-            >
-              {isPending
-                ? t("Processing…")
-                : networkGuard.isWrongNetwork
-                  ? t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName)
-                  : t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")}
-            </button>
-          )}
+          <ActionMainButton
+            state={buttonState}
+            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+            className="mt-1"
+          />
         </>
       ) : null}
 

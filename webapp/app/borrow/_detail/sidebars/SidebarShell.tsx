@@ -6,10 +6,9 @@ import { preloadProductSessionRuntime } from "@/app/components/action-page/produ
 import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { transactAccessCtaLabel, useTransactAccess } from "@/app/lib/transact-access"
 
 /**
@@ -215,17 +214,10 @@ export function SidebarShellAmountCard({
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ label }: { label: string }) {
-  const { t } = useTranslation()
   const accessLabel = transactAccessCtaLabel(useTransactAccess())
-  const text = t(accessLabel ?? label)
   return (
-    <div
-      className={primaryCtaClass({ disabled: accessLabel === null, className: "mt-1" })}
-      style={{ pointerEvents: "none" }}
-      aria-disabled="true"
-      data-testid="action-footer-primary"
-    >
-      {text}
+    <div className="mt-1" style={{ pointerEvents: "none" }} aria-disabled="true">
+      <ActionMainButton state={accessLabel ? { kind: "step", label: accessLabel } : { kind: "blocked", reason: label }} />
     </div>
   )
 }

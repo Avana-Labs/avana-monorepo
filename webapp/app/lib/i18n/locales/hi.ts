@@ -145,7 +145,8 @@ const dict: TranslationDictionary = {
   High: "उच्च",
   Share: "हिस्सा",
   Value: "मूल्य",
-  Utilization: "उपयोग दर",
+  Utilization: "उपयोग दर",
+
   "Figure shown": "दिखाया गया आंकड़ा",
   "Get LP": "LP पाएं",
   "Add on {dex}": "{dex} पर जोड़ें",
@@ -2254,6 +2255,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "आपके वॉलेट में टेस्ट फ़ंड भेजे जा रहे हैं…",
   "Your test funds are in your wallet.": "आपके टेस्ट फ़ंड आपके वॉलेट में हैं।",
   "Test funds could not be sent.": "टेस्ट फ़ंड नहीं भेजे जा सके।",
+  "No faucet here": "कोई फ़ॉसेट नहीं",
+  "Sending funds…": "फ़ंड भेजे जा रहे हैं…",
+  "Sign in again": "फिर से साइन इन करें",
   "This network has no faucet yet.": "इस नेटवर्क पर अभी कोई फ़ॉसेट नहीं है।",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia पर असली टेस्टनेट आज़माएँ",
   "Try the real testnet on {network}": "{network} पर असली टेस्टनेट आज़माएँ",
@@ -2365,6 +2369,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} उधार नहीं ले सकते",
   "No swaps here": "यहाँ स्वैप नहीं",
   "Pair not supported": "जोड़ी समर्थित नहीं",
+
+  "Pair unavailable": "जोड़ी उपलब्ध नहीं",
+
+  "Enter amount": "राशि दर्ज करें",
+
+  "Risky": "जोखिम भरा",
+
+  "{pct}% impact": "{pct}% प्रभाव",
   "Quote failed": "कोट विफल",
   "Invalid amount": "अमान्य राशि",
   "Minimum {amount}": "न्यूनतम {amount}",
@@ -2416,6 +2428,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "आपके {pair} LP से",
   "Lowest borrow rate": "सबसे कम उधार दर",
+  // C40: For you's fallback cards.
+  "Test tokens": "टेस्ट टोकन",
+  "Faucet": "फॉसेट",
+  "Empty wallet": "खाली वॉलेट",
+  "Deepest market": "सबसे गहरा बाज़ार",
+  "Protect the Hub": "हब की रक्षा करें",
+  "Any token": "कोई भी टोकन",
+  "MEV protected": "MEV से सुरक्षित",
   "Feed": "फ़ीड",
   "Updates": "अपडेट",
   "Latest price": "नवीनतम मूल्य",

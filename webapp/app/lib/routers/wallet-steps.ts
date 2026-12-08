@@ -10,6 +10,9 @@ import type { Address } from "viem"
  * - `permit`: a token's EIP-2612 permit for the router (a signature, no gas);
  * - `signature`: the Permit2 batch signature of the pull, or what `purpose` names (no gas);
  * - `transaction`: the router call itself, always last and always one.
+ *
+ * A wallet that sends atomic batches (atomic-batch.ts) asks once for all of it: `batchedWalletSteps` folds the list
+ * into that one `transaction` step, marked `batched`.
  */
 export type WalletStepKind = "reset" | "approve" | "permit" | "signature" | "transaction"
 
@@ -21,6 +24,8 @@ export type WalletStep = {
   oneTime?: boolean
   /** What a signature or approval grants when it is not the token transfer. */
   purpose?: "manager" | "nft"
+  /** The one prompt of an atomic batch: the setup and the router call together. */
+  batched?: boolean
 }
 
 export type WalletStepPhase = "waiting" | "done"
@@ -32,6 +37,17 @@ export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
 /** Whether a plan asks the wallet for more than the router transaction (the review shows the list only then). */
 export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefined): steps is readonly WalletStep[] {
   return Boolean(steps && steps.some((step) => step.kind !== "transaction"))
+}
+
+export const BATCHED_STEP: WalletStep = { kind: "transaction", batched: true }
+
+/**
+ * The prompts of a plan for a wallet that sends atomic batches: every setup step (approvals, permits, signatures) is
+ * replaced by a call in the router transaction's batch, so a plan with any is one `batched` step. A plan that is only
+ * the transaction stays as it is.
+ */
+export function batchedWalletSteps(steps: readonly WalletStep[]): readonly WalletStep[] {
+  return hasExtraWalletSteps(steps) ? [BATCHED_STEP] : steps
 }
 
 /*

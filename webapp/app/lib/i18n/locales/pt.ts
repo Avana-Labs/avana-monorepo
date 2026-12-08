@@ -141,7 +141,8 @@ const dict: TranslationDictionary = {
   Low: "Baixo",
   High: "Alto",
   Share: "Participação",
-  Utilization: "Utilização",
+  Utilization: "Utilização",
+
   "Figure shown": "Valor exibido",
   "Get LP": "Obter LP",
   "Add on {dex}": "Adicionar no {dex}",
@@ -2318,6 +2319,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Enviando fundos de teste para sua carteira…",
   "Your test funds are in your wallet.": "Seus fundos de teste estão na sua carteira.",
   "Test funds could not be sent.": "Não foi possível enviar os fundos de teste.",
+  "No faucet here": "Sem faucet",
+  "Sending funds…": "Enviando fundos…",
+  "Sign in again": "Entrar novamente",
   "This network has no faucet yet.": "Esta rede ainda não tem faucet.",
   "Try the real testnet on Ethereum Sepolia": "Experimente a testnet real na Ethereum Sepolia",
   "Try the real testnet on {network}": "Experimente a testnet real em {network}",
@@ -2429,6 +2433,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} indisponível para tomar",
   "No swaps here": "Sem trocas aqui",
   "Pair not supported": "Par não suportado",
+
+  "Pair unavailable": "Par indisponível",
+
+  "Enter amount": "Insira o valor",
+
+  "Risky": "Arriscado",
+
+  "{pct}% impact": "Impacto de {pct}%",
   "Quote failed": "Cotação falhou",
   "Invalid amount": "Valor inválido",
   "Minimum {amount}": "Mínimo {amount}",
@@ -2480,6 +2492,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} de APY",
   "With your {pair} LP": "Com seu LP {pair}",
   "Lowest borrow rate": "Menor taxa de empréstimo",
+  // C40: For you's fallback cards.
+  "Test tokens": "Tokens de teste",
+  "Faucet": "Torneira",
+  "Empty wallet": "Carteira vazia",
+  "Deepest market": "Mercado mais profundo",
+  "Protect the Hub": "Proteja o Hub",
+  "Any token": "Qualquer token",
+  "MEV protected": "Protegido contra MEV",
   "Feed": "Fonte",
   "Updates": "Atualizações",
   "Latest price": "Último preço",

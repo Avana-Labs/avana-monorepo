@@ -8,7 +8,7 @@
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx, query } from "./_generated/server";
 import { explorerLinks } from "./lib/explorer.ts";
-import { SWAP_VENUE_CONTRACTS, swapContracts } from "./lib/swapContracts.ts";
+import { SWAP_VENUE_CONTRACTS, externalAddress, swapContracts, swapPoolsOfManifest, type SwapPool } from "./lib/swapContracts.ts";
 import { chainSlug } from "./lib/format.ts";
 
 const lower = (x: string) => x.toLowerCase();
@@ -28,6 +28,11 @@ const market = v.object({
   tokens: v.array(addr),
 });
 
+const swapPool = v.union(
+  v.object({ venue: v.literal("uniswap-v4"), currency0: addr, currency1: addr, fee: v.number(), tickSpacing: v.number(), hooks: addr }),
+  v.object({ venue: v.literal("uniswap-v3"), token0: addr, token1: addr, fee: v.number() }),
+);
+
 const deploymentArgs = {
   chainId: v.number(),
   hubs: v.array(v.object({ address: addr, label: v.string(), tier: v.number() })),
@@ -45,6 +50,8 @@ const deploymentArgs = {
   spokeOracles: v.optional(v.array(v.object({ spoke: addr, oracle: addr }))),
   // The manifest's `external` list as is ({ group, name, address, standIn }); the swap provider reads it.
   external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address: addr, standIn: v.boolean() }))),
+  // The manifest's `pools` the swap provider routes through (v3 and v4), for the Uniswap swap on Ethereum Sepolia.
+  swapPools: v.optional(v.array(swapPool)),
   // The manifest's routers (contracts/design/routers.md); absent before step 13 has run.
   routers: v.optional(v.object({ borrowRouter: addr, actionRouter: addr, permit2: addr })),
   // The manifest's price feeds and their heartbeats, for the app's stale-price check.
@@ -88,6 +95,7 @@ type DeploymentArgs = {
   release: string;
   spokeOracles?: { spoke: string; oracle: string }[];
   external?: { group: string; name: string; address: string; standIn: boolean }[];
+  swapPools?: SwapPool[];
   routers?: { borrowRouter: string; actionRouter: string; permit2: string };
   feeds?: { feed: string; heartbeatSeconds: number }[];
   aaveGovernanceExecutor?: string;
@@ -120,6 +128,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
     release: a.release,
     ...(a.spokeOracles ? { spokeOracles: a.spokeOracles.map((x) => ({ spoke: lower(x.spoke), oracle: lower(x.oracle) })) } : {}),
     ...(a.external ? { external: a.external.map((x) => ({ group: x.group, name: x.name, address: lower(x.address), standIn: x.standIn })) } : {}),
+    ...(a.swapPools?.length ? { swapPools: a.swapPools } : {}),
     ...(a.routers ? { routers: { borrowRouter: lower(a.routers.borrowRouter), actionRouter: lower(a.routers.actionRouter), permit2: lower(a.routers.permit2) } } : {}),
     ...(a.feeds?.length ? { feeds: a.feeds.map((f) => ({ feed: lower(f.feed), heartbeatSeconds: f.heartbeatSeconds })) } : {}),
     ...(a.aaveGovernanceExecutor ? { aaveGovernanceExecutor: lower(a.aaveGovernanceExecutor) } : {}),
@@ -175,6 +184,7 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
     ...(settings.spokeOracles ? { spokeOracles: settings.spokeOracles } : {}),
     ...(feedsOfManifest(m).length ? { feeds: feedsOfManifest(m) } : {}),
     external: m.external.map((e: Json) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
+    ...(swapPoolsOfManifest(m.pools ?? []).length ? { swapPools: swapPoolsOfManifest(m.pools ?? []) } : {}),
     ...(m.routers ? { routers: { borrowRouter: m.routers.borrowRouter.address, actionRouter: m.routers.actionRouter.address, permit2: m.routers.permit2 } } : {}),
     ...(m.roles?.aaveGovernanceExecutor ? { aaveGovernanceExecutor: m.roles.aaveGovernanceExecutor } : {}),
   };
@@ -226,15 +236,15 @@ export const clocks = query({
   },
 });
 /**
- * The swap provider's contracts on a chain (lib/swapContracts.ts): each venue's router and quoter and the tokens by
- * symbol, from the manifest's `external` list; null for a chain with no deployment.
+ * The swap provider's contracts on a chain (lib/swapContracts.ts): each venue's router and quoter, the tokens by
+ * symbol, Permit2, the v3 quoter and the pools the swap routes through; null for a chain with no deployment.
  */
 export const swapContractsOf = query({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
     const d = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     // The swap's front-end fee goes to the manifest's feeRecipient.
-    return d ? { ...swapContracts(d.chainId, d.nativeUsdFeed, d.external ?? []), feeRecipient: d.feeRecipient ?? null } : null;
+    return d ? { ...swapContracts(d.chainId, d.nativeUsdFeed, d.external ?? [], { pools: d.swapPools ?? [], routersPermit2: d.routers?.permit2 }), feeRecipient: d.feeRecipient ?? null } : null;
   },
 });
 
@@ -245,7 +255,7 @@ export const swapContractsOf = query({
  * is left out.
  */
 const routeQuoter = (external: readonly { group: string; name: string; address: string }[]) =>
-  external.find((e) => e.group === SWAP_VENUE_CONTRACTS["uniswap-v4"].group && e.name === SWAP_VENUE_CONTRACTS["uniswap-v4"].quoter)?.address ?? null;
+  externalAddress(external, SWAP_VENUE_CONTRACTS["uniswap-v4"].group, SWAP_VENUE_CONTRACTS["uniswap-v4"].quoters) ?? null;
 
 export const routers = query({
   args: {},

@@ -253,8 +253,8 @@ export function UmbrellaSidebar({
   const nextStep: ActionNextStep | null =
     entry.marketError || entry.walletError
       ? {
-          status: t(STATUS_LINES.cantLoad),
-          action: { label: t("Try again"), onSelect: retry },
+          // A read that failed can work the second time: the button reads "Try again".
+          retry,
         }
       : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
         ? {
@@ -263,7 +263,7 @@ export function UmbrellaSidebar({
         : position && tab === "cooldown" && !canCooldown
           ? // Why the button waits: the stake already cooling, or an open unstake window on chain.
             {
-              status:
+              reason:
                 !plan.partial && status === "ready"
                   ? t(STATUS_LINES.readyToUnstake)
                   : t(STATUS_LINES.stakeCooling).replace("{amount}", tokenAmount(plan.cooling, decimals, symbol)),

@@ -826,9 +826,8 @@ export function LoopActionPageClient({
   // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
   const unpledgedBand = market?.bands.find((band) => (walletLpByMarket?.[band.slug] ?? 0n) > 0n)
-  // D5: the line names that LP's value, as the Borrow pool's picker does, and the pledge comes back to this Loop: the
-  // market page that embeds it, or this full page with its own close target, so the next step opens the loop.
-  const unpledgedUsd = unpledgedBand ? Number(walletLpByMarket?.[unpledgedBand.slug] ?? 0n) / 1e6 : 0
+  // D5: the pledge comes back to this Loop: the market page that embeds it, or this full page with its own close
+  // target, so the next step opens the loop.
   const pledgeReturnHref =
     embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
@@ -969,8 +968,7 @@ export function LoopActionPageClient({
           : market
             ? t(STATUS_LINES.noLp)
             : t("No position")
-  // The button's next step when there is nothing to act on (empty-states spec, section 4). Only unpledged LP keeps a
-  // status line, for its value; "No loop yet" and "No LP yet" only repeated the button (C29).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text.
   const nextStep: ActionNextStep | null =
     openingNew || position != null || !session.positionsLoaded
       ? null
@@ -983,7 +981,6 @@ export function LoopActionPageClient({
           }
         : market && unpledgedBand
           ? {
-              status: t(STATUS_LINES.unpledgedLp).replace("{value}", formatActionUsd(unpledgedUsd)),
               action: {
                 label: t("Pledge LP"),
                 href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug, return: pledgeReturnHref }),

@@ -142,8 +142,9 @@ describe("ActionAmountCard", () => {
     expect(onAssetSelect).toHaveBeenCalledWith("other")
   })
 
-  it("shows the empty-position hint under the amount", () => {
-    render(<ActionAmountCard {...baseProps} assetEmptyHint="No Uniswap v4 USDC / USDT positions in this wallet" />)
-    expect(screen.getByRole("status")).toHaveTextContent("No Uniswap v4 USDC / USDT positions in this wallet")
+  // Owner's button design (8 Dec 2026): the card says nothing under the amount; the main button carries the reason.
+  it("shows no hint under the amount", () => {
+    render(<ActionAmountCard {...baseProps} />)
+    expect(screen.queryByRole("status")).toBeNull()
   })
 })

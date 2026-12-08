@@ -152,14 +152,14 @@ export function TestnetWelcome({
   onEnter: () => void
   /** The click is being worked on: the button waits. */
   busy?: boolean
-  /** The last click's failure: its real reason, with Retry (or Sign in when the session expired). */
+  /** The last click's failure: the button retries (or signs in again), its real reason in the button's title. */
   failure?: SetupFailure | null
   onSignIn?: () => void
   /** Each row's state after the click, from the wallet's balances; null before it (the rows only list the grant). */
   progress?: GrantRows | null
-  /** The setup finished and the funds are in (or this network has no faucet): the button opens the app. */
+  /** The setup finished and the funds are in: the button opens the app. */
   complete?: boolean
-  /** This deployment has no faucet: the rows show what the wallet already holds. */
+  /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
 }) {
   const { t } = useTranslation()
@@ -203,45 +203,30 @@ export function TestnetWelcome({
         })}
       </ul>
 
-      {noFaucet ? (
-        <p role="status" className="mt-3 text-[13px] leading-5 text-muted-foreground">
-          {t("This network has no faucet yet.")}
-        </p>
-      ) : null}
-
       {complete ? (
         <Link href="/" className={primaryCtaClass({ className: "mt-4" })}>
           {t("Start")}
         </Link>
       ) : (
+        // The button is the card's only voice: it names what went wrong, and its click fixes it.
         <button
           type="button"
+          data-testid="onboarding-button"
           className={primaryCtaClass({ className: "mt-4" })}
-          disabled={busy}
+          disabled={busy || noFaucet}
           aria-busy={busy || undefined}
-          onClick={onEnter}
+          title={failure ? t(failure.reason) : undefined}
+          onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
         >
-          {t("Enter the testnet")}
+          {noFaucet
+            ? t("No faucet here")
+            : failure
+              ? t(failure.signIn ? "Sign in again" : "Try again")
+              : busy
+                ? t("Sending funds…")
+                : t("Enter the testnet")}
         </button>
       )}
-
-      {failure ? (
-        <div
-          role="alert"
-          className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[13px] leading-5 text-destructive"
-        >
-          <span>{t(failure.reason)}</span>
-          {failure.signIn && onSignIn ? (
-            <button className="font-medium underline underline-offset-4" onClick={onSignIn} type="button">
-              {t("Sign in")}
-            </button>
-          ) : (
-            <button className="font-medium underline underline-offset-4" onClick={onEnter} type="button">
-              {t("Retry")}
-            </button>
-          )}
-        </div>
-      ) : null}
 
       <p className={cn(TERMS_CLASS, "text-muted-foreground")}>
         {t("By connecting your wallet, you agree to the")}{" "}

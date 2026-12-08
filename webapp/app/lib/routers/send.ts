@@ -1,5 +1,6 @@
 import type { Hex, Log } from "viem"
-import type { RouterCall, RouterChain, RouterWallet } from "./pull"
+import { isBatchUnsupported } from "./atomic-batch"
+import type { AtomicBatch, RouterCall, RouterChain, RouterWallet } from "./pull"
 import { reportWalletStep } from "./wallet-steps"
 
 /** The chain refused the router call in simulation, before the wallet was asked to send it. */
@@ -17,20 +18,32 @@ export type SentRouterCall = {
   hash: Hex
   status: "success" | "reverted"
   logs: readonly Log[]
-  /** The simulated return data of the call. */
+  /** The simulated return data of the call ("0x" when a batch could not be simulated). */
   result: Hex
 }
 
-/**
- * Sends one router call as the action's one transaction: simulated from the wallet first (a refusal throws
- * `RouterCallRejectedError` and nothing is sent), then sent, then followed to its receipt.
- */
-export async function sendRouterCall(args: {
+type SendArgs = {
   chain: RouterChain
   wallet: RouterWallet
   call: RouterCall
   onSubmitted?: (hash: Hex) => void
-}): Promise<SentRouterCall> {
+}
+
+/**
+ * Sends one router call as the action's one wallet prompt. With setup calls queued on a batching wallet
+ * (`RouterWallet.batch`), they and the call go out as one atomic `wallet_sendCalls` batch; a wallet that turns the
+ * batch down as unsupported gets them one by one instead. Otherwise the call alone: simulated from the wallet first (a
+ * refusal throws `RouterCallRejectedError` and nothing is sent), then sent, then followed to its receipt.
+ */
+export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
+  const batch = args.wallet.batch
+  // Drained here, so a queue never outlives its action.
+  const queued = batch ? batch.queued.splice(0) : []
+  if (batch && queued.length > 0) return sendBatch(args, batch, queued)
+  return sendSingle(args)
+}
+
+async function sendSingle(args: SendArgs): Promise<SentRouterCall> {
   const { chain, wallet } = args
   let { call } = args
   const simulated = await chain.call({ account: wallet.account, ...call })
@@ -45,4 +58,40 @@ export async function sendRouterCall(args: {
   args.onSubmitted?.(hash)
   const receipt = await chain.waitForReceipt(hash)
   return { hash, status: receipt.status, logs: receipt.logs, result: simulated.data }
+}
+
+async function sendBatch(args: SendArgs, batch: AtomicBatch, queued: RouterCall[]): Promise<SentRouterCall> {
+  const { chain, wallet, call } = args
+  const calls = [...queued, call]
+  // The call alone would revert before its setup runs, so the batch is simulated as a whole; a node without
+  // `eth_simulateV1` leaves it to the wallet's own simulation.
+  const simulated = (await chain.simulateCalls?.({ account: wallet.account, calls })) ?? null
+  if (simulated && !simulated.ok) throw new RouterCallRejectedError(simulated.error)
+  reportWalletStep({ kind: "transaction", phase: "waiting" })
+  let id: string
+  try {
+    id = await batch.sendCalls(calls)
+  } catch (error) {
+    if (!isBatchUnsupported(error)) throw error
+    return sendStepByStep(args, queued)
+  }
+  reportWalletStep({ kind: "transaction", phase: "done" })
+  const landed = await batch.waitForCalls(id)
+  // The router call is the batch's last call, so its transaction is the last one (the only one with EIP-7702).
+  const hash = landed.hashes.at(-1)
+  if (!hash) throw new Error("The wallet did not return the transaction.")
+  args.onSubmitted?.(hash)
+  const receipt = await chain.waitForReceipt(hash)
+  const status = landed.status === "success" && receipt.status === "success" ? "success" : "reverted"
+  return { hash, status, logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }
+}
+
+/** The fallback of a wallet that refused the batch: each setup call as its own transaction, then the call. */
+async function sendStepByStep(args: SendArgs, queued: RouterCall[]): Promise<SentRouterCall> {
+  const { chain, wallet } = args
+  for (const setup of queued) {
+    const hash = await wallet.sendTransaction(setup)
+    if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
+  }
+  return sendSingle(args)
 }

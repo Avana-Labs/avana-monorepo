@@ -196,7 +196,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Get LP" }))
     expect(getLp).toHaveBeenCalledWith(SLUG)
-    expect(screen.getByRole("button", { name: "Processing…" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Processing…" })).toHaveAttribute("aria-busy", "true")
     await act(async () => finish())
     expect(open).not.toHaveBeenCalled()
   })
@@ -209,8 +209,10 @@ describe("Borrow pool card with no LP in the wallet", () => {
     await act(async () => undefined)
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Get LP" })))
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Something went wrong")
-    expect(screen.getByRole("button", { name: "Get LP" })).toBeEnabled()
+    // No line on the card: the button says Try again, and runs Get LP again.
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })))
+    expect(getLp).toHaveBeenCalledTimes(2)
   })
 
   // C20 (3 Dec 2026): a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
@@ -271,7 +273,7 @@ describe("Remove collateral", () => {
     render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
     await act(async () => undefined)
 
-    expect(screen.getByText("Multiple positions")).toBeInTheDocument()
+    expect(screen.queryByText("Multiple positions")).toBeNull()
     expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
       "href",
       `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/markets/${SLUG}`)}`,
@@ -316,8 +318,8 @@ describe("Borrow Review (M21)", () => {
     state.session = sandboxSession(borrowState)
     render(<BorrowActionPageClient kind="borrow" initialMarketId={marketId} initialAssetId={assetId} initialAmount="1" />)
 
-    const reviewButton = await screen.findByRole("button", { name: "Review" })
-    await waitFor(() => expect(reviewButton).toBeEnabled())
+    const reviewButton = await screen.findByTestId("action-footer-primary")
+    await waitFor(() => expect(reviewButton).toHaveAttribute("data-look", "ready"))
     // The form: the Collateral card above the Borrow card.
     expect(follows(screen.getByTestId("action-context-selector-card"), screen.getByTestId("action-amount-card"))).toBe(true)
     fireEvent.click(reviewButton)

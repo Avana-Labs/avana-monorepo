@@ -143,7 +143,8 @@ const dict: TranslationDictionary = {
   Low: "Faible",
   High: "Élevé",
   Share: "Part",
-  Utilization: "Utilisation",
+  Utilization: "Utilisation",
+
   "Figure shown": "Valeur affichée",
   "Get LP": "Obtenir des LP",
   "Add on {dex}": "Ajouter sur {dex}",
@@ -2320,6 +2321,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Envoi des fonds de test vers votre wallet…",
   "Your test funds are in your wallet.": "Vos fonds de test sont dans votre wallet.",
   "Test funds could not be sent.": "Les fonds de test n'ont pas pu être envoyés.",
+  "No faucet here": "Pas de faucet",
+  "Sending funds…": "Envoi des fonds…",
+  "Sign in again": "Se reconnecter",
   "This network has no faucet yet.": "Ce réseau n'a pas encore de faucet.",
   "Try the real testnet on Ethereum Sepolia": "Essayez le vrai testnet sur Ethereum Sepolia",
   "Try the real testnet on {network}": "Essayez le vrai testnet sur {network}",
@@ -2431,6 +2435,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} non empruntable",
   "No swaps here": "Pas de swap ici",
   "Pair not supported": "Paire non prise en charge",
+
+  "Pair unavailable": "Paire indisponible",
+
+  "Enter amount": "Saisir un montant",
+
+  "Risky": "Risqué",
+
+  "{pct}% impact": "Impact de {pct}%",
   "Quote failed": "Échec du devis",
   "Invalid amount": "Montant invalide",
   "Minimum {amount}": "Au moins {amount}",
@@ -2482,6 +2494,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} d'APY",
   "With your {pair} LP": "Avec votre LP {pair}",
   "Lowest borrow rate": "Taux d'emprunt le plus bas",
+  // C40: For you's fallback cards.
+  "Test tokens": "Jetons de test",
+  "Faucet": "Robinet",
+  "Empty wallet": "Portefeuille vide",
+  "Deepest market": "Marché le plus profond",
+  "Protect the Hub": "Protégez le Hub",
+  "Any token": "Tout jeton",
+  "MEV protected": "Protégé du MEV",
   "Feed": "Flux",
   "Updates": "Mises à jour",
   "Latest price": "Dernier prix",

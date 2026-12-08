@@ -12,26 +12,37 @@ import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-s
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { NetworkModeId } from "@/app/lib/network-mode/modes"
+import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
+  FOR_YOU_CARD_COUNT,
   FOR_YOU_PRODUCTS,
+  FOR_YOU_SWAP_DEFAULT,
+  fillForYouCards,
+  forYouCardTopic,
+  forYouFallbacks,
   heldSymbolKey,
   pairKey,
   pickForYouOffer,
+  type ForYouAction,
+  type ForYouCard,
   type ForYouHeld,
   type ForYouOffer,
   type ForYouProduct,
+  type ForYouWallet,
 } from "./for-you-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
 
 const RETURN_HREF = "/portfolio"
 
 /** The Hot markets products whose numbers Lend's and Loop's cards show; every market of them, the floor applied here. */
-const HOT_PRODUCTS: readonly HotMarketProduct[] = ["lend", "loop"]
+const HOT_PRODUCTS: readonly HotMarketProduct[] = ["lend", "loop", "umbrella"]
 const HOT_MARKET_COUNT = 100
 
 /** Opens the header's notifications panel through its trigger, as the drawer's gear opens Settings; an open panel stays open. */
@@ -50,9 +61,11 @@ function hasTokenIcon(symbol: string): boolean {
  * numbers. Borrow: each pool's borrowable assets at the APR the Borrow action page quotes there, held when the wallet
  * holds or has pledged that pool's LP.
  */
-function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean } {
+function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: ForYouWallet } {
   const { walletId } = useAvanaIdentity()
-  const { tokens: depositable, holdings } = useDepositableTokens(walletId)
+  const { tokens: depositable, holdings, loaded } = useDepositableTokens(walletId)
+  const rewards = useWalletRewards(walletId)
+  const mode = useNetworkMode()
   const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0)
   const borrow = useBorrowSessionContextOptional()
 
@@ -93,6 +106,19 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean } {
     }
 
     for (const market of hot.markets) {
+      if (market.product === "umbrella") {
+        out.push({
+          product: "umbrella",
+          marketId: market.id,
+          name: market.name,
+          iconSymbols: market.iconSymbols?.length ? market.iconSymbols : [market.name],
+          ratePct: market.apyPct,
+          tvlUsd: market.tvlUsd,
+          href: market.href,
+          ...(market.preview ? { preview: true } : {}),
+        })
+        continue
+      }
       if (market.product !== "lend" && market.product !== "loop") continue
       const product: ForYouProduct = market.product
       const symbols = market.iconSymbols?.length ? market.iconSymbols : [market.name]
@@ -127,24 +153,36 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean } {
     return out
   }, [borrow, depositable, holdings, hot.markets, walletId])
 
-  return { offers, loading: hot.loading }
-}
-
-// P33: wireframe 4's For you: three cards, one per product, each the wallet's best market there, with the card's
-// key figure large in brand cyan and one button. Phones swipe them as Learn's cards; from md, three across.
-export function ForYouSection() {
-  const { t } = useTranslation()
-  const { offers, loading } = useForYouOffers()
-  const slots = useMemo(
-    () =>
-      FOR_YOU_PRODUCTS.map((product) => ({
-        product,
-        offer: pickForYouOffer(offers, product, hasTokenIcon, HOT_MARKET_MIN_TVL_USD),
-      })).filter((slot) => slot.offer || loading),
-    [loading, offers],
+  const wallet = useMemo<ForYouWallet>(
+    () => ({
+      holdings: loaded ? holdings : null,
+      availablePoints: rewards?.availablePoints,
+      faucet: isFaucetNetwork(mode),
+    }),
+    [holdings, loaded, mode, rewards?.availablePoints],
   )
 
-  if (slots.length === 0) return null
+  return { offers, loading: hot.loading, wallet }
+}
+
+/** The networks whose wallets the faucet funds: Sandbox and the testnets (onboarding opens Sandbox on Sepolia). */
+function isFaucetNetwork(mode: NetworkModeId | null): boolean {
+  return mode !== null
+}
+
+// P33: wireframe 4's For you, with the card's key figure large in brand cyan. C40 (Josue, 8 Dec 2026): always three
+// cards, for every wallet: one per product where it has a market worth offering, then filled from the fallbacks
+// (`forYouFallbacks`). Phones swipe them as Learn's cards; from md, three across.
+export function ForYouSection() {
+  const { t } = useTranslation()
+  const { offers, loading, wallet } = useForYouOffers()
+  const cards = useMemo(() => {
+    const personal: ForYouCard[] = FOR_YOU_PRODUCTS.flatMap((product) => {
+      const offer = pickForYouOffer(offers, product, hasTokenIcon, HOT_MARKET_MIN_TVL_USD)
+      return offer ? [{ kind: "offer" as const, offer }] : []
+    })
+    return fillForYouCards(personal, forYouFallbacks(offers, wallet, hasTokenIcon, HOT_MARKET_MIN_TVL_USD))
+  }, [offers, wallet])
 
   return (
     <section aria-labelledby="for-you-title" data-testid="portfolio2-for-you">
@@ -157,11 +195,17 @@ export function ForYouSection() {
         </button>
       </div>
       <ul className={STRIP_CLASS}>
-        {slots.map(({ product, offer }) => (
-          <li key={product} className={SLOT_CLASS}>
-            {offer ? <ForYouCardView offer={offer} /> : <ForYouCardSkeleton />}
-          </li>
-        ))}
+        {loading
+          ? Array.from({ length: FOR_YOU_CARD_COUNT }, (_, index) => (
+              <li key={index} className={SLOT_CLASS}>
+                <ForYouCardSkeleton />
+              </li>
+            ))
+          : cards.map((card) => (
+              <li key={forYouCardTopic(card)} className={SLOT_CLASS}>
+                <ForYouCardView card={card} />
+              </li>
+            ))}
       </ul>
     </section>
   )
@@ -224,13 +268,17 @@ function OfferIcon({ symbols }: { symbols: readonly string[] }) {
 /** The card's words: the reason it suits the wallet, the rate's label, the action it opens and where it goes. */
 type OfferCopy = { reason: string; label: string; action: string; href: string }
 
+function holdsText(t: (key: string) => string, symbol: string, balance: number, showAmounts: boolean): string {
+  return t("You hold {amount} {symbol}")
+    .replace("{amount}", showAmounts ? formatTokenAmount(balance) : "••••")
+    .replace("{symbol}", symbol)
+}
+
 function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: boolean): OfferCopy {
   const held = offer.held
   const reason =
     held?.kind === "token"
-      ? t("You hold {amount} {symbol}")
-          .replace("{amount}", showAmounts ? formatTokenAmount(held.balance) : "••••")
-          .replace("{symbol}", held.symbol)
+      ? holdsText(t, held.symbol, held.balance, showAmounts)
       : held?.kind === "lp"
         ? t("With your {pair} LP").replace("{pair}", held.pair)
         : offer.product === "borrow"
@@ -256,37 +304,132 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
       action: t("Loop"),
       href: actionPagePath("loop", "loop", { market: offer.marketId, return: RETURN_HREF }),
     }),
+    umbrella: () => ({
+      label: t("Reward APR"),
+      action: t("Stake"),
+      href: offer.href ?? "/umbrella",
+    }),
   }
   return { ...copy[offer.product](), reason }
 }
 
+/** What a card shows: its figure (a rate, or the action's name) over its label, then the market or token at the foot. */
+type CardView = OfferCopy & {
+  topic: string
+  figure: string
+  name: string
+  iconSymbols: readonly string[]
+  preview?: boolean
+}
+
+/** The words of a card without a rate (C40): the action's name in the rate's place, and what it is for. */
+function actionView(action: ForYouAction, t: (key: string) => string, showAmounts: boolean): CardView {
+  switch (action.kind) {
+    case "faucet":
+      return {
+        topic: "faucet",
+        figure: t("Test tokens"),
+        label: t("Enter the testnet"),
+        name: t("Faucet"),
+        iconSymbols: [FOR_YOU_SWAP_DEFAULT],
+        reason: t("Empty wallet"),
+        action: t("Test tokens"),
+        href: "/onboarding",
+      }
+    case "loop":
+      return {
+        topic: "loop",
+        figure: t("Loop"),
+        label: t("Leverage"),
+        name: action.name ?? t("Loop"),
+        iconSymbols: action.iconSymbols,
+        reason: t("Deepest market"),
+        action: t("Loop"),
+        href: action.marketId
+          ? actionPagePath("loop", "loop", { market: action.marketId, return: RETURN_HREF })
+          : "/loop",
+      }
+    case "umbrella":
+      return {
+        topic: "umbrella",
+        figure: t("Stake"),
+        label: "Umbrella",
+        name: action.name ?? "Umbrella",
+        iconSymbols: action.iconSymbols,
+        reason: t("Protect the Hub"),
+        action: t("Stake"),
+        href: action.href ?? "/umbrella",
+      }
+    case "rewards":
+      return {
+        topic: "rewards",
+        figure: formatTokenAmount(action.points),
+        label: t("Points ready"),
+        name: t("Rewards"),
+        iconSymbols: ["AVA"],
+        reason: t("Redeem"),
+        action: t("Redeem"),
+        href: "/rewards",
+      }
+    case "swap":
+      return {
+        topic: "swap",
+        figure: t("Swap"),
+        label: t("Any token"),
+        name: action.symbol,
+        iconSymbols: [action.symbol],
+        reason: action.held
+          ? holdsText(t, action.held.symbol, action.held.balance, showAmounts)
+          : t("MEV protected"),
+        action: t("Swap"),
+        href: "/swap",
+      }
+  }
+}
+
+function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boolean): CardView {
+  if (card.kind === "action") return actionView(card.action, t, showAmounts)
+  const { offer } = card
+  return {
+    ...offerCopy(offer, t, showAmounts),
+    topic: offer.product,
+    figure: formatApy(offer.ratePct),
+    name: offer.name,
+    iconSymbols: offer.iconSymbols,
+    ...(offer.preview ? { preview: true } : {}),
+  }
+}
+
 /**
- * One product's card, rate first: the rate in brand cyan over its label, the token faded into the top-right corner,
- * then at the foot the market's 32px logo beside its name over why it suits the wallet, each on one line. The whole
- * card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
+ * One card, figure first: the rate (or, with none to quote, the action's name) in brand cyan over its label, the token
+ * faded into the top-right corner, then at the foot the market's 32px logo beside its name over why it suits the
+ * wallet, each on one line. The whole card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
  */
-function ForYouCardView({ offer }: { offer: ForYouOffer }) {
+function ForYouCardView({ card }: { card: ForYouCard }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const copy = offerCopy(offer, t, showDollarAmounts)
-  const figure = formatApy(offer.ratePct)
+  const view = cardView(card, t, showDollarAmounts)
+  const ariaLabel =
+    card.kind === "offer"
+      ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
+      : `${view.figure} ${view.name}, ${view.label}`
   return (
-    <article className="h-full" data-product={offer.product} data-preview={offer.preview ? "true" : undefined}>
-      <Link href={copy.href} aria-label={`${copy.action} ${offer.name}, ${figure} ${copy.label}`} className={CARD_CLASS}>
-        <CornerMark symbol={offer.iconSymbols[0]} />
+    <article className="h-full" data-product={view.topic} data-preview={view.preview ? "true" : undefined}>
+      <Link href={view.href} aria-label={ariaLabel} className={CARD_CLASS}>
+        <CornerMark symbol={view.iconSymbols[0]} />
         <div className={RATE_CLASS} data-for-you-rate="">
-          {figure}
+          {view.figure}
         </div>
         <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">
-          {copy.label}
+          {view.label}
           {/* Preview (M34): the rate is the market's preview, as the Hot markets rail marks it. */}
-          {offer.preview ? <span data-preview-label="">{` · ${t("Preview")}`}</span> : null}
+          {view.preview ? <span data-preview-label="">{` · ${t("Preview")}`}</span> : null}
         </div>
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
-          <OfferIcon symbols={offer.iconSymbols} />
+          <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">
-            <h3 className="mb-0 truncate text-[14px] font-normal leading-5 text-foreground">{offer.name}</h3>
-            <p className="mb-0 truncate text-[12px] leading-4 text-muted-foreground">{copy.reason}</p>
+            <h3 className="mb-0 truncate text-[14px] font-normal leading-5 text-foreground">{view.name}</h3>
+            <p className="mb-0 truncate text-[12px] leading-4 text-muted-foreground">{view.reason}</p>
           </div>
         </div>
       </Link>

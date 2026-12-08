@@ -1,39 +1,54 @@
-import { describe, expect, it } from "vitest"
-import { quoteFailureStatus, SWAP_RESTRICTION_STATUS, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { describe, expect, it, vi } from "vitest"
+import { quoteStateOf, SWAP_RESTRICTION_STATUS, swapButtonState } from "@/app/lib/swap-system/swap-labels"
 
 const ready = {
   swapsAvailable: true,
   hasInput: true,
   hasOutput: true,
+  onSelectToken: () => undefined,
   hasBalance: true,
-  amountValid: true,
   amountMissing: false,
-  quoteState: "ready",
+  restriction: null,
+  quoteState: "valid" as const,
+  quoteReady: true,
+  priceImpactPct: 0.1,
+  actionLabel: "Swap 1 ETH",
+  onReview: () => undefined,
+  onRetry: () => undefined,
+}
+const look = (o: Partial<Parameters<typeof swapButtonState>[0]>) => {
+  const state = swapButtonState({ ...ready, ...o })
+  return [state.kind, "label" in state ? state.label : "reason" in state ? state.reason : undefined]
 }
 
-// Empty-states spec (Josue, 2 Dec 2026): one label function for the Swap page and every Swap tab, short labels.
+// Owner's button design (8 Dec 2026): one button for the Swap page and every Swap tab; it carries every message.
 describe("the swap card's main button", () => {
   it("reads one state at a time, in order", () => {
-    expect(swapPrimaryLabel({ ...ready, swapsAvailable: false, hasInput: false })).toBe("Swap unavailable")
-    expect(swapPrimaryLabel({ ...ready, hasOutput: false, hasBalance: false })).toBe("Select token")
-    expect(swapPrimaryLabel({ ...ready, hasInput: false })).toBe("Select token")
-    expect(swapPrimaryLabel({ ...ready, hasBalance: false })).toBe("Insufficient {symbol}")
-    expect(swapPrimaryLabel({ ...ready, amountValid: false, amountMissing: true })).toBe("Enter an amount")
-    expect(swapPrimaryLabel({ ...ready, amountValid: false })).toBe("Swap unavailable")
-    expect(swapPrimaryLabel({ ...ready, quoteState: "loading" })).toBe("Getting quote…")
-    expect(swapPrimaryLabel({ ...ready, quoteState: "error" })).toBe("Try again")
-    expect(swapPrimaryLabel(ready)).toBe("Review")
+    expect(look({ swapsAvailable: false, hasInput: false })).toEqual(["blocked", "No swaps here"])
+    expect(look({ hasOutput: false, hasBalance: false })).toEqual(["step", "Select token"])
+    expect(look({ hasBalance: false })).toEqual(["blocked", "Insufficient {symbol}"])
+    expect(look({ amountMissing: true })).toEqual(["input", undefined])
+    expect(look({ restriction: "Minimum 0.001 ETH" })).toEqual(["blocked", "Minimum 0.001 ETH"])
+    expect(look({ quoteState: "loading", quoteReady: false })).toEqual(["working", "Getting quote…"])
+    expect(look({ quoteState: "unsupported", quoteReady: false })).toEqual(["blocked", "Pair unavailable"])
+    expect(look({ quoteState: "error", quoteReady: false })[0]).toBe("retry")
+    expect(look({ priceImpactPct: 6 })).toEqual(["warning", "Swap 1 ETH"])
+    expect(look({})).toEqual(["ready", "Swap 1 ETH"])
   })
-})
 
-// Status lines are two words, three at most (3 Dec 2026).
-describe("the status line for a failed quote", () => {
-  it("names why the quote failed", () => {
-    expect(quoteFailureStatus("unsupported")).toBe("Pair not supported")
-    expect(quoteFailureStatus("expired")).toBe("Quote expired")
-    expect(quoteFailureStatus("stale")).toBe("Quote expired")
-    expect(quoteFailureStatus("error")).toBe("Quote failed")
-    expect(quoteFailureStatus(null)).toBe("Quote failed")
+  it("opens the empty side's picker from Select token", () => {
+    const onSelectToken = vi.fn()
+    const state = swapButtonState({ ...ready, hasOutput: false, onSelectToken })
+    if (state.kind === "step") state.onClick?.()
+    expect(onSelectToken).toHaveBeenCalledTimes(1)
+  })
+
+  it("offers Try again only after a transient quote failure, never for an unsupported pair", () => {
+    expect(quoteStateOf("valid")).toBe("valid")
+    expect(quoteStateOf("unsupported")).toBe("unsupported")
+    expect(quoteStateOf("expired")).toBe("error")
+    expect(quoteStateOf("error")).toBe("error")
+    expect(look({ quoteState: quoteStateOf("unsupported"), quoteReady: false })[0]).not.toBe("retry")
   })
 })
 
@@ -45,7 +60,7 @@ describe("the status line for an amount the swap rules reject", () => {
     expect(SWAP_RESTRICTION_STATUS.insufficient_native_gas).toBe("Keep {amount} ETH")
     expect(SWAP_RESTRICTION_STATUS.insufficient_balance).toBe("Insufficient {symbol}")
     expect(SWAP_RESTRICTION_STATUS.same_asset).toBe("Same token")
-    expect(SWAP_RESTRICTION_STATUS.unsupported_pair).toBe("Pair not supported")
+    expect(SWAP_RESTRICTION_STATUS.unsupported_pair).toBe("Pair unavailable")
     expect(SWAP_RESTRICTION_STATUS.ineligible_deposited).toBe("Deposited in Lend")
     expect(SWAP_RESTRICTION_STATUS.ineligible_pledged).toBe("Pledged as collateral")
     expect(SWAP_RESTRICTION_STATUS.ineligible_protocol_locked).toBe("Locked by protocol")

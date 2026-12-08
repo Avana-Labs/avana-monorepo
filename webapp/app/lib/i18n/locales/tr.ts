@@ -149,7 +149,8 @@ const dict: TranslationDictionary = {
   High: "Yüksek",
   Share: "Pay",
   Value: "Değer",
-  Utilization: "Kullanım oranı",
+  Utilization: "Kullanım oranı",
+
   "Figure shown": "Gösterilen değer",
   "Get LP": "LP al",
   "Add on {dex}": "{dex} üzerinde ekle",
@@ -2262,6 +2263,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Test fonları cüzdanına gönderiliyor…",
   "Your test funds are in your wallet.": "Test fonların cüzdanında.",
   "Test funds could not be sent.": "Test fonları gönderilemedi.",
+  "No faucet here": "Musluk yok",
+  "Sending funds…": "Fonlar gönderiliyor…",
+  "Sign in again": "Tekrar giriş yap",
   "This network has no faucet yet.": "Bu ağda henüz faucet yok.",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia'da gerçek testnet'i dene",
   "Try the real testnet on {network}": "{network} üzerinde gerçek testnet'i dene",
@@ -2373,6 +2377,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} borç alınamaz",
   "No swaps here": "Burada takas yok",
   "Pair not supported": "Çift desteklenmiyor",
+
+  "Pair unavailable": "Parite kullanılamıyor",
+
+  "Enter amount": "Tutar girin",
+
+  "Risky": "Riskli",
+
+  "{pct}% impact": "%{pct} etki",
   "Quote failed": "Teklif alınamadı",
   "Invalid amount": "Geçersiz tutar",
   "Minimum {amount}": "En az {amount}",
@@ -2424,6 +2436,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "{pair} LP'nizle",
   "Lowest borrow rate": "En düşük borç faizi",
+  // C40: For you's fallback cards.
+  "Test tokens": "Test tokenları",
+  "Faucet": "Musluk",
+  "Empty wallet": "Boş cüzdan",
+  "Deepest market": "En derin piyasa",
+  "Protect the Hub": "Hub'ı koru",
+  "Any token": "Herhangi bir token",
+  "MEV protected": "MEV korumalı",
   "Feed": "Besleme",
   "Updates": "Güncelleme",
   "Latest price": "Son fiyat",

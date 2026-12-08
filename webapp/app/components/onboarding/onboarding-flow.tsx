@@ -130,17 +130,21 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     setBusy(true)
     setFailure(null)
     setGrant("funding")
-    // The grant does not wait for the setup: the faucet answers for the session's wallet and is safe to repeat. Its
-    // answer only decides when the card may offer Start; the rows follow the wallet's balances.
-    fundTestnetWallet(wallet).then(
-      (outcome) => setGrant(outcome.status === "idle" ? "failed" : outcome.status),
-      () => setGrant("failed"),
+    // The grant runs beside the setup's first steps: the faucet answers for the session's wallet and is safe to repeat.
+    // The rows follow the wallet's balances.
+    const granted = fundTestnetWallet(wallet).then(
+      (outcome): GrantPhase => (outcome.status === "idle" ? "failed" : outcome.status),
+      (): GrantPhase => "failed",
     )
+    void granted.then(setGrant)
     try {
       // Every click runs the whole setup again (services/convex records the entry only after the wallet check). Each
       // step is safe to repeat, so a step read before a reload or a reset never makes Retry fail the same way again.
       await beginAnalysis({ wallet })
       await completeAnalysis({ wallet })
+      // The wallet is marked done only once the faucet funded it: a done wallet skips this page for good, so an
+      // unfunded one would never see it again. The button says why it stopped.
+      if ((await granted) !== "funded") return
       const result = (await finishSetup({ wallet, useExistingFunds: true })) as { status?: string } | null
       if (result?.status !== "done") {
         setFailure({ reason: SETUP_NOT_FINISHED, signIn: false })
@@ -169,9 +173,8 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const sending = grant === "funding"
   const setupDone = setupFinished || step === "done"
   // Start once the setup is done and the funds are in the wallet, or the faucet has answered that it sent them (a row
-  // it could not fill stays unchecked) or that this network has none.
-  const complete =
-    entered && setupDone && (holdsWholeGrant(holdings) || grant === "funded" || grant === "unavailable")
+  // it could not fill stays unchecked).
+  const complete = entered && setupDone && (holdsWholeGrant(holdings) || grant === "funded")
   const shownFailure = failure ?? (grant === "failed" && !complete ? GRANT_FAILED : null)
 
   return (

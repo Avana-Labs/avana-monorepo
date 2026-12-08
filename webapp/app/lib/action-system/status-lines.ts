@@ -1,8 +1,8 @@
 /**
- * Every status line an action surface shows when its button can't do the action (empty-states spec, sections 2 to
- * 4): the line right above the main button, the hint under an amount card, the line of an empty picker and the
- * empty list of an `/actions` select step. Each is two words, three at most (3 Dec 2026), because the button
- * already names the next step.
+ * Every short reason an action surface gives when it can't do the action: the disabled main button's label (the
+ * only text on an action card, owner's button design 8 Dec 2026: no line above the button, no hint under the amount),
+ * the line of an empty picker and the empty list of an `/actions` select step. Each is two words, three at most
+ * (3 Dec 2026).
  *
  * The values are English translation keys. Callers pass them through `t()` (the select step translates its own
  * props) and fill `{symbol}` or `{amount}` with `.replace`. They live in one place so a single test can hold each
@@ -40,11 +40,10 @@ export const STATUS_LINES = {
   // Sandbox Get LP did not mint (C44): the button offers it again.
   getLpFailed: "Something went wrong",
 
-  // The Swap form: no swap on this chain, a quote that failed, an amount it can't swap.
+  // The Swap form's button: no swap on this chain, a pair no venue quotes, an amount it can't swap. A quote that
+  // failed for now is "Try again" (`MAIN_BUTTON_LABELS`).
   noSwaps: "No swaps here",
-  pairNotSupported: "Pair not supported",
-  quoteExpired: "Quote expired",
-  quoteFailed: "Quote failed",
+  pairUnavailable: "Pair unavailable",
   invalidAmount: "Invalid amount",
   belowMinimum: "Minimum {amount}",
   aboveMaximum: "Maximum {amount}",

@@ -127,7 +127,7 @@ describe("Loop action page", () => {
 
     expect(screen.queryByTestId("action-select-stage")).not.toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Debt to repay amount" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Enter an amount" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Enter amount" })).toBeDisabled()
     expect(state.replace).toHaveBeenCalledWith(expect.stringContaining(`market=${market.id}`))
   })
 
@@ -156,7 +156,7 @@ describe("Loop action page", () => {
 
     // Close lives on its own tab: Deleverage's main action is the repay, not a close button.
     expect(screen.queryByTestId("loop-close-position")).not.toBeInTheDocument()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter amount")
 
     fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
     await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
@@ -207,7 +207,7 @@ describe("Loop action page", () => {
         />,
       )
       // D5: the line names the unpledged LP's value, and the pledge comes back to the Loop market page to open the loop.
-      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$5\.00$/)
+      expect(screen.queryByTestId("action-status-line")).toBeNull()
       const cta = screen.getByRole("link", { name: "Pledge LP" })
       const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
       expect(href.pathname).toBe("/actions/borrow/supply")
@@ -227,7 +227,7 @@ describe("Loop action page", () => {
     }
     try {
       render(<LoopActionPageClient kind="loop" initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
-      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$2,500$/)
+      expect(screen.queryByTestId("action-status-line")).toBeNull()
       const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
       const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
       expect(back.pathname).toBe("/actions/loop/loop")
@@ -359,20 +359,20 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     fireEvent.change(field, { target: { value: "500" } })
     const first = await quotes.next()
     await act(async () => first.resolve(quoteFor(first.intent, position)))
-    await waitFor(() => expect(primary()).toBeEnabled())
+    await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
 
     // The LP lowers the amount and presses Review before the new amount's quote lands (the QA race: $2,000, then $200).
     fireEvent.change(field, { target: { value: "50" } })
-    expect(primary()).toBeDisabled()
+    expect(primary()).toHaveAttribute("aria-busy", "true")
     fireEvent.click(primary())
     expect(screen.queryByTestId("action-review-stage")).toBeNull()
 
     const second = await quotes.next()
     expect(second.intent.targetLeverage!).toBeGreaterThan(first.intent.targetLeverage!)
-    expect(primary()).toBeDisabled()
+    expect(primary()).toHaveAttribute("aria-busy", "true")
     const fresh = quoteFor(second.intent, position)
     await act(async () => second.resolve(fresh))
-    await waitFor(() => expect(primary()).toBeEnabled())
+    await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
 
     fireEvent.click(primary())
     const review = await screen.findByTestId("action-review-stage")
@@ -398,15 +398,15 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     const first = await quotes.next()
     expect(first.intent.targetLeverage).toBe(3)
     await act(async () => first.resolve(quoteFor(first.intent, levered)))
-    await waitFor(() => expect(primary()).toBeEnabled())
+    await waitFor(() => expect(["ready", "warning"]).toContain(primary().getAttribute("data-look")))
 
     fireEvent.change(ruler, { target: { value: "4" } })
-    expect(primary()).toBeDisabled()
+    expect(primary()).toHaveAttribute("aria-busy", "true")
 
     const second = await quotes.next()
     expect(second.intent.targetLeverage).toBe(4)
     await act(async () => second.resolve(quoteFor(second.intent, levered)))
-    await waitFor(() => expect(primary()).toBeEnabled())
+    await waitFor(() => expect(["ready", "warning"]).toContain(primary().getAttribute("data-look")))
   })
 })
 

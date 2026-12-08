@@ -36,7 +36,7 @@ describe("SwapPageClient", () => {
         </AvanaSessionsProvider>
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("button", { name: "Enter the testnet" })).toBeEnabled()
+    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("data-look", "step")
     // A guest has no wallet: no balance line, never "Balance: 0".
     expect(screen.queryByText(/Balance:/)).toBeNull()
   })
@@ -50,7 +50,8 @@ describe("SwapPageClient", () => {
 
     expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select asset")
-    expect(screen.getByRole("button", { name: "Select token" })).toBeDisabled()
+    // The empty side is the first step: the button opens its picker.
+    expect(screen.getByRole("button", { name: "Select token" })).toHaveAttribute("data-look", "step")
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 

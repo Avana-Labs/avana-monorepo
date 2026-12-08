@@ -149,7 +149,8 @@ const dict: TranslationDictionary = {
   Low: "Niedrig",
   High: "Hoch",
   Share: "Anteil",
-  Utilization: "Auslastung",
+  Utilization: "Auslastung",
+
   "Figure shown": "Angezeigter Wert",
   "Get LP": "LP holen",
   "Add on {dex}": "Auf {dex} hinzufügen",
@@ -2322,6 +2323,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Test-Guthaben wird an deine Wallet gesendet…",
   "Your test funds are in your wallet.": "Dein Test-Guthaben ist in deiner Wallet.",
   "Test funds could not be sent.": "Test-Guthaben konnte nicht gesendet werden.",
+  "No faucet here": "Kein Faucet",
+  "Sending funds…": "Sende Guthaben…",
+  "Sign in again": "Erneut anmelden",
   "This network has no faucet yet.": "Dieses Netzwerk hat noch keinen Faucet.",
   "Try the real testnet on Ethereum Sepolia": "Teste das echte Testnet auf Ethereum Sepolia",
   "Try the real testnet on {network}": "Teste das echte Testnet auf {network}",
@@ -2433,6 +2437,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} nicht leihbar",
   "No swaps here": "Hier keine Swaps",
   "Pair not supported": "Paar nicht unterstützt",
+
+  "Pair unavailable": "Paar nicht verfügbar",
+
+  "Enter amount": "Betrag eingeben",
+
+  "Risky": "Riskant",
+
+  "{pct}% impact": "{pct}% Auswirkung",
   "Quote failed": "Angebot fehlgeschlagen",
   "Invalid amount": "Ungültiger Betrag",
   "Minimum {amount}": "Mindestens {amount}",
@@ -2484,6 +2496,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} Rendite",
   "With your {pair} LP": "Mit deinem {pair}-LP",
   "Lowest borrow rate": "Niedrigster Kreditzins",
+  // C40: For you's fallback cards.
+  "Test tokens": "Test-Token",
+  "Faucet": "Test-Faucet",
+  "Empty wallet": "Leere Wallet",
+  "Deepest market": "Tiefster Markt",
+  "Protect the Hub": "Schütze den Hub",
+  "Any token": "Jeder Token",
+  "MEV protected": "MEV-geschützt",
   "Feed": "Quelle",
   "Updates": "Aktualisierung",
   "Latest price": "Letzter Preis",

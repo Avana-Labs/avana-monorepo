@@ -15,7 +15,7 @@ import {
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { approveCall, buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
@@ -442,7 +442,10 @@ export async function sendUmbrellaAction(
         args: [account, router],
       })
       let permit: TokenPermit = NO_TOKEN_PERMIT
-      if (allowance < plan.stakeShares) {
+      if (allowance < plan.stakeShares && wallet.batch) {
+        // One prompt: the stake token's approval goes out in the same batch as the router call.
+        wallet.batch.queued.push(approveCall(config.stakeToken, router, plan.stakeShares))
+      } else if (allowance < plan.stakeShares) {
         reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "waiting" })
         const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
         if (signed) {

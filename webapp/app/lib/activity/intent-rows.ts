@@ -36,7 +36,12 @@ export type IntentActivityRow = {
   /** ISO time the transaction was sent. */
   at: string
   href?: string
+  /** The token the action moved, from this browser's receipt (intent-token-hints); absent when unknown. */
+  token?: IntentToken
 }
+
+/** The token an in-flight row names ("Supply GHO") and its amount as the receipt showed it. */
+export type IntentToken = { symbol: string; pairSymbol?: string; amountLabel?: string }
 
 /** Intent kinds (the app's fee actions) named as the Activity rows name the same action. */
 const ACTIVITY_KIND: Readonly<Record<string, string>> = {
@@ -114,4 +119,37 @@ export function mergeInFlightIntents(
     })
   }
   return { pendingHashes, intentRows }
+}
+
+/** How long after an approval the action it approved is sent (the next wallet prompt of the same flow). */
+const APPROVAL_FOLLOW_MS = 10 * 60_000
+/** Indexed rows carry block times: allow the chain's clock to run a little behind the wall clock. */
+const CLOCK_SKEW_MS = 60_000
+
+/**
+ * The in-flight rows with their tokens: a row's own, from the receipt this browser showed for its hash; an approval
+ * (which has no receipt of its own) takes the token of the action it was sent for, the first row with a token sent
+ * after it within ten minutes. `others` are the Activity rows' times and tokens.
+ */
+export function withIntentTokens(
+  rows: readonly IntentActivityRow[],
+  hints: Readonly<Record<string, IntentToken>>,
+  others: readonly { at: string; token: IntentToken | null }[],
+): IntentActivityRow[] {
+  const own = rows.map((row) => {
+    const hint = hints[lower(row.txHash)]
+    return hint?.symbol ? { ...row, token: hint } : row
+  })
+  const candidates = [
+    ...own.flatMap((row) => (row.token && row.kind !== "approve" ? [{ at: Date.parse(row.at), token: row.token }] : [])),
+    ...others.flatMap((other) => (other.token?.symbol ? [{ at: Date.parse(other.at), token: other.token }] : [])),
+  ]
+    .filter((candidate) => Number.isFinite(candidate.at))
+    .sort((a, b) => a.at - b.at)
+  return own.map((row) => {
+    if (row.token || row.kind !== "approve") return row
+    const at = Date.parse(row.at)
+    const next = candidates.find((candidate) => candidate.at >= at - CLOCK_SKEW_MS && candidate.at - at <= APPROVAL_FOLLOW_MS)
+    return next ? { ...row, token: { symbol: next.token.symbol } } : row
+  })
 }

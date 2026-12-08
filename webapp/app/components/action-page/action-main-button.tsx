@@ -1,0 +1,124 @@
+"use client"
+
+import Link from "next/link"
+import { LoaderCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
+
+/** The footer's second button, a real step back (to the picker, Cancel, Back). */
+export type MainButtonSecondary = { label: string; onClick?: () => void; href?: string }
+
+const AMBER_CLASS =
+  "bg-warning text-warning-foreground hover:bg-warning/90 active:bg-warning/80 focus-visible:ring-warning/40"
+
+/** A step's logo before its label: the DEX's mark on a white disc, so it reads on the cyan button. */
+function StepIcon({ src }: { src?: string }) {
+  if (!src) return null
+  return (
+    <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sizedLocalIconSrc(src, 20)} alt="" width={18} height={18} className="size-[18px] object-contain" />
+    </span>
+  )
+}
+
+/**
+ * The main button of every action form (`lib/action-system/main-button.ts`): the only place on an action card that
+ * says anything. Forms pass their state; this draws it, with an optional step back beside it and, on mobile, a sticky
+ * bottom bar.
+ */
+export function ActionMainButton({
+  state,
+  vars,
+  secondary = null,
+  sticky = false,
+  framed = false,
+  className,
+}: {
+  state: MainButtonState
+  /** Values for the label's placeholders ({symbol}, {amount}, {pct}), never translated. */
+  vars?: Record<string, string | number | undefined>
+  secondary?: MainButtonSecondary | null
+  sticky?: boolean
+  /** Keep the footer row around a lone button (the review and success footers). */
+  framed?: boolean
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const look = mainButtonLook(state)
+  const fill = (key: string) =>
+    Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, value === undefined ? "" : String(value)), t(key))
+  const label = look.risk ? `${fill(look.label)} · ${fill(look.risk)}` : fill(look.label)
+  const href = state.kind === "ready" || state.kind === "step" || state.kind === "warning" ? state.href : undefined
+  const onClick = state.kind === "ready" || state.kind === "step" || state.kind === "warning" || state.kind === "retry" ? state.onClick : undefined
+  const primaryClassName = cn(
+    primaryCtaClass({ disabled: look.disabled && !look.spinner, pending: look.spinner, className: "gap-2" }),
+    look.tone === "amber" && AMBER_CLASS,
+    !secondary && !sticky && !framed && className,
+  )
+  const content = (
+    <>
+      {look.spinner ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : null}
+      {state.kind === "step" ? <StepIcon src={state.iconSrc} /> : null}
+      {label}
+    </>
+  )
+  // A state with an href is a link, its click handler on it (a guest's Enter the testnet cancels the navigation and
+  // opens the wallet connect instead: `useTransactAccessCta`).
+  const primary =
+    href && !look.disabled ? (
+      <Link
+        href={href}
+        onClick={onClick}
+        className={primaryClassName}
+        data-testid="action-footer-primary"
+        data-look={state.kind}
+        {...(state.kind === "step" && state.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      >
+        {content}
+      </Link>
+    ) : (
+      // A working button stays cyan: it ignores presses instead of taking the gray `disabled` look.
+      <button
+        type="button"
+        onClick={look.spinner ? undefined : onClick}
+        disabled={look.disabled && !look.spinner}
+        aria-disabled={look.spinner || undefined}
+        aria-busy={look.spinner || undefined}
+        className={primaryClassName}
+        data-testid="action-footer-primary"
+        data-look={state.kind}
+      >
+        {content}
+      </button>
+    )
+  if (!secondary && !sticky && !framed) return primary
+  return (
+    <div
+      className={cn(
+        "grid gap-3",
+        secondary ? "grid-cols-2" : "grid-cols-1",
+        sticky &&
+          "sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none",
+        className,
+      )}
+      data-testid="action-footer"
+    >
+      {!secondary ? null : secondary.href && !secondary.onClick ? (
+        <Link href={secondary.href} className={SECONDARY_CTA_CLASS}>
+          {t(secondary.label)}
+        </Link>
+      ) : (
+        <button type="button" onClick={secondary.onClick} className={SECONDARY_CTA_CLASS}>
+          {t(secondary.label)}
+        </button>
+      )}
+      {primary}
+    </div>
+  )
+}
+
+export { MAIN_BUTTON_LABELS }

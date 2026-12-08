@@ -140,7 +140,8 @@ const dict: TranslationDictionary = {
   High: "높음",
   Share: "비중",
   Value: "가치",
-  Utilization: "이용률",
+  Utilization: "이용률",
+
   "Figure shown": "표시할 수치",
   "Get LP": "LP 받기",
   "Add on {dex}": "{dex}에서 추가",
@@ -2225,6 +2226,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "지갑으로 테스트 자금을 보내는 중…",
   "Your test funds are in your wallet.": "테스트 자금이 지갑에 들어왔습니다.",
   "Test funds could not be sent.": "테스트 자금을 보내지 못했습니다.",
+  "No faucet here": "파우셋 없음",
+  "Sending funds…": "자금 보내는 중…",
+  "Sign in again": "다시 로그인",
   "This network has no faucet yet.": "이 네트워크에는 아직 파우셋이 없습니다.",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia에서 실제 테스트넷 사용해 보기",
   "Try the real testnet on {network}": "{network}에서 실제 테스트넷 사용해 보기",
@@ -2336,6 +2340,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} 대출 불가",
   "No swaps here": "여기서는 스왑 불가",
   "Pair not supported": "지원되지 않는 페어",
+
+  "Pair unavailable": "페어 사용 불가",
+
+  "Enter amount": "금액 입력",
+
+  "Risky": "위험",
+
+  "{pct}% impact": "{pct}% 영향",
   "Quote failed": "견적 실패",
   "Invalid amount": "잘못된 금액",
   "Minimum {amount}": "최소 {amount}",
@@ -2387,6 +2399,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "보유한 {pair} LP로",
   "Lowest borrow rate": "최저 차입 금리",
+  // C40: For you's fallback cards.
+  "Test tokens": "테스트 토큰",
+  "Faucet": "파우셋",
+  "Empty wallet": "빈 지갑",
+  "Deepest market": "가장 깊은 마켓",
+  "Protect the Hub": "허브 보호",
+  "Any token": "모든 토큰",
+  "MEV protected": "MEV 보호",
   "Feed": "피드",
   "Updates": "업데이트",
   "Latest price": "최신 가격",

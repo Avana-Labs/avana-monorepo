@@ -390,7 +390,8 @@ const dict: TranslationDictionary = {
   UTILIZATION: "利用率",
   "AVAILABLE LIQUIDITY": "可用流动性",
   "Total Deposits": "总存款",
-  Utilization: "利用率",
+  Utilization: "利用率",
+
   "Figure shown": "显示的数值",
   "Get LP": "获取 LP",
   "Add on {dex}": "在 {dex} 添加",
@@ -2274,6 +2275,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "正在向你的钱包发送测试资金…",
   "Your test funds are in your wallet.": "测试资金已到你的钱包。",
   "Test funds could not be sent.": "无法发送测试资金。",
+  "No faucet here": "暂无水龙头",
+  "Sending funds…": "正在发送资金…",
+  "Sign in again": "重新登录",
   "This network has no faucet yet.": "此网络暂无水龙头。",
   "Try the real testnet on Ethereum Sepolia": "在 Ethereum Sepolia 上体验真实测试网",
   "Try the real testnet on {network}": "在 {network} 上体验真实测试网",
@@ -2384,6 +2388,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "无法借入 {symbol}",
   "No swaps here": "此处无法兑换",
   "Pair not supported": "不支持该交易对",
+
+  "Pair unavailable": "交易对不可用",
+
+  "Enter amount": "输入金额",
+
+  "Risky": "有风险",
+
+  "{pct}% impact": "{pct}% 影响",
   "Quote failed": "报价失败",
   "Invalid amount": "金额无效",
   "Minimum {amount}": "最少 {amount}",
@@ -2435,6 +2447,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "使用你的 {pair} LP",
   "Lowest borrow rate": "最低借款利率",
+  // C40: For you's fallback cards.
+  "Test tokens": "测试代币",
+  "Faucet": "水龙头",
+  "Empty wallet": "空钱包",
+  "Deepest market": "最深市场",
+  "Protect the Hub": "守护 Hub",
+  "Any token": "任意代币",
+  "MEV protected": "MEV 保护",
   "Feed": "喂价源",
   "Updates": "更新",
   "Latest price": "最新价格",

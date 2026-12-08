@@ -143,7 +143,8 @@ const dict: TranslationDictionary = {
   High: "Hoog",
   Share: "Aandeel",
   Value: "Waarde",
-  Utilization: "Benutting",
+  Utilization: "Benutting",
+
   "Figure shown": "Getoond cijfer",
   "Get LP": "LP ophalen",
   "Add on {dex}": "Toevoegen op {dex}",
@@ -2269,6 +2270,9 @@ const dict: TranslationDictionary = {
   "Sending test funds to your wallet…": "Testfondsen worden naar je wallet gestuurd…",
   "Your test funds are in your wallet.": "Je testfondsen staan in je wallet.",
   "Test funds could not be sent.": "Testfondsen konden niet worden verstuurd.",
+  "No faucet here": "Geen faucet",
+  "Sending funds…": "Tegoed versturen…",
+  "Sign in again": "Opnieuw inloggen",
   "This network has no faucet yet.": "Dit netwerk heeft nog geen faucet.",
   "Try the real testnet on Ethereum Sepolia": "Probeer het echte testnet op Ethereum Sepolia",
   "Try the real testnet on {network}": "Probeer het echte testnet op {network}",
@@ -2380,6 +2384,14 @@ const dict: TranslationDictionary = {
   "Can't borrow {symbol}": "{symbol} niet leenbaar",
   "No swaps here": "Hier geen swaps",
   "Pair not supported": "Paar niet ondersteund",
+
+  "Pair unavailable": "Paar niet beschikbaar",
+
+  "Enter amount": "Bedrag invoeren",
+
+  "Risky": "Riskant",
+
+  "{pct}% impact": "{pct}% impact",
   "Quote failed": "Offerte mislukt",
   "Invalid amount": "Ongeldig bedrag",
   "Minimum {amount}": "Minimaal {amount}",
@@ -2431,6 +2443,14 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} rendement",
   "With your {pair} LP": "Met je {pair}-LP",
   "Lowest borrow rate": "Laagste leenrente",
+  // C40: For you's fallback cards.
+  "Test tokens": "Testtokens",
+  "Faucet": "Kraan",
+  "Empty wallet": "Lege wallet",
+  "Deepest market": "Diepste markt",
+  "Protect the Hub": "Bescherm de Hub",
+  "Any token": "Elke token",
+  "MEV protected": "MEV-beschermd",
   "Feed": "Feedbron",
   "Updates": "Actualisering",
   "Latest price": "Laatste prijs",

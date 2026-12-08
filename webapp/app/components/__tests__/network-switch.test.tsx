@@ -93,31 +93,32 @@ describe("network switch", () => {
   })
 
   // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
-  it("raises the active tab as a pill on the search field's grey track, never a black or cyan fill", () => {
+  it("fills the active tab with an Avana-cyan pill and white text on the search field's round grey track", () => {
     render(inMode("ethereum-sepolia", <NetworkModeSwitch />))
     const track = screen.getByRole("radiogroup", { name: "Network" }).className.split(" ")
     for (const name of ["bg-input", "border-border"]) {
       expect(HEADER_SEARCH_FIELD_CLASS.split(" ")).toContain(name)
       expect(track).toContain(name)
     }
+    // A round track whose pill leaves only a barely-there gap.
+    expect(track).toEqual(expect.arrayContaining(["rounded-full", "p-px"]))
     const [sandbox, sepolia] = screen.getAllByRole("radio")
     expect(sandbox!.className).toBe(sepolia!.className)
     expect(sepolia!.className.split(" ")).toEqual(
       expect.arrayContaining([
-        // A muted label on the inactive tab, the foreground colour on the active one.
+        // A muted label on the inactive tab; white on the cyan pill of the active one.
         "text-muted-foreground",
-        "aria-checked:text-foreground",
-        // White with a soft shadow in light mode, the raised surface in dark mode.
-        "aria-checked:bg-background",
-        "aria-checked:shadow-elev-1",
-        "dark:aria-checked:bg-surface-raised",
-        "w-[30px]",
-        "min-[1440px]:w-[82px]",
+        "rounded-full",
+        "aria-checked:bg-brand",
+        "aria-checked:text-white",
+        "w-[34px]",
+        "min-[1440px]:w-[88px]",
       ]),
     )
     expect(sepolia!.className).not.toMatch(/(^| )(\S+:)?(bg-foreground|text-background)( |$)/)
-    expect(sepolia!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
-    for (const tab of [sandbox!, sepolia!]) expect(tab.querySelector("img")).not.toBeNull()
+    // Each tab's icon is a bare mark with no circle: Avana's image for Sandbox, Ethereum's glyph for Sepolia.
+    expect(sandbox!.querySelector("img")?.className).not.toMatch(/rounded-full/)
+    expect(sepolia!.querySelector("svg")).not.toBeNull()
   })
 
   it("renders nothing with the network-mode rollout off", () => {
@@ -155,7 +156,7 @@ describe("desktop header across a switch", () => {
     const group = screen.getByRole("radiogroup", { name: "Network" })
     expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-8", "shrink-0"]))
     for (const tab of screen.getAllByRole("radio")) {
-      expect(tab.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "w-[30px]", "min-[1440px]:w-[82px]"]))
+      expect(tab.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "w-[34px]", "min-[1440px]:w-[88px]"]))
     }
     expect(screen.queryByRole("button", { name: "Network" })).toBeNull()
   })
@@ -167,7 +168,7 @@ describe("phone menu", () => {
     const row = container.querySelector("[data-network-row]")!
     const tabs = [...row.querySelectorAll('[role="radio"]')]
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Sandbox", "Sepolia"])
-    expect(tabs.every((tab) => tab.className.split(" ").includes("w-[82px]"))).toBe(true)
+    expect(tabs.every((tab) => tab.className.split(" ").includes("w-[88px]"))).toBe(true)
     expect(container.textContent).not.toContain("Ethereum Sepolia")
   })
 })
