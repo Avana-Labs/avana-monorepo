@@ -12,13 +12,15 @@ import {
   type Address,
   type Hex,
 } from "viem"
-import { mintData, tokenDecimals, tokenMinter, type Rpc } from "./chain"
+import { tokenDecimals, type Rpc } from "./chain"
 import { resolveLine, type ExternalEntry } from "./manifest"
+import type { TokenSupply } from "./supply"
 
 /**
  * The LP a grant gives: one LoopHook Uniswap v4 position for a Loop market, and one collateral position per AMM venue
  * the chain's manifest lists (Uniswap v3, hookless Uniswap v4, Aerodrome Slipstream; Uniswap v2 has no wrapper path
- * here). Each is minted fresh by the faucet wallet (the test tokens' minter) with the wallet as the position's owner,
+ * here). Each is minted fresh by the faucet wallet (its pool tokens minted or taken from its stock: supply.ts) with the
+ * wallet as the position's owner,
  * worth about LP_USD_EACH of each pool token, on the market's band so the RiskModule routes it to that market, and left
  * unpledged: the user pledges it in the app. Every address comes from the release manifest: the markets and their
  * integrations' LPVaults, and the `external` position managers, factories, Permit2 and StateView; a Loop market is a
@@ -188,12 +190,12 @@ export async function lpCandidates(rpc: Rpc, m: LpManifest): Promise<Record<LpRo
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`
 
 /**
- * The transactions of one position: the faucet wallet mints LP_USD_EACH of each pool token to itself (priced at the
- * manifest's primary USD feeds) and approves the venue's position manager (Uniswap v4: through Permit2), then mints the
- * position on the market's band with the wallet as its recipient. A pool token the faucet wallet cannot mint fails the
- * plan.
+ * The transactions of one position: the faucet wallet gets LP_USD_EACH of each pool token (priced at the manifest's
+ * primary USD feeds) by minting it to itself, or from its stock, and approves the venue's position manager (Uniswap v4:
+ * through Permit2), then mints the position on the market's band with the wallet as its recipient. A pool token the
+ * faucet wallet can neither mint nor take from its stock fails the plan; the stock is taken only by a plan that is made.
  */
-export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Address, wallet: Address): Promise<LpPlan> {
+export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Address, wallet: Address, supply: TokenSupply): Promise<LpPlan> {
   const { market } = c
   const name = `${market.name} (market ${market.integrationId}:${market.marketId})`
   const addresses = c.key ? [c.key.currency0, c.key.currency1] : market.tokens.map((t) => getAddress(t))
@@ -202,8 +204,6 @@ export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Ad
     if (BigInt(address) === 0n) throw new Error(`${name}: a native ETH pool; the faucet wallet mints test tokens only`)
     const symbol = symbolOf(m.external, address)
     if (!symbol) throw new Error(`${name}: pool token ${address} is not in the manifest`)
-    const minter = await tokenMinter(rpc, getAddress(address))
-    if (minter === null || getAddress(minter) !== getAddress(signer)) throw new Error(`${name}: ${symbol} is not minted by the faucet wallet`)
     const decimals = await tokenDecimals(rpc, getAddress(address))
     const line = await resolveLine(rpc, m.external, { symbol, usd: LP_USD_EACH })
     tokens.push({ address: getAddress(address), symbol, decimals, amount: parseUnits(line.amount, decimals) })
@@ -212,7 +212,7 @@ export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Ad
   const block = (await rpc.request({ method: "eth_getBlockByNumber", params: ["latest", false] })) as { timestamp: Hex }
   const now = BigInt(block.timestamp)
   const deadline = now + 3_600n
-  const prep: LpTx[] = tokens.map((t) => ({ to: t.address, data: mintData(signer, t.amount) }))
+  const prep: LpTx[] = []
   const approve = (t: (typeof tokens)[number], spender: Address): LpTx => ({
     to: t.address,
     data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [spender, t.amount] }),
@@ -277,6 +277,11 @@ export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Ad
   } else {
     throw new Error(`${name}: no ${c.venue} position manager`)
   }
+  // Last, so a plan that fails above takes nothing from the stock.
+  const fund = await supply.provide(tokens, signer).catch((error: unknown) => {
+    throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`)
+  })
+  prep.unshift(...fund)
   const detail =
     `${name}, ${market.kind}, ${venue}: minted to the wallet, unpledged; up to ${formatUnits(t0.amount, t0.decimals)} ${t0.symbol} + ` +
     `${formatUnits(t1.amount, t1.decimals)} ${t1.symbol} (${usd(LP_USD_EACH)} each) on ticks [${market.bandLower}, ${market.bandUpper}]`
