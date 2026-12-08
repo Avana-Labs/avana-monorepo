@@ -4,6 +4,7 @@ import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
+import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 
 const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,
@@ -93,6 +94,7 @@ beforeEach(() => {
   state.sandbox = false
   state.queryArgs = []
   push.mockClear()
+  resetIntentTokenHintsForTests()
 })
 afterEach(() => cleanup())
 
@@ -181,5 +183,26 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     renderActivity()
     expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
     expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+  })
+
+  it("names an in-flight row's token from its receipt, and its approval's, opening the in-app receipt", () => {
+    rememberIntentToken(H2, { symbol: "GHO", amountLabel: "100 GHO" })
+    state.intents = [
+      { ...intent(H1, "approve", "included"), submittedAt: Date.now() - 50_000 },
+      { ...intent(H2, "deposit", "included"), submittedAt: Date.now() - 46_000 },
+    ]
+    render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[]} walletId={WALLET} maxRows={8} variant="panel" />
+      </DisplayPreferencesProvider>,
+    )
+    const rows = screen.getAllByTestId("activity-rail-row")
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent("Supply GHO")
+    expect(rows[0]).toHaveTextContent("100 GHO")
+    expect(rows[0]!.querySelector("img, [data-token-icon], svg")).not.toBeNull()
+    expect(rows[1]).toHaveTextContent("Approve GHO")
+    fireEvent.click(rows[0]!)
+    expect(push).toHaveBeenCalledWith(`/transactions/${H2}`)
   })
 })

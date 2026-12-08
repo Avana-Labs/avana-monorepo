@@ -8,6 +8,8 @@ import { TransactionReceipt, type TransactionReceiptData } from "@/app/component
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
+import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -57,14 +59,25 @@ export function ActionSuccessStage({
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
-  // Transactions have no permalink page yet, so the hash renders as plain text.
-  const hashHref: string | null = null
+  // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no
+  // page there and renders as plain text.
+  const explorerBase = hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
+  const hashHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
+  const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
+
+  // The Activity list's in-flight row for this hash shows the same token until the indexer names it.
+  const pairSymbol = pairMatch?.[2]
+  const amountLabel = receipt?.amountLabel
+  useEffect(() => {
+    if (!hash || !REAL_TX_HASH.test(hash) || !symbol) return
+    rememberIntentToken(hash, { symbol, ...(pairSymbol ? { pairSymbol } : {}), ...(amountLabel ? { amountLabel } : {}) })
+  }, [amountLabel, hash, pairSymbol, symbol])
 
   const data: TransactionReceiptData = {
     title: success.title,
     description: success.description,
     symbol,
-    pairSymbol: pairMatch?.[2],
+    pairSymbol,
     amountRowLabel: receipt?.verb,
     amountLabel: receipt?.amountLabel,
     amountUsd: receipt?.amountUsd ?? null,
@@ -78,6 +91,8 @@ export function ActionSuccessStage({
     dateMs: metadata?.dateMs ?? null,
     hash,
     hashHref,
+    hashExternal: hashHref !== null,
+    explorerLabel,
     // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
     metrics: success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,

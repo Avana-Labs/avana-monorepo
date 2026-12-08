@@ -4,6 +4,10 @@ import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
+import { resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
+
+// The receipt reads no chain here: block and date stay empty.
+vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => null }))
 
 // jsdom does not advance performance.now() inside its rAF loop, so mount
 // animations (AnimatedTextValue) never settle. Drive rAF with a far-future
@@ -157,5 +161,48 @@ describe("syntheticBlockFromTime", () => {
     expect(borrow - deposit).toBe(5)
     expect(repay - borrow).toBe(5)
     expect(syntheticBlockFromTime(Date.UTC(2026, 0, 1))).toBe(25_000_000)
+  })
+})
+
+describe("ActionSuccessStage explorer link", () => {
+  const MINED = `0x${"a0d8".padEnd(60, "0")}03ab`
+  const success = (receiptHash: string, receiptChainId?: number) => ({
+    title: "Deposit successful",
+    description: "100 GHO processed.",
+    receiptHash,
+    ...(receiptChainId ? { receiptChainId } : {}),
+    metrics: [],
+    primaryCtaLabel: "View portfolio",
+    primaryCtaHref: "/portfolio",
+    secondaryCtaLabel: "Done",
+    receiptContext: { verb: "Supply", amountLabel: "100 GHO", rateLabel: "", rateValue: "", marketValue: "GHO" },
+  })
+
+  beforeEach(() => resetIntentTokenHintsForTests())
+
+  it("links a mined hash to Etherscan and remembers its token for the Activity row", async () => {
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage success={success(MINED, 11155111)} />
+      </DisplayPreferencesProvider>,
+    )
+    const button = await screen.findByRole("link", { name: /View on Etherscan/ })
+    expect(button).toHaveAttribute("href", `https://sepolia.etherscan.io/tx/${MINED}`)
+    expect(button).toHaveAttribute("target", "_blank")
+    const hashLinks = screen.getAllByTitle(MINED).filter((node) => node.tagName === "A")
+    expect(hashLinks.length).toBeGreaterThan(0)
+    for (const link of hashLinks) expect(link).toHaveAttribute("href", `https://sepolia.etherscan.io/tx/${MINED}`)
+    const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
+    expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })
+  })
+
+  it("gives a simulated Sandbox hash no explorer link", async () => {
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage success={success("sim-123")} />
+      </DisplayPreferencesProvider>,
+    )
+    await waitFor(() => expect(screen.getByText("100 GHO")).toBeInTheDocument())
+    expect(screen.queryByRole("link", { name: /View on Etherscan|Explorer/ })).toBeNull()
   })
 })

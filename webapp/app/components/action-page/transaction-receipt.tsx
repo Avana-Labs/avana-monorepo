@@ -55,6 +55,8 @@ export type TransactionReceiptData = {
   hashHref?: string | null
   /** External (new tab) vs in-app navigation for the hash link. */
   hashExternal?: boolean
+  /** The external link's button text ("View on Etherscan"); "Explorer" when absent. */
+  explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
   /** Play the reveal animation on mount (default true). */
@@ -179,7 +181,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
               >
-                {t("Explorer")}
+                {t(data.explorerLabel ?? "Explorer")}
                 <ExternalLink className="size-3.5" />
               </a>
             ) : null}
