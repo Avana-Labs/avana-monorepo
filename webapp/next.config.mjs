@@ -63,9 +63,6 @@ const securityHeaders = [
   },
 ]
 
-// Vercel preview deployment (a feature-branch push), as opposed to production or local.
-const isVercelPreview = process.env.VERCEL_ENV === "preview"
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -82,11 +79,9 @@ const nextConfig = {
     NEXT_PUBLIC_AVANA_COMMIT: buildCommit(),
   },
   typescript: {
-    // Same duplication for `tsc`, but a type error CAN change behaviour, so this is only
-    // skipped on preview builds — the feature-branch pushes that make up most of the build
-    // volume and ship to nobody. Production builds still typecheck, and CI runs
-    // `npx tsc --noEmit` on every PR to main and every push to main.
-    ignoreBuildErrors: isVercelPreview,
+    // Skipped on every Vercel build: the type check ran the production build out of memory (SIGKILL), and CI
+    // (services.yml) already runs `tsc --noEmit` on every pull request that changes webapp/ before it reaches main.
+    ignoreBuildErrors: !!process.env.VERCEL,
   },
   // Playwright and local mobile-device testing use the loopback host while the
   // dev server may bind as localhost. Next otherwise blocks the client chunks/HMR
