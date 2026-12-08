@@ -190,6 +190,26 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
   };
 }
 
+/**
+ * Sets a chain's swap pools without rewriting the rest of its row (the row is too large for `npx convex run`):
+ * `append` false replaces the list, true adds to it, so a long list goes in several calls.
+ */
+export const setSwapPools = internalMutation({
+  args: {
+    chainId: v.number(),
+    // The manifest's `pools` entries, cut to the fields the swap reads.
+    pools: v.array(v.object({ venue: v.string(), currency0: addr, currency1: addr, fee: v.number(), tickSpacing: v.optional(v.number()), hooks: v.optional(addr) })),
+    append: v.boolean(),
+  },
+  handler: async (ctx, { chainId, pools, append }) => {
+    const d = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    if (!d) throw new Error(`no deployment of chain ${chainId}`);
+    const swapPools = [...(append ? (d.swapPools ?? []) : []), ...swapPoolsOfManifest(pools)];
+    await ctx.db.patch(d._id, { swapPools });
+    return swapPools.length;
+  },
+});
+
 export const setFromManifest = internalMutation({
   args: { manifest: v.any(), explorerUrl: v.string(), nativeUsdFeed: v.string(), spokeOracles: v.optional(v.array(v.object({ spoke: addr, oracle: addr }))) },
   handler: async (ctx, { manifest, ...settings }) => write(ctx, deploymentOfManifest(manifest as Json, settings)),
