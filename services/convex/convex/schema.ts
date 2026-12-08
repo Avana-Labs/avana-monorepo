@@ -67,6 +67,15 @@ export default defineSchema({
     spokeOracles: v.optional(v.array(v.object({ spoke: address, oracle: address }))),
     /** The manifest's `external` list: third-party contracts (swap venues, tokens, feeds) by group and name. */
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
+    /** The manifest's `pools` the swap provider routes through (v3 and v4), addresses lowercased (lib/swapContracts.ts). */
+    swapPools: v.optional(
+      v.array(
+        v.union(
+          v.object({ venue: v.literal("uniswap-v4"), currency0: address, currency1: address, fee: v.number(), tickSpacing: v.number(), hooks: address }),
+          v.object({ venue: v.literal("uniswap-v3"), token0: address, token1: address, fee: v.number() }),
+        ),
+      ),
+    ),
     /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
     routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
     // The manifest's price feeds with their heartbeats (markets[].feeds, debtReserves[].feeds): a price older than its

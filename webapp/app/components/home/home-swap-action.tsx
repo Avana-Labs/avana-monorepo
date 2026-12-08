@@ -18,15 +18,17 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
-import { getMaxSwapInputText, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
+import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import {
   quoteFailureStatus,
+  quoteStateOf,
   slippageValueLabel,
   swapNetworkCostLabel,
   swapPrimaryLabel,
+  type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
@@ -77,7 +79,7 @@ export function HomeSwapAction() {
   const autoSlippage = appSettings.slippageBps == null
   /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
-  const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
+  const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
@@ -111,15 +113,18 @@ export function HomeSwapAction() {
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
     [amount, inputAsset, inputBalance, outputAsset, outputAssetId],
   )
+  // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
+  // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
+  const quoteAmount = swapQuoteAmount(amount)
   // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and
   // the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
   const requestKey =
-    inputAsset && outputAsset && validation.valid
+    inputAsset && outputAsset && quoteAmount !== null
       ? swapQuoteKey({
           chainId: SWAP_CHAIN_ID,
           inputAssetId,
           outputAssetId,
-          inputAmount: validation.amount,
+          inputAmount: quoteAmount,
           slippageBps,
           autoSlippage,
         })
@@ -135,7 +140,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     // A fresh quote invalidates any prior high-impact acknowledgement.
     setAcceptedPriceImpact(false)
-    if (!getQuote || !getIndicativeQuote || !validation.valid || !inputAsset || !outputAsset) {
+    if (!getQuote || !getIndicativeQuote || quoteAmount === null || !inputAsset || !outputAsset) {
       setQuoted(null)
       setQuoteState("idle")
       return
@@ -146,7 +151,7 @@ export function HomeSwapAction() {
       chainId: SWAP_CHAIN_ID,
       inputAssetId,
       outputAssetId,
-      inputAmount: validation.amount,
+      inputAmount: quoteAmount,
       slippageBps,
       autoSlippage,
     }
@@ -171,7 +176,7 @@ export function HomeSwapAction() {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key, quote: nextQuote, indicative: false })
           else setQuoteFailure(nextQuote.status)
-          setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
+          setQuoteState(quoteStateOf(nextQuote.status))
         })
         .catch(() => {
           if (cancelled) return
@@ -192,9 +197,9 @@ export function HomeSwapAction() {
     inputAssetId,
     outputAsset,
     outputAssetId,
+    quoteAmount,
     quoteRetry,
     slippageBps,
-    validation,
   ])
 
   useEffect(() => {
@@ -403,12 +408,14 @@ export function HomeSwapAction() {
   const accessLabel = accessCta.label
   // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
   // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
+  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
+  const quoteFailed = quoteState === "error" || quoteState === "unsupported"
   const statusLine =
     accessLabel || networkGuard.isWrongNetwork
       ? null
       : swap?.swapsAvailable === false
         ? t(STATUS_LINES.noSwaps)
-        : quoteState === "error"
+        : quoteFailed
           ? t(quoteFailureStatus(quoteFailure))
           : null
   const inputAmount = Number(amount)
@@ -516,12 +523,12 @@ export function HomeSwapAction() {
               <HomeSwapAssetField
                 label={t("Buy")}
                 // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
-                amount={outputAmount === null ? (quoteState === "error" ? "" : "0") : formatAmount(outputAmount)}
+                amount={outputAmount === null ? (quoteFailed ? "" : "0") : formatAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
                 fiatLabel={
                   outputAmount === null
-                    ? quoteState === "error"
+                    ? quoteFailed
                       ? t("Not available")
                       : exact(0)
                     : exact(outputAmount * outputPriceUsd)

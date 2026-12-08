@@ -15,8 +15,8 @@ export type ManifestSwapPool =
 /**
  * What a swap needs from the swap chain's release manifest (`deployments.swapContractsOf`): the chain's tokens by
  * symbol, and the fee recipient that receives the swap's front-end fee. A Uniswap swap (Ethereum Sepolia) also reads
- * each venue's router and quoter by their manifest names ("uniswap-v4": UniswapV4UniversalRouter and UniswapV4Quoter;
- * "uniswap-v3": UniswapV3QuoterV2), Permit2 and the pools; they are optional until every manifest serves them.
+ * each venue's router and quoter (Convex reads the manifest's names, "uniswap-v4": UniversalRouter and UniswapV4Quoter),
+ * Permit2, the v3 quoter and the pools; they are optional until every deployment row serves them.
  */
 export type SwapContracts = {
   chainId: number

@@ -21,8 +21,20 @@ export function swapPrimaryLabel(state: {
   if (!state.hasBalance) return "Insufficient {symbol}"
   if (!state.amountValid) return state.amountMissing ? "Enter an amount" : "Swap unavailable"
   if (state.quoteState === "loading") return "Getting quote…"
+  // A pair no venue quotes stays unquotable: a plain, disabled button, never "Try again" (the status line says why).
+  if (state.quoteState === "unsupported") return "Swap unavailable"
   if (state.quoteState === "error") return "Try again"
   return "Review"
+}
+
+/** The swap form's quote state. "unsupported" is final for the pair; "error" is a transient failure worth retrying. */
+export type SwapQuoteState = "idle" | "loading" | "valid" | "unsupported" | "error"
+
+/** The form's quote state from a quote's status: an unsupported pair is told apart from a failure "Try again" can fix. */
+export function quoteStateOf(status: string): Exclude<SwapQuoteState, "idle" | "loading"> {
+  if (status === "valid") return "valid"
+  if (status === "unsupported") return "unsupported"
+  return "error"
 }
 
 /** An existing key whose form is "Auto" in several locales by design; looked up as is. */

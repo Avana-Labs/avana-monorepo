@@ -51,6 +51,20 @@ describe("deploymentOfManifest", () => {
     for (const f of fromSample) expect(f.heartbeatSeconds).toBeGreaterThan(0);
   });
 
+  it("records the manifest's v3 and v4 pools for the swap, and none without them", () => {
+    const m = sampleManifest();
+    const base = JSON.parse(JSON.stringify(m));
+    delete base.pools;
+    expect(deploymentOfManifest(base, settings).swapPools).toBeUndefined();
+    const pools = [
+      { name: "A-B-v2", venue: "uniswap-v2", address: "0x00000000000000000000000000000000000000c1", currency0: "0x00000000000000000000000000000000000000A1", currency1: "0x00000000000000000000000000000000000000b1", fee: 3000, tickSpacing: null, hooks: null, poolId: null, loop: false },
+      { name: "A-B-v4", venue: "uniswap-v4", address: null, currency0: "0x00000000000000000000000000000000000000A1", currency1: "0x00000000000000000000000000000000000000b1", fee: 500, tickSpacing: 10, hooks: "0x0000000000000000000000000000000000000000", poolId: "0x01", loop: false },
+    ];
+    expect(deploymentOfManifest({ ...base, pools }, settings).swapPools).toEqual([
+      { venue: "uniswap-v4", currency0: "0x00000000000000000000000000000000000000a1", currency1: "0x00000000000000000000000000000000000000b1", fee: 500, tickSpacing: 10, hooks: "0x0000000000000000000000000000000000000000" },
+    ]);
+  });
+
   it("refuses a manifest of the replaced schema", () => {
     expect(() => deploymentOfManifest({ ...sampleManifest(), schemaVersion: 1 }, settings)).toThrow(/schema 1/);
   });
