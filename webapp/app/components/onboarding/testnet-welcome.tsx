@@ -1,80 +1,86 @@
 "use client"
 
-/* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this card,
+/* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
 import Link from "next/link"
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
 import { Check, Layers3, LoaderCircle } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
-import {
-  ACTION_FIELD_RADIUS_CLASS,
-  ACTION_PRIMARY_SURFACE_CLASS,
-  ACTION_SECONDARY_SURFACE_CLASS,
-} from "@/app/components/action-page/action-surface-tokens"
 import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { GrantRowId, GrantRowStatus, GrantRows } from "@/app/lib/onboarding/grant-progress"
 import { cn } from "@/lib/utils"
+import styles from "./onboarding-flow.module.css"
 
-/** Why entering failed, as the card states it, and whether signing in again (not Retry) is what fixes it. */
+/** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
 export type SetupFailure = { reason: string; signIn: boolean }
 
-/**
- * The page around the card: the home Swap card's frame (same width, same offsets under the header), so /onboarding
- * opens where the home page's card does.
- */
+/** The page around the onboarding: the home page's offsets under the header. */
 export function OnboardingFrame({ children }: { children: ReactNode }) {
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-10 md:px-8 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[96px]">
       {children}
     </section>
   )
 }
 
-/** One card at the home Swap card's width, with the action cards' border, radius and surface. */
+/**
+ * The onboarding's wide panel (the first onboarding's look): no card border, the content at up to 938px, a progress
+ * rail across the top and a large two-tone headline under it.
+ */
 export function OnboardingCard({ className, children, ...props }: ComponentPropsWithoutRef<"div">) {
   return (
-    <div
-      className={cn(
-        // `self-start`: in the frame's flex row the card keeps its own height instead of stretching to the page's.
-        "mx-auto w-full max-w-[480px] self-start px-5 py-4 text-card-foreground lg:max-w-[460px]",
-        ACTION_FIELD_RADIUS_CLASS,
-        ACTION_PRIMARY_SURFACE_CLASS,
-        className,
-      )}
-      {...props}
-    >
+    <div className={cn("mx-auto w-full max-w-[938px] self-start py-4 text-foreground sm:py-8", className)} {...props}>
       {children}
     </div>
   )
 }
 
-const PAGE_TITLE_CLASS = "text-[22px] font-medium leading-tight tracking-[-0.01em] text-foreground md:text-[24px]"
-
-/** The card's lines and boxes, shared with its skeleton so each placeholder is the box it stands in for. */
-const SUBTITLE_CLASS = "mt-1.5 text-[15px] leading-6"
-const GRANT_LIST_CLASS = cn("mt-5 divide-y divide-background overflow-hidden", ACTION_FIELD_RADIUS_CLASS)
-const GRANT_ROW_CLASS = "flex items-center gap-3 px-4 py-3"
+const RAIL_CLASS = "mb-9 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-11"
+const HEADLINE_CLASS =
+  "mt-5 max-w-[620px] text-balance text-[clamp(1.85rem,3.2vw,2.4rem)] font-medium leading-[1.14] tracking-[-0.03em]"
+const PRIMARY_CLASS =
+  "mt-9 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
+const GRANT_LIST_CLASS = "mt-7 max-w-[460px] space-y-3.5"
+const GRANT_ROW_CLASS = "flex items-center gap-3"
 const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
-const GRANT_LABEL_CLASS = "min-w-0 flex-1 text-[14px] leading-5"
-const TERMS_CLASS = "mt-3 text-center text-[12px] leading-[18px]"
+const GRANT_LABEL_CLASS = "min-w-0 flex-1 text-[15px] font-medium leading-6"
+const TERMS_CLASS = "mt-5 max-w-[460px] text-[12px] leading-[18px]"
 
-/**
- * The network pill's box: 28px tall with the 18px chain icon first, which sets the line it sits on (the card's skeleton
- * draws the same box, so the title under it starts at the same height).
- */
+/** The network pill's box: 28px tall with the 18px chain icon first (the skeleton draws the same box). */
 const NETWORK_PILL_FRAME_CLASS = "inline-flex h-7 items-center gap-1.5 rounded-full pe-3 ps-[5px] text-[12px] font-semibold leading-none"
 
-/** The network the card is for, with its chain icon: Avana cyan with white text, as every brand-colored badge. */
+/** The rail across the top: it fills as the funds arrive, and a light sweeps along it while they are on their way. */
+function ProgressRail({ pct, running = false }: { pct: number; running?: boolean }) {
+  return (
+    <div aria-hidden="true" className={RAIL_CLASS} data-testid="onboarding-rail" data-running={running || undefined}>
+      <div
+        className="relative h-full overflow-hidden rounded-full bg-brand transition-[width] duration-700 ease-out"
+        style={{ width: `${pct}%` }}
+      >
+        {running ? <span className={styles.sweep} /> : null}
+      </div>
+    </div>
+  )
+}
+
+/** The large headline: a muted first line, then the line that matters. */
+function Headline({ muted, active }: { muted: string; active: string }) {
+  return (
+    <h1 className={HEADLINE_CLASS}>
+      <span className="text-muted-foreground">{muted}</span>
+      <br />
+      <span className="text-foreground">{active}</span>
+    </h1>
+  )
+}
+
+/** The network the page is for, with its chain icon: Avana cyan with white text, as every brand-colored badge. */
 function NetworkPill({ mode }: { mode: NetworkModeId }) {
   return (
-    <span
-      className={cn(NETWORK_PILL_FRAME_CLASS, "bg-brand text-brand-foreground")}
-      data-testid="testnet-network-pill"
-    >
+    <span className={cn(NETWORK_PILL_FRAME_CLASS, "bg-brand text-white")} data-testid="testnet-network-pill">
       <NetworkIcon code={mode} />
       {networkModeFor(mode).label}
     </span>
@@ -93,7 +99,7 @@ function TokenImage({ symbol, className }: { symbol: string; className?: string 
   )
 }
 
-/** What a wallet receives, one row each: the card lists them, and its skeleton draws the same rows. */
+/** What a wallet receives, one row each: the page lists them, and its skeleton draws the same rows. */
 function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon: ReactNode }> {
   const { t } = useTranslation()
   return [
@@ -103,9 +109,9 @@ function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon:
       label: t("Test tokens: USDC, USDT, GHO…"),
       icon: (
         <span className="flex -space-x-3">
-          <TokenImage symbol="usdc" className="size-5 ring-2 ring-field-bottom" />
-          <TokenImage symbol="usdt" className="size-5 ring-2 ring-field-bottom" />
-          <TokenImage symbol="gho" className="size-5 ring-2 ring-field-bottom" />
+          <TokenImage symbol="usdc" className="size-5 ring-2 ring-background" />
+          <TokenImage symbol="usdt" className="size-5 ring-2 ring-background" />
+          <TokenImage symbol="gho" className="size-5 ring-2 ring-background" />
         </span>
       ),
     },
@@ -113,7 +119,7 @@ function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon:
       id: "positions",
       label: t("LP positions to borrow against"),
       icon: (
-        <span className="flex size-6 items-center justify-center rounded-full bg-background text-muted-foreground">
+        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Layers3 className="size-3.5" />
         </span>
       ),
@@ -123,7 +129,7 @@ function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon:
 
 function GrantStatusIcon({ status }: { status: GrantRowStatus }) {
   if (status === "done") {
-    return <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-500" strokeWidth={2.75} />
+    return <Check aria-hidden="true" className={cn("size-4 shrink-0 text-emerald-500", styles.reveal)} strokeWidth={2.75} />
   }
   if (status === "waiting") {
     return (
@@ -133,10 +139,18 @@ function GrantStatusIcon({ status }: { status: GrantRowStatus }) {
   return <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-[1.5px] border-muted-foreground/40" />
 }
 
+/** The rail's fill while the funds arrive: a fifth at the click, then a share per received row; never full before done. */
+function fundingPct(progress: GrantRows | null): number {
+  if (!progress) return 20
+  const ids: GrantRowId[] = ["gas", "tokens", "positions"]
+  const done = ids.filter((id) => progress[id] === "done").length
+  return 20 + Math.round((done / ids.length) * 72)
+}
+
 /**
- * The testnet's one onboarding card: the network, a welcome, what a wallet receives, and one button that does the rest
- * (connect and sign in when needed, finish the setup, send the test funds). After the click the same card follows the
- * funds into the wallet, row by row, and the button turns into Start once they are there.
+ * The testnet's onboarding, three screens in one place (Josue, 8 Dec 2026): the intro with one button; once clicked, a
+ * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
+ * that opens the app. A failure brings the intro back with the button naming the fix (its reason in the title).
  */
 export function TestnetWelcome({
   mode,
@@ -150,71 +164,101 @@ export function TestnetWelcome({
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
-  /** The click is being worked on: the button waits. */
+  /** The click is being worked on: the funding screen shows. */
   busy?: boolean
-  /** The last click's failure: the button retries (or signs in again), its real reason in the button's title. */
+  /** The last click's failure: the intro returns and its button retries (or signs in again). */
   failure?: SetupFailure | null
   onSignIn?: () => void
-  /** Each row's state after the click, from the wallet's balances; null before it (the rows only list the grant). */
+  /** Each row's state after the click, from the wallet's balances; null before it. */
   progress?: GrantRows | null
-  /** The setup finished and the funds are in: the button opens the app. */
+  /** The setup finished and the funds are in: the done screen opens the app. */
   complete?: boolean
   /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
 }) {
   const { t } = useTranslation()
   const network = mode && mode !== "sandbox" ? mode : null
+  const networkLabel = networkModeFor(network ?? "ethereum-sepolia").label
   const rows = useGrantRowList()
+  const screen = complete ? "complete" : (busy || progress) && !failure && !noFaucet ? "entering" : "welcome"
+  const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
 
-  return (
-    <OnboardingCard
-      data-testid="testnet-welcome"
-      data-state={complete ? "complete" : progress ? "entering" : "welcome"}
-    >
-      {network ? <NetworkPill mode={network} /> : null}
-      <h1 className={cn(PAGE_TITLE_CLASS, network && "mt-4")}>{t("Welcome to the testnet")}</h1>
-      <p className={cn(SUBTITLE_CLASS, "text-muted-foreground")}>{t("Every action is a real transaction with free test tokens.")}</p>
+  if (screen === "complete") {
+    return (
+      <OnboardingCard data-testid="testnet-welcome" data-state="complete">
+        <ProgressRail pct={100} />
+        <div key="complete" className={styles.reveal}>
+          <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
+            <Check aria-hidden="true" className="size-6" strokeWidth={3} />
+          </span>
+          <Headline muted={t("Congratulations.")} active={`${t("You're now on")} ${networkLabel}.`} />
+          <p className="mt-4 max-w-md text-pretty text-[15px] leading-6 text-muted-foreground">
+            {t("Your test funds are in your wallet.")}
+          </p>
+          <Link href="/" className={PRIMARY_CLASS}>
+            {t("Enter the platform")}
+          </Link>
+        </div>
+      </OnboardingCard>
+    )
+  }
 
-      {/* The action card's summary rows: one neutral box, rows split by hairlines in the page color. */}
-      <ul aria-live="polite" className={cn(GRANT_LIST_CLASS, ACTION_SECONDARY_SURFACE_CLASS)}>
-        {rows.map((row) => {
-          const status = progress?.[row.id] ?? null
-          return (
-            <li
-              key={row.id}
-              className={GRANT_ROW_CLASS}
-              data-testid={`grant-row-${row.id}`}
-              data-status={status ?? "listed"}
-            >
-              <span aria-hidden="true" className={GRANT_ICON_CLASS}>
-                {row.icon}
-              </span>
-              <span className={cn(GRANT_LABEL_CLASS, "text-foreground")}>{row.label}</span>
-              {status ? (
-                <>
+  if (screen === "entering") {
+    return (
+      <OnboardingCard data-testid="testnet-welcome" data-state="entering">
+        <ProgressRail pct={allReceived ? 96 : fundingPct(progress)} running />
+        <div key="entering" className={styles.reveal} role="status" aria-busy="true">
+          {network ? <NetworkPill mode={network} /> : null}
+          <Headline
+            muted={t("Setting up your wallet")}
+            active={allReceived ? t("Almost there…") : t("Sending your test funds…")}
+          />
+          <ul aria-live="polite" className={GRANT_LIST_CLASS}>
+            {rows.map((row) => {
+              const status = progress?.[row.id] ?? "pending"
+              return (
+                <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status={status}>
+                  <span aria-hidden="true" className={GRANT_ICON_CLASS}>
+                    {row.icon}
+                  </span>
+                  <span className={cn(GRANT_LABEL_CLASS, status === "done" ? "text-foreground" : "text-muted-foreground")}>
+                    {row.label}
+                  </span>
                   <GrantStatusIcon status={status} />
                   <span className="sr-only">
                     {status === "done" ? t("Received") : status === "waiting" ? t("Sending…") : t("Pending")}
                   </span>
-                </>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </OnboardingCard>
+    )
+  }
 
-      {complete ? (
-        <Link href="/" className={primaryCtaClass({ className: "mt-4" })}>
-          {t("Start")}
-        </Link>
-      ) : (
-        // The button is the card's only voice: it names what went wrong, and its click fixes it.
+  return (
+    <OnboardingCard data-testid="testnet-welcome" data-state="welcome">
+      <ProgressRail pct={10} />
+      <div key="welcome" className={styles.reveal}>
+        {network ? <NetworkPill mode={network} /> : null}
+        <Headline muted={t("Welcome to the testnet")} active={t("Every action is a real transaction with free test tokens.")} />
+        <ul className={GRANT_LIST_CLASS}>
+          {rows.map((row) => (
+            <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status="listed">
+              <span aria-hidden="true" className={GRANT_ICON_CLASS}>
+                {row.icon}
+              </span>
+              <span className={cn(GRANT_LABEL_CLASS, "text-foreground")}>{row.label}</span>
+            </li>
+          ))}
+        </ul>
+        {/* The button is the page's only voice: it names what went wrong, and its click fixes it. */}
         <button
           type="button"
           data-testid="onboarding-button"
-          className={primaryCtaClass({ className: "mt-4" })}
-          disabled={busy || noFaucet}
-          aria-busy={busy || undefined}
+          className={PRIMARY_CLASS}
+          disabled={noFaucet}
           title={failure ? t(failure.reason) : undefined}
           onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
         >
@@ -222,58 +266,54 @@ export function TestnetWelcome({
             ? t("No faucet here")
             : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
-              : busy
-                ? t("Sending funds…")
-                : t("Enter the testnet")}
+              : t("Enter the testnet")}
         </button>
-      )}
-
-      <p className={cn(TERMS_CLASS, "text-muted-foreground")}>
-        {t("By connecting your wallet, you agree to the")}{" "}
-        <a
-          className="underline underline-offset-2 transition-colors hover:text-foreground"
-          href={AVANA_EXTERNAL_LINKS.terms}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("Terms & Conditions")}
-        </a>{" "}
-        {t("and")}{" "}
-        <a
-          className="underline underline-offset-2 transition-colors hover:text-foreground"
-          href={AVANA_EXTERNAL_LINKS.privacy}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("Privacy Policy")}
-        </a>
-        .
-      </p>
+        <p className={cn(TERMS_CLASS, "text-muted-foreground")}>
+          {t("By connecting your wallet, you agree to the")}{" "}
+          <a
+            className="underline underline-offset-2 transition-colors hover:text-foreground"
+            href={AVANA_EXTERNAL_LINKS.terms}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Terms & Conditions")}
+          </a>{" "}
+          {t("and")}{" "}
+          <a
+            className="underline underline-offset-2 transition-colors hover:text-foreground"
+            href={AVANA_EXTERNAL_LINKS.privacy}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Privacy Policy")}
+          </a>
+          .
+        </p>
+      </div>
     </OnboardingCard>
   )
 }
 
 /**
- * The card's outline at its own place and size, while the page learns the wallet's state or switches network: the
- * card's own pill, lines, grant rows and button, with bars where its words go (laid out but not shown, so each bar is
- * its line's real box, wrapped as the card wraps). It never shows the welcome itself: a wallet that already entered
- * goes on to its Dashboard without seeing it (#42).
+ * The intro's outline at its own place and size while the page learns the wallet's state or switches network: the
+ * rail, the pill, the headline's two lines, the rows and the button, with bars where the words go (laid out but not
+ * shown). It never shows the intro itself: a wallet that already entered goes on to its Dashboard without seeing it.
  */
 export function TestnetWelcomeSkeleton() {
   const { t } = useTranslation()
   const rows = useGrantRowList()
   return (
     <OnboardingCard aria-busy="true" data-testid="testnet-welcome-skeleton">
+      <div aria-hidden className={RAIL_CLASS} />
       <span aria-hidden className={cn(NETWORK_PILL_FRAME_CLASS, "skeleton-shimmer w-36")}>
         <span className="size-[18px] shrink-0" />
       </span>
-      <div className={cn(PAGE_TITLE_CLASS, "mt-4")}>
+      <div aria-hidden className={HEADLINE_CLASS}>
         <SkeletonText>{t("Welcome to the testnet")}</SkeletonText>
-      </div>
-      <div className={SUBTITLE_CLASS}>
+        <br />
         <SkeletonText>{t("Every action is a real transaction with free test tokens.")}</SkeletonText>
       </div>
-      <ul aria-hidden className={cn(GRANT_LIST_CLASS, ACTION_SECONDARY_SURFACE_CLASS)}>
+      <ul aria-hidden className={GRANT_LIST_CLASS}>
         {rows.map((row) => (
           <li key={row.id} className={GRANT_ROW_CLASS}>
             <span className={cn(GRANT_ICON_CLASS, "invisible")}>{row.icon}</span>
@@ -283,13 +323,8 @@ export function TestnetWelcomeSkeleton() {
           </li>
         ))}
       </ul>
-      <div aria-hidden className={primaryCtaClass({ disabled: true, className: "mt-4" })}>
+      <div aria-hidden className={cn(PRIMARY_CLASS, "skeleton-shimmer bg-field-bottom shadow-none")}>
         <SkeletonText>{t("Enter the testnet")}</SkeletonText>
-      </div>
-      <div className={TERMS_CLASS}>
-        <SkeletonText>
-          {t("By connecting your wallet, you agree to the")} {t("Terms & Conditions")} {t("and")} {t("Privacy Policy")}.
-        </SkeletonText>
       </div>
     </OnboardingCard>
   )

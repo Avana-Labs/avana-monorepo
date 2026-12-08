@@ -9,51 +9,44 @@ import { TestnetWelcome, TestnetWelcomeSkeleton } from "../testnet-welcome"
 
 afterEach(cleanup)
 
-/** The card's boxes, top to bottom: the pill, the title, the line under it, the grant rows, the button, the terms. */
-function boxes(card: Element) {
-  const [pill, title, subtitle, list, button, terms] = Array.from(card.children)
-  const rows = Array.from(list!.children)
+/** The intro's boxes, top to bottom: the rail, then the pill, the headline, the grant rows and the button. */
+function boxes(page: Element) {
+  const rail = page.children[0]!
+  const body = page.querySelector("[data-testid='testnet-network-pill']") ? page.children[1]! : page
+  const items = Array.from(body === page ? page.children : body.children).filter((el) => el !== rail)
+  const [pill, title, list, button] = items
   return {
-    card: card.className,
-    pill: pill!.className.replace(/\b(bg-brand|text-brand-foreground|skeleton-shimmer|w-36)\b/g, "").replace(/\s+/g, " ").trim(),
-    // The pill's line is set by its first item, the 18px chain icon.
-    pillLead: [pill!.firstElementChild!.getAttribute("width") ?? "", pill!.firstElementChild!.className],
-    title: [title!.className, title!.textContent],
-    subtitle: [subtitle!.className.replace(/\btext-muted-foreground\b/, "").trim(), subtitle!.textContent],
+    page: page.className,
+    rail: rail.className,
+    pill: pill!.className.split(/\s+/).filter((name) => !["bg-brand", "text-white", "skeleton-shimmer", "w-36"].includes(name)).join(" "),
+    title: title!.className,
     list: list!.className,
-    rows: rows.map((row) => [
+    rows: Array.from(list!.children).map((row) => [
       row.className,
-      row.children[0]!.className.replace(/\binvisible\b/, "").trim(),
-      row.children[1]!.className.replace(/\btext-foreground\b/, "").trim(),
+      row.children[0]!.className.replace("invisible", "").trim(),
+      row.children[1]!.className.replace("text-foreground", "").trim(),
       row.children[1]!.textContent,
     ]),
-    button: [button!.className.includes("h-12"), button!.className.includes("inline-flex"), button!.textContent],
-    terms: [terms!.className.replace(/\btext-muted-foreground\b/, "").trim(), terms!.textContent],
+    button: [button!.className.includes("min-h-12"), button!.className.includes("rounded-full"), button!.textContent],
   }
 }
 
-// T1 (3 Dec 2026): the onboarding card's skeleton reserved one line for the welcome's sentence and one for the terms,
-// which wrap to two on a phone and in the 460px card, and its grant rows and pill were drawn at guessed heights, so the
-// card grew when it replaced the skeleton. The skeleton now draws the card's own lines, rows and button, with the words
-// laid out but not shown.
+// T1 (3 Dec 2026), kept for the wide onboarding (8 Dec): the skeleton draws the intro's own rail, pill, headline, rows
+// and button at their boxes, with the words laid out but not shown, so nothing moves when the intro replaces it.
 describe("testnet welcome skeleton", () => {
-  it("draws the card's lines, rows and button at the card's own boxes", () => {
-    const card = boxes(
-      render(<TestnetWelcome mode="ethereum-sepolia" onEnter={() => {}} />).getByTestId("testnet-welcome"),
-    )
+  it("draws the intro's rail, headline, rows and button at the intro's own boxes", () => {
+    const intro = boxes(render(<TestnetWelcome mode="ethereum-sepolia" onEnter={() => {}} />).getByTestId("testnet-welcome"))
     cleanup()
-    const skeleton = render(<TestnetWelcomeSkeleton />).getByTestId("testnet-welcome-skeleton")
-    const shell = boxes(skeleton)
+    const shell = boxes(render(<TestnetWelcomeSkeleton />).getByTestId("testnet-welcome-skeleton"))
 
-    expect(shell.card).toBe(card.card)
-    expect(shell.pill).toBe(card.pill)
-    expect(shell.title).toEqual(card.title)
-    expect(shell.subtitle).toEqual(card.subtitle)
-    expect(shell.list.replace(/\s+/g, " ")).toBe(card.list.replace(/\s+/g, " "))
-    expect(shell.rows).toEqual(card.rows)
+    expect(shell.page).toBe(intro.page)
+    expect(shell.rail).toBe(intro.rail)
+    expect(shell.pill).toBe(intro.pill)
+    expect(shell.title).toBe(intro.title)
+    expect(shell.list).toBe(intro.list)
+    expect(shell.rows).toEqual(intro.rows)
+    expect(intro.button).toEqual([true, true, "Enter the testnet"])
     expect(shell.button).toEqual([true, true, "Enter the testnet"])
-    expect(card.button).toEqual([true, true, "Enter the testnet"])
-    expect(shell.terms).toEqual(card.terms)
   })
 
   it("never shows the welcome's words, only their boxes", () => {
@@ -66,6 +59,6 @@ describe("testnet welcome skeleton", () => {
       if (words.textContent) expect(words.className).toMatch(/\btext-transparent\b/)
     }
     // The pill's lead keeps the chain icon's 18px box.
-    expect(skeleton.firstElementChild!.firstElementChild!.className).toBe("size-[18px] shrink-0")
+    expect(skeleton.children[1]!.firstElementChild!.className).toBe("size-[18px] shrink-0")
   })
 })
