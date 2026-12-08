@@ -1759,13 +1759,6 @@ const dict: TranslationDictionary = {
   "Too many new Ask AI sessions from this network. Try again later.":
     "Terlalu banyak sesi Ask AI baru dari jaringan ini. Coba lagi nanti.",
   "Ask AI is temporarily unavailable. Try again in a moment.": "Ask AI sedang tidak tersedia. Coba lagi sebentar lagi.",
-  "Report this bug": "Laporkan bug ini",
-  "Report a bug": "Laporkan bug",
-  "What happened?": "Apa yang terjadi?",
-  "Tell us what you were doing when this happened.": "Ceritakan apa yang sedang kamu lakukan saat ini terjadi.",
-  "(required)": "(wajib)",
-  "Send report": "Kirim laporan",
-  "Thanks! Your report was sent.": "Terima kasih! Laporanmu sudah terkirim.",
   "Capacity Filled": "Kapasitas terpakai",
   "A token in your wallet you can put to work here.": "Token di wallet kamu yang bisa kamu manfaatkan di sini.",
   "Amount still available to borrow from this market.": "Jumlah yang masih tersedia untuk dipinjam dari pasar ini.",

@@ -26,7 +26,7 @@ export const config = {
     // Run on document requests; skip static assets and image optimization (they need no CSP and
     // stay cacheable). Also skip Next's prefetch requests.
     {
-      // Skip Sentry tunnel (`/monitoring`) so client error reporting is not rewritten/CSP-blocked.
+      // Skip the error-report tunnel (`/monitoring`, app/monitoring/route.ts): a POST of SDK envelopes needs no CSP.
       source:
         "/((?!_next/static|_next/image|monitoring|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|txt|xml)$).*)",
       missing: [

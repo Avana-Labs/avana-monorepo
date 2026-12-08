@@ -1725,13 +1725,6 @@ const dict: TranslationDictionary = {
     "이 네트워크에서 새 Ask AI 세션이 너무 많습니다. 나중에 다시 시도하세요.",
   "Ask AI is temporarily unavailable. Try again in a moment.":
     "Ask AI를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
-  "Report this bug": "이 버그 신고하기",
-  "Report a bug": "버그 신고",
-  "What happened?": "무슨 일이 있었나요?",
-  "Tell us what you were doing when this happened.": "이 문제가 발생했을 때 무엇을 하고 있었는지 알려 주세요.",
-  "(required)": "(필수)",
-  "Send report": "신고 보내기",
-  "Thanks! Your report was sent.": "감사합니다! 신고가 전송되었습니다.",
   "Capacity Filled": "사용 중인 용량",
   "A token in your wallet you can put to work here.": "여기에서 활용할 수 있는 지갑 속 토큰입니다.",
   "Amount still available to borrow from this market.": "이 마켓에서 아직 빌릴 수 있는 금액입니다.",

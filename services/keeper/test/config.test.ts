@@ -23,22 +23,26 @@ const base = { AVANA_MANIFEST: "base.json", LIQUIDATION_BOT_RPC_URL: "http://rpc
 const load = (env: Record<string, string>) => loadRunnerConfig(env, () => manifest, () => "token\n");
 
 describe("loadRunnerConfig", () => {
-  it("reads the feed mirror only when its four names are set, on a test network", () => {
-    const mirror = { KEEPER_FEED_MIRROR_FILE: "/k/mirror.json", RPC_MAINNET: "http://mainnet", KEEPER_OCR_KEYSTORES: "/o/0;/o/1;/o/2;/o/3", KEEPER_OCR_PASSWORD_FILE: "/o/password" };
+  it("reads the feed mirror only when its four names are set, on a chain whose feeds Chainlink does not run", () => {
+    const mirror = { KEEPER_FEED_MIRROR_FILE: "/k/mirror.json", RPC_MAINNET: "http://source", KEEPER_OCR_KEYSTORES: "/o/0;/o/1;/o/2;/o/3", KEEPER_OCR_PASSWORD_FILE: "/o/password" };
     const feeds = JSON.stringify([{ name: "USDT primary", aggregator: A(0x10), source: { kind: "aaveOracle", oracle: A(0x20), asset: A(0x30) } }]);
-    const sepolia = { ...base, LIQUIDATION_BOT_CHAIN_ID: "11155111" };
-    const sepoliaManifest = { ...manifest, chainId: 11155111 } as unknown as ServiceManifest;
-    const loadOn = (env: Record<string, string>, m = sepoliaManifest) => loadRunnerConfig(env, () => m, () => feeds);
-    expect(loadOn(sepolia).feedMirror).toBeNull();
-    const c = loadOn({ ...sepolia, ...mirror }).feedMirror!;
-    expect([c.feeds.length, c.sourceRpcUrl, c.ocrKeystores.length, c.deviationBps, c.heartbeatSeconds]).toEqual([1, "http://mainnet", 4, 50, 3600]);
-    expect(() => loadOn({ ...sepolia, KEEPER_FEED_MIRROR_FILE: "/k/mirror.json" })).toThrow(/together/);
+    const ownFeeds = { ...base, LIQUIDATION_BOT_CHAIN_ID: "11155111" };
+    const ownFeedsManifest = { ...manifest, chainId: 11155111 } as unknown as ServiceManifest;
+    const loadOn = (env: Record<string, string>, m = ownFeedsManifest) => loadRunnerConfig(env, () => m, () => feeds);
+    expect(loadOn(ownFeeds).feedMirror).toBeNull();
+    const c = loadOn({ ...ownFeeds, ...mirror }).feedMirror!;
+    expect([c.feeds.length, c.sourceRpcUrl, c.ocrKeystores.length, c.deviationBps, c.heartbeatSeconds]).toEqual([1, "http://source", 4, 50, 3600]);
+    expect(() => loadOn({ ...ownFeeds, KEEPER_FEED_MIRROR_FILE: "/k/mirror.json" })).toThrow(/together/);
     // RPC_MAINNET alone (the operator's own variable, set for other tools) turns nothing on; the mirror needs it.
-    expect(loadOn({ ...sepolia, RPC_MAINNET: "http://mainnet" }).feedMirror).toBeNull();
-    const { RPC_MAINNET: _, ...noMainnet } = mirror;
-    expect(() => loadOn({ ...sepolia, ...noMainnet })).toThrow(/RPC_MAINNET/);
-    expect(() => loadOn({ ...sepolia, ...mirror, KEEPER_OCR_KEYSTORES: "/o/0;/o/1" })).toThrow(/4 keystores/);
-    expect(() => loadRunnerConfig({ ...base, ...mirror }, () => manifest, () => feeds)).toThrow(/test networks only/);
+    expect(loadOn({ ...ownFeeds, RPC_MAINNET: "http://source" }).feedMirror).toBeNull();
+    const { RPC_MAINNET: _, ...noSource } = mirror;
+    expect(() => loadOn({ ...ownFeeds, ...noSource })).toThrow(/RPC_MAINNET/);
+    expect(() => loadOn({ ...ownFeeds, ...mirror, KEEPER_OCR_KEYSTORES: "/o/0;/o/1" })).toThrow(/4 keystores/);
+    // Chainlink runs the feeds on chains 1 and 8453: the mirror is refused there, whatever else is set.
+    for (const id of [1, 8453]) {
+      const m = { ...manifest, chainId: id } as unknown as ServiceManifest;
+      expect(() => loadRunnerConfig({ ...base, LIQUIDATION_BOT_CHAIN_ID: String(id), ...mirror }, () => m, () => feeds)).toThrow(new RegExp(`never writes prices on chain ${id}`));
+    }
   });
 
   it("reads a minimal configuration: RPC discovery, no monitor, no kill switch", () => {
@@ -54,6 +58,16 @@ describe("loadRunnerConfig", () => {
     expect(c.metricsPort).toBe(9464);
     expect(c.health).toBeNull();
     expect(load({ ...base, KEEPER_HEALTH_URL: "https://x.convex.site/keeper/v1/health", KEEPER_HEALTH_SECRET_FILE: "/k/health" }).health).toEqual({ url: "https://x.convex.site/keeper/v1/health", secret: "token" });
+  });
+
+  it("reads the uptime heartbeat URL from its file, once, and refuses a bad one without repeating it", () => {
+    expect(load(base).uptimeHeartbeatUrl).toBeNull();
+    const reads: string[] = [];
+    const withUrl = (text: string) => loadRunnerConfig({ ...base, KEEPER_UPTIME_HEARTBEAT_URL_FILE: "/k/heartbeat" }, () => manifest, (p) => (reads.push(p), text));
+    expect(withUrl("https://uptime.betterstack.com/api/v1/heartbeat/abc\n").uptimeHeartbeatUrl).toBe("https://uptime.betterstack.com/api/v1/heartbeat/abc");
+    expect(reads).toEqual(["/k/heartbeat"]);
+    expect(() => withUrl("")).toThrow(/KEEPER_UPTIME_HEARTBEAT_URL_FILE is empty/);
+    expect(() => withUrl("http://uptime.example/abc")).toThrow(/^KEEPER_UPTIME_HEARTBEAT_URL_FILE must hold an https URL$/);
   });
 
   it("turns the supply sync on by default and reads dry-run and off", () => {

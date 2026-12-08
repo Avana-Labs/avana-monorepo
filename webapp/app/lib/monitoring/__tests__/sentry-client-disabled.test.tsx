@@ -15,8 +15,6 @@ it("never downloads the SDK when reporting is off", async () => {
   scheduleSentryLoad()
   window.dispatchEvent(new Event("load"))
   await expect(captureException(new Error("boom"))).resolves.toBeUndefined()
-  const { openBugReportForm } = await import("../sentry-client")
-  await expect(openBugReportForm("event-1", {} as never)).resolves.toBe(false)
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(loaded.sdk).toBe(false)
 })

@@ -1764,13 +1764,6 @@ const dict: TranslationDictionary = {
     "Bu ağdan çok fazla yeni Ask AI oturumu açıldı. Daha sonra tekrar deneyin.",
   "Ask AI is temporarily unavailable. Try again in a moment.":
     "Ask AI geçici olarak kullanılamıyor. Birazdan tekrar deneyin.",
-  "Report this bug": "Bu hatayı bildir",
-  "Report a bug": "Hata bildir",
-  "What happened?": "Ne oldu?",
-  "Tell us what you were doing when this happened.": "Bu olduğunda ne yaptığını bize anlat.",
-  "(required)": "(zorunlu)",
-  "Send report": "Raporu gönder",
-  "Thanks! Your report was sent.": "Teşekkürler! Raporun gönderildi.",
   "Capacity Filled": "Kullanılan kapasite",
   "A token in your wallet you can put to work here.": "Cüzdanında burada değerlendirebileceğin bir token.",
   "Amount still available to borrow from this market.": "Bu piyasada hâlâ borç alınabilecek miktar.",
