@@ -54,12 +54,7 @@ export function subscribeAtomicBatching(listener: () => void): () => void {
 
 /** Asks the connected wallet again; false when it cannot answer. */
 export async function refreshAtomicBatching(): Promise<boolean> {
-  let next = false
-  try {
-    next = await probe()
-  } catch {
-    next = false
-  }
+  const next = await probe().catch(() => false)
   if (next !== batches) {
     batches = next
     for (const listener of listeners) listener()
