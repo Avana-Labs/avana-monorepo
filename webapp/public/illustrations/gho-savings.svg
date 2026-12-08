@@ -24,7 +24,7 @@
   <ellipse cx="480" cy="160" rx="90" ry="55" fill="#2EBA4A" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M410,146 Q416,114 452,106" fill="none" stroke="#7DDB91" stroke-width="6" stroke-linecap="round"/>
   <path d="M542,132 q12,22 4,46" fill="none" stroke="#B9EEC4" stroke-width="7" stroke-linecap="round"/>
-  <g transform="translate(500,158)"><circle r="25" fill="#fff" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><use href="#gho" transform="translate(-21,-21) scale(42)"/></g>
+  <g transform="translate(498,158)"><use href="#gho" transform="translate(-30,-30) scale(60)"/></g>
   <rect x="438" y="194" width="22" height="26" rx="7" fill="#2EBA4A" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><rect x="492" y="194" width="22" height="26" rx="7" fill="#2EBA4A" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
   <ellipse cx="392" cy="158" rx="15" ry="19" fill="#7DDB91" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="389" cy="152" rx="2.2" ry="3.4" fill="#1E8F37"/><ellipse cx="389" cy="165" rx="2.2" ry="3.4" fill="#1E8F37"/>
   <path d="M402,180 Q410,196 428,192 Q436,184 430,176 Q416,182 402,180 Z" fill="#0d4f1f" stroke="#121212" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
