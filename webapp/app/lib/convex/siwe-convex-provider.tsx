@@ -6,12 +6,14 @@ import { useConvexSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { currentNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { getSandboxConvexClient } from "@/app/lib/sandbox-mode/convex-client"
+import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 let sharedClient: ConvexReactClient | null = null
 let offlineClient: ConvexReactClient | null = null
 // Never answers: a chain mode this build has no deployment for keeps its reads loading.
 const OFFLINE_CONVEX_URL = "http://127.0.0.1:0"
+
 
 /**
  * The ONE browser Convex client for SIWE-authenticated surfaces. Every provider that used to
@@ -28,11 +30,11 @@ export function getSiweConvexClient(): ConvexReactClient | null {
   const mode = currentNetworkMode()
   if (mode === "sandbox") return getSandboxConvexClient()
   if (mode && !isNetworkModeDeployed(mode)) {
-    offlineClient ??= new ConvexReactClient(OFFLINE_CONVEX_URL)
+    offlineClient ??= new ConvexReactClient(OFFLINE_CONVEX_URL, CONVEX_CLIENT_OPTIONS)
     return offlineClient
   }
   if (!convexUrl || !/^https?:\/\//.test(convexUrl)) return null
-  sharedClient ??= new ConvexReactClient(convexUrl)
+  sharedClient ??= new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS)
   return sharedClient
 }
 
