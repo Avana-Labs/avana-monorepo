@@ -15,6 +15,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 
 // Guest-session failures in plain words; the route's 429 is a real per-network budget, 503 means
 // the shared limiter is unavailable. Never surface the raw status code.
@@ -28,7 +29,7 @@ const GUEST_SESSION_ERRORS = {
 type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
-const askAIConvexClient = convexUrl && /^https?:\/\//.test(convexUrl) ? new ConvexReactClient(convexUrl) : null
+const askAIConvexClient = convexUrl && /^https?:\/\//.test(convexUrl) ? new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS) : null
 
 function useAskAIAuth() {
   const guest = useAskAIGuestToken()

@@ -2265,6 +2265,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "Test fonları gönderilemedi.",
   "No faucet here": "Musluk yok",
   "Sending funds…": "Fonlar gönderiliyor…",
+  "Welcome to": "Hoş geldin:",
   "Congratulations.": "Tebrikler.",
   "You're now on": "Artık şu ağdasın:",
   "Enter the platform": "Platforma gir",

@@ -14,12 +14,13 @@ function boxes(page: Element) {
   const rail = page.children[0]!
   const body = page.querySelector("[data-testid='testnet-network-pill']") ? page.children[1]! : page
   const items = Array.from(body === page ? page.children : body.children).filter((el) => el !== rail)
-  const [pill, title, list, button] = items
+  const [pill, title, subtitle, list, button] = items
   return {
     page: page.className,
     rail: rail.className,
     pill: pill!.className.split(/\s+/).filter((name) => !["bg-brand", "text-white", "skeleton-shimmer", "w-36"].includes(name)).join(" "),
     title: title!.className,
+    subtitle: subtitle!.className,
     list: list!.className,
     rows: Array.from(list!.children).map((row) => [
       row.className,
@@ -43,6 +44,7 @@ describe("testnet welcome skeleton", () => {
     expect(shell.rail).toBe(intro.rail)
     expect(shell.pill).toBe(intro.pill)
     expect(shell.title).toBe(intro.title)
+    expect(shell.subtitle).toBe(intro.subtitle)
     expect(shell.list).toBe(intro.list)
     expect(shell.rows).toEqual(intro.rows)
     expect(intro.button).toEqual([true, true, "Enter the testnet"])

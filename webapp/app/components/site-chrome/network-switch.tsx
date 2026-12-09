@@ -17,9 +17,6 @@ import { networkIconSrc } from "./chrome-triggers"
 // The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice (R7).
 export { SWITCH_CHAIN_MODE }
 
-/** The names the tabs show. Network names stay untranslated. */
-const SHORT_LABELS: Partial<Record<NetworkModeId, string>> = { "ethereum-sepolia": "Sepolia" }
-
 export type NetworkSwitchTab = { id: NetworkModeId; label: string; icon: string }
 
 /**
@@ -38,7 +35,7 @@ export function networkSwitchTabs(current: string | null = null): NetworkSwitchT
     modes.find((mode) => mode.kind === "chain")
   return [sandbox, chain]
     .filter((mode): mode is NetworkMode => mode !== undefined)
-    .map((mode) => ({ id: mode.id, label: SHORT_LABELS[mode.id] ?? mode.label, icon: networkIconSrc(mode.id) }))
+    .map((mode) => ({ id: mode.id, label: mode.shortLabel ?? mode.label, icon: networkIconSrc(mode.id) }))
 }
 
 /**

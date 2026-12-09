@@ -2257,6 +2257,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "टेस्ट फ़ंड नहीं भेजे जा सके।",
   "No faucet here": "कोई फ़ॉसेट नहीं",
   "Sending funds…": "फ़ंड भेजे जा रहे हैं…",
+  "Welcome to": "स्वागत है:",
   "Congratulations.": "बधाई हो।",
   "You're now on": "अब आप इस पर हैं:",
   "Enter the platform": "प्लेटफ़ॉर्म में प्रवेश करें",

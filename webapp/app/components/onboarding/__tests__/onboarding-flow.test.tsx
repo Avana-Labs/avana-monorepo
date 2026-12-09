@@ -118,9 +118,8 @@ describe("testnet onboarding: one card", () => {
   it("shows the network, the welcome, one line, the three things a wallet gets and one button", () => {
     const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Ethereum Sepolia")
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Welcome to the testnetEvery action is a real transaction with free test tokens.",
-    )
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome to Sepolia")
+    expect(screen.getByText("Every action is a real transaction with free test tokens.")).toBeInTheDocument()
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Test ETH for gas",
       "Test tokens: USDC, USDT, GHO…",

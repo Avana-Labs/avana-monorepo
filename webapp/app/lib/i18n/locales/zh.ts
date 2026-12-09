@@ -2277,6 +2277,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "无法发送测试资金。",
   "No faucet here": "暂无水龙头",
   "Sending funds…": "正在发送资金…",
+  "Welcome to": "欢迎来到",
   "Congratulations.": "恭喜。",
   "You're now on": "你现在位于",
   "Enter the platform": "进入平台",

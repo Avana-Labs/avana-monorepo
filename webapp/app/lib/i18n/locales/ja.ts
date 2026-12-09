@@ -2292,6 +2292,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "テスト用資金を送信できませんでした。",
   "No faucet here": "フォーセットなし",
   "Sending funds…": "資金を送信中…",
+  "Welcome to": "ようこそ:",
   "Congratulations.": "おめでとうございます。",
   "You're now on": "現在のネットワーク:",
   "Enter the platform": "プラットフォームへ",

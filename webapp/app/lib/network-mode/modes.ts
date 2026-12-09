@@ -14,6 +14,8 @@ export type NetworkModeId = "anvil" | "sandbox" | "ethereum-sepolia" | "base-sep
 export type NetworkMode = {
   id: NetworkModeId
   label: string
+  /** The short name where space is tight or the chain is implied (the header switch, the onboarding title). */
+  shortLabel?: string
   kind: "chain" | "sandbox"
   /** Chain view a chain mode runs on (the app's Ethereum or Base chain). */
   chainKey?: ChainKey
@@ -39,6 +41,7 @@ const MODES: Readonly<Record<NetworkModeId, NetworkMode>> = {
   "ethereum-sepolia": {
     id: "ethereum-sepolia",
     label: "Ethereum Sepolia",
+    shortLabel: "Sepolia",
     kind: "chain",
     chainKey: "ethereum",
     chainId: ETHEREUM_SEPOLIA_CHAIN_ID,

@@ -18,6 +18,7 @@ import { GUEST_WALLET_ID } from "@/app/lib/data/wallet/profiles"
 import { isPlaywrightTestMode, shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
+import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
 // instead of throwing when no deployment URL is configured (CI, Lighthouse).
@@ -28,7 +29,7 @@ let offlineOpenGateClient: ConvexReactClient | null = null
 function openGateConvexClient(): ConvexReactClient {
   const client = getSiweConvexClient()
   if (client) return client
-  offlineOpenGateClient ??= new ConvexReactClient(OFFLINE_CONVEX_URL)
+  offlineOpenGateClient ??= new ConvexReactClient(OFFLINE_CONVEX_URL, CONVEX_CLIENT_OPTIONS)
   return offlineOpenGateClient
 }
 

@@ -2369,6 +2369,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "No se pudieron enviar los fondos de prueba.",
   "No faucet here": "Sin faucet",
   "Sending funds…": "Enviando fondos…",
+  "Welcome to": "Bienvenido a",
   "Congratulations.": "Enhorabuena.",
   "You're now on": "Ya estás en",
   "Enter the platform": "Entrar a la plataforma",
