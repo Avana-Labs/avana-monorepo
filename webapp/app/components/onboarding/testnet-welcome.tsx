@@ -39,8 +39,8 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 }
 
 const RAIL_CLASS = "mb-9 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-11"
-const HEADLINE_CLASS =
-  "mt-5 max-w-[620px] text-balance text-[clamp(1.85rem,3.2vw,2.4rem)] font-medium leading-[1.14] tracking-[-0.03em]"
+const TITLE_CLASS = "mt-5 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
+const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 const PRIMARY_CLASS =
   "mt-9 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
 const GRANT_LIST_CLASS = "mt-7 max-w-[460px] space-y-3.5"
@@ -66,14 +66,13 @@ function ProgressRail({ pct, running = false }: { pct: number; running?: boolean
   )
 }
 
-/** The large headline: a muted first line, then the line that matters. */
-function Headline({ muted, active }: { muted: string; active: string }) {
+/** The screen's title, and a plain line under it. */
+function Headline({ title, line }: { title: string; line: string }) {
   return (
-    <h1 className={HEADLINE_CLASS}>
-      <span className="text-muted-foreground">{muted}</span>
-      <br />
-      <span className="text-foreground">{active}</span>
-    </h1>
+    <>
+      <h1 className={TITLE_CLASS}>{title}</h1>
+      <p className={SUBTITLE_CLASS}>{line}</p>
+    </>
   )
 }
 
@@ -178,7 +177,8 @@ export function TestnetWelcome({
 }) {
   const { t } = useTranslation()
   const network = mode && mode !== "sandbox" ? mode : null
-  const networkLabel = networkModeFor(network ?? "ethereum-sepolia").label
+  const networkMode = networkModeFor(network ?? "ethereum-sepolia")
+  const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
   const screen = complete ? "complete" : (busy || progress) && !failure && !noFaucet ? "entering" : "welcome"
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
@@ -191,10 +191,7 @@ export function TestnetWelcome({
           <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
             <Check aria-hidden="true" className="size-6" strokeWidth={3} />
           </span>
-          <Headline muted={t("Congratulations.")} active={`${t("You're now on")} ${networkLabel}.`} />
-          <p className="mt-4 max-w-md text-pretty text-[15px] leading-6 text-muted-foreground">
-            {t("Your test funds are in your wallet.")}
-          </p>
+          <Headline title={`${t("You're now on")} ${networkName}`} line={t("Your test funds are in your wallet.")} />
           <Link href="/" className={PRIMARY_CLASS}>
             {t("Enter the platform")}
           </Link>
@@ -210,8 +207,8 @@ export function TestnetWelcome({
         <div key="entering" className={styles.reveal} role="status" aria-busy="true">
           {network ? <NetworkPill mode={network} /> : null}
           <Headline
-            muted={t("Setting up your wallet")}
-            active={allReceived ? t("Almost there…") : t("Sending your test funds…")}
+            title={t("Setting up your wallet")}
+            line={allReceived ? t("Almost there…") : t("Sending your test funds…")}
           />
           <ul aria-live="polite" className={GRANT_LIST_CLASS}>
             {rows.map((row) => {
@@ -242,7 +239,10 @@ export function TestnetWelcome({
       <ProgressRail pct={10} />
       <div key="welcome" className={styles.reveal}>
         {network ? <NetworkPill mode={network} /> : null}
-        <Headline muted={t("Welcome to the testnet")} active={t("Every action is a real transaction with free test tokens.")} />
+        <Headline
+          title={`${t("Welcome to")} ${networkName}`}
+          line={t("Every action is a real transaction with free test tokens.")}
+        />
         <ul className={GRANT_LIST_CLASS}>
           {rows.map((row) => (
             <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status="listed">
@@ -308,9 +308,10 @@ export function TestnetWelcomeSkeleton() {
       <span aria-hidden className={cn(NETWORK_PILL_FRAME_CLASS, "skeleton-shimmer w-36")}>
         <span className="size-[18px] shrink-0" />
       </span>
-      <div aria-hidden className={HEADLINE_CLASS}>
-        <SkeletonText>{t("Welcome to the testnet")}</SkeletonText>
-        <br />
+      <div aria-hidden className={TITLE_CLASS}>
+        <SkeletonText>{`${t("Welcome to")} Sepolia`}</SkeletonText>
+      </div>
+      <div aria-hidden className={SUBTITLE_CLASS}>
         <SkeletonText>{t("Every action is a real transaction with free test tokens.")}</SkeletonText>
       </div>
       <ul aria-hidden className={GRANT_LIST_CLASS}>

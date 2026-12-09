@@ -2233,6 +2233,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "تعذّر إرسال الأموال التجريبية.",
   "No faucet here": "لا يوجد صنبور",
   "Sending funds…": "جارٍ إرسال الأموال…",
+  "Welcome to": "مرحبًا بك في",
   "Congratulations.": "تهانينا.",
   "You're now on": "أنت الآن على",
   "Enter the platform": "ادخل إلى المنصة",

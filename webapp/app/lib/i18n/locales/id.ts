@@ -2267,6 +2267,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "Dana uji tidak dapat dikirim.",
   "No faucet here": "Tidak ada faucet",
   "Sending funds…": "Mengirim dana…",
+  "Welcome to": "Selamat datang di",
   "Congratulations.": "Selamat.",
   "You're now on": "Kamu sekarang di",
   "Enter the platform": "Masuk ke platform",

@@ -2228,6 +2228,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "테스트 자금을 보내지 못했습니다.",
   "No faucet here": "파우셋 없음",
   "Sending funds…": "자금 보내는 중…",
+  "Welcome to": "환영합니다:",
   "Congratulations.": "축하합니다.",
   "You're now on": "이제 연결된 네트워크:",
   "Enter the platform": "플랫폼 시작하기",
