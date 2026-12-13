@@ -38,11 +38,16 @@ const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
 const ACTIVITY_MAX = 200
 
+/** A pool's LP collateral actions, as the pool page names them ("Remove USDC/USDT LP"). */
+const LP_KIND_LABELS: Readonly<Record<string, string>> = { pledge: "Pledge", withdraw: "Remove", addCollateral: "Increase" }
+const LP_INTENT_KINDS: ReadonlySet<string> = new Set(["pledge", "addCollateral", "withdrawCollateral", "withdraw"])
+
 /**
  * The feed's kind names, the ones Portfolio's rail rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
  * shares with Umbrella's reward claim (`activityKindLabelKey`).
  */
 function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
+  if (row.product === "borrow" && LP_KIND_LABELS[row.kind]) return LP_KIND_LABELS[row.kind]!
   return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? row.kind
 }
 
@@ -109,7 +114,7 @@ function activityPairFromLabel(label: string | undefined): [string, string] | nu
 export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, string] | null {
   const isPoolActivity =
     row.product === "pool" ||
-    (row.product === "borrow" && ["withdraw", "pledge", "claim", "liquidation"].includes(row.kind))
+    (row.product === "borrow" && ["withdraw", "pledge", "addCollateral", "claim", "liquidation"].includes(row.kind))
   if (!isPoolActivity) return null
 
   const labeledPair = activityPairFromLabel(row.primaryLabel) ?? activityPairFromLabel(row.secondaryLabel)
@@ -230,7 +235,8 @@ const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
 function intentTitle(row: IntentActivityRow, label: string) {
   if (!row.token) return label
-  return `${label} ${row.token.pairSymbol ? `${row.token.symbol}/${row.token.pairSymbol}` : row.token.symbol}`
+  if (!row.token.pairSymbol) return `${label} ${row.token.symbol}`
+  return `${label} ${row.token.symbol}/${row.token.pairSymbol}${LP_INTENT_KINDS.has(row.kind) ? " LP" : ""}`
 }
 
 /** An in-flight row's icon: its token's (a pair's two), else a plain dot (the ping dot while pending). */
@@ -467,7 +473,7 @@ export function RecentActivity({
               const title =
                 item.type === "intent"
                   ? intentTitle(item.row, t(item.row.label))
-                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : activityTitleSymbol(item.row)}`
+                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}${LP_KIND_LABELS[item.row.kind] && item.row.product === "borrow" ? " LP" : ""}` : activityTitleSymbol(item.row)}`
               return (
                 // The list item stays a list item (a role on the <li> itself hid it from the list); the row inside is the link.
                 <li key={item.row.id}>

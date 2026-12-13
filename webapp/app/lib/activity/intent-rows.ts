@@ -21,7 +21,7 @@ export type WalletIntent = {
   href?: string
 }
 
-export type InFlightStatus = "pending" | "included"
+export type InFlightStatus = "pending" | "included" | "confirmed"
 
 /** An in-flight transaction no Activity row shows yet. */
 export type IntentActivityRow = {
@@ -49,16 +49,23 @@ const ACTIVITY_KIND: Readonly<Record<string, string>> = {
   withdrawCollateral: "withdraw",
   claimFees: "claim",
   cooldown: "startCooldown",
+  claimRewards: "claim",
 }
+
+/**
+ * Umbrella actions are not in the indexer's export, so their intent is their only Activity row: it stays once the
+ * transaction confirms.
+ */
+const UMBRELLA_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards"])
 
 const LABEL: Readonly<Record<string, string>> = {
   approve: "Approve",
   supply: "Supply",
   withdraw: "Withdraw",
   pledge: "Pledge",
+  addCollateral: "Increase",
   borrow: "Borrow",
   repay: "Repay",
-  // Only Borrow's fee claim (`claimFees`) reaches this kind: Umbrella records no intents.
   claim: "Collect fees",
   swap: "Swap",
   loop: "Loop",
@@ -74,12 +81,15 @@ export function activityKindOfIntent(kind: string): string {
 }
 
 export function intentLabel(kind: string): string {
+  if (kind === "claimRewards") return "Claim"
+  if (kind === "withdrawCollateral") return "Remove"
   const activityKind = activityKindOfIntent(kind)
   return LABEL[activityKind] ?? `${activityKind.charAt(0).toUpperCase()}${activityKind.slice(1)}`
 }
 
-function inFlight(intent: WalletIntent): intent is WalletIntent & { status: InFlightStatus } {
-  return intent.status === "pending" || intent.status === "included"
+function inFlight(intent: WalletIntent): boolean {
+  if (intent.status === "pending" || intent.status === "included") return true
+  return UMBRELLA_INTENTS.has(intent.kind) && (intent.status === "confirmed" || intent.status === "indexed")
 }
 
 const lower = (hash: string) => hash.toLowerCase()
@@ -113,7 +123,7 @@ export function mergeInFlightIntents(
       txHash: intent.txHash,
       kind,
       label: intentLabel(intent.kind),
-      status: intent.status,
+      status: (intent.status === "indexed" ? "confirmed" : intent.status) as InFlightStatus,
       at: new Date(intent.submittedAt).toISOString(),
       ...(intent.href ? { href: intent.href } : {}),
     })

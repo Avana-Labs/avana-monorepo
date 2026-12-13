@@ -31,6 +31,15 @@ export type UmbrellaTransaction = {
   error?: string
 }
 
+/** The intent kind each Umbrella action is recorded as (services/convex INTENT_KINDS). */
+const UMBRELLA_INTENT_KIND: Partial<Record<UmbrellaAction, string>> = {
+  stake: "stake",
+  stakeSupply: "stake",
+  unstake: "unstake",
+  cooldown: "cooldown",
+  claim: "claimRewards",
+}
+
 export function assetAmount(value: bigint, decimals: number) {
   return Number(formatUnits(value, decimals))
 }
@@ -126,9 +135,16 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
           account,
           action,
           amount,
-          (hash) => {
+          (hash, step) => {
             status = { ...status, hash, phase: "pending" }
             setTransaction(status)
+            // The intent is the action's Activity row: the indexer does not export Umbrella's events.
+            const kind = step === "Approval" ? undefined : UMBRELLA_INTENT_KIND[action]
+            if (kind) {
+              void import("@/app/lib/intents/record-intent").then(({ recordSubmittedIntent }) =>
+                recordSubmittedIntent({ chainId: entry.deployments[0].chainId, wallet: account, txHash: hash, kind }),
+              )
+            }
           },
           BigInt(entry.market?.priceUsd8 ?? 0),
         )

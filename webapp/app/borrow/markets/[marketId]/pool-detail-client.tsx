@@ -4,6 +4,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
@@ -96,6 +97,18 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
     [detail.row.id, session?.transactionHistory, walletAddress],
   )
+  // A confirmed action here (Increase, Borrow...) changes the pool's totals: reload the page's data now and again
+  // once the indexer has it, so Key Statistics and the header follow.
+  const router = useRouter()
+  const actionCount = sessionRows.length
+  const seenActions = React.useRef(actionCount)
+  React.useEffect(() => {
+    if (actionCount <= seenActions.current) return
+    seenActions.current = actionCount
+    router.refresh()
+    const timers = [15_000, 45_000].map((ms) => window.setTimeout(() => router.refresh(), ms))
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [actionCount, router])
 
   // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (

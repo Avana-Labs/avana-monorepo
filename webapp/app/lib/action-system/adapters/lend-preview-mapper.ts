@@ -101,7 +101,11 @@ export function mapLendDepositPreviewToActionUi(
       balanceAmount: options.balanceAmount,
       rateLabel: "Deposit APY",
       rateValue: formatActionRatioPercent(afterApy),
-      amountUsd: Math.max(0, afterSupplied - beforeSupplied),
+      // A blocked preview (an amount over the balance) leaves the position unchanged; the typed amount still has a value.
+      amountUsd:
+        afterSupplied > beforeSupplied || preview.allowed
+          ? Math.max(0, afterSupplied - beforeSupplied)
+          : options.amount * (options.assetPriceUsd ?? 0),
     }),
     // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (2 Dec 2026). Always shown
     // with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens under
