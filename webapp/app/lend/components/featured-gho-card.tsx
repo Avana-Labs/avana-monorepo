@@ -8,7 +8,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { LendFeaturedGho } from "@/app/lib/lend-system/read-model"
-import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /**
@@ -69,13 +69,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
 
       <div className="relative mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <h2 className={SECTION_TITLE_CLASS}>
-            {t("GHO Savings")}
-          </h2>
-          <p className="mt-1 max-w-[560px] text-[14px] leading-relaxed text-muted-foreground">
-            {t("Earn yield on GHO, paid by LP borrowers.")}
-          </p>
-          <dl className="mt-4 flex gap-8">
+          <dl className="flex gap-8">
             <div>
               <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
               <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>{apy}</dd>

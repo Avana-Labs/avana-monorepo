@@ -26,10 +26,10 @@ describe("Featured GHO card", () => {
   })
 
   it("shows the APY, the GHO deposited and a Deposit link to the GHO supply action", () => {
-    const { getByText, getByRole } = render(
+    const { getByText, getByRole, getByLabelText } = render(
       <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 }} />,
     )
-    expect(getByText("GHO Savings")).toBeTruthy()
+    expect(getByLabelText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
     expect(getByRole("link", { name: "Deposit" }).getAttribute("href")).toContain("/actions/lend/deposit")
   })
