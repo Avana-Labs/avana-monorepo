@@ -194,7 +194,7 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         />
         <TabStat
           label={t("Fee discount")}
-          value={discountBps != null ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
+          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
         />
         <TabStat label={t("Member since")} value={memberSince ?? DASH} />
       </div>
