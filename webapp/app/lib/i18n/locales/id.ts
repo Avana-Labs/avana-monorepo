@@ -2507,6 +2507,8 @@ const dict: TranslationDictionary = {
   "Delete": "Hapus",
   "Open Umbrella": "Buka Umbrella",
   "Review action": "Tinjau aksi",
+  "Keep running": "Tetap berjalan",
+  "Mic blocked": "Mikrofon diblokir",
 }
 
 export default dict

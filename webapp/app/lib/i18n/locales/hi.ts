@@ -2497,6 +2497,8 @@ const dict: TranslationDictionary = {
   "Delete": "हटाएँ",
   "Open Umbrella": "Umbrella खोलें",
   "Review action": "कार्रवाई देखें",
+  "Keep running": "चलने दें",
+  "Mic blocked": "माइक अवरुद्ध",
 }
 
 export default dict

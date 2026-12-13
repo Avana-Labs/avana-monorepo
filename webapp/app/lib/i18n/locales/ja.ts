@@ -2532,6 +2532,8 @@ const dict: TranslationDictionary = {
   "Delete": "削除",
   "Open Umbrella": "Umbrellaを開く",
   "Review action": "アクションを確認",
+  "Keep running": "実行を続ける",
+  "Mic blocked": "マイクがブロック中",
 }
 
 export default dict

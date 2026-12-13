@@ -2563,6 +2563,8 @@ const dict: TranslationDictionary = {
   "Delete": "Supprimer",
   "Open Umbrella": "Ouvrir Umbrella",
   "Review action": "Vérifier l'action",
+  "Keep running": "Continuer",
+  "Mic blocked": "Micro bloqué",
 }
 
 export default dict

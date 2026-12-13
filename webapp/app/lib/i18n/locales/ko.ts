@@ -2468,6 +2468,8 @@ const dict: TranslationDictionary = {
   "Delete": "삭제",
   "Open Umbrella": "Umbrella 열기",
   "Review action": "작업 검토",
+  "Keep running": "계속 실행",
+  "Mic blocked": "마이크 차단됨",
 }
 
 export default dict

@@ -32,6 +32,7 @@ import {
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
 
+const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 // Model tiers: fast serves greetings, prices, pools and education; reasoning is reserved for
@@ -415,6 +416,8 @@ export const generateTurn = internalAction({
           modelContext: payload,
           dataProvenance: undefined,
         }
+      } else if (route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))) {
+        // Action and check-in turns call their own tool; a portfolio prefetch would switch tools off.
       } else if (route.intent === "position") {
         const payload = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         // Wallet tools answer "not available yet", or from a Sandbox snapshot, and carry no chain provenance.

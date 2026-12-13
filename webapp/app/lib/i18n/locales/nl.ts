@@ -2512,6 +2512,8 @@ const dict: TranslationDictionary = {
   "Delete": "Verwijderen",
   "Open Umbrella": "Umbrella openen",
   "Review action": "Actie bekijken",
+  "Keep running": "Laten lopen",
+  "Mic blocked": "Microfoon geblokkeerd",
 }
 
 export default dict

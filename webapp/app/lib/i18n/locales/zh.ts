@@ -2516,6 +2516,8 @@ const dict: TranslationDictionary = {
   "Delete": "删除",
   "Open Umbrella": "打开 Umbrella",
   "Review action": "查看操作",
+  "Keep running": "继续运行",
+  "Mic blocked": "麦克风已被阻止",
 }
 
 export default dict

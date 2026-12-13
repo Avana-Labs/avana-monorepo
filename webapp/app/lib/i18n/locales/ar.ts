@@ -2473,6 +2473,8 @@ const dict: TranslationDictionary = {
   "Delete": "حذف",
   "Open Umbrella": "فتح Umbrella",
   "Review action": "مراجعة الإجراء",
+  "Keep running": "استمر في التشغيل",
+  "Mic blocked": "الميكروفون محظور",
 }
 
 export default dict

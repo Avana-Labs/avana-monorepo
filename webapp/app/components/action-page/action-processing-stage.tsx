@@ -63,7 +63,7 @@ export function ActionProcessingStage({
           href={closeHref}
           className="flex h-12 w-full items-center justify-center rounded-full border border-border bg-surface-raised text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover"
         >
-          {t("Close")}
+          {t("Keep running")}
         </Link>
       ) : (
         <button
@@ -71,7 +71,7 @@ export function ActionProcessingStage({
           onClick={onClose}
           className="h-12 w-full rounded-full border border-border bg-surface-raised text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover"
         >
-          {t("Close")}
+          {t("Keep running")}
         </button>
       )}
     </div>

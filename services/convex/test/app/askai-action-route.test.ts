@@ -9,6 +9,7 @@ describe("Ask AI routes action and check-in asks to their tools", () => {
     ["borrow 50 GHO", "propose_action"],
     ["swap 0.1 ETH to USDC", "propose_swap"],
     ["alert me if ETH goes above 4000", "create_checkin"],
+    ["Check in with me when ETH drops below $2,000", "create_checkin"],
   ])("%s", (prompt, tool) => {
     expect(routeAskAITurn(prompt).tools).toContain(tool)
   })

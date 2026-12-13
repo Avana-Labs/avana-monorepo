@@ -395,7 +395,7 @@ const NEWS_EVENT_PATTERN =
  * Topic scope (redirecting unrelated asks) belongs to the agent instructions, NOT here.
  */
 const CHECKIN_PATTERN =
-  /\b(alert|notify|remind|ping|warn) me\b|\bcheck-?ins?\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b/i
+  /\b(alert|notify|remind|ping|warn) me\b|\bcheck[- ]?ins?\b|\bcheck in with me\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b/i
 const SWAP_ACTION_PATTERN = /^(please\s+)?(swap|trade|convert|exchange)\s+[\d.]/i
 const ACTION_PATTERN =
   /^(please\s+|i want to\s+|let'?s\s+|can you\s+)?(lend|supply|deposit|withdraw|borrow|repay|pledge|loop|stake|unstake|deleverage)\s+([\d.]+|all|my|some|max)\b/i

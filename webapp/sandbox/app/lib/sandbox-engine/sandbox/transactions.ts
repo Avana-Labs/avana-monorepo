@@ -2483,7 +2483,8 @@ export const getActivity = query({
       kind: t.kind,
       status: t.status as string,
       amountUsd: t.amountUsd,
-      marketSlug: t.marketSlug ?? null,
+      // A swap row is named by the token it sold ("Swap USDC"), not by any market.
+      marketSlug: t.product === "swap" && t.swapInputSymbol ? t.swapInputSymbol.toLowerCase() : (t.marketSlug ?? null),
       claimedTaskIds: t.claimedTaskIds ?? null,
       hash: t.syntheticTxHash,
       at: t.at,

@@ -73,7 +73,11 @@ export function AskPageClient() {
       const target = event.target as HTMLElement | null
       const typing =
         !!target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)
-      if (event.key === "Escape" && !typing) {
+      // A dialog, sheet or popover owns Esc while it is open; only an idle page closes /ask.
+      const overlayOpen =
+        event.defaultPrevented ||
+        !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]')
+      if (event.key === "Escape" && !typing && !overlayOpen) {
         event.preventDefault()
         handleClose()
       } else if (event.key === "/" && !typing) {
