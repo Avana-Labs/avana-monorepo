@@ -10,7 +10,7 @@ import type { MutationCtx } from "../_generated/server";
 import { type AlertSettings, alertSettingsFor } from "./preferences.ts";
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions";
-export type NotificationKind = "tx" | "health" | "liquidation-risk" | "liquidation" | "rewards-ready" | "rate-change";
+export type NotificationKind = "tx" | "health" | "liquidation-risk" | "liquidation" | "rewards-ready" | "rate-change" | "ask-checkin";
 
 export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ["earn", "borrow", "loop", "rewards", "positions"];
 

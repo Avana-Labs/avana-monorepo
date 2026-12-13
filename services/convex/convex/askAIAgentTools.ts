@@ -5,6 +5,7 @@ import type { Tool } from "ai"
 import { z } from "zod"
 import type { Id } from "./_generated/dataModel"
 import { api, internal } from "./_generated/api"
+import { createAskAIActionTools } from "./lib/askAI/actionTools"
 
 export const readPortfolioTool: Tool = createTool({
   description:
@@ -136,5 +137,11 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
         ctx.runQuery(api.askAITools.searchMarkets, { query: prompt, limit: input.limit }),
     }),
     read_pool_metrics: readPoolMetricsTool,
+    read_activity: createTool({
+      description: "Read the user's latest on-chain Avana Activity (supplies, borrows, repays, swaps), newest first.",
+      inputSchema: z.object({ limit: z.number().int().min(1).max(25).optional() }),
+      execute: (ctx, input): Promise<unknown> => ctx.runQuery(internal.askAITools.activityForTurn, { turnId, ...input }),
+    }),
+    ...createAskAIActionTools(turnId),
   }
 }

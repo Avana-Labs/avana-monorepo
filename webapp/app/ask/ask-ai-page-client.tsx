@@ -1,5 +1,6 @@
 "use client"
 
+import { asProposal } from "./components/ask-ai-action-proposal"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -411,6 +412,11 @@ function persistedAssistantParts(messageId: string, text: string, rich?: Persist
     // question ("what is my net value") is answered in the text alone.
     const portfolioCard = entry.kind === "portfolio" ? portfolioCardFor(question) : null
     if (portfolioCard && !portfolioCard.show) continue
+    if (entry.kind === "action" || entry.kind === "swap") {
+      const proposal = asProposal(entry.payload)
+      if (proposal) parts.push({ type: "data", name: "action-proposal", data: proposal })
+      continue
+    }
     const card = buildFinancialCard(entry.kind, entry.payload)
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }

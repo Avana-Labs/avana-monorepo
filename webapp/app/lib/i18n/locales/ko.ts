@@ -2459,6 +2459,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} 곧 출시",
   "This network isn't connected yet. Use Sandbox to try every feature.": "이 네트워크는 아직 연결되지 않았습니다. 샌드박스에서 모든 기능을 사용해 보세요.",
   "Use Sandbox": "샌드박스 사용",
+  "Voice input": "음성 입력",
+  "Stop listening": "듣기 중지",
+  "Reads from": "읽기 위치",
+  "Resume": "재개",
+  "Pause": "일시 중지",
+  "Delete": "삭제",
+  "Open Umbrella": "Umbrella 열기",
+  "Review action": "작업 검토",
 }
 
 export default dict

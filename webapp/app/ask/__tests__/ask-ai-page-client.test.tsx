@@ -26,7 +26,7 @@ describe("AskAIPageClient", () => {
     )
     expect(screen.getByRole("button", { name: /Positions: Analyze my positions/i })).toBeInTheDocument()
     expect(screen.queryByText(/GPT-5.6 Luna/i)).not.toBeInTheDocument()
-    // Attachment and voice inputs were removed from the composer.
+    // No attachment input; voice shows only where the browser can listen (not in jsdom).
     expect(screen.queryByRole("button", { name: "Add attachment" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveAttribute("maxlength", "2000")

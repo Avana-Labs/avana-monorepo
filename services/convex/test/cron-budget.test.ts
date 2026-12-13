@@ -69,6 +69,7 @@ describe("cron budget", () => {
       24 + // Ask AI DefiLlama pools, hourly
       48 + // Ask AI Aave markets, twice an hour
       144 + // rate-change notifications, every 10 minutes
+      144 + // Ask AI check-ins, every 10 minutes
       1 + // rewards-ready sweep
       1; // notification retention prune
     expect(total).toBe(2 * perChain + fixed);

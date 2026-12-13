@@ -761,6 +761,9 @@ export const completeGeneratedTurn = internalMutation({
                 v.literal("aave_preview"),
                 v.literal("aave_governance"),
                 v.literal("aave_hubs"),
+                v.literal("action"),
+                v.literal("swap"),
+                v.literal("checkins"),
               ),
               // Supplied by Lane D on the tool result; optional until it ships.
               dataProvenance: v.optional(

@@ -1,5 +1,7 @@
 "use client"
 
+import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
+import { AskAIVoiceButton } from "./ask-ai-voice"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
@@ -159,6 +161,7 @@ function DirectAssistantPart({ part }: { part: ThreadMessage["content"][number] 
     const data = part.data as { label: string; value: string; points: number[]; delta?: string }
     return <Chart {...data} visibleCount={data.points.length} variant="line" className="max-w-md" />
   }
+  if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} />
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
   if (part.name === "retrieval") {
     const data = part.data as { query: string; chunks: RetrievalChunk[] }
@@ -178,7 +181,7 @@ function DirectAssistantPart({ part }: { part: ThreadMessage["content"][number] 
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["financial-result", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
+  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
 }
 
 function DirectAssistantMessage({
@@ -389,6 +392,7 @@ function Composer({
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
             <ComposerActions className="pointer-events-auto">
+              <AskAIVoiceButton disabled={disabled || running} onText={(text) => onChange(value ? `${value} ${text}` : text)} />
               {usage ? (
                 <ComposerContext
                   usage={{

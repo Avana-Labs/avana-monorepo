@@ -2523,6 +2523,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} は近日公開",
   "This network isn't connected yet. Use Sandbox to try every feature.": "このネットワークはまだ接続されていません。サンドボックスですべての機能をお試しください。",
   "Use Sandbox": "サンドボックスを使う",
+  "Voice input": "音声入力",
+  "Stop listening": "聞き取りを停止",
+  "Reads from": "読み取り元",
+  "Resume": "再開",
+  "Pause": "一時停止",
+  "Delete": "削除",
+  "Open Umbrella": "Umbrellaを開く",
+  "Review action": "アクションを確認",
 }
 
 export default dict

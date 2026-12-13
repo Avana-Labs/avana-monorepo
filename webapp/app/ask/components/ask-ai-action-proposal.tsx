@@ -1,0 +1,108 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { ActionPageClient } from "@/app/components/action-page/action-page-client"
+import { SwapPageClient } from "@/app/swap/swap-page-client"
+import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
+
+/** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
+export type AskAIProposal =
+  | {
+      proposed: true
+      type: "action"
+      product: "lend" | "borrow" | "loop" | "umbrella"
+      kind: string
+      assetId?: string
+      marketId?: string
+      amount?: string
+      leverage?: string
+    }
+  | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
+
+export function asProposal(payload: unknown): AskAIProposal | null {
+  const p = payload as Partial<AskAIProposal> | null
+  if (!p || p.proposed !== true) return null
+  if (p.type === "swap" && typeof p.from === "string" && typeof p.to === "string") return p as AskAIProposal
+  if (p.type === "action" && typeof p.product === "string" && typeof p.kind === "string") return p as AskAIProposal
+  return null
+}
+
+/** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
+function pressPrimary(root: HTMLElement | null, tries = 20) {
+  const button = root?.querySelector<HTMLButtonElement>('[data-testid="action-footer-primary"]')
+  if (button && !button.disabled) button.click()
+  else if (tries > 0) setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]"), tries - 1), 250)
+}
+
+/**
+ * An Ask AI proposal shown with the app's own action card (or Swap form) prefilled, in a dialog. The user reviews it
+ * there and confirms in their wallet: one prompt through the card's own batch flow, simulated in Sandbox. The latest
+ * proposal also answers a spoken "yes" or "confirm".
+ */
+export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const latest = true
+
+  useEffect(() => {
+    if (!latest || (proposal.type === "action" && proposal.product === "umbrella")) return
+    const w = window as unknown as Record<string, unknown>
+    w[ASK_AI_PENDING_PROPOSAL] = true
+    const onConfirm = () => {
+      // Only the newest card in the thread answers.
+      const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
+      if (cards[cards.length - 1] !== anchorRef.current) return
+      setOpen(true)
+      setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]")), 300)
+    }
+    window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
+    return () => {
+      window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
+      delete w[ASK_AI_PENDING_PROPOSAL]
+    }
+  }, [latest, proposal])
+
+  const buttonClass =
+    "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
+
+  if (proposal.type === "action" && proposal.product === "umbrella") {
+    return (
+      <Link href="/umbrella" className={buttonClass} data-testid="ask-ai-proposal">
+        {t("Open Umbrella")}
+      </Link>
+    )
+  }
+
+  const label = proposal.type === "swap" ? t("Review swap") : t("Review action")
+  return (
+    <>
+      <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
+      <button type="button" className={buttonClass} onClick={() => setOpen(true)} data-testid="ask-ai-proposal">
+        {label}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
+          <DialogTitle className="sr-only">{label}</DialogTitle>
+          {proposal.type === "swap" ? (
+            <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
+          ) : (
+            <ActionPageClient
+              product={proposal.product as ActionProduct}
+              kind={proposal.kind as ActionKind}
+              closeHref="/ask"
+              initialAssetId={proposal.assetId}
+              initialMarketId={proposal.marketId}
+              initialAmount={proposal.amount}
+              initialLeverage={proposal.leverage}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

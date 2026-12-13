@@ -2552,6 +2552,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} chega em breve",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Esta rede ainda não está conectada. Use o Sandbox para experimentar todos os recursos.",
   "Use Sandbox": "Usar Sandbox",
+  "Voice input": "Entrada de voz",
+  "Stop listening": "Parar de ouvir",
+  "Reads from": "Lê de",
+  "Resume": "Retomar",
+  "Pause": "Pausar",
+  "Delete": "Excluir",
+  "Open Umbrella": "Abrir Umbrella",
+  "Review action": "Revisar ação",
 }
 
 export default dict

@@ -2503,6 +2503,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} скоро появится",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Эта сеть ещё не подключена. Используйте песочницу, чтобы попробовать все функции.",
   "Use Sandbox": "В песочницу",
+  "Voice input": "Голосовой ввод",
+  "Stop listening": "Остановить",
+  "Reads from": "Читать из",
+  "Resume": "Возобновить",
+  "Pause": "Пауза",
+  "Delete": "Удалить",
+  "Open Umbrella": "Открыть Umbrella",
+  "Review action": "Проверить действие",
 }
 
 export default dict

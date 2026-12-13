@@ -2507,6 +2507,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} 即将上线",
   "This network isn't connected yet. Use Sandbox to try every feature.": "该网络尚未连接。使用沙盒体验全部功能。",
   "Use Sandbox": "使用沙盒",
+  "Voice input": "语音输入",
+  "Stop listening": "停止聆听",
+  "Reads from": "读取来源",
+  "Resume": "继续",
+  "Pause": "暂停",
+  "Delete": "删除",
+  "Open Umbrella": "打开 Umbrella",
+  "Review action": "查看操作",
 }
 
 export default dict

@@ -17,8 +17,9 @@ describe("Ask AI Agent configuration", () => {
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Redirect only clearly unrelated requests")
   })
 
-  test("keeps the agent read-only and does not promise forecasts", () => {
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("You are read-only")
+  test("only proposes actions for the wallet to confirm and does not promise forecasts", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("confirms in their wallet")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("never write calldata")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("uncertain scenarios")
   })
 

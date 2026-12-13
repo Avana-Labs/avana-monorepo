@@ -23,6 +23,7 @@ for (const { chainId, sampleSeconds, pullSeconds, merklCron } of chains) {
   crons.cron(`refresh merkl incentives ${chainId}`, merklCron, internal.incentives.refresh, { chainId });
 }
 if (chains.length > 0) {
+  crons.interval("run Ask AI check-ins", { minutes: 10 }, internal.askAICheckins.run, {});
   crons.interval("wake intent trackers", { minutes: 5 }, internal.intents.wake, {});
   crons.daily("prune activity older than 30 days", { hourUTC: 3, minuteUTC: 0 }, internal.ingest.apply.prune, {});
   crons.cron("score market risk", "5 * * * *", internal.riskScores.score, {});
