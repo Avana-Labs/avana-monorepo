@@ -13,8 +13,10 @@ const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
   default: (loader: () => Promise<ComponentType>) => {
     const Component = lazy(async () => {
-      loadPicker()
-      return { default: await loader() }
+      const component = await loader()
+      // Other on-demand parts (the main button's gas read) load at first render; only the picker counts here.
+      if (component.name === "SwapAssetPickerDialog") loadPicker()
+      return { default: component }
     })
     return function DynamicPicker(props: Record<string, unknown>) {
       return (
