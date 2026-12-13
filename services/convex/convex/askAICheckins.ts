@@ -39,10 +39,17 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin): Promise<numb
     const row = await ctx.db.query("tokenPrices").withIndex("by_symbol", (q) => q.eq("symbol", c.symbol!)).first()
     return row && row.status !== "invalid" ? row.priceUsd : null
   }
-  const row = await ctx.db.query("askAIMarketSnapshots").withIndex("by_kind_key", (q) => q.eq("kind", "lending_market").eq("key", c.symbol!)).first()
-  const apy = (row?.payload as { apyPct?: unknown; supplyApyPct?: unknown } | undefined) ?? {}
-  const value = typeof apy.apyPct === "number" ? apy.apyPct : typeof apy.supplyApyPct === "number" ? apy.supplyApyPct : null
-  return value
+  // Aave rows are keyed `version:chainId:reserveId`; the symbol lives in the payload. Watch the best supply APY.
+  const symbol = c.symbol.toLowerCase()
+  const rows = await ctx.db.query("askAIMarketSnapshots").withIndex("by_kind_key", (q) => q.eq("kind", "lending_market")).take(2000)
+  let best: number | null = null
+  for (const row of rows) {
+    const p = (row.payload ?? {}) as { symbol?: unknown; supplyApyPct?: unknown; apyPct?: unknown }
+    if (typeof p.symbol !== "string" || p.symbol.toLowerCase() !== symbol) continue
+    const apy = typeof p.supplyApyPct === "number" ? p.supplyApyPct : typeof p.apyPct === "number" ? p.apyPct : null
+    if (apy !== null && (best === null || apy > best)) best = apy
+  }
+  return best
 }
 
 /** Creates a check-in for a wallet; the Ask AI turn passes its stamped wallet. */
