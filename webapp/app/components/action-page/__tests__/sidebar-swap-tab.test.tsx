@@ -122,7 +122,6 @@ describe("a detail page's Swap tab", () => {
       "Provider",
       "Avana Platform Fee",
       "Network cost",
-      "Buy",
       "Max slippage",
     ])
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")

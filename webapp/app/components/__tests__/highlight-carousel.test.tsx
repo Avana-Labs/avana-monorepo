@@ -91,7 +91,8 @@ describe("HighlightCarousel", () => {
     )
     const secondTrack = second.container.firstElementChild?.firstElementChild as HTMLDivElement
 
-    expect(secondTrack.style.transform).toBe("translate3d(-0.5px, 0, 0)")
+    // The phase is kept, then snapped back to its card's left edge (here the first card), never a card cut in half.
+    expect(secondTrack.style.transform).toBe("translate3d(0px, 0, 0)")
   })
 
   it("eases one card on arrow step instead of jumping", () => {

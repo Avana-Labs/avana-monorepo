@@ -458,6 +458,6 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
       within(stake as HTMLElement).getByRole("link", { name: "Unstake stkGHO" }),
     ]
     expect(unstakes).toHaveLength(2)
-    for (const unstake of unstakes) expect(unstake.getAttribute("href")).toBe(umbrellaTabPath("unstake"))
+    for (const unstake of unstakes) expect(unstake.getAttribute("href")).toBe(`${umbrellaTabPath("unstake")}&asset=GHO`)
   })
 })
