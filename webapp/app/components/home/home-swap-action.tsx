@@ -198,6 +198,16 @@ export function HomeSwapAction() {
     slippageBps,
   ])
 
+  // Load the review, pending and receipt steps once an amount is typed, so pressing Swap never flashes the generic
+  // "Amount / Continue" loading form between steps.
+  const hasAmount = amount.trim() !== ""
+  useEffect(() => {
+    if (!hasAmount) return
+    void import("@/app/components/action-page/action-review-stage")
+    void import("@/app/components/action-page/action-processing-stage")
+    void import("@/app/components/action-page/action-success-stage")
+  }, [hasAmount])
+
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
