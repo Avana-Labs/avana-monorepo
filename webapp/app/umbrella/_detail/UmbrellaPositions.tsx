@@ -112,16 +112,15 @@ export function UmbrellaPositions({
   // Empty-states spec, section 5 (Josue, 2 Dec 2026): a guest gets one line, a read in flight or one that failed says
   // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
-  const notice = guest
-    ? t("Connect a wallet to see your positions.")
-    : loading
+  // A guest's one connect line is in the hero above; the table stays empty rather than repeating it.
+  const notice = loading
       ? t("Loading your positions…")
       : entries.length === 0 || entries.some((entry) => !entry.market)
         ? t("Can't load market data right now.")
         : entries.some((entry) => entry.walletError)
           ? t("Can't load your balances right now.")
           : null
-  const emptyContent = (
+  const emptyContent = guest ? null : (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <span className="text-[13px] text-muted-foreground">{notice ?? t("You have no Umbrella positions yet.")}</span>
       {notice ? null : (

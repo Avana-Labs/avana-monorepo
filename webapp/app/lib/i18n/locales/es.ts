@@ -1878,6 +1878,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Listo para retirar el stake",
   "Stake inside an open unstake window. You can unstake it now.": "Stake dentro de una ventana de retiro abierta. Puedes retirarlo ahora.",
   "Cooldown ends in": "El cooldown termina en",
+  "Unstake in {time}": "Retirar en {time}",
   "Window closes in": "La ventana cierra en",
   "Cooldown period": "Periodo de cooldown",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Tu stake en un cooldown activo o en una ventana de retiro. Sigue sujeto a slashing.",

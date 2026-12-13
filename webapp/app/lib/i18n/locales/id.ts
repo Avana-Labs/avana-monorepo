@@ -1775,6 +1775,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Siap di-unstake",
   "Stake inside an open unstake window. You can unstake it now.": "Stake di dalam jendela unstake yang terbuka. Anda dapat melakukan unstake sekarang.",
   "Cooldown ends in": "Cooldown berakhir dalam",
+  "Unstake in {time}": "Unstake dalam {time}",
   "Window closes in": "Jendela ditutup dalam",
   "Cooldown period": "Periode cooldown",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Stake Anda dalam cooldown aktif atau jendela unstake. Stake ini tetap dapat di-slash.",

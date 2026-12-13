@@ -1773,6 +1773,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Unstake için hazır",
   "Stake inside an open unstake window. You can unstake it now.": "Açık bir geri çekme penceresindeki stake. Şimdi unstake edebilirsiniz.",
   "Cooldown ends in": "Cooldown bitimine kalan",
+  "Unstake in {time}": "{time} içinde çöz",
   "Window closes in": "Pencerenin kapanmasına kalan",
   "Cooldown period": "Cooldown süresi",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Aktif bir cooldown'da veya geri çekme penceresindeki stake'iniz. Slash edilebilir kalır.",

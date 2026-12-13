@@ -1765,6 +1765,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "अनस्टेक के लिए तैयार",
   "Stake inside an open unstake window. You can unstake it now.": "खुली अनस्टेक विंडो के भीतर का स्टेक। आप इसे अभी अनस्टेक कर सकते हैं।",
   "Cooldown ends in": "कूलडाउन समाप्त होने में",
+  "Unstake in {time}": "{time} में अनस्टेक",
   "Window closes in": "विंडो बंद होने में",
   "Cooldown period": "कूलडाउन अवधि",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "सक्रिय कूलडाउन या अनस्टेक विंडो में आपका स्टेक। इसे स्लैश किया जा सकता है।",

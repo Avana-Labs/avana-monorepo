@@ -1780,6 +1780,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Готово к анстейку",
   "Stake inside an open unstake window. You can unstake it now.": "Стейк в открытом окне вывода. Вы можете вывести его сейчас.",
   "Cooldown ends in": "Кулдаун закончится через",
+  "Unstake in {time}": "Вывод через {time}",
   "Window closes in": "Окно закроется через",
   "Cooldown period": "Период кулдауна",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Ваш стейк в активном кулдауне или окне вывода. Он остаётся под риском слэшинга.",

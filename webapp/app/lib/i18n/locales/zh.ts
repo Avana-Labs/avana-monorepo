@@ -1786,6 +1786,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "可解押",
   "Stake inside an open unstake window. You can unstake it now.": "处于开放解除质押窗口内的质押。您现在可以解押。",
   "Cooldown ends in": "冷却剩余",
+  "Unstake in {time}": "{time}后解除质押",
   "Window closes in": "窗口剩余",
   "Cooldown period": "冷却期",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "处于有效冷却期或解除质押窗口中的您的质押。它仍可被削减。",

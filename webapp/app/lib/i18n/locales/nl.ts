@@ -1780,6 +1780,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Klaar om te unstaken",
   "Stake inside an open unstake window. You can unstake it now.": "Stake binnen een open unstake-venster. Je kunt deze nu unstaken.",
   "Cooldown ends in": "Cooldown eindigt over",
+  "Unstake in {time}": "Unstaken over {time}",
   "Window closes in": "Venster sluit over",
   "Cooldown period": "Cooldownperiode",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Je stake in een actieve cooldown of unstake-venster. Deze blijft slashbaar.",

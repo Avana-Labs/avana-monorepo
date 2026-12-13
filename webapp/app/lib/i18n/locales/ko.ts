@@ -1736,6 +1736,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "언스테이크 가능",
   "Stake inside an open unstake window. You can unstake it now.": "열려 있는 언스테이크 창 안의 스테이크입니다. 지금 언스테이크할 수 있습니다.",
   "Cooldown ends in": "쿨다운 종료까지",
+  "Unstake in {time}": "{time} 후 언스테이크",
   "Window closes in": "창 종료까지",
   "Cooldown period": "쿨다운 기간",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "진행 중인 쿨다운 또는 언스테이크 창에 있는 내 스테이크입니다. 슬래싱 가능 상태로 유지됩니다.",

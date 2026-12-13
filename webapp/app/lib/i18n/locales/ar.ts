@@ -1741,6 +1741,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "جاهز لفك الحصة",
   "Stake inside an open unstake window. You can unstake it now.": "حصة داخل نافذة سحب مفتوحة. يمكنك فكها الآن.",
   "Cooldown ends in": "ينتهي الانتظار خلال",
+  "Unstake in {time}": "إلغاء التخزين خلال {time}",
   "Window closes in": "تُغلق النافذة خلال",
   "Cooldown period": "فترة الانتظار",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "حصتك في فترة انتظار نشطة أو نافذة سحب. تظل قابلة للاقتطاع.",
