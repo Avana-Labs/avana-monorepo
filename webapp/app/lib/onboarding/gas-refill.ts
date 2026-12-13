@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { useConvex } from "convex/react"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { getSiweSession, subscribeSiwe } from "@/app/lib/siwe/auth-store"
 import { refreshWalletBalances, useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -61,6 +62,14 @@ export function resetGasRefillForTests() {
 
 /** The signed-in wallet's native ETH, from the app's wallet read; undefined while it loads or off the testnet. */
 function useWalletEth(wallet: string | null): number | undefined {
+  // Some pages (Umbrella on a chain) mount no ConvexProvider, and the balance read's `useQuery` throws there.
+  // A page keeps or lacks its provider for its whole life, so the branch is stable.
+  const convex = useConvex() as ReturnType<typeof useConvex> | undefined
+  if (!convex) return undefined
+  return useLiveWalletEth(wallet)
+}
+
+function useLiveWalletEth(wallet: string | null): number | undefined {
   const balances = useConvexProductWalletBalances(wallet)
   if (!wallet || !balances) return undefined
   return balances.find((row) => row.sourceType === "wallet" && row.assetId === "eth")?.amount ?? 0
