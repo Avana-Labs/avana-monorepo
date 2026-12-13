@@ -30,7 +30,10 @@ const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string 
  * The sandbox Umbrella page layout, with live coverage and per-wallet positions. `initialAction` (the page's
  * `?tab=` link) picks the action sidebar's first tab; without it the sidebar opens on Stake.
  */
-export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaActionKind } = {}) {
+export function UmbrellaWorkspace({
+  initialAction,
+  initialAsset,
+}: { initialAction?: UmbrellaActionKind; initialAsset?: string } = {}) {
   const { t } = useTranslation()
   const { entries, loaded, busy, clearTransaction } = useUmbrella()
   const [selected, setSelected] = useState("")
@@ -43,7 +46,11 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
   useEffect(() => {
     if (initialAction && window.innerWidth < 1024) setSheet(true)
   }, [initialAction])
-  const selectedId = entries.some((entry) => entry.id === selected) ? selected : (entries[0]?.id ?? "")
+  // Until the visitor picks a reserve, a linked asset's reserve is selected, else the first.
+  const linkedId = initialAsset
+    ? entries.find((entry) => entry.market?.symbol.toUpperCase() === initialAsset)?.id
+    : undefined
+  const selectedId = entries.some((entry) => entry.id === selected) ? selected : (linkedId ?? entries[0]?.id ?? "")
 
   function openAction(id: string, next: UmbrellaActionKind) {
     if (busy) {
