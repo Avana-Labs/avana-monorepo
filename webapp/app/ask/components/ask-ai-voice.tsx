@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic } from "lucide-react"
+import { Mic, MicOff } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -25,7 +25,7 @@ type Recognition = {
   continuous: boolean
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
   onend: (() => void) | null
-  onerror: (() => void) | null
+  onerror: ((event?: { error?: string }) => void) | null
   start: () => void
   stop: () => void
 }
@@ -52,6 +52,8 @@ export function AskAIVoiceButton({ onText, disabled }: { onText: (text: string) 
   const { t } = useTranslation()
   const { askAiVoice } = useAppSettings()
   const [listening, setListening] = useState(false)
+  // A blocked mic shows on the button itself, so a click never looks like nothing happened.
+  const [blocked, setBlocked] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
 
   const handle = useCallback(
@@ -84,14 +86,25 @@ export function AskAIVoiceButton({ onText, disabled }: { onText: (text: string) 
       recognition.continuous = false
       recognition.onresult = (event) => handle(Array.from(event.results).map((r) => r[0]?.transcript ?? "").join(" "))
       recognition.onend = () => setListening(false)
-      recognition.onerror = () => setListening(false)
+      recognition.onerror = (event) => {
+        setListening(false)
+        if (event?.error === "not-allowed" || event?.error === "service-not-allowed" || event?.error === "audio-capture") setBlocked(true)
+      }
       stopRef.current = () => recognition.stop()
+      setBlocked(false)
       setListening(true)
       recognition.start()
       return
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch {
+      setBlocked(true)
+      return
+    }
+    setBlocked(false)
     const recorder = new MediaRecorder(stream)
     const chunks: Blob[] = []
     recorder.ondataavailable = (event) => chunks.push(event.data)
@@ -117,17 +130,18 @@ export function AskAIVoiceButton({ onText, disabled }: { onText: (text: string) 
   return (
     <button
       type="button"
-      aria-label={listening ? t("Stop listening") : t("Voice input")}
+      aria-label={listening ? t("Stop listening") : blocked ? t("Mic blocked") : t("Voice input")}
+      title={blocked ? t("Mic blocked") : undefined}
       aria-pressed={listening}
       data-testid="ask-ai-mic"
       disabled={disabled}
       onClick={() => void start()}
       className={cn(
         "inline-flex size-9 items-center justify-center rounded-full transition disabled:opacity-40",
-        listening ? "animate-pulse bg-brand text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        listening ? "animate-pulse bg-brand text-white" : blocked ? "text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <Mic className="size-[18px]" />
+      {blocked ? <MicOff className="size-[18px]" /> : <Mic className="size-[18px]" />}
     </button>
   )
 }

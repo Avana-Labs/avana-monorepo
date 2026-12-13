@@ -10,6 +10,7 @@ import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receip
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -61,7 +62,9 @@ export function ActionSuccessStage({
 
   // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no
   // page there and renders as plain text.
-  const explorerBase = hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
+  // Sandbox never links out, even for a swap whose simulated hash looks mined.
+  const sandbox = useNetworkMode() === "sandbox"
+  const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const hashHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 

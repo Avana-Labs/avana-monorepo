@@ -87,8 +87,9 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
+          // Top-anchored so a tall receipt scrolls instead of clipping above the viewport.
           // Compact: the page shell drops its full-height and top padding, and its own Close (the dialog has one).
-          className="max-h-[90dvh] overflow-y-auto p-0 pb-4 pt-10 sm:max-w-[480px] [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
+          className="max-h-[90dvh] overflow-y-auto p-0 pb-4 pt-10 sm:top-[5dvh] sm:max-w-[480px] sm:translate-y-0 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
           <DialogTitle className="sr-only">{label}</DialogTitle>
           {proposal.type === "swap" ? (
             <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />

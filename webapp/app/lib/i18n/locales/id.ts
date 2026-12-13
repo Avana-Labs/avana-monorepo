@@ -141,6 +141,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transaksi",
   Liquidation: "Likuidasi",
   Pledge: "Jaminkan",
+  Collect: "Kumpulkan",
   Low: "Rendah",
   High: "Tinggi",
   Share: "Porsi",
@@ -2507,6 +2508,10 @@ const dict: TranslationDictionary = {
   "Delete": "Hapus",
   "Open Umbrella": "Buka Umbrella",
   "Review action": "Tinjau aksi",
+  "Keep running": "Tetap berjalan",
+  "Mic blocked": "Mikrofon diblokir",
+  "Exceeds stake": "Melebihi stake",
+  "Amount too small": "Jumlah terlalu kecil",
 }
 
 export default dict

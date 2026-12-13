@@ -137,46 +137,24 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
-  // SQ15: the Sandbox runs concurrent cooldowns, so Cooldown takes a typed amount of the stake not already cooling.
-  it("lets a Sandbox cooldown take part of the stake, defaulting to what is not already cooling", () => {
+  // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
+  // runs, the card shows the stake it covers and its timer; stake added since is not covered until a new cooldown.
+  it("restarts a running cooldown over the whole stake, showing what the running one covers", () => {
     const value = session([
       entry({
         position: position({
           shares: units(6_000),
           staked: units(6_000),
           cooldownAssets: units(2_495),
-          coolableAssets: units(3_505),
           cooldown: { amount: units(2_495), endOfCooldown: 5_000, withdrawalWindow: 172_800 },
         }),
       }),
     ])
     renderSidebar(value, { tab: "cooldown" })
-    const field = screen.getAllByRole("textbox")[0] as HTMLInputElement
-    expect(field).not.toHaveAttribute("readonly")
-    expect(field.value).toBe("3,505")
     expect(screen.getByText("2,495 GHO")).toBeInTheDocument()
-    fireEvent.change(field, { target: { value: "1000" } })
     fireEvent.click(mainButton())
     fireEvent.click(screen.getByRole("button", { name: "Cooldown" }))
-    expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(1_000))
-  })
-
-  it("says why a Sandbox cooldown waits once all the stake is cooling", () => {
-    renderSidebar(
-      session([
-        entry({
-          position: position({
-            cooldownAssets: units(4),
-            coolableAssets: 0n,
-            cooldown: { amount: units(4), endOfCooldown: 5_000, withdrawalWindow: 172_800 },
-          }),
-        }),
-      ]),
-      { tab: "cooldown" },
-    )
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(mainButton()).toHaveTextContent(/^4 GHO cooling$/)
-    expect(mainButton()).toBeDisabled()
+    expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
   })
 
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {

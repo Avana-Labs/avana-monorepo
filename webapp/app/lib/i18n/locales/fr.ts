@@ -142,6 +142,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transactions",
   Liquidation: "Liquidation",
   Pledge: "Nantir",
+  Collect: "Collecter",
   Low: "Faible",
   High: "Élevé",
   Share: "Part",
@@ -2563,6 +2564,10 @@ const dict: TranslationDictionary = {
   "Delete": "Supprimer",
   "Open Umbrella": "Ouvrir Umbrella",
   "Review action": "Vérifier l'action",
+  "Keep running": "Continuer",
+  "Mic blocked": "Micro bloqué",
+  "Exceeds stake": "Dépasse la mise",
+  "Amount too small": "Montant trop faible",
 }
 
 export default dict

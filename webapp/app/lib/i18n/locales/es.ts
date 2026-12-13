@@ -344,6 +344,7 @@ const dict: TranslationDictionary = {
   "To borrow {symbol}, deposit LP collateral first.": "Para pedir prestado {symbol}, deposita primero colateral LP.",
   "Manage {name}": "Gestionar {name}",
   Pledge: "Aportar",
+  Collect: "Cobrar",
   "Pool actions": "Acciones del pool",
   "Supply & Utilization": "Suministro y utilizacion",
   "Deposits, borrows, and utilization over time.": "Depositos, prestamos y utilizacion a lo largo del tiempo.",
@@ -2608,6 +2609,10 @@ const dict: TranslationDictionary = {
   "Delete": "Eliminar",
   "Open Umbrella": "Abrir Umbrella",
   "Review action": "Revisar acción",
+  "Keep running": "Seguir ejecutando",
+  "Mic blocked": "Micrófono bloqueado",
+  "Exceeds stake": "Excede lo apostado",
+  "Amount too small": "Monto muy pequeño",
 }
 
 export default dict

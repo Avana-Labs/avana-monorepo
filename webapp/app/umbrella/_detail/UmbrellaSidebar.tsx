@@ -14,7 +14,7 @@ import {
   ActionLoadingPanel,
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
-import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
+import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
@@ -247,14 +247,30 @@ export function UmbrellaSidebar({
                     ? "Enter a positive amount within the token precision."
                     : "Amount exceeds the available balance."
                   : null
+  // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake" (#25). A stake below a
+  // millionth of a token was enabled as "Stake <0.000001 GHO" (#27).
+  const dustLimit = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n
+  const amountReason =
+    position && (tab === "cooldown" || tab === "unstake") && amount > limit && !(tab === "cooldown" && !canCooldown)
+      ? t("Exceeds stake")
+      : position && tab === "stake" && amount > 0n && amount < dustLimit
+        ? t("Amount too small")
+        : null
   const allowed =
-    access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
+    access === "ready" &&
+    !network.isWrongNetwork &&
+    !!session.account &&
+    !!position &&
+    !blockedReason &&
+    !amountReason &&
+    !session.busy
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
   // again, with its "Can't load" line; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet
   // buys the token on /swap. Those two have no line: "No stake yet" and "No {symbol} yet" only repeated the button
   // (C29). A guest and a wallet on another chain see their own state first (ActionConfigureStage).
-  const nextStep: ActionNextStep | null =
-    entry.marketError || entry.walletError
+  const nextStep: ActionNextStep | null = amountReason
+    ? { reason: amountReason }
+    : entry.marketError || entry.walletError
       ? {
           // A read that failed can work the second time: the button reads "Try again".
           retry,
@@ -323,11 +339,14 @@ export function UmbrellaSidebar({
       ...(tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            // The Sandbox's cooldown takes part of the stake: show how much is already cooling.
-            ...(cooldownEditable && plan.cooling > 0n
-              ? [{ id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) }]
-              : []),
-            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const },
+            // The running cooldown's timer and the stake it covers, up front: stake added since is not covered, and a
+            // new cooldown restarts the timer for all of it (#22).
+            ...(plan.cooling > 0n && status === "cooling"
+              ? [
+                  { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) },
+                  { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },
+                ]
+              : [{ id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const }]),
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
@@ -398,9 +417,10 @@ export function UmbrellaSidebar({
       <ActionSuccessStage
         success={{
           title: confirmedTitle(currentTransaction),
-          description: isSimulatedHash(currentTransaction.hash)
-            ? "Your simulated transaction was recorded in Sandbox."
-            : "Your transaction was confirmed on-chain.",
+          // One receipt style with lend and swap: the amount and what happened, no Sandbox note.
+          description: currentTransaction.amount
+            ? `${tokenAmount(currentTransaction.amount, decimals, market.symbol)} processed.`
+            : confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
           receiptContext: currentTransaction.amount

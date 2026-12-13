@@ -139,6 +139,7 @@ const dict: TranslationDictionary = {
   Transactions: "取引",
   Liquidation: "清算",
   Pledge: "担保を差し入れる",
+  Collect: "回収",
   Low: "低",
   High: "高",
   Share: "シェア",
@@ -2532,6 +2533,10 @@ const dict: TranslationDictionary = {
   "Delete": "削除",
   "Open Umbrella": "Umbrellaを開く",
   "Review action": "アクションを確認",
+  "Keep running": "実行を続ける",
+  "Mic blocked": "マイクがブロック中",
+  "Exceeds stake": "ステーク超過",
+  "Amount too small": "金額が少なすぎます",
 }
 
 export default dict

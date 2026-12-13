@@ -37,6 +37,15 @@ function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
 }
 
+/** The pool's own actions, for the Borrow chip's menu (#23): Pledge, Remove and Collect on this market. */
+function poolMenuHrefs(marketId: string) {
+  return {
+    pledge: actionPagePath("borrow", "supply", { market: marketId, return: RETURN_HREF }),
+    remove: actionPagePath("borrow", "remove", { market: marketId, return: RETURN_HREF }),
+    collect: actionPagePath("borrow", "claim", { market: marketId, return: RETURN_HREF }),
+  }
+}
+
 function repayHref(debt: DebtRowContext) {
   return actionPagePath("borrow", "repay", {
     market: debt.pool.id,
@@ -228,7 +237,20 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
           }
         />,
       ]}
-      action={<AccountAction href={borrowMoreHref(block.accountId)} icon="borrow" label={t("Borrow")} primary />}
+      action={
+        <AccountAction
+          href={borrowMoreHref(block.accountId)}
+          icon="borrow"
+          label={t("Borrow")}
+          primary
+          menuLabel={t("Quick actions")}
+          menu={[
+            { label: t("Pledge"), href: poolMenuHrefs(block.accountId).pledge },
+            { label: t("Remove"), href: poolMenuHrefs(block.accountId).remove },
+            { label: t("Collect"), href: poolMenuHrefs(block.accountId).collect },
+          ]}
+        />
+      }
       actions={
         <>
           <AccountAction href={borrowMoreHref(block.accountId)} icon="borrow" label={t("Borrow")} primary />

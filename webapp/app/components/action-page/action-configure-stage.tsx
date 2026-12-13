@@ -497,9 +497,10 @@ export function ActionConfigureStage({
       {summaryPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
           {previewBlocked ? (
-            // A blocked action has no projection to show: the rate and the fees only, no metrics.
+            // A blocked action has no projection and charges nothing: the rate only, no metrics or fee (an over-balance
+            // amount showed a fee on money that cannot move).
             <ActionSummary
-              rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: showDeferredDetails })}
+              rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: false })}
               hasAmount={summaryHasAmount}
             />
           ) : (

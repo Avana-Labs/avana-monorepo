@@ -135,8 +135,7 @@ export function formatCompactUsd(usdValue: number) {
 
 // A position whose debt is a rounding-dust fraction of its collateral produces a
 // mathematically-finite but meaninglessly-large health factor (e.g. 18369.7).
-// Treat anything at or above this as effectively infinite so the display reads "∞"
-// consistently instead of an alarming raw number.
+// At or above this a finite factor reads compact; only no debt reads "∞".
 const HEALTH_FACTOR_INFINITE_THRESHOLD = 1_000
 
 export function formatHealthFactor(value: number | null) {
@@ -144,8 +143,12 @@ export function formatHealthFactor(value: number | null) {
     return "—"
   }
 
-  if (!Number.isFinite(value) || value >= HEALTH_FACTOR_INFINITE_THRESHOLD) {
+  if (!Number.isFinite(value)) {
     return "∞"
+  }
+  // A finite factor is debt: never "∞" while the wallet owes. A very high one reads compact ("5.8K").
+  if (value >= HEALTH_FACTOR_INFINITE_THRESHOLD) {
+    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value)
   }
 
   return value.toFixed(2)

@@ -60,7 +60,9 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
   const price = market.priceUsd > 0 ? market.priceUsd : 1
   const tokens = (usd: number) => units(usd / price)
   const deployment = deploymentOf(index)
-  const tranche = position?.tranches?.find((entry: any) => entry.status !== "expired") ?? position?.tranches?.[0]
+  // One cooldown at a time, as the stake token: the latest tranche is the running one.
+  const tranche =
+    [...(position?.tranches ?? [])].sort((a: any, b: any) => (b.endsAt ?? 0) - (a.endsAt ?? 0))[0] ?? undefined
   const end = tranche ? BigInt(Math.floor(tranche.endsAt / 1000)) : 0n
   const walletTokens = session.walletBalances?.[marketId] ?? 0
   const staked = position?.amount ?? 0
@@ -70,12 +72,6 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
     .filter((entry: any) => nowMs >= entry.endsAt && nowMs < entry.windowEndsAt)
     .reduce((sum: number, entry: any) => sum + (entry.amountUsd ?? 0), 0)
   const withdrawable = Math.min(staked, price > 0 ? withdrawableUsd / price : withdrawableUsd)
-  // The Sandbox runs concurrent cooldowns (one tranche each), so a new one can take any stake not already cooling or
-  // ready; an expired tranche's stake is free again, as the engine's `startCooldown` budget counts it.
-  const coolingUsd = (position?.tranches ?? [])
-    .filter((entry: any) => nowMs < entry.windowEndsAt)
-    .reduce((sum: number, entry: any) => sum + (entry.amountUsd ?? 0), 0)
-  const coolable = Math.max(0, staked - (price > 0 ? coolingUsd / price : coolingUsd))
   return {
     id: marketId,
     deployments: [deployment],
@@ -105,8 +101,6 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
       maxWithdraw: units(withdrawable),
       staked: units(staked),
       cooldownAssets: units(position?.cooldownAmount ?? 0),
-      // Rounded down, so Max never asks for a hair more than the engine allows.
-      coolableAssets: BigInt(Math.floor(coolable * 1e6)) * 1_000_000_000_000n,
       idle: 0n,
       cooldown: {
         amount: units(position?.cooldownAmount ?? 0),

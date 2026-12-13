@@ -39,7 +39,7 @@ describe("ActionProcessingStage", () => {
     // animation above already conveys the per-verb steps (was duplicated on every action).
     expect(screen.queryByRole("list", { name: "Execution steps" })).not.toBeInTheDocument()
     expect(screen.queryByText("Loop 1: Borrow")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/lend")
+    expect(screen.getByRole("link", { name: "Keep running" })).toHaveAttribute("href", "/lend")
   })
 
   // M19 (3 Dec 2026): a Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's

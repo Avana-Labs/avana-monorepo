@@ -338,6 +338,7 @@ const dict: TranslationDictionary = {
   "To borrow {symbol}, deposit LP collateral first.": "要借入 {symbol}，请先存入 LP 抵押品。",
   "Manage {name}": "管理 {name}",
   Pledge: "质押",
+  Collect: "领取",
   "Pool actions": "池子操作",
   "Supply & Utilization": "供应与利用率",
   "Deposits, borrows, and utilization over time.": "存入、借出和利用率的时间变化。",
@@ -2516,6 +2517,10 @@ const dict: TranslationDictionary = {
   "Delete": "删除",
   "Open Umbrella": "打开 Umbrella",
   "Review action": "查看操作",
+  "Keep running": "继续运行",
+  "Mic blocked": "麦克风已被阻止",
+  "Exceeds stake": "超过质押",
+  "Amount too small": "金额过小",
 }
 
 export default dict

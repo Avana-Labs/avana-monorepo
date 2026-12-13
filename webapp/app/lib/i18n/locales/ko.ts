@@ -138,6 +138,7 @@ const dict: TranslationDictionary = {
   Transactions: "거래",
   Liquidation: "청산",
   Pledge: "담보 예치",
+  Collect: "수령",
   Low: "낮음",
   High: "높음",
   Share: "비중",
@@ -2468,6 +2469,10 @@ const dict: TranslationDictionary = {
   "Delete": "삭제",
   "Open Umbrella": "Umbrella 열기",
   "Review action": "작업 검토",
+  "Keep running": "계속 실행",
+  "Mic blocked": "마이크 차단됨",
+  "Exceeds stake": "스테이크 초과",
+  "Amount too small": "금액이 너무 적음",
 }
 
 export default dict

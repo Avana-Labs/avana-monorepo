@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
  * (see action-submit-runtime.ts); the last line keeps spinning until the flow advances
  * to `success` and this component unmounts.
  */
-const LINE_MS = 780
+const LINE_MS = 360
 
 const SCRIPTS: Record<string, string[]> = {
   // SW (5 Dec): no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".

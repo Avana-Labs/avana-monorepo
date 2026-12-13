@@ -146,6 +146,7 @@ const dict: TranslationDictionary = {
   Transactions: "İşlemler",
   Liquidation: "Tasfiye",
   Pledge: "Teminat ver",
+  Collect: "Topla",
   All: "Tümü",
   Low: "Düşük",
   High: "Yüksek",
@@ -2505,6 +2506,10 @@ const dict: TranslationDictionary = {
   "Delete": "Sil",
   "Open Umbrella": "Umbrella'yı aç",
   "Review action": "İşlemi incele",
+  "Keep running": "Çalışmaya devam",
+  "Mic blocked": "Mikrofon engelli",
+  "Exceeds stake": "Stake aşıldı",
+  "Amount too small": "Tutar çok küçük",
 }
 
 export default dict

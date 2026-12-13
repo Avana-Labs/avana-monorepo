@@ -123,6 +123,14 @@ type ConvexBorrowWalletData = {
   rewardClaims?: Array<{ rewardPositionId: string; remainingUsd6: string }>
 }
 
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000
+
+/** LP trading fees earned on a pledged position: value × fee APR × time held, rounded down to cents. */
+export function accruedLpFeesUsd(pledgedUsd: number, feeApy: number, sinceMs: number, nowMs: number): number {
+  if (!(pledgedUsd > 0) || !(feeApy > 0) || !Number.isFinite(sinceMs) || nowMs <= sinceMs) return 0
+  return Math.floor(pledgedUsd * feeApy * ((nowMs - sinceMs) / YEAR_MS) * 100) / 100
+}
+
 function usd6FromNumber(value: number): bigint {
   return parseFixed(value.toFixed(6), 6)
 }
@@ -434,7 +442,7 @@ export function useBorrowSession({
         }
         // Kept as LP tokens priced at the live LP price, so the Pledge form reprices as Portfolio does.
         const { walletLpBalancesUsd6, walletLpTokens } = walletLpFromBorrowRows(data.borrowBalances ?? [], current.markets)
-        const productRewardPositions = (data.borrowBalances ?? [])
+        const storedRewardPositions = (data.borrowBalances ?? [])
           .filter(
             (row) => row.state === "claimableFees" && row.valueUsd > 0 && row.marketId && current.markets[row.marketId],
           )
@@ -447,6 +455,29 @@ export function useBorrowSession({
               earnedUsd6: totalUsd6,
             }
           })
+        // A pledged LP earns its pool's trading fees: value × fee APR since the position last changed, so Collect
+        // has fees on a held position. The id carries that time, so a claim caps this window and a change opens one.
+        const storedFeeMarkets = new Set(storedRewardPositions.map((position) => position.marketId))
+        const accruedRewardPositions = data.positions.flatMap((position) => {
+          const market = current.markets[position.marketSlug]
+          if (position.product !== "borrow" || !market || storedFeeMarkets.has(position.marketSlug)) return []
+          const pledgedUsd = (data.borrowBalances ?? [])
+            .filter((row) => row.state === "collateral" && row.marketId === position.marketSlug)
+            .reduce((sum, row) => sum + row.valueUsd, 0)
+          const feeApy = Number(market.snapshot.feeApyWad) / 1e18
+          const earnedUsd = accruedLpFeesUsd(pledgedUsd, feeApy, position.lastUpdatedAt, Date.now())
+          if (earnedUsd <= 0) return []
+          const earnedUsd6 = usd6FromNumber(earnedUsd)
+          return [
+            {
+              id: `${walletId}:fees:${position.marketSlug}:lp:${position.lastUpdatedAt}`,
+              marketId: position.marketSlug,
+              claimableUsd6: earnedUsd6,
+              earnedUsd6,
+            },
+          ]
+        })
+        const productRewardPositions = [...storedRewardPositions, ...accruedRewardPositions]
         const persistedDebtKeys = new Set(
           debtPositions.map((position) => `${position.marketId ?? "wallet"}:${position.baseAssetId}`),
         )

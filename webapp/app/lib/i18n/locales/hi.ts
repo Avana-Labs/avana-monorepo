@@ -142,6 +142,7 @@ const dict: TranslationDictionary = {
   Transactions: "लेनदेन",
   Liquidation: "परिसमापन",
   Pledge: "गिरवी रखें",
+  Collect: "एकत्र करें",
   All: "सभी",
   Low: "कम",
   High: "उच्च",
@@ -2497,6 +2498,10 @@ const dict: TranslationDictionary = {
   "Delete": "हटाएँ",
   "Open Umbrella": "Umbrella खोलें",
   "Review action": "कार्रवाई देखें",
+  "Keep running": "चलने दें",
+  "Mic blocked": "माइक अवरुद्ध",
+  "Exceeds stake": "स्टेक से अधिक",
+  "Amount too small": "राशि बहुत कम",
 }
 
 export default dict

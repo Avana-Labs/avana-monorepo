@@ -11,11 +11,11 @@ describe("formatHealthFactor", () => {
     expect(formatHealthFactor(Number.POSITIVE_INFINITY)).toBe("∞")
   })
 
-  it("caps a meaninglessly-large finite health factor as ∞ instead of a raw number", () => {
-    // A dust-sized debt against real collateral yields a huge-but-finite HF
-    // (the QA reported 18369.7). It must read "∞", never the raw figure.
-    expect(formatHealthFactor(18_369.7)).toBe("∞")
-    expect(formatHealthFactor(1_000)).toBe("∞")
+  it("shows a large finite health factor compact, never ∞ while the wallet owes (#15)", () => {
+    // A dust-sized debt against real collateral yields a huge-but-finite HF (the QA reported 18369.7): compact, not
+    // the raw figure, and not "∞", which reads as no debt.
+    expect(formatHealthFactor(18_369.7)).toBe("18.4K")
+    expect(formatHealthFactor(1_000)).toBe("1K")
     // Just below the threshold still prints the number.
     expect(formatHealthFactor(999.99)).toBe("999.99")
   })

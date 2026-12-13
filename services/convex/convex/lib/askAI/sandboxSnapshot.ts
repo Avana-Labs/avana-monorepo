@@ -129,12 +129,19 @@ function positionsOf(snapshot: SandboxSnapshot) {
 export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   const liquid = cents(snapshot.walletUsd)
   const lend = cents(snapshot.suppliedUsd)
-  const net = cents(snapshot.netValueUsd)
+  // Borrow net value is collateral minus debt, from the rows themselves, so debt is never counted as value.
+  const borrowNet = cents(
+    snapshot.borrow.reduce(
+      (sum, row) => sum + row.collateralUsd - row.debts.reduce((owed, debt) => owed + debt.usd, 0),
+      0,
+    ) + snapshot.loops.reduce((sum, loop) => sum + loop.collateralUsd - loop.debtUsd, 0),
+  )
+  const net = cents(lend + borrowNet + liquid)
   return {
     ...sandboxBase(snapshot),
     totals: {
       lendNetValueUsd: lend,
-      borrowNetValueUsd: cents(net - liquid - lend),
+      borrowNetValueUsd: borrowNet,
       liquidNetValueUsd: liquid,
       netValueUsd: net,
       totalDebtUsd: cents(snapshot.borrowedUsd),

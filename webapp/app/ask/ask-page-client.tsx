@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveAskAICloseHref } from "@/app/lib/ask-ai/navigation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
-import { ASK_AI_ROOT_CLASS, AskAIMobileHeader } from "./components/ask-ai-frame"
+import { ASK_AI_ROOT_CLASS, AskAIMobileHeader, AskAIMobileNotice } from "./components/ask-ai-frame"
 import { AskAIHeaderTitleSkeleton, AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
@@ -73,7 +73,11 @@ export function AskPageClient() {
       const target = event.target as HTMLElement | null
       const typing =
         !!target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)
-      if (event.key === "Escape" && !typing) {
+      // A dialog, sheet or popover owns Esc while it is open; only an idle page closes /ask.
+      const overlayOpen =
+        event.defaultPrevented ||
+        !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]')
+      if (event.key === "Escape" && !typing && !overlayOpen) {
         event.preventDefault()
         handleClose()
       } else if (event.key === "/" && !typing) {
@@ -100,6 +104,7 @@ export function AskPageClient() {
           )
         }
       />
+      <AskAIMobileNotice />
 
       <AskAIConvexBoundary>
         {hydrated ? (

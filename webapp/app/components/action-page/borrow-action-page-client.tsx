@@ -51,6 +51,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
+import { availableToBorrowUsd } from "@/app/lib/borrow-system/dashboard-selectors"
 import {
   assetAvailableUsd,
   borrowAssetForPool,
@@ -241,6 +242,16 @@ export function BorrowActionPageClient({
       : (resolvedInitialMarket ??
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
+  // A linked market (`?market=`) checked before the session loaded its pools read as unknown, so Remove opened the
+  // pool picker (#28). Once the pools load and the market is valid, adopt it and leave the picker, once.
+  const adoptedLinkedMarketRef = useRef(false)
+  useEffect(() => {
+    if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
+    adoptedLinkedMarketRef.current = true
+    if (marketId) return
+    setMarketId(initialMarketId)
+    setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
+  }, [embedded, hasInvalidInitialMarket, initialAssetId, initialMarketId, kind, marketId])
   const [amount, setAmount] = useState(initialAmount)
   // The input stays bound to `amount` for instant typing feedback, but the expensive
   // engine preview (previewTransaction) below keys off this deferred value so it runs
@@ -527,6 +538,21 @@ export function BorrowActionPageClient({
       maxTokens,
     }
   }, [kind, debtPosition, session.state.assets])
+
+  // "Available to borrow" and Max on the empty step, as Withdraw and Repay show theirs: the safe maximum Portfolio
+  // shows, capped by the asset's liquidity, in the borrow token.
+  const borrowHint = useMemo(() => {
+    if (kind !== "borrow" || !resolvedBorrowAssetId || !activeMarketId) return null
+    const asset = session.state.assets[resolvedBorrowAssetId]
+    const priceUsd = usd6ToNumber(asset?.snapshot.priceUsd6 ?? 0n)
+    if (!asset || priceUsd <= 0) return null
+    const capUsd = Math.min(
+      availableToBorrowUsd(session.state, walletId, activeMarketId),
+      assetAvailableUsd(session.state, resolvedBorrowAssetId) ?? Number.POSITIVE_INFINITY,
+    )
+    const maxTokens = Math.max(0, capUsd) / priceUsd
+    return { maxTokens, valueLabel: formatActionAmount(maxTokens, asset.symbol, 4) }
+  }, [kind, resolvedBorrowAssetId, activeMarketId, session.state, walletId])
 
   const claimAssetOptions = useMemo(() => {
     if (kind !== "claim") return undefined
@@ -1393,7 +1419,7 @@ export function BorrowActionPageClient({
       if (pledgeAvailableUsd6 > 0n) setAmount(pledgeFillAmount(pledgeAvailableUsd6))
       return
     }
-    const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? null
+    const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? borrowHint?.maxTokens ?? null
     if (max == null || max <= 0) return
     // Borrow's max is a TOKEN quantity (the safe capacity ÷ price, a computed cap with no raw balance behind it),
     // floored to the token's display precision, so it never rounds above the capacity.
@@ -1406,6 +1432,7 @@ export function BorrowActionPageClient({
     pledgeAvailableUsd6,
     previewUi?.maxAmount,
     repayDebtHint?.maxTokens,
+    borrowHint?.maxTokens,
     resolvedBorrowAssetId,
     session.state.assets,
   ])
@@ -1540,13 +1567,15 @@ export function BorrowActionPageClient({
           pickerTokens={useDialogAssetPicker ? pickerTokens : undefined}
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
+          balanceLabel={
+            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHint ? "Available to borrow" : undefined
+          }
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
               : previewUi
                 ? undefined
-                : repayDebtHint?.valueLabel
+                : (repayDebtHint?.valueLabel ?? borrowHint?.valueLabel)
           }
           onMax={showActionMax ? handleActionMax : undefined}
         />
@@ -1900,13 +1929,15 @@ export function BorrowActionPageClient({
             kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
           }
           showBalance={showActionMax}
-          balanceLabel={repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : undefined}
+          balanceLabel={
+            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHint ? "Available to borrow" : undefined
+          }
           balanceValue={
             kind === "supply"
               ? formatActionUsd(usd6ToNumber(pledgeAvailableUsd6), { exact: true })
               : previewUi
                 ? undefined
-                : repayDebtHint?.valueLabel
+                : (repayDebtHint?.valueLabel ?? borrowHint?.valueLabel)
           }
           onMax={showActionMax ? handleActionMax : undefined}
           // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12):

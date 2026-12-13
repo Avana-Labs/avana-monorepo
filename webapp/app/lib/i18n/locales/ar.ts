@@ -142,6 +142,7 @@ const dict: TranslationDictionary = {
   Transactions: "المعاملات",
   Liquidation: "التصفية",
   Pledge: "إيداع ضمان",
+  Collect: "تحصيل",
   All: "الكل",
   Low: "منخفض",
   High: "مرتفع",
@@ -2473,6 +2474,10 @@ const dict: TranslationDictionary = {
   "Delete": "حذف",
   "Open Umbrella": "فتح Umbrella",
   "Review action": "مراجعة الإجراء",
+  "Keep running": "استمر في التشغيل",
+  "Mic blocked": "الميكروفون محظور",
+  "Exceeds stake": "يتجاوز الحصة",
+  "Amount too small": "المبلغ صغير جدًا",
 }
 
 export default dict

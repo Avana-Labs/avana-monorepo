@@ -123,7 +123,10 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
   const amountUsd =
     item.kind === "deleverage" && result.preview
       ? Math.max(0, result.preview.before.debtValueUsd - result.preview.after.debtValueUsd)
-      : item.amountUsd
+      : // A loop on an open position books the debt it adds, as its receipt does; the top-up alone read $0 (#21).
+        item.kind === "multiply" && result.preview && result.preview.after.debtValueUsd > result.preview.before.debtValueUsd
+        ? result.preview.after.debtValueUsd - result.preview.before.debtValueUsd
+        : item.amountUsd
 
   return {
     wallet,

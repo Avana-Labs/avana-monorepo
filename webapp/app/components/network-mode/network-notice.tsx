@@ -125,14 +125,21 @@ export function NetworkNotice({
  * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
  * under it never jumps while the new mode loads.
  */
-export function NetworkNoticeSlot({ fullScreenFlow = false }: { fullScreenFlow?: boolean } = {}) {
+export function NetworkNoticeSlot({
+  fullScreenFlow = false,
+  connectAfterSwitch = true,
+}: {
+  fullScreenFlow?: boolean
+  /** False for a second slot on the page (Ask AI's phone one), so one switch opens one wallet connect. */
+  connectAfterSwitch?: boolean
+} = {}) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
   const visible = useNetworkNoticeVisible()
   const tryRealTestnet = useTryRealTestnet()
-  useConnectAfterSwitch()
+  useConnectAfterSwitch(connectAfterSwitch)
   const shown = pending?.target ?? mode
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
   // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (QA F-046,
