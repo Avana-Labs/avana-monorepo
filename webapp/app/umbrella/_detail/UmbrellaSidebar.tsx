@@ -14,7 +14,7 @@ import {
   ActionLoadingPanel,
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
-import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
+import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
@@ -339,11 +339,14 @@ export function UmbrellaSidebar({
       ...(tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            // The Sandbox's cooldown takes part of the stake: show how much is already cooling.
-            ...(cooldownEditable && plan.cooling > 0n
-              ? [{ id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) }]
-              : []),
-            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const },
+            // The running cooldown's timer and the stake it covers, up front: stake added since is not covered, and a
+            // new cooldown restarts the timer for all of it (#22).
+            ...(plan.cooling > 0n && status === "cooling"
+              ? [
+                  { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) },
+                  { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },
+                ]
+              : [{ id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const }]),
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
@@ -414,9 +417,10 @@ export function UmbrellaSidebar({
       <ActionSuccessStage
         success={{
           title: confirmedTitle(currentTransaction),
-          description: isSimulatedHash(currentTransaction.hash)
-            ? "Your simulated transaction was recorded in Sandbox."
-            : "Your transaction was confirmed on-chain.",
+          // One receipt style with lend and swap: the amount and what happened, no Sandbox note.
+          description: currentTransaction.amount
+            ? `${tokenAmount(currentTransaction.amount, decimals, market.symbol)} processed.`
+            : confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
           receiptContext: currentTransaction.amount

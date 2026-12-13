@@ -141,6 +141,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transacties",
   Liquidation: "Liquidatie",
   Pledge: "Verpanden",
+  Collect: "Innen",
   Low: "Laag",
   High: "Hoog",
   Share: "Aandeel",

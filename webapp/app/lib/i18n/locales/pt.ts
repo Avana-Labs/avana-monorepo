@@ -140,6 +140,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transações",
   Liquidation: "Liquidação",
   Pledge: "Empenhar",
+  Collect: "Coletar",
   Low: "Baixo",
   High: "Alto",
   Share: "Participação",

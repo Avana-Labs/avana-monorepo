@@ -31,6 +31,8 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AssetCell } from "@/app/components/asset-cell"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { ActionIcon } from "@/app/components/action-icon"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 // Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's
 // accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip,
@@ -313,6 +315,8 @@ export function AccountAction({
   icon = "",
   label,
   primary = false,
+  menu,
+  menuLabel,
 }: {
   href: string
   /**
@@ -322,7 +326,48 @@ export function AccountAction({
   icon?: string
   label: string
   primary?: boolean
+  /**
+   * The pool's other actions (Pledge, Remove, Collect): the chip's icon then opens them in a small menu, named
+   * `menuLabel` for screen readers, while the label keeps its own link (#23).
+   */
+  menu?: readonly { label: string; href: string }[]
+  menuLabel?: string
 }) {
+  if (menu?.length) {
+    return (
+      <Button
+        asChild
+        size="table"
+        variant={primary ? "table-primary" : "table-secondary"}
+        className={cn(ROW_BUTTON_CLASS, "gap-0 px-0")}
+      >
+        <span className="inline-flex items-center" data-row-action="">
+          <Link href={href} className="inline-flex h-full items-center pl-3.5 pr-3.5">
+            {label}
+          </Link>
+          <span aria-hidden="true" data-row-action-divider="" className="h-3.5 w-px shrink-0 bg-current opacity-30" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={menuLabel ?? label}
+                className="inline-flex h-full items-center pl-3.5 pr-3.5 focus-visible:outline-none"
+              >
+                <ActionIcon label={icon} className="size-3.5 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {menu.map((item) => (
+                <DropdownMenuItem key={item.href} asChild>
+                  <Link href={item.href}>{item.label}</Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      </Button>
+    )
+  }
   return (
     <Button
       asChild

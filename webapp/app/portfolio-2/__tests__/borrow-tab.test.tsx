@@ -136,7 +136,8 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    const borrow = within(row).getByRole("link", { name: /Borrow/ })
+    // The chip (its label link and its menu icon, #23) keeps the h-7 table size.
+    const borrow = within(row).getByRole("link", { name: /Borrow/ }).closest("[data-row-action]")!
     expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
     expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[15px]")

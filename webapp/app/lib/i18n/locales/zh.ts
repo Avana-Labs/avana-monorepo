@@ -338,6 +338,7 @@ const dict: TranslationDictionary = {
   "To borrow {symbol}, deposit LP collateral first.": "要借入 {symbol}，请先存入 LP 抵押品。",
   "Manage {name}": "管理 {name}",
   Pledge: "质押",
+  Collect: "领取",
   "Pool actions": "池子操作",
   "Supply & Utilization": "供应与利用率",
   "Deposits, borrows, and utilization over time.": "存入、借出和利用率的时间变化。",

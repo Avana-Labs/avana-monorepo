@@ -141,6 +141,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transaksi",
   Liquidation: "Likuidasi",
   Pledge: "Jaminkan",
+  Collect: "Kumpulkan",
   Low: "Rendah",
   High: "Tinggi",
   Share: "Porsi",

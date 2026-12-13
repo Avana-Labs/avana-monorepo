@@ -142,6 +142,7 @@ const dict: TranslationDictionary = {
   Transactions: "المعاملات",
   Liquidation: "التصفية",
   Pledge: "إيداع ضمان",
+  Collect: "تحصيل",
   All: "الكل",
   Low: "منخفض",
   High: "مرتفع",

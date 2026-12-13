@@ -139,6 +139,7 @@ const dict: TranslationDictionary = {
   Transactions: "取引",
   Liquidation: "清算",
   Pledge: "担保を差し入れる",
+  Collect: "回収",
   Low: "低",
   High: "高",
   Share: "シェア",

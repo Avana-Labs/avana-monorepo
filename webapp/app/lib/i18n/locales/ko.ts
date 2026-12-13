@@ -138,6 +138,7 @@ const dict: TranslationDictionary = {
   Transactions: "거래",
   Liquidation: "청산",
   Pledge: "담보 예치",
+  Collect: "수령",
   Low: "낮음",
   High: "높음",
   Share: "비중",

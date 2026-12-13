@@ -92,32 +92,35 @@ describe("cooldownView", () => {
 
 describe("cooldownPlan", () => {
   const TOKEN = 10n ** 18n
-  it("lets the Sandbox cool any stake not already cooling, and blocks once all of it is", () => {
-    const staked = { ...position(end - DAY, 2_495n * TOKEN), shares: 6_000n * TOKEN, staked: 6_000n * TOKEN }
-    expect(cooldownPlan({ ...staked, coolableAssets: 3_505n * TOKEN })).toMatchObject({
-      partial: true,
-      limit: 3_505n * TOKEN,
-      cooling: 2_495n * TOKEN,
+  // The stake token's rule (#22): a cooldown covers the whole stake and restarts the timer; stake added during one is
+  // not covered. The Sandbox follows it.
+  it("covers the whole stake, and shows what the running cooldown covers and what it does not", () => {
+    const staked = { ...position(end - DAY, 5n * TOKEN), shares: 5_005n * TOKEN, staked: 5_005n * TOKEN }
+    expect(cooldownPlan(staked)).toMatchObject({
+      partial: false,
+      limit: 5_005n * TOKEN,
+      cooling: 5n * TOKEN,
+      uncovered: 5_000n * TOKEN,
       canStart: true,
     })
-    expect(cooldownPlan({ ...staked, coolableAssets: 0n })).toMatchObject({ partial: true, limit: 0n, canStart: false })
   })
 
-  it("keeps the chain's cooldown at the full balance, once the last window has closed", () => {
-    const staked = { ...position(end - DAY), shares: 100n, staked: 100n }
-    expect(cooldownPlan(staked)).toMatchObject({ partial: false, limit: 100n, cooling: 50n, canStart: false })
-    expect(cooldownPlan({ ...staked, chainTime: end + 3n * DAY })).toMatchObject({ canStart: true })
+  it("does not restart a cooldown whose unstake window is open, and starts again once it has closed", () => {
+    const staked = { ...position(end + DAY), shares: 100n, staked: 100n }
+    expect(cooldownPlan(staked)).toMatchObject({ limit: 100n, cooling: 50n, canStart: false })
+    expect(cooldownPlan({ ...staked, chainTime: end + 3n * DAY })).toMatchObject({ cooling: 0n, canStart: true })
   })
 
-  it("reads the Sandbox's coolable stake from its tranches, freeing an expired one", () => {
+  it("reads the Sandbox's running cooldown from its latest tranche", () => {
     const now = 1_000_000_000_000
-    const tranche = (amountUsd: number, windowEndsAt: number) => ({ amountUsd, endsAt: windowEndsAt - 1, windowEndsAt })
+    const tranche = (amountUsd: number, endsAt: number) => ({ amountUsd, endsAt, windowEndsAt: endsAt + 2_000 })
     const session = {
       markets: { gho: { symbol: "GHO", priceUsd: 1, totalStakedUsd: 0, targetCoverageUsd: 0, deficitOffsetUsd: 0, currentDeficitUsd: 0, apy: 0 } },
-      positions: { gho: { amount: 6_000, cooldownAmount: 2_495, tranches: [tranche(2_495, now + 1_000), tranche(500, now - 1_000)] } },
+      positions: { gho: { amount: 6_000, cooldownAmount: 6_000, tranches: [tranche(500, now - 5_000), tranche(6_000, now + 9_000)] } },
       walletBalances: {},
     }
     const entry = entryOf(session, "gho", 0, BigInt(now / 1000))
-    expect((entry.position as unknown as { coolableAssets: bigint }).coolableAssets).toBe(3_505n * TOKEN)
+    expect(entry.position!.cooldown.endOfCooldown).toBe(Math.floor((now + 9_000) / 1000))
+    expect(entry.position!.cooldownAssets).toBe(6_000n * TOKEN)
   })
 })

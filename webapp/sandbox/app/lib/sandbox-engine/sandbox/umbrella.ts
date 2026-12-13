@@ -744,27 +744,18 @@ export const recordAction = mutation({
       await moveLiquidBalance(ctx, wallet, args.marketId, claimedTokens, now, payoutPriceUsd)
     } else if (args.kind === "startCooldown") {
       if (!position) throw codedError("INVALID_COOLDOWN_AMOUNT")
-      // A wallet may hold several concurrent tranches per market, each on its own 20-day /
-      // 2-day clock, as long as total cooling <= supplied. The budget is
-      // `supplied - (cooling + ready)`: EXPIRED tranches are excluded, because a lapsed
-      // window never removed the principal from `suppliedUsd` — counting it as cooling
-      // stranded the funds as neither withdrawable nor re-coolable.
+      // The stake token's rule (aave-umbrella `_cooldown`, kept by Avana's fork): a cooldown snapshots the whole
+      // staked balance and restarts the timer. Any running tranche is replaced by one covering all of the stake.
       const activeTranches = await listActiveTranches(ctx, wallet, args.marketId)
-      const expiredTranches = activeTranches.filter((t) => deriveTrancheStatus(t, now) === "expired")
-      const nonExpiredTranches = activeTranches.filter((t) => deriveTrancheStatus(t, now) !== "expired")
-      const activeCoolingUsd6 = nonExpiredTranches.reduce((sum, t) => sum + BigInt(t.amountUsd6), 0n)
-      const activeCoolingUsd = Number(activeCoolingUsd6) / 1_000_000
-      if (amountUsd > suppliedUsd - activeCoolingUsd + 1e-9) throw codedError("INVALID_COOLDOWN_AMOUNT")
-      // Retire the recovered expired tranches so they leave the aggregate and can never be
-      // double-counted against the new one. This is the UI's "restart cooldown" path.
-      for (const tranche of expiredTranches) {
+      for (const tranche of activeTranches) {
         await ctx.db.patch(tranche._id, { amountUsd6: "0", status: "consumed", updatedAt: now })
       }
+      const cooldownUsd = suppliedUsd
       await ctx.db.insert("umbrellaCooldownTranches", {
         positionId: position._id,
         wallet,
         marketId: args.marketId,
-        amountUsd6: usd6(amountUsd),
+        amountUsd6: usd6(cooldownUsd),
         startedAt: now,
         endsAt: now + COOLDOWN_MS,
         windowEndsAt: now + COOLDOWN_MS + WITHDRAWAL_WINDOW_MS,

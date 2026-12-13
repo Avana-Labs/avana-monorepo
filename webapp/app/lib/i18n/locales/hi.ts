@@ -142,6 +142,7 @@ const dict: TranslationDictionary = {
   Transactions: "लेनदेन",
   Liquidation: "परिसमापन",
   Pledge: "गिरवी रखें",
+  Collect: "एकत्र करें",
   All: "सभी",
   Low: "कम",
   High: "उच्च",

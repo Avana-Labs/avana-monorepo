@@ -64,22 +64,24 @@ export function cooldownView(
 }
 
 /**
- * What the Cooldown tab can start. The Sandbox runs concurrent cooldowns and says how much stake is not already cooling
- * (`coolableAssets`): a new cooldown takes any of it, typed in, defaulting to all of it. On chain `cooldown()` covers
- * the full staked balance, so the amount is that balance and a new one starts only once the last window has closed.
+ * What the Cooldown tab can start, by the stake token's rule (aave-umbrella StakeToken `_cooldown`, kept by Avana's
+ * fork): `cooldown()` snapshots the whole staked balance and restarts the timer. Stake added during a cooldown is not
+ * covered and leaves the timer as it is; covering it takes a new cooldown, which restarts the clock for all of it. The
+ * Sandbox follows the same rule. A cooldown that is ready to unstake is not restarted from here: that would close
+ * the open window.
  */
-export function cooldownPlan(position?: Position & { coolableAssets?: bigint }) {
+export function cooldownPlan(position?: Position) {
   const status = cooldownStatus(position)
   const staked = position?.staked ?? 0n
-  if (position?.coolableAssets !== undefined) {
-    const limit = position.coolableAssets < staked ? position.coolableAssets : staked
-    return { partial: true, status, limit, cooling: staked - limit, canStart: !!position.shares && limit > 0n }
-  }
+  const covered = status === "idle" || status === "expired" ? 0n : (position?.cooldownAssets ?? 0n)
   return {
     partial: false,
     status,
     limit: staked,
-    cooling: position?.cooldownAssets ?? 0n,
-    canStart: !!position?.shares && (status === "idle" || status === "expired"),
+    /** The stake the running cooldown covers (its snapshot). */
+    cooling: covered,
+    /** Stake the running cooldown does not cover: added after it started. */
+    uncovered: staked > covered ? staked - covered : 0n,
+    canStart: !!position?.shares && status !== "ready",
   }
 }
