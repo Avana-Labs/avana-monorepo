@@ -2499,6 +2499,8 @@ const dict: TranslationDictionary = {
   "Review action": "कार्रवाई देखें",
   "Keep running": "चलने दें",
   "Mic blocked": "माइक अवरुद्ध",
+  "Exceeds stake": "स्टेक से अधिक",
+  "Amount too small": "राशि बहुत कम",
 }
 
 export default dict

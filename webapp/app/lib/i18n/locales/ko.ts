@@ -2470,6 +2470,8 @@ const dict: TranslationDictionary = {
   "Review action": "작업 검토",
   "Keep running": "계속 실행",
   "Mic blocked": "마이크 차단됨",
+  "Exceeds stake": "스테이크 초과",
+  "Amount too small": "금액이 너무 적음",
 }
 
 export default dict

@@ -2507,6 +2507,8 @@ const dict: TranslationDictionary = {
   "Review action": "İşlemi incele",
   "Keep running": "Çalışmaya devam",
   "Mic blocked": "Mikrofon engelli",
+  "Exceeds stake": "Stake aşıldı",
+  "Amount too small": "Tutar çok küçük",
 }
 
 export default dict

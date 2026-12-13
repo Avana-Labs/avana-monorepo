@@ -2534,6 +2534,8 @@ const dict: TranslationDictionary = {
   "Review action": "アクションを確認",
   "Keep running": "実行を続ける",
   "Mic blocked": "マイクがブロック中",
+  "Exceeds stake": "ステーク超過",
+  "Amount too small": "金額が少なすぎます",
 }
 
 export default dict

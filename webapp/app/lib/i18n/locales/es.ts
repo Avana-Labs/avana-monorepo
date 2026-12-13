@@ -2610,6 +2610,8 @@ const dict: TranslationDictionary = {
   "Review action": "Revisar acción",
   "Keep running": "Seguir ejecutando",
   "Mic blocked": "Micrófono bloqueado",
+  "Exceeds stake": "Excede lo apostado",
+  "Amount too small": "Monto muy pequeño",
 }
 
 export default dict

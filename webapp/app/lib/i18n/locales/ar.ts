@@ -2475,6 +2475,8 @@ const dict: TranslationDictionary = {
   "Review action": "مراجعة الإجراء",
   "Keep running": "استمر في التشغيل",
   "Mic blocked": "الميكروفون محظور",
+  "Exceeds stake": "يتجاوز الحصة",
+  "Amount too small": "المبلغ صغير جدًا",
 }
 
 export default dict

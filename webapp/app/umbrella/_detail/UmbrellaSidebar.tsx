@@ -247,14 +247,30 @@ export function UmbrellaSidebar({
                     ? "Enter a positive amount within the token precision."
                     : "Amount exceeds the available balance."
                   : null
+  // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake" (#25). A stake below a
+  // millionth of a token was enabled as "Stake <0.000001 GHO" (#27).
+  const dustLimit = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n
+  const amountReason =
+    position && (tab === "cooldown" || tab === "unstake") && amount > limit && !(tab === "cooldown" && !canCooldown)
+      ? t("Exceeds stake")
+      : position && tab === "stake" && amount > 0n && amount < dustLimit
+        ? t("Amount too small")
+        : null
   const allowed =
-    access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
+    access === "ready" &&
+    !network.isWrongNetwork &&
+    !!session.account &&
+    !!position &&
+    !blockedReason &&
+    !amountReason &&
+    !session.busy
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
   // again, with its "Can't load" line; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet
   // buys the token on /swap. Those two have no line: "No stake yet" and "No {symbol} yet" only repeated the button
   // (C29). A guest and a wallet on another chain see their own state first (ActionConfigureStage).
-  const nextStep: ActionNextStep | null =
-    entry.marketError || entry.walletError
+  const nextStep: ActionNextStep | null = amountReason
+    ? { reason: amountReason }
+    : entry.marketError || entry.walletError
       ? {
           // A read that failed can work the second time: the button reads "Try again".
           retry,

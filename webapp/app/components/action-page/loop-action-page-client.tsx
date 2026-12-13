@@ -973,8 +973,12 @@ export function LoopActionPageClient({
             ? t(STATUS_LINES.noLp)
             : t("No position")
   // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text.
-  const nextStep: ActionNextStep | null =
-    openingNew || position != null || !session.positionsLoaded
+  // Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
+  const overBudget =
+    takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
+  const nextStep: ActionNextStep | null = overBudget
+    ? { reason: t("Insufficient balance") }
+    : openingNew || position != null || !session.positionsLoaded
       ? null
       : isExitKind
         ? {
