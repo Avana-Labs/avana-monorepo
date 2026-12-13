@@ -22,7 +22,7 @@ import {
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
 import {
   TransactionRevertedError,
-  approveUnlimited,
+  approveExact,
   defaultId,
   swapRecord,
   type SwapChain,
@@ -148,7 +148,7 @@ export async function permitForSwap(args: {
     if (toPermit2 > 0n) wallet.batch.queued.push(approveCall(token, permit2, 0n))
     // Exactly this swap's amount, which Permit2 hands the router in the same batch: no standing allowance is left.
     wallet.batch.queued.push(approveCall(token, permit2, amount))
-  } else if (toPermit2 < amount) await approveUnlimited(chain, wallet, token, permit2, toPermit2, args.onApproval)
+  } else if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, amount, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({
     address: permit2,

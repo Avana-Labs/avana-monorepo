@@ -65,18 +65,18 @@ const pull = (s: ReturnType<typeof setup>, legs: { token: Address; amount: bigin
   buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs, deadline: 1_600n, nonce: () => 9n })
 
 describe("buildPull", () => {
-  it("with one approval per token, approves the router once and sends the call with no signature", async () => {
+  it("with one approval per token, approves the router for exactly the call's total (never max) and sends the call with no signature", async () => {
     const s = setup({ [USDC]: { router: 0n, permit2: 10n ** 9n }, [USDT]: { router: 3n, permit2: 0n } })
     const legs = [{ token: USDC, amount: 100n }, { token: USDT, amount: 5n }]
     const result = await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs, deadline: 1_600n, oneApprovalPerToken: true })
     expect(result).toBe(NO_PULL)
     expect(s.signed).toEqual([])
-    // USDC: approve(router, max); USDT holds a non-zero router allowance, so it is reset to zero first.
+    // USDC: approve(router, 100), never max; USDT holds a non-zero router allowance, so it is reset to zero first.
     const approvals = s.sent.map((call) => ({ to: call.to, args: decodeFunctionData({ abi: ERC20_PERMIT_ABI, data: call.data }).args }))
     expect(approvals).toEqual([
-      { to: USDC, args: [ROUTER, 2n ** 256n - 1n] },
+      { to: USDC, args: [ROUTER, 100n] },
       { to: USDT, args: [ROUTER, 0n] },
-      { to: USDT, args: [ROUTER, 2n ** 256n - 1n] },
+      { to: USDT, args: [ROUTER, 5n] },
     ])
     const steps = await planRouterPull({ chain: s.chain, owner: OWNER, chainId: 1, spender: ROUTER, permit2: PERMIT2, legs: [{ token: USDC, amount: 100n }], oneApprovalPerToken: true })
     expect(steps.map((step) => step.kind)).toEqual(["approve", "transaction"])
@@ -108,12 +108,12 @@ describe("buildPull", () => {
     expect(s.sent).toEqual([])
   })
 
-  it("approves Permit2 once for a token without EIP-2612 (resetting a non-zero allowance first), then signs", async () => {
+  it("approves Permit2 for exactly the total for a token without EIP-2612 (resetting a non-zero allowance first), then signs", async () => {
     const s = setup({ [USDT]: { router: 0n, permit2: 3n } })
     const result = await pull(s, [{ token: USDT, amount: 100n }])
     const approvals = s.sent.map((tx) => decodeFunctionData({ abi: ERC20_PERMIT_ABI, data: tx.data }).args)
     expect(s.sent.map((tx) => tx.to)).toEqual([USDT, USDT])
-    expect(approvals).toEqual([[PERMIT2, 0n], [PERMIT2, 2n ** 256n - 1n]])
+    expect(approvals).toEqual([[PERMIT2, 0n], [PERMIT2, 100n]])
     expect(result.permit2.permitted).toEqual([{ token: USDT, amount: 100n }])
   })
 })

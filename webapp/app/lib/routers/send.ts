@@ -39,7 +39,8 @@ export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
   const batch = args.wallet.batch
   // Drained here, so a queue never outlives its action.
   const queued = batch ? batch.queued.splice(0) : []
-  if (batch && queued.length > 0) return sendBatch(args, batch, queued)
+  const after = batch?.after ? batch.after.splice(0) : []
+  if (batch && queued.length + after.length > 0) return sendBatch(args, batch, queued, after)
   return sendSingle(args)
 }
 
@@ -60,12 +61,12 @@ async function sendSingle(args: SendArgs): Promise<SentRouterCall> {
   return { hash, status: receipt.status, logs: receipt.logs, result: simulated.data }
 }
 
-async function sendBatch(args: SendArgs, batch: AtomicBatch, queued: RouterCall[]): Promise<SentRouterCall> {
+async function sendBatch(args: SendArgs, batch: AtomicBatch, queued: RouterCall[], after: RouterCall[]): Promise<SentRouterCall> {
   const { chain, wallet, call } = args
-  const calls = [...queued, call]
-  // The call alone would revert before its setup runs, so the batch is simulated as a whole; a node without
-  // `eth_simulateV1` leaves it to the wallet's own simulation.
-  const simulated = (await chain.simulateCalls?.({ account: wallet.account, calls })) ?? null
+  const calls = [...queued, call, ...after]
+  // The call alone would revert before its setup runs, so the batch is simulated as a whole (up to the router call,
+  // whose return data is the result); a node without `eth_simulateV1` leaves it to the wallet's own simulation.
+  const simulated = (await chain.simulateCalls?.({ account: wallet.account, calls: [...queued, call] })) ?? null
   if (simulated && !simulated.ok) throw new RouterCallRejectedError(simulated.error)
   reportWalletStep({ kind: "transaction", phase: "waiting" })
   let id: string
@@ -73,12 +74,12 @@ async function sendBatch(args: SendArgs, batch: AtomicBatch, queued: RouterCall[
     id = await batch.sendCalls(calls)
   } catch (error) {
     if (!isBatchUnsupported(error)) throw error
-    return sendStepByStep(args, queued)
+    return sendStepByStep(args, queued, after)
   }
   reportWalletStep({ kind: "transaction", phase: "done" })
   const landed = await batch.waitForCalls(id)
-  // The router call is the batch's last call, so its transaction is the last one (the only one with EIP-7702).
-  const hash = landed.hashes.at(-1)
+  // With EIP-7702 the batch is one transaction; otherwise the router call's own one, after the setup calls.
+  const hash = landed.hashes.length === 1 ? landed.hashes[0] : (landed.hashes[queued.length] ?? landed.hashes.at(-1))
   if (!hash) throw new Error("The wallet did not return the transaction.")
   args.onSubmitted?.(hash)
   const receipt = await chain.waitForReceipt(hash)
@@ -87,11 +88,14 @@ async function sendBatch(args: SendArgs, batch: AtomicBatch, queued: RouterCall[
 }
 
 /** The fallback of a wallet that refused the batch: each setup call as its own transaction, then the call. */
-async function sendStepByStep(args: SendArgs, queued: RouterCall[]): Promise<SentRouterCall> {
+async function sendStepByStep(args: SendArgs, queued: RouterCall[], after: RouterCall[]): Promise<SentRouterCall> {
   const { chain, wallet } = args
   for (const setup of queued) {
     const hash = await wallet.sendTransaction(setup)
     if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
   }
-  return sendSingle(args)
+  const sent = await sendSingle(args)
+  // Revoke the position manager even if the action reverted, so no standing permission is left.
+  for (const cleanup of after) await chain.waitForReceipt(await wallet.sendTransaction(cleanup))
+  return sent
 }

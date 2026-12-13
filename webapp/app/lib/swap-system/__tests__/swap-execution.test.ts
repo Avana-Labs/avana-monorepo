@@ -163,22 +163,22 @@ describe("sending a swap as a CoW order", () => {
     expect(record.status).toBe("confirmed")
     expect(sendTransaction).not.toHaveBeenCalled()
     expect(signTypedData.mock.calls.map((c) => c[0].primaryType)).toEqual(["Permit", "Order"])
-    expect(signTypedData.mock.calls[0]![0].message).toMatchObject({ owner: USER, spender: RELAYER, value: maxUint256 })
+    expect(signTypedData.mock.calls[0]![0].message).toMatchObject({ owner: USER, spender: RELAYER, value: 1_000_000_000n })
     const hook = d.requote.mock.calls[0]![1].preHooks![0] as CowHook
     expect(hook.target).toBe(USDC.address)
     const permit = decodeFunctionData({ abi: parseAbi(["function permit(address,address,uint256,uint256,uint8,bytes32,bytes32)"]), data: hook.callData })
-    expect(permit.args.slice(0, 3)).toEqual([USER, RELAYER, maxUint256])
+    expect(permit.args.slice(0, 3)).toEqual([USER, RELAYER, 1_000_000_000n])
     expect(cow.submitOrder.mock.calls[0]![1]).toMatchObject({ appData: "hooked" })
   })
 
-  it("approves the VaultRelayer once, unlimited, for a token without a permit", async () => {
+  it("approves the VaultRelayer for exactly the sell amount, never unlimited, for a token without a permit", async () => {
     const chain = fakeChain({ allowance: 0n })
     const { wallet, sendTransaction } = fakeWallet()
     const record = await sendSwap(deps(chain, wallet, fakeCow()), quote(), USER)
     expect(sendTransaction).toHaveBeenCalledTimes(1)
     const call = sendTransaction.mock.calls[0]![0]
     expect(call.to).toBe(USDC.address)
-    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: call.data }).args).toEqual([RELAYER, maxUint256])
+    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: call.data }).args).toEqual([RELAYER, 1_000_000_000n])
     expect(record).toMatchObject({ status: "confirmed", approvalTransactionHash: `0x${"01".repeat(32)}` })
   })
 
@@ -187,7 +187,7 @@ describe("sending a swap as a CoW order", () => {
     const { wallet, sendTransaction } = fakeWallet()
     await sendSwap(deps(chain, wallet, fakeCow()), quote(), USER)
     const amounts = sendTransaction.mock.calls.map((c) => decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: c[0].data }).args[1])
-    expect(amounts).toEqual([0n, maxUint256])
+    expect(amounts).toEqual([0n, 1_000_000_000n])
   })
 
   it("sends a batching wallet's approval and the order's pre-signature as one batch, with no signature", async () => {

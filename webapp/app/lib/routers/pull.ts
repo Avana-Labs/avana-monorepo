@@ -2,7 +2,6 @@ import { getAppSettings } from "@/app/lib/settings/app-settings"
 import {
   domainSeparator,
   encodeFunctionData,
-  maxUint256,
   parseAbi,
   parseSignature,
   type Address,
@@ -22,14 +21,13 @@ import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-st
  * 1. every token's router allowance covers its legs: no signature;
  * 2. every token's Permit2 allowance covers its legs: one Permit2 `PermitBatchTransferFrom` for the router;
  * 3. every short token has EIP-2612: its own `permit` for the router, for exactly its total;
- * 4. otherwise each token without a Permit2 allowance is approved to Permit2 once (the one extra transaction, never
- *    again for that token on that chain), then 2.
+ * 4. otherwise each token without a Permit2 allowance is approved to Permit2 for exactly its total, then 2.
  *
- * With Settings → One approval per token on, a short token is instead approved to the router itself once, so this
- * call and every later one with that token take path 1: one transaction, no signature.
+ * With Settings → One approval per token on, a short token is instead approved to the router for exactly this
+ * call's total: one transaction, no signature. The app never approves an unlimited amount.
  *
  * A wallet that sends atomic batches (`RouterWallet.batch`, atomic-batch.ts) takes path 1 for every call: each short
- * token's `approve(router, …)` (its total, or max with One approval per token) is queued and goes out in the same
+ * token's `approve(router, …)` (exactly its total, never max) is queued and goes out in the same
  * batch as the router call, so the action is one wallet prompt and no signature.
  */
 
@@ -86,6 +84,8 @@ export type RouterChain = RouterReads & {
 export type AtomicBatch = {
   /** The action's setup calls, in order: `sendRouterCall` sends them before the router call, in one batch. */
   queued: RouterCall[]
+  /** Cleanup calls sent right after the router call in the same batch (the position manager's revocation). */
+  after?: RouterCall[]
   /** Sends `calls` as one atomic batch, one wallet prompt; resolves with the batch id. */
   sendCalls(calls: readonly RouterCall[]): Promise<string>
   /** Waits for the batch (`wallet_getCallsStatus`): its status and the hashes of its transactions, in order. */
@@ -263,7 +263,7 @@ type PullDecision =
       kind: "permit2"
       legs: PullLeg[]
       /** Tokens approved to Permit2 first, in order; `reset` when a non-zero allowance is zeroed before. */
-      approvals: { token: Address; reset: boolean }[]
+      approvals: { token: Address; reset: boolean; amount: bigint }[]
     }
 
 async function decidePull(args: {
@@ -293,6 +293,8 @@ async function decidePull(args: {
   const routerAllowances = await Promise.all(totals.map((t) => allowance(t.token, spender)))
   const short = totals.filter((t, i) => routerAllowances[i]! < t.total)
   if (short.length === 0) return { kind: "none" }
+  // Exact approvals only: a max approval is a standing risk wallets flag. The old One-approval-per-token setting now
+  // means "approve the router exactly" (no Permit2 signature), never an unlimited amount.
   const oneApproval = args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken
   if (oneApproval || args.batch) {
     // Tokens such as USDT refuse to change a non-zero allowance.
@@ -301,13 +303,13 @@ async function decidePull(args: {
       approvals: short.map((t) => ({
         token: t.token,
         reset: routerAllowances[totals.indexOf(t)]! > 0n,
-        amount: oneApproval ? maxUint256 : t.total,
+        amount: t.total,
       })),
     }
   }
 
   const permit2Allowances = await Promise.all(totals.map((t) => allowance(t.token, permit2)))
-  const approvals: { token: Address; reset: boolean }[] = []
+  const approvals: { token: Address; reset: boolean; amount: bigint }[] = []
   if (!totals.every((t, i) => permit2Allowances[i]! >= t.total)) {
     const supports = await Promise.all(short.map((t) => permitSupport(chain, t.token, owner, args.chainId)))
     if (supports.every((s) => s !== null)) {
@@ -317,7 +319,7 @@ async function decidePull(args: {
       const current = permit2Allowances[i]!
       if (current >= t.total) continue
       // Tokens such as USDT refuse to change a non-zero allowance.
-      approvals.push({ token: t.token, reset: current > 0n })
+      approvals.push({ token: t.token, reset: current > 0n, amount: t.total })
     }
   }
   return { kind: "permit2", legs, approvals }
@@ -369,9 +371,9 @@ export async function buildPull(args: {
     }
     return { ...NO_PULL, permits }
   }
-  for (const { token, reset } of decision.approvals) {
+  for (const { token, reset, amount } of decision.approvals) {
     if (reset) await approve(chain, wallet, token, permit2, 0n, "reset", args.onApproval)
-    await approve(chain, wallet, token, permit2, maxUint256, "approve", args.onApproval)
+    await approve(chain, wallet, token, permit2, amount, "approve", args.onApproval)
   }
 
   const permitted = decision.legs.map((leg) => ({ token: leg.token, amount: leg.amount }))
