@@ -339,6 +339,12 @@ type AskAIToolName =
   | "stress_position"
   | "search_markets"
   | "read_pool_metrics"
+  | "read_activity"
+  | "propose_action"
+  | "propose_swap"
+  | "create_checkin"
+  | "list_checkins"
+  | "update_checkin"
 
 export type AskAIModelTier = "fast" | "reasoning"
 
@@ -388,6 +394,12 @@ const NEWS_EVENT_PATTERN =
  * Deterministic, zero-cost turn router: it only decides how much machinery a turn may spend.
  * Topic scope (redirecting unrelated asks) belongs to the agent instructions, NOT here.
  */
+const CHECKIN_PATTERN =
+  /\b(alert|notify|remind|ping|warn) me\b|\bcheck-?ins?\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b/i
+const SWAP_ACTION_PATTERN = /^(please\s+)?(swap|trade|convert|exchange)\s+[\d.]/i
+const ACTION_PATTERN =
+  /^(please\s+|i want to\s+|let'?s\s+|can you\s+)?(lend|supply|deposit|withdraw|borrow|repay|pledge|loop|stake|unstake|deleverage)\s+([\d.]+|all|my|some|max)\b/i
+
 export function routeAskAITurn(message: string): AskAITurnRoute {
   const { category, intent, confidence } = classifyAskAIDomain(message)
   const normalized = message.trim()
@@ -405,6 +417,10 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
 
   // Greetings and bare clarifications need no tools at all — answer in one step.
   if (isAskAIGreeting(normalized) || isAskAIClarificationPrompt(normalized)) return plan([], 1, "fast")
+  // Requests to act or to watch: these tools only return intents and check-ins; the user still signs every action.
+  if (CHECKIN_PATTERN.test(normalized)) return { ...plan(["create_checkin", "list_checkins", "update_checkin"], 2, "fast"), intent: "position" }
+  if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
+  if (ACTION_PATTERN.test(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
   const aaveTool = routeAaveTool(normalized)
   if (aaveTool) {
     // routeAaveTool recognises protocol vocabulary the generic classifier does
