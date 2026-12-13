@@ -23,9 +23,17 @@ export interface TokenGrant {
 
 /**
  * The ETH a wallet is topped up to on its first grant on each chain, from the faucet wallet, when it holds less: it
- * pays the wallet's first transactions. FAUCET_GAS_ETH replaces it; "0" gives none.
+ * pays the wallet's transactions. A full testnet tour measured about 22M gas, about 0.034 ETH at the 1.5 gwei MetaMask
+ * reserves, and MetaMask holds back the biggest transaction's fee on top (8 Dec 2026), so Ethereum Sepolia grants 0.05.
+ * FAUCET_GAS_ETH replaces it; "0" gives none.
  */
-export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.005", base: "0.0005" }
+export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.05", base: "0.0005" }
+
+/** "Get gas": a granted wallet holding less than this much ETH may be topped back up to its chain's gas amount. */
+export const GAS_REFILL_BELOW_ETH = "0.01"
+
+/** One "Get gas" refill per wallet and chain in this long. */
+export const GAS_REFILL_EVERY_MS = 24 * 60 * 60 * 1000
 
 export const GRANT_TOKENS: Readonly<Record<ChainKey, readonly TokenLine[]>> = {
   ethereum: [

@@ -11,7 +11,7 @@ import {
 } from "viem"
 import { describe, expect, it } from "vitest"
 import { REAL_ASSET_CHAIN_IDS, type Rpc } from "../chain"
-import { runGrant, StepFailed, type ChainGrantOptions, type Minter } from "../grant"
+import { failedLines, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type Minter } from "../grant"
 import type { LpManifest } from "../lp-mint"
 
 /** A grant against a mocked chain: the RPC answers the faucet's reads, the minter records its sends. */
@@ -226,5 +226,37 @@ describe("runGrant", () => {
     const steps = await runGrant(options(chain(), again.m), WALLET)
     expect(steps.at(-1)).toMatchObject({ step: "Uniswap v3 LP", failed: true })
     expect(steps.find((s) => s.step === "token WETH")?.failed).toBeUndefined()
+  })
+})
+
+describe("re-running failed lines and refilling gas", () => {
+  it("runs only the named lines, with no gas, and merges them into the record", async () => {
+    const { m, sent } = minter()
+    const steps = await runGrant(options(chain(), m), WALLET, new Set(["token USDC"]))
+    expect(steps.map((s) => s.step)).toEqual(["check chain", "token USDC"])
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.value).toBeUndefined()
+    const recorded = [
+      { step: "check chain", detail: "chain 999" },
+      { step: "token USDC", detail: "429", failed: true as const },
+      { step: "Loop LP", detail: "429", failed: true as const },
+    ]
+    expect(failedLines(recorded)).toEqual(["token USDC", "Loop LP"])
+    const merged = mergeSteps(recorded, steps)
+    expect(merged.map((s) => [s.step, s.failed ?? false])).toEqual([
+      ["check chain", false],
+      ["token USDC", false],
+      ["Loop LP", true],
+    ])
+  })
+
+  it("tops a wallet below the floor back up to the gas amount, and sends nothing above it", async () => {
+    const low = minter()
+    const step = await topUpGas(options(chain({ balance: 10n ** 15n }), low.m), WALLET, "0.01", "0.05")
+    expect(step).toMatchObject({ step: "gas refill" })
+    expect(low.sent).toEqual([{ to: WALLET, value: 5n * 10n ** 16n - 10n ** 15n, nonce: 7 }])
+    const high = minter()
+    expect(await topUpGas(options(chain({ balance: 2n * 10n ** 16n }), high.m), WALLET, "0.01", "0.05")).toBeNull()
+    expect(high.sent).toEqual([])
   })
 })

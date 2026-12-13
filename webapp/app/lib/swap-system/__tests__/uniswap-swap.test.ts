@@ -294,7 +294,7 @@ describe("sending a Uniswap swap", () => {
     expect(wallet.signTypedData).not.toHaveBeenCalled()
     const calls = sendCalls.mock.calls[0]![0]
     expect(calls.map((c) => c.to)).toEqual([USDC, PERMIT2, UR])
-    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[0]!.data }).args).toEqual([PERMIT2, 2n ** 256n - 1n])
+    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[0]!.data }).args).toEqual([PERMIT2, 100_000_000n])
     expect(
       decodeFunctionData({ abi: parseAbi(["function approve(address,address,uint160,uint48)"]), data: calls[1]!.data }).args,
     ).toEqual([USDC, UR, 100_000_000n, 1_900])

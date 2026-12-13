@@ -268,10 +268,11 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
         args: [wallet.account, contracts.vaultRelayer],
       })) as bigint
       if (allowance < sellAmount && wallet.batch) {
-        // Tokens such as USDT refuse to change a non-zero allowance.
+        // Tokens such as USDT refuse to change a non-zero allowance. Exactly the order's sell amount, the most the
+        // VaultRelayer pulls for it: an unlimited approval in a batch read as an unneeded permission (8 Dec 2026).
         batchedApproval = [
           ...(allowance > 0n ? [approveCall(token, contracts.vaultRelayer, 0n)] : []),
-          approveCall(token, contracts.vaultRelayer, maxUint256),
+          approveCall(token, contracts.vaultRelayer, sellAmount),
         ]
       } else if (allowance < sellAmount) {
         const deadline = (await deps.chain.latestBlockTimestamp()) + 7_200n

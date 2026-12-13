@@ -9,7 +9,7 @@ import { trackEvent } from "@/app/lib/analytics/track-event"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { consumeEnterTestnetIntent, markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
-import { grantRows, holdsWholeGrant } from "@/app/lib/onboarding/grant-progress"
+import { grantRows, holdsWholeGrant, missingRows } from "@/app/lib/onboarding/grant-progress"
 import { fundTestnetWallet, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
 import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
@@ -119,6 +119,8 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const [setupFinished, setSetupFinished] = useState(false)
   // Null until the click: the rows only list the grant, and the wallet's balances are not read.
   const [grant, setGrant] = useState<GrantPhase | null>(null)
+  // The faucet's lines that failed (an LP line on a busy RPC): their rows stay unchecked until Try again re-runs them.
+  const [missing, setMissing] = useState<readonly string[]>([])
   const running = useRef(false)
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
@@ -132,8 +134,12 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     setGrant("funding")
     // The grant runs beside the setup's first steps: the faucet answers for the session's wallet and is safe to repeat.
     // The rows follow the wallet's balances.
+    setMissing([])
     const granted = fundTestnetWallet(wallet).then(
-      (outcome): GrantPhase => (outcome.status === "idle" ? "failed" : outcome.status),
+      (outcome): GrantPhase => {
+        setMissing(outcome.status === "failed" ? (outcome.lines ?? []) : [])
+        return outcome.status === "idle" ? "failed" : outcome.status
+      },
       (): GrantPhase => "failed",
     )
     void granted.then(setGrant)
@@ -174,7 +180,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const setupDone = setupFinished || step === "done"
   // Start once the setup is done and the funds are in the wallet, or the faucet has answered that it sent them (a row
   // it could not fill stays unchecked).
-  const complete = entered && setupDone && (holdsWholeGrant(holdings) || grant === "funded")
+  const complete = entered && setupDone && grant !== "failed" && (holdsWholeGrant(holdings) || grant === "funded")
   const shownFailure = failure ?? (grant === "failed" && !complete ? GRANT_FAILED : null)
 
   return (
@@ -189,7 +195,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           markEnterTestnetIntent()
           getStarted()
         }}
-        progress={entered ? grantRows(holdings, sending) : null}
+        progress={entered ? grantRows(holdings, sending, missingRows(missing)) : null}
         complete={complete}
         noFaucet={grant === "unavailable"}
       />

@@ -14,7 +14,11 @@ import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } fr
  *                                            onboarding button): { wallet, grants, failed }, 201 when this call granted
  *                                            a chain, 200 when all were granted already, 500 when one failed (the others
  *                                            are kept; the next call retries only the failed one)
- *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record
+ *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record,
+ *                                            after re-running the token and LP lines that failed (a busy RPC)
+ *   POST { "chain", "gas": true }            "Get gas": a granted wallet below 0.01 ETH is topped back up to the chain's
+ *                                            gas amount, once a day: { refilled, txHash? }; 409 before a grant, 429
+ *                                            with retryAt while the day's refill is used
  *   GET                                      the recorded grants
  *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
  *   GET  ?chains                            the chains this deployment's faucet serves
@@ -45,7 +49,7 @@ export async function POST(req: Request) {
   }
   const text = await req.text().catch(() => "")
   if (text.length > MAX_BODY) return json({ error: "body too large" }, 413)
-  let body: { chain?: unknown } = {}
+  let body: { chain?: unknown; gas?: unknown } = {}
   try {
     body = ((text ? JSON.parse(text) : {}) ?? {}) as typeof body
   } catch {
@@ -58,6 +62,11 @@ export async function POST(req: Request) {
     return json(all, all.status)
   }
   if (typeof chain !== "string" || !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
+  if (body.gas === true) {
+    const gas = await faucet.refillGas(chain, wallet)
+    if (!gas.ok) return json({ error: gas.error, ...(gas.retryAt ? { retryAt: gas.retryAt } : {}) }, gas.status)
+    return json(gas, gas.refilled ? 201 : 200)
+  }
   const result = await faucet.grant(chain, wallet)
   if (!result.ok) return json({ error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) }, result.status)
   return json(result.record, result.existing ? 200 : 201)

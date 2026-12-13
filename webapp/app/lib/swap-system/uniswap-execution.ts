@@ -146,7 +146,8 @@ export async function permitForSwap(args: {
   if (toPermit2 < amount && wallet.batch) {
     // Tokens such as USDT refuse to change a non-zero allowance.
     if (toPermit2 > 0n) wallet.batch.queued.push(approveCall(token, permit2, 0n))
-    wallet.batch.queued.push(approveCall(token, permit2, maxUint256))
+    // Exactly this swap's amount, which Permit2 hands the router in the same batch: no standing allowance is left.
+    wallet.batch.queued.push(approveCall(token, permit2, amount))
   } else if (toPermit2 < amount) await approveUnlimited(chain, wallet, token, permit2, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({

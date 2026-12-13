@@ -61,8 +61,35 @@ export interface ChainGrantOptions {
   readonly manifest: () => Promise<LpManifest | null>
 }
 
-/** Runs every step of a grant in order; the first step that fails as a whole stops it and is named in the error. */
-export async function runGrant(options: ChainGrantOptions, wallet: Address): Promise<GrantStep[]> {
+/**
+ * The lines of a recorded grant that failed and are worth another try: token and LP lines (a busy RPC, a short stock,
+ * a revert). "Get test funds" and Retry re-run these on a grant that is already recorded.
+ */
+export function failedLines(steps: readonly { readonly step: string; readonly failed?: boolean }[]): string[] {
+  return steps.filter((s) => s.failed && (s.step.startsWith("token ") || s.step.endsWith(" LP"))).map((s) => s.step)
+}
+
+/**
+ * A recorded grant with the lines of a re-run put in place of the old ones, in the record's order; a re-run line the
+ * record did not have goes at the end.
+ */
+export function mergeSteps(recorded: readonly GrantStep[], rerun: readonly GrantStep[]): GrantStep[] {
+  const byName = new Map(rerun.filter((s) => s.step !== "check chain").map((s) => [s.step, s]))
+  const merged = recorded.map((s) => {
+    const next = byName.get(s.step)
+    byName.delete(s.step)
+    return next ?? s
+  })
+  return [...merged, ...byName.values()]
+}
+
+/**
+ * Runs every step of a grant in order; the first step that fails as a whole stops it and is named in the error. With
+ * `only`, just the named lines run (the token and LP lines a recorded grant failed, by step name), and no gas is sent
+ * unless "gas" is named.
+ */
+export async function runGrant(options: ChainGrantOptions, wallet: Address, only?: ReadonlySet<string>): Promise<GrantStep[]> {
+  const wanted = (name: string) => !only || only.has(name)
   const { rpc, minter } = options
   const done: GrantStep[] = []
   const step = async <T,>(name: string, action: () => Promise<T>): Promise<T> => {
@@ -84,7 +111,7 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address): Pro
   const sent: { step: GrantStep; hash: Hex }[] = []
 
   const gasWei = parseEther(options.gasEth)
-  if (gasWei > 0n) {
+  if (gasWei > 0n && wanted("gas")) {
     await step("gas", async () => {
       const balance = BigInt((await rpc.request({ method: "eth_getBalance", params: [wallet, "latest"] })) as string)
       if (balance >= gasWei) {
@@ -99,6 +126,7 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address): Pro
 
   for (const line of options.tokens) {
     const name = `token ${line.symbol}`
+    if (!wanted(name)) continue
     let token
     try {
       token = await resolveLine(rpc, manifest.external, line)
@@ -127,7 +155,7 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address): Pro
   const failLine = (role: LpRole, error: unknown) =>
     lp.set(role, { step: `${roleName(role)} LP`, detail: error instanceof Error ? error.message : String(error), failed: true })
   const prepared: { role: LpRole; plan: LpPlan; hashes: Hex[] }[] = []
-  const roles = lpRoles(manifest)
+  const roles = lpRoles(manifest).filter((role) => wanted(`${roleName(role)} LP`))
   const candidates = await lpCandidates(rpc, manifest).catch((error: unknown) => {
     for (const role of roles) failLine(role, error)
     return null
@@ -186,4 +214,20 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address): Pro
     if (line) done.push(line)
   }
   return done
+}
+
+/**
+ * The "Get gas" refill: a wallet holding less than `belowEth` is topped back up to `toEth` from the faucet wallet. The
+ * chain id is checked first, as for a grant. Returns the step, or null when the wallet holds enough already.
+ */
+export async function topUpGas(options: ChainGrantOptions, wallet: Address, belowEth: string, toEth: string): Promise<GrantStep | null> {
+  const { rpc, minter } = options
+  await checkChain(rpc, options.chainId)
+  const below = parseEther(belowEth)
+  const to = parseEther(toEth)
+  const balance = BigInt((await rpc.request({ method: "eth_getBalance", params: [wallet, "latest"] })) as string)
+  if (balance >= below || balance >= to) return null
+  const hash = await minter.send({ to: wallet, value: to - balance, nonce: await minter.nonce() })
+  if (!(await minter.confirmed(hash))) throw new Error(`gas top-up ${hash} reverted`)
+  return { step: "gas refill", detail: `topped up to ${toEth} ETH (${to - balance} wei)`, txHash: hash }
 }

@@ -22,6 +22,11 @@ export function convexGrantStore(client: ConvexHttpClient, secret: string): Gran
     },
     recorded: (wallet, chainId) =>
       client.query(api.faucetGrants.recorded, { secret, wallet, ...(chainId !== undefined ? { chainId } : {}) }),
+    reclaim: (chainId, wallet, claimId, kind, everyMs) =>
+      client.mutation(api.faucetGrants.reclaim, { secret, chainId, wallet, claimId, kind, everyMs }),
+    refinish: async (chainId, wallet, claimId, steps, gasRefilled) => {
+      await client.mutation(api.faucetGrants.refinish, { secret, chainId, wallet, claimId, steps: steps.map((s) => ({ ...s })), gasRefilled })
+    },
     manifest: (chainId) => client.query(api.faucetGrants.chainManifest, { secret, chainId }),
   }
 }

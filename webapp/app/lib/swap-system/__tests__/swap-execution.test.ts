@@ -205,7 +205,7 @@ describe("sending a swap as a CoW order", () => {
     const approve = parseAbi(["function approve(address,uint256)"])
     expect(calls.slice(0, 2).map((c) => decodeFunctionData({ abi: approve, data: c.data }).args)).toEqual([
       [RELAYER, 0n],
-      [RELAYER, maxUint256],
+      [RELAYER, 1_000_000_000n],
     ])
     expect(record).toMatchObject({ status: "confirmed", orderTransactionHash: `0x${"02".repeat(32)}` })
   })

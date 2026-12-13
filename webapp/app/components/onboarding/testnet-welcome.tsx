@@ -244,14 +244,22 @@ export function TestnetWelcome({
           line={t("Every action is a real transaction with free test tokens.")}
         />
         <ul className={GRANT_LIST_CLASS}>
-          {rows.map((row) => (
-            <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status="listed">
-              <span aria-hidden="true" className={GRANT_ICON_CLASS}>
-                {row.icon}
-              </span>
-              <span className={cn(GRANT_LABEL_CLASS, "text-foreground")}>{row.label}</span>
-            </li>
-          ))}
+          {rows.map((row) => {
+            // After a failed grant each row shows whether it arrived: a line the faucet failed reads not received.
+            const status = failure && progress ? progress[row.id] : null
+            return (
+              <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status={status ?? "listed"}>
+                <span aria-hidden="true" className={GRANT_ICON_CLASS}>
+                  {row.icon}
+                </span>
+                <span className={cn(GRANT_LABEL_CLASS, status && status !== "done" ? "text-muted-foreground" : "text-foreground")}>
+                  {row.label}
+                </span>
+                {status ? <GrantStatusIcon status={status} /> : null}
+                {status ? <span className="sr-only">{status === "done" ? t("Received") : t("Not received")}</span> : null}
+              </li>
+            )
+          })}
         </ul>
         {/* The button is the page's only voice: it names what went wrong, and its click fixes it. */}
         <button

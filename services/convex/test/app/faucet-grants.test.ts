@@ -125,4 +125,34 @@ describe("faucetGrants", () => {
     vi.stubEnv("CONVEX_FAUCET_SECRET", "");
     await expect(t.mutation(api.faucetGrants.claim, { ...claimArgs(WALLET, 1), secret: "" })).rejects.toThrow(/UNAUTHORIZED/);
   });
+  test("a granted row with failed lines is re-claimed, keeps its record, and refills gas once a day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T00:00:00Z"));
+    const t = convexTest(schema, modules);
+    const failed = [...STEPS, { step: "Loop LP", detail: "429", failed: true }];
+    const reclaimArgs = (n: number, kind: "lines" | "gas") => ({ secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(n), kind, everyMs: 86_400_000 });
+    // Nothing granted yet: nothing to re-claim.
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(1, "lines"))).toEqual({ state: "none" });
+    await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 2));
+    await t.mutation(api.faucetGrants.finish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(2), outcome: { status: "done", steps: failed } });
+
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(3, "lines"))).toMatchObject({ state: "claimed", record: { steps: failed } });
+    // While it re-runs the chain is busy and the wallet is still granted.
+    expect(await t.mutation(api.faucetGrants.claim, claimArgs(OTHER, 4))).toEqual({ state: "busy" });
+    expect(await t.query(api.faucetGrants.recorded, { secret, wallet: WALLET })).toHaveLength(1);
+    // A stale re-run lock goes back to the done grant, never a fresh grant.
+    vi.setSystemTime(Date.now() + LOCK_MS + 1_000);
+    expect(await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 5))).toMatchObject({ state: "done", record: { steps: failed } });
+
+    await t.mutation(api.faucetGrants.reclaim, reclaimArgs(6, "lines"));
+    expect(await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(6), steps: STEPS, gasRefilled: false })).toEqual({ finished: true });
+    // Nothing failed any more.
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(7, "lines"))).toEqual({ state: "none" });
+
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "claimed" });
+    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(8), steps: STEPS, gasRefilled: true });
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(9, "gas"))).toEqual({ state: "wait", until: Date.now() + 86_400_000 });
+    vi.setSystemTime(Date.now() + 86_400_001);
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(10, "gas"))).toMatchObject({ state: "claimed" });
+  });
 });

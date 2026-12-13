@@ -71,6 +71,13 @@ export const claim = mutation({
     const now = Date.now();
     const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
     if (row?.status === "done") return { state: "done" as const, record: recordOf(row) };
+    // A granted row re-claimed (`reclaim`) keeps its grantedAt: while that re-run holds the lock the chain is busy, and
+    // once its lock went stale the row is the done grant it was, never granted again from scratch.
+    if (row?.status === "pending" && row.grantedAt !== undefined) {
+      if (row.lockedUntil > now) return { state: "busy" as const };
+      await ctx.db.patch(row._id, { status: "done", lockedUntil: now });
+      return { state: "done" as const, record: recordOf(row) };
+    }
     const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
     if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
     const claimed = { status: "pending" as const, chain, claimId, claimedAt: now, lockedUntil: now + LOCK_MS };
@@ -117,6 +124,56 @@ export const finish = mutation({
   },
 });
 
+/**
+ * Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when its token or LP lines
+ * failed (the web app re-runs only those), "gas" for a "Get gas" refill, no sooner than `everyMs` after the last one.
+ * "none": no granted row (or, for "lines", nothing failed); "wait": the next refill is allowed at `until`.
+ */
+export const reclaim = mutation({
+  args: {
+    secret: v.string(),
+    chainId: v.number(),
+    wallet: v.string(),
+    claimId: v.string(),
+    kind: v.union(v.literal("lines"), v.literal("gas")),
+    everyMs: v.number(),
+  },
+  handler: async (ctx, { secret, chainId, wallet, claimId, kind, everyMs }) => {
+    checkSecret(secret);
+    checkChainId(chainId);
+    const w = checkWallet(wallet);
+    if (!CLAIM_ID.test(claimId)) throw codedError("INVALID_GRANT: claimId is a UUID");
+    const now = Date.now();
+    const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
+    if (!row || row.grantedAt === undefined || (row.status !== "done" && row.status !== "pending")) return { state: "none" as const };
+    if (kind === "lines" && !(row.steps ?? []).some((s) => s.failed && (s.step.startsWith("token ") || s.step.endsWith(" LP")))) {
+      return { state: "none" as const };
+    }
+    if (kind === "gas" && row.gasRefilledAt !== undefined && now - row.gasRefilledAt < Math.max(0, everyMs)) {
+      return { state: "wait" as const, until: row.gasRefilledAt + everyMs };
+    }
+    const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
+    if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
+    await ctx.db.patch(row._id, { status: "pending", claimId, claimedAt: now, lockedUntil: now + LOCK_MS });
+    return { state: "claimed" as const, record: recordOf(row) };
+  },
+});
+
+/** Releases a re-claimed row as done with its merged `steps`; `gasRefilled` records the refill's time. */
+export const refinish = mutation({
+  args: { secret: v.string(), chainId: v.number(), wallet: v.string(), claimId: v.string(), steps: v.array(step), gasRefilled: v.boolean() },
+  handler: async (ctx, { secret, chainId, wallet, claimId, steps, gasRefilled }) => {
+    checkSecret(secret);
+    checkChainId(chainId);
+    const w = checkWallet(wallet);
+    const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
+    if (!row || row.status !== "pending" || row.claimId !== claimId || row.grantedAt === undefined) return { finished: false };
+    const now = Date.now();
+    await ctx.db.patch(row._id, { status: "done", steps, lockedUntil: now, ...(gasRefilled ? { gasRefilledAt: now } : {}) });
+    return { finished: true };
+  },
+});
+
 /** The wallet's recorded (done) grants: on one chain when `chainId` is given, else on every chain. */
 export const recorded = query({
   args: { secret: v.string(), wallet: v.string(), chainId: v.optional(v.number()) },
@@ -128,7 +185,8 @@ export const recorded = query({
       .query("faucetGrants")
       .withIndex("by_wallet", (q) => (chainId === undefined ? q.eq("wallet", w) : q.eq("wallet", w).eq("chainId", chainId)))
       .collect();
-    return rows.filter((r) => r.status === "done").map(recordOf);
+    // A granted row being re-run (pending, grantedAt kept) is still the wallet's grant.
+    return rows.filter((r) => r.status === "done" || (r.status === "pending" && r.grantedAt !== undefined)).map(recordOf);
   },
 });
 

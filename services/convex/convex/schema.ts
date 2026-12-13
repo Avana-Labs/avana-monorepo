@@ -1220,6 +1220,8 @@ export default defineSchema({
     ),
     error: v.optional(v.string()),
     failedStep: v.optional(v.string()),
+    /** The last "Get gas" refill (faucetGrants.reclaim): one a day per wallet and chain. */
+    gasRefilledAt: v.optional(v.number()),
   })
     .index("by_wallet", ["wallet", "chainId"])
     .index("by_chain_status", ["chainId", "status"]),

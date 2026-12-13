@@ -47,16 +47,31 @@ export function holdsWholeGrant(holdings: GrantHoldings | undefined): boolean {
   return holdings !== undefined && GRANT_ROW_IDS.every((id) => holdings[id])
 }
 
+/** The row a failed faucet line belongs to: "Loop LP" and the other LP lines are positions, "token X" lines tokens. */
+export function missingRows(lines: readonly string[] | undefined): ReadonlySet<GrantRowId> {
+  const rows = new Set<GrantRowId>()
+  for (const line of lines ?? []) {
+    if (line.endsWith(" LP")) rows.add("positions")
+    else if (line.startsWith("token ")) rows.add("tokens")
+  }
+  return rows
+}
+
 /**
- * Each row's state after the click. Rows the wallet holds are done. While the grant is still being sent, the first row
+ * Each row's state after the click. Rows the wallet holds are done, unless the faucet answered that a line of that row
+ * failed (`missing`): a wallet holding one LP position while the "Loop LP" line failed has not received its positions. While the grant is still being sent, the first row
  * not held yet waits (the faucet fills the rows in order) and the ones after it are pending; once the faucet has
  * answered, a row still missing is pending, since nothing more is on its way.
  */
-export function grantRows(holdings: GrantHoldings | undefined, sending: boolean): GrantRows {
+export function grantRows(
+  holdings: GrantHoldings | undefined,
+  sending: boolean,
+  missing: ReadonlySet<GrantRowId> = new Set(),
+): GrantRows {
   let waitingShown = false
   const rows = {} as GrantRows
   for (const id of GRANT_ROW_IDS) {
-    if (holdings?.[id]) {
+    if (holdings?.[id] && !missing.has(id)) {
       rows[id] = "done"
     } else if (sending && !waitingShown) {
       rows[id] = "waiting"
