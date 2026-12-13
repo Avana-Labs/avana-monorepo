@@ -127,7 +127,8 @@ function positionsOf(snapshot: SandboxSnapshot) {
 
 /** The portfolio tool's answer: the same totals and rows a wallet portfolio carries, so the same card shows it. */
 export function sandboxPortfolio(snapshot: SandboxSnapshot) {
-  const liquid = cents(snapshot.walletUsd)
+  // The wallet rows' total when the tab's wallet figure is missing, so Liquid is never $0 beside a funded wallet.
+  const liquid = cents(Math.max(snapshot.walletUsd, sum(snapshot.wallet.map((row) => row.valueUsd))))
   const lend = cents(snapshot.suppliedUsd)
   // Borrow net value is collateral minus debt, from the rows themselves, so debt is never counted as value.
   const borrowNet = cents(
@@ -136,7 +137,8 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       0,
     ) + snapshot.loops.reduce((sum, loop) => sum + loop.collateralUsd - loop.debtUsd, 0),
   )
-  const net = cents(lend + borrowNet + liquid)
+  // The Portfolio hero's own net value, so Ask AI and the Portfolio always show the same figure.
+  const net = cents(snapshot.netValueUsd)
   return {
     ...sandboxBase(snapshot),
     totals: {

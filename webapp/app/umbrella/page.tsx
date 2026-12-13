@@ -2,7 +2,14 @@ import { connection } from "next/server"
 import type { Metadata } from "next"
 import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
-import { parseUmbrellaAsset, parseUmbrellaTab, UMBRELLA_ASSET_PARAM, UMBRELLA_TAB_PARAM } from "@/app/lib/umbrella/tab-param"
+import {
+  parseUmbrellaAmount,
+  parseUmbrellaAsset,
+  parseUmbrellaTab,
+  UMBRELLA_AMOUNT_PARAM,
+  UMBRELLA_ASSET_PARAM,
+  UMBRELLA_TAB_PARAM,
+} from "@/app/lib/umbrella/tab-param"
 import { UmbrellaWorkspace } from "./umbrella-workspace"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { PageTransition } from "@/app/components/page-transition"
@@ -27,12 +34,14 @@ export default async function UmbrellaPage({
   const initialAction = parseUmbrellaTab(params[UMBRELLA_TAB_PARAM])
   // `&asset=USDC` (a Portfolio stake row's Unstake) opens on that reserve.
   const initialAsset = parseUmbrellaAsset(params[UMBRELLA_ASSET_PARAM])
+  // `&amount=100` (an Ask AI stake proposal) prefills the action's amount.
+  const initialAmount = parseUmbrellaAmount(params[UMBRELLA_AMOUNT_PARAM])
   // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
   if (await isSandboxRequest()) {
     return (
       <PageTransition>
         <SandboxUmbrellaBoundary>
-          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} />
+          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} initialAmount={initialAmount} />
         </SandboxUmbrellaBoundary>
       </PageTransition>
     )
@@ -49,7 +58,7 @@ export default async function UmbrellaPage({
     <PageTransition>
       {deployments.length ? (
         <UmbrellaProvider deployments={deployments}>
-          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} />
+          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} initialAmount={initialAmount} />
         </UmbrellaProvider>
       ) : (
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">

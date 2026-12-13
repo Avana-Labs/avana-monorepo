@@ -7,6 +7,7 @@ import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { umbrellaProposalHref } from "@/app/lib/umbrella/tab-param"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
 
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
@@ -72,7 +73,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
 
   if (proposal.type === "action" && proposal.product === "umbrella") {
     return (
-      <Link href="/umbrella" className={buttonClass} data-testid="ask-ai-proposal">
+      <Link href={umbrellaProposalHref(proposal)} className={buttonClass} data-testid="ask-ai-proposal">
         {t("Open Umbrella")}
       </Link>
     )

@@ -16,6 +16,7 @@ import {
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
+import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -297,38 +298,6 @@ const ASK_AI_SEARCH_TERM_ALIASES = new Map([
   ["tether", "usdt"],
 ])
 
-const ASK_AI_PRICE_SYMBOLS = new Set([
-  "aave",
-  "aero",
-  "arb",
-  "bal",
-  "btc",
-  "cbbtc",
-  "cbeth",
-  "crv",
-  "crvusd",
-  "dai",
-  "eth",
-  "eurc",
-  "frxusd",
-  "gho",
-  "gno",
-  "ldo",
-  "link",
-  "op",
-  "reth",
-  "rlusd",
-  "steth",
-  "uni",
-  "usdc",
-  "usde",
-  "usdg",
-  "usdt",
-  "wbtc",
-  "weeth",
-  "weth",
-  "wsteth",
-])
 
 const ASK_AI_PRICE_TERM_SYMBOLS = new Map<string, string[]>([
   ["btc", ["btc", "wbtc", "cbbtc"]],

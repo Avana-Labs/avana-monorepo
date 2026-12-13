@@ -33,7 +33,8 @@ const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string 
 export function UmbrellaWorkspace({
   initialAction,
   initialAsset,
-}: { initialAction?: UmbrellaActionKind; initialAsset?: string } = {}) {
+  initialAmount,
+}: { initialAction?: UmbrellaActionKind; initialAsset?: string; initialAmount?: string } = {}) {
   const { t } = useTranslation()
   const { entries, loaded, busy, clearTransaction } = useUmbrella()
   const [selected, setSelected] = useState("")
@@ -106,6 +107,7 @@ export function UmbrellaWorkspace({
                   marketId={selectedId}
                   onMarketChange={setSelected}
                   initialTab={action}
+                  initialAmount={actionKey === 0 ? initialAmount : undefined}
                 />
               </div>
             </aside>
@@ -132,6 +134,7 @@ export function UmbrellaWorkspace({
             marketId={selectedId}
             onMarketChange={setSelected}
             initialTab={action}
+            initialAmount={actionKey === 0 ? initialAmount : undefined}
             sessionKey={actionKey}
           />
         </div>

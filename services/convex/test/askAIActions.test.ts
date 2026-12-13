@@ -15,6 +15,13 @@ describe("Ask AI proposals", () => {
     expect(proposeSwap({ from: "ETH", to: "eth" })).toMatchObject({ proposed: false })
     expect(proposeSwap({ from: "eth", to: "usdc", amount: "0.5" })).toMatchObject({ proposed: true, type: "swap" })
   })
+
+  it("refuses a swap to a token Avana does not list", () => {
+    expect(proposeSwap({ from: "usdc", to: "doge", amount: "10" })).toMatchObject({
+      proposed: false,
+      message: "DOGE is not available to swap on Avana.",
+    })
+  })
 })
 
 describe("Ask AI check-ins", () => {

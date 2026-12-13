@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseUmbrellaAsset, umbrellaTabPath } from "../tab-param"
+import { parseUmbrellaAmount, parseUmbrellaAsset, umbrellaProposalHref, umbrellaTabPath } from "../tab-param"
 
 describe("umbrella asset link", () => {
   it("adds the asset to the tab path", () => {
@@ -11,5 +11,14 @@ describe("umbrella asset link", () => {
     expect(parseUmbrellaAsset("gho")).toBe("GHO")
     expect(parseUmbrellaAsset(undefined)).toBeUndefined()
     expect(parseUmbrellaAsset(" ")).toBeUndefined()
+  })
+  it("prefills an Ask AI proposal's tab, reserve and amount", () => {
+    expect(umbrellaProposalHref({ kind: "stake", assetId: "sandbox:gho", amount: "100" })).toBe(
+      "/umbrella?tab=stake&asset=gho&amount=100",
+    )
+    expect(umbrellaProposalHref({ kind: "unstake" })).toBe("/umbrella?tab=unstake")
+    expect(parseUmbrellaAmount("100")).toBe("100")
+    expect(parseUmbrellaAmount("0")).toBeUndefined()
+    expect(parseUmbrellaAmount("1e9")).toBeUndefined()
   })
 })

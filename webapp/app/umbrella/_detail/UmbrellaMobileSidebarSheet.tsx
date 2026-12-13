@@ -12,6 +12,7 @@ export function UmbrellaMobileSidebarSheet({
   marketId,
   onMarketChange,
   initialTab,
+  initialAmount,
   sessionKey,
 }: {
   open: boolean
@@ -19,6 +20,7 @@ export function UmbrellaMobileSidebarSheet({
   marketId: string
   onMarketChange: (id: string) => void
   initialTab: UmbrellaActionKind
+  initialAmount?: string
   sessionKey: number
 }) {
   const { t } = useTranslation()
@@ -53,6 +55,7 @@ export function UmbrellaMobileSidebarSheet({
             marketId={marketId}
             onMarketChange={onMarketChange}
             initialTab={initialTab}
+            initialAmount={initialAmount}
           />
         </div>
       </DialogContent>

@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+
+/** The token symbols Ask AI knows (lower-case): prices it can read and tokens a swap proposal may name. */
+export const ASK_AI_PRICE_SYMBOLS = new Set([
+  "aave",
+  "aero",
+  "arb",
+  "bal",
+  "btc",
+  "cbbtc",
+  "cbeth",
+  "crv",
+  "crvusd",
+  "dai",
+  "eth",
+  "eurc",
+  "frxusd",
+  "gho",
+  "gno",
+  "ldo",
+  "link",
+  "op",
+  "reth",
+  "rlusd",
+  "steth",
+  "uni",
+  "usdc",
+  "usde",
+  "usdg",
+  "usdt",
+  "wbtc",
+  "weeth",
+  "weth",
+  "wsteth",
+])
