@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -477,7 +477,7 @@ export function SwapPageClient({
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
     onReview: () => {
       if (previewUi) setStage("review")
     },
@@ -657,7 +657,7 @@ function SwapAssetField({
           <input
             value={amount}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(event.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
             className={`w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"

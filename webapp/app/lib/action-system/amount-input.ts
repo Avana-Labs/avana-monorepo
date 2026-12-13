@@ -30,6 +30,13 @@ export function sanitizeDecimalInput(value: string): string {
   return result
 }
 
+/** A typed amount, sanitized and cut to `maxDecimals` places: a token can't hold more ("0.1234…" past 18 on ETH). */
+export function typedAmount(value: string, maxDecimals = 18): string {
+  const clean = sanitizeDecimalInput(value)
+  const dot = clean.indexOf(".")
+  return dot < 0 ? clean : clean.slice(0, dot + 1 + Math.max(0, maxDecimals))
+}
+
 /**
  * The amount field's text for a sanitized amount: the whole part grouped with commas (en-US, as every
  * amount in the app reads), the decimals exactly as typed, a trailing "." kept. "22232.5" → "22,232.5".

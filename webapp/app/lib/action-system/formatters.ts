@@ -75,8 +75,11 @@ export function formatActionAmount(assetAmount: number, symbol: string, digits =
   // Trailing zeros drop in both branches ("12,500", not "12,500.00") while fractional amounts
   // keep their significant digits. Thousands are grouped: "13099.82" and "78102749.86" were
   // hard to read next to the grouped USD figures.
+  const fraction = assetAmount >= 100 ? 2 : Math.min(digits, 6)
+  // Dust that rounds to zero reads "<0.0001 GHO", not "0 GHO" on a button that can still be pressed.
+  if (assetAmount > 0 && assetAmount < 10 ** -fraction) return `<${(10 ** -fraction).toFixed(fraction)} ${symbol}`
   const rounded = assetAmount.toLocaleString("en-US", {
-    maximumFractionDigits: assetAmount >= 100 ? 2 : Math.min(digits, 6),
+    maximumFractionDigits: fraction,
     minimumFractionDigits: 0,
   })
   return `${rounded} ${symbol}`

@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -437,7 +437,7 @@ export function HomeSwapAction() {
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
     onReview: () => {
       if (previewUi) {
         setReviewPreviewUi(previewUi)
@@ -629,7 +629,7 @@ function HomeSwapAssetField({
           <input
             value={amount}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(event.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
             // h-[1em] makes the <input> size to its line box exactly like the borrow tab's
             // amount <div>, so the Sell/Buy cards are the SAME height as the borrow cards and
