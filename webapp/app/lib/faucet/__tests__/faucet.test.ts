@@ -8,8 +8,9 @@ import type { ChainGrantOptions, GrantStep } from "../grant"
  * per (chain, wallet), one running grant per chain, a failed grant retried by the next claim.
  */
 
-const runGrant = vi.fn<(options: ChainGrantOptions, wallet: Address) => Promise<GrantStep[]>>()
-vi.mock("../grant", async (importOriginal) => ({ ...(await importOriginal<typeof import("../grant")>()), runGrant }))
+const runGrant = vi.fn<(options: ChainGrantOptions, wallet: Address, only?: ReadonlySet<string>) => Promise<GrantStep[]>>()
+const topUpGas = vi.fn<(options: ChainGrantOptions, wallet: Address, below: string, to: string) => Promise<GrantStep | null>>()
+vi.mock("../grant", async (importOriginal) => ({ ...(await importOriginal<typeof import("../grant")>()), runGrant, topUpGas }))
 const { StepFailed } = await import("../grant")
 const { Faucet } = await import("../faucet")
 type Store = import("../faucet").GrantStore
@@ -150,4 +151,77 @@ describe("Faucet", () => {
     expect((await faucet.lookupAll(WALLET)).map((g) => g.chain)).toEqual(["ethereum", "base"])
     expect(await faucet.grantAll("nope")).toMatchObject({ status: 400 })
   })
+
+  it("re-runs only the failed lines of a recorded grant, keeps it granted, and merges the steps", async () => {
+    const { store, rows } = memoryStore()
+    const recorded: GrantStep[] = [...STEPS, { step: "token USDC", detail: "sent" }, { step: "Loop LP", detail: "429", failed: true }]
+    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: recorded })
+    const refinished: { steps: readonly GrantStep[]; gas: boolean }[] = []
+    const withRerun: Store = {
+      ...store,
+      async reclaim(chainId, wallet, claimId, kind) {
+        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)!
+        if (kind === "lines" && !row.steps!.some((s) => s.failed)) return { state: "none" }
+        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "pending", claimId })
+        return { state: "claimed", record: { chainId, chain: row.chain, wallet: wallet.toLowerCase(), grantedAt: row.grantedAt!, steps: row.steps! } }
+      },
+      async refinish(chainId, wallet, claimId, steps, gas) {
+        refinished.push({ steps, gas })
+        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)!
+        if (row.claimId === claimId) rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "done", steps: [...steps] })
+      },
+    }
+    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, withRerun, settings)
+    runGrant.mockResolvedValueOnce([...STEPS, { step: "Loop LP", detail: "minted", txHash: `0x${"cd".repeat(32)}` }])
+    const result = await faucet.grant("ethereum", WALLET)
+    expect([...runGrant.mock.calls[0]![2]!]).toEqual(["Loop LP"])
+    expect(result).toMatchObject({ ok: true, existing: true })
+    expect(result.ok && result.record.steps.map((s) => [s.step, s.failed ?? false])).toEqual([
+      ["check chain", false],
+      ["token USDC", false],
+      ["Loop LP", false],
+    ])
+    expect(refinished).toHaveLength(1)
+    // Nothing failed any more: a repeat answers the record and runs nothing.
+    await faucet.grant("ethereum", WALLET)
+    expect(runGrant).toHaveBeenCalledTimes(1)
+
+    // A re-run that fails as a whole keeps the record granted, its lines still failed.
+    rows.set(`999:${OTHER.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "y", grantedAt: 1_000, steps: recorded })
+    runGrant.mockRejectedValueOnce(new StepFailed("nonce", STEPS, new Error("429")))
+    const kept = await faucet.grant("ethereum", OTHER)
+    expect(kept).toMatchObject({ ok: true, existing: true })
+    expect(rows.get(`999:${OTHER.toLowerCase()}`)).toMatchObject({ status: "done" })
+    expect(kept.ok && kept.record.steps.find((s) => s.step === "Loop LP")?.failed).toBe(true)
+  })
+
+  it("refills gas once for a granted wallet, and refuses one not granted or waiting", async () => {
+    const { store, rows } = memoryStore()
+    let refilledAt: number | null = null
+    const gasStore: Store = {
+      ...store,
+      async reclaim(chainId, wallet, claimId, kind, everyMs) {
+        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)
+        if (!row || row.status !== "done") return { state: "none" }
+        if (kind === "gas" && refilledAt !== null) return { state: "wait", until: refilledAt + everyMs }
+        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "pending", claimId })
+        return { state: "claimed", record: { chainId, chain: row.chain, wallet: wallet.toLowerCase(), grantedAt: row.grantedAt!, steps: row.steps! } }
+      },
+      async refinish(chainId, wallet, _claimId, _steps, gas) {
+        if (gas) refilledAt = 5_000
+        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...rows.get(`${chainId}:${wallet.toLowerCase()}`)!, status: "done" })
+      },
+    }
+    const faucet = new Faucet({ ethereum: { ...CHAINS.ethereum!, gasEth: "0.05" } }, gasStore, settings)
+    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: false, status: 409 })
+    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: STEPS })
+    // Enough ETH already: nothing sent, the refill kept.
+    topUpGas.mockResolvedValueOnce(null)
+    expect(await faucet.refillGas("ethereum", WALLET)).toEqual({ ok: true, refilled: false })
+    topUpGas.mockResolvedValueOnce({ step: "gas refill", detail: "topped up", txHash: `0x${"ef".repeat(32)}` })
+    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: true, refilled: true })
+    expect(topUpGas.mock.calls.at(-1)!.slice(2)).toEqual(["0.01", "0.05"])
+    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: false, status: 429, retryAt: new Date(5_000 + 86_400_000).toISOString() })
+  })
 })
+

@@ -1015,6 +1015,21 @@ export default defineSchema({
    * A wallet's notifications (lib/notifications.ts): plain text the app shows as data. `dedupeKey` makes each write
    * idempotent per wallet; `readAt` is set when the wallet marks them read.
    */
+  /** Ask AI check-ins: a wallet's read-only watches (price, health factor, rate), run by a cron; they alert, never trade. */
+  askAICheckins: defineTable({
+    wallet: address,
+    kind: v.union(v.literal("price"), v.literal("health"), v.literal("rate")),
+    /** Lowercase token symbol for price and rate watches. */
+    symbol: v.optional(v.string()),
+    direction: v.union(v.literal("above"), v.literal("below")),
+    threshold: v.number(),
+    paused: v.boolean(),
+    createdAt: v.number(),
+    lastFiredAt: v.optional(v.number()),
+  })
+    .index("by_wallet", ["wallet"])
+    .index("by_paused", ["paused"]),
+
   notifications: defineTable({
     wallet: address,
     category: v.union(v.literal("earn"), v.literal("borrow"), v.literal("loop"), v.literal("rewards"), v.literal("positions")),
@@ -1220,6 +1235,8 @@ export default defineSchema({
     ),
     error: v.optional(v.string()),
     failedStep: v.optional(v.string()),
+    /** The last "Get gas" refill (faucetGrants.reclaim): one a day per wallet and chain. */
+    gasRefilledAt: v.optional(v.number()),
   })
     .index("by_wallet", ["wallet", "chainId"])
     .index("by_chain_status", ["chainId", "status"]),

@@ -2,7 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 
-vi.mock("@/app/lib/transact-access", () => ({ useTransactAccess: () => "ready" }))
+vi.mock("@/app/lib/transact-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/transact-access")>()),
+  useTransactAccess: () => "ready",
+  useTransactAccessCta: () => ({ label: null, onClick: undefined }),
+}))
 vi.mock("@/app/lib/action-system/network-cost", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/action-system/network-cost")>()),
   useNetworkCostLabel: () => undefined,
@@ -31,26 +35,27 @@ const nft = (id: string, key: string): UserCollateralPosition => ({
 const large = nft("nft-large", "a1b2c3")
 const small = nft("nft-small", "d4e5f6")
 
-it("C15 opens Increase on the wallet's largest pledged NFT and shows each NFT's value", () => {
+it("C15 opens Increase on the wallet's largest pledged NFT, picked by its value, never its id", () => {
   const view = render(
     <PledgedLiquidityIncrease
       wallet="0x00000000000000000000000000000000000000aa"
       marketId="pool"
       positions={[large, small]}
       valuesUsd={{ [large.id]: 20_000, [small.id]: 5_000 }}
+      pairSymbols={["USDC", "USDT"]}
     />,
   )
-  const select = screen.getByRole("combobox") as HTMLSelectElement
-  expect(select.value).toBe(large.id)
-  const options = Array.from(select.options).map((option) => option.textContent ?? "")
-  expect(options[1]).toContain("…a1b2c3 · ")
-  expect(options[2]).toContain("…d4e5f6 · ")
+  const radios = screen.getAllByRole("radio")
+  expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"])
+  expect(view.container.textContent).not.toMatch(/a1b2c3|d4e5f6/)
+  // Two token cards, one per side of the pair.
+  expect(screen.getAllByRole("textbox")).toHaveLength(2)
 
   // A picked NFT stays picked; one that leaves the wallet gives way to the largest again.
-  fireEvent.change(select, { target: { value: small.id } })
-  expect(select.value).toBe(small.id)
+  fireEvent.click(radios[1]!)
+  expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true")
   view.rerender(
-    <PledgedLiquidityIncrease wallet="0x00000000000000000000000000000000000000aa" marketId="pool" positions={[large]} />,
+    <PledgedLiquidityIncrease wallet="0x00000000000000000000000000000000000000aa" marketId="pool" positions={[large]} pairSymbols={["USDC", "USDT"]} />,
   )
-  expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe(large.id)
+  expect(screen.queryAllByRole("radio")).toHaveLength(0)
 })

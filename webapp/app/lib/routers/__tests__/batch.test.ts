@@ -102,19 +102,21 @@ describe("batch planner", () => {
     expect(s.transactions).toEqual([])
   })
 
-  it("approves max with One approval per token, and zeroes a non-zero allowance first (USDT)", async () => {
+  it("approves exactly the total with One approval per token (never max), and zeroes a non-zero allowance first (USDT)", async () => {
     const s = setup({ [USDT]: { router: 5n } })
     await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: USDT, amount: 10n }], deadline: 1n, oneApprovalPerToken: true })
     expect(s.batch.queued.map(decodedApprove)).toEqual([
       [ROUTER, 0n],
-      [ROUTER, maxUint256],
+      [ROUTER, 10n],
     ])
+    expect(s.batch.queued.map(decodedApprove).some(([, amount]) => amount === maxUint256)).toBe(false)
   })
 
   it("queues nothing when the router allowance already covers the legs", async () => {
     const s = setup({ [GHO]: { router: 500n } })
     await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 100n }], deadline: 1n, oneApprovalPerToken: false })
     expect(s.batch.queued).toEqual([])
+    expect(s.batch.after ?? []).toEqual([])
   })
 
   it("queues the Spoke's setUserPositionManager instead of its signature, only when the router is not a manager yet", async () => {
@@ -137,14 +139,20 @@ describe("batch planner", () => {
     expect(decodeFunctionData({ abi: NFT_ABI, data: s.batch.queued[0]!.data }).args).toEqual([VAULT, 7n])
   })
 
-  it("orders a first lend deposit as manager, approval, then the router call, in one wallet prompt", async () => {
+  it("orders a first lend deposit as manager, approval, the router call, then the manager's revocation, in one wallet prompt", async () => {
     const s = setup({ [GHO]: { router: 0n } })
     await spokeManagerApproval({ chain: s.chain, wallet: s.wallet, spoke: SPOKE, router: ROUTER, deadline: 1n })
     await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 100n }], deadline: 1n, oneApprovalPerToken: false })
     const onSubmitted = vi.fn()
     const sent = await sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL, onSubmitted })
     expect(s.sentCalls).toHaveLength(1)
-    expect(s.sentCalls[0]!.map((c) => c.to)).toEqual([SPOKE, GHO, ROUTER])
+    expect(s.sentCalls[0]!.map((c) => c.to)).toEqual([SPOKE, GHO, ROUTER, SPOKE])
+    // No standing permission: the router is set as position manager, then revoked after the call.
+    const managerAbi = parseAbi(["function setUserPositionManager(address positionManager, bool approve)"])
+    const manager = (c: { data: Hex }) => decodeFunctionData({ abi: managerAbi, data: c.data }).args
+    expect(manager(s.sentCalls[0]![0]!)).toEqual([ROUTER, true])
+    expect(manager(s.sentCalls[0]![3]!)).toEqual([ROUTER, false])
+    expect(decodedApprove(s.sentCalls[0]![1]!)).toEqual([ROUTER, 100n])
     expect(s.transactions).toEqual([])
     expect(sent).toMatchObject({ hash: HASH, status: "success", result: "0x03" })
     expect(onSubmitted).toHaveBeenCalledWith(HASH)

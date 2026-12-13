@@ -1,4 +1,5 @@
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
+import { networkLabel } from "@/app/lib/chains"
 import { currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
@@ -292,7 +293,7 @@ export function borrowSelectItemsForMarket(
       id: asset.id,
       name: asset.name,
       symbol: asset.symbol,
-      sublabel: session.state.assets[asset.id]?.contextLabel || spokeId || asset.symbol,
+      sublabel: session.state.assets[asset.id]?.contextLabel || (spokeId ? networkLabel(spokeId) : asset.symbol),
       trailingLabel:
         liquidityUsd != null
           ? `${formatActionUsd(liquidityUsd, { compact: true })} liquidity`

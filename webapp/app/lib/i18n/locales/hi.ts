@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "प्राप्त नहीं हुआ",
+  "Staking reward": "स्टेकिंग रिवॉर्ड",
   "Loop more": "Loop बढ़ाएँ",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI अभी इस सर्वर पर सेट अप नहीं है। Avana सपोर्ट से संपर्क करें।",
   "Close umbrella actions": "सुरक्षा क्रियाएँ बंद करें",
@@ -1763,6 +1765,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "अनस्टेक के लिए तैयार",
   "Stake inside an open unstake window. You can unstake it now.": "खुली अनस्टेक विंडो के भीतर का स्टेक। आप इसे अभी अनस्टेक कर सकते हैं।",
   "Cooldown ends in": "कूलडाउन समाप्त होने में",
+  "Unstake in {time}": "{time} में अनस्टेक",
   "Window closes in": "विंडो बंद होने में",
   "Cooldown period": "कूलडाउन अवधि",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "सक्रिय कूलडाउन या अनस्टेक विंडो में आपका स्टेक। इसे स्लैश किया जा सकता है।",
@@ -2486,6 +2489,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} जल्द आ रहा है",
   "This network isn't connected yet. Use Sandbox to try every feature.": "यह नेटवर्क अभी कनेक्ट नहीं है। हर फ़ीचर आज़माने के लिए सैंडबॉक्स इस्तेमाल करें।",
   "Use Sandbox": "सैंडबॉक्स इस्तेमाल करें",
+  "Voice input": "वॉइस इनपुट",
+  "Stop listening": "सुनना बंद करें",
+  "Reads from": "यहाँ से पढ़ें",
+  "Resume": "फिर शुरू करें",
+  "Pause": "रोकें",
+  "Delete": "हटाएँ",
+  "Open Umbrella": "Umbrella खोलें",
+  "Review action": "कार्रवाई देखें",
 }
 
 export default dict

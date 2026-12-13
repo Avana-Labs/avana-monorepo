@@ -194,7 +194,7 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         />
         <TabStat
           label={t("Fee discount")}
-          value={discountBps != null ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
+          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
         />
         <TabStat label={t("Member since")} value={memberSince ?? DASH} />
       </div>
@@ -244,7 +244,7 @@ function isStakeRow(row: DashboardWalletBalanceRow) {
 function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => string) {
   const stake = isStakeRow(row)
   return {
-    href: stake ? umbrellaTabPath("unstake") : `/swap?from=${encodeURIComponent(row.assetId)}`,
+    href: stake ? umbrellaTabPath("unstake", row.symbol) : `/swap?from=${encodeURIComponent(row.assetId)}`,
     label: stake ? t("Unstake") : t("Swap"),
     icon: stake ? "unstake" : "swap",
   }

@@ -1,4 +1,4 @@
-import { encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex } from "viem"
+import { encodeFunctionData, formatUnits, parseAbi, type Address, type Hex } from "viem"
 import type { OrderToSubmit, QuoteResults } from "@cowprotocol/cow-sdk"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { approveCall, ERC20_PERMIT_ABI, signTokenPermit, type RouterChain, type RouterWallet, type TypedDataRequest } from "@/app/lib/routers/pull"
@@ -129,36 +129,38 @@ export async function isContractWallet(chain: Pick<SwapChain, "getCode">, accoun
   return Boolean(code && code !== "0x" && !lower(code).startsWith("0xef0100"))
 }
 
-/** The `permit` pre-hook giving the VaultRelayer an unlimited allowance; null when the token has no EIP-2612. */
+/** The `permit` pre-hook giving the VaultRelayer exactly `amount`; null when the token has no EIP-2612. */
 export async function permitHook(
   chain: SwapChain,
   wallet: SwapWallet,
   token: Address,
   vaultRelayer: Address,
+  amount: bigint,
   deadline: bigint,
 ): Promise<CowHook | null> {
-  const permit = await signTokenPermit(chain, wallet, token, vaultRelayer, maxUint256, deadline)
+  const permit = await signTokenPermit(chain, wallet, token, vaultRelayer, amount, deadline)
   if (!permit) return null
   return {
     target: token,
     callData: encodeFunctionData({
       abi: PERMIT_ABI,
       functionName: "permit",
-      args: [wallet.account, vaultRelayer, maxUint256, deadline, permit.v, permit.r, permit.s],
+      args: [wallet.account, vaultRelayer, amount, deadline, permit.v, permit.r, permit.s],
     }),
     gasLimit: PERMIT_HOOK_GAS,
   }
 }
 
 /**
- * Approves `spender` (CoW's VaultRelayer, or Permit2 for a Uniswap swap) for an unlimited amount; a token that refuses
- * a change from a non-zero allowance is reset first.
+ * Approves `spender` (CoW's VaultRelayer, or Permit2 for a Uniswap swap) for exactly `amount`, never unlimited; a token
+ * that refuses a change from a non-zero allowance is reset first.
  */
-export async function approveUnlimited(
+export async function approveExact(
   chain: SwapChain,
   wallet: SwapWallet,
   token: Address,
   spender: Address,
+  amount: bigint,
   current: bigint,
   onSent: (hash: Hex) => void,
 ): Promise<Hex> {
@@ -173,10 +175,10 @@ export async function approveUnlimited(
     return hash
   }
   if (current > 0n) {
-    const simulated = await chain.call({ account: wallet.account, ...approve(maxUint256) })
+    const simulated = await chain.call({ account: wallet.account, ...approve(amount) })
     if (!simulated.ok) await send(approve(0n))
   }
-  return send(approve(maxUint256))
+  return send(approve(amount))
 }
 
 export function defaultId(prefix: string) {
@@ -268,18 +270,19 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
         args: [wallet.account, contracts.vaultRelayer],
       })) as bigint
       if (allowance < sellAmount && wallet.batch) {
-        // Tokens such as USDT refuse to change a non-zero allowance.
+        // Tokens such as USDT refuse to change a non-zero allowance. Exactly the order's sell amount, the most the
+        // VaultRelayer pulls for it: an unlimited approval in a batch read as an unneeded permission (8 Dec 2026).
         batchedApproval = [
           ...(allowance > 0n ? [approveCall(token, contracts.vaultRelayer, 0n)] : []),
-          approveCall(token, contracts.vaultRelayer, maxUint256),
+          approveCall(token, contracts.vaultRelayer, sellAmount),
         ]
       } else if (allowance < sellAmount) {
         const deadline = (await deps.chain.latestBlockTimestamp()) + 7_200n
-        const hook = contractWallet ? null : await permitHook(deps.chain, wallet, token, contracts.vaultRelayer, deadline)
+        const hook = contractWallet ? null : await permitHook(deps.chain, wallet, token, contracts.vaultRelayer, sellAmount, deadline)
         const hooked = hook ? await deps.provider.requote(order, { owner: wallet.account, preHooks: [hook] }).catch(() => null) : null
         if (hooked) order = acceptRequote(shown, hooked)
         else {
-          hashes.approvalTransactionHash = await approveUnlimited(deps.chain, wallet, token, contracts.vaultRelayer, allowance, (hash) => {
+          hashes.approvalTransactionHash = await approveExact(deps.chain, wallet, token, contracts.vaultRelayer, sellAmount, allowance, (hash) => {
             hashes.approvalTransactionHash = hash
             recordSent("approve")(hash)
           })

@@ -40,7 +40,7 @@ export default function NotFound() {
                 Borrow
               </Link>
               <Link href="/lend" className="text-sm font-medium text-foreground transition hover:text-brand-readable">
-                Lend
+                Earn
               </Link>
               <Link
                 href="/portfolio"

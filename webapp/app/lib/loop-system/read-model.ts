@@ -218,8 +218,8 @@ export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 
 
 /**
  * The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY
- * there, fee APR × L − borrow APR × (L − 1). The leverage is always the target's (what the loop offers); the Net APY is
- * never below the band's own fee APR, so a Loop never reads as losing money.
+ * there, fee APR × L − borrow APR × (L − 1). The leverage is always the target's (what the loop offers), and so is the
+ * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00% (B17, 8 Dec 2026).
  */
 export function loopHeadline(
   swapFeeApr: number,
@@ -230,5 +230,5 @@ export function loopHeadline(
 ): { targetLeverage: number; netApy: number } {
   const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
   const target = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
-  return { targetLeverage: target, netApy: Math.max(swapFeeApr, loopNetApy(swapFeeApr, borrowApr, target)) }
+  return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApr, target) }
 }

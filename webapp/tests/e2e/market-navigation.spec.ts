@@ -58,7 +58,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/lend", { waitUntil: "domcontentloaded" })
     const card = page.getByTestId("lend-featured-gho")
-    await expect(card.getByRole("heading", { name: "GHO Savings" })).toBeVisible()
+    await expect(card.getByRole("link", { name: "Deposit" })).toBeVisible()
     const deposit = card.getByRole("link", { name: "Deposit", exact: true })
     expect(await deposit.getAttribute("href")).toContain("/actions/lend/deposit")
   })

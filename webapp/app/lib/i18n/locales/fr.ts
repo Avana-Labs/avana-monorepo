@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Non reçu",
+  "Staking reward": "Récompense de staking",
   "Loop more": "Augmenter le Loop",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI n'est pas encore configuré sur ce serveur. Contactez le support Avana.",
   "Close umbrella actions": "Fermer les actions de protection",
@@ -1828,6 +1830,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Prêt à retirer le stake",
   "Stake inside an open unstake window. You can unstake it now.": "Stake dans une fenêtre de retrait ouverte. Vous pouvez le retirer maintenant.",
   "Cooldown ends in": "Fin du cooldown dans",
+  "Unstake in {time}": "Retrait dans {time}",
   "Window closes in": "Fermeture de la fenêtre dans",
   "Cooldown period": "Période de cooldown",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Votre stake dans un cooldown actif ou une fenêtre de retrait. Il reste exposé au slashing.",
@@ -2552,6 +2555,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} arrive bientôt",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Ce réseau n'est pas encore connecté. Utilisez le Sandbox pour essayer toutes les fonctionnalités.",
   "Use Sandbox": "Utiliser le Sandbox",
+  "Voice input": "Saisie vocale",
+  "Stop listening": "Arrêter l'écoute",
+  "Reads from": "Lit depuis",
+  "Resume": "Reprendre",
+  "Pause": "Mettre en pause",
+  "Delete": "Supprimer",
+  "Open Umbrella": "Ouvrir Umbrella",
+  "Review action": "Vérifier l'action",
 }
 
 export default dict

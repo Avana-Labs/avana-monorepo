@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "未收到",
+  "Staking reward": "质押奖励",
   "Loop more": "增加 Loop",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "此服务器尚未设置 Ask AI。请联系 Avana 支持。",
   "Close umbrella actions": "关闭保护操作",
@@ -1784,6 +1786,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "可解押",
   "Stake inside an open unstake window. You can unstake it now.": "处于开放解除质押窗口内的质押。您现在可以解押。",
   "Cooldown ends in": "冷却剩余",
+  "Unstake in {time}": "{time}后解除质押",
   "Window closes in": "窗口剩余",
   "Cooldown period": "冷却期",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "处于有效冷却期或解除质押窗口中的您的质押。它仍可被削减。",
@@ -2505,6 +2508,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} 即将上线",
   "This network isn't connected yet. Use Sandbox to try every feature.": "该网络尚未连接。使用沙盒体验全部功能。",
   "Use Sandbox": "使用沙盒",
+  "Voice input": "语音输入",
+  "Stop listening": "停止聆听",
+  "Reads from": "读取来源",
+  "Resume": "继续",
+  "Pause": "暂停",
+  "Delete": "删除",
+  "Open Umbrella": "打开 Umbrella",
+  "Review action": "查看操作",
 }
 
 export default dict

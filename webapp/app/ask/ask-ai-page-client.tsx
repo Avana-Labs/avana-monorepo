@@ -1,5 +1,6 @@
 "use client"
 
+import { asProposal } from "./components/ask-ai-action-proposal"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -380,8 +381,27 @@ const assistantMetadata = () => ({
   steps: [],
   custom: {},
 })
-function persistedAssistantParts(messageId: string, text: string, rich?: PersistedRichParts, question?: string) {
+/** Proposals from a message's tool parts, so the buttons show while the answer still streams. */
+function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
+  if (!Array.isArray(parts)) return []
+  return parts.flatMap((part): ThreadAssistantMessagePart[] => {
+    const p = asObject(part)
+    if (p.type !== "tool-propose_action" && p.type !== "tool-propose_swap") return []
+    const proposal = asProposal(p.output)
+    return proposal ? [{ type: "data", name: "action-proposal", data: proposal }] : []
+  })
+}
+
+function persistedAssistantParts(
+  messageId: string,
+  text: string,
+  rich?: PersistedRichParts,
+  question?: string,
+  streamedParts?: unknown,
+) {
   const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
+  const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
+  if (!persistedProposal) parts.push(...streamedProposals(streamedParts))
   if (rich?.retrievalChunks?.length) {
     parts.push({
       type: "data",
@@ -411,6 +431,11 @@ function persistedAssistantParts(messageId: string, text: string, rich?: Persist
     // question ("what is my net value") is answered in the text alone.
     const portfolioCard = entry.kind === "portfolio" ? portfolioCardFor(question) : null
     if (portfolioCard && !portfolioCard.show) continue
+    if (entry.kind === "action" || entry.kind === "swap") {
+      const proposal = asProposal(entry.payload)
+      if (proposal) parts.push({ type: "data", name: "action-proposal", data: proposal })
+      continue
+    }
     const card = buildFinancialCard(entry.kind, entry.payload)
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
@@ -587,6 +612,7 @@ export function AskAIPageClient({
               message.text,
               richPartsByMessage.get(message.id),
               lastQuestion,
+              message.parts,
             ),
             role: "assistant",
             status:

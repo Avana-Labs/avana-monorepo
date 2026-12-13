@@ -26,8 +26,8 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
     claim: "Collect fees",
   },
   lend: {
-    deposit: "Lend deposit",
-    withdraw: "Lend withdraw",
+    deposit: "Deposit",
+    withdraw: "Withdraw",
   },
   loop: {
     loop: "Loop",

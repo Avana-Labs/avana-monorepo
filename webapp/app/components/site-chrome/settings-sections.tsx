@@ -33,8 +33,48 @@ const THEME_LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", syst
 const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", thorough: "Thorough" }
 /** An existing key whose form is "Auto" in several locales by design; looked up as is. */
 const AUTO_LABEL = MODEL_LABELS.auto
-/** Connectors Ask AI will gain; listed so users can see where it is going, not switches until they exist. */
-const PROPOSED_CONNECTORS = ["My positions", "Uniswap pools", "CoW orders", "Governance"] as const
+
+/** The network Ask AI reads positions from: the app's own network, so this is the app's network switch. */
+function AskAiReadsNetworkRow() {
+  const { t } = useTranslation()
+  const network = useNetworkMenu()
+  const id = useId()
+  return (
+    <Row label={t("Reads from")} htmlFor={id}>
+      <select id={id} value={network.current} onChange={(event) => network.select(event.target.value)} className={SELECT_CLASS}>
+        {network.options.map((option) => (
+          <option key={option.code} value={option.code} disabled={option.unavailable}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Row>
+  )
+}
+
+/** The wallet's Ask AI check-ins, each with Pause/Resume and Delete; they are created by asking Ask AI. */
+function AskAiCheckinRows() {
+  const { t } = useTranslation()
+  const { isSignedIn } = useSiweAuth()
+  const checkins = useSharedQuery(api.askAICheckins.mine, isSignedIn ? {} : "skip")
+  if (!isSignedIn || !checkins?.length) return null
+  const update = (id: (typeof checkins)[number]["id"], change: "pause" | "resume" | "delete") =>
+    void sharedMutation(api.askAICheckins.update, { id, change })
+  return (
+    <div data-testid="ask-ai-checkins">
+      {checkins.map((checkin) => (
+        <Row key={checkin.id} label={checkin.description}>
+          <button type="button" className="px-2 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => update(checkin.id, checkin.paused ? "resume" : "pause")}>
+            {checkin.paused ? t("Resume") : t("Pause")}
+          </button>
+          <button type="button" className="px-2 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => update(checkin.id, "delete")}>
+            {t("Delete")}
+          </button>
+        </Row>
+      ))}
+    </div>
+  )
+}
 
 /** The revoke list of old router approvals, for a signed-in wallet only. */
 function SignedInRouterApprovals() {
@@ -419,11 +459,9 @@ export function SettingsSections() {
           checked={settings.askAiAaveData}
           onChange={(askAiAaveData) => setAppSettings({ askAiAaveData })}
         />
-        {PROPOSED_CONNECTORS.map((connector) => (
-          <Row key={connector} label={t(connector)}>
-            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">{t("Soon")}</span>
-          </Row>
-        ))}
+        <SwitchRow label={t("Voice input")} checked={settings.askAiVoice} onChange={(askAiVoice) => setAppSettings({ askAiVoice })} />
+        <AskAiReadsNetworkRow />
+        <AskAiCheckinRows />
       </Section>
 
       <VersionLine />

@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Alınmadı",
+  "Staking reward": "Staking ödülü",
   "Loop more": "Loop'u artır",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI bu sunucuda henüz kurulmadı. Avana Destek ile iletişime geçin.",
   "Close umbrella actions": "Koruma işlemlerini kapat",
@@ -1771,6 +1773,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Unstake için hazır",
   "Stake inside an open unstake window. You can unstake it now.": "Açık bir geri çekme penceresindeki stake. Şimdi unstake edebilirsiniz.",
   "Cooldown ends in": "Cooldown bitimine kalan",
+  "Unstake in {time}": "{time} içinde çöz",
   "Window closes in": "Pencerenin kapanmasına kalan",
   "Cooldown period": "Cooldown süresi",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Aktif bir cooldown'da veya geri çekme penceresindeki stake'iniz. Slash edilebilir kalır.",
@@ -2494,6 +2497,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} çok yakında",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Bu ağ henüz bağlı değil. Tüm özellikleri denemek için Sandbox'ı kullan.",
   "Use Sandbox": "Sandbox'ı kullan",
+  "Voice input": "Sesli giriş",
+  "Stop listening": "Dinlemeyi durdur",
+  "Reads from": "Okuma kaynağı",
+  "Resume": "Devam et",
+  "Pause": "Duraklat",
+  "Delete": "Sil",
+  "Open Umbrella": "Umbrella'yı aç",
+  "Review action": "İşlemi incele",
 }
 
 export default dict

@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Не получено",
+  "Staking reward": "Награда за стейкинг",
   "Loop more": "Увеличить Loop",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI ещё не настроен на этом сервере. Обратитесь в поддержку Avana.",
   "Close umbrella actions": "Закрыть действия Защиты",
@@ -1778,6 +1780,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Готово к анстейку",
   "Stake inside an open unstake window. You can unstake it now.": "Стейк в открытом окне вывода. Вы можете вывести его сейчас.",
   "Cooldown ends in": "Кулдаун закончится через",
+  "Unstake in {time}": "Вывод через {time}",
   "Window closes in": "Окно закроется через",
   "Cooldown period": "Период кулдауна",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Ваш стейк в активном кулдауне или окне вывода. Он остаётся под риском слэшинга.",
@@ -2501,6 +2504,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} скоро появится",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Эта сеть ещё не подключена. Используйте песочницу, чтобы попробовать все функции.",
   "Use Sandbox": "В песочницу",
+  "Voice input": "Голосовой ввод",
+  "Stop listening": "Остановить",
+  "Reads from": "Читать из",
+  "Resume": "Возобновить",
+  "Pause": "Пауза",
+  "Delete": "Удалить",
+  "Open Umbrella": "Открыть Umbrella",
+  "Review action": "Проверить действие",
 }
 
 export default dict

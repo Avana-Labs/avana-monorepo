@@ -68,7 +68,9 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
   options.onStage("processing")
   if (options.simulated) await delay(PROCESSING_SIMULATED_MS)
 
-  options.onStage("submitted")
+  // On chain the wallet signs inside `execute`: the card stays "Pending" until it answers, never "Submitted" with its
+  // steps ticked before the signature (B5, 8 Dec 2026). The Sandbox has no wallet, and submits at once.
+  if (options.simulated) options.onStage("submitted")
   const result = await raceWithTimeout(options.execute(), options.timeoutMs ?? EXECUTE_TIMEOUT_MS)
   options.onStage("confirmed")
   if (options.simulated) await delay(RECONCILIATION_STAGE_SIMULATED_MS)

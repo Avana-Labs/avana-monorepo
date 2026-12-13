@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "받지 못함",
+  "Staking reward": "스테이킹 보상",
   "Loop more": "Loop 추가",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "이 서버에는 아직 Ask AI가 설정되지 않았습니다. Avana 지원팀에 문의하세요.",
   "Close umbrella actions": "보호 작업 닫기",
@@ -1734,6 +1736,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "언스테이크 가능",
   "Stake inside an open unstake window. You can unstake it now.": "열려 있는 언스테이크 창 안의 스테이크입니다. 지금 언스테이크할 수 있습니다.",
   "Cooldown ends in": "쿨다운 종료까지",
+  "Unstake in {time}": "{time} 후 언스테이크",
   "Window closes in": "창 종료까지",
   "Cooldown period": "쿨다운 기간",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "진행 중인 쿨다운 또는 언스테이크 창에 있는 내 스테이크입니다. 슬래싱 가능 상태로 유지됩니다.",
@@ -2457,6 +2460,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} 곧 출시",
   "This network isn't connected yet. Use Sandbox to try every feature.": "이 네트워크는 아직 연결되지 않았습니다. 샌드박스에서 모든 기능을 사용해 보세요.",
   "Use Sandbox": "샌드박스 사용",
+  "Voice input": "음성 입력",
+  "Stop listening": "듣기 중지",
+  "Reads from": "읽기 위치",
+  "Resume": "재개",
+  "Pause": "일시 중지",
+  "Delete": "삭제",
+  "Open Umbrella": "Umbrella 열기",
+  "Review action": "작업 검토",
 }
 
 export default dict

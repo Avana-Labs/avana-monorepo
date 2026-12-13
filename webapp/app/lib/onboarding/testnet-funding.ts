@@ -20,7 +20,8 @@ export type TestnetFunding =
   | { status: "funding"; wallet: string }
   | { status: "funded"; wallet: string }
   | { status: "unavailable"; wallet: string }
-  | { status: "failed"; wallet: string }
+  /** `lines`: the grant's lines that did not arrive (a token or LP line the faucet failed); Retry re-runs them. */
+  | { status: "failed"; wallet: string; lines?: readonly string[] }
 
 export const TESTNET_FUNDING_STORAGE_KEY = "avana.testnet-funding"
 export const TESTNET_GRANT_URL = "/api/faucet/grant"
@@ -92,12 +93,26 @@ function refreshAfterFunding(wallet: string) {
  */
 async function grantOutcome(response: Response, wallet: string, chains: readonly string[]): Promise<TestnetFunding> {
   if (response.status === 404) return { status: "unavailable", wallet }
-  const body = (await response.json().catch(() => null)) as { failed?: unknown } | null
+  const body = (await response.json().catch(() => null)) as { failed?: unknown; steps?: unknown } | null
+  // A recorded grant whose LP or token line failed (a busy RPC, 8 Dec 2026) did not fund the wallet: Retry and "Get
+  // test funds" ask again, and the faucet re-runs those lines.
+  const lines = failedGrantLines(body?.steps)
+  if (response.ok && lines.length > 0) return { status: "failed", wallet, lines }
   if (Array.isArray(body?.failed)) {
     const failedHere = body.failed.filter((chain) => typeof chain === "string" && chains.includes(chain))
     return failedHere.length > 0 ? { status: "failed", wallet } : { status: "funded", wallet }
   }
   return response.ok ? { status: "funded", wallet } : { status: "failed", wallet }
+}
+
+/** The token and LP lines of a grant record's steps that failed. */
+export function failedGrantLines(steps: unknown): string[] {
+  if (!Array.isArray(steps)) return []
+  return steps.flatMap((s) => {
+    const step = (s as { step?: unknown; failed?: unknown } | null)?.step
+    if (typeof step !== "string" || (s as { failed?: unknown }).failed !== true) return []
+    return step.endsWith(" LP") || step.startsWith("token ") ? [step] : []
+  })
 }
 
 /**
@@ -112,10 +127,16 @@ async function recordedFunding(
   chains: readonly string[],
 ): Promise<TestnetFunding | null> {
   try {
-    const statuses = await Promise.all(
-      chains.map(async (chain) => (await request(`${TESTNET_GRANT_URL}?chain=${encodeURIComponent(chain)}`, { cache: "no-store" })).status),
+    const answers = await Promise.all(
+      chains.map(async (chain) => {
+        const response = await request(`${TESTNET_GRANT_URL}?chain=${encodeURIComponent(chain)}`, { cache: "no-store" })
+        const body = response.status === 200 ? ((await response.json().catch(() => null)) as { steps?: unknown } | null) : null
+        return { status: response.status, lines: failedGrantLines(body?.steps) }
+      }),
     )
-    return statuses.length > 0 && statuses.every((status) => status === 200) ? { status: "funded", wallet } : null
+    if (answers.length === 0 || !answers.every((a) => a.status === 200)) return null
+    const lines = answers.flatMap((a) => a.lines)
+    return lines.length > 0 ? { status: "failed", wallet, lines } : { status: "funded", wallet }
   } catch {
     return null
   }
@@ -200,7 +221,7 @@ export function resumeTestnetFunding(
     void recordedFunding(key, request, chains).then((recorded) => {
       if (state.status !== "idle") return
       setState(recorded ?? { status: "failed", wallet: key })
-      if (recorded) refreshAfterFunding(key)
+      if (recorded?.status === "funded") refreshAfterFunding(key)
     })
   }
 }

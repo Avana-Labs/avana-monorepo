@@ -157,7 +157,7 @@ describe("Umbrella action card states", () => {
     expect(screen.getByText("2,495 GHO")).toBeInTheDocument()
     fireEvent.change(field, { target: { value: "1000" } })
     fireEvent.click(mainButton())
-    fireEvent.click(screen.getByRole("button", { name: "Start cooldown" }))
+    fireEvent.click(screen.getByRole("button", { name: "Cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(1_000))
   })
 

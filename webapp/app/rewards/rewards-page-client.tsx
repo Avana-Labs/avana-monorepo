@@ -334,8 +334,13 @@ export function RewardsPageClient() {
   const rewards = useWalletRewards(walletId)
   useHistoryBackfill(walletId, rewards)
   const questsByTab = useMemo(
-    () => buildQuestsByTab({ earned: t("Earned") }, rewards?.completedQuests ?? new Set()),
-    [t, rewards],
+    () => {
+      // A connected wallet has done the connect quest, whether or not Convex has recorded it yet.
+      const done = new Set(rewards?.completedQuests ?? [])
+      if (wallet) done.add("connect-wallet")
+      return buildQuestsByTab({ earned: t("Earned") }, done)
+    },
+    [t, rewards, wallet],
   )
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
   const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false

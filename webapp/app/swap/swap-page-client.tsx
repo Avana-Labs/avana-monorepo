@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -65,6 +65,8 @@ type SwapPageClientProps = {
   initialFrom?: string
   initialTo?: string
   returnHref?: string
+  /** An amount to start the Sell field on (an Ask AI swap proposal). */
+  initialAmount?: string
   /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
   embedded?: boolean
 }
@@ -95,6 +97,7 @@ export function SwapPageClient({
   initialFrom,
   initialTo,
   returnHref = "/",
+  initialAmount,
   embedded = false,
 }: SwapPageClientProps) {
   const { t } = useTranslation()
@@ -124,7 +127,7 @@ export function SwapPageClient({
   )
   const inputAssetId = pickedInputAssetId ?? defaultInputAssetId
   // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
-  const [amount, setAmount] = useState("")
+  const [amount, setAmount] = useState(() => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
   // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
   const keepSellAsset = () => setPickedInputAssetId((current) => current ?? inputAssetId)
   // Max slippage comes from Settings in the header only (Josue, 2 Dec 2026: no gear in the form): the value set there,
@@ -237,7 +240,6 @@ export function SwapPageClient({
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
-    const receiveLabel = `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`
     return {
       allowed: true,
       quoteId: quote.id,
@@ -252,8 +254,9 @@ export function SwapPageClient({
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      marketLabel: t("Buy"),
-      marketValue: receiveLabel,
+      // No Buy row: the review shows the Buy field just above.
+      marketLabel: "",
+      marketValue: "",
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
@@ -477,7 +480,7 @@ export function SwapPageClient({
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
     onReview: () => {
       if (previewUi) setStage("review")
     },
@@ -657,7 +660,7 @@ function SwapAssetField({
           <input
             value={amount}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(event.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
             className={`w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"

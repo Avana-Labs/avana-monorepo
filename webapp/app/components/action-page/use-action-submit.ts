@@ -4,6 +4,14 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { isUserRejection } from "@/app/lib/routers/user-rejection"
+
+/** A cancel in the wallet, thrown as the wallet's error or as an action's "You rejected the transaction." result. */
+export function isWalletCancel(error: unknown): boolean {
+  if (isUserRejection(error)) return true
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
+  return /you rejected the transaction|user rejected|user denied|rejected the request/i.test(message)
+}
 
 /** The banner an action page shows above its footer: a failed submit, or a gate such as a wrong network. */
 export type ActionOutcome = { tone: "error" | "success"; title: string; message: string }
@@ -45,6 +53,11 @@ export function useActionSubmit<Stage extends string>({
       try {
         await run()
       } catch (error) {
+        // A cancel just gives the button back: the review again, no red box (B7, 8 Dec 2026).
+        if (isWalletCancel(error)) {
+          setStage("review" as Stage)
+          return
+        }
         const fallback = t(fallbackMessage)
         if (process.env.NODE_ENV !== "production") console.error(error instanceof Error ? error.message : fallback)
         setOutcome({ tone: "error", title: t("Something went wrong"), message: actionErrorMessage(error, fallback) })

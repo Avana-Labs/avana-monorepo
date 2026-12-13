@@ -2,7 +2,7 @@ import { connection } from "next/server"
 import type { Metadata } from "next"
 import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
-import { parseUmbrellaTab, UMBRELLA_TAB_PARAM } from "@/app/lib/umbrella/tab-param"
+import { parseUmbrellaAsset, parseUmbrellaTab, UMBRELLA_ASSET_PARAM, UMBRELLA_TAB_PARAM } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaWorkspace } from "./umbrella-workspace"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { PageTransition } from "@/app/components/page-transition"
@@ -23,13 +23,16 @@ export default async function UmbrellaPage({
   // Render per request (see `instant` in app/layout.tsx).
   await connection()
   // `?tab=cooldown` (the header's "+" menu) opens the action sidebar on that tab; anything else opens on Stake.
-  const initialAction = parseUmbrellaTab((await searchParams)[UMBRELLA_TAB_PARAM])
+  const params = await searchParams
+  const initialAction = parseUmbrellaTab(params[UMBRELLA_TAB_PARAM])
+  // `&asset=USDC` (a Portfolio stake row's Unstake) opens on that reserve.
+  const initialAsset = parseUmbrellaAsset(params[UMBRELLA_ASSET_PARAM])
   // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
   if (await isSandboxRequest()) {
     return (
       <PageTransition>
         <SandboxUmbrellaBoundary>
-          <UmbrellaWorkspace initialAction={initialAction} />
+          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} />
         </SandboxUmbrellaBoundary>
       </PageTransition>
     )
@@ -46,7 +49,7 @@ export default async function UmbrellaPage({
     <PageTransition>
       {deployments.length ? (
         <UmbrellaProvider deployments={deployments}>
-          <UmbrellaWorkspace initialAction={initialAction} />
+          <UmbrellaWorkspace initialAction={initialAction} initialAsset={initialAsset} />
         </UmbrellaProvider>
       ) : (
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">

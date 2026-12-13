@@ -199,6 +199,9 @@ const FINANCIAL_TOOL_KINDS = {
   get_governance_proposal: "aave_governance",
   get_proposal_votes: "aave_governance",
   get_hubs: "aave_hubs",
+  propose_action: "action",
+  propose_swap: "swap",
+  list_checkins: "checkins",
 } as const
 
 type FinancialToolName = keyof typeof FINANCIAL_TOOL_KINDS

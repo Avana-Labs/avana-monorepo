@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "未受領",
+  "Staking reward": "ステーキング報酬",
   "Loop more": "Loop を追加",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "このサーバーでは Ask AI がまだ設定されていません。Avana サポートにお問い合わせください。",
   "Close umbrella actions": "アンブレラのアクションを閉じる",
@@ -1798,6 +1800,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "アンステーク可能",
   "Stake inside an open unstake window. You can unstake it now.": "開いているアンステークウィンドウ内のステークです。今すぐアンステークできます。",
   "Cooldown ends in": "クールダウン終了まで",
+  "Unstake in {time}": "{time}後にアンステーク",
   "Window closes in": "ウィンドウ終了まで",
   "Cooldown period": "クールダウン期間",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "進行中のクールダウンまたはアンステークウィンドウにあるあなたのステーク。スラッシングの対象のままです。",
@@ -2521,6 +2524,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} は近日公開",
   "This network isn't connected yet. Use Sandbox to try every feature.": "このネットワークはまだ接続されていません。サンドボックスですべての機能をお試しください。",
   "Use Sandbox": "サンドボックスを使う",
+  "Voice input": "音声入力",
+  "Stop listening": "聞き取りを停止",
+  "Reads from": "読み取り元",
+  "Resume": "再開",
+  "Pause": "一時停止",
+  "Delete": "削除",
+  "Open Umbrella": "Umbrellaを開く",
+  "Review action": "アクションを確認",
 }
 
 export default dict

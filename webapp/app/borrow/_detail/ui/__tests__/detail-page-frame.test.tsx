@@ -246,7 +246,7 @@ describe("detail phone action bar", () => {
   })
 
   // C23 (Josue, 7 Dec 2026): never three or four buttons on a phone. The main action stays in brand on the left; two or
-  // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect fees and Increase) go behind Manage.
+  // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect and Increase) go behind Manage.
   it("keeps two buttons, the rest in the Manage sheet, the pool's Increase among them", async () => {
     const onIncrease = vi.fn()
     const bar = render(
@@ -274,7 +274,7 @@ describe("detail phone action bar", () => {
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["Remove", "/actions/borrow/remove"],
-      ["Collect fees", "/actions/borrow/claim"],
+      ["Collect", "/actions/borrow/claim"],
     ])
     fireEvent.click(within(sheet).getByRole("button", { name: "Increase" }))
     expect(onIncrease).toHaveBeenCalledTimes(1)

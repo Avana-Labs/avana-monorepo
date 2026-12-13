@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -198,6 +198,16 @@ export function HomeSwapAction() {
     slippageBps,
   ])
 
+  // Load the review, pending and receipt steps once an amount is typed, so pressing Swap never flashes the generic
+  // "Amount / Continue" loading form between steps.
+  const hasAmount = amount.trim() !== ""
+  useEffect(() => {
+    if (!hasAmount) return
+    void import("@/app/components/action-page/action-review-stage")
+    void import("@/app/components/action-page/action-processing-stage")
+    void import("@/app/components/action-page/action-success-stage")
+  }, [hasAmount])
+
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
@@ -205,7 +215,6 @@ export function HomeSwapAction() {
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
-    const receiveLabel = `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
 
     return {
@@ -220,8 +229,9 @@ export function HomeSwapAction() {
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      marketLabel: t("Buy"),
-      marketValue: receiveLabel,
+      // No Buy row: the review shows the Buy field just above.
+      marketLabel: "",
+      marketValue: "",
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,
@@ -437,7 +447,7 @@ export function HomeSwapAction() {
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? `${amount.trim()} ${inputAsset.symbol}` : null),
+    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
     onReview: () => {
       if (previewUi) {
         setReviewPreviewUi(previewUi)
@@ -470,6 +480,8 @@ export function HomeSwapAction() {
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (
         <ActionReviewStage
           title={t("Review swap")}
+          // No title inside the action card (B21).
+          hideHeader
           preview={(reviewPreviewUi ?? previewUi)!}
           // Both sides of the swap, as on /swap and the Swap tabs (C14).
           buy={
@@ -486,7 +498,6 @@ export function HomeSwapAction() {
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
-          hideHeader
           amountVariant="raised"
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
@@ -628,7 +639,7 @@ function HomeSwapAssetField({
           <input
             value={amount}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(event.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
             // h-[1em] makes the <input> size to its line box exactly like the borrow tab's
             // amount <div>, so the Sell/Buy cards are the SAME height as the borrow cards and

@@ -109,8 +109,11 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
         // Product providers can replace this carousel several times during the
         // first hydration pass. Seed every replacement from the last rendered
         // phase, rather than x=0, so the track never snaps between mounts.
+        // The start snaps back to that card's left edge, so a page never opens on a card cut in half.
         const phase = syncKey ? (carouselPhaseByKey.get(syncKey) ?? 0) : 0
-        xRef.current = -nextWidth * phase
+        const offset = nextWidth * phase
+        const starts = Array.from(sequence.children, (child) => (child as HTMLElement).offsetLeft)
+        xRef.current = -(starts.filter((start) => start <= offset + 1).at(-1) ?? 0)
         track.style.transform = `translate3d(${xRef.current}px, 0, 0)`
         initialized = true
       }

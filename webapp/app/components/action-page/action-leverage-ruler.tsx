@@ -237,16 +237,19 @@ export function ActionLeverageRuler({
         style={{ gridTemplateColumns: `repeat(${ticks.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
       >
+        {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). */}
         {ticks.map((tick, index) => (
-          <span
+          <button
+            type="button"
             key={`${tick}-${index}`}
+            onClick={() => publishValue(tick)}
             className={cn(
-              "tabular-nums",
+              "tabular-nums transition-colors hover:text-foreground",
               index === 0 ? "text-left" : index === ticks.length - 1 ? "text-right" : "text-center",
             )}
           >
             {formatRulerTickLabel(tick, valueSuffix)}
-          </span>
+          </button>
         ))}
       </div>
 

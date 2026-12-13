@@ -208,9 +208,9 @@ describe("action stage flow UI", () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true)
   })
 
-  it("processing stage shows pending badge", () => {
+  it("processing stage has no status badge", () => {
     render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/lend" />)
     expect(screen.getByTestId("action-processing-stage")).toBeInTheDocument()
-    expect(screen.getByText("Pending")).toBeInTheDocument()
+    expect(screen.queryByText("Pending")).not.toBeInTheDocument()
   })
 })

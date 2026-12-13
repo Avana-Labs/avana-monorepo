@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Tidak diterima",
+  "Staking reward": "Hadiah staking",
   "Loop more": "Tambah Loop",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI belum disiapkan di server ini. Hubungi Dukungan Avana.",
   "Close umbrella actions": "Tutup tindakan Proteksi",
@@ -1773,6 +1775,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Siap di-unstake",
   "Stake inside an open unstake window. You can unstake it now.": "Stake di dalam jendela unstake yang terbuka. Anda dapat melakukan unstake sekarang.",
   "Cooldown ends in": "Cooldown berakhir dalam",
+  "Unstake in {time}": "Unstake dalam {time}",
   "Window closes in": "Jendela ditutup dalam",
   "Cooldown period": "Periode cooldown",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Stake Anda dalam cooldown aktif atau jendela unstake. Stake ini tetap dapat di-slash.",
@@ -2496,6 +2499,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} segera hadir",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Jaringan ini belum terhubung. Gunakan Sandbox untuk mencoba semua fitur.",
   "Use Sandbox": "Gunakan Sandbox",
+  "Voice input": "Input suara",
+  "Stop listening": "Berhenti mendengar",
+  "Reads from": "Baca dari",
+  "Resume": "Lanjutkan",
+  "Pause": "Jeda",
+  "Delete": "Hapus",
+  "Open Umbrella": "Buka Umbrella",
+  "Review action": "Tinjau aksi",
 }
 
 export default dict

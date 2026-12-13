@@ -323,15 +323,17 @@ describe("loop market detail", () => {
 })
 
 describe("loopHeadline", () => {
-  it("never quotes a Loop below the pool's own fee APR", async () => {
+  it("quotes the Net APY at the target leverage, negative when the borrow costs more than the fees (B17)", async () => {
     const { loopHeadline } = await import("../read-model")
     // Blue-chip at 80% CF and HF 1.20 is 3x: 34.8% fees against GHO 5.31% is 93.8% (design record, worked example).
     const blue = loopHeadline(0.348, 0.0531, 0.8, "blue-chip", 5)
     expect(blue.targetLeverage).toBeCloseTo(3, 9)
     expect(blue.netApy).toBeCloseTo(0.9378, 4)
-    // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY never reads below the fee APR.
+    // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY there reads negative.
     const thin = loopHeadline(0.03, 0.0531, 0.85, "blue-chip", 6.67)
-    expect(thin.targetLeverage).toBeCloseTo(1 / (1 - 0.85 / 1.2), 9)
-    expect(thin.netApy).toBe(0.03)
+    const L = 1 / (1 - 0.85 / 1.2)
+    expect(thin.targetLeverage).toBeCloseTo(L, 9)
+    expect(thin.netApy).toBeCloseTo(0.03 * L - 0.0531 * (L - 1), 9)
+    expect(thin.netApy).toBeLessThan(0)
   })
 })

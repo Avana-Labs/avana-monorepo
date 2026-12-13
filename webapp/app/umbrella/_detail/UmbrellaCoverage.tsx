@@ -40,10 +40,6 @@ export function UmbrellaOverview() {
     <section>
       <div className="mb-3">
         <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Overview")}</h2>
-        {/* The overview sums every reserve; the reserve card below shows one reserve at a time. */}
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          {t("Totals across all {count} reserves").replace("{count}", String(available.length))}
-        </p>
       </div>
       <div className="rounded-radius-md bg-card px-4 py-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

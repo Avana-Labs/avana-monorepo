@@ -217,14 +217,14 @@ describe("Borrow summaries", () => {
 
 // The A12 audit (3 Dec 2026): the two screens the first list missed.
 describe("Borrow pool Increase and Rewards Redeem summaries", () => {
-  it("Increase: each token added and the fees; the minimums and the slippage under Show more", () => {
+  it("Increase: the fees (each token added is its own card); the minimums and the slippage under Show more", () => {
     const rows = increaseSummaryRows(
       { expected: ["100", "0.03"], min: ["99", "0.0297"], feeLabel: "0.1 USDC" },
       ["USDC", "WETH"],
       NETWORK,
     )
     expectSummary(rows, {
-      always: ["USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      always: ["Avana Platform Fee", "Network cost"],
       more: ["Minimum received", "Max slippage"],
     })
   })

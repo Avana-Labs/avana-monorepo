@@ -347,8 +347,8 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
 
     const retry = await screen.findByRole("button", { name: "Try again" })
     expect(retry).toHaveAttribute("title", "Test funds could not be sent.")
-    // A failure brings the intro back.
-    expect(statuses()).toEqual(["listed", "listed", "listed"])
+    // A failure brings the intro back, each row saying whether it arrived: none did.
+    expect(statuses()).toEqual(["pending", "pending", "pending"])
     expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
     // An unfunded wallet is never marked done.
     expect(claim).not.toHaveBeenCalled()

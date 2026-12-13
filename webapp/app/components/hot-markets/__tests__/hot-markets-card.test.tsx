@@ -226,9 +226,10 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(captions.map((caption) => caption.getAttribute("data-hot-market-caption"))).toEqual([
       "deposits",
       "deposits",
-      "price",
+      "stake",
       "price",
     ])
+    expect(captions[2]?.textContent).toBe("Staking reward")
     expect(captions[0]?.textContent).toMatch(/^\$3(\.0+)?M deposits$/)
     expect(captions[1]?.textContent).toMatch(/^\$2\.50?M deposits$/)
     expect(captions[3]?.textContent).toMatch(/^\$3,000(\.00)?$/)

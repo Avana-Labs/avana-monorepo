@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { LoaderCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -7,6 +9,11 @@ import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-pa
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
+import type { GasRefillPhase } from "@/app/lib/onboarding/gas-refill"
+
+// The gas read and refill load on demand, so the wallet-balance code stays out of every page's first load.
+const GasRefillProbe = dynamic(() => import("./gas-refill-probe").then((mod) => mod.GasRefillProbe), { ssr: false })
+const refillGas = () => import("@/app/lib/onboarding/gas-refill").then((mod) => mod.refillGas())
 
 /** The footer's second button, a real step back (to the picker, Cancel, Back). */
 export type MainButtonSecondary = { label: string; onClick?: () => void; href?: string }
@@ -23,6 +30,18 @@ function StepIcon({ src }: { src?: string }) {
       <img src={sizedLocalIconSrc(src, 20)} alt="" width={18} height={18} className="size-[18px] object-contain" />
     </span>
   )
+}
+
+/**
+ * The action itself (ready, or ready with a risk) while the wallet's ETH is too low to pay for it: the button offers
+ * the testnet's gas refill first, the reason on the button ("Get gas"; "Gas tomorrow" once the day's refill is used).
+ */
+export function withGasStep(state: MainButtonState, low: boolean, phase: GasRefillPhase): MainButtonState {
+  if (!low || (state.kind !== "ready" && state.kind !== "warning")) return state
+  if (phase === "pending") return { kind: "working", label: "Getting gas…" }
+  if (phase === "wait") return { kind: "blocked", reason: "Gas tomorrow" }
+  if (phase === "failed") return { kind: "retry", onClick: () => void refillGas() }
+  return { kind: "step", label: "Get gas", onClick: () => void refillGas() }
 }
 
 /**
@@ -48,6 +67,8 @@ export function ActionMainButton({
   className?: string
 }) {
   const { t } = useTranslation()
+  const [gas, setGas] = useState<{ low: boolean; phase: GasRefillPhase }>({ low: false, phase: "idle" })
+  state = withGasStep(state, gas.low, gas.phase)
   const look = mainButtonLook(state)
   const fill = (key: string) =>
     Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, value === undefined ? "" : String(value)), t(key))
@@ -95,7 +116,14 @@ export function ActionMainButton({
         {content}
       </button>
     )
-  if (!secondary && !sticky && !framed) return primary
+  const probe = <GasRefillProbe onChange={setGas} />
+  if (!secondary && !sticky && !framed)
+    return (
+      <>
+        {probe}
+        {primary}
+      </>
+    )
   return (
     <div
       className={cn(
@@ -116,6 +144,7 @@ export function ActionMainButton({
           {t(secondary.label)}
         </button>
       )}
+      {probe}
       {primary}
     </div>
   )

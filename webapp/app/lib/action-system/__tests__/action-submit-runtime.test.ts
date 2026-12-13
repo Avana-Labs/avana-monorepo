@@ -50,7 +50,7 @@ describe("runActionSubmitFlow", () => {
     vi.useRealTimers()
   })
 
-  it("keeps a submitted on-chain action pending beyond the simulated action deadline", async () => {
+  it("keeps a signing on-chain action pending beyond the simulated action deadline", async () => {
     vi.useFakeTimers()
     try {
       const onStage = vi.fn()
@@ -58,7 +58,7 @@ describe("runActionSubmitFlow", () => {
       const receipt = new Promise<{ receipt: { status: string } }>((resolve) => { confirm = resolve })
       const result = runActionSubmitFlow({ simulated: false, timeoutMs: 0, onStage, execute: () => receipt })
       await vi.advanceTimersByTimeAsync(31_000)
-      expect(onStage).toHaveBeenLastCalledWith("submitted")
+      expect(onStage).toHaveBeenLastCalledWith("processing")
       confirm({ receipt: { status: "success" } })
       await expect(result).resolves.toEqual({ receipt: { status: "success" } })
       expect(onStage).toHaveBeenLastCalledWith("reconciled")

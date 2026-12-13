@@ -1,5 +1,6 @@
 "use client"
 
+import { isWalletCancel } from "@/app/components/action-page/use-action-submit"
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useEffect, useState, type ReactNode } from "react"
 import { formatUnits, parseUnits } from "viem"
@@ -48,8 +49,9 @@ const tabs = [
 ] as const
 const titles: Record<UmbrellaTransaction["action"], string> = {
   stake: "Stake",
-  claim: "Claim rewards",
-  cooldown: "Start cooldown",
+  // One word, as the tab: no title text in the card (B21).
+  claim: "Claim",
+  cooldown: "Cooldown",
   unstake: "Unstake",
   stakeSupply: "Stake",
   withdrawSupply: "Withdraw",
@@ -221,14 +223,15 @@ export function UmbrellaSidebar({
   const cooldown = cooldownView(t, market, position)
   const status = cooldown.status
   const canCooldown = plan.canStart
-  const hasRewards = position?.rewards.some((reward) => reward.amount > 0n) ?? false
+  // Dust that rounds to $0.00 is no reward: "Claim 0.00 GHO" read as enabled with nothing to claim (B23).
+  const hasRewards = (position?.rewards.some((reward) => reward.amount > 0n) ?? false) && (claimValue ?? 0) >= 0.005
   const blockedReason =
     entry.marketError || entry.walletError
       ? "Market data is unavailable. Retrying automatically."
       : tab === "stake" && !market.active
         ? "This coverage scope is inactive."
         : tab === "claim" && !hasRewards
-          ? "No rewards to claim"
+          ? "No rewards yet"
           : tab === "cooldown" && !canCooldown
             ? "Start a new cooldown when the current window has closed."
             : cooldownEditable && (amount <= 0n || amount > limit)
@@ -427,6 +430,7 @@ export function UmbrellaSidebar({
     ) : review ? (
       <ActionReviewStage
         title={`Review ${title.toLowerCase()}`}
+        hideHeader
         preview={preview}
         primaryLabel={title}
         onPrimary={() => void submit()}
@@ -448,8 +452,9 @@ export function UmbrellaSidebar({
           setInput(value)
           if (tab === "cooldown") setCooldownTyped(true)
         }}
-        preview={preview}
         nextStep={nextStep}
+        // The slashing note is Review's banner; the Stake button stays the brand "Stake 1,000 GHO" (B19).
+        preview={tab === "stake" ? { ...preview, risk: null } : preview}
         assetSymbol={market.symbol}
         assetOptions={session.entries
           .filter((item) => item.market)
@@ -484,7 +489,8 @@ export function UmbrellaSidebar({
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
         outcome={
-          currentTransaction?.error
+          // A cancel in the wallet just gives the button back (B7).
+          currentTransaction?.error && !isWalletCancel(currentTransaction.error)
             ? { tone: "error", title: "Transaction failed", message: currentTransaction.error }
             : null
         }

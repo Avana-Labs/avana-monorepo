@@ -15,6 +15,7 @@ import {
   sandboxSimulationUnavailable,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
+import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -95,8 +96,25 @@ async function walletReadForTurn(
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
   if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot)
-  return walletDataUnavailable(withTurnWallet(ctx, turn.wallet ?? undefined))
+  if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
+  const onchain = await chainSnapshot(ctx, turn.wallet)
+  if (!onchain) return { empty: true, dataSource: "onchain", message: CHAIN_EMPTY }
+  return { ...fromSandbox(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE }
 }
+
+const CHAIN_NOTE =
+  "On-chain positions from Avana's indexer, as of asOf (ms). Totals are the Portfolio's last daily figures; current values may have moved since."
+const CHAIN_EMPTY = "No Avana positions found for this wallet yet."
+
+export const activityForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns"), limit: v.optional(v.number()) },
+  handler: async (ctx, { turnId, limit }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    if (turn.sandboxSnapshot) return { simulated: true, message: "Sandbox Activity stays in the browser tab." }
+    if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
+    return { dataSource: "onchain", rows: await chainActivity(ctx, turn.wallet, limit) }
+  },
+})
 
 export const portfolio = query({ args: {}, handler: (ctx) => walletDataUnavailable(ctx) })
 

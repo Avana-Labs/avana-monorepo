@@ -1,4 +1,4 @@
-import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
+import { decodeEventLog, encodeFunctionData, formatUnits, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { approveCall, ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
 import { sendRouterCall } from "@/app/lib/routers/send"
@@ -22,7 +22,7 @@ import {
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
 import {
   TransactionRevertedError,
-  approveUnlimited,
+  approveExact,
   defaultId,
   swapRecord,
   type SwapChain,
@@ -146,8 +146,9 @@ export async function permitForSwap(args: {
   if (toPermit2 < amount && wallet.batch) {
     // Tokens such as USDT refuse to change a non-zero allowance.
     if (toPermit2 > 0n) wallet.batch.queued.push(approveCall(token, permit2, 0n))
-    wallet.batch.queued.push(approveCall(token, permit2, maxUint256))
-  } else if (toPermit2 < amount) await approveUnlimited(chain, wallet, token, permit2, toPermit2, args.onApproval)
+    // Exactly this swap's amount, which Permit2 hands the router in the same batch: no standing allowance is left.
+    wallet.batch.queued.push(approveCall(token, permit2, amount))
+  } else if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, amount, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({
     address: permit2,

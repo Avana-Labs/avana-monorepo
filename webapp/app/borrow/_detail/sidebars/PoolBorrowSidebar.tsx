@@ -5,7 +5,6 @@ import dynamic from "next/dynamic"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
-import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import { cn } from "@/lib/utils"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -15,8 +14,6 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { bandForAction, poolNftOptions, type PoolNftOption } from "@/app/lib/borrow-system/pool-groups"
 import {
   DetailRailFrame,
-  POOL_START_TAB_ITEMS,
-  POOL_SWAP_TAB,
   POOL_TAB_ITEMS,
   RAIL_TOP,
   SIDEBAR_CLASS,
@@ -34,9 +31,9 @@ type Props = {
   className?: string
 }
 
-type SidebarTab = "pledge" | "remove" | "claim" | "increase" | "swap"
+type SidebarTab = "pledge" | "remove" | "increase" | "claim"
 
-const POOL_TAB_IDS: readonly SidebarTab[] = ["pledge", "remove", "claim", "increase", "swap"]
+const POOL_TAB_IDS: readonly SidebarTab[] = ["pledge", "remove", "increase", "claim"]
 
 export function PoolBorrowSidebar({ detail, bandSlugs, className }: Props) {
   return (
@@ -146,17 +143,14 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
   const band = usePoolBand(detail, bandSlugs)
-  // The Swap tab acts on no NFT: the band and picker stay the Pledge tab's.
-  const actionKind = tab === "pledge" || tab === "swap" ? "supply" : tab
+  const actionKind = tab === "pledge" ? "supply" : tab
   const bandId = band.bandFor(actionKind)
   // Only the NFTs this tab acts on: unpledged LP to pledge, pledged NFTs otherwise.
   const tabOptions = band.options.filter((option) => (actionKind === "supply") === (option.source === "wallet"))
+  // Increase picks its pledged NFT by value on its own card.
   const showPicker =
-    tab !== "swap" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
-  const tabs: readonly { id: SidebarTab; label: string }[] =
-    pledgedPositions.length || tab === "increase"
-      ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }, POOL_SWAP_TAB]
-      : POOL_START_TAB_ITEMS
+    tab !== "increase" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
+  const tabs: readonly { id: SidebarTab; label: string }[] = POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(
@@ -187,7 +181,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
           )
         ) : null}
 
-        {/* With nothing pledged, Remove and Collect fees still show their card: its button pledges (spec decision 3). */}
+        {/* With nothing pledged, Remove, Increase and Collect still show their card: its button pledges (spec decision 3). */}
         {tab === "remove" ? (
           embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
@@ -203,20 +197,16 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
           )
         ) : null}
-        {tab === "increase" && authedWallet ? (
+        {tab === "increase" ? (
           <PledgedLiquidityIncrease
-            key={`${authedWallet}:${detail.id}`}
-            wallet={authedWallet}
+            key={`${authedWallet ?? "guest"}:${detail.id}`}
+            wallet={authedWallet ?? ""}
             marketId={pool.id}
             positions={pledgedPositions}
             valuesUsd={pledgedValuesUsd}
-          />
-        ) : null}
-        {tab === "swap" ? (
-          <SidebarSwapAction
-            key="swap"
-            symbols={[detail.hero.visuals[0]?.symbol, detail.hero.visuals[1]?.symbol]}
-            returnHref={closeHref}
+            closeHref={closeHref}
+            onPledge={() => setTab("pledge")}
+            pairSymbols={lpPairSymbols}
           />
         ) : null}
     </DetailRailFrame>

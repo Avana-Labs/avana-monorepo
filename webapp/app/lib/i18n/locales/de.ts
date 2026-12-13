@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Nicht erhalten",
+  "Staking reward": "Staking-Belohnung",
   "Loop more": "Loop erhöhen",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI ist auf diesem Server noch nicht eingerichtet. Wende dich an den Avana-Support.",
   "Close umbrella actions": "Umbrella-Aktionen schließen",
@@ -1831,6 +1833,7 @@ const dict: TranslationDictionary = {
   "Ready to unstake": "Bereit zum Unstaken",
   "Stake inside an open unstake window. You can unstake it now.": "Stake in einem offenen Unstake-Fenster. Du kannst ihn jetzt unstaken.",
   "Cooldown ends in": "Cooldown endet in",
+  "Unstake in {time}": "Auszahlung in {time}",
   "Window closes in": "Fenster schließt in",
   "Cooldown period": "Cooldown-Dauer",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Dein Stake in einem aktiven Cooldown oder Unstake-Fenster. Er bleibt slashbar.",
@@ -2554,6 +2557,14 @@ const dict: TranslationDictionary = {
   "{network} is coming soon": "{network} kommt bald",
   "This network isn't connected yet. Use Sandbox to try every feature.": "Dieses Netzwerk ist noch nicht verbunden. Nutze die Sandbox, um jede Funktion auszuprobieren.",
   "Use Sandbox": "Sandbox nutzen",
+  "Voice input": "Spracheingabe",
+  "Stop listening": "Zuhören beenden",
+  "Reads from": "Liest von",
+  "Resume": "Fortsetzen",
+  "Pause": "Pausieren",
+  "Delete": "Löschen",
+  "Open Umbrella": "Umbrella öffnen",
+  "Review action": "Aktion prüfen",
 }
 
 export default dict
