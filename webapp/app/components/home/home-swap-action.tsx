@@ -215,7 +215,6 @@ export function HomeSwapAction() {
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
-    const receiveLabel = `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
 
     return {
@@ -230,8 +229,9 @@ export function HomeSwapAction() {
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      marketLabel: t("Buy"),
-      marketValue: receiveLabel,
+      // No Buy row: the review shows the Buy field just above.
+      marketLabel: "",
+      marketValue: "",
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,

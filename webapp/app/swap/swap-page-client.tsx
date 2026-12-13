@@ -240,7 +240,6 @@ export function SwapPageClient({
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
-    const receiveLabel = `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`
     return {
       allowed: true,
       quoteId: quote.id,
@@ -255,8 +254,9 @@ export function SwapPageClient({
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      marketLabel: t("Buy"),
-      marketValue: receiveLabel,
+      // No Buy row: the review shows the Buy field just above.
+      marketLabel: "",
+      marketValue: "",
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
