@@ -1,4 +1,4 @@
-import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
+import { decodeEventLog, encodeFunctionData, formatUnits, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { approveCall, ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
 import { sendRouterCall } from "@/app/lib/routers/send"
