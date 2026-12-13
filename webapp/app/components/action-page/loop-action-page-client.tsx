@@ -662,7 +662,11 @@ export function LoopActionPageClient({
         ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
-        preview: reviewedUi,
+        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
+        preview:
+          kind === "loop" && quote.allowed && quote.after.debtValueUsd > quote.before.debtValueUsd
+            ? { ...reviewedUi, amountUsd: quote.after.debtValueUsd - quote.before.debtValueUsd }
+            : reviewedUi,
         verb: kind === "close" ? "Close" : primaryVerb,
         feeAction: null,
       })
