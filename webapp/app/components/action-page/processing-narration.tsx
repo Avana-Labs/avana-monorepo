@@ -123,13 +123,21 @@ function usePrefersReducedMotion() {
   return reduce
 }
 
-export function ProcessingNarration({ verb }: { verb: string }) {
+/**
+ * `waiting`: the wallet has not signed yet (or the chain has not taken the transaction): the first line stays the
+ * current one, so no step reads done before the wallet signs (B5, 8 Dec 2026).
+ */
+export function ProcessingNarration({ verb, waiting = false }: { verb: string; waiting?: boolean }) {
   const { t } = useTranslation()
   const lines = useMemo(() => processingNarrationScript(verb), [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)
 
   useEffect(() => {
+    if (waiting) {
+      setShown(1)
+      return
+    }
     if (reduceMotion) {
       setShown(lines.length)
       return
@@ -142,7 +150,7 @@ export function ProcessingNarration({ verb }: { verb: string }) {
       if (revealed >= lines.length) window.clearInterval(id)
     }, LINE_MS)
     return () => window.clearInterval(id)
-  }, [lines, reduceMotion])
+  }, [lines, reduceMotion, waiting])
 
   return (
     <ol data-testid="processing-narration" aria-live="polite" className="space-y-3 border-t border-border pt-4">

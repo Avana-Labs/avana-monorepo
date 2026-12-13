@@ -305,7 +305,8 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
       href: actionPagePath("loop", "loop", { market: offer.marketId, return: RETURN_HREF }),
     }),
     umbrella: () => ({
-      label: t("Reward APR"),
+      // The staking reward, never GHO's market rate (B3).
+      label: t("Staking reward"),
       action: t("Stake"),
       href: offer.href ?? "/umbrella",
     }),

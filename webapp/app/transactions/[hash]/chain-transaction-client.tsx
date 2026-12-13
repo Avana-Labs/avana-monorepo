@@ -53,7 +53,15 @@ export function ChainTransactionClient({ hash }: { hash: string }) {
       priceOf,
       formatUsd: exact,
     })
-    body = <TransactionReceipt data={{ ...view.data, metrics: view.details }} />
+    body = (
+      <TransactionReceipt
+        data={{
+          ...view.data,
+          metrics: view.details,
+          ...(explorer ? { hashHref: explorer.href, hashExternal: true, explorerLabel: explorer.label } : {}),
+        }}
+      />
+    )
   } else if (state.phase === "loading") {
     body = <ReceiptSkeleton />
   } else {

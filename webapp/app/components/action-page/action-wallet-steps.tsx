@@ -110,7 +110,8 @@ export function ActionWalletSteps({
     // Plain lines under a thin divider, as the summary above them (A12): no filled box on the review.
     <div className="border-t border-border/70 pt-1" data-testid="action-wallet-steps">
       <div className={cn(ACTION_INSET_CLASS, "pb-1 pt-3.5 text-[14px] text-muted-foreground")}>{t("Wallet steps")}</div>
-      <ol className="pb-2">
+      {/* The number is drawn once, by the span: no list marker as well ("1. 1Confirm in wallet", B2). */}
+      <ol className="list-none pb-2 pl-0">
         {shown.map((step, index) => {
           const { prefix, text } = walletStepLabel(step, actionLabel, t)
           const status = statuses?.[index]
@@ -128,9 +129,9 @@ export function ActionWalletSteps({
             >
               {status ? (
                 <StatusIcon status={status} />
-              ) : (
+              ) : shown.length > 1 ? (
                 <span className="w-4 shrink-0 text-center text-[12px] tabular-nums text-muted-foreground">{index + 1}</span>
-              )}
+              ) : null}
               <span className="min-w-0 flex-1">
                 {prefix ? (
                   <>

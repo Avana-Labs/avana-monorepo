@@ -26,7 +26,7 @@ describe("detail page loading shell", () => {
       "mt-0",
       "mb-12",
       "Borrow",
-      ["Pledge", "Remove", "Collect fees", "Swap"],
+      ["Pledge", "Remove", "Increase", "Collect"],
     ],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", "mt-0", "mb-12", "Borrow", ["Borrow", "Repay", "Swap"]],
     [

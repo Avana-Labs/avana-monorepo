@@ -155,7 +155,7 @@ export const DETAIL_MOBILE_BARS = {
     main: { kind: "supply", label: "Pledge" },
     more: [
       { kind: "remove", label: "Remove" },
-      { kind: "claim", label: "Collect fees" },
+      { kind: "claim", label: "Collect" },
     ],
   },
 } as const satisfies Record<DetailProduct, { main: MobileAction; more: readonly MobileAction[] }>

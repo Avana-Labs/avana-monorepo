@@ -35,6 +35,18 @@ export function walletChainName(key: ChainKey): string {
   return (id === 31337 || id === 31338) && enabledChainKeys().length === 1 ? "Anvil" : CHAIN_NAMES[key]
 }
 
+/** The testnets' own names, as the wallet shows them. */
+const TESTNET_NAMES: Readonly<Record<number, string>> = { 11155111: "Ethereum Sepolia", 84532: "Base Sepolia" }
+
+/**
+ * A chain key as a user reads it: "Ethereum Sepolia" on the testnet, "Ethereum" on mainnet, never the bare key
+ * ("ethereum" in the Borrow asset picker, B8). Any other text is returned as it is.
+ */
+export function networkLabel(key: string): string {
+  if (!(CHAIN_KEYS as readonly string[]).includes(key)) return key
+  return TESTNET_NAMES[chainIds()[key as ChainKey]] ?? CHAIN_NAMES[key as ChainKey]
+}
+
 /** The chain an EVM chain id belongs to on this network, or null for any other chain. */
 export function chainKey(chainId: number | undefined): ChainKey | null {
   if (chainId === undefined) return null

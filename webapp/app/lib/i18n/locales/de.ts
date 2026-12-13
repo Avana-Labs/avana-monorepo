@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Not received": "Nicht erhalten",
+  "Staking reward": "Staking-Belohnung",
   "Loop more": "Loop erhöhen",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI ist auf diesem Server noch nicht eingerichtet. Wende dich an den Avana-Support.",
   "Close umbrella actions": "Umbrella-Aktionen schließen",

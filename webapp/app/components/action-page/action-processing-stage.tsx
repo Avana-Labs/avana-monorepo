@@ -63,7 +63,10 @@ export function ActionProcessingStage({
           {/* The ProcessingNarration animation above already narrates each step per verb;
               a second executionSteps list here (e.g. "Confirm in wallet" / "Submit") was
               redundant across every action, so it's intentionally not rendered. */}
-          <ProcessingNarration verb={verb} />
+          <ProcessingNarration
+            verb={verb}
+            waiting={stage === "approve_allowance" || stage === "wallet_sign" || stage === "processing"}
+          />
         </div>
       </ActionCard>
 

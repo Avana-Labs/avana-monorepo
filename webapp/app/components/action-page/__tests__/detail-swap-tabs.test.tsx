@@ -87,14 +87,11 @@ describe("detail pages: Swap is a tab, the action stays alone", () => {
     expectActionAlone("swap-action")
   })
 
-  it("Borrow pool: Pledge | Remove | Collect fees | Swap, the Swap tab prefilled with the pool's tokens", async () => {
+  // B11 (Josue, 8 Dec 2026): four one-word tabs, no Swap tab on a pool.
+  it("Borrow pool: Pledge | Remove | Increase | Collect, with no Swap tab", () => {
     render(<PoolBorrowSidebar detail={poolDetail} />)
-    expect(tabLabels()).toEqual(["Pledge", "Remove", "Collect fees", "Swap"])
+    expect(tabLabels()).toEqual(["Pledge", "Remove", "Increase", "Collect"])
     expectActionAlone("borrow-supply")
-
-    fireEvent.click(screen.getByRole("tab", { name: "Swap" }))
-    expect(await screen.findByTestId("swap-action")).toHaveAttribute("data-symbols", "WETH,USDC")
-    expectActionAlone("swap-action")
   })
 
   // Empty-states spec, decision 9 (Josue, 2 Dec 2026): the Borrow asset panel gets the same Swap tab.
@@ -128,7 +125,6 @@ describe("Swap tab bundle", () => {
     for (const file of [
       "app/loop/_detail/sidebars/MarketSidebar.tsx",
       "app/lend/_detail/sidebars/LendSidebar.tsx",
-      "app/borrow/_detail/sidebars/PoolBorrowSidebar.tsx",
       "app/borrow/_detail/sidebars/AssetTokenSidebar.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")

@@ -1,11 +1,10 @@
 "use client"
 
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
-import { useRef, useState, type FormEvent } from "react"
+import { useMemo, useRef, useState } from "react"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
-import { Button } from "@/components/ui/button"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { adapterFor, chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
@@ -15,17 +14,30 @@ import { formatTokenAmount } from "@/app/lib/format"
 import { buildPull } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
+import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
-import { useTransactAccess } from "@/app/lib/transact-access"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { ActionSummary } from "@/app/components/action-page/action-metrics"
-import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
+import { cn } from "@/lib/utils"
+import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
-import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
+import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
+import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
+import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
+
+/**
+ * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
+ * Collect (B10, 8 Dec 2026): one amount card per token with its balance and Max, the fee, network cost, collateral and
+ * health factor rows, the brand "Increase" button, then Review, the wallet's one prompt and the receipt.
+ */
 
 const tokenLabel = (value: bigint, decimals: number) => formatTokenAmount(Number(formatUnits(value, decimals)))
-
 const approvalAbi = parseAbi(["function approve(address spender, uint256 amount) returns (bool)"])
 const amountBps = 9_900n
 const bps = 10_000n
@@ -35,8 +47,6 @@ function tokenScale(decimals: number): bigint {
   const scale = 10n ** BigInt(decimals)
   return scale
 }
-
-/** How long the increase's signature stays valid on chain. */
 
 /** A reviewed increase: the `AvanaBorrowRouter.addLiquidity` arguments, its fee and what the review showed. */
 type Quote = {
@@ -53,11 +63,12 @@ type Quote = {
   feeLabel: string
   expected: readonly [string, string]
   min: readonly [string, string]
+  addedUsd: number
 }
 
 /**
- * A reviewed increase's summary rows (A12): each token's amount added and the fees always show; the minimums the call
- * accepts and the slippage they allow open under "Show more".
+ * A reviewed increase's summary rows (A12): the fee and network cost always show; the minimums the call accepts and
+ * the slippage they allow open under "Show more".
  */
 export function increaseSummaryRows(
   quote: Pick<Quote, "expected" | "min" | "feeLabel">,
@@ -66,8 +77,6 @@ export function increaseSummaryRows(
 ): ActionMetricRow[] {
   const symbol = (index: number) => symbols?.[index] ?? ""
   return [
-    { id: "increase-amount0", label: symbol(0), value: `${quote.expected[0]} ${symbol(0)}` },
-    { id: "increase-amount1", label: symbol(1), value: `${quote.expected[1]} ${symbol(1)}` },
     { id: "summary-fee", label: "Avana Platform Fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
     {
       id: "summary-network-cost",
@@ -85,17 +94,22 @@ export function increaseSummaryRows(
   ]
 }
 
-function units(value: string, decimals: number, invalid: string) {
-  const input = value.trim()
+/** A typed amount in the token's units; null for text that is no amount or past the token's precision. */
+function units(value: string, decimals: number): bigint | null {
+  const input = value.trim().replace(/,/g, "")
   if (!input) return 0n
-  if (!/^\d+(\.\d+)?$/.test(input) || (input.split(".")[1]?.length ?? 0) > decimals) {
-    throw new Error(invalid)
-  }
+  if (!/^\d*(\.\d*)?$/.test(input) || input === "." || (input.split(".")[1]?.length ?? 0) > decimals) return null
   return parseUnits(input, decimals)
 }
 
 export function PledgedLiquidityIncrease({
-  wallet, marketId, positions, valuesUsd,
+  wallet,
+  marketId,
+  positions,
+  valuesUsd,
+  closeHref,
+  onPledge,
+  pairSymbols,
 }: {
   wallet: string
   marketId: string
@@ -103,90 +117,126 @@ export function PledgedLiquidityIncrease({
   positions: readonly UserCollateralPosition[]
   /** Each NFT's value in USD, by position id. */
   valuesUsd?: Readonly<Record<string, number>>
+  closeHref?: string
+  /** With nothing pledged, the button pledges first: the Pledge tab. */
+  onPledge?: () => void
+  /** The pool's two token symbols, for the cards before the market's details load (a guest's card). */
+  pairSymbols?: readonly [string, string]
 }) {
   const { t } = useTranslation()
-  const { compact } = useCurrency()
-  const access = useTransactAccess()
-  const networkCostLabel = useNetworkCostLabel("borrow-increase")
+  const { exact, compact } = useCurrency()
+  const session = useBorrowSessionContextOptional()
+  const balances = useConvexProductWalletBalances(wallet)
   // C15: the largest pledged NFT until another is picked.
   const [pickedId, setPositionId] = useState("")
-  const positionId = positions.some((position) => position.id === pickedId) ? pickedId : (positions[0]?.id ?? "")
+  const position = positions.find((entry) => entry.id === pickedId) ?? positions[0]
   const [amounts, setAmounts] = useState<[string, string]>(["", ""])
+  const [stage, setStage] = useState<ActionStage>("configure")
   const [quote, setQuote] = useState<Quote | null>(null)
-  const [status, setStatus] = useState("")
+  const [hash, setHash] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const refs = chainBorrowRefs(wallet)
   // The NFT's own band market (its recorded market); the pool's canonical band until one is chosen.
-  const bandSlug = positions.find((position) => position.id === positionId)?.marketId ?? marketId
+  const bandSlug = position?.marketId ?? marketId
   const market = refs?.markets?.find((row) => row.poolSlug === bandSlug)
-  const symbols = market?.tokenSymbols
+  const symbols = market?.tokenSymbols?.length === 2 ? market.tokenSymbols : pairSymbols
+  const decimals = market?.tokenDecimals?.length === 2 ? market.tokenDecimals : undefined
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (pending.current || access !== "ready") return
+  const priceUsd = (index: number) => {
+    const token = market?.tokens?.[index]
+    const price = refs?.tokenPrices?.find((p) => p.chainId === market?.chainId && p.token.toLowerCase() === token?.toLowerCase())
+    return price ? Number(price.priceUsd8) / 1e8 : 0
+  }
+  const balanceOf = (index: number) => {
+    const symbol = symbols?.[index]?.toLowerCase()
+    const row = balances?.find((b) => b.sourceType === "wallet" && (b.assetId === symbol || b.symbol?.toLowerCase() === symbol))
+    return { amount: row?.amount ?? 0, exact: row?.exactAmount ?? String(row?.amount ?? 0) }
+  }
+
+  const parsed = decimals ? ([units(amounts[0], decimals[0]), units(amounts[1], decimals[1])] as const) : ([null, null] as const)
+  const typedUsd = [0, 1].map((i) => Number(amounts[i]?.replace(/,/g, "") || 0) * priceUsd(i))
+  const addedUsd = typedUsd[0]! + typedUsd[1]!
+  const entered = (parsed[0] ?? 0n) > 0n || (parsed[1] ?? 0n) > 0n
+  const short = symbols ? [0, 1].find((i) => Number(amounts[i]?.replace(/,/g, "") || 0) > balanceOf(i).amount) : undefined
+
+  // The pledged value of the band and its account's health factor: the increase adds to both.
+  const bandValueUsd = positions.filter((p) => p.marketId === bandSlug).reduce((sum, p) => sum + (valuesUsd?.[p.id] ?? 0), 0)
+  const debt = session?.state.accounts[wallet]?.debtPositions.find((d) => d.marketId === bandSlug && d.accountHealthFactorWad !== undefined)
+  const hfBefore = debt?.accountHealthFactorWad !== undefined ? Number(debt.accountHealthFactorWad) / 1e18 : null
+  const hfAfter = hfBefore !== null && bandValueUsd > 0 ? (hfBefore * (bandValueUsd + addedUsd)) / bandValueUsd : null
+
+  const feeEstimate = useMemo(() => {
+    if (!refs || !market) return null
+    const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
+    const { fee, feeReserveId } = lpValueFee(frontendFeeRules(), "pledge", BigInt(Math.round(addedUsd * 1e6)), reserves)
+    const reserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)
+    return formatTokenAmount(Number(formatUnits(fee, reserve?.decimals ?? 6)), (reserve?.assetSlug ?? "").toUpperCase())
+  }, [addedUsd, market, refs])
+
+  const pair = symbols ? `${symbols[0]} / ${symbols[1]}` : ""
+  const metrics: ActionMetricRow[] = [
+    { id: "collateral-after", label: "Collateral", value: exact(bandValueUsd + addedUsd), before: exact(bandValueUsd), after: exact(bandValueUsd + addedUsd) },
+    ...(hfBefore !== null && hfAfter !== null
+      ? [{ id: "health-factor", label: "Health factor", value: hfAfter.toFixed(2), before: hfBefore.toFixed(2), after: hfAfter.toFixed(2) }]
+      : []),
+  ]
+  const blocked =
+    parsed[0] === null || parsed[1] === null
+      ? STATUS_LINES.invalidAmount
+      : short !== undefined
+        ? t("Insufficient {symbol}").replace("{symbol}", symbols![short]!)
+        : null
+  const preview: ActionPreviewUi | null =
+    symbols && entered
+      ? {
+          allowed: !blocked,
+          amountLabel: "",
+          amountUsdLabel: exact(typedUsd[0]!),
+          rateLabel: "",
+          rateValue: "",
+          marketLabel: "Pool",
+          marketValue: pair,
+          balanceLabel: "Balance",
+          balanceValue: formatTokenAmount(balanceOf(0).amount),
+          maxAmount: null,
+          metrics,
+          platformFeeLabel: feeEstimate ?? "—",
+          risk: null,
+          blockedReason: blocked,
+          blockedCta: blocked,
+          validationErrors: [],
+          warnings: [],
+        }
+      : null
+
+  const setAmount = (index: 0 | 1, value: string) => {
+    setQuote(null)
+    setFailure(null)
+    setAmounts(index === 0 ? [value, amounts[1]] : [amounts[0], value])
+  }
+
+  /** Simulates the increase on the chain and opens Review with what it adds and its fee. */
+  const review = async () => {
+    if (pending.current || !refs || !market || !symbols || !decimals || !position?.positionKey) return
     pending.current = true
     setBusy(true)
-    setStatus("")
+    setFailure(null)
     try {
-      if (!market || !refs || market.tokens?.length !== 2 || market.tokenDecimals?.length !== 2 || !symbols) throw new Error(t("Market details are still loading."))
       const adapter = adapterFor(refs, market)
-      const positionKey = positions.find((position) => position.id === positionId)?.positionKey
-      if (!adapter || !positionKey) throw new Error(t("Choose the pledged position to increase."))
       const client = chainPublicClient(market.chainId)
-      if (!client) throw new Error(t("This network is not available."))
+      if (!adapter || !client || market.tokens?.length !== 2) throw new Error(t("This network is not available."))
       const [token0, token1] = market.tokens as readonly [Address, Address]
-      const [decimals0, decimals1] = market.tokenDecimals as readonly [number, number]
-      const to = adapter.aaveAdapter as Address
-      const account = wallet as Address
-      if (quote) {
-        if (Date.now() >= quote.expiresAt) throw new Error(t("The quote expired. Review the increase again."))
-        const routers = routerAddresses(quote.chainId)
-        if (!routers) throw new Error(t(ROUTERS_UNAVAILABLE))
-        const signer = await connectedBorrowWallet(quote.chainId)
-        if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
-        // One router transaction: both tokens and the fee pulled with one signature, the fee inside the same call.
-        const chain = viemRouterChain(client)
-        const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
-        const pull = await buildPull({
-          chain,
-          wallet: signer,
-          spender: routers.borrowRouter,
-          permit2: routers.permit2,
-          legs: [
-            { token: quote.tokens[0], amount: quote.amounts[0] },
-            { token: quote.tokens[1], amount: quote.amounts[1] },
-            { token: quote.feeToken, amount: quote.fee },
-          ],
-          deadline,
-        })
-        const data = encodeFunctionData({
-          abi: avanaBorrowRouterAbi,
-          functionName: "addLiquidity",
-          args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
-        })
-        const sent = await sendRouterCall({ chain, wallet: signer, call: { to: routers.borrowRouter, data } }).catch((error: unknown) => {
-          if (error instanceof Error && error.name === "RouterCallRejectedError") throw new Error(t("The chain could not quote this increase. Check the amounts and your balances."))
-          throw error
-        })
-        if (sent.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
-        setQuote(null)
-        setAmounts(["", ""])
-        setStatus(t("Liquidity increased."))
-        requestBorrowPositionsRefresh()
-        return
-      }
-      const invalid = t("Enter a nonnegative amount within the token's precision.")
-      const amount0Desired = units(amounts[0], decimals0, invalid)
-      const amount1Desired = units(amounts[1], decimals1, invalid)
-      if (amount0Desired === 0n && amount1Desired === 0n) throw new Error(t("Enter at least one amount."))
-      const increase = { positionKey, amount0Desired, amount1Desired }
+      const amount0Desired = parsed[0] ?? 0n
+      const amount1Desired = parsed[1] ?? 0n
+      const increase = { positionKey: position.positionKey, amount0Desired, amount1Desired }
       const approvals = ([[token0, amount0Desired], [token1, amount1Desired]] as const).flatMap(([token, amount]) =>
         amount > 0n ? [{ to: token, data: encodeFunctionData({ abi: approvalAbi, functionName: "approve", args: [adapter.lpVault as Address, amount] }) }] : [],
       )
       const simulation = await client.simulateCalls({
-        account,
-        calls: [...approvals, { to, data: encodeAddLiquidity({ ...increase, amount0Min: 0n, amount1Min: 0n }) }],
+        account: wallet as Address,
+        calls: [...approvals, { to: adapter.aaveAdapter as Address, data: encodeAddLiquidity({ ...increase, amount0Min: 0n, amount1Min: 0n }) }],
       })
       const result = simulation.results.at(-1)
       if (simulation.results.some((leg) => leg.status !== "success") || result?.status !== "success" || !result.data) {
@@ -194,72 +244,244 @@ export function PledgedLiquidityIncrease({
       }
       const [liquidity, , used0, used1] = decodeFunctionResult({ abi: aaveAdapterAbi, functionName: "addLiquidity", data: result.data })
       if (liquidity <= 0n) throw new Error(t("These amounts would add no liquidity."))
-      const amount0Min = minimum(used0)
-      const amount1Min = minimum(used1)
       // The fee is charged on the value added, as a pledge of it, in a debt reserve of the market's Spoke (USDC first).
       const priceOf = (token: Address) =>
         BigInt(refs.tokenPrices?.find((p) => p.chainId === market.chainId && p.token.toLowerCase() === token.toLowerCase())?.priceUsd8 ?? "0")
       const addedUsd6 =
-        (used0 * priceOf(token0)) / (100n * tokenScale(decimals0)) + (used1 * priceOf(token1)) / (100n * tokenScale(decimals1))
+        (used0 * priceOf(token0)) / (100n * tokenScale(decimals[0])) + (used1 * priceOf(token1)) / (100n * tokenScale(decimals[1]))
       const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
       const { fee, feeReserveId, feeToken } = lpValueFee(frontendFeeRules(), "pledge", addedUsd6, reserves)
       const feeReserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)
       setQuote({
         chainId: market.chainId,
         expiresAt: Date.now() + 60_000,
-        adapter: to,
-        positionKey,
+        adapter: adapter.aaveAdapter as Address,
+        positionKey: position.positionKey,
         tokens: [token0, token1],
-        amounts: [amount0Desired, amount1Desired, amount0Min, amount1Min],
+        amounts: [amount0Desired, amount1Desired, minimum(used0), minimum(used1)],
         feeReserveId,
         fee,
         feeToken,
         feeLabel: formatTokenAmount(Number(formatUnits(fee, feeReserve?.decimals ?? 6)), (feeReserve?.assetSlug ?? "").toUpperCase()),
-        expected: [tokenLabel(used0, decimals0), tokenLabel(used1, decimals1)],
-        min: [tokenLabel(amount0Min, decimals0), tokenLabel(amount1Min, decimals1)],
+        expected: [tokenLabel(used0, decimals[0]), tokenLabel(used1, decimals[1])],
+        min: [tokenLabel(minimum(used0), decimals[0]), tokenLabel(minimum(used1), decimals[1])],
+        addedUsd: Number(addedUsd6) / 1e6,
       })
+      setStage("review")
     } catch (error) {
-      setQuote(null)
-      setStatus(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      setFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
     } finally {
       setBusy(false)
       pending.current = false
     }
   }
 
+  /** One router transaction: both tokens and the fee pulled in the wallet's one prompt, the fee inside the same call. */
+  const send = async () => {
+    if (pending.current || !quote) return
+    pending.current = true
+    setBusy(true)
+    setFailure(null)
+    try {
+      if (Date.now() >= quote.expiresAt) {
+        setStage("configure")
+        throw new Error(t("The quote expired. Review the increase again."))
+      }
+      const routers = routerAddresses(quote.chainId)
+      const client = chainPublicClient(quote.chainId)
+      if (!routers || !client) throw new Error(t(ROUTERS_UNAVAILABLE))
+      const signer = await connectedBorrowWallet(quote.chainId)
+      if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
+      const chain = viemRouterChain(client)
+      const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
+      const pull = await buildPull({
+        chain,
+        wallet: signer,
+        spender: routers.borrowRouter,
+        permit2: routers.permit2,
+        legs: [
+          { token: quote.tokens[0], amount: quote.amounts[0] },
+          { token: quote.tokens[1], amount: quote.amounts[1] },
+          { token: quote.feeToken, amount: quote.fee },
+        ],
+        deadline,
+      })
+      const data = encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "addLiquidity",
+        args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
+      })
+      // "Submitted" only once the wallet has signed and the chain has the transaction (B5).
+      const sent = await sendRouterCall({
+        chain,
+        wallet: signer,
+        call: { to: routers.borrowRouter, data },
+        onSubmitted: (submitted) => {
+          setHash(submitted)
+          setStage("submitted")
+        },
+      })
+      if (sent.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
+      setHash(sent.hash)
+      setStage("success")
+      requestBorrowPositionsRefresh()
+    } catch (error) {
+      // A cancel in the wallet just gives the button back (B7).
+      if (isUserRejection(error)) setStage("review")
+      else {
+        setStage((current) => (current === "submitted" ? "review" : current))
+        setFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      }
+    } finally {
+      setBusy(false)
+      pending.current = false
+    }
+  }
+
+  const reset = () => {
+    setQuote(null)
+    setHash(null)
+    setAmounts(["", ""])
+    setStage("configure")
+  }
+
+  const quotedPreview: ActionPreviewUi | null =
+    quote && symbols
+      ? {
+          allowed: true,
+          amountLabel: `${quote.expected[1]} ${symbols[1]}`,
+          amountUsdLabel: exact(typedUsd[1]!),
+          assetSymbol: symbols[1],
+          rateLabel: "",
+          rateValue: "",
+          marketLabel: "Pool",
+          marketValue: pair,
+          balanceLabel: "Balance",
+          balanceValue: "",
+          maxAmount: null,
+          // The minimums the call accepts and the slippage they allow, under "Show more".
+          metrics: [...metrics, ...increaseSummaryRows(quote, symbols, undefined).filter((row) => row.priority === "detail")],
+          platformFeeLabel: quote.feeLabel,
+          risk: null,
+          blockedReason: null,
+          validationErrors: [],
+          warnings: [],
+        }
+      : null
+  const processingPreview: ActionPreviewUi | null = quotedPreview && symbols ? { ...quotedPreview, assetSymbol: symbols[0], borrowSymbol: symbols[1] } : null
+  const success: ActionSuccessUi | null =
+    stage === "success" && quote && symbols
+      ? {
+          title: "Liquidity increased",
+          description: "",
+          receiptHash: hash,
+          receiptChainId: quote.chainId,
+          metrics: [],
+          primaryCtaLabel: "Done",
+          primaryCtaHref: closeHref ?? "",
+          receiptContext: { verb: "Increase", amountUsd: quote.addedUsd, amountLabel: `${exact(quote.addedUsd)} ${pair}`, rateLabel: "", rateValue: "", marketValue: pair },
+        }
+      : null
+
+  const tokenCard = (index: 0 | 1, readOnly: boolean, value?: string) =>
+    symbols ? (
+      <ActionAmountCard
+        label={symbols[index]!}
+        amount={value ?? amounts[index]}
+        onAmountChange={(next) => setAmount(index, next)}
+        approxUsdLabel={exact(typedUsd[index]!)}
+        assetLabel={symbols[index]!}
+        assetSymbol={symbols[index]}
+        hideAssetSelector
+        readOnly={readOnly}
+        balanceLabel={readOnly ? undefined : "Balance"}
+        balanceValue={readOnly ? undefined : formatTokenAmount(balanceOf(index).amount)}
+        onMax={readOnly ? undefined : () => setAmount(index, balanceOf(index).exact)}
+        variant="raised"
+      />
+    ) : null
+
   return (
-    <form className="space-y-3 rounded-2xl border border-border p-4" onSubmit={(event) => void submit(event)}>
-      <label className="block text-sm">
-        {t("Pledged position")}
-        <select className="mt-1 w-full rounded-lg border border-border bg-background p-2" disabled={busy} value={positionId} onChange={(event) => { setPositionId(event.target.value); setQuote(null) }}>
-          <option value="">{t("Choose a position")}</option>
-          {positions.map((position) => (
-            <option key={position.id} value={position.id}>
-              {`${t("Position …{id}").replace("{id}", position.positionKey?.slice(-6) ?? "")}${
-                valuesUsd?.[position.id] != null ? ` · ${compact(valuesUsd[position.id] ?? 0)}` : ""
-              }`}
-            </option>
+    <div className="flex flex-col gap-2" data-testid="pool-increase">
+      {positions.length > 1 && stage === "configure" ? (
+        // More than one pledged NFT: pick by value, never by its id.
+        <div className="mb-1 flex flex-wrap gap-2" role="radiogroup" aria-label={t("Choose a position")}>
+          {positions.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={position?.id === entry.id}
+              onClick={() => {
+                setPositionId(entry.id)
+                setQuote(null)
+              }}
+              className={cn(
+                "whitespace-nowrap rounded-full border px-3 py-1 text-[12px] transition-colors",
+                position?.id === entry.id ? "border-foreground text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {compact(valuesUsd?.[entry.id] ?? 0)}
+            </button>
           ))}
-        </select>
-      </label>
-      {(symbols ?? [1, 2].map((n) => t("Token {number}").replace("{number}", String(n)))).map((symbol, i) => (
-        <label key={i} className="block text-sm">
-          {t("{symbol} amount").replace("{symbol}", symbol)}
-          <input className="mt-1 w-full rounded-lg border border-border bg-background p-2" inputMode="decimal" placeholder="0" disabled={busy} value={amounts[i]} onChange={(event) => {
-            setQuote(null)
-            setAmounts(i === 0 ? [event.target.value, amounts[1]] : [amounts[0], event.target.value])
-          }} />
-        </label>
-      ))}
-      {quote ? (
-        // The review's summary in the same plain rows as every action (A12): what each token adds, the fees, then the
-        // minimums and the slippage under "Show more".
-        <ActionSummary className="px-0" rows={increaseSummaryRows(quote, symbols, networkCostLabel)} />
+        </div>
       ) : null}
-      {status ? <p role="status" className="text-sm">{status}</p> : null}
-      <Button type="submit" className="w-full" disabled={busy || !positionId || access !== "ready"}>
-        {busy ? t("Working…") : quote ? t("Increase liquidity") : t("Review increase")}
-      </Button>
-    </form>
+
+      {stage === "submitted" ? (
+        <ActionProcessingStage verb="Increase" preview={processingPreview} onClose={reset} stage="submitted" />
+      ) : null}
+
+      {stage === "success" && success ? <ActionSuccessStage success={success} onPrimary={reset} networkCost="borrow-increase" /> : null}
+
+      {stage === "review" && quotedPreview ? (
+        <ActionReviewStage
+          title="Review increase"
+          hideHeader
+          preview={quotedPreview}
+          amountLabel={symbols?.[1]}
+          contextCard={tokenCard(0, true, quote?.expected[0])}
+          primaryLabel="Increase"
+          onPrimary={() => void send()}
+          onSecondary={() => setStage("configure")}
+          primaryPending={busy}
+          blockedReason={failure}
+          networkCost="borrow-increase"
+        />
+      ) : null}
+
+      {stage === "configure" ? (
+        <ActionConfigureStage
+          stage="configure"
+          verb="Increase"
+          amount={amounts[0]}
+          onAmountChange={(value) => setAmount(0, value)}
+          inputLabel={symbols?.[0]}
+          assetSymbol={symbols?.[0]}
+          hideAssetSelector
+          amountUsdLabel={exact(typedUsd[0]!)}
+          preview={preview}
+          showBalance={Boolean(symbols)}
+          balanceLabel="Balance"
+          balanceValue={formatTokenAmount(balanceOf(0).amount)}
+          onMax={() => setAmount(0, balanceOf(0).exact)}
+          belowAmountSlot={tokenCard(1, false)}
+          onPrimary={() => void review()}
+          isPending={busy}
+          outcome={failure ? { tone: "error", title: "Action unavailable", message: failure } : null}
+          amountRequired={false}
+          singlePrimaryCta
+          networkCost="borrow-increase"
+          nextStep={
+            !position && onPledge
+              ? { action: { label: t("Pledge LP"), onSelect: onPledge } }
+              : !position
+                ? { reason: STATUS_LINES.nothingToPledge }
+                : !symbols
+                  ? { reason: "Price unavailable" }
+                  : null
+          }
+        />
+      ) : null}
+    </div>
   )
 }

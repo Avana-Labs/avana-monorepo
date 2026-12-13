@@ -125,7 +125,7 @@ describe("sparklinePath", () => {
 describe("hotMarketCaption", () => {
   it("gives a token market its price and a pair its deposits, falling back to deposits without a price", () => {
     expect(hotMarketCaption({ product: "lend", priceUsd: 3_000, tvlUsd: 1e6 })).toEqual({ kind: "price", usd: 3_000 })
-    expect(hotMarketCaption({ product: "umbrella", priceUsd: 1, tvlUsd: 1e6 })).toEqual({ kind: "price", usd: 1 })
+    expect(hotMarketCaption({ product: "umbrella", priceUsd: 1, tvlUsd: 1e6 })).toEqual({ kind: "stake" })
     expect(hotMarketCaption({ product: "borrow", priceUsd: 5, tvlUsd: 2e6 })).toEqual({ kind: "deposits", usd: 2e6 })
     expect(hotMarketCaption({ product: "loop", tvlUsd: 3e6 })).toEqual({ kind: "deposits", usd: 3e6 })
     expect(hotMarketCaption({ product: "lend", priceUsd: 0, tvlUsd: 1e6 })).toEqual({ kind: "deposits", usd: 1e6 })

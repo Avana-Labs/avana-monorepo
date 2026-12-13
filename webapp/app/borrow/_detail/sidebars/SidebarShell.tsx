@@ -52,17 +52,19 @@ export const ASSET_TAB_ITEMS = [
   { id: "swap", label: "Swap" },
 ] as const
 
+/**
+ * The pool's tab row: four one-word tabs, always the same (B11, Josue 8 Dec 2026: at most four tabs, one word each; no
+ * Swap tab on a pool). With nothing pledged, Remove, Increase and Collect still show their card: its button pledges.
+ */
 export const POOL_TAB_ITEMS = [
   { id: "pledge", label: "Pledge" },
   { id: "remove", label: "Remove" },
-  { id: "claim", label: "Collect fees" },
+  { id: "increase", label: "Increase" },
+  { id: "claim", label: "Collect" },
 ] as const
 
-/** Swap ends the pool's tab row: the action stays alone in its panel, and the pool's tokens come from this tab. */
-export const POOL_SWAP_TAB = { id: "swap", label: "Swap" } as const
-
-/** The pool's tab row for a wallet with nothing pledged there (Increase joins it once there is a pledged position). */
-export const POOL_START_TAB_ITEMS = [...POOL_TAB_ITEMS, POOL_SWAP_TAB] as const
+/** The pool's tab row before the wallet's positions load: the same four tabs. */
+export const POOL_START_TAB_ITEMS = POOL_TAB_ITEMS
 
 /**
  * The detail page's selected sidebar tab, shared by every copy of its sidebar (A13): a guest's sidebar draws a copy

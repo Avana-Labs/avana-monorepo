@@ -470,6 +470,8 @@ export function HomeSwapAction() {
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (
         <ActionReviewStage
           title={t("Review swap")}
+          // No title inside the action card (B21).
+          hideHeader
           preview={(reviewPreviewUi ?? previewUi)!}
           // Both sides of the swap, as on /swap and the Swap tabs (C14).
           buy={
@@ -486,7 +488,6 @@ export function HomeSwapAction() {
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
-          hideHeader
           amountVariant="raised"
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT

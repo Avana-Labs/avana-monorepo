@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { getSiweSession, subscribeSiwe } from "@/app/lib/siwe/auth-store"
 import { refreshWalletBalances, useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { TESTNET_GRANT_CHAINS, TESTNET_GRANT_URL } from "./testnet-funding"
 
@@ -72,7 +72,7 @@ function useWalletEth(wallet: string | null): number | undefined {
  */
 export function useGasRefill(): { low: boolean; phase: GasRefillPhase } {
   const mode = useNetworkMode()
-  const session = useLiveSiweToken()
+  const session = useSyncExternalStore(subscribeSiwe, getSiweSession, () => null)
   const onChain = mode !== null && mode !== "sandbox"
   const eth = useWalletEth(onChain ? (session?.wallet ?? null) : null)
   const current = useSyncExternalStore(subscribe, () => phase, () => "idle" as const)

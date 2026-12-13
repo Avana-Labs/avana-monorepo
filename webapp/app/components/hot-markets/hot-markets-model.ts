@@ -161,16 +161,18 @@ export function umbrellaStakeUsd(staked: bigint, decimals: number, priceUsd8: bi
 }
 
 /** The muted line under a row's name (P34b): the token's price, or the market's deposits where a price means nothing. */
-export type HotMarketCaption = { kind: "price" | "deposits"; usd: number }
+export type HotMarketCaption = { kind: "price" | "deposits"; usd: number } | { kind: "stake" }
 
 /**
- * A Lend market or an Umbrella stake shows its token's price; a Borrow pool or a Loop (a pair, no one price) and a
- * token without a price show their deposits (TVL). None when neither is known.
+ * A Lend market shows its token's price; an Umbrella stake says its rate is the staking reward, so "GHO 9.59%" never
+ * reads as GHO's market rate (B3); a Borrow pool or a Loop (a pair, no one price) and a token without a price show their
+ * deposits (TVL). None when neither is known.
  */
 export function hotMarketCaption(
   market: Pick<HotMarketCandidate, "product" | "priceUsd" | "tvlUsd">,
 ): HotMarketCaption | null {
-  const tokenMarket = market.product === "lend" || market.product === "umbrella"
+  if (market.product === "umbrella") return { kind: "stake" }
+  const tokenMarket = market.product === "lend"
   if (tokenMarket && market.priceUsd !== undefined && Number.isFinite(market.priceUsd) && market.priceUsd > 0) {
     return { kind: "price", usd: market.priceUsd }
   }

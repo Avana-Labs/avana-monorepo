@@ -167,7 +167,11 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
         </div>
         {caption ? (
           <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption.kind}>
-            {caption.kind === "price" ? price(caption.usd) : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
+            {caption.kind === "stake"
+              ? t("Staking reward")
+              : caption.kind === "price"
+                ? price(caption.usd)
+                : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
           </div>
         ) : null}
       </div>

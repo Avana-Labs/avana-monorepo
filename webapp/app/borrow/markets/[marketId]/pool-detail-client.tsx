@@ -131,8 +131,9 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
           {authedWallet && canIncrease ? (
             <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
               <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{t("Increase liquidity")}</DialogTitle>
+                {/* No title inside the action card (B21); the dialog keeps its name for screen readers. */}
+                <DialogHeader className="sr-only">
+                  <DialogTitle>{t("Increase")}</DialogTitle>
                   <DialogDescription>{detail.hero.name}</DialogDescription>
                 </DialogHeader>
                 <PledgedLiquidityIncrease
@@ -141,6 +142,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                   marketId={detail.id}
                   positions={pledgedPositions}
                   valuesUsd={pledgedValuesUsd}
+                  closeHref={`/borrow/markets/${detail.id}`}
                 />
               </DialogContent>
             </Dialog>
