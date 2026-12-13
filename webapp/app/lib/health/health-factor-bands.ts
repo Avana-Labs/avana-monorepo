@@ -114,5 +114,9 @@ export function parseHealthFactorValue(value: string | undefined | null): number
   if (!value || value === "—") return null
   if (value.includes("∞")) return Number.POSITIVE_INFINITY
   const parsed = Number.parseFloat(value.replace(/[^\d.]/g, ""))
-  return Number.isFinite(parsed) ? parsed : null
+  if (!Number.isFinite(parsed)) return null
+  // formatHealthFactor writes a large factor compact ("3.5K"); read the suffix back.
+  const suffix = /([KMB])\s*$/i.exec(value.trim())?.[1]?.toUpperCase()
+  const scale = suffix === "K" ? 1e3 : suffix === "M" ? 1e6 : suffix === "B" ? 1e9 : 1
+  return parsed * scale
 }
