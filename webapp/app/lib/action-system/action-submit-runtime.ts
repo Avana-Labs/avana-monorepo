@@ -8,11 +8,11 @@ type ActionSubmitResult = {
   }
 }
 
-const ALLOWANCE_SIMULATED_MS = 900
-const WALLET_SIGN_SIMULATED_MS = 1200
+const ALLOWANCE_SIMULATED_MS = 300
+const WALLET_SIGN_SIMULATED_MS = 400
 /** Long enough for the ProcessingNarration lines to play before the receipt appears. Synthetic-only. */
-export const PROCESSING_SIMULATED_MS = 4200
-const RECONCILIATION_STAGE_SIMULATED_MS = 300
+export const PROCESSING_SIMULATED_MS = 1800
+const RECONCILIATION_STAGE_SIMULATED_MS = 150
 
 // Vitest drives this flow with real timers, so skip the UX pacing there; the real app and
 // Playwright E2E keep the readable delays.

@@ -8,6 +8,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
+// The network notice under the phones' header has its own tests.
+vi.mock("@/app/components/network-mode/network-notice", () => ({ NetworkNoticeSlot: () => null }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useHydrated: () => false }))
 vi.mock("../ask-ai-convex-boundary", () => ({
@@ -52,7 +54,9 @@ describe("Ask AI loading frame", () => {
   })
 
   it("fills the screen under the site header on desktop and under its own header on phones", () => {
-    expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )h-\[calc\(100dvh-56px\)\]/)
+    // Phones: what the root's 100dvh leaves under the header and the network notice (#19).
+    expect(ASK_AI_ROOT_CLASS).toMatch(/(^| )max-lg:h-\[100dvh\]( |$)/)
+    expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )flex-1( |$)/)
     // Desktop: the room the window-tall site chrome leaves, so a Sandbox notice under the header no longer pushes the
     // thread list's footer card under the footer (SW5).
     expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )lg:flex-1( |$)/)

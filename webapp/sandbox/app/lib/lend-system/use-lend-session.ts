@@ -61,6 +61,33 @@ export function lendAmountsFromTokens(
   }
 }
 
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000
+
+/**
+ * The interest (tokens) a Sandbox deposit of `suppliedTokens` has earned at `supplyApy` since `sinceMs`, when the
+ * ledger records none: the Earn tab read $0.00 on deposits days old. Simple interest, as Collect's LP fees.
+ */
+export function accruedLendInterestTokens(suppliedTokens: number, supplyApy: number, sinceMs: number, nowMs: number) {
+  if (!(suppliedTokens > 0) || !(supplyApy > 0) || !(sinceMs > 0) || nowMs <= sinceMs) return 0
+  return (suppliedTokens * supplyApy * (nowMs - sinceMs)) / YEAR_MS
+}
+
+/** Amounts with the deposit's accrued interest, when the ledger states none. */
+function withAccruedInterest<T extends { suppliedAmount: number; principalAmount: number; interestEarnedAmount: number }>(
+  amounts: T,
+  supplyApy: number | undefined,
+  sinceMs: number,
+): T {
+  if (amounts.interestEarnedAmount > 0) return amounts
+  // The balance stays the ledger's (what Withdraw can move); the interest is the part of it earned since opening.
+  const accrued = Math.min(
+    amounts.suppliedAmount,
+    accruedLendInterestTokens(amounts.suppliedAmount, supplyApy ?? 0, sinceMs, Date.now()),
+  )
+  if (accrued <= 0) return amounts
+  return { ...amounts, principalAmount: amounts.suppliedAmount - accrued, interestEarnedAmount: accrued }
+}
+
 function mergeHistory(nextItem: LendTransactionHistoryItem, history: LendTransactionHistoryItem[]) {
   return [nextItem, ...history.filter((item) => item.id !== nextItem.id)]
 }
@@ -322,10 +349,13 @@ export function useLendSession({
         const suppliedValueUsd =
           depositedTokens !== undefined && priceUsd !== undefined ? depositedTokens * priceUsd : ledgerSuppliedUsd
         const earnedUsd = Number(BigInt(position.earnedUsd6 ?? "0")) / 1_000_000
-        const amounts =
+        const amounts = withAccruedInterest(
           depositedTokens !== undefined
             ? lendAmountsFromTokens(depositedTokens, earnedUsd, priceUsd)
-            : deriveLendPositionAmounts(suppliedValueUsd, earnedUsd, market?.assetPriceUsd)
+            : deriveLendPositionAmounts(suppliedValueUsd, earnedUsd, market?.assetPriceUsd),
+          position.status === "open" ? market?.supplyApy : 0,
+          position.openedAt,
+        )
         const id = String(position._id)
         positions[id] = {
           positionId: id,

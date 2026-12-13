@@ -61,7 +61,7 @@ export function requestConnectAfterSwitch(mode: NetworkModeId) {
 }
 
 /** In the site chrome: opens connect for a pending request once its mode is on screen and no switch is running. */
-export function useConnectAfterSwitch() {
+export function useConnectAfterSwitch(enabled = true) {
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
   const request = useSyncExternalStore(
@@ -71,11 +71,11 @@ export function useConnectAfterSwitch() {
   )
   const getStarted = useGetStarted()
   useEffect(() => {
-    if (!request || pending || mode !== request) return
+    if (!enabled || !request || pending || mode !== request) return
     setConnectRequest(null)
     // A mode with no deployment data here shows its "coming soon" panel: no wallet connect over it.
     if (isNetworkModeConnected(mode)) getStarted()
-  }, [getStarted, mode, pending, request])
+  }, [enabled, getStarted, mode, pending, request])
 }
 
 /**

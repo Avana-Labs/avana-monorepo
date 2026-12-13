@@ -34,6 +34,9 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
     kind: "fixed window",
     rate: ASK_AI_CONFIG.limits.messagesPerDay,
     period: 24 * 60 * 60 * 1_000,
+    // Windows start at 00:00 UTC: with no start the limiter picks a random one for a new key, so the quota's
+    // "Resets at" moved after the first message.
+    start: 0,
   },
   perSubjectBurst: {
     kind: "token bucket",

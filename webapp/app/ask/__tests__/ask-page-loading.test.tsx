@@ -8,6 +8,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: state.prefetch }),
   useSearchParams: () => new URLSearchParams(),
 }))
+// The network notice under the phones' header has its own tests.
+vi.mock("@/app/components/network-mode/network-notice", () => ({ NetworkNoticeSlot: () => null }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useHydrated: () => true }))
 vi.mock("../ask-ai-convex-boundary", () => ({
