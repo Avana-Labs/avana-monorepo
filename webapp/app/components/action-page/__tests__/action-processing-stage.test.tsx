@@ -31,7 +31,7 @@ describe("ActionProcessingStage", () => {
     render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/lend" />)
 
     expect(screen.getByTestId("action-processing-stage")).toBeInTheDocument()
-    expect(screen.getByText("Pending")).toBeInTheDocument()
+    expect(screen.queryByText("Pending")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Depositing WETH" })).toBeInTheDocument()
     expect(screen.getByTestId("processing-narration")).toBeInTheDocument()
     expect(screen.getByText("Connecting to Aave v4")).toBeInTheDocument()
