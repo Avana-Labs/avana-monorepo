@@ -40,7 +40,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   const { figures } = input
   return {
     asOf: input.now,
-    activity: rows([...(input.activity ?? [])].sort((a, b) => b.at.localeCompare(a.at))).map((row) => ({
+    ...(input.activity?.length ? { activity: rows([...input.activity].sort((a, b) => b.at.localeCompare(a.at))).map((row) => ({
       at: row.at,
       product: label(row.product),
       kind: label(row.kind),
@@ -49,7 +49,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       detail: label(row.secondaryLabel),
       ...(finite(row.amountUsd) != null ? { amountUsd: finite(row.amountUsd) } : {}),
       ...(row.tokenAmountLabel ? { amount: label(row.tokenAmountLabel) } : {}),
-    })),
+    })) } : {}),
     netValueUsd: money(figures.netValueUsd),
     walletUsd: money(input.walletUsd),
     suppliedUsd: money(figures.suppliedUsd),
