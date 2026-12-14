@@ -9,7 +9,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
 import { cn } from "@/lib/utils"
-import { umbrellaProposalHref } from "@/app/lib/umbrella/tab-param"
+import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
+import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
 
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
@@ -49,6 +50,10 @@ function panelShown() {
 
 /** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
+  if (proposal.type === "action" && proposal.product === "umbrella") {
+    const { tab, asset } = umbrellaProposalTarget(proposal)
+    return <UmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />
+  }
   return proposal.type === "swap" ? (
     <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
   ) : (
@@ -85,12 +90,14 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
     else setDialogOpen(value)
   }
   const anchorRef = useRef<HTMLSpanElement>(null)
+  // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
+  const linkOnly = proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()
 
   // A card answers one yes or no: once run or dropped, a later "yes" belongs to the next proposal.
   const [answered, setAnswered] = useState(false)
   const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
-    if (answered || (proposal.type === "action" && proposal.product === "umbrella")) return
+    if (answered || linkOnly) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
@@ -123,7 +130,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
 
-  if (proposal.type === "action" && proposal.product === "umbrella") {
+  if (linkOnly && proposal.type === "action") {
     return (
       <Link href={umbrellaProposalHref(proposal)} className={buttonClass} data-testid="ask-ai-proposal">
         {t("Open Umbrella")}

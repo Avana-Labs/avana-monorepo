@@ -5,9 +5,9 @@ import { translate, TRANSLATIONS } from "@/app/lib/i18n/translations"
 import { KNOWN_UNTRANSLATED } from "@/app/lib/i18n/__tests__/known-untranslated"
 
 // Josue, 3 Dec 2026 (C8): the Ask AI toggle names the Aave MCP server it turns on or off.
-describe("Settings → Ask AI toggle", () => {
+describe("Ask AI panel → Aave MCP toggle", () => {
   it("reads Aave MCP, not Aave data", () => {
-    const source = readFileSync(resolve(__dirname, "../site-chrome/settings-sections.tsx"), "utf8")
+    const source = readFileSync(resolve(__dirname, "../../ask/components/ask-ai-side-panel.tsx"), "utf8")
     expect(source).toContain('label={t("Aave MCP")}')
     expect(source).not.toContain('t("Aave data")')
   })
