@@ -47,7 +47,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
         <DialogPrimitive.Content
           ref={composedRef}
           className={cn(
-            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card p-3 shadow-elev-2 md:p-5 duration-200 md:rounded-radius-lg md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0 md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95",
+            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card p-3 shadow-elev-2 md:p-5 duration-200 md:rounded-radius-lg md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0 md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95 md:data-[state=closed]:slide-out-to-left-1/2 md:data-[state=closed]:slide-out-to-top-[48%] md:data-[state=open]:slide-in-from-left-1/2 md:data-[state=open]:slide-in-from-top-[48%]",
             // Below md: the app's one bottom sheet (globals.css `.app-sheet`).
             fullScreenOnMobile
               ? "mobile-bottom-sheet-fullscreen max-md:left-0 max-md:top-0 max-md:h-[100dvh] max-md:w-screen max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 max-md:p-0 max-md:shadow-none max-md:overflow-hidden"
