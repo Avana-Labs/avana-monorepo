@@ -13,6 +13,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { ASK_AI_MODEL_OPTIONS, setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
+import { loopsOutsideBorrow } from "@/app/portfolio-2/loop-groups"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { Dialog } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -34,6 +35,11 @@ const ROW_CLASS =
   "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-[14px] text-foreground transition hover:bg-muted/70"
 
 const usd = (value: number) => formatChartValue("usd", value)
+/** Key figures in a narrow column: $617.7K, not a clipped $617,670.40. */
+const compactUsd = (value: number) =>
+  Math.abs(value) >= 10_000
+    ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value)
+    : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -50,7 +56,7 @@ type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | 
 /** The wallet's figures, positions, suggested prompts and recent activity, from the portfolio's own hooks. */
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
-  const { figures, lend, borrow } = usePortfolioFigures(walletId)
+  const { figures, lend, borrow, loops } = usePortfolioFigures(walletId)
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
@@ -58,6 +64,10 @@ export function usePositionSummary() {
         .map((debt, i) => ({ key: `b:${block.accountId}:${i}`, symbol: debt.debtAssetSymbol, usd: debt.borrowedUsd, side: "borrow" as const })),
     ),
   )
+  // Loops' debt the Borrow accounts do not hold (the Sandbox's loops), as Borrowed counts it.
+  const withDebt = new Set(borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)))
+  for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt).debts.entries())
+    if (debt.usd > 0) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
   const supplies: PositionRow[] = (lend.data?.investments ?? [])
     .filter((item) => item.suppliedUsd > 0)
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
@@ -124,7 +134,7 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
               ].map(([label, value]) => (
                 <div key={label as string} className="min-w-0">
                   <dt className="truncate text-muted-foreground">{label}</dt>
-                  <dd className="truncate text-[16px] font-medium tabular-nums text-foreground">{usd(value as number)}</dd>
+                  <dd className="truncate text-[16px] font-medium tabular-nums text-foreground">{compactUsd(value as number)}</dd>
                 </div>
               ))}
             </dl>
@@ -219,7 +229,7 @@ export function AskAIPositionChip({ className }: { className?: string }) {
             <span aria-hidden className="text-muted-foreground">·</span>
           </>
         ) : null}
-        <span className="tabular-nums">{usd(figures.netValueUsd)}</span>
+        <span className="tabular-nums">{compactUsd(figures.netValueUsd)}</span>
         <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
