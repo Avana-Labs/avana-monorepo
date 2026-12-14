@@ -125,6 +125,7 @@ import type * as listing_store from "../listing/store.js";
 import type * as loop from "../loop.js";
 import type * as marketContent from "../marketContent.js";
 import type * as markets from "../markets.js";
+import type * as migrations_marketContentText from "../migrations/marketContentText.js";
 import type * as migrations_perWallet from "../migrations/perWallet.js";
 import type * as model from "../model.js";
 import type * as onboarding from "../onboarding.js";
@@ -286,6 +287,7 @@ declare const fullApi: ApiFromModules<{
   loop: typeof loop;
   marketContent: typeof marketContent;
   markets: typeof markets;
+  "migrations/marketContentText": typeof migrations_marketContentText;
   "migrations/perWallet": typeof migrations_perWallet;
   model: typeof model;
   onboarding: typeof onboarding;
