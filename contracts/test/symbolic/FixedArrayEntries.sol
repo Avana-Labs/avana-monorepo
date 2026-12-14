@@ -3,15 +3,15 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {PathKey} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
 import {FlashloanRepay} from "../../src/FlashloanRepay.sol";
 import {IAaveV3FlashLoanReceiver} from "../../src/dependencies/aave/IAaveV3FlashLoanReceiver.sol";
 import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
 import {ILoopExecutor} from "../../src/interfaces/ILoopExecutor.sol";
-import {PathKey} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
-import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
-import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {Swap} from "../../src/libraries/SwapCalls.sol";
 import {Multicall} from "@openzeppelin/contracts/utils/Multicall.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 
 /// @title DelegateEntries
 /// @notice Base of the fixed-length hevm entry points of `script/security-slow.sh` (`hevm src:<Name>`). hevm 0.58 has
@@ -335,7 +335,9 @@ contract LoopExecutorFixedEntries is DelegateEntries, LoopArgs {
         uint256[4] calldata limits
     ) external {
         ILoopExecutor.Step[] memory steps = _steps(step, _legs(leg, hop, fee, tickSpacing));
-        _delegate(abi.encodeCall(ILoopExecutor.loop, (wallet, positionKey, marketId, reserveId, steps, _limits(limits))));
+        _delegate(
+            abi.encodeCall(ILoopExecutor.loop, (wallet, positionKey, marketId, reserveId, steps, _limits(limits)))
+        );
     }
 
     /// @notice `unwind(wallet, positionKey, marketId, reserveId, params with one leg, close)`.
