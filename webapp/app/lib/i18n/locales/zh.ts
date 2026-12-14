@@ -2531,6 +2531,10 @@ const dict: TranslationDictionary = {
   "Switch": "切换",
   "Prices": "价格",
   "Show panel": "显示面板",
+  "Your position": "你的仓位",
+  "Suggested": "建议",
+  "Recent actions": "最近操作",
+  "Connect a wallet to see your position here.": "连接钱包即可在此查看你的仓位。",
 }
 
 export default dict

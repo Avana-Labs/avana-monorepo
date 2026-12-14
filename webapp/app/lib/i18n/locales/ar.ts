@@ -2488,6 +2488,10 @@ const dict: TranslationDictionary = {
   "Switch": "تبديل",
   "Prices": "الأسعار",
   "Show panel": "إظهار اللوحة",
+  "Your position": "مركزك",
+  "Suggested": "مقترحات",
+  "Recent actions": "الإجراءات الأخيرة",
+  "Connect a wallet to see your position here.": "اربط محفظة لترى مركزك هنا.",
 }
 
 export default dict

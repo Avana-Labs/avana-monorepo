@@ -2522,6 +2522,10 @@ const dict: TranslationDictionary = {
   "Switch": "Ganti",
   "Prices": "Harga",
   "Show panel": "Tampilkan panel",
+  "Your position": "Posisi Anda",
+  "Suggested": "Saran",
+  "Recent actions": "Tindakan terbaru",
+  "Connect a wallet to see your position here.": "Hubungkan dompet untuk melihat posisi Anda di sini.",
 }
 
 export default dict

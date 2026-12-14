@@ -2512,6 +2512,10 @@ const dict: TranslationDictionary = {
   "Switch": "बदलें",
   "Prices": "कीमतें",
   "Show panel": "पैनल दिखाएँ",
+  "Your position": "आपकी पोज़िशन",
+  "Suggested": "सुझाव",
+  "Recent actions": "हाल की गतिविधियाँ",
+  "Connect a wallet to see your position here.": "अपनी पोज़िशन यहाँ देखने के लिए वॉलेट कनेक्ट करें।",
 }
 
 export default dict

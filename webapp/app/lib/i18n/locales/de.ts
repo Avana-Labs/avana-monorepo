@@ -2580,6 +2580,10 @@ const dict: TranslationDictionary = {
   "Switch": "Wechseln",
   "Prices": "Preise",
   "Show panel": "Panel zeigen",
+  "Your position": "Deine Position",
+  "Suggested": "Vorschläge",
+  "Recent actions": "Letzte Aktionen",
+  "Connect a wallet to see your position here.": "Verbinde eine Wallet, um deine Position hier zu sehen.",
 }
 
 export default dict

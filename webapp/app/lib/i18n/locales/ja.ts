@@ -2547,6 +2547,10 @@ const dict: TranslationDictionary = {
   "Switch": "切替",
   "Prices": "価格",
   "Show panel": "パネル表示",
+  "Your position": "あなたのポジション",
+  "Suggested": "おすすめ",
+  "Recent actions": "最近のアクション",
+  "Connect a wallet to see your position here.": "ウォレットを接続すると、ここにポジションが表示されます。",
 }
 
 export default dict
