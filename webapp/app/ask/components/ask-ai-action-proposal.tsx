@@ -36,8 +36,8 @@ export function asProposal(payload: unknown): AskAIProposal | null {
 }
 
 /**
- * Set by the Ask AI page from md up: a proposal opens in the right panel, sliding over its settings, instead of a
- * dialog. Phones (no provider, or under md) keep the dialog, shown as a sheet.
+ * Set by the Ask AI page from lg up: a proposal opens in the right panel, sliding over its settings, instead of a
+ * dialog. Phones (no provider, or under lg) keep the dialog, shown as a sheet.
  */
 export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
 
@@ -45,7 +45,7 @@ export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal
 export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
 
 function panelShown() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches
 }
 
 /** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */

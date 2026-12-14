@@ -1,6 +1,7 @@
 "use client"
 
 import { useId, type ReactNode } from "react"
+import { cn } from "@/lib/utils"
 import {
   BadgeDollarSign,
   CalendarClock,
@@ -182,7 +183,7 @@ export function AskAISidePanel({
   return (
     <aside
       aria-label={t("Ask AI")}
-      className={`relative flex w-[300px] shrink-0 flex-col overflow-hidden border-l border-border/40 bg-muted/20 ${className}`}
+      className={cn("relative flex w-[300px] shrink-0 flex-col overflow-hidden border-l border-border/40 bg-muted/20", className)}
       data-testid="ask-ai-side-panel"
     >
       {onClose ? (

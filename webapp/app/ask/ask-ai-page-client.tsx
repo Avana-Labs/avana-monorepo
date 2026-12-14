@@ -478,12 +478,12 @@ export function AskAIPageClient({
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
-  // The right panel: inline from md, a sheet on phones (opened from the chat's top bar). A proposal slides over it.
+  // The right panel: inline from lg, a sheet on phones (opened from the chat's top bar). A proposal slides over it.
   const [panelSheetOpen, setPanelSheetOpen] = useState(false)
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
   const openCheckins = useCallback(() => {
-    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches) setPanelSheetOpen(true)
+    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1024px)").matches) setPanelSheetOpen(true)
     setPanelProposal(null)
     setTimeout(() => document.getElementById("ask-ai-panel-settings")?.scrollIntoView({ block: "start" }), 50)
   }, [])
@@ -948,15 +948,15 @@ export function AskAIPageClient({
           }}
         />
         <AskAISidePanel
-          className="max-md:hidden"
+          className="max-lg:hidden"
           proposal={panelProposal}
           onCloseProposal={() => setPanelProposal(null)}
         />
         {panelSheetOpen ? (
-          <div className="fixed inset-0 z-50 flex justify-end bg-black/20 md:hidden" onClick={() => setPanelSheetOpen(false)}>
+          <div className="fixed inset-0 z-50 flex justify-end bg-black/40 lg:hidden" onClick={() => setPanelSheetOpen(false)}>
             <div onClick={(event) => event.stopPropagation()} className="flex h-full">
               <AskAISidePanel
-                className="w-[min(86vw,320px)] bg-background"
+                className="w-[min(86vw,320px)] bg-background shadow-xl"
                 proposal={null}
                 onCloseProposal={() => undefined}
                 onClose={() => setPanelSheetOpen(false)}

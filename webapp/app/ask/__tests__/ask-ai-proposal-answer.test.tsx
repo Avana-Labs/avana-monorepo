@@ -37,8 +37,8 @@ describe("answering an Ask AI proposal by voice or text", () => {
     expect(answerPendingProposal("yes")).toBeNull()
   })
 
-  it("from md up, yes opens the panel preview instead of the dialog", () => {
-    window.matchMedia = ((q: string) => ({ matches: q.includes("768"), addEventListener() {}, removeEventListener() {} })) as never
+  it("from lg up, yes opens the panel preview instead of the dialog", () => {
+    window.matchMedia = ((q: string) => ({ matches: q.includes("1024"), addEventListener() {}, removeEventListener() {} })) as never
     const open = vi.fn()
     render(
       <AskAIProposalPanelContext.Provider value={open}>

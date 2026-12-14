@@ -551,7 +551,7 @@ export function AskAIThread({
             aria-label={t("Show panel")}
             title={t("Show panel")}
             onClick={onOpenPanel}
-            className="ml-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            className="ml-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
             data-testid="ask-ai-open-panel"
           >
             <SlidersHorizontal className="size-4" />
