@@ -529,7 +529,7 @@ function SpokeDesktopSection({
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section className="mb-2" data-testid="borrow-spoke-section">
-      <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip max-md:border max-md:border-border/70 md:shadow-none">
+      <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
