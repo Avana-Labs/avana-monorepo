@@ -8,7 +8,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Check,
-  ChevronLeft,
   ChevronRight,
   Coins,
   Bell,
@@ -21,6 +20,7 @@ import {
 import type { ReactNode } from "react"
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { Switch } from "@/components/ui/switch"
+import { SheetHandle, useSheetDrag } from "@/components/ui/sheet-drag"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { CurrencyFlag } from "./currency-flag"
@@ -61,18 +61,10 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const [settingsIntroActive, setSettingsIntroActive] = useState(false)
   const [view, setView] = useState<MobileMenuView>("root")
   const [mounted, setMounted] = useState(false)
-  const [sheetDragOffset, setSheetDragOffset] = useState(0)
-  const [sheetDragging, setSheetDragging] = useState(false)
-  const selectorSheetRef = useRef<HTMLDivElement | null>(null)
+  // The open sub-sheet is leaving: it plays the shared slide-out before the view goes back to the menu.
+  const [sheetClosing, setSheetClosing] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
-  const sheetDragStateRef = useRef<{
-    pointerId: number
-    startY: number
-    offset: number
-    sheetHeight: number
-    moved: boolean
-  } | null>(null)
   const pathname = usePathname()
   const previousPathnameRef = useRef(pathname)
   const { resolvedTheme, setTheme } = useTheme()
@@ -94,9 +86,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     setIsShown(false)
     setSettingsIntroActive(false)
     setView("root")
-    setSheetDragOffset(0)
-    setSheetDragging(false)
-    sheetDragStateRef.current = null
+    setSheetClosing(false)
   }, [pathname])
 
   useEffect(() => {
@@ -156,9 +146,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     setIsShown(false)
     setSettingsIntroActive(false)
     setView("root")
-    setSheetDragOffset(0)
-    setSheetDragging(false)
-    sheetDragStateRef.current = null
+    setSheetClosing(false)
     window.setTimeout(() => {
       setRenderMenu(false)
       restoreFocusRef.current?.focus()
@@ -186,70 +174,14 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const isSelectorSheetOpen = view !== "root"
 
   const closeSelectorSheet = () => {
-    setView("root")
-    setSheetDragOffset(0)
-    setSheetDragging(false)
-    sheetDragStateRef.current = null
-  }
-
-  const handleSelectorPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    sheetDragStateRef.current = {
-      pointerId: event.pointerId,
-      startY: event.clientY,
-      offset: sheetDragOffset,
-      sheetHeight: selectorSheetRef.current?.offsetHeight ?? 0,
-      moved: false,
-    }
-    setSheetDragging(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.preventDefault()
-  }
-
-  const handleSelectorPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const dragState = sheetDragStateRef.current
-    if (!dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
-
-    const nextOffset = event.clientY - dragState.startY + dragState.offset
-    dragState.moved = dragState.moved || Math.abs(nextOffset) > 8
-    setSheetDragOffset(Math.min(320, Math.max(0, nextOffset)))
-    event.preventDefault()
-  }
-
-  const finishSelectorDrag = (shouldClose: boolean, finalOffset: number) => {
-    sheetDragStateRef.current = null
-    setSheetDragging(false)
-    if (shouldClose) {
-      setSheetDragOffset(0)
+    if (sheetClosing) return
+    setSheetClosing(true)
+    window.setTimeout(() => {
       setView("root")
-      return
-    }
-
-    setSheetDragOffset(Math.max(0, finalOffset))
+      setSheetClosing(false)
+    }, 260)
   }
-
-  const handleSelectorPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    const dragState = sheetDragStateRef.current
-    if (!dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
-
-    event.currentTarget.releasePointerCapture(event.pointerId)
-    const closeThreshold = Math.max(180, dragState.sheetHeight * 0.32)
-    finishSelectorDrag(dragState.moved && sheetDragOffset > closeThreshold, sheetDragOffset)
-    event.preventDefault()
-  }
-
-  const handleSelectorPointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
-    const dragState = sheetDragStateRef.current
-    if (!dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
-
-    finishSelectorDrag(false, sheetDragOffset)
-    event.preventDefault()
-  }
+  const selectorSheet = useSheetDrag(closeSelectorSheet)
 
   // The rows' icons are always cyan and never sit on a box; on hover (a pointer, not a tap) they move as the desktop
   // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
@@ -398,64 +330,32 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     )
   }
 
-  function renderPanelHeader(title: string, backView: MobileMenuView) {
-    return (
-      <div className="mb-5 flex items-center gap-3 border-b border-border px-5 pb-4">
-        <button
-          type="button"
-          onClick={() => {
-            if (backView === "root") {
-              closeSelectorSheet()
-              return
-            }
-            setView(backView)
-          }}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-hover"
-          aria-label={t("Back to menu")}
-        >
-          <ChevronLeft className="h-6 w-6" />
-        </button>
-        <h2 className="text-[1.9rem] font-medium leading-none tracking-[-0.04em] text-foreground">{t(title)}</h2>
-      </div>
-    )
-  }
-
-  function renderSelectorSheet(title: string, backView: MobileMenuView, content: ReactNode) {
+  // The app's one bottom sheet (globals.css `.app-sheet`): grabber only, no title row, no back arrow or X; drag it
+  // down or tap the backdrop to close. Its name is for screen readers.
+  function renderSelectorSheet(title: string, content: ReactNode) {
+    const state = sheetClosing ? "closed" : "open"
     return (
       <>
         <button
           type="button"
           aria-label={t("Close {title} sheet").replace("{title}", title.toLowerCase())}
           onClick={closeSelectorSheet}
-          className={`absolute inset-0 ${OVERLAY_SCRIM_CLASS} transition-opacity duration-200 ${
-            isSelectorSheetOpen ? "opacity-100" : "opacity-0"
-          }`}
+          data-state={state}
+          className={`app-sheet-scrim absolute inset-0 ${OVERLAY_SCRIM_CLASS}`}
         />
         <div
           ref={(node) => {
-            selectorSheetRef.current = node
+            selectorSheet.sheetRef.current = node
           }}
-          className={`mobile-bottom-sheet absolute inset-x-0 bottom-0 max-h-[min(82dvh,calc(100dvh-4rem))] overflow-hidden rounded-t-[1.75rem] border border-b-0 border-border bg-background p-0 shadow-[0_-24px_64px_rgba(15,23,42,0.18)] transition-transform duration-300 ease-out ${
-            isSelectorSheetOpen ? "translate-y-0" : "translate-y-full"
-          } ${sheetDragging ? "mobile-bottom-sheet-dragging" : ""}`}
-          style={sheetDragOffset ? { transform: `translateY(${sheetDragOffset}px)` } : undefined}
+          className={`app-sheet px-3 ${selectorSheet.dragging ? "app-sheet-dragging" : ""}`}
+          style={selectorSheet.style}
+          data-state={state}
           role="dialog"
           aria-modal="true"
           aria-label={t(title)}
         >
-          <div
-            className="mobile-bottom-sheet-handle absolute inset-x-0 top-0 z-10 flex h-10 items-start justify-center pt-3"
-            onPointerDown={handleSelectorPointerDown}
-            onPointerMove={handleSelectorPointerMove}
-            onPointerUp={handleSelectorPointerUp}
-            onPointerCancel={handleSelectorPointerCancel}
-          >
-            <div className="h-1.5 w-[4.5rem] rounded-full bg-foreground/35 shadow-[0_1px_0_rgba(255,255,255,0.18)_inset]" />
-          </div>
-          {renderPanelHeader(title, backView)}
-          <div className="max-h-[calc(min(82dvh,calc(100dvh-4rem))-6.5rem)] overflow-y-auto px-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            {content}
-          </div>
+          <SheetHandle className="absolute inset-x-0 top-0 z-10" {...selectorSheet.handleProps} />
+          {content}
         </div>
       </>
     )
@@ -464,7 +364,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   function renderLanguageList() {
     return renderSelectorSheet(
       "Language",
-      "root",
       <ul className="space-y-1">
         {LANGUAGE_OPTIONS.map((option) => (
           <li key={option.code}>
@@ -474,10 +373,10 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                 setLanguage(option.code)
                 closeSelectorSheet()
               }}
-              className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start"
+              className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-3.5 text-start transition hover:bg-muted/60"
             >
-              <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
-              {option.code === language ? <Check className="h-6 w-6 text-brand" /> : null}
+              <span className="text-[16px] font-medium leading-tight text-foreground">{option.label}</span>
+              {option.code === language ? <Check className="h-5 w-5 text-brand" /> : null}
             </button>
           </li>
         ))}
@@ -488,7 +387,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   function renderCurrencyList() {
     return renderSelectorSheet(
       "Currency",
-      "root",
       <ul className="space-y-1">
         {CURRENCY_OPTIONS.map((option) => (
           <li key={option.code}>
@@ -498,13 +396,13 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                 setCurrency(option.code)
                 closeSelectorSheet()
               }}
-              className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start"
+              className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-3.5 text-start transition hover:bg-muted/60"
             >
               <span className="flex items-center gap-4">
                 <CurrencyFlag code={option.code} className="h-6 w-6" />
-                <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
+                <span className="text-[16px] font-medium leading-tight text-foreground">{option.label}</span>
               </span>
-              {option.code === currency ? <Check className="h-6 w-6 text-brand" /> : null}
+              {option.code === currency ? <Check className="h-5 w-5 text-brand" /> : null}
             </button>
           </li>
         ))}
@@ -558,8 +456,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           {view === "notifications"
             ? renderSelectorSheet(
                 "Notifications",
-                "root",
-                <div className="h-[min(64dvh,560px)]">
+                <div className="h-[calc(60dvh-3rem)]">
                   <Suspense fallback={null}>
                     <NotificationsPanel onClose={onClose} showHeader={false} />
                   </Suspense>
@@ -569,7 +466,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           {view === "settings"
             ? renderSelectorSheet(
                 "Settings",
-                "root",
                 <Suspense fallback={null}>
                   <SettingsSections />
                 </Suspense>,

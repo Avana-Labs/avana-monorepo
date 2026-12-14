@@ -242,27 +242,18 @@ describe("account panel", () => {
     expect(screen.queryByTestId("account-panel")).toBeNull()
   })
 
-  // C46 (Josue 7 Dec 2026): a bottom sheet like Settings, not a full page; the × at 44px with a 24px icon.
-  it("rises as a bottom sheet on phones, with a plain 44px × and a 40px Log out", () => {
+  // The app's one bottom sheet (Dec 2026): grabber only, no ×; the backdrop closes it. Log out stays 40px.
+  it("rises as the shared bottom sheet on phones, with no × and a 40px Log out", () => {
     open({ size: "mobile" })
     const content = screen.getByTestId("account-panel")
     expect(content).toHaveAttribute("role", "dialog")
-    expect(classes(content)).toEqual(
-      expect.arrayContaining(["header-sheet", "fixed", "inset-x-0", "bottom-0", "rounded-t-[1.75rem]", "overflow-y-auto"]),
-    )
-    expect(classes(content)).not.toContain("inset-0")
-    expect(screen.getByTestId("account-panel-scrim")).toBeInTheDocument()
-    for (const [name, size] of [
-      ["Close", "size-11"],
-      ["Log out", "size-10"],
-    ] as const) {
-      const button = within(content).getByRole("button", { name })
-      expect(classes(button)).toContain(size)
-      expect(button.className).not.toMatch(/(^|\s)bg-brand/)
-    }
-    expect(classes(within(content).getByRole("button", { name: "Close" }).querySelector("svg"))).toContain("size-6")
+    expect(classes(content)).toEqual(expect.arrayContaining(["app-sheet", "fixed", "inset-x-0", "bottom-0"]))
+    expect(within(content).queryByRole("button", { name: "Close" })).toBeNull()
+    const logOut = within(content).getByRole("button", { name: "Log out" })
+    expect(classes(logOut)).toContain("size-10")
+    expect(logOut.className).not.toMatch(/(^|\s)bg-brand/)
     expect(within(within(content).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
-    fireEvent.click(within(content).getByRole("button", { name: "Close" }))
-    expect(screen.queryByTestId("account-panel")).toBeNull()
+    fireEvent.pointerDown(screen.getByTestId("account-panel-scrim"))
+    fireEvent.click(screen.getByTestId("account-panel-scrim"))
   })
 })

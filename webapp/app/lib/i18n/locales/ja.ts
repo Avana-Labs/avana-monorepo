@@ -2539,6 +2539,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "音声エラー",
   "Exceeds stake": "ステーク超過",
   "Amount too small": "金額が少なすぎます",
+  "New chat": "新しいチャット",
+  "Recents": "最近",
+  "Activity": "アクティビティ",
+  "Check-ins": "チェックイン",
+  "Environment": "環境",
+  "Switch": "切替",
+  "Prices": "価格",
+  "Show panel": "パネル表示",
+  "Your position": "あなたのポジション",
+  "Suggested": "おすすめ",
+  "Recent actions": "最近のアクション",
+  "Connect a wallet to see your position here.": "ウォレットを接続すると、ここにポジションが表示されます。",
 }
 
 export default dict

@@ -1,14 +1,17 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { umbrellaProposalHref } from "@/app/lib/umbrella/tab-param"
-import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
+import { Dialog } from "@/components/ui/dialog"
+import { SheetContent } from "@/components/ui/sheet"
+import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
+import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
+import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
+import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
 
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
 export type AskAIProposal =
@@ -32,6 +35,47 @@ export function asProposal(payload: unknown): AskAIProposal | null {
   return null
 }
 
+/**
+ * Set by the Ask AI page from lg up: a proposal opens in the right panel, sliding over its settings, instead of a
+ * dialog. Phones (no provider, or under lg) keep the dialog, shown as a sheet.
+ */
+export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
+
+/** Closes the panel's action preview (a spoken or typed "no" or "cancel"). */
+export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
+
+/** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
+export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
+  if (proposal.type === "action" && proposal.product === "umbrella") {
+    const { tab, asset } = umbrellaProposalTarget(proposal)
+    return <UmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />
+  }
+  return proposal.type === "swap" ? (
+    <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
+  ) : (
+    <ActionPageClient
+      product={proposal.product as ActionProduct}
+      kind={proposal.kind as ActionKind}
+      closeHref="/ask"
+      initialAssetId={proposal.assetId}
+      initialMarketId={proposal.marketId}
+      initialAmount={proposal.amount}
+      initialLeverage={proposal.leverage}
+    />
+  )
+}
+
+const KIND_TITLES: Record<string, string> = {
+  supply: "Supply", deposit: "Supply", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw",
+}
+
+/** The sheet header: the action's name, e.g. "Stake", "Swap", "Borrow". */
+export function proposalTitle(proposal: AskAIProposal, t: (key: string) => string) {
+  if (proposal.type === "swap") return t("Swap")
+  if (proposal.product === "umbrella") return t("Stake")
+  return t(KIND_TITLES[proposal.kind] ?? proposal.kind.charAt(0).toUpperCase() + proposal.kind.slice(1))
+}
+
 /** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
 function pressPrimary(root: HTMLElement | null, tries = 20) {
   const button = root?.querySelector<HTMLButtonElement>('[data-testid="action-footer-primary"]')
@@ -46,32 +90,51 @@ function pressPrimary(root: HTMLElement | null, tries = 20) {
  */
 export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  // Every width opens the same pop-up: centred like the header Search from md, the bottom sheet below it.
+  const setOpen = setDialogOpen
   const anchorRef = useRef<HTMLSpanElement>(null)
-  const latest = true
+  // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
+  const linkOnly = proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()
 
+  // A card answers one yes or no: once run or dropped, a later "yes" belongs to the next proposal.
+  const [answered, setAnswered] = useState(false)
+  const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
-    if (!latest || (proposal.type === "action" && proposal.product === "umbrella")) return
+    if (answered || linkOnly) return
     const w = window as unknown as Record<string, unknown>
-    w[ASK_AI_PENDING_PROPOSAL] = true
-    const onConfirm = () => {
-      // Only the newest card in the thread answers.
+    const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
-      if (cards[cards.length - 1] !== anchorRef.current) return
+      return cards[cards.length - 1] === anchorRef.current
+    }
+    if (isNewest()) w[ASK_AI_PENDING_PROPOSAL] = true
+    const onConfirm = () => {
+      if (!isNewest()) return
+      setAnswered(true)
+      delete w[ASK_AI_PENDING_PROPOSAL]
       setOpen(true)
       setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]")), 300)
     }
+    const onCancel = () => {
+      if (!isNewest()) return
+      setAnswered(true)
+      delete w[ASK_AI_PENDING_PROPOSAL]
+      setDialogOpen(false)
+      closePanel?.()
+    }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
+    window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
     return () => {
       window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
-      delete w[ASK_AI_PENDING_PROPOSAL]
+      window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+      if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [latest, proposal])
+  }, [answered, proposal])
 
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
 
-  if (proposal.type === "action" && proposal.product === "umbrella") {
+  if (linkOnly && proposal.type === "action") {
     return (
       <Link href={umbrellaProposalHref(proposal)} className={buttonClass} data-testid="ask-ai-proposal">
         {t("Open Umbrella")}
@@ -80,32 +143,24 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   }
 
   const label = proposal.type === "swap" ? t("Review swap") : t("Review action")
+  const title = proposalTitle(proposal, t)
   return (
     <>
       <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
       <button type="button" className={buttonClass} onClick={() => setOpen(true)} data-testid="ask-ai-proposal">
         {label}
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          // Top-anchored so a tall receipt scrolls instead of clipping above the viewport.
-          // Compact: the page shell drops its full-height and top padding, and its own Close (the dialog has one).
-          className="max-h-[90dvh] overflow-y-auto p-0 pb-4 pt-10 sm:top-[5dvh] sm:max-w-[480px] sm:translate-y-0 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
-          <DialogTitle className="sr-only">{label}</DialogTitle>
-          {proposal.type === "swap" ? (
-            <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
-          ) : (
-            <ActionPageClient
-              product={proposal.product as ActionProduct}
-              kind={proposal.kind as ActionKind}
-              closeHref="/ask"
-              initialAssetId={proposal.assetId}
-              initialMarketId={proposal.marketId}
-              initialAmount={proposal.amount}
-              initialLeverage={proposal.leverage}
-            />
-          )}
-        </DialogContent>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <SheetContent
+          title={title}
+          // The shared sheet; the card is compact inside it: the page shell drops its full height, top padding and Close.
+          // From md, the header Search pop-up's surface: centred, 600 wide, same radius, border and shadow.
+          className="md:max-h-[min(620px,calc(100dvh-96px))] md:max-w-[600px] md:rounded-radius-xl md:border md:border-border md:shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
+          data-ask-ai-proposal-dialog="">
+          <ActionInSheetContext.Provider value>
+            <AskAIProposalPreview proposal={proposal} />
+          </ActionInSheetContext.Provider>
+        </SheetContent>
       </Dialog>
     </>
   )

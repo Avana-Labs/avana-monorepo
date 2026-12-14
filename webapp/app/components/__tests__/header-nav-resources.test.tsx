@@ -66,12 +66,13 @@ describe("Resources links in Settings", () => {
     expect(screen.getByRole("link", { name: "Explorer" })).toHaveAttribute("href", "https://etherscan.io")
   })
 
-  it("sits before Ask AI in the Settings sections that the gear panel and the phone menu both render", () => {
+  it("sits in the Settings sections that the gear panel and the phone menu both render", () => {
     const sections = source("../site-chrome/settings-sections.tsx")
     const resources = sections.indexOf('<Section title={t("Resources")}>')
     expect(resources).toBeGreaterThan(-1)
     expect(sections.indexOf("<ResourceLinkRows />")).toBeGreaterThan(resources)
-    expect(sections.indexOf('<Section title={t("Ask AI")}>')).toBeGreaterThan(resources)
+    // Ask AI settings moved to the Ask AI page's right panel.
+    expect(sections).not.toContain('<Section title={t("Ask AI")}>')
     expect(source("../site-chrome/settings-menu.tsx")).toMatch(/<SettingsSections \/>/)
     expect(source("../mobile-menu.tsx")).toMatch(/<SettingsSections \/>/)
     expect(source("../mobile-menu.tsx")).not.toMatch(/RESOURCE_LINKS|MORE_MENU_ITEMS|mobile-menu-more/)

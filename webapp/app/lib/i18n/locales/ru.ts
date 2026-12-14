@@ -2519,6 +2519,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "Ошибка голоса",
   "Exceeds stake": "Больше ставки",
   "Amount too small": "Слишком мало",
+  "New chat": "Новый чат",
+  "Recents": "Недавние",
+  "Activity": "Активность",
+  "Check-ins": "Проверки",
+  "Environment": "Окружение",
+  "Switch": "Сменить",
+  "Prices": "Цены",
+  "Show panel": "Показать панель",
+  "Your position": "Ваша позиция",
+  "Suggested": "Предложения",
+  "Recent actions": "Последние действия",
+  "Connect a wallet to see your position here.": "Подключите кошелёк, чтобы видеть здесь свою позицию.",
 }
 
 export default dict

@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
 import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
+import { SheetHandle, useSheetDrag } from "@/components/ui/sheet-drag"
 
 const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger
@@ -12,7 +13,7 @@ const DialogTrigger = DialogPrimitive.Trigger
 const DialogPortal = DialogPrimitive.Portal
 
 // Tint and blur come from the shared OVERLAY_SCRIM_CLASS so every backdrop stays consistent.
-const overlayClassName = `fixed inset-0 z-50 ${OVERLAY_SCRIM_CLASS} data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0`
+const overlayClassName = `app-sheet-scrim fixed inset-0 z-50 ${OVERLAY_SCRIM_CLASS} data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0`
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -28,103 +29,16 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
 }
 
 const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  ({ className, children, fullScreenOnMobile = false, hideMobileHandle = false, ...props }, ref) => {
-    const [dragOffset, setDragOffset] = React.useState(0)
-    const [isDragging, setIsDragging] = React.useState(false)
-    const contentRef = React.useRef<HTMLDivElement | null>(null)
+  ({ className, children, fullScreenOnMobile = false, hideMobileHandle = false, style, ...props }, ref) => {
     const closeButtonRef = React.useRef<HTMLButtonElement | null>(null)
-    const dragStateRef = React.useRef<{
-      pointerId: number
-      startY: number
-      offset: number
-      contentHeight: number
-      moved: boolean
-    } | null>(null)
-
+    const sheet = useSheetDrag(() => closeButtonRef.current?.click())
     const composedRef = React.useCallback(
       (node: HTMLDivElement | null) => {
-        contentRef.current = node
-        if (typeof ref === "function") {
-          ref(node)
-        } else if (ref) {
-          ref.current = node
-        }
+        sheet.sheetRef.current = node
+        if (typeof ref === "function") ref(node)
+        else if (ref) ref.current = node
       },
-      [ref],
-    )
-
-    const endDrag = React.useCallback((shouldClose: boolean, finalOffset: number) => {
-      dragStateRef.current = null
-      setIsDragging(false)
-
-      if (shouldClose) {
-        setDragOffset(0)
-        closeButtonRef.current?.click()
-        return
-      }
-
-      setDragOffset(Math.max(0, finalOffset))
-    }, [])
-
-    const handlePointerDown = React.useCallback(
-      (event: React.PointerEvent<HTMLDivElement>) => {
-        if (window.innerWidth >= 640) {
-          return
-        }
-
-        dragStateRef.current = {
-          pointerId: event.pointerId,
-          startY: event.clientY,
-          offset: dragOffset,
-          contentHeight: contentRef.current?.offsetHeight ?? 0,
-          moved: false,
-        }
-        setIsDragging(true)
-        event.currentTarget.setPointerCapture(event.pointerId)
-        event.preventDefault()
-      },
-      [dragOffset],
-    )
-
-    const handlePointerMove = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-      const dragState = dragStateRef.current
-      if (!dragState || dragState.pointerId !== event.pointerId) {
-        return
-      }
-
-      const nextOffset = event.clientY - dragState.startY + dragState.offset
-      dragState.moved = dragState.moved || Math.abs(nextOffset) > 8
-      setDragOffset(Math.min(320, Math.max(0, nextOffset)))
-      event.preventDefault()
-    }, [])
-
-    const handlePointerUp = React.useCallback(
-      (event: React.PointerEvent<HTMLDivElement>) => {
-        const dragState = dragStateRef.current
-        if (!dragState || dragState.pointerId !== event.pointerId) {
-          return
-        }
-
-        event.currentTarget.releasePointerCapture(event.pointerId)
-        const closeThreshold = Math.max(180, dragState.contentHeight * 0.32)
-        const shouldClose = dragState.moved && dragOffset > closeThreshold
-        endDrag(shouldClose, dragOffset)
-        event.preventDefault()
-      },
-      [dragOffset, endDrag],
-    )
-
-    const handlePointerCancel = React.useCallback(
-      (event: React.PointerEvent<HTMLDivElement>) => {
-        const dragState = dragStateRef.current
-        if (!dragState || dragState.pointerId !== event.pointerId) {
-          return
-        }
-
-        endDrag(false, dragOffset)
-        event.preventDefault()
-      },
-      [dragOffset, endDrag],
+      [ref, sheet.sheetRef],
     )
 
     return (
@@ -133,33 +47,20 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
         <DialogPrimitive.Content
           ref={composedRef}
           className={cn(
-            "mobile-bottom-sheet mobile-dialog-sheet fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card p-5 shadow-elev-2 duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 sm:rounded-radius-lg sm:p-5 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:slide-out-to-left-1/2 sm:data-[state=closed]:slide-out-to-top-[48%] sm:data-[state=open]:slide-in-from-left-1/2 sm:data-[state=open]:slide-in-from-top-[48%]",
-            fullScreenOnMobile &&
-              "mobile-bottom-sheet-fullscreen max-md:left-0 max-md:top-0 max-md:h-[100dvh] max-md:w-screen max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 max-md:p-0 max-md:shadow-none max-md:overflow-hidden",
-            isDragging ? "mobile-bottom-sheet-dragging" : "",
+            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card p-3 shadow-elev-2 md:p-5 duration-200 md:rounded-radius-lg md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0 md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95 md:data-[state=closed]:slide-out-to-left-1/2 md:data-[state=closed]:slide-out-to-top-[48%] md:data-[state=open]:slide-in-from-left-1/2 md:data-[state=open]:slide-in-from-top-[48%]",
+            // Below md: the app's one bottom sheet (globals.css `.app-sheet`).
+            fullScreenOnMobile
+              ? "mobile-bottom-sheet-fullscreen max-md:left-0 max-md:top-0 max-md:h-[100dvh] max-md:w-screen max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:border-0 max-md:p-0 max-md:shadow-none max-md:overflow-hidden"
+              : "app-sheet",
+            sheet.dragging && "app-sheet-dragging",
             className,
           )}
-          style={dragOffset ? { transform: `translateY(${dragOffset}px)` } : undefined}
+          style={{ ...style, ...sheet.style }}
           {...props}
         >
-          {!fullScreenOnMobile && !hideMobileHandle ? (
-            <div
-              className="mobile-bottom-sheet-handle absolute inset-x-0 top-0 z-10 flex h-10 items-start justify-center pt-3 sm:hidden"
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerCancel}
-            >
-              <div className="h-1.5 w-[4.5rem] rounded-full bg-foreground/35 shadow-[0_1px_0_rgba(255,255,255,0.18)_inset]" />
-            </div>
-          ) : null}
+          {!fullScreenOnMobile && !hideMobileHandle ? <SheetHandle className="absolute inset-x-0 top-0 z-10" {...sheet.handleProps} /> : null}
           {children}
-          <DialogPrimitive.Close
-            ref={closeButtonRef}
-            className="pointer-events-none absolute opacity-0"
-            aria-hidden="true"
-            tabIndex={-1}
-          >
+          <DialogPrimitive.Close ref={closeButtonRef} className="pointer-events-none absolute opacity-0" aria-hidden="true" tabIndex={-1}>
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         </DialogPrimitive.Content>

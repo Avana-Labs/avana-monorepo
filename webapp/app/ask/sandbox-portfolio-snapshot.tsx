@@ -1,12 +1,14 @@
 "use client"
 
-import { useEffect, type MutableRefObject } from "react"
+import { Component, useEffect, useState, type MutableRefObject, type ReactNode } from "react"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { BorrowSpokeGroup } from "@/app/portfolio-2/borrow-groups"
 import { loopKindLabel } from "@/app/portfolio-2/loop-groups"
 import type { PortfolioFigures } from "@/app/portfolio-2/portfolio-hero"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
+import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
+import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
@@ -18,6 +20,8 @@ export type SandboxSnapshotInput = {
   supplies: ReadonlyArray<{ symbol: string; balance: number; suppliedUsd: number; apyPct: number }>
   groups: readonly BorrowSpokeGroup[]
   loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
+  /** The Portfolio's Activity rows (useSessionActivityRows), so Ask AI can read Sandbox Activity. */
+  activity?: readonly PortfolioActivityRow[]
   now: number
 }
 
@@ -36,6 +40,16 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   const { figures } = input
   return {
     asOf: input.now,
+    ...(input.activity?.length ? { activity: rows([...input.activity].sort((a, b) => b.at.localeCompare(a.at))).map((row) => ({
+      at: row.at,
+      product: label(row.product),
+      kind: label(row.kind),
+      status: label(row.status),
+      label: label(row.primaryLabel),
+      detail: label(row.secondaryLabel),
+      ...(finite(row.amountUsd) != null ? { amountUsd: finite(row.amountUsd) } : {}),
+      ...(row.tokenAmountLabel ? { amount: label(row.tokenAmountLabel) } : {}),
+    })) } : {}),
     netValueUsd: money(figures.netValueUsd),
     walletUsd: money(input.walletUsd),
     suppliedUsd: money(figures.suppliedUsd),
@@ -88,6 +102,25 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   }
 }
 
+/** Hands the Activity rows up; mounted inside its own boundary, so a failed read never takes down Ask AI. */
+function ActivityRowsReader({ onRows }: { onRows: (rows: readonly PortfolioActivityRow[]) => void }) {
+  const { rows } = useSessionActivityRows()
+  useEffect(() => onRows(rows), [onRows, rows])
+  return null
+}
+
+class ActivityBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+const NO_ACTIVITY: readonly PortfolioActivityRow[] = []
+
 /**
  * Mounted in Sandbox only: keeps `snapshotRef` on the Sandbox Portfolio's current figures, so the next question carries
  * them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
@@ -100,6 +133,8 @@ export function SandboxPortfolioSnapshotSource({
   const { walletId } = useAvanaIdentity()
   const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
   const ready = summary.ready && lend.loaded && borrow.loaded
+  // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
+  const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
 
   useEffect(() => {
     snapshotRef.current = ready
@@ -110,11 +145,16 @@ export function SandboxPortfolioSnapshotSource({
           supplies: lend.data.investments,
           groups: borrow.groups,
           loops: loops.rows,
+          activity,
           now: Date.now(),
         })
       : null
-  }, [borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
+  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
-  return null
+  return (
+    <ActivityBoundary>
+      <ActivityRowsReader onRows={setActivity} />
+    </ActivityBoundary>
+  )
 }

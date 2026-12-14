@@ -2519,6 +2519,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "Spraak mislukt",
   "Exceeds stake": "Overschrijdt inzet",
   "Amount too small": "Bedrag te klein",
+  "New chat": "Nieuwe chat",
+  "Recents": "Recent",
+  "Activity": "Activiteit",
+  "Check-ins": "Controles",
+  "Environment": "Omgeving",
+  "Switch": "Wisselen",
+  "Prices": "Prijzen",
+  "Show panel": "Paneel tonen",
+  "Your position": "Jouw positie",
+  "Suggested": "Suggesties",
+  "Recent actions": "Recente acties",
+  "Connect a wallet to see your position here.": "Koppel een wallet om je positie hier te zien.",
 }
 
 export default dict

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { createContext, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { HoverActionGroup, PhoneFigureMenu, ScrollableTable } from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
@@ -342,9 +342,9 @@ export function AccountAction({
         className={cn(ROW_BUTTON_CLASS, "gap-0 px-0")}
       >
         <span className="inline-flex items-center" data-row-action="">
-          <Link href={href} className="inline-flex h-full items-center pl-3.5 pr-3.5">
+          <ActionSheetLink href={href} className="inline-flex h-full items-center pl-3.5 pr-3.5">
             {label}
-          </Link>
+          </ActionSheetLink>
           <span aria-hidden="true" data-row-action-divider="" className="h-3.5 w-px shrink-0 bg-current opacity-30" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -359,7 +359,7 @@ export function AccountAction({
             <DropdownMenuContent align="end">
               {menu.map((item) => (
                 <DropdownMenuItem key={item.href} asChild>
-                  <Link href={item.href}>{item.label}</Link>
+                  <ActionSheetLink href={item.href}>{item.label}</ActionSheetLink>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -375,9 +375,9 @@ export function AccountAction({
       variant={primary ? "table-primary" : "table-secondary"}
       className={ROW_BUTTON_CLASS}
     >
-      <Link href={href}>
+      <ActionSheetLink href={href}>
         <RowActionContent label={label} action={icon} />
-      </Link>
+      </ActionSheetLink>
     </Button>
   )
 }
@@ -460,7 +460,7 @@ export function AccountTableRow({
               {identity}
             </button>
           ) : href ? (
-            <Link
+            <ActionSheetLink
               ref={linkRef}
               href={href}
               aria-label={linkLabel}
@@ -468,7 +468,7 @@ export function AccountTableRow({
               className={IDENTITY_CLASS}
             >
               {identity}
-            </Link>
+            </ActionSheetLink>
           ) : (
             <div className={IDENTITY_CLASS}>{identity}</div>
           )}

@@ -21,7 +21,7 @@ export const ASK_AI_ROOT_CLASS = "flex min-h-[100dvh] flex-col bg-background tex
  * takes what is left (flex-1) rather than a fixed 100dvh − 56px; from lg (header, any network notice, footer), the chrome being a window-tall column there.
  */
 export const ASK_AI_MAIN_CLASS =
-  "flex min-h-0 flex-1 w-full overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1 [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
+  "relative flex min-h-0 flex-1 w-full overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1 [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
 
 /**
  * The phones' header: home, the thread's title in the middle, and Close (the plain × every full-page flow uses). The

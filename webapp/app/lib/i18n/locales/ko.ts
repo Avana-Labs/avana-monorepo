@@ -2475,6 +2475,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "음성 오류",
   "Exceeds stake": "스테이크 초과",
   "Amount too small": "금액이 너무 적음",
+  "New chat": "새 채팅",
+  "Recents": "최근",
+  "Activity": "활동",
+  "Check-ins": "체크인",
+  "Environment": "환경",
+  "Switch": "전환",
+  "Prices": "가격",
+  "Show panel": "패널 보기",
+  "Your position": "내 포지션",
+  "Suggested": "추천",
+  "Recent actions": "최근 활동",
+  "Connect a wallet to see your position here.": "지갑을 연결하면 여기에서 포지션을 볼 수 있습니다.",
 }
 
 export default dict

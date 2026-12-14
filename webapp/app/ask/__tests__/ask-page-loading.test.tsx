@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { AskPageClient } from "../ask-page-client"
 
 const state = vi.hoisted(() => ({ authenticated: false, runtimeLoaded: vi.fn(), prefetch: vi.fn() }))
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: state.prefetch }),
   useSearchParams: () => new URLSearchParams(),

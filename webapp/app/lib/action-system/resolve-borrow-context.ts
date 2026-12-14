@@ -33,6 +33,20 @@ export function borrowAssetForPool(
   return { assetId: firstTokenId ? resolveBorrowAssetId(state, firstTokenId, poolId) : "", unavailableSymbol: null }
 }
 
+/**
+ * Whether a debt is in `rawAssetId`: its scoped id, base asset or symbol. Ask AI's Repay names the asset (`gho`), which
+ * resolves to one Spoke's id; a debt on another Spoke's GHO was missed and the card fell back to "Borrow GHO".
+ */
+export function debtMatchesAsset(state: BorrowSystemState, debtAssetId: string, rawAssetId: string) {
+  const wanted = normalizeBorrowAssetKey(rawAssetId)
+  if (!wanted) return false
+  const wantedAsset = state.assets[rawAssetId.trim()]
+  const keys = new Set([wanted, ...(wantedAsset ? [wantedAsset.baseAssetId, wantedAsset.symbol].map(normalizeBorrowAssetKey) : [])])
+  const asset = state.assets[debtAssetId]
+  const own = [debtAssetId, ...(asset ? [asset.baseAssetId, asset.symbol] : [])].map(normalizeBorrowAssetKey)
+  return own.some((key) => keys.has(key)) || keys.has(normalizeBorrowAssetKey(debtAssetId.split(":").pop() ?? ""))
+}
+
 /** Map short route params (`usdc`) to scoped engine asset ids (`uni-v3-bluechip:usdc`). */
 export function resolveBorrowAssetId(state: BorrowSystemState, rawAssetId: string, marketId?: string) {
   const trimmed = rawAssetId.trim()

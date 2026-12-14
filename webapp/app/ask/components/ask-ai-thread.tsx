@@ -2,6 +2,7 @@
 
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
+import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
@@ -428,9 +429,9 @@ function Composer({
                   >
                     <Square className="size-3 fill-current" />
                   </button>
-                ) : !value.trim() && voice.supported ? (
-                  <AskAIVoiceButton disabled={disabled} voice={voice} />
                 ) : (
+                  <>
+                  {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} /> : null}
                   <button
                     type="submit"
                     aria-label="Send message"
@@ -439,6 +440,7 @@ function Composer({
                   >
                     <ArrowUp className="size-[18px]" />
                   </button>
+                  </>
                 )}
               </ComposerActions>
             )}
@@ -492,6 +494,18 @@ export function AskAIThread({
   const [draft, setDraft] = useState("")
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
   const composerValue = hoveredPrompt ?? draft
+  // The position panel's rows and suggestions put their question in the composer, unsent.
+  useEffect(() => {
+    const onCompose = (event: Event) => {
+      const prompt = (event as CustomEvent<string>).detail
+      if (typeof prompt !== "string") return
+      setHoveredPrompt(null)
+      setDraft(prompt)
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus())
+    }
+    window.addEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
+    return () => window.removeEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
+  }, [])
   // Freeze the clock on mount; recompute only when the display name arrives from Convex.
   const [greetingNow] = useState(() => new Date())
   const greeting = useMemo(
@@ -540,6 +554,10 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
+        <div className="ml-auto flex items-center gap-2">
+          <AskAIPositionChip className="lg:hidden" />
+          <AskAISettingsMenu />
+        </div>
       </div>
 
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">

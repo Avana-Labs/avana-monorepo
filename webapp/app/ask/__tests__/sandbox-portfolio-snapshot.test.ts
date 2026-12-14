@@ -91,6 +91,10 @@ describe("buildSandboxSnapshot", () => {
     expect(snapshot.loops[0]?.healthFactor).toBeUndefined()
   })
 
+  it("sends no Activity field without rows, so an older backend still takes the question", () => {
+    expect("activity" in buildSandboxSnapshot({ ...input(), activity: [] })).toBe(false)
+  })
+
   it("stays inside the server's bounds", () => {
     const many = Array.from({ length: 60 }, (_, index) => ({ symbol: `T${index}`, balance: 1, valueUsd: 1 }))
     const snapshot = buildSandboxSnapshot(

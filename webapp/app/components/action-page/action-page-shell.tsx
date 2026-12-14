@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, type ReactNode } from "react"
+import { createContext, useContext, useEffect, type ReactNode } from "react"
 import { PageCloseButton } from "@/app/components/page-close-button"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
@@ -8,6 +8,12 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { MorphScope } from "@/app/components/morph"
+
+/**
+ * True when an action form renders inside the app's bottom sheet or pop-up (portfolio buttons, Ask AI): the shell drops
+ * its page chrome (step bar, logo, Close, title, full height) so only the form cards and the main button show.
+ */
+export const ActionInSheetContext = createContext(false)
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -41,7 +47,8 @@ export function ActionPageShell({
 }: ActionPageShellProps) {
   const { t } = useTranslation()
   const closeAction = useActionClose(closeHref, mode === "embedded")
-  const showChrome = true
+  const inSheet = useContext(ActionInSheetContext)
+  const showChrome = !inSheet
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
 
@@ -69,7 +76,8 @@ export function ActionPageShell({
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
         // Desktop: under the site header and above the footer, so the page fills what is between them.
         // The page's first line sits where every page's does (Umbrella's top padding).
-        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)] lg:pt-10",
+        mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)] lg:pt-10",
+        inSheet && "bg-transparent",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
         mode === "embedded" && density === "home" && "rounded-none border-0 bg-transparent shadow-none",
@@ -98,9 +106,10 @@ export function ActionPageShell({
           "mx-auto flex w-full flex-1 flex-col",
           density === "home" && "max-w-none gap-2 px-0 pb-0",
           density === "sidebar" && "max-w-none gap-4 px-0 pb-0",
-          density === "default" && "max-w-[560px] gap-4 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6",
+          density === "default" && !inSheet && "max-w-[560px] gap-4 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6",
+          density === "default" && inSheet && "max-w-none gap-4 px-0 pb-0",
           // Desktop standalone pages match the home Swap box (460px of content); phones and the sidebar keep theirs.
-          mode === "page" && density === "default" && "lg:max-w-[460px] lg:px-0",
+          mode === "page" && density === "default" && !inSheet && "lg:max-w-[460px] lg:px-0",
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
         )}
       >

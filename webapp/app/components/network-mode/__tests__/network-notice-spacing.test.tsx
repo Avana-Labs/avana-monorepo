@@ -77,9 +77,15 @@ describe("the gap under the network notice", () => {
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("hidden")
   })
 
-  it.each(["/swap", "/ask"])("%s keeps its own layout", (pathname) => {
-    nav.pathname = pathname
+  it("/swap keeps its own layout", () => {
+    nav.pathname = "/swap"
     renderSlot("sandbox")
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("mb-10")
+  })
+
+  it("/ask shows no notice", () => {
+    nav.pathname = "/ask"
+    renderSlot("sandbox")
+    expect(screen.queryByTestId("network-notice-slot")).toBeNull()
   })
 })

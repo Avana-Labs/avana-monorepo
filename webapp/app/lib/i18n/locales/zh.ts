@@ -2523,6 +2523,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "语音失败",
   "Exceeds stake": "超过质押",
   "Amount too small": "金额过小",
+  "New chat": "新对话",
+  "Recents": "最近",
+  "Activity": "活动",
+  "Check-ins": "定期检查",
+  "Environment": "环境",
+  "Switch": "切换",
+  "Prices": "价格",
+  "Show panel": "显示面板",
+  "Your position": "你的仓位",
+  "Suggested": "建议",
+  "Recent actions": "最近操作",
+  "Connect a wallet to see your position here.": "连接钱包即可在此查看你的仓位。",
 }
 
 export default dict

@@ -39,10 +39,16 @@ export function parseUmbrellaAsset(value: string | string[] | null | undefined):
   return value.trim().replace(/^stk/i, "").toUpperCase()
 }
 
-/** An Ask AI Umbrella proposal's link: the page, opened on the proposal's tab, reserve and amount. */
-export function umbrellaProposalHref(proposal: { kind: string; assetId?: string; amount?: string }): string {
+/** An Ask AI Umbrella proposal's tab and reserve symbol. */
+export function umbrellaProposalTarget(proposal: { kind: string; assetId?: string }): { tab: UmbrellaTab; asset?: string } {
   const tab = proposal.kind === "unstake" ? "unstake" : "stake"
   // An asset id may carry a prefix ("sandbox:gho", "umbrella-GHO"): the reserve is picked by its last part.
   const asset = proposal.assetId?.split(/[:/_-]/).pop() || undefined
+  return { tab, asset }
+}
+
+/** An Ask AI Umbrella proposal's link: the page, opened on the proposal's tab, reserve and amount. */
+export function umbrellaProposalHref(proposal: { kind: string; assetId?: string; amount?: string }): string {
+  const { tab, asset } = umbrellaProposalTarget(proposal)
   return umbrellaTabPath(tab, asset, proposal.amount)
 }

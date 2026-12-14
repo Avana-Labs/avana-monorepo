@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 import { triggerPageLoading } from "@/app/lib/page-loading"
@@ -383,7 +384,7 @@ export function SearchCommand({
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] sm:rounded-radius-xl [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
+        <DialogContent className={SEARCH_MODAL_CLASS}>
           <DialogTitle className="sr-only">{t("Explore Avana")}</DialogTitle>
           <DialogDescription className="sr-only">
             {t("Search collateral pools, assets to borrow, and assets to lend.")}

@@ -1,0 +1,57 @@
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
+import { debtMatchesAsset } from "@/app/lib/action-system/resolve-borrow-context"
+
+vi.mock("@/app/components/action-page/action-page-client", () => ({
+  ActionPageClient: (p: { product: string; kind: string; initialAssetId?: string }) => (
+    <div data-testid="action">{`${p.product}/${p.kind}/${p.initialAssetId ?? ""}`}</div>
+  ),
+}))
+vi.mock("@/app/swap/swap-page-client", () => ({
+  SwapPageClient: (p: { initialFrom?: string; initialTo?: string }) => <div data-testid="swap">{`${p.initialFrom}>${p.initialTo}`}</div>,
+}))
+
+import { AskAIProposalPreview, asProposal } from "../components/ask-ai-action-proposal"
+
+afterEach(cleanup)
+
+describe("Ask AI proposal → form", () => {
+  it.each([
+    ["lend", "deposit"],
+    ["lend", "withdraw"],
+    ["borrow", "borrow"],
+    ["borrow", "repay"],
+    ["loop", "loop"],
+  ])("%s/%s opens that product's own form", (product, kind) => {
+    const proposal = asProposal({ proposed: true, type: "action", product, kind, assetId: "gho" })!
+    render(<AskAIProposalPreview proposal={proposal} />)
+    expect(screen.getByTestId("action").textContent).toBe(`${product}/${kind}/gho`)
+  })
+
+  it("swap opens the Swap form", () => {
+    render(<AskAIProposalPreview proposal={asProposal({ proposed: true, type: "swap", from: "usdc", to: "gho" })!} />)
+    expect(screen.getByTestId("swap").textContent).toBe("usdc>gho")
+  })
+})
+
+describe("debtMatchesAsset", () => {
+  const state = {
+    assets: {
+      "spoke-a:gho": { id: "spoke-a:gho", baseAssetId: "gho", symbol: "GHO" },
+      "spoke-b:gho": { id: "spoke-b:gho", baseAssetId: "gho", symbol: "GHO" },
+      "spoke-b:usdc": { id: "spoke-b:usdc", baseAssetId: "usdc", symbol: "USDC" },
+    },
+  } as unknown as BorrowSystemState
+
+  it("finds a GHO debt on another Spoke from the bare symbol or another Spoke's id", () => {
+    expect(debtMatchesAsset(state, "spoke-b:gho", "gho")).toBe(true)
+    expect(debtMatchesAsset(state, "spoke-b:gho", "GHO")).toBe(true)
+    expect(debtMatchesAsset(state, "spoke-b:gho", "spoke-a:gho")).toBe(true)
+  })
+
+  it("never matches another asset", () => {
+    expect(debtMatchesAsset(state, "spoke-b:usdc", "gho")).toBe(false)
+    expect(debtMatchesAsset(state, "spoke-b:usdc", "spoke-a:gho")).toBe(false)
+  })
+})

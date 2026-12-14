@@ -2504,6 +2504,18 @@ const dict: TranslationDictionary = {
   "Voice failed": "आवाज़ विफल",
   "Exceeds stake": "स्टेक से अधिक",
   "Amount too small": "राशि बहुत कम",
+  "New chat": "नई चैट",
+  "Recents": "हाल के",
+  "Activity": "गतिविधि",
+  "Check-ins": "चेक-इन",
+  "Environment": "परिवेश",
+  "Switch": "बदलें",
+  "Prices": "कीमतें",
+  "Show panel": "पैनल दिखाएँ",
+  "Your position": "आपकी पोज़िशन",
+  "Suggested": "सुझाव",
+  "Recent actions": "हाल की गतिविधियाँ",
+  "Connect a wallet to see your position here.": "अपनी पोज़िशन यहाँ देखने के लिए वॉलेट कनेक्ट करें।",
 }
 
 export default dict

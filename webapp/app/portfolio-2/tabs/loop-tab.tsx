@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -276,9 +276,9 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
           </div>
           {/* Closing unwinds the whole loop: the one action the row's two buttons leave out. */}
           <div className="flex justify-end">
-            <Link className={PILL_BUTTON_CLASS} href={loopPositionActionHref(row, "close", RETURN_HREF)}>
+            <ActionSheetLink className={PILL_BUTTON_CLASS} href={loopPositionActionHref(row, "close", RETURN_HREF)}>
               {t("Close")}
-            </Link>
+            </ActionSheetLink>
           </div>
         </div>
       }

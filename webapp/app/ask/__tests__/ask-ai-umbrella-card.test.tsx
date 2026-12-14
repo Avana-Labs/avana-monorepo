@@ -1,0 +1,56 @@
+import { act, cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+const submitted = vi.fn()
+const available = vi.fn(() => true)
+vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => null }))
+vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/umbrella/umbrella-stake-card", () => ({
+  umbrellaCardAvailable: () => available(),
+  UmbrellaStakeCard: (p: { tab?: string; asset?: string; amount?: string }) => (
+    <button data-testid="action-footer-primary" onClick={() => submitted(p)}>
+      {`${p.tab}/${p.asset}/${p.amount}`}
+    </button>
+  ),
+}))
+
+import { AskAIActionProposal, AskAIProposalPreview } from "../components/ask-ai-action-proposal"
+import { answerPendingProposal } from "../components/ask-ai-voice"
+
+const stake = { proposed: true, type: "action", product: "umbrella", kind: "stake", assetId: "sandbox:gho", amount: "100" } as const
+
+afterEach(() => {
+  cleanup()
+  submitted.mockReset()
+  available.mockReturnValue(true)
+  vi.useRealTimers()
+})
+
+describe("Ask AI Umbrella stake proposal", () => {
+  it("opens the Umbrella card on Stake, on the proposal's reserve, with its amount", () => {
+    render(<AskAIProposalPreview proposal={stake} />)
+    expect(screen.getByTestId("action-footer-primary").textContent).toBe("stake/GHO/100")
+  })
+
+  it("opens Unstake for an unstake proposal", () => {
+    render(<AskAIProposalPreview proposal={{ ...stake, kind: "unstake", assetId: "stkUSDC" }} />)
+    expect(screen.getByTestId("action-footer-primary").textContent).toBe("unstake/USDC/100")
+  })
+
+  it("yes opens the card and presses its one action", async () => {
+    vi.useFakeTimers()
+    render(<AskAIActionProposal proposal={stake} />)
+    expect(screen.getByTestId("ask-ai-proposal").tagName).toBe("BUTTON")
+    act(() => void expect(answerPendingProposal("yes")).toBe("confirm"))
+    await act(async () => void vi.advanceTimersByTime(400))
+    expect(submitted).toHaveBeenCalledTimes(1)
+    expect(answerPendingProposal("yes")).toBeNull()
+  })
+
+  it("stays a link to /umbrella where Umbrella is not configured, and takes no answer", () => {
+    available.mockReturnValue(false)
+    render(<AskAIActionProposal proposal={stake} />)
+    expect(screen.getByTestId("ask-ai-proposal").getAttribute("href")).toBe("/umbrella?tab=stake&asset=gho&amount=100")
+    expect(answerPendingProposal("yes")).toBeNull()
+  })
+})

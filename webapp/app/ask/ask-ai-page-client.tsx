@@ -1,6 +1,8 @@
 "use client"
 
-import { asProposal } from "./components/ask-ai-action-proposal"
+import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
+import { ASK_AI_OPEN_SETTINGS_EVENT, AskAISidePanel } from "./components/ask-ai-side-panel"
+import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -476,6 +478,13 @@ export function AskAIPageClient({
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
+  // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
+  const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
+  const closePanelProposal = useCallback(() => setPanelProposal(null), [])
+  const openCheckins = useCallback(() => {
+    setPanelProposal(null)
+    window.dispatchEvent(new Event(ASK_AI_OPEN_SETTINGS_EVENT))
+  }, [])
   const {
     results: threads,
     status: threadPageStatus,
@@ -651,6 +660,8 @@ export function AskAIPageClient({
   const sendPrompt = useCallback(
     async (prompt: string) => {
       if (!prompt) return
+      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question.
+      if (answerPendingProposal(prompt)) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
       setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt })
@@ -671,8 +682,15 @@ export function AskAIPageClient({
         // A backend from before Sandbox snapshots rejects the field: ask again without it, as Ask AI did before.
         const queued = sandboxSnapshot
           ? await enqueueTurn({ ...turn, sandboxSnapshot }).catch((error: unknown) => {
-              if (!/sandboxSnapshot/.test(String(error))) throw error
-              return enqueueTurn(turn)
+              // A deployment hides a validator's message behind "Server Error", so that one is retried too (the same
+              // clientRequestId keeps it one turn).
+              if (!/sandboxSnapshot|activity|Server Error/.test(String(error))) throw error
+              // A backend from before Sandbox Activity: keep the positions, drop the Activity rows.
+              const { activity: _activity, ...withoutActivity } = sandboxSnapshot
+              return enqueueTurn({ ...turn, sandboxSnapshot: withoutActivity }).catch((retryError: unknown) => {
+                if (!/sandboxSnapshot|Server Error/.test(String(retryError))) throw retryError
+                return enqueueTurn(turn)
+              })
             })
           : await enqueueTurn(turn)
         trackEvent("ask_ai_question")
@@ -845,6 +863,8 @@ export function AskAIPageClient({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+     <AskAIProposalPanelContext.Provider value={setPanelProposal}>
+     <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
       {sandbox ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
       <main className={ASK_AI_MAIN_CLASS}>
@@ -880,6 +900,7 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
+          onOpenCheckins={openCheckins}
           canLoadMore={threadPageStatus === "CanLoadMore"}
           onLoadMore={() => loadMoreThreads(30)}
           canLoadMoreArchived={archivedPageStatus === "CanLoadMore"}
@@ -923,7 +944,14 @@ export function AskAIPageClient({
             await cancelQueuedTurn({ turnId: turnId as Id<"askAITurns"> })
           }}
         />
+        <AskAISidePanel
+          className="max-lg:hidden"
+          proposal={panelProposal}
+          onCloseProposal={() => setPanelProposal(null)}
+        />
       </main>
+     </AskAIProposalPanelCloseContext.Provider>
+     </AskAIProposalPanelContext.Provider>
     </AssistantRuntimeProvider>
   )
 }
