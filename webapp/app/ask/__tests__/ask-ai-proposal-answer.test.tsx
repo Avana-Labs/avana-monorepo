@@ -37,7 +37,7 @@ describe("answering an Ask AI proposal by voice or text", () => {
     expect(answerPendingProposal("yes")).toBeNull()
   })
 
-  it("from lg up, yes opens the panel preview instead of the dialog", () => {
+  it("from lg up, yes opens the centred pop-up, not the side panel", () => {
     window.matchMedia = ((q: string) => ({ matches: q.includes("1024"), addEventListener() {}, removeEventListener() {} })) as never
     const open = vi.fn()
     render(
@@ -46,7 +46,8 @@ describe("answering an Ask AI proposal by voice or text", () => {
       </AskAIProposalPanelContext.Provider>,
     )
     act(() => void answerPendingProposal("Yes."))
-    expect(open).toHaveBeenCalledWith(repay)
+    expect(open).not.toHaveBeenCalled()
+    expect(document.querySelector("[data-ask-ai-proposal-dialog]")).not.toBeNull()
   })
 
   it.each(["no", "cancel", "Never mind"])("%s drops the card and closes the panel", (reply) => {

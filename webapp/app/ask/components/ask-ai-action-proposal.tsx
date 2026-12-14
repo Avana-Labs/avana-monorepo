@@ -43,10 +43,6 @@ export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal
 /** Closes the panel's action preview (a spoken or typed "no" or "cancel"). */
 export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
 
-function panelShown() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches
-}
-
 /** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
   if (proposal.type === "action" && proposal.product === "umbrella") {
@@ -94,11 +90,8 @@ function pressPrimary(root: HTMLElement | null, tries = 20) {
 export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const openInPanel = useContext(AskAIProposalPanelContext)
-  const setOpen = (value: boolean) => {
-    if (value && openInPanel && panelShown()) openInPanel(proposal)
-    else setDialogOpen(value)
-  }
+  // Every width opens the same pop-up: centred like the header Search from md, the bottom sheet below it.
+  const setOpen = setDialogOpen
   const anchorRef = useRef<HTMLSpanElement>(null)
   // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
   const linkOnly = proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()
