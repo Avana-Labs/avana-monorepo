@@ -104,6 +104,16 @@ type MarketHeroChartProps = {
    * 2026: one loading look).
    */
   loading?: boolean
+  /**
+   * Draws the plot in place of the single-line HeroAreaChart (Portfolio's combined chart), for the active range. It
+   * reports hover with `onScrub` so the balance still follows it.
+   */
+  renderPlot?: (plot: {
+    range: ChartRangeOption
+    height: number | undefined
+    footerInset: number
+    onScrub: (sample: { value: number; label: string } | null) => void
+  }) => ReactNode
 }
 
 /**
@@ -136,6 +146,7 @@ export function MarketHeroChart({
   asideTitle,
   controlsOverChart = false,
   loading = false,
+  renderPlot,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -249,6 +260,14 @@ export function MarketHeroChart({
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
           <ChartSkeleton />
         </div>
+      ) : renderPlot ? (
+        renderPlot({
+          range: activeRange,
+          height: chartHeight,
+          footerInset: footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0,
+          onScrub: (sample) =>
+            setScrub(sample ? { x: 0, y: 0, time: 0, indexFloor: 0, progress: 0, ...sample } : null),
+        })
       ) : (
       <HeroAreaChart
         data={points}
@@ -263,7 +282,7 @@ export function MarketHeroChart({
         footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
       />
       )}
-      {!loading && (emptyMessage || points.length < 2) ? (
+      {!loading && !renderPlot && (emptyMessage || points.length < 2) ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
           {emptyMessage ?? "Not enough history for this range"}
         </p>

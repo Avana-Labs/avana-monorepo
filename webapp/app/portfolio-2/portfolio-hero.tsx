@@ -12,7 +12,10 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
-import type { ComboLineId, ComboSeries } from "./chart/combo-chart-model"
+import { formatChartPointLabel } from "@/app/components/charts/format"
+import type { ChartRangeOption } from "@/app/components/charts/types"
+import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
+import { PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { heroGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
 
@@ -50,6 +53,9 @@ function useDisplayNameWithConvex(): string | null {
 /** UX25 (Josue, 5 Dec): Net value, Supplied and Borrowed; no Health factor line. */
 const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed"]
 
+/** The combined chart's lines; the health factor draws only where there is one (with debt). */
+const ALL_LINES: readonly ComboLineId[] = ["netValue", "healthFactor", "supplied", "borrowed"]
+
 /** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
 export const DETAIL_HERO_CHART_HEIGHT = 310
 
@@ -86,7 +92,8 @@ export function PortfolioHero({
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
   const greeting = useMemo(() => heroGreeting(guest ? null : displayName, greetingNow, t), [displayName, greetingNow, guest, t])
-  const [metric, setMetric] = useState<ComboLineId>("netValue")
+  // Every line shows until a tab picks one; tapping that tab again shows them all.
+  const [picked, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
 
   const labels: Record<ComboLineId, string> = {
@@ -96,21 +103,32 @@ export function PortfolioHero({
     healthFactor: t("Health factor"),
   }
   const metrics = METRICS
-  const shown = metrics.includes(metric) ? metric : "netValue"
 
   // The detail pages' hero chart, one line at a time (its metric tabs): every range ends on today's figure, and a line
   // with nothing recorded yet runs flat at it, so the chart always draws.
-  const feed = useMemo(() => {
-    const today: Record<ComboLineId, number | null> = {
+  const today = useMemo<Record<ComboLineId, number | null>>(
+    () => ({
       netValue: figures.netValueUsd,
       supplied: figures.suppliedUsd,
       borrowed: figures.borrowedUsd,
       healthFactor: figures.lowestHealthFactor,
-    }
+    }),
+    [figures],
+  )
+  // The balance always follows the net value; the plot draws every line.
+  const feed = useMemo(() => {
     const valueFormat: ChartValueFormat = "usd"
     // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
-    return portfolioChartFeed({ history: history[shown], today: today[shown], valueFormat, nowMs })
-  }, [figures, history, nowMs, shown])
+    return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
+  }, [history, nowMs, today])
+  const seriesFor = (range: ChartRangeOption): { series: ComboSeries; domain: { min: number; max: number } } => {
+    const start = rangeStart(range, nowMs, ALL_LINES.map((id) => history[id]))
+    const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
+    const series = {} as ComboSeries
+    for (const id of ALL_LINES) series[id] = rangeLine(history[id], today[id], range, start, nowMs, label)
+    return { series, domain: { min: start, max: nowMs } }
+  }
+  const shown: readonly ComboLineId[] = picked ? [picked] : ALL_LINES
 
   return (
     <section>
@@ -139,8 +157,27 @@ export function PortfolioHero({
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
-          activeMetricTab={labels[shown]}
-          onMetricTabChange={(label) => setMetric(metrics.find((id) => labels[id] === label) ?? "netValue")}
+          // No tab is active while every line shows.
+          activeMetricTab={picked ? labels[picked] : ""}
+          onMetricTabChange={(label) => {
+            const id = metrics.find((line) => labels[line] === label) ?? null
+            setPicked((current) => (current === id ? null : id))
+          }}
+          renderPlot={({ range, height, footerInset, onScrub }) => {
+            const { series, domain } = seriesFor(range)
+            return (
+              <PortfolioComboChart
+                series={series}
+                shown={shown}
+                domain={domain}
+                hidden={!showDollarAmounts}
+                formatUsd={(value) => formatChartValue("usd", value)}
+                onHover={onScrub}
+                height={height}
+                footerInset={footerInset}
+              />
+            )
+          }}
         />
       </div>
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -94,6 +94,32 @@ describe("Portfolio 2 hero", () => {
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+  })
+
+  it("draws every line in one combined plot, and a tab shows only its line until tapped again", () => {
+    renderHero(EMPTY, { lowestHealthFactor: 1.8 })
+    const plot = () => {
+      const renderPlot = chart.props?.renderPlot as (p: Record<string, unknown>) => ReactElement
+      cleanup()
+      return render(renderPlot({ range: "1M", height: 226, footerInset: 50, onScrub: () => {} }))
+    }
+    const shown = () => plot().getByTestId("portfolio2-combo-chart").getAttribute("data-shown")
+    const onTab = () => chart.props?.onMetricTabChange as (label: string) => void
+    expect(chart.props?.activeMetricTab).toBe("")
+    expect(shown()).toBe("netValue,healthFactor,supplied,borrowed")
+    renderHero(EMPTY, { lowestHealthFactor: 1.8 })
+    act(() => onTab()("Supplied"))
+    expect(chart.props?.activeMetricTab).toBe("Supplied")
+    act(() => onTab()("Supplied"))
+    expect(chart.props?.activeMetricTab).toBe("")
+  })
+
+  it("drops the health factor line without debt", () => {
+    renderHero(EMPTY)
+    const renderPlot = chart.props?.renderPlot as (p: Record<string, unknown>) => ReactElement
+    cleanup()
+    const view = render(renderPlot({ range: "1M", height: 226, footerInset: 0, onScrub: () => {} }))
+    expect(view.getByTestId("portfolio2-combo-chart").getAttribute("data-shown")).toBe("netValue,supplied,borrowed")
   })
 
   it("draws a line with no history flat at today's figure", () => {
