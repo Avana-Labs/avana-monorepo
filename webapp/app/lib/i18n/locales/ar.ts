@@ -2476,6 +2476,7 @@ const dict: TranslationDictionary = {
   "Review action": "مراجعة الإجراء",
   "Keep running": "استمر في التشغيل",
   "Mic blocked": "الميكروفون محظور",
+  "Cancel": "إلغاء",
   "No speech": "لا كلام",
   "Voice failed": "فشل الصوت",
   "Exceeds stake": "يتجاوز الحصة",

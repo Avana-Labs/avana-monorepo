@@ -2500,6 +2500,7 @@ const dict: TranslationDictionary = {
   "Review action": "कार्रवाई देखें",
   "Keep running": "चलने दें",
   "Mic blocked": "माइक अवरुद्ध",
+  "Cancel": "रद्द करें",
   "No speech": "कोई आवाज़ नहीं",
   "Voice failed": "आवाज़ विफल",
   "Exceeds stake": "स्टेक से अधिक",

@@ -6,7 +6,26 @@ vi.mock("@/app/lib/settings/app-settings", () => ({ useAppSettings: () => ({ ask
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
-import { AskAIVoiceButton, joinText, transcriptOf, voiceErrorOf } from "../components/ask-ai-voice"
+import { useState } from "react"
+import { AskAIVoiceBar, AskAIVoiceButton, joinText, transcriptOf, useVoiceInput, voiceErrorOf } from "../components/ask-ai-voice"
+
+function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?: (t: string) => void }) {
+  const [value, setValue] = useState(initial)
+  const voice = useVoiceInput({ value, onChange: setValue })
+  return (
+    <div>
+      <textarea data-testid="input" value={value} readOnly />
+      {voice.recording ? (
+        <>
+          <AskAIVoiceBar voice={voice} />
+          <button data-testid="send" onClick={async () => onSend(await voice.stop())} />
+        </>
+      ) : (
+        <AskAIVoiceButton voice={voice} />
+      )}
+    </div>
+  )
+}
 
 class FakeRecognition {
   static last: FakeRecognition
@@ -36,7 +55,7 @@ beforeEach(() => {
   Object.assign(window, { webkitSpeechRecognition: FakeRecognition })
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue(fakeStream) } })
   class FakeCtx {
-    createAnalyser = () => ({ fftSize: 0, frequencyBinCount: 8, getByteFrequencyData: (d: Uint8Array) => d.fill(200) })
+    createAnalyser = () => ({ fftSize: 0, getByteTimeDomainData: (d: Uint8Array) => d.fill(200) })
     createMediaStreamSource = () => ({ connect: () => {} })
     close = () => Promise.resolve()
   }
@@ -54,32 +73,50 @@ describe("Ask AI voice", () => {
     expect(voiceErrorOf("aborted")).toBeNull()
   })
 
-  it("shows level bars, writes interim text live and keeps the final text on stop", async () => {
-    const onChange = vi.fn()
-    render(<AskAIVoiceButton value="hey" onChange={onChange} />)
+  it("shows the waveform row and writes interim words into the input live, keeping them on stop", async () => {
+    render(<Harness initial="hey" />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     const rec = FakeRecognition.last
     expect(rec.interimResults).toBe(true)
     expect(rec.continuous).toBe(true)
-    expect(screen.getByTestId("ask-ai-mic-bars").children).toHaveLength(5)
+    expect(screen.getByTestId("ask-ai-voice-wave").children.length).toBeGreaterThan(20)
+    const input = screen.getByTestId("input") as HTMLTextAreaElement
     act(() => rec.onresult?.({ results: [result("what is", false)] }))
-    expect(onChange).toHaveBeenLastCalledWith("hey what is")
-    act(() => rec.onresult?.({ results: [result("what is my health", true)] }))
-    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
-    expect(onChange).toHaveBeenLastCalledWith("hey what is my health")
+    expect(input.value).toBe("hey what is")
+    act(() => rec.onresult?.({ results: [result("what is my health", false)] }))
+    expect(input.value).toBe("hey what is my health")
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    expect(input.value).toBe("hey what is my health")
     expect(track.stop).toHaveBeenCalled()
-    expect(screen.queryByTestId("ask-ai-mic-bars")).toBeNull()
+    expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+  })
+
+  it("X discards the spoken words and restores the input", async () => {
+    render(<Harness initial="draft" />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("never mind", false)] }))
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-cancel")))
+    expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("draft")
+  })
+
+  it("send stops and hands over the final text", async () => {
+    const onSend = vi.fn()
+    render(<Harness onSend={onSend} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("supply 5 ETH", true)] }))
+    await act(async () => fireEvent.click(screen.getByTestId("send")))
+    expect(onSend).toHaveBeenCalledWith("supply 5 ETH")
   })
 
   it("labels the button when the mic is denied", async () => {
     ;(navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("denied"))
-    render(<AskAIVoiceButton value="" onChange={vi.fn()} />)
+    render(<Harness />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     expect(screen.getByTestId("ask-ai-mic").textContent).toBe("Mic blocked")
   })
 
   it("labels the button when nothing was said", async () => {
-    render(<AskAIVoiceButton value="" onChange={vi.fn()} />)
+    render(<Harness />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     act(() => {
       FakeRecognition.last.onerror?.({ error: "no-speech" })

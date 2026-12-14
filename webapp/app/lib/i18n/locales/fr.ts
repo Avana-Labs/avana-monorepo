@@ -2566,6 +2566,7 @@ const dict: TranslationDictionary = {
   "Review action": "Vérifier l'action",
   "Keep running": "Continuer",
   "Mic blocked": "Micro bloqué",
+  "Cancel": "Annuler",
   "No speech": "Aucune voix",
   "Voice failed": "Voix échouée",
   "Exceeds stake": "Dépasse la mise",

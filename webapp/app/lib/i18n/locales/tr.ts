@@ -2508,6 +2508,7 @@ const dict: TranslationDictionary = {
   "Review action": "İşlemi incele",
   "Keep running": "Çalışmaya devam",
   "Mic blocked": "Mikrofon engelli",
+  "Cancel": "İptal",
   "No speech": "Ses yok",
   "Voice failed": "Ses başarısız",
   "Exceeds stake": "Stake aşıldı",
