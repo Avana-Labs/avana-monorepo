@@ -301,6 +301,17 @@ export default defineSchema({
    * Editorial content of one page, loaded from the listing metadata file whose hash the governance operation commits
    * to. `scope` is the page kind: lend (Hub asset), asset (CDP debt reserve), pool (market), spoke, token or hub.
    */
+  // The long listing text of a `marketContent` row, apart so the queries that read every content row (names, slugs,
+  // visuals) do not read it too.
+  marketContentText: defineTable({
+    scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool"), v.literal("spoke"), v.literal("token"), v.literal("hub")),
+    chainId: v.number(),
+    key: v.string(),
+    longText: v.optional(v.string()),
+    stats: v.array(v.object({ label: v.string(), value: v.string(), href: v.optional(v.string()) })),
+    history: v.array(v.object({ date: v.string(), title: v.string(), description: v.optional(v.string()) })),
+    faqs: v.array(v.object({ question: v.string(), answer: v.string() })),
+  }).index("by_key", ["scope", "chainId", "key"]),
   marketContent: defineTable({
     scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool"), v.literal("spoke"), v.literal("token"), v.literal("hub")),
     chainId: v.number(),
@@ -314,9 +325,10 @@ export default defineSchema({
     iconUrl: v.optional(v.string()),
     description: v.string(),
     longText: v.optional(v.string()),
-    stats: v.array(v.object({ label: v.string(), value: v.string(), href: v.optional(v.string()) })),
-    history: v.array(v.object({ date: v.string(), title: v.string(), description: v.optional(v.string()) })),
-    faqs: v.array(v.object({ question: v.string(), answer: v.string() })),
+    // Moved to `marketContentText` (read by the detail pages only); optional until every row is moved.
+    stats: v.optional(v.array(v.object({ label: v.string(), value: v.string(), href: v.optional(v.string()) }))),
+    history: v.optional(v.array(v.object({ date: v.string(), title: v.string(), description: v.optional(v.string()) }))),
+    faqs: v.optional(v.array(v.object({ question: v.string(), answer: v.string() }))),
     visuals: v.optional(
       v.array(v.object({ symbol: v.string(), shortLabel: v.string(), bgClassName: v.string(), textClassName: v.string(), iconUrl: v.optional(v.string()) })),
     ),

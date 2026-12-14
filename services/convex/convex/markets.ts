@@ -23,14 +23,29 @@ const scopeArg = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"
 const rangeArg = v.union(v.literal("1D"), v.literal("1W"), v.literal("1M"), v.literal("3M"), v.literal("1Y"), v.literal("ALL"));
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-export const listMarketSnapshots = query({ args: {}, handler: async (ctx) => snapshotRows(ctx, await loadWorld(ctx), nowSeconds()) });
+/**
+ * A list row with its rates at 4 decimals of a percent and its USD totals of $10,000 or more at whole dollars, below
+ * what the list pages show. Interest accrual moves these a hair every sample; rounded, the result stays equal between
+ * real changes, so Convex does not re-send the whole list to every subscriber each minute. Prices are left exact.
+ */
+export function listRow<T extends object>(row: T): T {
+  const out = { ...row } as Record<string, unknown>;
+  for (const [k, x] of Object.entries(out)) {
+    if (typeof x !== "number" || !Number.isFinite(x)) continue;
+    if (k.endsWith("Pct")) out[k] = Math.round(x * 1e4) / 1e4;
+    else if (k.endsWith("Usd") && !/price/i.test(k) && Math.abs(x) >= 10_000) out[k] = Math.round(x);
+  }
+  return out as T;
+}
+
+export const listMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow) });
 
 export const listBorrowMarketSnapshots = query({
   args: {},
-  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset"),
+  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset").map(listRow),
 });
 
-export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => snapshotRows(ctx, await loadWorld(ctx), nowSeconds(), "lend") });
+export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds(), "lend")).map(listRow) });
 
 /**
  * The Lend screen's totals: supplied, borrowed, available and utilization over every Hub asset of every Hub, split by
