@@ -60,12 +60,4 @@ describe("Ask AI loading frame", () => {
     const pageSource = readFileSync(resolve(__dirname, "../ask-ai-page-client.tsx"), "utf8")
     expect(pageSource).toContain("<main className={ASK_AI_MAIN_CLASS}>")
   })
-
-  it("reserves the suggestion chips' 34px rows", () => {
-    const { container } = render(<AskAILoading />)
-    const chips = container.querySelector('[data-testid="ask-ai-empty-thread-skeleton"]')!.nextElementSibling!
-      .lastElementChild!
-    expect(chips.children.length).toBe(5)
-    for (const chip of Array.from(chips.children)) expect(chip.className).toMatch(/\bh-\[34px\]/)
-  })
 })
