@@ -9,7 +9,7 @@ import { SheetContent } from "@/components/ui/sheet"
 
 /** The page shell drops its full height, top padding, side padding and Close inside a sheet (as Ask AI's cards do). */
 export const ACTION_IN_SHEET_CLASS =
-  "[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+  "[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent [&_[data-testid=action-page-shell]>header]:hidden [&_[data-testid=action-page-shell]_h1]:hidden [&_[data-testid=action-page-shell]_div:has(>h1:only-child)]:hidden"
 
 // Loaded on the first tap, so the portfolio's bundle does not carry every action form.
 const ActionPageClient = dynamic(() => import("@/app/components/action-page/action-page-client").then((mod) => mod.ActionPageClient), {

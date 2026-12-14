@@ -154,7 +154,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
           title={title}
           // The shared sheet; the card is compact inside it: the page shell drops its full height, top padding and Close.
           // From md, the header Search pop-up's surface: centred, 600 wide, same radius, border and shadow.
-          className="md:max-h-[min(620px,calc(100dvh-96px))] md:max-w-[600px] md:rounded-radius-xl md:border md:border-border md:shadow-[0_24px_80px_rgba(15,23,42,0.22)] [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+          className="md:max-h-[min(620px,calc(100dvh-96px))] md:max-w-[600px] md:rounded-radius-xl md:border md:border-border md:shadow-[0_24px_80px_rgba(15,23,42,0.22)] [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent [&_[data-testid=action-page-shell]>header]:hidden [&_[data-testid=action-page-shell]_h1]:hidden [&_[data-testid=action-page-shell]_div:has(>h1:only-child)]:hidden"
           data-ask-ai-proposal-dialog="">
           <AskAIProposalPreview proposal={proposal} />
         </SheetContent>
