@@ -58,7 +58,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
         fillsWindow && "lg:h-[100dvh]",
       )}
     >
-      <Header desktopOnly={isActionRoute} />
+      {/* Ask AI keeps the site header on phones too; other focused routes draw their own. */}
+      <Header desktopOnly={isActionRoute && pathname !== "/ask"} />
       <WrongNetworkBanner />
       <NetworkSwitchBanner />
       {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's

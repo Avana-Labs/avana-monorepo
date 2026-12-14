@@ -2,13 +2,12 @@
 
 import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading"
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveAskAICloseHref } from "@/app/lib/ask-ai/navigation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
-import { ASK_AI_ROOT_CLASS, AskAIMobileHeader, AskAIMobileNotice } from "./components/ask-ai-frame"
-import { AskAIHeaderTitleSkeleton, AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { ASK_AI_ROOT_CLASS, AskAIMobileNotice } from "./components/ask-ai-frame"
+import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
 const loadAskAIPage = () => import("./ask-ai-page-client").then((mod) => mod.AskAIPageClient)
@@ -19,10 +18,6 @@ export function AskPageClient() {
   const router = useRouter()
   const allowPrefetch = useSpeculativeLoading()
   const searchParams = useSearchParams()
-  const { t } = useTranslation()
-  // Blank → "Ask AI"; once a thread has a subject, show it here (summarized by CSS truncation).
-  const [headerTitle, setHeaderTitle] = useState<string | null>(null)
-  const [contentReady, setContentReady] = useState(false)
   // The assistant-ui thread runtime is client-only; rendering it during SSR causes a hydration
   // mismatch. Gate it on the hydration flag so the server and first client render agree (no thread),
   // then mount it after hydration.
@@ -91,24 +86,11 @@ export function AskPageClient() {
 
   return (
     <div className={ASK_AI_ROOT_CLASS}>
-      {/* Phones only: on desktop the site header is shown above Ask AI. The loading route draws the same header. */}
-      <AskAIMobileHeader
-        onClose={handleClose}
-        title={
-          contentReady ? (
-            <div className="truncate text-[18px] font-normal leading-6 tracking-[-0.01em] text-foreground">
-              {headerTitle ?? t("Ask AI")}
-            </div>
-          ) : (
-            <AskAIHeaderTitleSkeleton />
-          )
-        }
-      />
       <AskAIMobileNotice />
 
       <AskAIConvexBoundary>
         {hydrated ? (
-          <AskAIPageClient onActiveTitleChange={setHeaderTitle} onReadyChange={setContentReady} />
+          <AskAIPageClient />
         ) : (
           <AskAILoadingBody />
         )}
