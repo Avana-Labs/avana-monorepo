@@ -125,6 +125,11 @@ export function NetworkNotice({
  * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
  * under it never jumps while the new mode loads.
  */
+/** The Ask AI page, where no network notice is shown. */
+export function isAskAIPath(pathname: string): boolean {
+  return pathname === "/ask" || pathname.startsWith("/ask/")
+}
+
 export function NetworkNoticeSlot({
   fullScreenFlow = false,
   connectAfterSwitch = true,
@@ -147,6 +152,8 @@ export function NetworkNoticeSlot({
   const [pageLoadMode] = useState(shown)
   const fade = pending !== null || shown !== pageLoadMode
   if (!shown || (!visible && !pending)) return null
+  // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
+  if (isAskAIPath(pathname)) return null
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
   // padding). Swap keeps its own layout, and Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
