@@ -71,7 +71,10 @@ export function usePositionSummary() {
   const supplies: PositionRow[] = (lend.data?.investments ?? [])
     .filter((item) => item.suppliedUsd > 0)
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
-  const positions = [...debts, ...supplies].sort((a, b) => b.usd - a.usd).slice(0, 4)
+  // Debts first (what the health factor hangs on), then the largest supplies.
+  const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
+  const topDebts = byUsd(debts).slice(0, 2)
+  const positions = [...topDebts, ...byUsd(supplies)].slice(0, 4)
   return { walletId, figures, positions, debts, supplies }
 }
 
