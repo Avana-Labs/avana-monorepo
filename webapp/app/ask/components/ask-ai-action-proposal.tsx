@@ -7,6 +7,8 @@ import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Close as DialogClose } from "@radix-ui/react-dialog"
+import { X } from "lucide-react"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
 import { cn } from "@/lib/utils"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
@@ -67,6 +69,17 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
       initialLeverage={proposal.leverage}
     />
   )
+}
+
+const KIND_TITLES: Record<string, string> = {
+  supply: "Supply", deposit: "Supply", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw",
+}
+
+/** The sheet header: the action's name, e.g. "Stake", "Swap", "Borrow". */
+export function proposalTitle(proposal: AskAIProposal, t: (key: string) => string) {
+  if (proposal.type === "swap") return t("Swap")
+  if (proposal.product === "umbrella") return t("Stake")
+  return t(KIND_TITLES[proposal.kind] ?? proposal.kind.charAt(0).toUpperCase() + proposal.kind.slice(1))
 }
 
 /** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
@@ -139,6 +152,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   }
 
   const label = proposal.type === "swap" ? t("Review swap") : t("Review action")
+  const title = proposalTitle(proposal, t)
   return (
     <>
       <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
@@ -147,15 +161,27 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
-          // The header Search modal's surface (centred, same colour, radius, overlay, width); the card scrolls inside it.
-          // Compact: the page shell drops its full-height and top padding, and its own Close (the dialog has one).
+          // The header Search modal's surface from md; below md a floating bottom sheet: inset from the edges,
+          // rounded on every corner, above the safe area. A header names the action; the card scrolls under it.
+          // Compact: the page shell drops its full-height and top padding, and its own Close (the header has one).
           className={cn(
             SEARCH_MODAL_CLASS,
-            "overflow-y-auto pb-4 pt-10 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent",
+            "flex flex-col",
+            "max-md:inset-x-2 max-md:bottom-[calc(env(safe-area-inset-bottom)+8px)] max-md:w-auto max-md:max-h-[calc(100dvh-env(safe-area-inset-bottom)-24px)] max-md:rounded-radius-xl max-md:border",
+            "[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent",
           )}
           aria-describedby={undefined} data-ask-ai-proposal-dialog="">
-          <DialogTitle className="sr-only">{label}</DialogTitle>
-          <AskAIProposalPreview proposal={proposal} />
+          <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-7 sm:pt-4" data-testid="ask-ai-proposal-header">
+            <DialogTitle className="text-[15px] font-medium">{title}</DialogTitle>
+            <DialogClose
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              aria-label={t("Close")}>
+              <X className="size-4" />
+            </DialogClose>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 sm:px-4">
+            <AskAIProposalPreview proposal={proposal} />
+          </div>
         </DialogContent>
       </Dialog>
     </>
