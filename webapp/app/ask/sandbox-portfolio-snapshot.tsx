@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, type MutableRefObject } from "react"
+import { Component, useEffect, useState, type MutableRefObject, type ReactNode } from "react"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { BorrowSpokeGroup } from "@/app/portfolio-2/borrow-groups"
@@ -102,6 +102,25 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   }
 }
 
+/** Hands the Activity rows up; mounted inside its own boundary, so a failed read never takes down Ask AI. */
+function ActivityRowsReader({ onRows }: { onRows: (rows: readonly PortfolioActivityRow[]) => void }) {
+  const { rows } = useSessionActivityRows()
+  useEffect(() => onRows(rows), [onRows, rows])
+  return null
+}
+
+class ActivityBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+const NO_ACTIVITY: readonly PortfolioActivityRow[] = []
+
 /**
  * Mounted in Sandbox only: keeps `snapshotRef` on the Sandbox Portfolio's current figures, so the next question carries
  * them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
@@ -114,7 +133,8 @@ export function SandboxPortfolioSnapshotSource({
   const { walletId } = useAvanaIdentity()
   const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
   const ready = summary.ready && lend.loaded && borrow.loaded
-  const { rows: activity } = useSessionActivityRows()
+  // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
+  const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
 
   useEffect(() => {
     snapshotRef.current = ready
@@ -132,5 +152,9 @@ export function SandboxPortfolioSnapshotSource({
   }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
-  return null
+  return (
+    <ActivityBoundary>
+      <ActivityRowsReader onRows={setActivity} />
+    </ActivityBoundary>
+  )
 }
