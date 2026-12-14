@@ -108,16 +108,12 @@ describe("connect a wallet panel", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  // C46 (Josue 7 Dec 2026): Get started's Connect panel rises as a bottom sheet like Settings, not a full page.
-  it("rises as a bottom sheet on phones, closed by a plain 44px ×", async () => {
+  // The app's one bottom sheet (Dec 2026): grabber only, no ×; drag down or the backdrop closes it.
+  it("rises as the shared bottom sheet on phones, with no ×", async () => {
     const { panel } = renderPanel("sheet")
     await settle()
     expect(panel).toHaveAttribute("role", "dialog")
-    expect(panel.className.split(" ")).toEqual(
-      expect.arrayContaining(["header-sheet", "fixed", "inset-x-0", "bottom-0", "overflow-y-auto"]),
-    )
-    const close = within(panel).getByRole("button", { name: "Close" })
-    expect(close.className.split(" ")).toEqual(expect.arrayContaining(["size-11", "text-foreground"]))
-    expect(close.className).not.toMatch(/(^|\s)bg-brand/)
+    expect(panel.className.split(" ")).toEqual(expect.arrayContaining(["app-sheet", "fixed", "inset-x-0", "bottom-0"]))
+    expect(within(panel).queryByRole("button", { name: "Close" })).toBeNull()
   })
 })

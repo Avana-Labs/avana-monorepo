@@ -77,7 +77,7 @@ export function ConnectWalletPanel({
       <div className={cn("flex items-center justify-between gap-3 pb-2", variant === "sheet" ? "px-2 pt-2" : "px-4 pt-4")}>
         <h2
           id="connect-wallet-title"
-          className={cn("font-medium text-foreground", variant === "sheet" ? "px-2 text-[18px]" : "text-[16px]")}
+          className={cn("font-medium text-foreground", variant === "sheet" ? "px-2 text-[15px]" : "text-[16px]")}
         >
           {t("Connect a wallet")}
         </h2>

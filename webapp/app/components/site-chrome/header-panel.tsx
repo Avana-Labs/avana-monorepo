@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive, Popover as PopoverPrimitive, Slot } from "ra
 import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { SheetHandle, useSheetDrag } from "@/components/ui/sheet-drag"
 import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
@@ -23,11 +24,10 @@ const POPOVER_FRAME_CLASS = "z-50 max-h-[calc(100dvh-88px)] w-[340px] overflow-y
  * The phone frame: the phone menu's bottom sheet (rounded top, grab handle, at most 86% of the screen), above the
  * sticky header and the phone menu. `header-sheet` (globals.css) slides it up on open and down on close.
  */
-const SHEET_FRAME_CLASS =
-  "header-sheet fixed inset-x-0 bottom-0 z-[70] max-h-[min(86dvh,calc(100dvh-2.75rem))] overflow-y-auto overscroll-contain rounded-t-[1.75rem] border border-b-0 border-border bg-background pb-[env(safe-area-inset-bottom)] text-foreground shadow-[0_-24px_64px_rgba(15,23,42,0.18)] outline-none"
+const SHEET_FRAME_CLASS = "app-sheet fixed inset-x-0 bottom-0 z-[70] px-3 text-foreground outline-none"
 
 /** The dimmed page behind the sheet; a tap on it closes the sheet. */
-const SHEET_SCRIM_CLASS = cn("header-sheet-scrim fixed inset-0 z-[70]", OVERLAY_SCRIM_CLASS)
+const SHEET_SCRIM_CLASS = cn("app-sheet-scrim fixed inset-0 z-[70]", OVERLAY_SCRIM_CLASS)
 
 /**
  * A wallet panel (Connect a wallet, the account panel; H15) around its trigger, the header's wallet control. Escape,
@@ -55,6 +55,7 @@ export function HeaderPanel({
   children: ReactNode
 }) {
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
+  const sheet = useSheetDrag(() => onOpenChange(false))
 
   if (variant === "sheet") {
     return (
@@ -65,14 +66,15 @@ export function HeaderPanel({
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => event.preventDefault()}
-            className={SHEET_FRAME_CLASS}
+            ref={(node) => {
+              sheet.sheetRef.current = node
+            }}
+            className={cn(SHEET_FRAME_CLASS, sheet.dragging && "app-sheet-dragging")}
+            style={sheet.style}
             data-testid={testId}
           >
             <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-            {/* The sheet's grab handle, as on the phone menu's sheets. */}
-            <div aria-hidden className="flex justify-center pb-1 pt-3">
-              <div className="h-1.5 w-[4.5rem] rounded-full bg-foreground/35" />
-            </div>
+            <SheetHandle className="absolute inset-x-0 top-0" {...sheet.handleProps} />
             {children}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
@@ -115,17 +117,16 @@ export function HeaderPanel({
  */
 export function HeaderPanelClose({ variant, onClose }: { variant: HeaderPanelVariant; onClose: () => void }) {
   const { t } = useTranslation()
+  // Phone sheets have no X: the grabber (drag down) and the backdrop close them.
+  if (variant === "sheet") return null
   return (
     <button
       type="button"
       aria-label={t("Close")}
       onClick={onClose}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40",
-        variant === "sheet" ? "size-11 text-foreground" : "size-7 text-muted-foreground",
-      )}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
     >
-      <X aria-hidden className={variant === "sheet" ? "size-6" : "size-4"} />
+      <X aria-hidden className="size-4" />
     </button>
   )
 }
