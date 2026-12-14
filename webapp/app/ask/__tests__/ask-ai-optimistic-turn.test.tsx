@@ -6,6 +6,7 @@ const enqueue = vi.fn()
 const emptyQuery: never[] = []
 const messagesMock = vi.fn(() => ({ results: emptyQuery, status: "Exhausted", loadMore: vi.fn() }))
 
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
 vi.mock("convex/react", () => ({
   useQuery: () => emptyQuery,
   usePaginatedQuery: () => ({
@@ -75,7 +76,7 @@ describe("Ask AI optimistic turn", () => {
       )
     render(<AskAIPageClient />)
 
-    fireEvent.click(screen.getByRole("button", { name: "New Thread" }))
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }))
     const composer = screen.getByLabelText("Ask Avana a question")
     fireEvent.change(composer, { target: { value: "Explain Avana liquidation" } })
     fireEvent.click(screen.getByRole("button", { name: "Send message" }))

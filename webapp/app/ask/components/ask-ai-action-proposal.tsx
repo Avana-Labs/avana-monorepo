@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
@@ -32,6 +32,33 @@ export function asProposal(payload: unknown): AskAIProposal | null {
   return null
 }
 
+/**
+ * Set by the Ask AI page from md up: a proposal opens in the right panel, sliding over its settings, instead of a
+ * dialog. Phones (no provider, or under md) keep the dialog, shown as a sheet.
+ */
+export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
+
+function panelShown() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches
+}
+
+/** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
+export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
+  return proposal.type === "swap" ? (
+    <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
+  ) : (
+    <ActionPageClient
+      product={proposal.product as ActionProduct}
+      kind={proposal.kind as ActionKind}
+      closeHref="/ask"
+      initialAssetId={proposal.assetId}
+      initialMarketId={proposal.marketId}
+      initialAmount={proposal.amount}
+      initialLeverage={proposal.leverage}
+    />
+  )
+}
+
 /** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
 function pressPrimary(root: HTMLElement | null, tries = 20) {
   const button = root?.querySelector<HTMLButtonElement>('[data-testid="action-footer-primary"]')
@@ -46,7 +73,12 @@ function pressPrimary(root: HTMLElement | null, tries = 20) {
  */
 export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const openInPanel = useContext(AskAIProposalPanelContext)
+  const setOpen = (value: boolean) => {
+    if (value && openInPanel && panelShown()) openInPanel(proposal)
+    else setDialogOpen(value)
+  }
   const anchorRef = useRef<HTMLSpanElement>(null)
   const latest = true
 
@@ -86,25 +118,13 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       <button type="button" className={buttonClass} onClick={() => setOpen(true)} data-testid="ask-ai-proposal">
         {label}
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
           // Top-anchored so a tall receipt scrolls instead of clipping above the viewport.
           // Compact: the page shell drops its full-height and top padding, and its own Close (the dialog has one).
           className="max-h-[90dvh] overflow-y-auto p-0 pb-4 pt-10 sm:top-[5dvh] sm:max-w-[480px] sm:translate-y-0 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
           <DialogTitle className="sr-only">{label}</DialogTitle>
-          {proposal.type === "swap" ? (
-            <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
-          ) : (
-            <ActionPageClient
-              product={proposal.product as ActionProduct}
-              kind={proposal.kind as ActionKind}
-              closeHref="/ask"
-              initialAssetId={proposal.assetId}
-              initialMarketId={proposal.marketId}
-              initialAmount={proposal.amount}
-              initialLeverage={proposal.leverage}
-            />
-          )}
+          <AskAIProposalPreview proposal={proposal} />
         </DialogContent>
       </Dialog>
     </>

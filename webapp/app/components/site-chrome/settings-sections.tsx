@@ -11,7 +11,6 @@ import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-q
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu, networkMenuLabel } from "@/app/lib/network-mode/use-network-menu"
 import {
-  ASK_AI_MODEL_OPTIONS,
   AUTO_SLIPPAGE_BPS,
   HEALTH_FACTOR_ALERT_OPTIONS,
   MAX_DEADLINE_MINUTES,
@@ -30,30 +29,12 @@ import { RouterApprovals } from "./router-approvals"
 
 /** Labels picked by lookup, so every key handed to `t()` is a literal. */
 const THEME_LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" }
-const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", thorough: "Thorough" }
+export const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", thorough: "Thorough" }
 /** An existing key whose form is "Auto" in several locales by design; looked up as is. */
 const AUTO_LABEL = MODEL_LABELS.auto
 
-/** The network Ask AI reads positions from: the app's own network, so this is the app's network switch. */
-function AskAiReadsNetworkRow() {
-  const { t } = useTranslation()
-  const network = useNetworkMenu()
-  const id = useId()
-  return (
-    <Row label={t("Reads from")} htmlFor={id}>
-      <select id={id} value={network.current} onChange={(event) => network.select(event.target.value)} className={SELECT_CLASS}>
-        {network.options.map((option) => (
-          <option key={option.code} value={option.code} disabled={option.unavailable}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </Row>
-  )
-}
-
 /** The wallet's Ask AI check-ins, each with Pause/Resume and Delete; they are created by asking Ask AI. */
-function AskAiCheckinRows() {
+export function AskAiCheckinRows() {
   const { t } = useTranslation()
   const { isSignedIn } = useSiweAuth()
   const checkins = useSharedQuery(api.askAICheckins.mine, isSignedIn ? {} : "skip")
@@ -132,7 +113,7 @@ function SwitchRow({
   )
 }
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   value,
   options,
   labelOf,
@@ -338,7 +319,7 @@ function VersionLine() {
 }
 
 /**
- * The Settings sections (Account, Transactions, Alerts, Resources, Ask AI) and the version line. The desktop gear
+ * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the version line. The desktop gear
  * panel and the mobile menu's Settings sheet render the same sections.
  */
 export function SettingsSections() {
@@ -441,27 +422,6 @@ export function SettingsSections() {
 
       <Section title={t("Resources")}>
         <ResourceLinkRows />
-      </Section>
-
-      <Section title={t("Ask AI")}>
-        <Row label={t("Model")}>
-          <Segmented
-            ariaLabel={t("Model")}
-            value={settings.askAiModel}
-            options={ASK_AI_MODEL_OPTIONS}
-            labelOf={(option) => t(MODEL_LABELS[option])}
-            onChange={(askAiModel) => setAppSettings({ askAiModel })}
-          />
-        </Row>
-        <SwitchRow
-          // The Aave MCP server Ask AI reads live Aave data from; a product name, kept in English in every language.
-          label={t("Aave MCP")}
-          checked={settings.askAiAaveData}
-          onChange={(askAiAaveData) => setAppSettings({ askAiAaveData })}
-        />
-        <SwitchRow label={t("Voice input")} checked={settings.askAiVoice} onChange={(askAiVoice) => setAppSettings({ askAiVoice })} />
-        <AskAiReadsNetworkRow />
-        <AskAiCheckinRows />
       </Section>
 
       <VersionLine />

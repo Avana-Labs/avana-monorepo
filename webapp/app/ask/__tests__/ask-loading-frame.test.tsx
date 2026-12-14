@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),

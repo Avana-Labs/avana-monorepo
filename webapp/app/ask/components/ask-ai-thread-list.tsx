@@ -1,6 +1,8 @@
 "use client"
 
-import { Archive, ArchiveRestore, Check, Pencil, X } from "lucide-react"
+import { Activity, Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
+import Link from "next/link"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { triggerPageLoading } from "@/app/lib/page-loading"
@@ -11,6 +13,9 @@ type AskAIThreadSummary = {
   title: string
   updatedAt: number
 }
+
+const NAV_ROW =
+  "flex h-11 lg:h-8 min-w-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-normal text-foreground transition-colors hover:bg-muted"
 
 export function AskAIThreadList({
   open,
@@ -28,6 +33,7 @@ export function AskAIThreadList({
   canLoadMoreArchived,
   onLoadMoreArchived,
   quota,
+  onOpenCheckins,
 }: {
   open: boolean
   activeThreadId: string | null
@@ -44,7 +50,14 @@ export function AskAIThreadList({
   canLoadMoreArchived: boolean
   onLoadMoreArchived: () => void
   quota?: { used: number; limit: number; resetsAt: number }
+  /** Check-ins: shows the panel's Ask AI check-ins. */
+  onOpenCheckins?: () => void
 }) {
+  const { t } = useTranslation()
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState("")
+  const needle = query.trim().toLowerCase()
+  const shownThreads = needle ? threads.filter((thread) => thread.title.toLowerCase().includes(needle)) : threads
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
@@ -76,20 +89,45 @@ export function AskAIThreadList({
           open ? "translate-x-0 p-3 lg:w-[260px]" : "-translate-x-full p-3 lg:w-0 lg:translate-x-0 lg:p-0"
         }`}
       >
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void onNewThread()}
-            className="flex h-11 lg:h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-2.5 text-left text-sm font-normal transition-colors hover:bg-muted/80"
-          >
-            <span
-              aria-hidden
-              className="inline-flex size-4 items-center justify-center text-xl font-light leading-none"
+        <div className="flex shrink-0 items-start gap-2">
+          <nav className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={t("Ask AI")}>
+            <button type="button" onClick={() => void onNewThread()} className={NAV_ROW}>
+              <Plus className="size-4 shrink-0" aria-hidden />
+              {t("New chat")}
+            </button>
+            <button
+              type="button"
+              aria-expanded={searching}
+              onClick={() => {
+                setSearching((current) => !current)
+                setQuery("")
+              }}
+              className={NAV_ROW}
             >
-              +
-            </span>
-            New Thread
-          </button>
+              <Search className="size-4 shrink-0" aria-hidden />
+              {t("Search")}
+            </button>
+            {searching ? (
+              <input
+                autoFocus
+                type="search"
+                aria-label={t("Search")}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="h-11 lg:h-8 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+            ) : null}
+            {onOpenCheckins ? (
+              <button type="button" onClick={onOpenCheckins} className={NAV_ROW}>
+                <CalendarClock className="size-4 shrink-0" aria-hidden />
+                {t("Check-ins")}
+              </button>
+            ) : null}
+            <Link href="/portfolio" className={NAV_ROW}>
+              <Activity className="size-4 shrink-0" aria-hidden />
+              {t("Activity")}
+            </Link>
+          </nav>
           <button
             type="button"
             aria-label="Close sidebar"
@@ -101,12 +139,12 @@ export function AskAIThreadList({
         </div>
 
         <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
-          <p className="px-2.5 text-[12px] font-normal leading-4 text-muted-foreground">Today</p>
-          {threads.length === 0 ? (
+          <p className="px-2.5 text-[12px] font-normal leading-4 text-muted-foreground">{t("Recents")}</p>
+          {shownThreads.length === 0 ? (
             <p className="mt-1 px-2.5 text-sm text-muted-foreground">No threads yet</p>
           ) : (
             <div className="mt-1 flex flex-col gap-0.5">
-              {threads.map((thread) =>
+              {shownThreads.map((thread) =>
                 renamingId === thread.threadId ? (
                   <form
                     key={thread.threadId}
