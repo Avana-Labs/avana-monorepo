@@ -13,8 +13,51 @@ export const ASK_AI_VOICE_CONFIRM_EVENT = "avana:ask-ai-voice-confirm"
 /** Set on `window` while the latest answer shows an action card, so a spoken yes confirms it instead of asking. */
 export const ASK_AI_PENDING_PROPOSAL = "__avanaAskAIPendingProposal"
 
-const CONFIRM_PHRASE = /^\s*(yes|yeah|yep|sure|ok|okay|confirm|do it|go ahead|run it)\b[\s.!]*$/i
-const CANCEL_PHRASE = /^\s*(no|nope|cancel|stop|never mind|don't)\b[\s.!]*$/i
+/** The speech engine's locale for the app language (`html lang`): "fr" → "fr-FR". */
+const SPEECH_LOCALES: Record<string, string> = {
+  en: "en-US", zh: "zh-CN", es: "es-ES", ar: "ar-SA", de: "de-DE", hi: "hi-IN", tr: "tr-TR",
+  nl: "nl-NL", fr: "fr-FR", id: "id-ID", ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ru: "ru-RU",
+}
+export function speechLocale(htmlLang: string | undefined | null) {
+  const base = (htmlLang || "en").toLowerCase().split("-")[0]
+  return SPEECH_LOCALES[base] ?? "en-US"
+}
+
+/**
+ * Whole-utterance yes and no, per app language. English always counts too (people answer "ok" in any language).
+ * Matched after lower-casing and dropping punctuation, so scripts without word breaks (zh, ja) work.
+ */
+const YES_NO: Record<string, { yes: string[]; no: string[] }> = {
+  en: { yes: ["yes", "yeah", "yep", "sure", "ok", "okay", "confirm", "do it", "go ahead", "run it"], no: ["no", "nope", "cancel", "stop", "never mind", "don't", "dont"] },
+  zh: { yes: ["是", "是的", "好", "好的", "确认", "可以", "行", "对"], no: ["不", "不要", "不是", "取消", "算了", "停"] },
+  es: { yes: ["sí", "si", "vale", "claro", "confirmar", "confirmo", "hazlo", "adelante", "de acuerdo"], no: ["no", "cancelar", "cancela", "para", "olvídalo"] },
+  ar: { yes: ["نعم", "أجل", "اجل", "حسنا", "حسناً", "تأكيد", "أكد", "موافق", "تمام"], no: ["لا", "إلغاء", "الغاء", "توقف", "كلا"] },
+  de: { yes: ["ja", "jawohl", "okay", "bestätigen", "bestätige", "mach es", "los"], no: ["nein", "abbrechen", "stopp", "stop", "lass es"] },
+  hi: { yes: ["हाँ", "हां", "हा", "ठीक है", "पुष्टि करें", "करो", "जी हाँ"], no: ["नहीं", "नही", "रद्द करें", "रद्द", "रुको", "मत करो"] },
+  tr: { yes: ["evet", "tamam", "olur", "onayla", "onaylıyorum", "yap"], no: ["hayır", "hayir", "iptal", "vazgeç", "dur"] },
+  nl: { yes: ["ja", "oké", "oke", "prima", "bevestig", "bevestigen", "doe maar", "doe het"], no: ["nee", "annuleer", "annuleren", "stop", "laat maar"] },
+  fr: { yes: ["oui", "ouais", "d'accord", "daccord", "confirmer", "confirme", "vas-y", "vas y", "allez-y"], no: ["non", "annuler", "annule", "arrête", "laisse tomber"] },
+  id: { yes: ["ya", "iya", "oke", "baik", "konfirmasi", "lakukan", "setuju"], no: ["tidak", "nggak", "gak", "batal", "batalkan", "berhenti"] },
+  ja: { yes: ["はい", "うん", "ええ", "お願いします", "確認", "実行", "オーケー"], no: ["いいえ", "いや", "キャンセル", "やめて", "やめる", "中止"] },
+  ko: { yes: ["네", "예", "응", "좋아", "확인", "진행", "해줘"], no: ["아니", "아니요", "아니오", "취소", "그만", "됐어"] },
+  pt: { yes: ["sim", "claro", "ok", "confirmar", "confirmo", "pode", "faça", "vai"], no: ["não", "nao", "cancelar", "cancela", "para", "deixa"] },
+  ru: { yes: ["да", "ага", "хорошо", "ладно", "подтверждаю", "подтвердить", "давай", "делай"], no: ["нет", "отмена", "отменить", "стоп", "не надо"] },
+}
+
+function normalizeAnswer(text: string) {
+  return text.toLowerCase().replace(/[\s.!?,;:¡¿。！？、，“”"']+$/gu, "").replace(/^[\s¡¿"“]+/u, "").replace(/\s+/g, " ").trim()
+}
+
+/** "confirm", "cancel" or null for a spoken or typed reply, in the app language or English. */
+export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
+  const said = normalizeAnswer(text)
+  if (!said) return null
+  const base = (htmlLang ?? (typeof document !== "undefined" ? document.documentElement.lang : "en") ?? "en").toLowerCase().split("-")[0]
+  const lists = [YES_NO[base], YES_NO.en].filter(Boolean)
+  if (lists.some((list) => list.yes.includes(said))) return "confirm"
+  if (lists.some((list) => list.no.includes(said))) return "cancel"
+  return null
+}
 /** Fired when the user says or types "no" or "cancel" while an action card is pending: the card is dropped. */
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
 /** How many samples the scrolling waveform keeps; it scrolls right to left, newest on the right. */
@@ -23,7 +66,7 @@ const SAMPLE_MS = 70
 const SILENCE = 0.06
 
 export function isVoiceConfirm(text: string): boolean {
-  return CONFIRM_PHRASE.test(text)
+  return yesNoAnswer(text) === "confirm"
 }
 
 /**
@@ -33,7 +76,7 @@ export function isVoiceConfirm(text: string): boolean {
  */
 export function answerPendingProposal(text: string): "confirm" | "cancel" | null {
   if (typeof window === "undefined" || !(window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]) return null
-  const answer = CONFIRM_PHRASE.test(text) ? "confirm" : CANCEL_PHRASE.test(text) ? "cancel" : null
+  const answer = yesNoAnswer(text)
   if (answer) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
   return answer
 }
@@ -192,7 +235,7 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
     const Speech = speechRecognition()
     if (Speech) {
       const recognition = new Speech()
-      recognition.lang = document.documentElement.lang || "en-US"
+      recognition.lang = speechLocale(document.documentElement.lang)
       recognition.interimResults = true
       recognition.continuous = true
       let spoken = ""
