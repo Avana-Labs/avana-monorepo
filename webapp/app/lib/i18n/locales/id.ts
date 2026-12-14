@@ -2510,7 +2510,6 @@ const dict: TranslationDictionary = {
   "Review action": "Tinjau aksi",
   "Keep running": "Tetap berjalan",
   "Mic blocked": "Mikrofon diblokir",
-  "Cancel": "Batal",
   "No speech": "Tidak ada suara",
   "Voice failed": "Suara gagal",
   "Exceeds stake": "Melebihi stake",
