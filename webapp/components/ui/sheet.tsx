@@ -16,11 +16,11 @@ export const SheetContent = React.forwardRef<
   <DialogContent
     ref={ref}
     aria-describedby={undefined}
-    className={cn("app-sheet flex max-h-[min(86dvh,720px)] w-full max-w-[480px] flex-col gap-0 overflow-hidden bg-background p-0", className)}
+    className={cn("flex max-h-[min(86dvh,720px)] w-full max-w-[480px] flex-col gap-0 overflow-hidden bg-background p-0", className)}
     {...props}
   >
     <DialogTitle className="sr-only">{title}</DialogTitle>
-    <div className="app-sheet-body min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-3">{children}</div>
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1 md:pt-3">{children}</div>
   </DialogContent>
 ))
 SheetContent.displayName = "SheetContent"
