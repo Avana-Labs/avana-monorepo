@@ -680,8 +680,13 @@ export function AskAIPageClient({
         // A backend from before Sandbox snapshots rejects the field: ask again without it, as Ask AI did before.
         const queued = sandboxSnapshot
           ? await enqueueTurn({ ...turn, sandboxSnapshot }).catch((error: unknown) => {
-              if (!/sandboxSnapshot/.test(String(error))) throw error
-              return enqueueTurn(turn)
+              if (!/sandboxSnapshot|activity/.test(String(error))) throw error
+              // A backend from before Sandbox Activity: keep the positions, drop the Activity rows.
+              const { activity: _activity, ...withoutActivity } = sandboxSnapshot
+              return enqueueTurn({ ...turn, sandboxSnapshot: withoutActivity }).catch((retryError: unknown) => {
+                if (!/sandboxSnapshot/.test(String(retryError))) throw retryError
+                return enqueueTurn(turn)
+              })
             })
           : await enqueueTurn(turn)
         trackEvent("ask_ai_question")

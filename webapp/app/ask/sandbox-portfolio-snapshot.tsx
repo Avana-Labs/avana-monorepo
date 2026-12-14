@@ -7,6 +7,8 @@ import type { BorrowSpokeGroup } from "@/app/portfolio-2/borrow-groups"
 import { loopKindLabel } from "@/app/portfolio-2/loop-groups"
 import type { PortfolioFigures } from "@/app/portfolio-2/portfolio-hero"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
+import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
+import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
@@ -18,6 +20,8 @@ export type SandboxSnapshotInput = {
   supplies: ReadonlyArray<{ symbol: string; balance: number; suppliedUsd: number; apyPct: number }>
   groups: readonly BorrowSpokeGroup[]
   loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
+  /** The Portfolio's Activity rows (useSessionActivityRows), so Ask AI can read Sandbox Activity. */
+  activity?: readonly PortfolioActivityRow[]
   now: number
 }
 
@@ -36,6 +40,16 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   const { figures } = input
   return {
     asOf: input.now,
+    activity: rows([...(input.activity ?? [])].sort((a, b) => b.at.localeCompare(a.at))).map((row) => ({
+      at: row.at,
+      product: label(row.product),
+      kind: label(row.kind),
+      status: label(row.status),
+      label: label(row.primaryLabel),
+      detail: label(row.secondaryLabel),
+      ...(finite(row.amountUsd) != null ? { amountUsd: finite(row.amountUsd) } : {}),
+      ...(row.tokenAmountLabel ? { amount: label(row.tokenAmountLabel) } : {}),
+    })),
     netValueUsd: money(figures.netValueUsd),
     walletUsd: money(input.walletUsd),
     suppliedUsd: money(figures.suppliedUsd),
@@ -100,6 +114,7 @@ export function SandboxPortfolioSnapshotSource({
   const { walletId } = useAvanaIdentity()
   const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
   const ready = summary.ready && lend.loaded && borrow.loaded
+  const { rows: activity } = useSessionActivityRows()
 
   useEffect(() => {
     snapshotRef.current = ready
@@ -110,10 +125,11 @@ export function SandboxPortfolioSnapshotSource({
           supplies: lend.data.investments,
           groups: borrow.groups,
           loops: loops.rows,
+          activity,
           now: Date.now(),
         })
       : null
-  }, [borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
+  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   return null

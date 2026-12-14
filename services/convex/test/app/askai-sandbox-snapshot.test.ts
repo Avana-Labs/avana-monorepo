@@ -145,6 +145,14 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     ).toMatchObject({ simulated: true, unavailable: true })
   })
 
+  it("answers the activity tool with the tab's Sandbox Activity rows", async () => {
+    const t = setup()
+    const row = { at: "2026-12-14T09:00:00.000Z", product: "borrow", kind: "repay", status: "confirmed", label: "Repay GHO", detail: "Uniswap v3", amountUsd: 50 }
+    const turnId = await runningTurn(t, { ...SNAPSHOT, activity: [row, { ...row, kind: "borrow", label: "Borrow GHO" }] })
+    const activity = await t.query(internal.askAITools.activityForTurn, { turnId, limit: 1 })
+    expect(activity).toMatchObject({ simulated: true, dataSource: "sandbox", rows: [row] })
+  })
+
   it("keeps answering 'not available yet' for a turn without a snapshot", async () => {
     const t = setup()
     const turnId = await runningTurn(t)

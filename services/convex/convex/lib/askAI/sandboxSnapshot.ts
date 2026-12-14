@@ -33,6 +33,21 @@ export const sandboxSnapshotValidator = v.object({
       debts: v.array(v.object({ symbol: v.string(), usd: v.number(), aprPct: optionalNumber })),
     }),
   ),
+  /** The tab's Activity rows (the Portfolio's Activity rail), newest first; absent from tabs before this field. */
+  activity: v.optional(
+    v.array(
+      v.object({
+        at: v.string(),
+        product: v.string(),
+        kind: v.string(),
+        status: v.string(),
+        label: v.string(),
+        detail: v.string(),
+        amountUsd: optionalNumber,
+        amount: v.optional(v.string()),
+      }),
+    ),
+  ),
   loops: v.array(
     v.object({
       pair: v.string(),
@@ -123,6 +138,11 @@ function positionsOf(snapshot: SandboxSnapshot) {
       healthFactor: row.healthFactor ?? null,
     })),
   }
+}
+
+/** The activity tool's answer in Sandbox: the tab's own Activity rows, as the Portfolio shows them. */
+export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
+  return { ...sandboxBase(snapshot), rows: (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows))) }
 }
 
 /** The portfolio tool's answer: the same totals and rows a wallet portfolio carries, so the same card shows it. */

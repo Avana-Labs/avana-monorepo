@@ -10,6 +10,7 @@ import type { Id } from "./_generated/dataModel"
 import {
   sandboxBorrowCapacity,
   sandboxEngineSnapshot,
+  sandboxActivity,
   sandboxPortfolio,
   sandboxPositionRisk,
   sandboxSimulationUnavailable,
@@ -111,7 +112,7 @@ export const activityForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
-    if (turn.sandboxSnapshot) return { simulated: true, message: "Sandbox Activity stays in the browser tab." }
+    if (turn.sandboxSnapshot) return sandboxActivity(turn.sandboxSnapshot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     return { dataSource: "onchain", rows: await chainActivity(ctx, turn.wallet, limit) }
   },

@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from "react"
 import {
   BadgeDollarSign,
+  CalendarClock,
   CircleDollarSign,
   ChartLine,
   Database,
@@ -20,6 +21,8 @@ import { truncateAddress } from "@/app/components/wallet-control-shared"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { ASK_AI_MODEL_OPTIONS, setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { Switch } from "@/components/ui/switch"
@@ -100,6 +103,8 @@ function EnvironmentSection() {
 function AskAISettingsSection() {
   const { t } = useTranslation()
   const settings = useAppSettings()
+  const { isSignedIn } = useSiweAuth()
+  const getStarted = useGetStarted()
   return (
     <PanelSection title={t("Ask AI")} id="ask-ai-panel-settings">
       <PanelRow icon={<Sparkles />} label={t("Model")}>
@@ -117,9 +122,23 @@ function AskAISettingsSection() {
         checked={settings.askAiVoice}
         onChange={(askAiVoice) => setAppSettings({ askAiVoice })}
       />
-      <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[13px]">
-        <AskAiCheckinRows />
-      </div>
+      {isSignedIn ? (
+        <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[13px]">
+          <AskAiCheckinRows />
+        </div>
+      ) : (
+        // Check-ins watch a signed-in wallet only (Sandbox included): the row's button connects one.
+        <PanelRow icon={<CalendarClock />} label={t("Check-ins")}>
+          <button
+            type="button"
+            onClick={() => getStarted()}
+            className="rounded-full bg-brand px-3 py-1 text-[12px] font-medium text-white transition hover:opacity-90"
+            data-testid="ask-ai-checkins-connect"
+          >
+            {t("Connect wallet")}
+          </button>
+        </PanelRow>
+      )}
     </PanelSection>
   )
 }
