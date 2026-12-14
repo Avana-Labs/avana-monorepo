@@ -2519,6 +2519,8 @@ const dict: TranslationDictionary = {
   "Review action": "查看操作",
   "Keep running": "继续运行",
   "Mic blocked": "麦克风已被阻止",
+  "No speech": "未检测到语音",
+  "Voice failed": "语音失败",
   "Exceeds stake": "超过质押",
   "Amount too small": "金额过小",
 }

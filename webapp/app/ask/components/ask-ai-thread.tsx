@@ -392,7 +392,7 @@ function Composer({
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
             <ComposerActions className="pointer-events-auto">
-              <AskAIVoiceButton disabled={disabled || running} onText={(text) => onChange(value ? `${value} ${text}` : text)} />
+              <AskAIVoiceButton disabled={disabled || running} value={value} onChange={onChange} />
               {usage ? (
                 <ComposerContext
                   usage={{

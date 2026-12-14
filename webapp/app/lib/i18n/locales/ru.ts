@@ -2515,6 +2515,8 @@ const dict: TranslationDictionary = {
   "Review action": "Проверить действие",
   "Keep running": "Продолжить",
   "Mic blocked": "Микрофон заблокирован",
+  "No speech": "Нет речи",
+  "Voice failed": "Ошибка голоса",
   "Exceeds stake": "Больше ставки",
   "Amount too small": "Слишком мало",
 }
