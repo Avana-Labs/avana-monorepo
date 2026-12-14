@@ -469,6 +469,7 @@ export function AskAIThread({
   loading = false,
   displayName = null,
   guest = false,
+  title = null,
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
@@ -489,6 +490,8 @@ export function AskAIThread({
   displayName?: string | null
   /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
   guest?: boolean
+  /** The open chat's subject; none for a new chat. Tapping it opens the chat history. */
+  title?: string | null
 }) {
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
@@ -554,7 +557,17 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        {title ? (
+          <button
+            type="button"
+            onClick={onToggleThreads}
+            title={title}
+            className="min-w-0 flex-1 truncate text-left text-[15px] leading-6 text-foreground hover:text-foreground/80"
+          >
+            {title}
+          </button>
+        ) : null}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <AskAIPositionChip className="lg:hidden" />
           <AskAISettingsMenu />
         </div>

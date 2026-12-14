@@ -25,26 +25,16 @@ import { ASK_AI_MAIN_CLASS, ASK_AI_ROOT_CLASS } from "../components/ask-ai-frame
 
 afterEach(cleanup)
 
-/** The frame's boxes: the root, the phones' header and its three parts, and the body's main. */
+/** The frame's boxes: the root and the body's main (the site header sits above it on every size). */
 function frame(root: Element) {
-  const header = root.querySelector("header")!
-  const [home, title, close] = Array.from(header.children)
-  return {
-    root: root.className,
-    header: header.className,
-    home: home!.className,
-    title: title!.className,
-    titleContent: title!.firstElementChild!.className,
-    close: close!.className,
-    main: root.querySelector("main")!.className,
-  }
+  return { root: root.className, header: root.querySelector("header"), main: root.querySelector("main")!.className }
 }
 
 // T1 (3 Dec 2026): the /ask loading route is the page's frame before its data. Its body sat 24px taller than the page's
 // on desktop (it subtracted the phones' 56px header, not the site header's 80px), so the centered greeting and composer
 // dropped 12px when the page replaced it.
 describe("Ask AI loading frame", () => {
-  it("draws the page's frame: root, phones' header and the body under it", () => {
+  it("draws the page's frame: root and the body, with no header of its own", () => {
     const loading = frame(render(<AskAILoading />).container.firstElementChild!)
     cleanup()
     const page = frame(render(<AskPageClient />).container.firstElementChild!)
@@ -52,11 +42,12 @@ describe("Ask AI loading frame", () => {
     expect(loading).toEqual(page)
     expect(loading.root).toBe(ASK_AI_ROOT_CLASS)
     expect(loading.main).toBe(ASK_AI_MAIN_CLASS)
+    expect(loading.header).toBeNull()
   })
 
-  it("fills the screen under the site header on desktop and under its own header on phones", () => {
-    // Phones: what the root's 100dvh leaves under the header and the network notice (#19).
-    expect(ASK_AI_ROOT_CLASS).toMatch(/(^| )max-lg:h-\[100dvh\]( |$)/)
+  it("fills the screen under the site header on every size", () => {
+    // Phones: the screen less the site header's 56px; the network notice and thread share it (#19).
+    expect(ASK_AI_ROOT_CLASS).toMatch(/(^| )max-lg:h-\[calc\(100dvh-3\.5rem\)\]( |$)/)
     expect(ASK_AI_MAIN_CLASS).toMatch(/(^| )flex-1( |$)/)
     // Desktop: the room the window-tall site chrome leaves, so a Sandbox notice under the header no longer pushes the
     // thread list's footer card under the footer (SW5).

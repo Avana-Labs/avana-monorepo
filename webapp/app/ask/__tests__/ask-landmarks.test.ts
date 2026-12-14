@@ -10,7 +10,3 @@ it("keeps a main landmark when the guest session fails to start", () => {
   expect(errorBranch).toMatch(/<main\b/)
 })
 
-it("skips the hidden wordmark download on phones", () => {
-  // The phones' header is the page's and its loading state's (AskAIMobileHeader).
-  expect(read("components/ask-ai-frame.tsx")).toMatch(/<BrandLogo[^>]*visibleFrom="xl"/)
-})
