@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
 import { Button } from "@/components/ui/button"
+import { SlidersHorizontal } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -563,6 +564,10 @@ function FiltersSheet({
   counts,
   onMarketsChange,
   onAssetsChange,
+  chainOptions,
+  chainCounts,
+  onChainsChange,
+  footer,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -572,6 +577,12 @@ function FiltersSheet({
   counts: { markets: Map<string, number>; assets: Map<string, number> }
   onMarketsChange: FacetChange
   onAssetsChange: FacetChange
+  /** The network picker, first in the sheet (phones have no chain pill). */
+  chainOptions: ReadonlyArray<FilterOption>
+  chainCounts: Map<string, number>
+  onChainsChange: FacetChange
+  /** Under the filters: the page's "How it works". */
+  footer?: ReactNode
 }) {
   const { t } = useTranslation()
   const [assetQuery, setAssetQuery] = useState("")
@@ -582,22 +593,25 @@ function FiltersSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        // A column whose middle scrolls: the title row and Done stay put however many assets the list holds.
-        className="flex max-h-[min(86dvh,calc(100dvh-2.75rem))] flex-col gap-0 p-0 sm:max-w-[420px] sm:p-0"
+        // The app's one sheet: grabber only, no title row or ×; the lists scroll inside it, Done stays put.
+        className="flex flex-col gap-0 p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-1 sm:pt-4">
-          <DialogTitle className="text-[16px] font-medium leading-6">{t("Filters")}</DialogTitle>
-          <button
-            type="button"
-            aria-label={t("Close")}
-            onClick={() => onOpenChange(false)}
-            className="inline-flex size-8 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-white/70 dark:hover:text-white"
-          >
-            <CloseIcon />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+        <DialogTitle className="sr-only">{t("Filters")}</DialogTitle>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-2">
+          {chainOptions.length > 0 ? (
+            <div className="mb-1 border-b border-border dark:border-white/[0.07]">
+              <OptionListBody
+                facet="chains"
+                heading={t("Network")}
+                options={chainOptions}
+                selected={value.chains}
+                counts={chainCounts}
+                onChange={onChainsChange}
+                inSheet
+              />
+            </div>
+          ) : null}
           <OptionListBody
             facet="markets"
             heading={t("Markets")}
@@ -621,6 +635,7 @@ function FiltersSheet({
               inSheet
             />
           </div>
+          {footer ? <div className="mt-1 border-t border-border px-2 pt-3 dark:border-white/[0.07]">{footer}</div> : null}
         </div>
         <div className="shrink-0 border-t border-border px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 dark:border-white/[0.07]">
           <Button type="button" variant="brand" size="compact" onClick={() => onOpenChange(false)}>
@@ -786,7 +801,6 @@ export function MarketFiltersBar({
   const rail = useRailFade<HTMLDivElement>()
   // Phones (M13): the Markets and Assets choices behind one Filters button, its label counting them.
   const [sheetOpen, setSheetOpen] = useState(false)
-  const sheetCount = value.markets.length + value.assets.length
 
   const pills = (
     <>
@@ -818,22 +832,6 @@ export function MarketFiltersBar({
         onChange={set("assets")}
         trigger={facetTrigger("assets")}
       />
-      {/* Phones only: Markets and Assets (hidden there, PHONE_HIDDEN_PILLS_CLASS) open from here in a sheet. */}
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={sheetOpen}
-        onClick={() => setSheetOpen(true)}
-        className={cn(
-          PILL_BASE,
-          "gap-2 px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
-          sheetOpen && PILL_OPEN,
-        )}
-        data-testid="market-filters-sheet-trigger"
-      >
-        <FilterLinesIcon className="size-4 text-foreground/70 dark:text-white/70" />
-        <span className="whitespace-nowrap">{sheetCount > 0 ? `${t("Filters")} · ${sheetCount}` : t("Filters")}</span>
-      </button>
       {anyActive ? (
         <button
           type="button"
@@ -860,7 +858,7 @@ export function MarketFiltersBar({
         ref={rail.ref}
         data-fade={rail.fade}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 max-sm:hidden [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
           FILTER_RAIL_BLEED_CLASS,
           PHONE_HIDDEN_PILLS_CLASS,
           RAIL_FADE_CLASS.lg,
@@ -878,15 +876,38 @@ export function MarketFiltersBar({
         counts={counts}
         onMarketsChange={set("markets")}
         onAssetsChange={set("assets")}
+        chainOptions={chainOptions}
+        chainCounts={counts.chains}
+        onChainsChange={set("chains")}
+        footer={trailing}
       />
       <div className="order-first flex w-full items-center gap-2 lg:order-none lg:w-auto lg:shrink-0">
-        {trailing}
+        {trailing ? <span className="contents max-sm:hidden">{trailing}</span> : null}
         <PageSearch
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          className="w-full lg:w-[260px] xl:w-[300px]"
+          className="w-full min-w-0 lg:w-[260px] xl:w-[300px]"
         />
+        {/* Phones: one row, the search and this toggle; network, Markets, Assets and How it works sit in its sheet. */}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={sheetOpen}
+          aria-label={anyActive ? `${t("Filters")} (${activeFilterCount(value)})` : t("Filters")}
+          onClick={() => setSheetOpen(true)}
+          className={cn(
+            PILL_BASE,
+            "relative size-10 shrink-0 justify-center px-0 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
+            sheetOpen && PILL_OPEN,
+          )}
+          data-testid="market-filters-toggle"
+        >
+          <SlidersHorizontal aria-hidden className="size-[18px] text-foreground/80 dark:text-white/80" />
+          {anyActive ? (
+            <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-background" />
+          ) : null}
+        </button>
       </div>
     </div>
   )
