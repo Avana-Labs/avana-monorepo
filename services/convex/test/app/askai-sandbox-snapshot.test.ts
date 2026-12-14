@@ -153,6 +153,27 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(activity).toMatchObject({ simulated: true, dataSource: "sandbox", rows: [row] })
   })
 
+  it("reads a signed-in wallet's indexer Activity on Sepolia (no snapshot)", async () => {
+    const t = setup()
+    const wallet = "0x00000000000000000000000000000000000000aa"
+    const hash = `0x${"ab".repeat(32)}` as const
+    const turnId = await t.run(async (ctx) => {
+      for (const [i, kind] of (["borrow", "repay"] as const).entries())
+        await ctx.db.insert("walletActivity", {
+          wallet, chainId: 11155111, key: `sepolia-${kind}`, txHash: hash, at: 1_765_000_000_000 + i, kind,
+          amountLabel: "$50.00", walletLabel: "0x0000…00aa", txHashShort: "0xabab…abab",
+        })
+      return ctx.db.insert("askAITurns", {
+        threadId: "thread-sepolia", ownerSubject: `wallet:${wallet}`, wallet, clientRequestId: "sepolia",
+        promptMessageId: "sepolia-message", prompt: "What did I do recently?", status: "running",
+        createdAt: Date.now(), updatedAt: Date.now(),
+      })
+    })
+    const activity = await t.query(internal.askAITools.activityForTurn, { turnId })
+    expect(activity).toMatchObject({ dataSource: "onchain" })
+    expect((activity as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(["sepolia-repay", "sepolia-borrow"])
+  })
+
   it("keeps answering 'not available yet' for a turn without a snapshot", async () => {
     const t = setup()
     const turnId = await runningTurn(t)

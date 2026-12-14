@@ -1,7 +1,8 @@
 "use client"
 
-import { AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
+import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -480,6 +481,7 @@ export function AskAIPageClient({
   // The right panel: inline from md, a sheet on phones (opened from the chat's top bar). A proposal slides over it.
   const [panelSheetOpen, setPanelSheetOpen] = useState(false)
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
+  const closePanelProposal = useCallback(() => setPanelProposal(null), [])
   const openCheckins = useCallback(() => {
     if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches) setPanelSheetOpen(true)
     setPanelProposal(null)
@@ -660,6 +662,8 @@ export function AskAIPageClient({
   const sendPrompt = useCallback(
     async (prompt: string) => {
       if (!prompt) return
+      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question.
+      if (answerPendingProposal(prompt)) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
       setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt })
@@ -860,6 +864,7 @@ export function AskAIPageClient({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
+     <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
       {sandbox ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
       <main className={ASK_AI_MAIN_CLASS}>
@@ -958,6 +963,7 @@ export function AskAIPageClient({
           </div>
         ) : null}
       </main>
+     </AskAIProposalPanelCloseContext.Provider>
      </AskAIProposalPanelContext.Provider>
     </AssistantRuntimeProvider>
   )

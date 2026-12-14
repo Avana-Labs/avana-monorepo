@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
 import { cn } from "@/lib/utils"
 import { umbrellaProposalHref } from "@/app/lib/umbrella/tab-param"
-import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
+import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
 
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
 export type AskAIProposal =
@@ -39,6 +39,9 @@ export function asProposal(payload: unknown): AskAIProposal | null {
  * dialog. Phones (no provider, or under md) keep the dialog, shown as a sheet.
  */
 export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
+
+/** Closes the panel's action preview (a spoken or typed "no" or "cancel"). */
+export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
 
 function panelShown() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches
@@ -82,25 +85,40 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
     else setDialogOpen(value)
   }
   const anchorRef = useRef<HTMLSpanElement>(null)
-  const latest = true
 
+  // A card answers one yes or no: once run or dropped, a later "yes" belongs to the next proposal.
+  const [answered, setAnswered] = useState(false)
+  const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
-    if (!latest || (proposal.type === "action" && proposal.product === "umbrella")) return
+    if (answered || (proposal.type === "action" && proposal.product === "umbrella")) return
     const w = window as unknown as Record<string, unknown>
-    w[ASK_AI_PENDING_PROPOSAL] = true
-    const onConfirm = () => {
-      // Only the newest card in the thread answers.
+    const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
-      if (cards[cards.length - 1] !== anchorRef.current) return
+      return cards[cards.length - 1] === anchorRef.current
+    }
+    if (isNewest()) w[ASK_AI_PENDING_PROPOSAL] = true
+    const onConfirm = () => {
+      if (!isNewest()) return
+      setAnswered(true)
+      delete w[ASK_AI_PENDING_PROPOSAL]
       setOpen(true)
       setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]")), 300)
     }
+    const onCancel = () => {
+      if (!isNewest()) return
+      setAnswered(true)
+      delete w[ASK_AI_PENDING_PROPOSAL]
+      setDialogOpen(false)
+      closePanel?.()
+    }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
+    window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
     return () => {
       window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
-      delete w[ASK_AI_PENDING_PROPOSAL]
+      window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+      if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [latest, proposal])
+  }, [answered, proposal])
 
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"

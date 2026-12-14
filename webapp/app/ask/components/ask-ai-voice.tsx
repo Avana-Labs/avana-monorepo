@@ -13,7 +13,10 @@ export const ASK_AI_VOICE_CONFIRM_EVENT = "avana:ask-ai-voice-confirm"
 /** Set on `window` while the latest answer shows an action card, so a spoken yes confirms it instead of asking. */
 export const ASK_AI_PENDING_PROPOSAL = "__avanaAskAIPendingProposal"
 
-const CONFIRM_PHRASE = /^\s*(yes|yeah|yep|confirm|do it|go ahead)\b[\s.!]*$/i
+const CONFIRM_PHRASE = /^\s*(yes|yeah|yep|sure|ok|okay|confirm|do it|go ahead|run it)\b[\s.!]*$/i
+const CANCEL_PHRASE = /^\s*(no|nope|cancel|stop|never mind|don't)\b[\s.!]*$/i
+/** Fired when the user says or types "no" or "cancel" while an action card is pending: the card is dropped. */
+export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
 /** How many samples the scrolling waveform keeps; it scrolls right to left, newest on the right. */
 export const WAVE_SAMPLES = 160
 const SAMPLE_MS = 70
@@ -21,6 +24,18 @@ const SILENCE = 0.06
 
 export function isVoiceConfirm(text: string): boolean {
   return CONFIRM_PHRASE.test(text)
+}
+
+/**
+ * A spoken or typed reply to the pending action card: "yes" runs it (the card submits and opens the one wallet
+ * prompt; Sandbox runs straight through), "no" or "cancel" drops it. Returns what it did, or null when no card is
+ * pending or the text is a new question.
+ */
+export function answerPendingProposal(text: string): "confirm" | "cancel" | null {
+  if (typeof window === "undefined" || !(window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]) return null
+  const answer = CONFIRM_PHRASE.test(text) ? "confirm" : CANCEL_PHRASE.test(text) ? "cancel" : null
+  if (answer) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
+  return answer
 }
 
 type RecognitionResult = { isFinal?: boolean } & ArrayLike<{ transcript: string }>
@@ -154,10 +169,8 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
     }
     /** Final text in, or a spoken yes confirms the pending action card. Returns the input's text. */
     const finish = (spoken: string): string => {
-      const pending = (window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]
-      if (pending && isVoiceConfirm(spoken)) {
+      if (answerPendingProposal(spoken)) {
         write(base)
-        window.dispatchEvent(new Event(ASK_AI_VOICE_CONFIRM_EVENT))
         return ""
       }
       const text = joinText(base, spoken)
