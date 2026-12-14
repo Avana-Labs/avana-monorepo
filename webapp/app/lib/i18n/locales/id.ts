@@ -2514,6 +2514,14 @@ const dict: TranslationDictionary = {
   "Voice failed": "Suara gagal",
   "Exceeds stake": "Melebihi stake",
   "Amount too small": "Jumlah terlalu kecil",
+  "New chat": "Obrolan baru",
+  "Recents": "Terbaru",
+  "Activity": "Aktivitas",
+  "Check-ins": "Pengecekan",
+  "Environment": "Lingkungan",
+  "Switch": "Ganti",
+  "Prices": "Harga",
+  "Show panel": "Tampilkan panel",
 }
 
 export default dict

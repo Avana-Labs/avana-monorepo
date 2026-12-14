@@ -2480,6 +2480,14 @@ const dict: TranslationDictionary = {
   "Voice failed": "فشل الصوت",
   "Exceeds stake": "يتجاوز الحصة",
   "Amount too small": "المبلغ صغير جدًا",
+  "New chat": "محادثة جديدة",
+  "Recents": "الأخيرة",
+  "Activity": "النشاط",
+  "Check-ins": "المتابعات",
+  "Environment": "البيئة",
+  "Switch": "تبديل",
+  "Prices": "الأسعار",
+  "Show panel": "إظهار اللوحة",
 }
 
 export default dict

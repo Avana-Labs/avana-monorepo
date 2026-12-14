@@ -2523,6 +2523,14 @@ const dict: TranslationDictionary = {
   "Voice failed": "语音失败",
   "Exceeds stake": "超过质押",
   "Amount too small": "金额过小",
+  "New chat": "新对话",
+  "Recents": "最近",
+  "Activity": "活动",
+  "Check-ins": "定期检查",
+  "Environment": "环境",
+  "Switch": "切换",
+  "Prices": "价格",
+  "Show panel": "显示面板",
 }
 
 export default dict
