@@ -44,9 +44,18 @@ export const asRows = {
   debts: (d: Doc<"marketReserveDebt">[]) => d as unknown as MarketReserveDebtRow[],
 };
 
+/** Content rows with their icons from `marketVisuals`; a row not yet moved still carries its own. */
+export function withVisuals(content: Doc<"marketContent">[], visuals: Doc<"marketVisuals">[]): Doc<"marketContent">[] {
+  const byKey = new Map(visuals.map((r) => [`${r.scope}:${r.chainId}:${r.key}`, r.visuals]));
+  return content.map((c) => {
+    const v = byKey.get(`${c.scope}:${c.chainId}:${c.key}`);
+    return v ? { ...c, visuals: v } : c;
+  });
+}
+
 /** Every scope row. The tables hold one row per Hub, Hub asset, Spoke slice, reserve and market: hundreds of rows. */
 export async function loadWorld(ctx: QueryCtx): Promise<World> {
-  const [hubs, hubAssets, slices, reserves, markets, debts, content] = await Promise.all([
+  const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visuals] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
     ctx.db.query("hubAssetSpokes").collect(),
@@ -54,7 +63,9 @@ export async function loadWorld(ctx: QueryCtx): Promise<World> {
     ctx.db.query("markets").collect(),
     ctx.db.query("marketReserveDebt").collect(),
     ctx.db.query("marketContent").collect(),
+    ctx.db.query("marketVisuals").collect(),
   ]);
+  const content = withVisuals(contentRows, visuals);
   const assets = asRows.hubAssets(hubAssets);
   const hubRows = asRows.hubs(hubs);
   return {

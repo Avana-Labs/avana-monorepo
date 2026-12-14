@@ -4,7 +4,7 @@ import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { PageScope } from "./lib/uiTypes.ts";
 import { hubAssetKey } from "./lib/pages.ts";
-import { asRows, type World } from "./model.ts";
+import { asRows, withVisuals, type World } from "./model.ts";
 
 /** Detail joins stay within the selected chain and Spoke. Prices retain all Hub candidates on that chain. */
 export async function loadDetailWorld(
@@ -56,7 +56,7 @@ export async function loadDetailWorld(
   const spokes = [
     ...new Set([...(spoke ? [spoke] : []), ...peers.map((r) => r.spoke)]),
   ];
-  const [hubs, hubAssets, slices, reserves, markets, content] =
+  const [hubs, hubAssets, slices, reserves, markets, contentRows, visualRows] =
     await Promise.all([
       ctx.db
         .query("hubs")
@@ -103,6 +103,17 @@ export async function loadDetailWorld(
               .collect(),
         ),
       ).then((rows) => rows.flat()),
+      Promise.all(
+        (["hub", "spoke", "token", "pool", "asset", "lend"] as const).map(
+          (kind) =>
+            ctx.db
+              .query("marketVisuals")
+              .withIndex("by_key", (q) =>
+                q.eq("scope", kind).eq("chainId", chainId),
+              )
+              .collect(),
+        ),
+      ).then((rows) => rows.flat()),
     ]);
   const debts = (
     await Promise.all(
@@ -128,7 +139,7 @@ export async function loadDetailWorld(
     reserves: asRows.reserves(reserves),
     markets: asRows.markets(markets),
     debts: asRows.debts(debts),
-    content,
+    content: withVisuals(contentRows, visualRows),
     assetsByKey: new Map(assets.map((a) => [hubAssetKey(a), a])),
     hubsByKey: new Map(hubRows.map((h) => [`${h.chainId}:${h.hub}`, h])),
   };
