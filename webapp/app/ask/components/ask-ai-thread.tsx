@@ -398,7 +398,7 @@ function Composer({
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
             {voice.recording ? (
-              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2" data-testid="ask-ai-voice-bar">
+              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"

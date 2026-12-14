@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic, MicOff, Square, X } from "lucide-react"
+import { AudioLines, Mic, MicOff, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -294,7 +294,10 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
   )
 }
 
-/** While recording, the composer's bottom row: cancel, a waveform that fills from the left, stop. Send follows it. */
+/**
+ * While recording, the composer's bottom row: cancel on the left, a thin waveform of dots and short bars filling
+ * from the left, a small waveform mark, and the highlighted mic that stops. Send follows it.
+ */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement>(null)
@@ -302,36 +305,45 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   useEffect(() => {
     const el = boxRef.current
     if (!el || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 4))))
+    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 5))))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
   return (
     <>
-      <button type="button" aria-label={t("Cancel")} data-testid="ask-ai-voice-cancel" onClick={voice.cancel} className={cn(ROUND, "bg-muted text-foreground hover:bg-muted/70")}>
-        <X className={ICON} />
+      <button
+        type="button"
+        aria-label={t("Cancel")}
+        data-testid="ask-ai-voice-cancel"
+        onClick={voice.cancel}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      >
+        <X className="size-4" />
       </button>
       <div
         ref={boxRef}
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-9 min-w-0 flex-1 items-center justify-start gap-[2px] overflow-hidden px-1 text-brand dark:text-white"
+        className="flex h-8 min-w-0 flex-1 items-center justify-start gap-[3px] overflow-hidden px-1 text-foreground/70"
       >
         {voice.wave.slice(-fit).map((level, i) => (
           <span
             key={i}
             className="w-[2px] shrink-0 rounded-full bg-current"
-            // Silence is a few faint dots, not a line: only every fourth quiet sample shows.
-            style={
-              level < SILENCE
-                ? { height: "2px", opacity: i % 4 === 0 ? 0.3 : 0 }
-                : { height: `${Math.max(4, Math.round(level * 24))}px` }
-            }
+            style={level < SILENCE ? { height: "2px", opacity: 0.45 } : { height: `${Math.max(5, Math.round(level * 14))}px` }}
           />
         ))}
       </div>
-      <button type="button" aria-label={t("Stop listening")} data-testid="ask-ai-voice-stop" onClick={() => void voice.stop()} className={cn(ROUND, "bg-muted text-foreground hover:bg-muted/70")}>
-        <Square className="size-3 fill-current" />
+      <AudioLines aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <button
+        type="button"
+        aria-label={t("Stop listening")}
+        aria-pressed
+        data-testid="ask-ai-voice-stop"
+        onClick={() => void voice.stop()}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition hover:bg-brand/25"
+      >
+        <Mic className="size-4" />
       </button>
     </>
   )
