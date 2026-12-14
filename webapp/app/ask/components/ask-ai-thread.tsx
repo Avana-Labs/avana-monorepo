@@ -490,7 +490,6 @@ export function AskAIThread({
   /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
   guest?: boolean
 }) {
-  const { t } = useTranslation()
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
