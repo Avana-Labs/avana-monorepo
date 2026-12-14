@@ -1,28 +1,12 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { ComboSeries } from "../chart/combo-chart-model"
-import type { ReactElement, ReactNode } from "react"
-import {
-  DETAIL_HERO_BALANCE_CLASS,
-  DETAIL_HERO_CHART_HEIGHT,
-  PORTFOLIO_HERO_CHART_HEIGHT,
-  PortfolioHero,
-  type PortfolioFigures,
-} from "../portfolio-hero"
+import { PortfolioHero, type PortfolioFigures } from "../portfolio-hero"
 
-const chart = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
-
-vi.mock("@/app/components/charts/market-hero-chart", () => ({
-  MarketHeroChart: (props: Record<string, unknown>) => {
-    chart.props = props
-    return <div data-testid="market-hero-chart">{props.asideTitle as ReactNode}</div>
-  },
-}))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
@@ -61,105 +45,59 @@ function renderHero(history: ComboSeries, overrides: Partial<PortfolioFigures> =
 
 afterEach(() => {
   cleanup()
-  chart.props = null
 })
 
+const shown = () => screen.getByTestId("portfolio2-combo-chart").getAttribute("data-shown")
+
 describe("Portfolio 2 hero", () => {
-  // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
-  // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
-  it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
-    const now = Date.now()
-    renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] })
-    expect(screen.getByTestId("market-hero-chart")).toBeInTheDocument()
-    const feed = chart.props?.feed as ChartFeed
-    expect(feed.valueFormat).toBe("usd")
-    expect(feed.rangeData["1D"].at(-1)?.value).toBe(1_100)
-    expect(feed.headlineMeta).toBeUndefined()
-    expect(chart.props?.defaultRange).toBe("1D")
-  })
-
-  // P24: this chart only drops the value axis, the dates and the value pill; the ranges, the metric tabs and the hover
-  // readout stay (the detail pages' charts keep their axes: components/charts/__tests__/hero-chart-axes.test.tsx).
-  it("draws its chart without the value axis, the dates or the value pill", () => {
-    renderHero(EMPTY)
-    expect(chart.props?.showAxes).toBe(false)
-    expect(chart.props?.showRangeSelector).not.toBe(false)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
-  })
-
-  // UX25 (Josue, 5 Dec): no Health factor line, with or without debt.
-  it("switches lines with the chart's own metric tabs: net value, supplied and borrowed only", () => {
-    renderHero(EMPTY)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
-    cleanup()
-    renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
-  })
-
-  it("draws a line with no history flat at today's figure", () => {
-    renderHero(EMPTY)
-    const feed = chart.props?.feed as ChartFeed
-    expect(feed.rangeData["1M"].map((entry) => entry.value)).toEqual([1_100, 1_100])
-  })
-
   it("greets by the time of day", () => {
     renderHero(EMPTY)
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain(SECTION_TITLE_CLASS)
   })
 
-  // UX22 (Josue, 5 Dec): the greeting is titled as For you is. The balance under it is the stat figure, one notch over
-  // the tab figures' 20px (24px, C30).
-  it("titles the greeting as For you, over the balance at a stat figure's size", () => {
+  it("draws every line in one chart while nothing is picked", () => {
+    const now = Date.now()
+    renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] }, { lowestHealthFactor: 1.8 })
+    expect(shown()).toBe("netValue,healthFactor,supplied,borrowed")
+    expect(screen.getByText("Tap a figure below to show or hide its line", { selector: "span" })).toBeInTheDocument()
+  })
+
+  it("shows only a tile's line when tapped, and all again on a second tap", () => {
+    renderHero(EMPTY, { lowestHealthFactor: 1.8 })
+    fireEvent.click(screen.getByTestId("portfolio2-tile-supplied"))
+    expect(shown()).toBe("supplied")
+    fireEvent.click(screen.getByTestId("portfolio2-tile-healthFactor"))
+    expect(shown()).toBe("healthFactor")
+    fireEvent.click(screen.getByTestId("portfolio2-tile-healthFactor"))
+    expect(shown()).toBe("netValue,healthFactor,supplied,borrowed")
+    fireEvent.click(screen.getByTestId("portfolio2-net-value"))
+    expect(shown()).toBe("netValue")
+  })
+
+  it("drops a line that has no figure (no health factor without debt)", () => {
     renderHero(EMPTY)
-    const greeting = screen.getByRole("heading", { level: 1 })
-    expect(greeting.className).toContain(SECTION_TITLE_CLASS)
-    expect(chart.props?.balanceVariant).toBe("stat")
+    expect(shown()).toBe("netValue,supplied,borrowed")
   })
 
-  // P31: the detail heroes' chart, read from the Borrow pool hero. With no axis it stays shorter than their 310px.
-  // UX13 (Josue, 5 Dec): a little taller than V33's 160px, now that it has the right of the column to itself.
-  it("draws a chart shorter than the detail heroes', a little taller than V33's", () => {
-    const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
-    expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
-    expect(poolHero).toContain(`balanceClassName="${DETAIL_HERO_BALANCE_CLASS}"`)
-    renderHero(EMPTY)
-    expect(chart.props?.height).toBe(PORTFOLIO_HERO_CHART_HEIGHT)
-    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeGreaterThan(160)
-    expect(PORTFOLIO_HERO_CHART_HEIGHT).toBeLessThan(DETAIL_HERO_CHART_HEIGHT)
-    expect(chart.props?.showAxes).toBe(false)
-    // The line tabs and ranges sit over the chart's fading foot.
-    expect(chart.props?.controlsOverChart).toBe(true)
+  it("lists the figures in tiles with their line's marker", () => {
+    renderHero(EMPTY, { lowestHealthFactor: 1.8, lowestHealthWhere: "Aerodrome Slipstream" })
+    const tiles = screen.getByTestId("portfolio2-hero-tiles")
+    expect(tiles).toHaveTextContent("Supplied$400.00")
+    expect(tiles).toHaveTextContent("Borrowed$100.00")
+    expect(tiles).toHaveTextContent("Lowest health factor1.80")
+    expect(tiles).toHaveTextContent("Aerodrome Slipstream")
+    expect(tiles).toHaveTextContent("Available to borrow$300.00")
   })
 
-  // UX13: as Aave Pro's home, the balance and the position on the left and the chart across the rest of the column.
-  it("puts the balance and the position summary in a column on the chart's left, the chart uncapped", () => {
-    renderHero(EMPTY)
-    expect(chart.props?.balanceClassName).toBeUndefined()
-    expect(chart.props?.aside).toBeTruthy()
-    expect(screen.getByTestId("portfolio2-hero-chart").className).not.toMatch(/max-w-/)
-  })
-
-  function renderSummary(overrides: Partial<PortfolioFigures> = {}) {
-    renderHero(EMPTY, overrides)
-    const aside = chart.props?.aside as ReactElement
-    cleanup()
-    return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
-  }
-
-  it("lists what is supplied, owed and still to borrow, with no health factor", () => {
-    const view = renderSummary()
-    const summary = view.getByTestId("portfolio2-hero-summary")
-    expect(summary).toHaveTextContent("Supplied$400.00")
-    expect(summary).toHaveTextContent("Borrowed$100.00")
-    expect(summary).toHaveTextContent("Available to borrow$300.00")
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
-  })
-
-  // UX23 (Josue, 5 Dec): no health factor row, even while something is owed.
-  it("shows no health factor while something is owed", () => {
-    const view = renderSummary({ lowestHealthFactor: 1.95 })
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
-    expect(view.getByTestId("portfolio2-hero-summary")).not.toHaveTextContent("Health factor")
+  it("waits for the history before drawing", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <PortfolioHero figures={figures()} history={EMPTY} historyPending />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.getByTestId("portfolio2-chart-loading")).toBeInTheDocument()
+    expect(screen.getByTestId("portfolio2-hero-chart")).toHaveAttribute("aria-busy", "true")
   })
 })
 
