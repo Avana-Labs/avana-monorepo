@@ -4,6 +4,7 @@ import { createTool } from "@convex-dev/agent"
 import { z } from "zod"
 import type { Id } from "../../_generated/dataModel"
 import { internal } from "../../_generated/api"
+import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
 /**
  * Ask AI's action tools. A proposal is structured intent only (what, which asset, how much, where): never calldata,
@@ -45,6 +46,8 @@ export function proposeAction(input: z.infer<typeof proposeActionInput>) {
 
 export function proposeSwap(input: z.infer<typeof proposeSwapInput>) {
   if (input.from.toLowerCase() === input.to.toLowerCase()) return { proposed: false as const, message: "Pick two different tokens." }
+  const unknown = [input.from, input.to].find((token) => !ASK_AI_PRICE_SYMBOLS.has(token.toLowerCase()))
+  if (unknown) return { proposed: false as const, message: `${unknown.toUpperCase()} is not available to swap on Avana.` }
   return { proposed: true as const, type: "swap" as const, ...input, confirm: "wallet" as const }
 }
 

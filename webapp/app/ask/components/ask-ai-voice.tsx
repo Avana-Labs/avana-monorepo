@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic, MicOff } from "lucide-react"
+import { AudioLines, Mic, MicOff, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -14,21 +14,29 @@ export const ASK_AI_VOICE_CONFIRM_EVENT = "avana:ask-ai-voice-confirm"
 export const ASK_AI_PENDING_PROPOSAL = "__avanaAskAIPendingProposal"
 
 const CONFIRM_PHRASE = /^\s*(yes|yeah|yep|confirm|do it|go ahead)\b[\s.!]*$/i
+/** How many samples the scrolling waveform keeps; it scrolls right to left, newest on the right. */
+export const WAVE_SAMPLES = 160
+const SAMPLE_MS = 70
+const SILENCE = 0.06
 
 export function isVoiceConfirm(text: string): boolean {
   return CONFIRM_PHRASE.test(text)
 }
 
+type RecognitionResult = { isFinal?: boolean } & ArrayLike<{ transcript: string }>
 type Recognition = {
   lang: string
   interimResults: boolean
   continuous: boolean
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null
   onend: (() => void) | null
   onerror: ((event?: { error?: string }) => void) | null
   start: () => void
   stop: () => void
+  abort?: () => void
 }
+
+export type VoiceError = "blocked" | "silent" | "failed"
 
 function speechRecognition(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null
@@ -43,105 +51,300 @@ async function toBase64(blob: Blob): Promise<string> {
   return btoa(binary)
 }
 
-/**
- * The mic in Ask AI's input. Speech goes to text with the browser's speech recognition, or, where the browser has
- * none, a short recording transcribed on the server. A spoken "yes" or "confirm" while an action card shows opens
- * that card's wallet prompt instead; the wallet still asks for its own tap to sign.
- */
-export function AskAIVoiceButton({ onText, disabled }: { onText: (text: string) => void; disabled?: boolean }) {
-  const { t } = useTranslation()
-  const { askAiVoice } = useAppSettings()
-  const [listening, setListening] = useState(false)
-  // A blocked mic shows on the button itself, so a click never looks like nothing happened.
-  const [blocked, setBlocked] = useState(false)
-  const stopRef = useRef<(() => void) | null>(null)
+/** All transcript text so far, finals and the live interim tail, in order. */
+export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
+  return Array.from(results)
+    .map((r) => r[0]?.transcript ?? "")
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
 
-  const handle = useCallback(
-    (text: string) => {
-      const trimmed = text.trim()
-      if (!trimmed) return
-      const pending = (window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]
-      if (pending && isVoiceConfirm(trimmed)) window.dispatchEvent(new Event(ASK_AI_VOICE_CONFIRM_EVENT))
-      else onText(trimmed)
-    },
-    [onText],
-  )
+export function joinText(base: string, spoken: string): string {
+  if (!spoken) return base
+  return base.trim() ? `${base.trimEnd()} ${spoken}` : spoken
+}
 
-  const [supported, setSupported] = useState(false)
+/** Maps a speech-recognition error code to the label shown on the mic button. */
+export function voiceErrorOf(code: string | undefined): VoiceError | null {
+  if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") return "blocked"
+  if (code === "no-speech") return "silent"
+  if (code === "aborted") return null
+  return "failed"
+}
+
+/** A rolling history of mic loudness (0..1) from a Web Audio AnalyserNode, newest last. */
+function useWave(stream: MediaStream | null): number[] {
+  const [wave, setWave] = useState<number[]>([])
   useEffect(() => {
-    setSupported(Boolean(speechRecognition()) || (Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined"))
-    return () => stopRef.current?.()
+    setWave([])
+    if (!stream) return
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctx) return
+    const ctx = new Ctx()
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 512
+    ctx.createMediaStreamSource(stream).connect(analyser)
+    const data = new Uint8Array(analyser.fftSize)
+    const timer = setInterval(() => {
+      analyser.getByteTimeDomainData(data)
+      let sum = 0
+      for (const v of data) sum += ((v - 128) / 128) ** 2
+      const level = Math.min(1, Math.sqrt(sum / data.length) * 4)
+      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
+    }, SAMPLE_MS)
+    return () => {
+      clearInterval(timer)
+      void ctx.close()
+    }
+  }, [stream])
+  return wave
+}
+
+export type VoiceInput = {
+  supported: boolean
+  recording: boolean
+  error: VoiceError | null
+  wave: number[]
+  start: () => Promise<void>
+  /** Stops and keeps the words; resolves with the input's text once the last words are in. */
+  stop: () => Promise<string>
+  /** Stops and puts the input back the way it was before recording. */
+  cancel: () => void
+}
+
+/**
+ * Voice dictation into Ask AI's input. Words are written into the input as they are spoken (browser speech
+ * recognition); where the browser has none, the recording is transcribed on the server when it stops. A spoken
+ * "yes" while an action card shows confirms that card instead.
+ */
+export function useVoiceInput({ value, onChange }: { value: string; onChange: (text: string) => void }): VoiceInput {
+  const [recording, setRecording] = useState(false)
+  const [error, setError] = useState<VoiceError | null>(null)
+  const [stream, setStream] = useState<MediaStream | null>(null)
+  const [capable, setCapable] = useState(false)
+  const { askAiVoice } = useAppSettings()
+  const supported = capable && askAiVoice
+  const valueRef = useRef(value)
+  valueRef.current = value
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
+  const session = useRef<{ stop: () => Promise<string>; cancel: () => void } | null>(null)
+  const wave = useWave(stream)
+
+  useEffect(() => {
+    setCapable(Boolean(navigator.mediaDevices?.getUserMedia) && (Boolean(speechRecognition()) || typeof MediaRecorder !== "undefined"))
+    return () => session.current?.cancel()
   }, [])
 
-  const start = async () => {
-    if (listening) {
-      stopRef.current?.()
+  const start = useCallback(async () => {
+    if (session.current) return
+    setError(null)
+    let mic: MediaStream
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch {
+      setError("blocked")
       return
     }
+    const base = valueRef.current
+    const write = (text: string) => {
+      valueRef.current = text
+      onChangeRef.current(text)
+    }
+    /** Final text in, or a spoken yes confirms the pending action card. Returns the input's text. */
+    const finish = (spoken: string): string => {
+      const pending = (window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]
+      if (pending && isVoiceConfirm(spoken)) {
+        write(base)
+        window.dispatchEvent(new Event(ASK_AI_VOICE_CONFIRM_EVENT))
+        return ""
+      }
+      const text = joinText(base, spoken)
+      write(text)
+      return text
+    }
+    let done: (text: string) => void = () => {}
+    const ended = new Promise<string>((resolve) => (done = resolve))
+    let cancelled = false
+    const release = () => {
+      mic.getTracks().forEach((track) => track.stop())
+      setStream(null)
+      setRecording(false)
+      session.current = null
+    }
+    setStream(mic)
+    setRecording(true)
+
     const Speech = speechRecognition()
     if (Speech) {
       const recognition = new Speech()
       recognition.lang = document.documentElement.lang || "en-US"
-      recognition.interimResults = false
-      recognition.continuous = false
-      recognition.onresult = (event) => handle(Array.from(event.results).map((r) => r[0]?.transcript ?? "").join(" "))
-      recognition.onend = () => setListening(false)
-      recognition.onerror = (event) => {
-        setListening(false)
-        if (event?.error === "not-allowed" || event?.error === "service-not-allowed" || event?.error === "audio-capture") setBlocked(true)
+      recognition.interimResults = true
+      recognition.continuous = true
+      let spoken = ""
+      let failed: VoiceError | null = null
+      recognition.onresult = (event) => {
+        if (cancelled) return
+        spoken = transcriptOf(event.results)
+        write(joinText(base, spoken))
       }
-      stopRef.current = () => recognition.stop()
-      setBlocked(false)
-      setListening(true)
-      recognition.start()
+      recognition.onerror = (event) => {
+        failed = voiceErrorOf(event?.error)
+      }
+      recognition.onend = () => {
+        release()
+        if (cancelled) return done(base)
+        if (spoken) return done(finish(spoken))
+        setError(failed ?? "silent")
+        done(valueRef.current)
+      }
+      session.current = {
+        stop: () => {
+          recognition.stop()
+          return ended
+        },
+        cancel: () => {
+          cancelled = true
+          write(base)
+          ;(recognition.abort ?? recognition.stop).call(recognition)
+        },
+      }
+      try {
+        recognition.start()
+      } catch {
+        release()
+        setError("failed")
+      }
       return
     }
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return
-    let stream: MediaStream
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    } catch {
-      setBlocked(true)
-      return
-    }
-    setBlocked(false)
-    const recorder = new MediaRecorder(stream)
+
+    const recorder = new MediaRecorder(mic)
     const chunks: Blob[] = []
     recorder.ondataavailable = (event) => chunks.push(event.data)
     recorder.onstop = async () => {
-      stream.getTracks().forEach((track) => track.stop())
-      setListening(false)
+      release()
+      if (cancelled) return done(base)
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" })
       const client = getSiweConvexClient()
-      if (!client) return
-      const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
-      if ("text" in result) handle(result.text)
+      if (!client) {
+        setError("failed")
+        return done(valueRef.current)
+      }
+      try {
+        const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
+        const text = "text" in result ? result.text.trim() : ""
+        if (text) return done(finish(text))
+        setError("silent")
+      } catch {
+        setError("failed")
+      }
+      done(valueRef.current)
     }
-    const timer = setTimeout(() => recorder.state === "recording" && recorder.stop(), 15_000)
-    stopRef.current = () => {
+    const timer = setTimeout(() => recorder.state === "recording" && recorder.stop(), 60_000)
+    const halt = () => {
       clearTimeout(timer)
       if (recorder.state === "recording") recorder.stop()
     }
-    setListening(true)
+    session.current = {
+      stop: () => {
+        halt()
+        return ended
+      },
+      cancel: () => {
+        cancelled = true
+        write(base)
+        halt()
+      },
+    }
     recorder.start()
-  }
+  }, [])
 
-  if (!askAiVoice || !supported) return null
+  const stop = useCallback(() => session.current?.stop() ?? Promise.resolve(valueRef.current), [])
+  const cancel = useCallback(() => session.current?.cancel(), [])
+  return { supported, recording, error, wave, start, stop, cancel }
+}
+
+const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
+const ICON = "size-[18px]"
+
+/** The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. */
+export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disabled?: boolean }) {
+  const { t } = useTranslation()
+  if (!voice.supported) return null
+  const { error } = voice
+  const errorLabel = error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
   return (
     <button
       type="button"
-      aria-label={listening ? t("Stop listening") : blocked ? t("Mic blocked") : t("Voice input")}
-      title={blocked ? t("Mic blocked") : undefined}
-      aria-pressed={listening}
+      aria-label={errorLabel ?? t("Voice input")}
       data-testid="ask-ai-mic"
+      data-voice-error={error ?? undefined}
       disabled={disabled}
-      onClick={() => void start()}
+      onClick={() => void voice.start()}
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-full transition disabled:opacity-40",
-        listening ? "animate-pulse bg-brand text-white" : blocked ? "text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        ROUND,
+        "gap-1.5 disabled:opacity-40",
+        errorLabel ? "w-auto px-3 text-xs font-medium text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      {blocked ? <MicOff className="size-[18px]" /> : <Mic className="size-[18px]" />}
+      {error ? <MicOff className={ICON} /> : <Mic className={ICON} />}
+      {errorLabel ? <span>{errorLabel}</span> : null}
     </button>
+  )
+}
+
+/**
+ * While recording, the composer's bottom row: cancel on the left, a thin waveform of dots and short bars filling
+ * from the left, a small waveform mark, and the highlighted mic that stops. Send follows it.
+ */
+export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
+  const { t } = useTranslation()
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(WAVE_SAMPLES)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 5))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t("Cancel")}
+        data-testid="ask-ai-voice-cancel"
+        onClick={voice.cancel}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      >
+        <X className="size-4" />
+      </button>
+      <div
+        ref={boxRef}
+        aria-hidden
+        data-testid="ask-ai-voice-wave"
+        className="flex h-8 min-w-0 flex-1 items-center justify-start gap-[3px] overflow-hidden px-1 text-foreground/70"
+      >
+        {voice.wave.slice(-fit).map((level, i) => (
+          <span
+            key={i}
+            className="w-[2px] shrink-0 rounded-full bg-current"
+            style={level < SILENCE ? { height: "2px", opacity: 0.45 } : { height: `${Math.max(5, Math.round(level * 14))}px` }}
+          />
+        ))}
+      </div>
+      <AudioLines aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <button
+        type="button"
+        aria-label={t("Stop listening")}
+        aria-pressed
+        data-testid="ask-ai-voice-stop"
+        onClick={() => void voice.stop()}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition hover:bg-brand/25"
+      >
+        <Mic className="size-4" />
+      </button>
+    </>
   )
 }

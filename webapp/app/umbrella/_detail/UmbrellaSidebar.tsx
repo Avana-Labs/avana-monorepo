@@ -130,10 +130,13 @@ export function UmbrellaSidebar({
   marketId,
   onMarketChange,
   initialTab = "stake",
+  initialAmount,
 }: {
   marketId: string
   onMarketChange: (id: string) => void
   initialTab?: UmbrellaActionKind
+  /** A linked amount (an Ask AI proposal) the field starts with. */
+  initialAmount?: string
 }) {
   const { t } = useTranslation()
   const session = useUmbrella()
@@ -141,7 +144,7 @@ export function UmbrellaSidebar({
   const access = useTransactAccess()
   const network = useActionNetworkGuard()
   const [tab, setTab] = useState<UmbrellaActionKind>(initialTab)
-  const [input, setInput] = useState("")
+  const [input, setInput] = useState(initialAmount ?? "")
   // Whether the visitor has typed a cooldown amount; until then the field holds all the stake not already cooling.
   const [cooldownTyped, setCooldownTyped] = useState(false)
   // The text a Max click filled in: while the field still reads it, the action uses the exact limit, so the rounded

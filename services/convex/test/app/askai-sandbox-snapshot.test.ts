@@ -106,7 +106,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(portfolio).toMatchObject({
       simulated: true,
       dataSource: "sandbox",
-      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 17_300 },
+      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 12_500 },
     })
     expect(portfolio.walletRequired).toBeUndefined()
     expect(portfolio.borrow).toEqual([

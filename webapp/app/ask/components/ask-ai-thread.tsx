@@ -1,7 +1,7 @@
 "use client"
 
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
-import { AskAIVoiceButton } from "./ask-ai-voice"
+import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
@@ -344,8 +344,14 @@ function Composer({
   onCancel: () => void | Promise<void>
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const submit = () => {
-    const prompt = value.trim()
+  const voice = useVoiceInput({ value, onChange })
+  // While dictating, keep the newest words in view as the input grows.
+  useEffect(() => {
+    const el = textareaRef.current
+    if (voice.recording && el) el.scrollTop = el.scrollHeight
+  }, [value, voice.recording])
+  const submit = async () => {
+    const prompt = (voice.recording ? await voice.stop() : value).trim()
     if (!prompt || disabled || running) return
     onChange("")
     void onSend(prompt)
@@ -363,7 +369,7 @@ function Composer({
       aria-disabled={disabled}
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        void submit()
       }}
     >
       <ElementComposer className="max-w-none">
@@ -375,7 +381,7 @@ function Composer({
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault()
-                submit()
+                void submit()
               }
             }}
             aria-label="Ask Avana a question"
@@ -388,42 +394,54 @@ function Composer({
             enterKeyHint="send"
             // Textarea fills the card; bottom padding clears the overlaid toolbar so
             // nearly the whole composer is a real typing hit-target (not just one row).
-            className="max-h-48 min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+            className="max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
-            <ComposerActions className="pointer-events-auto">
-              <AskAIVoiceButton disabled={disabled || running} onText={(text) => onChange(value ? `${value} ${text}` : text)} />
-              {usage ? (
-                <ComposerContext
-                  usage={{
-                    input: usage.inputTokens,
-                    output: usage.outputTokens,
-                    total: ASK_AI_CONFIG.contextWindowTokens,
-                  }}
-                />
-              ) : null}
-            </ComposerActions>
-            <ComposerActions className="pointer-events-auto">
-              {running ? (
-                <button
-                  type="button"
-                  aria-label="Stop generating"
-                  onClick={() => void onCancel()}
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
-                >
-                  <Square className="size-3.5 fill-current" />
-                </button>
-              ) : (
+            {voice.recording ? (
+              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
+                <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"
                   aria-label="Send message"
-                  disabled={disabled || !value.trim()}
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
                 >
                   <ArrowUp className="size-[18px]" />
                 </button>
-              )}
-            </ComposerActions>
+              </div>
+            ) : (
+              <ComposerActions className="pointer-events-auto ml-auto">
+                {usage ? (
+                  <ComposerContext
+                    usage={{
+                      input: usage.inputTokens,
+                      output: usage.outputTokens,
+                      total: ASK_AI_CONFIG.contextWindowTokens,
+                    }}
+                  />
+                ) : null}
+                {running ? (
+                  <button
+                    type="button"
+                    aria-label="Stop generating"
+                    onClick={() => void onCancel()}
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
+                  >
+                    <Square className="size-3 fill-current" />
+                  </button>
+                ) : !value.trim() && voice.supported ? (
+                  <AskAIVoiceButton disabled={disabled} voice={voice} />
+                ) : (
+                  <button
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={disabled || !value.trim()}
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
+                  >
+                    <ArrowUp className="size-[18px]" />
+                  </button>
+                )}
+              </ComposerActions>
+            )}
           </ComposerToolbar>
         </ComposerBar>
       </ElementComposer>

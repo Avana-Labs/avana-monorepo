@@ -18,13 +18,31 @@ export function parseUmbrellaTab(value: string | string[] | null | undefined): U
 /** The query parameter that picks the reserve by its staked asset's symbol: `/umbrella?tab=unstake&asset=USDC`. */
 export const UMBRELLA_ASSET_PARAM = "asset"
 
-export function umbrellaTabPath(tab: UmbrellaTab, asset?: string): string {
-  const base = `/umbrella?${UMBRELLA_TAB_PARAM}=${tab}`
-  return asset ? `${base}&${UMBRELLA_ASSET_PARAM}=${encodeURIComponent(asset)}` : base
+/** The query parameter that prefills the action's amount: `/umbrella?tab=stake&asset=GHO&amount=100`. */
+export const UMBRELLA_AMOUNT_PARAM = "amount"
+
+export function umbrellaTabPath(tab: UmbrellaTab, asset?: string, amount?: string): string {
+  let path = `/umbrella?${UMBRELLA_TAB_PARAM}=${tab}`
+  if (asset) path += `&${UMBRELLA_ASSET_PARAM}=${encodeURIComponent(asset)}`
+  if (amount) path += `&${UMBRELLA_AMOUNT_PARAM}=${encodeURIComponent(amount)}`
+  return path
+}
+
+/** A linked amount when it is a plain positive decimal, else undefined. */
+export function parseUmbrellaAmount(value: string | string[] | null | undefined): string | undefined {
+  return typeof value === "string" && /^\d*\.?\d+$/.test(value) && Number(value) > 0 ? value : undefined
 }
 
 /** The asset a link asks for, upper-cased, with a stake token's `stk` prefix dropped; undefined when absent. */
 export function parseUmbrellaAsset(value: string | string[] | null | undefined): string | undefined {
   if (typeof value !== "string" || !value.trim()) return undefined
   return value.trim().replace(/^stk/i, "").toUpperCase()
+}
+
+/** An Ask AI Umbrella proposal's link: the page, opened on the proposal's tab, reserve and amount. */
+export function umbrellaProposalHref(proposal: { kind: string; assetId?: string; amount?: string }): string {
+  const tab = proposal.kind === "unstake" ? "unstake" : "stake"
+  // An asset id may carry a prefix ("sandbox:gho", "umbrella-GHO"): the reserve is picked by its last part.
+  const asset = proposal.assetId?.split(/[:/_-]/).pop() || undefined
+  return umbrellaTabPath(tab, asset, proposal.amount)
 }
