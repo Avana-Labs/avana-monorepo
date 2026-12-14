@@ -28,15 +28,17 @@ export const COMBO_LINE_COLORS: Record<ComboLineId, string> = {
 export const COMBO_CHART_HEIGHT = 240
 
 /** The bands of the chart: net value and health factor share the top, Supplied and Borrowed each get a thin lane. */
-function bands(width: number, shown: readonly ComboLineId[]): Record<ComboLineId, PlotBox> {
-  const full: PlotBox = { left: 0, top: 12, width, height: COMBO_CHART_HEIGHT - 24 }
+function bands(width: number, height: number, shown: readonly ComboLineId[]): Record<ComboLineId, PlotBox> {
+  const full: PlotBox = { left: 0, top: 10, width, height: height - 20 }
   if (shown.length === 1) return { netValue: full, supplied: full, borrowed: full, healthFactor: full }
-  const top: PlotBox = { left: 0, top: 12, width, height: 140 }
+  const lane = Math.max(14, Math.round(height * 0.09))
+  const top: PlotBox = { left: 0, top: 10, width, height: height - 10 - 2 * (lane + 16) - 8 }
+  const suppliedTop = top.top + top.height + 16
   return {
     netValue: top,
     healthFactor: top,
-    supplied: { left: 0, top: 168, width, height: 22 },
-    borrowed: { left: 0, top: 204, width, height: 22 },
+    supplied: { left: 0, top: suppliedTop, width, height: lane },
+    borrowed: { left: 0, top: suppliedTop + lane + 16, width, height: lane },
   }
 }
 
@@ -52,7 +54,7 @@ function domainOf(points: readonly ChartPoint[]): { min: number; max: number } {
   return { min: min - pad, max: max + pad }
 }
 
-export type ComboHover = { time: number; label: string } | null
+export type ComboHover = { value: number; label: string } | null
 
 /**
  * The Portfolio's one chart: the net value area across the top with the health factor dashed over it, and Supplied and
@@ -66,6 +68,8 @@ export function PortfolioComboChart({
   hidden,
   formatUsd,
   onHover,
+  height = COMBO_CHART_HEIGHT,
+  footerInset = 0,
 }: {
   series: ComboSeries
   shown: readonly ComboLineId[]
@@ -73,6 +77,9 @@ export function PortfolioComboChart({
   hidden: boolean
   formatUsd: (value: number) => string
   onHover?: (hover: ComboHover) => void
+  height?: number
+  /** Room kept free at the foot for controls laid over the chart. */
+  footerInset?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(720)
@@ -91,7 +98,8 @@ export function PortfolioComboChart({
   }, [])
 
   const visible = shown.filter((id) => series[id].length > 0)
-  const box = bands(width, visible)
+  const plotHeight = height - footerInset
+  const box = bands(width, plotHeight, visible)
 
   const model = (() => {
     const usd = sharedUsdDomain(series.supplied, series.borrowed)
@@ -117,8 +125,8 @@ export function PortfolioComboChart({
     const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
     setHoverX(x)
     const time = domain.min + (x / Math.max(rect.width, 1)) * (domain.max - domain.min)
-    const near = nearest(series.netValue, time) ?? nearest(series[visible[0] ?? "netValue"], time)
-    onHover?.({ time, label: near?.label ?? "" })
+    const near = nearest(series.netValue, time)
+    onHover?.(near ? { value: near.value, label: near.label } : null)
   }
   const leave = () => {
     setHoverX(null)
@@ -155,21 +163,21 @@ export function PortfolioComboChart({
     <div
       ref={ref}
       className="relative w-full touch-pan-y select-none"
-      style={{ height: COMBO_CHART_HEIGHT }}
+      style={{ height }}
       onPointerMove={move}
       onPointerDown={move}
       onPointerLeave={leave}
       data-testid="portfolio2-combo-chart"
       data-shown={visible.join(",")}
     >
-      <svg width={width} height={COMBO_CHART_HEIGHT} className="block overflow-visible" aria-hidden="true">
+      <svg width={width} height={height} className="block overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor={netColor} stopOpacity={0.26} />
             <stop offset="100%" stopColor={netColor} stopOpacity={0.02} />
           </linearGradient>
           <clipPath id={clipId}>
-            <rect x={0} y={-4} width={hoverX ?? width} height={COMBO_CHART_HEIGHT + 8} />
+            <rect x={0} y={-4} width={hoverX ?? width} height={height + 8} />
           </clipPath>
         </defs>
         {visible.includes("netValue")
@@ -195,7 +203,7 @@ export function PortfolioComboChart({
           : null}
         {hoverX != null ? (
           <>
-            <line x1={hoverX} x2={hoverX} y1={0} y2={COMBO_CHART_HEIGHT} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.6} strokeDasharray="3 3" />
+            <line x1={hoverX} x2={hoverX} y1={0} y2={plotHeight} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.6} strokeDasharray="3 3" />
             {dots.map((dot) => (
               <circle key={dot.id} cx={hoverX} cy={dot.y} r={3.5} fill={COMBO_LINE_COLORS[dot.id]} stroke="hsl(var(--background))" strokeWidth={1.5} />
             ))}
