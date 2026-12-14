@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useState, type ReactNode } from "react"
+import { Component, useEffect, useId, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { ChevronRight, Settings2, X } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
@@ -51,7 +51,6 @@ type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | 
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
   const { figures, lend, borrow } = usePortfolioFigures(walletId)
-  const { rows: activity } = useSessionActivityRows()
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
@@ -63,7 +62,7 @@ export function usePositionSummary() {
     .filter((item) => item.suppliedUsd > 0)
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   const positions = [...debts, ...supplies].sort((a, b) => b.usd - a.usd).slice(0, 4)
-  return { walletId, figures, positions, debts, supplies, activity: activity.slice(0, 3) }
+  return { walletId, figures, positions, debts, supplies }
 }
 
 export function positionQuestion(row: PositionRow) {
@@ -93,7 +92,7 @@ export function suggestedPrompts({
 /** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
 export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
   const { t } = useTranslation()
-  const { walletId, figures, positions, debts, supplies, activity } = usePositionSummary()
+  const { walletId, figures, positions, debts, supplies } = usePositionSummary()
   const ask = (prompt: string) => {
     composeAskAI(prompt)
     onAsk?.(prompt)
@@ -155,7 +154,29 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
           </button>
         ))}
       </Section>
-      {activity.length > 0 ? (
+      <RecentActionsBoundary>
+        <RecentActions />
+      </RecentActionsBoundary>
+    </div>
+  )
+}
+
+/** A failed Activity read (an older backend) hides Recent actions instead of taking down Ask AI. */
+class RecentActionsBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+function RecentActions() {
+  const { t } = useTranslation()
+  const activity = useSessionActivityRows().rows.slice(0, 3)
+  if (activity.length === 0) return null
+  return (
         <Section title={t("Recent actions")}>
           {activity.map((row) => (
             <div key={row.id} className="flex min-h-11 items-center gap-3 px-2 text-[14px]" data-testid="ask-ai-recent-action">
@@ -169,8 +190,6 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
             </div>
           ))}
         </Section>
-      ) : null}
-    </div>
   )
 }
 
