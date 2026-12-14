@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient } from "../ask-ai-page-client"
 
-vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: (_query: unknown, args: unknown) =>

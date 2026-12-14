@@ -78,14 +78,14 @@ export function AskAIThreadList({
         <button
           type="button"
           aria-label="Close thread history"
-          className="fixed inset-x-0 bottom-0 top-16 z-40 bg-black/20 lg:hidden"
+          className="absolute inset-0 z-40 bg-black/20 lg:hidden"
           onClick={onClose}
         />
       ) : null}
       <aside
         ref={asideRef}
         aria-label="Ask AI thread history"
-        className={`fixed bottom-0 left-0 top-16 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
+        className={`absolute bottom-0 left-0 top-0 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
           open ? "translate-x-0 p-3 lg:w-[260px]" : "-translate-x-full p-3 lg:w-0 lg:translate-x-0 lg:p-0"
         }`}
       >

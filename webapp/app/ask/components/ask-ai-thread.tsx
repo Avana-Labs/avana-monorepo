@@ -2,11 +2,12 @@
 
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
+import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ArrowUp, Check, ChevronDown, Copy, SlidersHorizontal, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ComponentType, MouseEvent as ReactMouseEvent } from "react"
 import { Code2, PieChart, Sparkles, SunMedium, TrendingUp } from "@/app/components/icons"
@@ -453,7 +454,6 @@ function Composer({
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
-  onOpenPanel,
   threadId,
   usage,
   messagesRemaining = null,
@@ -472,8 +472,6 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
-  /** Phones: opens the right panel as a sheet. */
-  onOpenPanel?: () => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -497,6 +495,18 @@ export function AskAIThread({
   const [draft, setDraft] = useState("")
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
   const composerValue = hoveredPrompt ?? draft
+  // The position panel's rows and suggestions put their question in the composer, unsent.
+  useEffect(() => {
+    const onCompose = (event: Event) => {
+      const prompt = (event as CustomEvent<string>).detail
+      if (typeof prompt !== "string") return
+      setHoveredPrompt(null)
+      setDraft(prompt)
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus())
+    }
+    window.addEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
+    return () => window.removeEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
+  }, [])
   // Freeze the clock on mount; recompute only when the display name arrives from Convex.
   const [greetingNow] = useState(() => new Date())
   const greeting = useMemo(
@@ -545,18 +555,10 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        {onOpenPanel ? (
-          <button
-            type="button"
-            aria-label={t("Show panel")}
-            title={t("Show panel")}
-            onClick={onOpenPanel}
-            className="ml-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
-            data-testid="ask-ai-open-panel"
-          >
-            <SlidersHorizontal className="size-4" />
-          </button>
-        ) : null}
+        <div className="ml-auto flex items-center gap-2">
+          <AskAIPositionChip className="lg:hidden" />
+          <AskAISettingsMenu />
+        </div>
       </div>
 
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">

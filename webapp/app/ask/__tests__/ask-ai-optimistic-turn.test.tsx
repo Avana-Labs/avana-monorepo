@@ -6,7 +6,7 @@ const enqueue = vi.fn()
 const emptyQuery: never[] = []
 const messagesMock = vi.fn(() => ({ results: emptyQuery, status: "Exhausted", loadMore: vi.fn() }))
 
-vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("convex/react", () => ({
   useQuery: () => emptyQuery,
   usePaginatedQuery: () => ({

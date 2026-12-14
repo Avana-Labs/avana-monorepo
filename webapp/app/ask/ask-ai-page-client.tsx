@@ -1,7 +1,7 @@
 "use client"
 
 import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
-import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { ASK_AI_OPEN_SETTINGS_EVENT, AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
@@ -478,14 +478,12 @@ export function AskAIPageClient({
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
-  // The right panel: inline from lg, a sheet on phones (opened from the chat's top bar). A proposal slides over it.
-  const [panelSheetOpen, setPanelSheetOpen] = useState(false)
+  // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
   const openCheckins = useCallback(() => {
-    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1024px)").matches) setPanelSheetOpen(true)
     setPanelProposal(null)
-    setTimeout(() => document.getElementById("ask-ai-panel-settings")?.scrollIntoView({ block: "start" }), 50)
+    window.dispatchEvent(new Event(ASK_AI_OPEN_SETTINGS_EVENT))
   }, [])
   const {
     results: threads,
@@ -911,7 +909,6 @@ export function AskAIPageClient({
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
-          onOpenPanel={() => setPanelSheetOpen(true)}
           threadId={resolvedActiveThreadId}
           displayName={displayName}
           guest={guest}
@@ -952,18 +949,6 @@ export function AskAIPageClient({
           proposal={panelProposal}
           onCloseProposal={() => setPanelProposal(null)}
         />
-        {panelSheetOpen ? (
-          <div className="fixed inset-0 z-50 flex justify-end bg-black/40 lg:hidden" onClick={() => setPanelSheetOpen(false)}>
-            <div onClick={(event) => event.stopPropagation()} className="flex h-full">
-              <AskAISidePanel
-                className="w-[min(86vw,320px)] bg-background shadow-xl"
-                proposal={null}
-                onCloseProposal={() => undefined}
-                onClose={() => setPanelSheetOpen(false)}
-              />
-            </div>
-          </div>
-        ) : null}
       </main>
      </AskAIProposalPanelCloseContext.Provider>
      </AskAIProposalPanelContext.Provider>

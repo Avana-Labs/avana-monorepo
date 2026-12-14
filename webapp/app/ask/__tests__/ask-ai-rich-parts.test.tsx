@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 // the streamed messages. partsMock feeds that query (and harmlessly also the
 // quota query, which these tests don't assert on).
 const partsMock = vi.fn<() => Array<{ messageId: string; parts: unknown }>>(() => [])
-vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
+vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: () => partsMock(),
