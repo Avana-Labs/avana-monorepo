@@ -59,6 +59,7 @@ import {
   claimSelectItemsForWallet,
   repaySelectItemsForWallet,
   removeSelectItemsForWallet,
+  debtMatchesAsset,
   resolveBorrowAssetId,
   resolveBorrowMarketForAsset,
   resolveBorrowTokenSelection,
@@ -297,7 +298,11 @@ export function BorrowActionPageClient({
     // An asset page repays that asset: its debt comes first (the sidebar's pill is fixed to it).
     if (initialAssetId) {
       const assetIds = new Set([initialAssetId, resolvedInitialAsset].filter(Boolean))
-      const ofAsset = debtPositions.filter((position) => assetIds.has(position.assetId))
+      const exact = debtPositions.filter((position) => assetIds.has(position.assetId))
+      // The same asset on another Spoke (Ask AI names `gho`, not the Spoke's scoped id).
+      const ofAsset = exact.length
+        ? exact
+        : debtPositions.filter((position) => debtMatchesAsset(session.state, position.assetId, initialAssetId))
       const inMarket = initialMarketId ? ofAsset.find((position) => position.marketId === initialMarketId) : undefined
       if (inMarket ?? ofAsset[0]) return inMarket ?? ofAsset[0]!
     }

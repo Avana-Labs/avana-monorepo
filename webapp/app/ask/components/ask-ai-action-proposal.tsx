@@ -7,6 +7,8 @@ import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
+import { cn } from "@/lib/utils"
 import { umbrellaProposalHref } from "@/app/lib/umbrella/tab-param"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
 
@@ -120,9 +122,13 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
-          // Top-anchored so a tall receipt scrolls instead of clipping above the viewport.
+          // The header Search modal's surface (centred, same colour, radius, overlay, width); the card scrolls inside it.
           // Compact: the page shell drops its full-height and top padding, and its own Close (the dialog has one).
-          className="max-h-[90dvh] overflow-y-auto p-0 pb-4 pt-10 sm:top-[5dvh] sm:max-w-[480px] sm:translate-y-0 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent" aria-describedby={undefined} data-ask-ai-proposal-dialog="">
+          className={cn(
+            SEARCH_MODAL_CLASS,
+            "overflow-y-auto pb-4 pt-10 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent",
+          )}
+          aria-describedby={undefined} data-ask-ai-proposal-dialog="">
           <DialogTitle className="sr-only">{label}</DialogTitle>
           <AskAIProposalPreview proposal={proposal} />
         </DialogContent>
