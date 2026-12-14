@@ -35,6 +35,7 @@ function database() {
     markets: [...markets, { ...markets[0], chainId: 99999, slug: "unrelated" }],
     marketReserveDebt: [...fixtureMarketDebt],
     marketContent: [],
+    marketVisuals: [],
   };
   const reads: { table: string; indexed: boolean; count: number }[] = [];
   const ctx = {
