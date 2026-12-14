@@ -429,9 +429,9 @@ function Composer({
                   >
                     <Square className="size-3 fill-current" />
                   </button>
-                ) : !value.trim() && voice.supported ? (
-                  <AskAIVoiceButton disabled={disabled} voice={voice} />
                 ) : (
+                  <>
+                  {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} /> : null}
                   <button
                     type="submit"
                     aria-label="Send message"
@@ -440,6 +440,7 @@ function Composer({
                   >
                     <ArrowUp className="size-[18px]" />
                   </button>
+                  </>
                 )}
               </ComposerActions>
             )}
