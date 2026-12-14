@@ -652,7 +652,8 @@ hevm_targets() {
     local sigs="" sig slog
     # These two implementations exhaust a runner when hevm explores the full selector dispatcher at once. Keep the
     # check complete by exploring each ABI entry separately; any result short of QED fails CI for these targets.
-    if [ "$name" = AaveAdapter ] || [ "$name" = FlashloanRepay ]; then
+    # LoopExecutor's whole dispatcher passed the 14 GB cap (run 48215164161, batch 5).
+    if [ "$name" = AaveAdapter ] || [ "$name" = FlashloanRepay ] || [ "$name" = LoopExecutor ]; then
       sigs=$("$PY" script/security-targets.py external-sigs "$BUILD" "$name") || return 1
     fi
     if [ -n "$sigs" ]; then
@@ -662,8 +663,18 @@ hevm_targets() {
       # (test/symbolic/FixedArrayEntries.sol), deployed at the next free address and delegatecalling this code, so
       # the caller and the empty storage are those of the bare target: two calls per multicall, two position keys per
       # collectFees, and one asset and one swap per flash loan, as the adapter and FlashloanRepay use them.
+      # Entry points that take a struct are excluded the same way: hevm 0.58 cannot parse a tuple in --sig
+      # (`Internal Error: ... ParserError: Expected type name`, run 48215164161, batch 1). AaveAdapter's loop,
+      # deleverage and close and LoopExecutor's loop and unwind run through the same wrappers, one leg each.
+      local leg='(uint128,uint128,uint160,(address,uint24,int24,address,bytes)[])[]'
+      local unwind="(uint256,uint128,uint128,uint128,uint128,uint160,uint256,uint256,uint48,$leg) memory"
+      local steps="(uint128,uint128,uint128,uint160,uint128,$leg)[] memory,(uint256,uint256,uint128,uint48) memory"
       sigs=$(grep -vxF -e 'multicall(bytes[] memory)' -e 'collectFees(uint256,bytes32[] memory)' \
-        -e 'executeOperation(address[] memory,uint256[] memory,uint256[] memory,address,bytes memory)' <<<"$sigs")
+        -e 'executeOperation(address[] memory,uint256[] memory,uint256[] memory,address,bytes memory)' \
+        -e "loop(bytes32,address,uint256,uint256,$steps)" \
+        -e "deleverage(bytes32,address,uint256,uint256,$unwind)" -e "close(bytes32,address,uint256,uint256,$unwind)" \
+        -e "loop(address,bytes32,uint256,uint256,$steps)" -e "unwind(address,bytes32,uint256,uint256,$unwind,bool)" \
+        <<<"$sigs")
       local whex="$OUT/hevm/${name}FixedEntries.init.hex" waddr wsigs
       "$PY" script/security-targets.py creation-code "$BUILD" "${name}FixedEntries" "$whex" || return 1
       printf '%064x' "$HEVM_SRC_ADDRESS" >>"$whex"

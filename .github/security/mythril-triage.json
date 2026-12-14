@@ -6,6 +6,34 @@
       "file": "UniswapV2Integration",
       "reason": "Multiple calls in one transaction: an unwind reads the market's own pair and its factory (getReserves, totalSupply, kLast, feeTo) to size the LP that holds the unwound liquidity (#382), then unwraps and burns. The pair is fixed at listMarket from the factory, every call is to it or to Avana's own wrapper, the LPVault holds its nonReentrant lock for the whole unwind, and any failing call reverts the whole unwind; no call result is trusted for amounts (balance differences are). Covered by test_unwind_burnsTheLiquidityNow_feeGrowthStaysWithThePosition and test_zeroReserveAfterRebase_unwindNeitherRevertsNorBurnsPastTheRecord.",
       "approval": "approved 2026-11-23"
+    },
+    {
+      "fingerprint": "37be37a70573e7cc",
+      "check": "SWC-123",
+      "file": "AvanaUmbrellaLogic",
+      "reason": "Requirement violation in fallback: the default revert of the selector dispatcher (PUSH0 PUSH0 REVERT when no function selector matches, at pc 172 and 199); Mythril reports any revert on a path it reached through a call as a requirement violation. No state changes and no funds move. Run 48215164161, group 2.",
+      "approval": "approved 2026-12-14"
+    },
+    {
+      "fingerprint": "ef6245780331fdea",
+      "check": "SWC-113",
+      "file": "AvanaUmbrellaLogic",
+      "reason": "Multiple calls in one transaction: the library runs by delegatecall from the AvanaUmbrella and calls only the configured Hub and the stake token and its share token; any failing call reverts the whole slash or cover (a failed HubShares redeem is caught and forwards the shares). No call result is trusted for amounts beyond the Hub's own previews. Same class as the accepted UniswapV2Integration entry. Run 48215164161, group 2.",
+      "approval": "approved 2026-12-14"
+    },
+    {
+      "fingerprint": "8e0913686c5ceb10",
+      "check": "SWC-123",
+      "file": "LoopHook",
+      "reason": "Requirement violation in fallback: the default revert of the selector dispatcher (PUSH0 PUSH0 REVERT when no function selector matches, at pc 366); Mythril reports any revert on a path it reached through a call as a requirement violation. No state changes and no funds move. Run 48215164161, group 3.",
+      "approval": "approved 2026-12-14"
+    },
+    {
+      "fingerprint": "c3c68a67f555b4bb",
+      "check": "SWC-123",
+      "file": "RiskModule",
+      "reason": "Requirement violation in fallback: the default revert of the selector dispatcher (PUSH0 PUSH0 REVERT when no function selector matches, at pc 411); Mythril reports any revert on a path it reached through a call as a requirement violation. No state changes and no funds move. Run 48215164161, group 3.",
+      "approval": "approved 2026-12-14"
     }
   ]
 }
