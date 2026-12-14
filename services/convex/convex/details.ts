@@ -114,8 +114,13 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
 
 export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slug: string) {
   const page = pageKey(w, scope, slug);
-  const c = page ? contentOf(w, contentScope(scope), page.chainId, page.key) : null;
+  const row = page ? contentOf(w, contentScope(scope), page.chainId, page.key) : null;
   if (!page) return null;
+  // The long text lives in `marketContentText`; a row not yet moved still carries it.
+  const text = row
+    ? await ctx.db.query("marketContentText").withIndex("by_key", (q) => q.eq("scope", contentScope(scope)).eq("chainId", page.chainId).eq("key", page.key)).unique()
+    : null;
+  const c = row ? { ...row, ...(text ? { longText: text.longText, stats: text.stats, history: text.history, faqs: text.faqs } : {}) } : null;
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
   let description = scope === "lend" ? c?.longText || c?.description : c?.description;
   if (!description && scope === "lend") {

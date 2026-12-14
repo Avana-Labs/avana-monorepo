@@ -92,7 +92,9 @@ export function priceAsset(w: World, chainId: number, token: string, preferHub?:
 }
 
 export function contentOf(w: World, scope: ContentScope, chainId: number, key: string): PageContent | null {
-  return w.content.find((c) => c.scope === scope && c.chainId === chainId && c.key === key) ?? null;
+  const c = w.content.find((c) => c.scope === scope && c.chainId === chainId && c.key === key);
+  // The long text is in `marketContentText` (details.ts reads it); a row not yet moved still carries it.
+  return c ? { ...c, stats: c.stats ?? [], history: c.history ?? [], faqs: c.faqs ?? [] } : null;
 }
 
 /** A token's symbol from its content, or its short address until the listing names it. */
