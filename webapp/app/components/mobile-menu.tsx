@@ -456,7 +456,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           {view === "notifications"
             ? renderSelectorSheet(
                 "Notifications",
-                <div className="h-[min(64dvh,560px)]">
+                <div className="h-[calc(60dvh-3rem)]">
                   <Suspense fallback={null}>
                     <NotificationsPanel onClose={onClose} showHeader={false} />
                   </Suspense>

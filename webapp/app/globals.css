@@ -1189,7 +1189,7 @@ button,
     inset: auto 0 0 0 !important;
     width: 100% !important;
     max-width: none !important;
-    max-height: calc(100dvh - 2.75rem) !important;
+    max-height: 60dvh !important;
     margin: 0 !important;
     translate: none !important;
     transform: none;

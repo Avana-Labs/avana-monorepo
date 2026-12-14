@@ -23,7 +23,7 @@ export const SheetContent = React.forwardRef<
       event.preventDefault()
       ;(event.currentTarget as HTMLElement | null)?.focus()
     }}
-    className={cn("flex max-h-[min(86dvh,720px)] w-full max-w-[480px] flex-col gap-0 overflow-hidden bg-background p-0", className)}
+    className={cn("flex md:max-h-[min(86dvh,720px)] w-full max-w-[480px] flex-col gap-0 overflow-hidden bg-background p-0", className)}
     {...props}
   >
     <DialogTitle className="sr-only">{title}</DialogTitle>
