@@ -1,5 +1,6 @@
 "use client"
 
+export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
@@ -8,8 +9,8 @@ import { useMutation } from "convex/react"
 import Link from "next/link"
 import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import type { ComponentType, MouseEvent as ReactMouseEvent } from "react"
-import { Code2, PieChart, Sparkles, SunMedium, TrendingUp } from "@/app/components/icons"
+import type { MouseEvent as ReactMouseEvent } from "react"
+import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
@@ -40,22 +41,6 @@ import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 
 const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
-type AskAISuggestion = {
-  icon: ComponentType<{ className?: string }>
-  label: string
-  prompt: string
-}
-
-// Single source of truth for the starter prompts. The thread renders these as
-// labeled pills; the page-client derives the runtime `suggestions` adapter list
-// from the same array so the two never drift.
-export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
-  { icon: SunMedium, label: "Markets", prompt: "Find ETH/USDC markets" },
-  { icon: Code2, label: "Positions", prompt: "Analyze my positions" },
-  { icon: TrendingUp, label: "Borrow", prompt: "How much can I borrow?" },
-  { icon: PieChart, label: "Risk", prompt: "What is my health factor?" },
-  { icon: Sparkles, label: "Stress test", prompt: "What if ETH falls 20%?" },
-]
 
 // User-facing error copy, keyed by the ConvexError `code` thrown server-side.
 // Never surface raw error text (it can leak function paths / request ids).
