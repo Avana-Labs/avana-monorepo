@@ -321,7 +321,12 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
           <span
             key={i}
             className="w-[2px] shrink-0 rounded-full bg-current"
-            style={{ height: level < SILENCE ? "2px" : `${Math.max(4, Math.round(level * 24))}px`, opacity: level < SILENCE ? 0.35 : 1 }}
+            // Silence is a few faint dots, not a line: only every fourth quiet sample shows.
+            style={
+              level < SILENCE
+                ? { height: "2px", opacity: i % 4 === 0 ? 0.3 : 0 }
+                : { height: `${Math.max(4, Math.round(level * 24))}px` }
+            }
           />
         ))}
       </div>
