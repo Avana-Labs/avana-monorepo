@@ -113,6 +113,11 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     const rows = await ctx.read("markets:listBorrowMarketSnapshots", {}).catch(() => null)
     return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
   },
+  // The slim list the live subscribers read: the same Sandbox rows.
+  "collateralMarkets:listLite": async ({ chainId }, ctx) => {
+    const rows = await ctx.read("markets:listBorrowMarketSnapshots", {}).catch(() => null)
+    return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
+  },
   // The default front-end fee rules apply (the module's own defaults).
   "frontendFee:getConfig": () => null,
 }

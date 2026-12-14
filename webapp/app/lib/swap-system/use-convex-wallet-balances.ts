@@ -116,7 +116,7 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
   const chainId = chainIds()[useActiveChainKey()]
   const wallet = walletId && isAddress(walletId) ? (walletId.toLowerCase() as Address) : null
   const contracts = useQuery(api.deployments.swapContractsOf, wallet ? { chainId } : "skip")
-  const markets = useQuery(api.collateralMarkets.list, wallet ? { chainId } : "skip")
+  const markets = useQuery(api.collateralMarkets.listLite, wallet ? { chainId } : "skip")
   // A chain without an RPC on this network has nothing to read.
   const client = wallet ? chainPublicClient(chainId) : null
   const key = wallet && client ? `${chainId}:${wallet}` : null

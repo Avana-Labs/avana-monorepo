@@ -118,7 +118,7 @@ function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
 }
 
 function useListedBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
-  const docs = useQuery(api.collateralMarkets.list, needed ? {} : "skip")
+  const docs = useQuery(api.collateralMarkets.listLite, needed ? {} : "skip")
   return (docs as unknown as CollateralMarketDoc[] | undefined) ?? NO_BANDS
 }
 

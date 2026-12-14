@@ -3,11 +3,9 @@
 // Collateral markets by scope key, with the debt each backs per debt reserve.
 
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { type QueryCtx, query } from "./_generated/server";
 
-export const list = query({
-  args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
-  handler: async (ctx, { chainId, spoke }) => {
+async function listMarkets(ctx: QueryCtx, chainId: number | undefined, spoke: string | undefined) {
     const markets = chainId === undefined
       ? await ctx.db.query("markets").collect()
       : await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect();
@@ -17,7 +15,32 @@ export const list = query({
       const ref = integrations.get(`${market.chainId}:${market.integrationId}`);
       return ref ? { ...market, lpVault: ref.lpVault, riskModule: ref.riskModule, integrationKind: ref.kind } : market;
     });
-  },
+}
+
+export const list = query({
+  args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
+  handler: async (ctx, { chainId, spoke }) => listMarkets(ctx, chainId, spoke),
+});
+
+/**
+ * `list` with only the fields the live web subscribers read (wallet balances, the Wallet tab, the v2 wrapper). It
+ * leaves out the read time (`updatedAt`, `blockNumber`) and the borrow and liquidation blocks, so the sampler's
+ * unchanged rewrites leave the result equal and Convex sends subscribers nothing; the payload is about half of `list`.
+ */
+export const listLite = query({
+  args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
+  handler: async (ctx, { chainId, spoke }) =>
+    (await listMarkets(ctx, chainId, spoke)).map((m) => {
+      const x = m as typeof m & { lpVault?: string; riskModule?: string; integrationKind?: string };
+      return {
+        chainId: x.chainId, integrationId: x.integrationId, marketId: x.marketId, slug: x.slug, name: x.name, symbol: x.symbol,
+        kind: x.kind, active: x.active, paused: x.paused, frozen: x.frozen, spoke: x.spoke, pool: x.pool, tokens: x.tokens,
+        tokenDecimals: x.tokenDecimals, tickLower: x.tickLower, tickUpper: x.tickUpper, bandLower: x.bandLower, bandUpper: x.bandUpper,
+        ammProtocol: x.ammProtocol, vaultToken: x.vaultToken, vaultDecimals: x.vaultDecimals, acceptedPrice: x.acceptedPrice,
+        suppliedUsd8: x.suppliedUsd8, ltvBps: x.ltvBps, collateralFactorBps: x.collateralFactorBps, maxLiquidationBonusBps: x.maxLiquidationBonusBps,
+        lpVault: x.lpVault, riskModule: x.riskModule, integrationKind: x.integrationKind,
+      };
+    }),
 });
 
 /**

@@ -27,7 +27,7 @@ const lpAbi = parseAbi([
 
 export function UniswapV2PositionActions({ marketId, wallet }: { marketId: string; wallet: string }) {
   const { t } = useTranslation()
-  const markets = useQuery(api.collateralMarkets.list, {})
+  const markets = useQuery(api.collateralMarkets.listLite, {})
   const market = markets?.find((row) => row.slug === marketId && row.active)
   const nfts = useWalletLpPositions(wallet)?.filter((row) => row.venue === "uniswap-v2" && row.market?.poolSlug === marketId) ?? []
   const [amount, setAmount] = useState("")
