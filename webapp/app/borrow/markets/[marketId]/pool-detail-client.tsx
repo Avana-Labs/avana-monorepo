@@ -19,13 +19,8 @@ import { PoolHero, PoolHeroIdentity, PoolHeroLinks } from "@/app/borrow/_detail/
 import { KeyStatisticsPanel, splitKeyStats } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
+import { SheetContent } from "@/components/ui/sheet"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
@@ -143,12 +138,8 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
           />
           {authedWallet && canIncrease ? (
             <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
-              <DialogContent>
-                {/* No title inside the action card (B21); the dialog keeps its name for screen readers. */}
-                <DialogHeader className="sr-only">
-                  <DialogTitle>{t("Increase")}</DialogTitle>
-                  <DialogDescription>{detail.hero.name}</DialogDescription>
-                </DialogHeader>
+              {/* No title inside the action card (B21): the shared sheet names it for screen readers. */}
+              <SheetContent title={t("Increase")}>
                 <PledgedLiquidityIncrease
                   key={`${authedWallet}:${detail.id}`}
                   wallet={authedWallet}
@@ -157,7 +148,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                   valuesUsd={pledgedValuesUsd}
                   closeHref={`/borrow/markets/${detail.id}`}
                 />
-              </DialogContent>
+              </SheetContent>
             </Dialog>
           ) : null}
         </>

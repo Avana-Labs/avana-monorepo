@@ -6,11 +6,8 @@ import { ActionPageClient } from "@/app/components/action-page/action-page-clien
 import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { Close as DialogClose } from "@radix-ui/react-dialog"
-import { X } from "lucide-react"
-import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
-import { cn } from "@/lib/utils"
+import { Dialog } from "@/components/ui/dialog"
+import { SheetContent } from "@/components/ui/sheet"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
@@ -160,29 +157,13 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
         {label}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent
-          // The header Search modal's surface from md; below md a floating bottom sheet: inset from the edges,
-          // rounded on every corner, above the safe area. A header names the action; the card scrolls under it.
-          // Compact: the page shell drops its full-height and top padding, and its own Close (the header has one).
-          className={cn(
-            SEARCH_MODAL_CLASS,
-            "flex flex-col",
-            "max-md:inset-x-2 max-md:bottom-[calc(env(safe-area-inset-bottom)+8px)] max-md:w-auto max-md:max-h-[calc(100dvh-env(safe-area-inset-bottom)-24px)] max-md:rounded-radius-xl max-md:border",
-            "[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent",
-          )}
-          aria-describedby={undefined} data-ask-ai-proposal-dialog="">
-          <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-7 sm:pt-4" data-testid="ask-ai-proposal-header">
-            <DialogTitle className="text-[15px] font-medium">{title}</DialogTitle>
-            <DialogClose
-              className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              aria-label={t("Close")}>
-              <X className="size-4" />
-            </DialogClose>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 sm:px-4">
-            <AskAIProposalPreview proposal={proposal} />
-          </div>
-        </DialogContent>
+        <SheetContent
+          title={title}
+          // The shared sheet; the card is compact inside it: the page shell drops its full height, top padding and Close.
+          className="[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+          data-ask-ai-proposal-dialog="">
+          <AskAIProposalPreview proposal={proposal} />
+        </SheetContent>
       </Dialog>
     </>
   )
