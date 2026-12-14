@@ -3,11 +3,15 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {PathKey} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
 import {FlashloanRepay} from "../../src/FlashloanRepay.sol";
 import {IAaveV3FlashLoanReceiver} from "../../src/dependencies/aave/IAaveV3FlashLoanReceiver.sol";
 import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
+import {ILoopExecutor} from "../../src/interfaces/ILoopExecutor.sol";
 import {Swap} from "../../src/libraries/SwapCalls.sol";
 import {Multicall} from "@openzeppelin/contracts/utils/Multicall.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 
 /// @title DelegateEntries
 /// @notice Base of the fixed-length hevm entry points of `script/security-slow.sh` (`hevm src:<Name>`). hevm 0.58 has
@@ -48,15 +52,142 @@ abstract contract DelegateEntries {
     }
 }
 
+/// @title LoopArgs
+/// @notice Builds the struct arguments of the loop entry points from flat ones for hevm. hevm 0.58 cannot parse a
+/// struct (tuple) parameter in `--sig` (`Internal Error: ... ParserError: Expected type name`, run 48215164161, batch
+/// 1), and the structs hold dynamic arrays besides. Each run uses one leg with a one-hop path and empty hook data: a
+/// symbolic-length `bytes` makes hevm copy a buffer of unbounded size (run 45056172049).
+abstract contract LoopArgs {
+    /// @param leg amountIn, minOut and sqrtPriceLimitX96.
+    /// @param hop the hop's intermediate currency and hooks.
+    function _legs(
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing
+    ) internal pure returns (ILoopExecutor.Leg[] memory legs) {
+        PathKey[] memory path = new PathKey[](1);
+        path[0] = PathKey({
+            intermediateCurrency: Currency.wrap(hop[0]),
+            fee: fee,
+            tickSpacing: tickSpacing,
+            hooks: IHooks(hop[1]),
+            hookData: ""
+        });
+        legs = new ILoopExecutor.Leg[](1);
+        legs[0] = ILoopExecutor.Leg({
+            amountIn: uint128(leg[0]), minOut: uint128(leg[1]), sqrtPriceLimitX96: uint160(leg[2]), path: path
+        });
+    }
+
+    /// @param s borrowAmount, swapAmount, minSwapOut, sqrtPriceLimitX96 and minLiquidityAdded.
+    function _steps(
+        uint256[5] calldata s,
+        ILoopExecutor.Leg[] memory legs
+    ) internal pure returns (ILoopExecutor.Step[] memory steps) {
+        steps = new ILoopExecutor.Step[](1);
+        steps[0] = ILoopExecutor.Step({
+            borrowAmount: uint128(s[0]),
+            swapAmount: uint128(s[1]),
+            minSwapOut: uint128(s[2]),
+            sqrtPriceLimitX96: uint160(s[3]),
+            minLiquidityAdded: uint128(s[4]),
+            legs: legs
+        });
+    }
+
+    /// @param l maxFinalDebt, minHealthFactor, minTotalLiquidityAdded and deadline.
+    function _limits(
+        uint256[4] calldata l
+    ) internal pure returns (ILoopExecutor.Limits memory) {
+        return ILoopExecutor.Limits({
+            maxFinalDebt: l[0], minHealthFactor: l[1], minTotalLiquidityAdded: uint128(l[2]), deadline: uint48(l[3])
+        });
+    }
+
+    /// @param u repayAmount, liquidity, amount0Min, amount1Min, minSwapOut, sqrtPriceLimitX96, maxFinalDebt,
+    /// minHealthFactor and deadline.
+    function _unwind(
+        uint256[9] calldata u,
+        ILoopExecutor.Leg[] memory legs
+    ) internal pure returns (ILoopExecutor.Unwind memory) {
+        return ILoopExecutor.Unwind({
+            repayAmount: u[0],
+            liquidity: uint128(u[1]),
+            amount0Min: uint128(u[2]),
+            amount1Min: uint128(u[3]),
+            minSwapOut: uint128(u[4]),
+            sqrtPriceLimitX96: uint160(u[5]),
+            maxFinalDebt: u[6],
+            minHealthFactor: u[7],
+            deadline: uint48(u[8]),
+            legs: legs
+        });
+    }
+}
+
 /// @title AaveAdapterFixedEntries
 /// @notice Fixed-length entry points of `AaveAdapter.multicall(bytes[])` and `AaveAdapter.collectFees(uint256,bytes32[])`
 /// for hevm. The batches are the ones the adapter's design record names (design/adapter.md): pledging several NFTs,
 /// pledge then borrow, and moving headroom between a wallet's markets (borrow in one, repay in another). Two calls and
 /// two position keys per run keep the symbolic search inside one CI job.
-contract AaveAdapterFixedEntries is DelegateEntries {
+contract AaveAdapterFixedEntries is DelegateEntries, LoopArgs {
     constructor(
         address impl
     ) DelegateEntries(impl) {}
+
+    /// @notice `loop(positionKey, expectedHook, expectedMarket, reserveId, [step with one leg], limits)`.
+    function loopOneStep(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        uint256[5] calldata step,
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing,
+        uint256[4] calldata limits
+    ) external {
+        ILoopExecutor.Step[] memory steps = _steps(step, _legs(leg, hop, fee, tickSpacing));
+        _delegate(
+            abi.encodeCall(
+                IAaveAdapter.loop, (positionKey, expectedHook, expectedMarket, reserveId, steps, _limits(limits))
+            )
+        );
+    }
+
+    /// @notice `deleverage(positionKey, expectedHook, expectedMarket, reserveId, params with one leg)`.
+    function deleverageOneLeg(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        uint256[9] calldata params,
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing
+    ) external {
+        ILoopExecutor.Unwind memory u = _unwind(params, _legs(leg, hop, fee, tickSpacing));
+        _delegate(abi.encodeCall(IAaveAdapter.deleverage, (positionKey, expectedHook, expectedMarket, reserveId, u)));
+    }
+
+    /// @notice `close(positionKey, expectedHook, expectedMarket, reserveId, params with one leg)`.
+    function closeOneLeg(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        uint256[9] calldata params,
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing
+    ) external {
+        ILoopExecutor.Unwind memory u = _unwind(params, _legs(leg, hop, fee, tickSpacing));
+        _delegate(abi.encodeCall(IAaveAdapter.close, (positionKey, expectedHook, expectedMarket, reserveId, u)));
+    }
 
     /// @notice `multicall([pledge(keyA), pledge(keyB)])`.
     function multicallPledgePledge(
@@ -175,6 +306,72 @@ contract FlashloanRepayFixedEntries is DelegateEntries {
         assets[0] = asset;
         amounts[0] = amount;
         premiums[0] = premium;
+        _delegate(
+            abi.encodeCall(IAaveV3FlashLoanReceiver.executeOperation, (assets, amounts, premiums, initiator, params))
+        );
+    }
+}
+
+/// @title LoopExecutorFixedEntries
+/// @notice Fixed-length entry points of `LoopExecutor.loop`, `unwind` and `executeOperation` for hevm, one run each:
+/// the whole dispatcher at once passed the 14 GB cap (run 48215164161, batch 5), and every entry point takes a struct
+/// or a dynamic array. One step, one leg and one asset per run, as `LoopArgs` and `FlashloanRepayFixedEntries` say.
+contract LoopExecutorFixedEntries is DelegateEntries, LoopArgs {
+    constructor(
+        address impl
+    ) DelegateEntries(impl) {}
+
+    /// @notice `loop(wallet, positionKey, marketId, reserveId, [step with one leg], limits)`.
+    function loopOneStep(
+        address wallet,
+        bytes32 positionKey,
+        uint256 marketId,
+        uint256 reserveId,
+        uint256[5] calldata step,
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing,
+        uint256[4] calldata limits
+    ) external {
+        ILoopExecutor.Step[] memory steps = _steps(step, _legs(leg, hop, fee, tickSpacing));
+        _delegate(
+            abi.encodeCall(ILoopExecutor.loop, (wallet, positionKey, marketId, reserveId, steps, _limits(limits)))
+        );
+    }
+
+    /// @notice `unwind(wallet, positionKey, marketId, reserveId, params with one leg, close)`.
+    function unwindOneLeg(
+        address wallet,
+        bytes32 positionKey,
+        uint256 marketId,
+        uint256 reserveId,
+        uint256[9] calldata params,
+        uint256[3] calldata leg,
+        address[2] calldata hop,
+        uint24 fee,
+        int24 tickSpacing,
+        bool close
+    ) external {
+        ILoopExecutor.Unwind memory u = _unwind(params, _legs(leg, hop, fee, tickSpacing));
+        _delegate(abi.encodeCall(ILoopExecutor.unwind, (wallet, positionKey, marketId, reserveId, u, close)));
+    }
+
+    /// @notice `executeOperation([asset], [amount], [premium], initiator, data)` with three words of data.
+    function executeOperationOneAsset(
+        address asset,
+        uint256 amount,
+        uint256 premium,
+        address initiator,
+        bytes32[3] calldata data
+    ) external {
+        address[] memory assets = new address[](1);
+        uint256[] memory amounts = new uint256[](1);
+        uint256[] memory premiums = new uint256[](1);
+        assets[0] = asset;
+        amounts[0] = amount;
+        premiums[0] = premium;
+        bytes memory params = bytes.concat(data[0], data[1], data[2]);
         _delegate(
             abi.encodeCall(IAaveV3FlashLoanReceiver.executeOperation, (assets, amounts, premiums, initiator, params))
         );
