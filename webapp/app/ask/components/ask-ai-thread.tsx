@@ -403,47 +403,44 @@ function Composer({
                 <button
                   type="submit"
                   aria-label="Send message"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-90"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
                 >
                   <ArrowUp className="size-[18px]" />
                 </button>
               </div>
             ) : (
-            <>
-            <ComposerActions className="pointer-events-auto">
-              <AskAIVoiceButton disabled={disabled || running} voice={voice} />
-              {usage ? (
-                <ComposerContext
-                  usage={{
-                    input: usage.inputTokens,
-                    output: usage.outputTokens,
-                    total: ASK_AI_CONFIG.contextWindowTokens,
-                  }}
-                />
-              ) : null}
-            </ComposerActions>
-            <ComposerActions className="pointer-events-auto">
-              {running ? (
-                <button
-                  type="button"
-                  aria-label="Stop generating"
-                  onClick={() => void onCancel()}
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
-                >
-                  <Square className="size-3.5 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label="Send message"
-                  disabled={disabled || !value.trim()}
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
-                >
-                  <ArrowUp className="size-[18px]" />
-                </button>
-              )}
-            </ComposerActions>
-            </>
+              <ComposerActions className="pointer-events-auto ml-auto">
+                {usage ? (
+                  <ComposerContext
+                    usage={{
+                      input: usage.inputTokens,
+                      output: usage.outputTokens,
+                      total: ASK_AI_CONFIG.contextWindowTokens,
+                    }}
+                  />
+                ) : null}
+                {running ? (
+                  <button
+                    type="button"
+                    aria-label="Stop generating"
+                    onClick={() => void onCancel()}
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
+                  >
+                    <Square className="size-3 fill-current" />
+                  </button>
+                ) : !value.trim() && voice.supported ? (
+                  <AskAIVoiceButton disabled={disabled} voice={voice} />
+                ) : (
+                  <button
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={disabled || !value.trim()}
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
+                  >
+                    <ArrowUp className="size-[18px]" />
+                  </button>
+                )}
+              </ComposerActions>
             )}
           </ComposerToolbar>
         </ComposerBar>

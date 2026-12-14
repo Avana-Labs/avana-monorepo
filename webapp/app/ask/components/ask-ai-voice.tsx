@@ -15,7 +15,7 @@ export const ASK_AI_PENDING_PROPOSAL = "__avanaAskAIPendingProposal"
 
 const CONFIRM_PHRASE = /^\s*(yes|yeah|yep|confirm|do it|go ahead)\b[\s.!]*$/i
 /** How many samples the scrolling waveform keeps; it scrolls right to left, newest on the right. */
-export const WAVE_SAMPLES = 64
+export const WAVE_SAMPLES = 160
 const SAMPLE_MS = 70
 const SILENCE = 0.06
 
@@ -75,9 +75,9 @@ export function voiceErrorOf(code: string | undefined): VoiceError | null {
 
 /** A rolling history of mic loudness (0..1) from a Web Audio AnalyserNode, newest last. */
 function useWave(stream: MediaStream | null): number[] {
-  const [wave, setWave] = useState<number[]>(() => Array(WAVE_SAMPLES).fill(0))
+  const [wave, setWave] = useState<number[]>([])
   useEffect(() => {
-    setWave(Array(WAVE_SAMPLES).fill(0))
+    setWave([])
     if (!stream) return
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
@@ -91,7 +91,7 @@ function useWave(stream: MediaStream | null): number[] {
       let sum = 0
       for (const v of data) sum += ((v - 128) / 128) ** 2
       const level = Math.min(1, Math.sqrt(sum / data.length) * 4)
-      setWave((prev) => [...prev.slice(1), level])
+      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
     }, SAMPLE_MS)
     return () => {
       clearInterval(timer)
@@ -122,7 +122,9 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
   const [recording, setRecording] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
-  const [supported, setSupported] = useState(false)
+  const [capable, setCapable] = useState(false)
+  const { askAiVoice } = useAppSettings()
+  const supported = capable && askAiVoice
   const valueRef = useRef(value)
   valueRef.current = value
   const onChangeRef = useRef(onChange)
@@ -131,7 +133,7 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
   const wave = useWave(stream)
 
   useEffect(() => {
-    setSupported(Boolean(navigator.mediaDevices?.getUserMedia) && (Boolean(speechRecognition()) || typeof MediaRecorder !== "undefined"))
+    setCapable(Boolean(navigator.mediaDevices?.getUserMedia) && (Boolean(speechRecognition()) || typeof MediaRecorder !== "undefined"))
     return () => session.current?.cancel()
   }, [])
 
@@ -263,11 +265,13 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
   return { supported, recording, error, wave, start, stop, cancel }
 }
 
-/** The idle mic button; an error shows as its 2-word label. */
+const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
+const ICON = "size-[18px]"
+
+/** The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. */
 export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disabled?: boolean }) {
   const { t } = useTranslation()
-  const { askAiVoice } = useAppSettings()
-  if (!askAiVoice || !voice.supported) return null
+  if (!voice.supported) return null
   const { error } = voice
   const errorLabel = error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
   return (
@@ -279,51 +283,50 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
       disabled={disabled}
       onClick={() => void voice.start()}
       className={cn(
-        "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition disabled:opacity-40",
-        error ? "text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        ROUND,
+        "gap-1.5 disabled:opacity-40",
+        errorLabel ? "w-auto px-3 text-xs font-medium text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      {error ? <MicOff className="size-[18px]" /> : <Mic className="size-[18px]" />}
+      {error ? <MicOff className={ICON} /> : <Mic className={ICON} />}
       {errorLabel ? <span>{errorLabel}</span> : null}
     </button>
   )
 }
 
-/** While recording, the composer's bottom row: cancel, a scrolling waveform, stop. The send arrow follows it. */
+/** While recording, the composer's bottom row: cancel, a waveform that fills from the left, stop. Send follows it. */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const { t } = useTranslation()
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(WAVE_SAMPLES)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 4))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   return (
     <>
-      <button
-        type="button"
-        aria-label={t("Cancel")}
-        data-testid="ask-ai-voice-cancel"
-        onClick={voice.cancel}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition hover:bg-muted/80"
-      >
-        <X className="size-[18px]" />
+      <button type="button" aria-label={t("Cancel")} data-testid="ask-ai-voice-cancel" onClick={voice.cancel} className={cn(ROUND, "bg-muted text-foreground hover:bg-muted/70")}>
+        <X className={ICON} />
       </button>
       <div
+        ref={boxRef}
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-9 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-2 text-brand dark:text-white"
+        className="flex h-9 min-w-0 flex-1 items-center justify-start gap-[2px] overflow-hidden px-1 text-brand dark:text-white"
       >
-        {voice.wave.map((level, i) => (
+        {voice.wave.slice(-fit).map((level, i) => (
           <span
             key={i}
-            className="w-[3px] shrink-0 rounded-full bg-current"
-            style={{ height: level < SILENCE ? "3px" : `${Math.max(6, Math.round(level * 28))}px` }}
+            className="w-[2px] shrink-0 rounded-full bg-current"
+            style={{ height: level < SILENCE ? "2px" : `${Math.max(4, Math.round(level * 24))}px`, opacity: level < SILENCE ? 0.35 : 1 }}
           />
         ))}
       </div>
-      <button
-        type="button"
-        aria-label={t("Stop listening")}
-        data-testid="ask-ai-voice-stop"
-        onClick={() => void voice.stop()}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition hover:bg-muted/80"
-      >
-        <Square className="size-3.5 fill-current" />
+      <button type="button" aria-label={t("Stop listening")} data-testid="ask-ai-voice-stop" onClick={() => void voice.stop()} className={cn(ROUND, "bg-muted text-foreground hover:bg-muted/70")}>
+        <Square className="size-3 fill-current" />
       </button>
     </>
   )
