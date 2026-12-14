@@ -312,6 +312,14 @@ export default defineSchema({
     history: v.array(v.object({ date: v.string(), title: v.string(), description: v.optional(v.string()) })),
     faqs: v.array(v.object({ question: v.string(), answer: v.string() })),
   }).index("by_key", ["scope", "chainId", "key"]),
+  // The icons of a `marketContent` row, apart so the content rows the list queries read stay small and the lists ship
+  // them through `markets.listMarketVisuals`, a result that only changes with a new listing.
+  marketVisuals: defineTable({
+    scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool"), v.literal("spoke"), v.literal("token"), v.literal("hub")),
+    chainId: v.number(),
+    key: v.string(),
+    visuals: v.array(v.object({ symbol: v.string(), shortLabel: v.string(), bgClassName: v.string(), textClassName: v.string(), iconUrl: v.optional(v.string()) })),
+  }).index("by_key", ["scope", "chainId", "key"]),
   marketContent: defineTable({
     scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool"), v.literal("spoke"), v.literal("token"), v.literal("hub")),
     chainId: v.number(),
@@ -329,6 +337,7 @@ export default defineSchema({
     stats: v.optional(v.array(v.object({ label: v.string(), value: v.string(), href: v.optional(v.string()) }))),
     history: v.optional(v.array(v.object({ date: v.string(), title: v.string(), description: v.optional(v.string()) }))),
     faqs: v.optional(v.array(v.object({ question: v.string(), answer: v.string() }))),
+    // Moved to `marketVisuals`; read until every row is moved.
     visuals: v.optional(
       v.array(v.object({ symbol: v.string(), shortLabel: v.string(), bgClassName: v.string(), textClassName: v.string(), iconUrl: v.optional(v.string()) })),
     ),

@@ -12,6 +12,8 @@ import {
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { type MarketVisualsRow, withMarketVisuals } from "@/app/lib/markets/with-visuals"
+import { useMarketVisuals } from "@/app/lib/markets/use-market-visuals"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -71,6 +73,7 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
 type ChainRows = { snapshots: MarketSnapshotRowLike[] | undefined; loops: LoopMarket[]; loading: boolean }
 const NO_CHAIN_ROWS: ChainRows = { snapshots: [], loops: NO_LOOPS, loading: false }
 const NO_SNAPSHOTS: MarketSnapshotRowLike[] = []
+const NO_VISUALS: MarketVisualsRow[] = []
 const NO_LOOP_ROWS: ServerLoopMarketRow[] = []
 
 /**
@@ -107,7 +110,18 @@ function useConvexChainRows(enabled: boolean): ChainRows {
     "loops",
     NO_LOOP_ROWS,
   )
-  const snapshots = scope.marketSnapshots ? sharedSnapshots : onceSnapshots
+  const sharedVisuals = useMarketVisuals(enabled && scope.marketSnapshots)
+  const onceVisuals = useReadOnce(
+    enabled && !scope.marketSnapshots
+      ? () => convex.query(api.markets.listMarketVisuals, {}) as Promise<MarketVisualsRow[]>
+      : null,
+    "visuals",
+    NO_VISUALS,
+  )
+  const rawSnapshots = scope.marketSnapshots ? sharedSnapshots : onceSnapshots
+  const visuals = scope.marketSnapshots ? sharedVisuals : onceVisuals
+  // The icons come apart from the rows (`markets.listMarketVisuals`), so each sample re-sends only the numbers.
+  const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])
   const loopRows = scope.loopMarkets ? sharedLoops : onceLoops
   // The rows alone price a Loop market: each row carries its own borrow rate, collateral factor and swap-fee APR.
   const loops = useMemo(() => (loopRows ? loopMarketsFromRows(loopRows) : NO_LOOPS), [loopRows])

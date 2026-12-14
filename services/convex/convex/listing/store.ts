@@ -31,7 +31,6 @@ export const store = internalMutation({
         ...(e.venueLabel ? { venueLabel: e.venueLabel } : {}),
         ...(e.iconUrl ? { iconUrl: e.iconUrl } : {}),
         description: e.description,
-        ...(e.visuals ? { visuals: [...e.visuals] } : {}),
         ...(e.resources ? { resources: [...e.resources] } : {}),
         ...(e.links
           ? {
@@ -68,6 +67,12 @@ export const store = internalMutation({
       const oldText = await ctx.db.query("marketContentText").withIndex("by_key", (q) => q.eq("scope", e.scope).eq("chainId", chainId).eq("key", e.key)).unique();
       if (oldText) await ctx.db.replace(oldText._id, text);
       else await ctx.db.insert("marketContentText", text);
+      const oldVisuals = await ctx.db.query("marketVisuals").withIndex("by_key", (q) => q.eq("scope", e.scope).eq("chainId", chainId).eq("key", e.key)).unique();
+      if (e.visuals) {
+        const vis = { scope: e.scope, chainId, key: e.key, visuals: [...e.visuals] };
+        if (oldVisuals) await ctx.db.replace(oldVisuals._id, vis);
+        else await ctx.db.insert("marketVisuals", vis);
+      } else if (oldVisuals) await ctx.db.delete(oldVisuals._id);
       if (e.scope === "lend") {
         const [hub, assetId] = e.key.split(":") as [string, string];
         const a = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("hub", hub).eq("assetId", assetId)).unique();

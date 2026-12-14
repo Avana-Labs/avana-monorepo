@@ -12,11 +12,11 @@ import { query, type QueryCtx } from "./_generated/server";
 import { type RangeId, type Values, combineSources, daySeries, filledBuckets, quickStats, valueAt } from "./lib/charts.ts";
 import { feedRow, type IngestedLog, type Pricing } from "./lib/activity.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { chainMarketKey, poolSeriesKey } from "./lib/format.ts";
+import { chainMarketKey, marketKey as poolKey, poolSeriesKey } from "./lib/format.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
-import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope } from "./lib/uiTypes.ts";
+import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope, Visual } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
-import { type World, bySlug, chainOfScopeKey, hubLabelOf, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
 
 const scopeArg = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"));
@@ -35,8 +35,29 @@ export function listRow<T extends object>(row: T): T {
     if (k.endsWith("Pct")) out[k] = Math.round(x * 1e4) / 1e4;
     else if (k.endsWith("Usd") && !/price/i.test(k) && Math.abs(x) >= 10_000) out[k] = Math.round(x);
   }
+  delete out.visuals;
   return out as T;
 }
+
+/** Each list row's icons by slug, apart from the list rows: this result only changes with a new listing. */
+export function listVisuals(w: World): { slug: string; scope: PageScope; visuals: Visual[] }[] {
+  const out: { slug: string; scope: PageScope; visuals: Visual[] }[] = [];
+  for (const a of w.hubAssets) {
+    const visuals = contentOf(w, "lend", a.chainId, lendKey(a))?.visuals;
+    if (visuals) out.push({ slug: a.slug, scope: "lend", visuals: [...visuals] });
+  }
+  for (const r of w.reserves) {
+    const visuals = contentOf(w, "asset", r.chainId, reserveKey(r))?.visuals;
+    if (visuals) out.push({ slug: r.slug, scope: "asset", visuals: [...visuals] });
+  }
+  for (const m of w.markets) {
+    const visuals = contentOf(w, "pool", m.chainId, poolKey(m))?.visuals ?? pairVisuals(w, m);
+    if (visuals) out.push({ slug: m.slug, scope: "pool", visuals: [...visuals] });
+  }
+  return out;
+}
+
+export const listMarketVisuals = query({ args: {}, handler: async (ctx) => listVisuals(await loadWorld(ctx)) });
 
 export const listMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow) });
 

@@ -3,6 +3,7 @@ import { publicMetadataCache, publicMetadataKey } from "@/app/lib/detail-page/pu
 import { api } from "@/convex/_generated/api"
 import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
+import { withMarketVisuals } from "@/app/lib/markets/with-visuals"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey, type PublicReadClient } from "@/app/lib/convex/server-client"
@@ -70,7 +71,12 @@ export async function fetchConvexMarketSnapshots(): Promise<ConvexMarketSnapshot
   const client = convexClient()
   if (!client) return []
   try {
-    return (await client.query(api.markets.listBorrowMarketSnapshots, {})) as ConvexMarketSnapshot[]
+    const [rows, visuals] = await Promise.all([
+      client.query(api.markets.listBorrowMarketSnapshots, {}),
+      // An older deployment without the icons query still serves rows that carry their icons.
+      client.query(api.markets.listMarketVisuals, {}).catch(() => null),
+    ])
+    return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
   } catch (error) {
     reportServerFetchFailure("fetchConvexMarketSnapshots", error)
     return []
