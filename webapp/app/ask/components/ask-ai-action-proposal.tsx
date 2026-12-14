@@ -8,6 +8,7 @@ import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contract
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
+import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
@@ -154,9 +155,11 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
           title={title}
           // The shared sheet; the card is compact inside it: the page shell drops its full height, top padding and Close.
           // From md, the header Search pop-up's surface: centred, 600 wide, same radius, border and shadow.
-          className="md:max-h-[min(620px,calc(100dvh-96px))] md:max-w-[600px] md:rounded-radius-xl md:border md:border-border md:shadow-[0_24px_80px_rgba(15,23,42,0.22)] [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent [&_[data-testid=action-page-shell]>header]:hidden [&_[data-testid=action-page-shell]_h1]:hidden [&_[data-testid=action-page-shell]_div:has(>h1:only-child)]:hidden"
+          className="md:max-h-[min(620px,calc(100dvh-96px))] md:max-w-[600px] md:rounded-radius-xl md:border md:border-border md:shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
           data-ask-ai-proposal-dialog="">
-          <AskAIProposalPreview proposal={proposal} />
+          <ActionInSheetContext.Provider value>
+            <AskAIProposalPreview proposal={proposal} />
+          </ActionInSheetContext.Provider>
         </SheetContent>
       </Dialog>
     </>

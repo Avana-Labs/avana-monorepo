@@ -4,12 +4,10 @@ import { useState, type ComponentProps, type MouseEvent } from "react"
 import Link from "next/link"
 import dynamic from "next/dynamic"
 import { isValidAction, resolveActionCloseHref, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
+import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
 
-/** The page shell drops its full height, top padding, side padding and Close inside a sheet (as Ask AI's cards do). */
-export const ACTION_IN_SHEET_CLASS =
-  "[&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent [&_[data-testid=action-page-shell]>header]:hidden [&_[data-testid=action-page-shell]_h1]:hidden [&_[data-testid=action-page-shell]_div:has(>h1:only-child)]:hidden"
 
 // Loaded on the first tap, so the portfolio's bundle does not carry every action form.
 const ActionPageClient = dynamic(() => import("@/app/components/action-page/action-page-client").then((mod) => mod.ActionPageClient), {
@@ -52,7 +50,8 @@ export function ActionSheetLink({ href, onClick, ...props }: ComponentProps<type
       <Link href={href} onClick={handleClick} {...props} />
       {open ? (
         <Dialog open={visible} onOpenChange={setVisible}>
-          <SheetContent title={open.kind} className={ACTION_IN_SHEET_CLASS} data-testid="action-sheet">
+          <SheetContent title={open.kind} data-testid="action-sheet">
+            <ActionInSheetContext.Provider value>
             <ActionPageClient
               product={open.product}
               kind={open.kind}
@@ -64,6 +63,7 @@ export function ActionSheetLink({ href, onClick, ...props }: ComponentProps<type
               initialDebtId={get("debt")}
               initialLeverage={get("leverage")}
             />
+            </ActionInSheetContext.Provider>
           </SheetContent>
         </Dialog>
       ) : null}
