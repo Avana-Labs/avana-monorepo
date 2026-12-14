@@ -12,10 +12,17 @@ import { cn } from "@/lib/utils"
 export const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogContent>,
   React.ComponentPropsWithoutRef<typeof DialogContent> & { title: string }
->(({ title, className, children, ...props }, ref) => (
+>(({ title, className, children, onOpenAutoFocus, ...props }, ref) => (
   <DialogContent
     ref={ref}
     aria-describedby={undefined}
+    // Focus the sheet itself, not its first control: no focus ring on the first tab when it opens.
+    onOpenAutoFocus={(event) => {
+      onOpenAutoFocus?.(event)
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      ;(event.currentTarget as HTMLElement | null)?.focus()
+    }}
     className={cn("flex max-h-[min(86dvh,720px)] w-full max-w-[480px] flex-col gap-0 overflow-hidden bg-background p-0", className)}
     {...props}
   >

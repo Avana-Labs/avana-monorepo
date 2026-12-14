@@ -1218,6 +1218,11 @@ button,
     transition: none;
   }
 
+  /* The wallet sheet is a summary: its last four Activity rows, then "View all activity". */
+  .app-sheet [data-account-slot="activity"] ul > li:nth-child(n + 5) {
+    display: none;
+  }
+
   .app-sheet-scrim[data-state="open"] {
     animation: app-sheet-scrim-in 300ms ease-out;
   }
