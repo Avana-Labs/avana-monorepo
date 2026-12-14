@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient } from "../ask-ai-page-client"
 
-vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: (_query: unknown, args: unknown) =>
@@ -69,7 +68,7 @@ describe("AskAIPageClient", () => {
     render(<AskAIPageClient />)
 
     await user.click(screen.getByRole("button", { name: "Open sidebar" }))
-    await user.click(screen.getByRole("button", { name: "New chat" }))
+    await user.click(screen.getByRole("button", { name: "New Thread" }))
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Hello!/,

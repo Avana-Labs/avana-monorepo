@@ -1,7 +1,6 @@
 "use client"
 
-import { AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
-import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { asProposal } from "./components/ask-ai-action-proposal"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -477,14 +476,6 @@ export function AskAIPageClient({
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
-  // The right panel: inline from md, a sheet on phones (opened from the chat's top bar). A proposal slides over it.
-  const [panelSheetOpen, setPanelSheetOpen] = useState(false)
-  const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
-  const openCheckins = useCallback(() => {
-    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches) setPanelSheetOpen(true)
-    setPanelProposal(null)
-    setTimeout(() => document.getElementById("ask-ai-panel-settings")?.scrollIntoView({ block: "start" }), 50)
-  }, [])
   const {
     results: threads,
     status: threadPageStatus,
@@ -854,7 +845,6 @@ export function AskAIPageClient({
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-     <AskAIProposalPanelContext.Provider value={setPanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
       {sandbox ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
       <main className={ASK_AI_MAIN_CLASS}>
@@ -890,7 +880,6 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
-          onOpenCheckins={openCheckins}
           canLoadMore={threadPageStatus === "CanLoadMore"}
           onLoadMore={() => loadMoreThreads(30)}
           canLoadMoreArchived={archivedPageStatus === "CanLoadMore"}
@@ -899,7 +888,6 @@ export function AskAIPageClient({
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
-          onOpenPanel={() => setPanelSheetOpen(true)}
           threadId={resolvedActiveThreadId}
           displayName={displayName}
           guest={guest}
@@ -935,25 +923,7 @@ export function AskAIPageClient({
             await cancelQueuedTurn({ turnId: turnId as Id<"askAITurns"> })
           }}
         />
-        <AskAISidePanel
-          className="max-md:hidden"
-          proposal={panelProposal}
-          onCloseProposal={() => setPanelProposal(null)}
-        />
-        {panelSheetOpen ? (
-          <div className="fixed inset-0 z-50 flex justify-end bg-black/20 md:hidden" onClick={() => setPanelSheetOpen(false)}>
-            <div onClick={(event) => event.stopPropagation()} className="flex h-full">
-              <AskAISidePanel
-                className="w-[min(86vw,320px)] bg-background"
-                proposal={null}
-                onCloseProposal={() => undefined}
-                onClose={() => setPanelSheetOpen(false)}
-              />
-            </div>
-          </div>
-        ) : null}
       </main>
-     </AskAIProposalPanelContext.Provider>
     </AssistantRuntimeProvider>
   )
 }

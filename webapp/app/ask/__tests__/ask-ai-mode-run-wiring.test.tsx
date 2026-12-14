@@ -4,7 +4,6 @@ import { buildPositionContext } from "@/convex/lib/askAI/positionContext"
 import { buildRiskRun } from "@/convex/lib/askAI/modeRun"
 
 const partsMock = vi.fn<() => Array<{ messageId: string; parts: unknown }>>(() => [])
-vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: () => partsMock(),

@@ -5,8 +5,7 @@ import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ArrowUp, Check, ChevronDown, Copy, SlidersHorizontal, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ComponentType, MouseEvent as ReactMouseEvent } from "react"
 import { Code2, PieChart, Sparkles, SunMedium, TrendingUp } from "@/app/components/icons"
@@ -453,7 +452,6 @@ function Composer({
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
-  onOpenPanel,
   threadId,
   usage,
   messagesRemaining = null,
@@ -472,8 +470,6 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
-  /** Phones: opens the right panel as a sheet. */
-  onOpenPanel?: () => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -492,7 +488,6 @@ export function AskAIThread({
   /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
   guest?: boolean
 }) {
-  const { t } = useTranslation()
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
@@ -545,18 +540,6 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        {onOpenPanel ? (
-          <button
-            type="button"
-            aria-label={t("Show panel")}
-            title={t("Show panel")}
-            onClick={onOpenPanel}
-            className="ml-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
-            data-testid="ask-ai-open-panel"
-          >
-            <SlidersHorizontal className="size-4" />
-          </button>
-        ) : null}
       </div>
 
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">

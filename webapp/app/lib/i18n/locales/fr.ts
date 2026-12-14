@@ -2570,14 +2570,6 @@ const dict: TranslationDictionary = {
   "Voice failed": "Voix échouée",
   "Exceeds stake": "Dépasse la mise",
   "Amount too small": "Montant trop faible",
-  "New chat": "Nouveau chat",
-  "Recents": "Récents",
-  "Activity": "Activité",
-  "Check-ins": "Suivis",
-  "Environment": "Environnement",
-  "Switch": "Changer",
-  "Prices": "Prix",
-  "Show panel": "Afficher panneau",
 }
 
 export default dict

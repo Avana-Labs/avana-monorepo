@@ -48,6 +48,7 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "1D",
   "6 Months",
   "Action",
+  "Activity",
   "ALLOCATION",
   "APR",
   "APY",

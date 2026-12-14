@@ -2512,14 +2512,6 @@ const dict: TranslationDictionary = {
   "Voice failed": "Ses başarısız",
   "Exceeds stake": "Stake aşıldı",
   "Amount too small": "Tutar çok küçük",
-  "New chat": "Yeni sohbet",
-  "Recents": "Son",
-  "Activity": "Etkinlik",
-  "Check-ins": "Kontroller",
-  "Environment": "Ortam",
-  "Switch": "Değiştir",
-  "Prices": "Fiyatlar",
-  "Show panel": "Paneli göster",
 }
 
 export default dict
