@@ -62,6 +62,7 @@ const rowsFor = (name: string) =>
         : []
 
 vi.mock("convex/react", () => ({
+  useQueries: () => ({}),
   useQuery: (ref: unknown, args: unknown) => {
     if (args === "skip") return undefined
     const name = getFunctionName(ref as never)

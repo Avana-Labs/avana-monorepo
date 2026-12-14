@@ -13,6 +13,7 @@ import {
 import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { type MarketVisualsRow, withMarketVisuals } from "@/app/lib/markets/with-visuals"
+import { useMarketVisuals } from "@/app/lib/markets/use-market-visuals"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -109,9 +110,7 @@ function useConvexChainRows(enabled: boolean): ChainRows {
     "loops",
     NO_LOOP_ROWS,
   )
-  const sharedVisuals = useQuery(api.markets.listMarketVisuals, enabled && scope.marketSnapshots ? {} : "skip") as
-    | MarketVisualsRow[]
-    | undefined
+  const sharedVisuals = useMarketVisuals(enabled && scope.marketSnapshots)
   const onceVisuals = useReadOnce(
     enabled && !scope.marketSnapshots
       ? () => convex.query(api.markets.listMarketVisuals, {}) as Promise<MarketVisualsRow[]>

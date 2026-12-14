@@ -17,6 +17,7 @@ import { PriceStatusContext, usePriceFor } from "@/app/lib/prices/token-prices-c
 import { useBorrowSessionContext, useLendSessionContext } from "./avana-sessions-provider"
 import type { ProductRuntimeScope } from "./product-runtime-scope"
 import { withMarketVisuals } from "@/app/lib/markets/with-visuals"
+import { useMarketVisuals } from "@/app/lib/markets/use-market-visuals"
 
 export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntimeScope }) {
   const borrow = useBorrowSessionContext()
@@ -27,7 +28,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
   // `scope`, so we partition client-side. Skipped on routes that do not need catalogs.
   const rawSnapshots = useQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
   // The icons come apart from the rows (`markets.listMarketVisuals`), so each sample re-sends only the numbers.
-  const visuals = useQuery(api.markets.listMarketVisuals, scope.marketSnapshots ? {} : "skip")
+  const visuals = useMarketVisuals(scope.marketSnapshots)
   const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])
 
   useEffect(() => {
