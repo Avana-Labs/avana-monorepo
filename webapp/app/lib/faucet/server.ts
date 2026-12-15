@@ -34,12 +34,14 @@ const RECEIPT_TIMEOUT_MS = 120_000
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/** The faucet's RPC URLs per chain: FAUCET_RPC_URL (comma-separated) serves the app's main chain; no other chain has one. */
+/**
+ * The faucet's RPC URLs per chain: FAUCET_RPC_URL (comma-separated) serves the app's main chain; no other chain has one.
+ * The keyless RPC_ETHEREUM_FREE goes first when the faucet is on, so the paid endpoint serves only what it refuses.
+ */
 export function rpcUrls(env: Env): Readonly<Record<ChainKey, readonly string[] | undefined>> {
-  const list = (env.FAUCET_RPC_URL ?? "")
-    .split(",")
-    .map((u) => u.trim())
-    .filter(Boolean)
+  const split = (v: string | undefined) => (v ?? "").split(",").map((u) => u.trim()).filter(Boolean)
+  const paid = split(env.FAUCET_RPC_URL)
+  const list = paid.length > 0 ? [...new Set([...split(env.RPC_ETHEREUM_FREE), ...paid])] : []
   return { ethereum: list.length > 0 ? list : undefined, base: undefined }
 }
 

@@ -1,6 +1,6 @@
 import { generatePrivateKey } from "viem/accounts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { faucetFromEnv } from "../server"
+import { faucetFromEnv, rpcUrls } from "../server"
 
 /** The faucet's settings: off unless the key, the Convex secret and the RPC are set; never on a chain of real assets. */
 
@@ -43,5 +43,13 @@ describe("faucetFromEnv", () => {
     const logged = log.mock.calls.flat().join(" ")
     expect(logged).toMatch(/FAUCET_SIGNER_PRIVATE_KEY/)
     expect(logged).not.toContain(KEY.slice(2, 20))
+  })
+})
+
+describe("rpcUrls", () => {
+  it("tries the keyless free node before the faucet's paid one, and only when the faucet is on", () => {
+    expect(rpcUrls({ FAUCET_RPC_URL: "https://paid", RPC_ETHEREUM_FREE: "https://free" }).ethereum).toEqual(["https://free", "https://paid"])
+    expect(rpcUrls({ FAUCET_RPC_URL: "https://paid" }).ethereum).toEqual(["https://paid"])
+    expect(rpcUrls({ RPC_ETHEREUM_FREE: "https://free" }).ethereum).toBeUndefined()
   })
 })
