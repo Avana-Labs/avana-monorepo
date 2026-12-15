@@ -140,7 +140,6 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
           markets,
           assets: SWAP_ASSETS,
         }),
-      client,
     )
   }, [key, wallet, client, chainId, contracts, markets])
 
@@ -176,14 +175,14 @@ function balancesSnapshot(key: string): ChainWalletRead | undefined {
  */
 const readers = new Map<string, { count: number; read: () => Promise<ChainWalletRead>; stop: () => void }>()
 
-const BALANCE_IDLE_MS = 30_000
-const BALANCE_BUSY_MS = 120_000
-let lastOwnActivity = 0
+/** A visible tab re-reads only if its rows are older than this. */
+const BALANCE_STALE_MS = 60_000
+/** Follow-up reads after the wallet's own transaction moves. */
+const BALANCE_AFTER_TX_MS = [3_000, 8_000, 15_000, 30_000] as const
 
 function startBalanceReads(
   key: string,
   read: () => Promise<ChainWalletRead>,
-  client: { watchBlockNumber(args: { onBlockNumber: () => void; emitOnBegin?: boolean }): () => void },
 ): () => void {
   const running = readers.get(key)
   if (running) {
@@ -218,27 +217,28 @@ function startBalanceReads(
       })
   }
   entry.refresh = refresh
-  // Balances change when this wallet transacts: re-read on every block for two minutes after one of its own
-  // transactions moves, otherwise at most every 30 s, and never in a hidden tab (each read is an RPC call per open tab).
+  // Balances change when this wallet transacts. No block polling: read once on start, again when the tab comes back
+  // after a minute away, and a few times after one of this wallet's own transactions moves (3, 8, 15 and 30 s later),
+  // so an idle open tab costs no RPC call at all.
   let lastRead = 0
-  const timed = () => {
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") return
-    const now = Date.now()
-    if (now - lastRead < BALANCE_IDLE_MS && now - lastOwnActivity > BALANCE_BUSY_MS) return
-    lastRead = now
+  const now = () => Date.now()
+  const readNow = () => {
+    lastRead = now()
     refresh()
   }
   const onVisible = () => {
-    if (document.visibilityState === "visible") timed()
+    if (document.visibilityState === "visible" && now() - lastRead >= BALANCE_STALE_MS) readNow()
   }
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible)
+  const followUps: ReturnType<typeof setTimeout>[] = []
   const unsubscribe = subscribeChainProgress(() => {
-    lastOwnActivity = Date.now()
-    lastRead = 0
+    for (const t of followUps.splice(0)) clearTimeout(t)
+    readNow()
+    for (const ms of BALANCE_AFTER_TX_MS) followUps.push(setTimeout(readNow, ms))
   })
-  const unwatchBlocks = client.watchBlockNumber({ onBlockNumber: timed, emitOnBegin: true })
+  readNow()
   const unwatch = () => {
-    unwatchBlocks()
+    for (const t of followUps.splice(0)) clearTimeout(t)
     unsubscribe()
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible)
   }
