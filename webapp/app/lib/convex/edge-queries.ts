@@ -26,6 +26,20 @@ export const EDGE_FRESH_SECONDS = 10
 /** Seconds a stale copy may still be served while the refresh runs. */
 export const EDGE_STALE_SECONDS = 300
 
+/**
+ * Where a public read's edge copy lives. With NEXT_PUBLIC_EDGE_BLOB_BASE (the public Blob store's address, no key in it)
+ * the file Convex writes after each sample (services/convex/convex/edgeSnapshot.ts), served by the nearest Vercel edge;
+ * otherwise the /api/q route.
+ */
 export function edgeQueryUrl(name: string, args: Record<string, unknown>): string {
+  const base = process.env.NEXT_PUBLIC_EDGE_BLOB_BASE?.trim().replace(/\/+$/, "")
+  if (base) return `${base}/${edgeSnapshotPath(name, args)}`
   return `/api/q?f=${encodeURIComponent(name)}&a=${encodeURIComponent(JSON.stringify(args))}`
+}
+
+/** Same as services/convex/convex/lib/edgeSnapshotPath.ts: keep the two in step. */
+export function edgeSnapshotPath(name: string, args: Record<string, unknown>): string {
+  const keys = Object.keys(args).sort()
+  const suffix = keys.map((k) => `.${k}-${String(args[k])}`).join("")
+  return `edge/${name.replace(":", "-")}${suffix}.json`
 }

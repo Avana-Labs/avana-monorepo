@@ -9,13 +9,17 @@ import { EDGE_QUERIES, edgeQueryUrl } from "./edge-queries"
 /** Answers already fetched in this tab, so a second component asking the same read paints at once. */
 const edgeAnswers = new Map<string, unknown>()
 const edgeInFlight = new Map<string, Promise<unknown>>()
+/** An edge copy older than this (the sampler writes one every 5 minutes) is ignored. */
+const EDGE_COPY_MAX_AGE_MS = 15 * 60_000
 
 function fetchEdge(url: string): Promise<unknown> {
   const running = edgeInFlight.get(url)
   if (running) return running
   const p = fetch(url)
-    .then((r) => (r.ok ? (r.json() as Promise<{ value: unknown }>) : Promise.reject(new Error(String(r.status)))))
+    .then((r) => (r.ok ? (r.json() as Promise<{ value: unknown; at?: number }>) : Promise.reject(new Error(String(r.status)))))
     .then((body) => {
+      // A copy Convex stopped refreshing is not painted: the live subscription answers instead.
+      if (typeof body.at === "number" && Date.now() - body.at > EDGE_COPY_MAX_AGE_MS) throw new Error("stale edge copy")
       edgeAnswers.set(url, body.value)
       return body.value
     })
