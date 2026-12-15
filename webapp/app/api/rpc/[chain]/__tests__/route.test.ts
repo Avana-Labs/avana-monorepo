@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/app/lib/web3/server-rpc", () => ({ serverRpcUrl: () => "https://node.test/key" }))
+vi.mock("@/app/lib/web3/server-rpc", () => ({ serverRpcUrls: () => ["https://free.test/", "https://node.test/key"] }))
 
 const call = (body: unknown, ip = "1.1.1.1") =>
   new Request("https://app.test/api/rpc/ethereum", { method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify(body) })
@@ -22,6 +22,24 @@ describe("browser RPC relay", () => {
       expect(await res.json()).toMatchObject({ id: i, result: "0x10" })
     }
     expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks the free node first and the paid one only when the free one is rate limited", async () => {
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async (url: string) =>
+      url.startsWith("https://free.test")
+        ? new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32005, message: "rate limit exceeded" } }), { status: 429 })
+        : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x99" })),
+    )
+    const res = await POST(call({ jsonrpc: "2.0", id: 5, method: "eth_gasPrice", params: [] }), ctx)
+    expect(await res.json()).toMatchObject({ id: 5, result: "0x99" })
+    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key"])
+  })
+
+  it("serves from the free node alone when it answers", async () => {
+    const { POST } = await import("../route")
+    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }), ctx)
+    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/"])
   })
 
   it("refuses sends and never shows the node URL", async () => {

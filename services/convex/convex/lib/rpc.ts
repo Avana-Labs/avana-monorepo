@@ -28,7 +28,11 @@ export function rpcSuffix(chainId: number, env: Readonly<Record<string, string |
 
 export function rpcClient(chainId: number): PublicClient {
   const suffix = rpcSuffix(chainId);
-  const urls = [requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)].filter((u): u is string => u !== undefined);
+  // Tried in order (viem's fallback): each variable may list several URLs, comma-separated, so a free endpoint can go
+  // first and the paid one last, serving only what the free one refuses or fails.
+  const urls = [requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)]
+    .filter((u): u is string => u !== undefined)
+    .flatMap((u) => u.split(",").map((x) => x.trim()).filter(Boolean));
   // Reads issued together leave as one Multicall3 eth_call on the public chains (an RPC plan bills each eth_call).
   const multicall = chainId in CHAIN_SUFFIX;
   return createPublicClient({

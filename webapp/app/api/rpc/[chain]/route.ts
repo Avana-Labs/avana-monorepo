@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { serverRpcUrl } from "@/app/lib/web3/server-rpc"
+import { serverRpcUrls } from "@/app/lib/web3/server-rpc"
 
 /**
  * The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in
@@ -67,18 +67,43 @@ function allowed(visitor: string, calls: number, now = Date.now()): boolean {
   return v.calls <= CALLS_PER_MINUTE
 }
 
-function forward(url: string, call: RpcRequest): Promise<Reply> {
+/** An upstream answer to try the next node for: a rate limit, a server error, or a refusal by plan limits. */
+function unusable(status: number, reply: Reply | null): boolean {
+  if (status === 429 || status >= 500 || status === 401 || status === 403 || reply === null) return true
+  const message = JSON.stringify(reply.error ?? "").slice(0, 300)
+  return /rate limit|too many requests|capacity|exceed|limit reached|pruned/i.test(message)
+}
+
+/** Asks each node in order until one gives a usable answer; the last node's answer otherwise. */
+async function ask(urls: readonly string[], call: RpcRequest): Promise<Reply> {
+  let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: call.method, params: call.params ?? [] }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      })
+      const reply = (await r.json().catch(() => null)) as Reply | null
+      if (!unusable(r.status, reply)) return reply!
+      if (reply) last = reply
+    } catch {
+      // This node is down or slow: the next one.
+    }
+  }
+  return last
+}
+
+function forward(urls: readonly string[], call: RpcRequest): Promise<Reply> {
+  const url = urls.join(",")
   const method = String(call.method)
   const key = `${url}|${method}|${JSON.stringify(call.params ?? [])}`
   const now = Date.now()
   const hit = shared.get(key)
   if (hit && now < hit.until) return hit.answer
-  const answer = fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: call.method, params: call.params ?? [] }),
-    cache: "no-store",
-  }).then((r) => r.json() as Promise<Reply>)
+  const answer = ask(urls, call)
   const entry = { until: now + HEAD_MS, answer }
   shared.set(key, entry)
   answer.then(
@@ -92,7 +117,7 @@ function forward(url: string, call: RpcRequest): Promise<Reply> {
   return answer
 }
 
-async function answerOne(url: string, call: RpcRequest) {
+async function answerOne(url: readonly string[], call: RpcRequest) {
   const id = call.id ?? null
   if (typeof call.method !== "string" || !READ_METHODS.has(call.method)) {
     return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not available on this RPC" } }
@@ -107,8 +132,8 @@ async function answerOne(url: string, call: RpcRequest) {
 
 export async function POST(req: Request, { params }: { params: Promise<{ chain: string }> }) {
   const { chain } = await params
-  const url = chain === "ethereum" || chain === "base" ? serverRpcUrl(chain) : undefined
-  if (!url) return NextResponse.json({ error: "Unknown chain" }, { status: 404 })
+  const url = chain === "ethereum" || chain === "base" ? serverRpcUrls(chain) : []
+  if (url.length === 0) return NextResponse.json({ error: "Unknown chain" }, { status: 404 })
   const text = await req.text()
   if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: "Request too large" }, { status: 413 })
   let body: RpcRequest | RpcRequest[]

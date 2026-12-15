@@ -17,6 +17,7 @@ import {
   loopExecutorSource,
   loopHookSource,
   perChain,
+  poolManagerFilter,
   poolManagerSource,
   samplerSource,
   spokeAddedSource,
@@ -56,7 +57,7 @@ export default createConfig({
     AmmPool: { abi: clPoolAbi, chain: ammPoolSource() },
     AmmV2Pool: { abi: v2PoolAbi, chain: v2PoolSource() },
     // The Uniswap v4 PoolManager of a chain whose manifest names one; only pools a market lists by PoolId are kept.
-    UniswapV4PoolManager: { abi: uniswapV4PoolManagerAbi, chain: poolManagerSource() },
+    UniswapV4PoolManager: { abi: uniswapV4PoolManagerAbi, chain: poolManagerSource(), filter: poolManagerFilter() },
     // The Uniswap v4 LPVaults' own events, every hook they approve (LoopHook), and the hooks' executors, by topic, with
     // receipts for the loops' gas.
     UniswapV4Integration: { abi: abis.UniswapV4Integration, chain: v4IntegrationSource() },
