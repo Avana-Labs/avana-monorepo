@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
+import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading"
 
 /**
@@ -8,9 +8,9 @@ import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading
  * code loading 100-300ms before the click lands. One request per intent, never for links merely on screen.
  */
 export function useIntentPrefetch() {
-  const router = useRouter()
+  const router = useOptionalRouter()
   return (href: string) => {
-    const start = () => router.prefetch(href)
+    const start = () => router?.prefetch(href)
     return { onPointerEnter: start, onFocus: start, onTouchStart: start }
   }
 }

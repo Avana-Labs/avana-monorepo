@@ -3,6 +3,7 @@
 import * as React from "react"
 import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
+import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import {
@@ -178,13 +179,19 @@ export function useMorphSource(target: MorphTarget) {
   const on = claims(key, instance)
   const targetRef = React.useRef(target)
   targetRef.current = target
+  const router = useOptionalRouter()
   const handlers = React.useMemo(
     () => ({
       ref: (element: Element | null) => {
         if (element) sourceElements.set(instance, element)
         else if (!sourceElements.get(instance)?.isConnected) sourceElements.delete(instance)
       },
-      onPointerDown: () => arm(targetRef.current, instance),
+      // Intent prefetch: a hover or press starts the detail page's loading shell and code before the click lands.
+      onPointerEnter: () => router?.prefetch(targetRef.current.href),
+      onPointerDown: () => {
+        router?.prefetch(targetRef.current.href)
+        arm(targetRef.current, instance)
+      },
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") arm(targetRef.current, instance)
       },
@@ -192,7 +199,7 @@ export function useMorphSource(target: MorphTarget) {
       // before the row's own click handler or link navigates, and never takes the place of that handler.
       onClickCapture: () => arm(targetRef.current, instance),
     }),
-    [instance],
+    [instance, router],
   )
   React.useEffect(
     () => () => {

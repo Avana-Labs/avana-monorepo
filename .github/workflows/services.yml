@@ -281,6 +281,18 @@ jobs:
         if: matrix.part == 'build'
         run: npm run perf:bundle-budget
 
+      - name: Bundle analysis (temporary)
+        if: matrix.part == 'build'
+        run: npx next analyze --output
+
+      - name: Upload bundle analysis (temporary)
+        if: matrix.part == 'build'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bundle-analysis
+          path: webapp/.next/diagnostics
+          retention-days: 3
+
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check
     # (an empty list) is skipped by design.

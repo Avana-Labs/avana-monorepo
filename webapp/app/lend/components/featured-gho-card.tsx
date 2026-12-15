@@ -49,6 +49,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         width={800}
         height={232}
         unoptimized
+        loading="eager"
         className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-auto lg:block"
         data-testid="lend-featured-gho-art"
       />
@@ -59,6 +60,9 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         width={490}
         height={232}
         unoptimized
+        // The phone's largest paint on Earn: fetched at once, not lazily after hydration (Lighthouse 14 Dec: 0.9s late).
+        loading="eager"
+        fetchPriority="high"
         className="pointer-events-none relative mx-auto -mt-1 mb-3 block h-auto w-full max-w-[380px] lg:hidden"
         data-testid="lend-featured-gho-art-narrow"
       />
