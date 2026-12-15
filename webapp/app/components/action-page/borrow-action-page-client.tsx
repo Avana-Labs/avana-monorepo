@@ -1733,7 +1733,7 @@ export function BorrowActionPageClient({
           sectionLabel={
             kind === "supply" ? "Supported pools" : kind === "remove" ? "Your collateral" : "Available assets"
           }
-          searchPlaceholder={kind === "supply" || kind === "remove" ? "Search pools" : "Find an asset"}
+          searchPlaceholder={kind === "supply" || kind === "remove" ? "Search pools" : "Search tokens"}
           emptyTitle={
             kind === "repay"
               ? STATUS_LINES.noDebt

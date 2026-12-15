@@ -2506,6 +2506,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "먼저 부채 상환",
   "No fee data": "수수료 데이터 없음",
   "Cancelled in wallet": "지갑에서 취소됨",
+  "Select a token": "토큰 선택",
+  "Search tokens": "토큰 검색",
+  "Your tokens": "내 토큰",
+  "All tokens": "모든 토큰",
+  "No tokens found.": "토큰을 찾을 수 없습니다.",
+  "Pick {symbol}": "{symbol} 선택",
+  "Search by name, symbol, or pool": "이름, 심볼 또는 풀로 검색",
 }
 
 export default dict

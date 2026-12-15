@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles } from "@/app/components/icons"
+import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
@@ -44,7 +44,7 @@ type SearchResult = {
 
 const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "all", label: "All" },
-  { id: "pools", label: "Collateral pools" },
+  { id: "pools", label: "Pools" },
   { id: "borrow", label: "Borrow" },
   { id: "lend", label: "Lend" },
   { id: "loops", label: "Loop" },
@@ -211,6 +211,28 @@ function ResultIcon({ result }: { result: SearchResult }) {
   return <TokenAvatar visual={result.visual} />
 }
 
+// Uniswap's search: the last results you opened, as chips over the list.
+const RECENT_KEY = "avana.search.recent"
+const RECENT_LIMIT = 5
+
+function readRecentIds(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]")
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string").slice(0, RECENT_LIMIT) : []
+  } catch {
+    return []
+  }
+}
+
+function rememberRecent(id: string) {
+  try {
+    const next = [id, ...readRecentIds().filter((item) => item !== id)].slice(0, RECENT_LIMIT)
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch {
+    // Private mode: recent chips are a convenience only.
+  }
+}
+
 const SECTION_TITLES: Record<SearchResult["tab"], string> = {
   pools: "Pools to use as collateral",
   borrow: "Assets to borrow",
@@ -242,6 +264,10 @@ export function SearchCommand({
   const [loadingResults, setLoadingResults] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
+  const [recentIds, setRecentIds] = useState<string[]>([])
+  useEffect(() => {
+    if (open) setRecentIds(readRecentIds())
+  }, [open])
 
   const loadResults = useCallback(async () => {
     if (results || loadingResults) {
@@ -345,7 +371,17 @@ export function SearchCommand({
     activeItemRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [activeIndex])
 
-  const goToResult = (href: string) => {
+  const recentResults = useMemo(
+    () =>
+      recentIds
+        .map((id) => resolvedResults.find((result) => result.id === id))
+        .filter((result): result is SearchResult => Boolean(result)),
+    [recentIds, resolvedResults],
+  )
+  const showLanding = !normalizedQuery && activeTab === "all"
+
+  const goToResult = (href: string, id?: string) => {
+    if (id) rememberRecent(id)
     setOpen(false)
     setQuery("")
     setActiveIndex(0)
@@ -375,7 +411,7 @@ export function SearchCommand({
       const active = flatResults[activeIndex]
       if (active) {
         event.preventDefault()
-        goToResult(active.href)
+        goToResult(active.href, active.id)
       }
     }
   }
@@ -412,7 +448,7 @@ export function SearchCommand({
               aria-activedescendant={
                 flatResults[activeIndex] ? `search-result-${flatResults[activeIndex].id}` : undefined
               }
-              placeholder={t("Explore Avana")}
+              placeholder={t("Search by name, symbol, or pool")}
               className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
@@ -451,13 +487,42 @@ export function SearchCommand({
                 </div>
               </div>
             ) : groupedResults.length > 0 ? (
-              groupedResults.map(([tab, group]) => (
+              <>
+              {showLanding && recentResults.length > 0 ? (
+                <section className="pb-3">
+                  <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
+                    <span>{t("Recent")}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.localStorage.removeItem(RECENT_KEY)
+                        setRecentIds([])
+                      }}
+                      className="ml-auto text-[12px] text-muted-foreground hover:text-foreground"
+                    >
+                      {t("Clear")}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 px-3">
+                    {recentResults.map((result) => (
+                      <button
+                        key={result.id}
+                        type="button"
+                        onClick={() => goToResult(result.href, result.id)}
+                        className="inline-flex h-9 items-center gap-2 rounded-full border border-border pe-3 ps-1 text-[13px] font-medium text-foreground transition-colors hover:bg-hover [&_span.size-8]:size-6 [&>span:first-child]:scale-75"
+                      >
+                        <ResultIcon result={result} />
+                        <span className="-ms-1">{result.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {groupedResults.map(([tab, group]) => (
                 <section key={tab} className="pb-3.5">
                   <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
-                    <SectionIcon tab={tab} />
-                    <span>
-                      {t(SECTION_TITLES[tab])}
-                    </span>
+                    {showLanding && tab === groupedResults[0]?.[0] ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
+                    <span>{showLanding && tab === groupedResults[0]?.[0] ? t("Trending") : t(SECTION_TITLES[tab])}</span>
                     <span className="ml-auto rounded-full bg-surface-inset px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
                       {group.length}
                     </span>
@@ -474,7 +539,7 @@ export function SearchCommand({
                           role="option"
                           aria-selected={isActive}
                           type="button"
-                          onClick={() => goToResult(result.href)}
+                          onClick={() => goToResult(result.href, result.id)}
                           onMouseMove={() => setActiveIndex(flatIndex)}
                           className={cn(
                             "group flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left transition-colors hover:bg-hover",
@@ -504,7 +569,8 @@ export function SearchCommand({
                     })}
                   </div>
                 </section>
-              ))
+              ))}
+              </>
             ) : (
               <div className="px-5 py-12 text-center">
                 <p className="text-[15px] font-medium text-foreground">{t("No results found")}</p>

@@ -2543,6 +2543,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "Önce borcu öde",
   "No fee data": "Ücret verisi yok",
   "Cancelled in wallet": "Cüzdanda iptal edildi",
+  "Select a token": "Token seçin",
+  "Search tokens": "Token ara",
+  "Your tokens": "Tokenleriniz",
+  "All tokens": "Tüm tokenler",
+  "No tokens found.": "Token bulunamadı.",
+  "Pick {symbol}": "{symbol} seç",
+  "Search by name, symbol, or pool": "Ad, sembol veya havuz ara",
 }
 
 export default dict

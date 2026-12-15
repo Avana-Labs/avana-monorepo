@@ -23,7 +23,7 @@ type ActionSelectItem = {
 export function ActionSelectStage({
   items,
   onSelect,
-  searchPlaceholder = "Find an asset",
+  searchPlaceholder = "Search tokens",
   emptyTitle = STATUS_LINES.noResults,
   emptyDescription = STATUS_LINES.tryAnotherSearch,
   emptyAction,

@@ -20,7 +20,7 @@ describe("borrow pledge vocabulary", () => {
       "utf8",
     )
     // The Borrow select step names the choice in its search field; the description line over it went in C24.
-    expect(client).toMatch(/"Find an asset"/)
+    expect(client).toMatch(/"Search tokens"/)
     expect(client).not.toMatch(/Choose the asset to borrow/)
     expect(client).not.toMatch(/Pledge LP collateral before you can borrow against this market/)
     expect(client).not.toMatch(/blockedRedirectHref/)

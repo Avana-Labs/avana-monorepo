@@ -44,7 +44,7 @@ describe("desktop header search field", () => {
     expect(field().className).toMatch(/\bborder-border\b/)
     expect(field().className).toMatch(/focus-visible:ring-2/)
     expect(field().className).not.toMatch(/bg-brand/)
-    expect(field()).toHaveTextContent("Search/")
+    expect(field()).toHaveTextContent("Search Avana/")
     expect(field()).toHaveAttribute("aria-keyshortcuts", "/ Control+K Meta+K")
   })
 

@@ -2550,6 +2550,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "Eerst schuld aflossen",
   "No fee data": "Geen feegegevens",
   "Cancelled in wallet": "Geannuleerd in wallet",
+  "Select a token": "Kies een token",
+  "Search tokens": "Tokens zoeken",
+  "Your tokens": "Jouw tokens",
+  "All tokens": "Alle tokens",
+  "No tokens found.": "Geen tokens gevonden.",
+  "Pick {symbol}": "Kies {symbol}",
+  "Search by name, symbol, or pool": "Zoek op naam, symbool of pool",
 }
 
 export default dict
