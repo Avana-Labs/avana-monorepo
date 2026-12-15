@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils"
  * to `success` and this component unmounts.
  */
 const LINE_MS = 360
+const WALLET_LINE = "Confirm in your wallet"
+const CHAIN_LINE = "Confirming on-chain"
 
 const SCRIPTS: Record<string, string[]> = {
   // SW (5 Dec): no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".
@@ -129,7 +131,10 @@ function usePrefersReducedMotion() {
  */
 export function ProcessingNarration({ verb, waiting = false }: { verb: string; waiting?: boolean }) {
   const { t } = useTranslation()
-  const lines = useMemo(() => processingNarrationScript(verb), [verb])
+  // The wallet's own step comes first and stays current until it signs: "Connecting to Aave v4" showed while the
+  // wallet was still open, and after it confirmed the card looked stuck (B1m / B1o, 15 Dec Sepolia run). The action's
+  // last line is the chain's confirmation, spinning until the receipt.
+  const lines = useMemo(() => [WALLET_LINE, ...processingNarrationScript(verb).slice(1, -1), CHAIN_LINE], [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)
 
@@ -165,10 +170,10 @@ export function ProcessingNarration({ verb, waiting = false }: { verb: string; w
             )}
           >
             {isDone ? (
-              <Check className="size-4 shrink-0 text-emerald-500" aria-hidden />
+              <Check className="size-4 shrink-0 text-brand" aria-hidden />
             ) : (
               <LoaderCircle
-                className="size-4 shrink-0 animate-spin text-violet-400 motion-reduce:animate-none"
+                className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none"
                 aria-hidden
               />
             )}
