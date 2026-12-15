@@ -2,6 +2,7 @@ import type { Account, Chain, PublicClient, Transport, WalletClient } from "viem
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { supportsAtomicBatch } from "@/app/lib/routers/atomic-batch"
 import type { AtomicBatch, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
+import { chainProgress, reportChainProgress } from "@/app/lib/routers/wallet-steps"
 
 /** A router call's chain over a viem public client: reads, `eth_call` simulation and receipts. */
 export function viemRouterChain(client: PublicClient): RouterChain {
@@ -39,7 +40,9 @@ export function viemRouterChain(client: PublicClient): RouterChain {
     },
     async waitForReceipt(hash) {
       const receipt = await client.waitForTransactionReceipt({ hash })
-      return { status: receipt.status, logs: receipt.logs }
+      // The processing stage narrates the block it landed in (B1m).
+      if (chainProgress().hash?.toLowerCase() === hash.toLowerCase()) reportChainProgress({ block: receipt.blockNumber })
+      return { status: receipt.status, logs: receipt.logs, blockNumber: receipt.blockNumber }
     },
   }
 }
@@ -64,10 +67,13 @@ function viemAtomicBatch(client: WalletClient<Transport, Chain, Account>): Atomi
         forceAtomic: true,
         calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
       })
+      reportChainProgress({ sentAt: Date.now(), chainId: client.chain.id })
       return id
     },
     async waitForCalls(id) {
       const { status, receipts } = await client.waitForCallsStatus({ id, timeout: BATCH_TIMEOUT_MS })
+      const last = receipts?.at(-1)
+      if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId: client.chain.id })
       return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }
     },
   }
@@ -81,8 +87,12 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
   return {
     account: client.account.address,
     chainId,
-    sendTransaction: ({ to, data, value, gas }) =>
-      client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) }),
+    sendTransaction: async ({ to, data, value, gas }) => {
+      const hash = await client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) })
+      // The processing stage shows the hash and counts the seconds to its block (B1m).
+      reportChainProgress({ hash, chainId })
+      return hash
+    },
     signTypedData: (request) =>
       client.signTypedData({ account: client.account, ...request } as Parameters<typeof client.signTypedData>[0]),
     ...(atomic ? { batch: viemAtomicBatch(client) } : {}),

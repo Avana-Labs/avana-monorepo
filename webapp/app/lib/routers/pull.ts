@@ -77,7 +77,7 @@ export type RouterChain = RouterReads & {
   simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown } | null>
   /** `eth_estimateGas` from `account`; null when the node cannot estimate. */
   estimateGas?(args: { account: Address } & RouterCall): Promise<bigint | null>
-  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[] }>
+  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>
 }
 
 /** A wallet's atomic batch (EIP-5792 `wallet_sendCalls`, see atomic-batch.ts). */

@@ -67,9 +67,26 @@ export async function POST(req: Request) {
     if (!gas.ok) return json({ error: gas.error, ...(gas.retryAt ? { retryAt: gas.retryAt } : {}) }, gas.status)
     return json(gas, gas.refilled ? 201 : 200)
   }
-  const result = await faucet.grant(chain, wallet)
-  if (!result.ok) return json({ error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) }, result.status)
-  return json(result.record, result.existing ? 200 : 201)
+  const answer = (result: Awaited<ReturnType<typeof faucet.grant>>) =>
+    result.ok
+      ? { status: result.existing ? 200 : 201, body: result.record }
+      : { status: result.status, body: { error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) } }
+  // The onboarding card asks for the grant's lines as they happen (B1b): one JSON line per sent or confirmed
+  // transaction, then the answer the plain request gets, as `{ type: "result", status, body }`.
+  if ((req.headers.get("accept") ?? "").includes("application/x-ndjson")) {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const write = (line: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`))
+        const result = await faucet.grant(chain, wallet, (event) => write({ type: "progress", ...event }))
+        write({ type: "result", ...answer(result) })
+        controller.close()
+      },
+    })
+    return new Response(stream, { status: 200, headers: { ...NO_STORE, "content-type": "application/x-ndjson" } })
+  }
+  const { status, body: answered } = answer(await faucet.grant(chain, wallet))
+  return json(answered, status)
 }
 
 export async function GET(req: Request) {

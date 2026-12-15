@@ -154,6 +154,7 @@ export function fundTestnetWallet(
   const key = wallet.toLowerCase()
   if (inFlight && inFlight.wallet === key) return inFlight.done
   setState({ status: "funding", wallet: key })
+  clearLines()
   const entry: { wallet: string; done: Promise<TestnetFunding> } = { wallet: key, done: Promise.resolve(IDLE) }
   entry.done = (async () => {
     let next: TestnetFunding
@@ -162,10 +163,10 @@ export function fundTestnetWallet(
         chains.map(async (chain) => {
           const response = await request(TESTNET_GRANT_URL, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", accept: "application/x-ndjson, application/json" },
             body: JSON.stringify({ chain }),
           })
-          return grantOutcome(response, key, chains)
+          return grantOutcome(await followGrantStream(response), key, chains)
         }),
       )
       // Funded only when every network the app runs on is; no faucet at all reads unavailable.
@@ -185,6 +186,90 @@ export function fundTestnetWallet(
   })()
   inFlight = entry
   return entry.done
+}
+
+/** A grant line as the onboarding card shows it: what is being sent, its transaction, and when it started and ended. */
+export type GrantLine = {
+  line: string
+  phase: "sending" | "sent" | "confirmed" | "failed"
+  txHash?: string
+  startedAt: number
+  endedAt?: number
+}
+
+let lines: readonly GrantLine[] = []
+const lineListeners = new Set<() => void>()
+
+function publishLine(event: { line: string; phase: GrantLine["phase"]; txHash?: string }) {
+  const now = Date.now()
+  const existing = lines.find((entry) => entry.line === event.line)
+  const ended = event.phase === "confirmed" || event.phase === "failed" ? now : undefined
+  const next: GrantLine = existing
+    ? { ...existing, phase: event.phase, txHash: event.txHash ?? existing.txHash, endedAt: ended ?? existing.endedAt }
+    : { line: event.line, phase: event.phase, txHash: event.txHash, startedAt: now, endedAt: ended }
+  lines = existing ? lines.map((entry) => (entry === existing ? next : entry)) : [...lines, next]
+  for (const listener of [...lineListeners]) listener()
+}
+
+function clearLines() {
+  lines = []
+  for (const listener of [...lineListeners]) listener()
+}
+
+export function grantLines(): readonly GrantLine[] {
+  return lines
+}
+
+/** The grant's lines as the faucet sends them (B1b): each with its transaction, live. Empty before a grant. */
+export function useGrantLines(): readonly GrantLine[] {
+  return useSyncExternalStore(
+    (listener) => {
+      lineListeners.add(listener)
+      return () => {
+        lineListeners.delete(listener)
+      }
+    },
+    grantLines,
+    () => NO_LINES,
+  )
+}
+const NO_LINES: readonly GrantLine[] = []
+
+/**
+ * Reads a streamed grant answer: each `progress` line updates the card's list as it happens, and the `result` line is
+ * the answer the plain request gets. A plain JSON answer (an error, an older server) passes through as it is.
+ */
+async function followGrantStream(response: Response): Promise<Response> {
+  if (!(response.headers.get("content-type") ?? "").includes("application/x-ndjson") || !response.body) return response
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ""
+  let result: { status: number; body: unknown } | null = null
+  const handle = (text: string) => {
+    if (!text.trim()) return
+    const message = JSON.parse(text) as { type?: string; line?: string; phase?: GrantLine["phase"]; txHash?: string; status?: number; body?: unknown }
+    if (message.type === "progress" && typeof message.line === "string" && message.phase) {
+      publishLine({ line: message.line, phase: message.phase, txHash: message.txHash })
+    } else if (message.type === "result" && typeof message.status === "number") {
+      result = { status: message.status, body: message.body }
+    }
+  }
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (value) buffer += decoder.decode(value, { stream: true })
+    let newline = buffer.indexOf("\n")
+    while (newline >= 0) {
+      handle(buffer.slice(0, newline))
+      buffer = buffer.slice(newline + 1)
+      newline = buffer.indexOf("\n")
+    }
+    if (done) break
+  }
+  handle(buffer)
+  // The stream ended without its answer (a dropped connection): read the faucet's record instead.
+  if (!result) throw new Error("the grant stream ended early")
+  const { status, body } = result as { status: number; body: unknown }
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 }
 
 /** Retry after a failure (Retry on the toast). */

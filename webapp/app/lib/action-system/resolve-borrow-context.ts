@@ -307,13 +307,23 @@ export function borrowSelectItemsForMarket(
       id: asset.id,
       name: asset.name,
       symbol: asset.symbol,
-      sublabel: session.state.assets[asset.id]?.contextLabel || (spokeId ? networkLabel(spokeId) : asset.symbol),
+      // The Spoke's own name ("Uniswap v4 Stable"); a bare chain key from the snapshot read "ethereum" (B8).
+      sublabel:
+        spokeNameOf(session, spokeId) ||
+        (/^[a-z0-9-]+$/.test(session.state.assets[asset.id]?.contextLabel ?? "") ? "" : session.state.assets[asset.id]?.contextLabel) ||
+        (spokeId ? networkLabel(spokeId) : asset.symbol),
       trailingLabel:
         liquidityUsd != null
           ? `${formatActionUsd(liquidityUsd, { compact: true })} liquidity`
           : `${asset.borrowApr.toFixed(2)}% APR`,
     }
   })
+}
+
+/** The listing name of a Spoke, from any of its markets; empty when none names it. */
+function spokeNameOf(session: BorrowContextSession, spokeId: string | undefined): string {
+  if (!spokeId) return ""
+  return Object.values(session.state.markets).find((market) => market.spokeId === spokeId && market.spokeName)?.spokeName?.trim() ?? ""
 }
 
 export function claimSelectItemsForWallet(session: BorrowContextSession, walletId: string) {

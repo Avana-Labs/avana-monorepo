@@ -1,11 +1,13 @@
 "use client"
 
-import { ArrowUp, Mic } from "lucide-react"
+import { Activity, ArrowUp, Mic, Plus, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
+
+const SKELETON_NAV_ROW = "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-normal text-foreground"
 
 export function AskAIHeaderTitleSkeleton() {
   return <Skeleton data-testid="ask-ai-header-skeleton" className="mx-auto h-5 w-24 rounded-full" />
@@ -44,11 +46,27 @@ export function AskAILoadingBody() {
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
-      {/* From lg the chat list sits on the left; its first row is always "New chat". */}
-      <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col bg-muted/20 p-3 lg:flex">
-        <div className="flex h-8 items-center gap-2 rounded-md bg-muted px-2.5 text-sm font-normal text-foreground">
-          <span className="inline-flex size-4 items-center justify-center text-xl font-light leading-none">+</span>
+      {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey (B1d). */}
+      <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 lg:flex">
+        <div className={SKELETON_NAV_ROW}>
+          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+            <Plus className="size-3.5" />
+          </span>
           New chat
+        </div>
+        <div className={SKELETON_NAV_ROW}>
+          <Search className="size-4 shrink-0" />
+          Search
+        </div>
+        <div className={SKELETON_NAV_ROW}>
+          <Activity className="size-4 shrink-0" />
+          Activity
+        </div>
+        <div className="mt-4 space-y-2.5 px-2.5">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-36" />
         </div>
       </aside>
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -59,9 +77,9 @@ export function AskAILoadingBody() {
             </span>
           </span>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">
+        <div className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
           <div
-            className={`mx-auto flex w-full max-w-[44rem] flex-1 flex-col px-4 pt-4 ${resuming ? "" : "justify-center"}`}
+            className={`mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 pt-4 ${resuming ? "" : "justify-center"}`}
           >
             {resuming ? (
               <AskAIThreadSkeleton />
@@ -107,6 +125,20 @@ export function AskAILoadingBody() {
           </div>
         </div>
       </section>
+      {/* The right panel's place and sections (Environment, Your position, Suggested), in grey until they load. */}
+      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-6 border-l border-border/40 px-4 pt-5 max-lg:hidden">
+        {[4, 2, 2].map((rows, section) => (
+          <div key={section} className="space-y-3">
+            <Skeleton className="h-3 w-24" />
+            {Array.from({ length: rows }, (_, row) => (
+              <div key={row} className="flex items-center gap-2.5">
+                <Skeleton className="size-6 shrink-0 rounded-full" />
+                <Skeleton className="h-4 flex-1" />
+              </div>
+            ))}
+          </div>
+        ))}
+      </aside>
     </main>
   )
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/components/icons"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
@@ -124,6 +125,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const tone = TONES[data.tone ?? "confirmed"]
   const StatusIcon = tone.icon
   const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
+  // Key rows only; the rest open under Details so the receipt fits without scrolling (B1g).
+  const [details, setDetails] = useState(false)
+  // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
+  const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
   const hashLink = data.hash && data.hashHref
   const linkClass =
@@ -188,25 +193,26 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : null}
           </div>
 
-          <div className="flex flex-col items-center py-3 text-center">
+          <div className="flex items-center gap-3 py-3">
             {data.symbol && data.pairSymbol ? (
               <ActionTokenPairIcon collateralSymbol={data.symbol} borrowSymbol={data.pairSymbol} size="md" />
             ) : data.symbol ? (
-              <ActionTokenIcon symbol={data.symbol} className="size-12" />
+              <ActionTokenIcon symbol={data.symbol} className="size-10 shrink-0" />
             ) : (
-              <span className={cn("flex size-12 items-center justify-center rounded-full", tone.glyph)}>
-                <StatusIcon className={cn("size-6", spin)} aria-hidden="true" />
+              <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", tone.glyph)}>
+                <StatusIcon className={cn("size-5", spin)} aria-hidden="true" />
               </span>
             )}
-            <h2 className="mt-3 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
-            {data.description ? (
-              <p className="mt-1.5 max-w-sm text-[14px] text-muted-foreground">{t(data.description)}</p>
-            ) : null}
-            {hashNode ? (
-              <p className="mt-2 font-data text-[12px] text-muted-foreground">
-                {t("Receipt")}: {hashNode}
-              </p>
-            ) : null}
+            <div className="min-w-0">
+              <h2 className="text-[1.125rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
+              {data.description || hashNode ? (
+                <p className="truncate text-[13px] text-muted-foreground">
+                  {data.description ? <span>{t(data.description)}</span> : null}
+                  {data.description && hashNode ? " · " : null}
+                  {hashNode ? <span className="font-data text-[12px]">{hashNode}</span> : null}
+                </p>
+              ) : null}
+            </div>
           </div>
 
           <div className="divide-y divide-border border-t border-border">
@@ -217,14 +223,16 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
               <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
             ) : null}
+            {typeof data.platformFeeUsd === "number" ? (
+              <ActionInfoRow label="Avana Platform Fee" value={fee(data.platformFeeUsd)} tooltip="fee" />
+            ) : null}
+            {details ? (
+              <>
             {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
             {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
-            {typeof data.platformFeeUsd === "number" ? (
-              <ActionInfoRow label="Avana Platform Fee" value={exact(data.platformFeeUsd)} tooltip="fee" />
-            ) : null}
             {data.networkCostLabel ? (
               <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
@@ -232,10 +240,20 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.dateMs != null ? (
               <ActionInfoRow label="Transaction date" value={formatReceiptDate(data.dateMs)} />
             ) : null}
+              </>
+            ) : null}
           </div>
+          <button
+            type="button"
+            onClick={() => setDetails((open) => !open)}
+            aria-expanded={details}
+            className="mx-auto block py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {t(details ? "Show less" : "Show more")}
+          </button>
 
           {data.hash ? (
-            <div className="mt-3 border-t border-dashed border-border pt-3">
+            <div className="border-t border-dashed border-border pt-2">
               <div className="flex h-6 items-end justify-center gap-[2px]" aria-hidden="true">
                 {barcodeBars(data.hash).map((bar, index) => (
                   <span

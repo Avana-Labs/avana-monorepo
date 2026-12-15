@@ -2535,6 +2535,16 @@ const dict: TranslationDictionary = {
   "Suggested": "Предложения",
   "Recent actions": "Последние действия",
   "Connect a wallet to see your position here.": "Подключите кошелёк, чтобы видеть здесь свою позицию.",
+  "Signed in your wallet": "Подписано в кошельке",
+  "Sent to the network": "Отправлено в сеть",
+  "Waiting for a block": "Ожидание блока",
+  "Confirmed in block {block}": "Подтверждено в блоке {block}",
+  "Updating your balances": "Обновляем ваши балансы",
+  "Nothing pledged yet": "Пока ничего не заложено",
+  "Gas (ETH)": "Газ (ETH)",
+  "position": "позиция",
+  "Sending": "Отправка",
+  "Repay debt first": "Сначала погасите долг",
 }
 
 export default dict

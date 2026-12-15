@@ -2520,6 +2520,16 @@ const dict: TranslationDictionary = {
   "Suggested": "सुझाव",
   "Recent actions": "हाल की गतिविधियाँ",
   "Connect a wallet to see your position here.": "अपनी पोज़िशन यहाँ देखने के लिए वॉलेट कनेक्ट करें।",
+  "Signed in your wallet": "आपके वॉलेट में साइन किया गया",
+  "Sent to the network": "नेटवर्क पर भेजा गया",
+  "Waiting for a block": "ब्लॉक की प्रतीक्षा",
+  "Confirmed in block {block}": "ब्लॉक {block} में पुष्टि हुई",
+  "Updating your balances": "आपके बैलेंस अपडेट हो रहे हैं",
+  "Nothing pledged yet": "अभी तक कुछ गिरवी नहीं",
+  "Gas (ETH)": "गैस (ETH)",
+  "position": "पोज़िशन",
+  "Sending": "भेजा जा रहा है",
+  "Repay debt first": "पहले कर्ज़ चुकाएँ",
 }
 
 export default dict

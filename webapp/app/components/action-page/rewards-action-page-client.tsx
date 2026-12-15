@@ -155,7 +155,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
     )
   }
 
-  const hideTitle = stage === "success" || isSubmittingStage(stage) || stage === "review"
+  const hideTitle = false
 
   return (
     <ActionPageShell

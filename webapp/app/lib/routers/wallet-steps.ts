@@ -64,6 +64,7 @@ function publish(next: readonly WalletStepEvent[]) {
 
 export function resetWalletStepProgress() {
   if (events.length > 0) publish([])
+  if (Object.keys(chain).length > 0) resetChainProgress()
 }
 
 export function reportWalletStep(event: WalletStepEvent) {
@@ -99,4 +100,37 @@ export function walletStepStatuses(steps: readonly WalletStep[], log: readonly W
     if (index >= 0) statuses[index] = event.phase
   }
   return statuses
+}
+
+/*
+ * The chain side of the action in flight, after the wallet answers: the hash once it is sent, the block once it is
+ * mined. The processing stage narrates these real steps instead of timed lines (B1m, 15 Dec Sepolia run).
+ */
+export type ChainProgress = { hash?: string; block?: bigint | number | null; sentAt?: number; chainId?: number }
+let chain: ChainProgress = {}
+const chainListeners = new Set<() => void>()
+
+export function reportChainProgress(next: ChainProgress) {
+  // A new transaction (an approval, then the action) starts its own wait: no block yet, a fresh seconds count.
+  chain =
+    next.hash && next.hash !== chain.hash
+      ? { ...chain, block: undefined, ...next, sentAt: chain.hash || !chain.sentAt ? Date.now() : chain.sentAt }
+      : { ...chain, ...next }
+  for (const listener of chainListeners) listener()
+}
+
+export function resetChainProgress() {
+  chain = {}
+  for (const listener of chainListeners) listener()
+}
+
+export function chainProgress(): ChainProgress {
+  return chain
+}
+
+export function subscribeChainProgress(listener: () => void): () => void {
+  chainListeners.add(listener)
+  return () => {
+    chainListeners.delete(listener)
+  }
 }

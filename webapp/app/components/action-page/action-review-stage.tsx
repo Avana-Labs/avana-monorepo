@@ -26,7 +26,7 @@ export function ActionReviewStage({
   secondaryLabel = "Back",
   onSecondary,
   secondaryHref,
-  hideHeader = false,
+  hideHeader = true,
   primaryPending = false,
   blockedReason = null,
   confirmationGate,

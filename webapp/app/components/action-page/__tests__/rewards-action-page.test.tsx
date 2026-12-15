@@ -72,7 +72,6 @@ describe("the redeem page", () => {
     await user.click(screen.getByTestId("action-footer-primary"))
 
     expect(screen.getByTestId("action-review-stage")).toBeTruthy()
-    expect(screen.getByText("Review redemption")).toBeTruthy()
     expect(screen.getByText("Valid until")).toBeTruthy()
     // The points left may sit under "Show more" with the fees (B1y): open it when it is there.
     const more = screen.queryByTestId("action-summary-more-toggle")

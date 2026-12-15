@@ -2528,6 +2528,16 @@ const dict: TranslationDictionary = {
   "Suggested": "Öneriler",
   "Recent actions": "Son işlemler",
   "Connect a wallet to see your position here.": "Pozisyonunu burada görmek için bir cüzdan bağla.",
+  "Signed in your wallet": "Cüzdanınızda imzalandı",
+  "Sent to the network": "Ağa gönderildi",
+  "Waiting for a block": "Blok bekleniyor",
+  "Confirmed in block {block}": "{block} numaralı blokta onaylandı",
+  "Updating your balances": "Bakiyeleriniz güncelleniyor",
+  "Nothing pledged yet": "Henüz teminat yok",
+  "Gas (ETH)": "Gaz (ETH)",
+  "position": "pozisyon",
+  "Sending": "Gönderiliyor",
+  "Repay debt first": "Önce borcu öde",
 }
 
 export default dict

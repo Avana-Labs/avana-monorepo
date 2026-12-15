@@ -10,7 +10,7 @@ export const HOME_MODE_ITEMS: Array<{ value: HomeMode; label: string }> = [
   { value: "swap", label: "Swap" },
   { value: "borrow", label: "Borrow" },
   { value: "repay", label: "Repay" },
-  { value: "claim", label: "Collect fees" },
+  { value: "claim", label: "Collect" },
   { value: "remove", label: "Remove" },
 ]
 

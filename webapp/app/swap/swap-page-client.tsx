@@ -507,7 +507,7 @@ export function SwapPageClient({
       density={embedded ? "sidebar" : "default"}
       flowHeaderStage={embedded ? undefined : stage}
       flowHeaderHasSelectStep={false}
-      hideTitle={embedded || stage === "review" || stage === "success" || isTransactionStage}
+      hideTitle={embedded}
       hideClose={embedded}
     >
       {isTransactionStage ? (
@@ -522,7 +522,7 @@ export function SwapPageClient({
         <ActionReviewStage
           title={t("Review swap")}
           // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
-          hideHeader={embedded}
+          hideHeader
           preview={previewUi}
           buy={reviewBuy}
           primaryLabel={t("Swap")}

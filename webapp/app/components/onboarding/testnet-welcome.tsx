@@ -3,14 +3,16 @@
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
 import Link from "next/link"
-import type { ComponentPropsWithoutRef, ReactNode } from "react"
-import { Check, Layers3, LoaderCircle } from "@/app/components/icons"
+import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useState } from "react"
+import { Check, ExternalLink, Layers3, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { GrantRowId, GrantRowStatus, GrantRows } from "@/app/lib/onboarding/grant-progress"
+import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/receipt-links"
+import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
 import { cn } from "@/lib/utils"
 import styles from "./onboarding-flow.module.css"
 
@@ -138,6 +140,77 @@ function GrantStatusIcon({ status }: { status: GrantRowStatus }) {
   return <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-[1.5px] border-muted-foreground/40" />
 }
 
+/** A faucet line's name as the card shows it: "Gas", the token's symbol, or the LP position's name. */
+function grantLineLabel(line: string, t: (key: string) => string): string {
+  if (line === "gas") return t("Gas (ETH)")
+  if (line.startsWith("token ")) return line.slice("token ".length)
+  if (line.endsWith(" LP")) return `${line} ${t("position")}`
+  return line
+}
+
+/** Seconds since `from` (until `to`), ticking once a second while it runs. */
+function useElapsed(from: number, to?: number): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (to) return
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [to])
+  return Math.max(0, Math.round(((to ?? now) - from) / 1000))
+}
+
+function GrantLiveLine({ entry, explorerBase }: { entry: GrantLine; explorerBase: string | null }) {
+  const { t } = useTranslation()
+  const seconds = useElapsed(entry.startedAt, entry.endedAt)
+  const href = entry.txHash && explorerBase ? explorerTxUrl(explorerBase, entry.txHash) : null
+  const state =
+    entry.phase === "confirmed"
+      ? t("Received")
+      : entry.phase === "failed"
+        ? t("Not received")
+        : entry.phase === "sent"
+          ? t("Waiting for a block")
+          : t("Sending…")
+  return (
+    <li className="flex items-center gap-2 text-[13px]" data-testid="grant-live-line" data-phase={entry.phase}>
+      {entry.phase === "confirmed" ? (
+        <Check aria-hidden className="size-3.5 shrink-0 text-brand" />
+      ) : entry.phase === "failed" ? (
+        <X aria-hidden className="size-3.5 shrink-0 text-rose-500" />
+      ) : (
+        <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand motion-reduce:animate-none" />
+      )}
+      <span className={entry.phase === "confirmed" ? "text-muted-foreground" : "font-medium text-foreground"}>
+        {grantLineLabel(entry.line, t)}
+      </span>
+      <span className="text-muted-foreground">· {state}</span>
+      <span className="ml-auto font-data text-[12px] text-muted-foreground">{seconds}s</span>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t("View on Etherscan")} className="text-muted-foreground hover:text-foreground">
+          <ExternalLink className="size-3.5" />
+        </a>
+      ) : null}
+    </li>
+  )
+}
+
+/**
+ * The faucet's lines as it sends them, each with its state, seconds and transaction (B1b, 15 Dec Sepolia run: a minute
+ * behind one "Sending your test funds…" line read as frozen). Empty until the first line arrives.
+ */
+function GrantLiveLines({ chainId }: { chainId?: number }) {
+  const lines = useGrantLines()
+  if (lines.length === 0) return null
+  const explorerBase = chainId ? chainExplorerBase(chainId, undefined) : null
+  return (
+    <ol aria-live="polite" className="mt-3 space-y-1.5 border-t border-border pt-3" data-testid="grant-live-lines">
+      {lines.map((entry) => (
+        <GrantLiveLine key={entry.line} entry={entry} explorerBase={explorerBase} />
+      ))}
+    </ol>
+  )
+}
+
 /** The rail's fill while the funds arrive: a fifth at the click, then a share per received row; never full before done. */
 function fundingPct(progress: GrantRows | null): number {
   if (!progress) return 20
@@ -182,6 +255,8 @@ export function TestnetWelcome({
   const rows = useGrantRowList()
   const screen = complete ? "complete" : (busy || progress) && !failure && !noFaucet ? "entering" : "welcome"
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
+  const liveLines = useGrantLines()
+  const activeLine = liveLines.find((entry) => entry.phase === "sending" || entry.phase === "sent")
 
   if (screen === "complete") {
     return (
@@ -208,7 +283,7 @@ export function TestnetWelcome({
           {network ? <NetworkPill mode={network} /> : null}
           <Headline
             title={t("Setting up your wallet")}
-            line={allReceived ? t("Almost there…") : t("Sending your test funds…")}
+            line={allReceived ? t("Almost there…") : activeLine ? `${t("Sending")} ${grantLineLabel(activeLine.line, t)}…` : t("Sending your test funds…")}
           />
           <ul aria-live="polite" className={GRANT_LIST_CLASS}>
             {rows.map((row) => {
@@ -229,6 +304,7 @@ export function TestnetWelcome({
               )
             })}
           </ul>
+          <GrantLiveLines chainId={networkMode.chainId} />
         </div>
       </OnboardingCard>
     )

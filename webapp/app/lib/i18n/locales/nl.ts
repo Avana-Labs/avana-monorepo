@@ -2535,6 +2535,16 @@ const dict: TranslationDictionary = {
   "Suggested": "Suggesties",
   "Recent actions": "Recente acties",
   "Connect a wallet to see your position here.": "Koppel een wallet om je positie hier te zien.",
+  "Signed in your wallet": "Ondertekend in je wallet",
+  "Sent to the network": "Naar het netwerk verzonden",
+  "Waiting for a block": "Wachten op een blok",
+  "Confirmed in block {block}": "Bevestigd in blok {block}",
+  "Updating your balances": "Je saldi worden bijgewerkt",
+  "Nothing pledged yet": "Nog niets verpand",
+  "Gas (ETH)": "Gaskosten (ETH)",
+  "position": "positie",
+  "Sending": "Verzenden",
+  "Repay debt first": "Eerst schuld aflossen",
 }
 
 export default dict

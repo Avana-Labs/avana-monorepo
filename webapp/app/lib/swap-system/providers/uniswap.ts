@@ -69,6 +69,11 @@ export type UniswapOrderQuote = {
   /** `minAmountOut` less the fee: what the wallet must receive. */
   minReceived: bigint
   fee: OutputFee | null
+  /**
+   * Native ETH sold through the chain's WETH: no pool trades ETH itself (Sepolia's pools are ERC-20s), so the swap
+   * wraps the amount first, in the same batch, and sells WETH (16 Dec live check: ETH → USDC read "Pair unavailable").
+   */
+  wrap?: boolean
 }
 
 export type UniswapSwapProvider = SwapQuoteProvider & {
@@ -272,15 +277,29 @@ export function createUniswapSwapProvider(
       if (same(sell.address, buy.address)) return emptyQuote(request, now, "unsupported")
       const amountIn = toUnits(request.inputAmount, sell.decimals)
       if (amountIn === 0n) return emptyQuote(request, now, "idle")
-      const routes = uniswapRoutes(config.pools, sell, buy)
-      const quoted = await Promise.all(routes.map(async (route) => ({ route, amountOut: await quoteRoute(reads, config, route, amountIn) })))
-      const best = quoted.reduce<{ route: UniswapRoute; amountOut: bigint } | null>(
-        (winner, entry) =>
-          entry.amountOut !== null && (!winner || entry.amountOut > winner.amountOut)
-            ? { route: entry.route, amountOut: entry.amountOut }
-            : winner,
-        null,
-      )
+      const bestRoute = async (from: UniswapToken) => {
+        const routes = uniswapRoutes(config.pools, from, buy)
+        const quoted = await Promise.all(routes.map(async (route) => ({ route, amountOut: await quoteRoute(reads, config, route, amountIn) })))
+        return quoted.reduce<{ route: UniswapRoute; amountOut: bigint } | null>(
+          (winner, entry) =>
+            entry.amountOut !== null && (!winner || entry.amountOut > winner.amountOut)
+              ? { route: entry.route, amountOut: entry.amountOut }
+              : winner,
+          null,
+        )
+      }
+      let best = await bestRoute(sell)
+      let soldToken = sell
+      let wrap = false
+      // No pool trades native ETH itself: sell the chain's WETH, wrapped in the same batch.
+      const weth = sell.isNative ? config.token("weth") : null
+      if (!best && weth && !weth.isNative && !same(weth.address, buy.address)) {
+        best = await bestRoute(weth)
+        if (best) {
+          soldToken = weth
+          wrap = true
+        }
+      }
       if (!best) return emptyQuote(request, now, "unsupported")
 
       const fee = config.fee()
@@ -288,8 +307,9 @@ export function createUniswapSwapProvider(
       const minAmountOut = lessBps(best.amountOut, request.slippageBps)
       const order: UniswapOrderQuote = {
         route: best.route,
-        sell,
+        sell: soldToken,
         buy,
+        ...(wrap ? { wrap: true } : {}),
         amountIn,
         amountOut: best.amountOut,
         minAmountOut,

@@ -61,6 +61,7 @@ describe("ActionReviewStage", () => {
     )
 
     expect(screen.getByTestId("action-review-stage")).toBeInTheDocument()
-    expect(screen.getByText("Liquidation preview")).toBeInTheDocument()
+    // The page title stays above the card; the review draws no heading of its own (B1t).
+    expect(screen.queryByText("Liquidation preview")).toBeNull()
   })
 })

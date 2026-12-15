@@ -88,7 +88,25 @@ export function mergeSteps(recorded: readonly GrantStep[], rerun: readonly Grant
  * `only`, just the named lines run (the token and LP lines a recorded grant failed, by step name), and no gas is sent
  * unless "gas" is named.
  */
-export async function runGrant(options: ChainGrantOptions, wallet: Address, only?: ReadonlySet<string>): Promise<GrantStep[]> {
+/**
+ * One line of a grant as it happens, for the onboarding card's live list (B1b, 15 Dec Sepolia run: one "Sending your
+ * test funds…" line for a minute read as frozen): `sent` with its hash, then `confirmed` once mined, or `failed`.
+ */
+export type GrantProgress = { line: string; phase: "sending" | "sent" | "confirmed" | "failed"; txHash?: string }
+
+export async function runGrant(
+  options: ChainGrantOptions,
+  wallet: Address,
+  only?: ReadonlySet<string>,
+  onProgress: (event: GrantProgress) => void = () => undefined,
+): Promise<GrantStep[]> {
+  const report = (event: GrantProgress) => {
+    try {
+      onProgress(event)
+    } catch {
+      // A listener that throws (a closed stream) never stops the grant.
+    }
+  }
   const wanted = (name: string) => !only || only.has(name)
   const { rpc, minter } = options
   const done: GrantStep[] = []
@@ -116,9 +134,12 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
       const balance = BigInt((await rpc.request({ method: "eth_getBalance", params: [wallet, "latest"] })) as string)
       if (balance >= gasWei) {
         done.push({ step: "gas", detail: `${options.gasEth} ETH already held` })
+        report({ line: "gas", phase: "confirmed" })
         return
       }
+      report({ line: "gas", phase: "sending" })
       const hash = await minter.send({ to: wallet, value: gasWei - balance, nonce })
+      report({ line: "gas", phase: "sent", txHash: hash })
       nonce++
       sent.push({ step: { step: "gas", detail: `topped up to ${options.gasEth} ETH (${gasWei - balance} wei)`, txHash: hash }, hash })
     })
@@ -127,12 +148,14 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
   for (const line of options.tokens) {
     const name = `token ${line.symbol}`
     if (!wanted(name)) continue
+    report({ line: name, phase: "sending" })
     let token
     try {
       token = await resolveLine(rpc, manifest.external, line)
     } catch (error) {
       if (!(error instanceof LineFailed)) throw new StepFailed(name, done, error)
       done.push({ step: name, detail: error.message, failed: true })
+      report({ line: name, phase: "failed" })
       continue
     }
     const decimals = await step(name, () => tokenDecimals(rpc, token.address))
@@ -142,9 +165,11 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
       ;[tx] = await supply.provide([{ address: getAddress(token.address), symbol: token.symbol, decimals, amount: units }], wallet)
     } catch (error) {
       done.push({ step: name, detail: error instanceof Error ? error.message : String(error), failed: true })
+      report({ line: name, phase: "failed" })
       continue
     }
     const hash = await step(name, () => minter.send({ to: tx!.to, data: tx!.data, nonce }))
+    report({ line: name, phase: "sent", txHash: hash })
     nonce++
     sent.push({ step: { step: name, detail: `${token.amount} ${token.symbol} (${units} units) sent`, txHash: hash }, hash })
   }
@@ -152,8 +177,10 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
   // LP lines: each prepared (pool tokens minted to the faucet wallet or taken from its stock, approvals) along with the
   // token lines, then minted to the wallet once its preparation is confirmed. A line that fails is recorded and the grant goes on.
   const lp = new Map<LpRole, GrantStep>()
-  const failLine = (role: LpRole, error: unknown) =>
+  const failLine = (role: LpRole, error: unknown) => {
     lp.set(role, { step: `${roleName(role)} LP`, detail: error instanceof Error ? error.message : String(error), failed: true })
+    report({ line: `${roleName(role)} LP`, phase: "failed" })
+  }
   const prepared: { role: LpRole; plan: LpPlan; hashes: Hex[] }[] = []
   const roles = lpRoles(manifest).filter((role) => wanted(`${roleName(role)} LP`))
   const candidates = await lpCandidates(rpc, manifest).catch((error: unknown) => {
@@ -161,6 +188,7 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
     return null
   })
   for (const role of candidates ? roles : []) {
+    report({ line: `${roleName(role)} LP`, phase: "sending" })
     const list = candidates![role] ?? []
     if (list.length === 0) {
       failLine(role, new Error(`no ${roleName(role)} market listed on chain ${chainId}`))
@@ -196,15 +224,18 @@ export async function runGrant(options: ChainGrantOptions, wallet: Address, only
     const ok = await step(s.step.step, () => minter.confirmed(s.hash))
     if (!ok) throw new StepFailed(s.step.step, done, new Error(`transaction ${s.hash} reverted`))
     done.push(s.step)
+    report({ line: s.step.step, phase: "confirmed", txHash: s.hash })
   }
 
   for (const { role, plan, hashes } of prepared) {
     try {
       for (const hash of hashes) if (!(await minter.confirmed(hash))) throw new Error(`preparation transaction ${hash} reverted`)
       const hash = await minter.send({ to: plan.position.to, data: plan.position.data, nonce })
+      report({ line: `${roleName(role)} LP`, phase: "sent", txHash: hash })
       nonce++
       if (!(await minter.confirmed(hash))) throw new Error(`position mint ${hash} reverted`)
       lp.set(role, { step: `${roleName(role)} LP`, detail: plan.detail, txHash: hash })
+      report({ line: `${roleName(role)} LP`, phase: "confirmed", txHash: hash })
     } catch (error) {
       failLine(role, error)
     }

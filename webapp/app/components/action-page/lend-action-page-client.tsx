@@ -3,7 +3,7 @@
 import { isAddress } from "viem"
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
@@ -129,12 +129,17 @@ export function LendActionPageClient({
   // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC (QA F-036 landed on the picker).
   const requestedMarketId = initialMarketId ?? initialAssetId
   const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
-  const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId
+  // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before
+  // that the page shows its loading card, never the picker it would then swap for the form (B1t, 16 Dec live check).
+  const marketsKnown = Object.keys(session.state.markets).length > 0
+  const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
+  const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
   const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
   const [stage, setStage] = useState<ActionStage>(() => {
     if (embedded) return "configure"
     if (hasInvalidInitialMarket) return "select"
-    if (kind === "withdraw" && !validInitialMarketId) return "select"
+    if (kind === "withdraw" && !validInitialMarketId && !awaitingRequestedMarket) return "select"
+    if (awaitingRequestedMarket) return "configure"
     if (kind === "deposit" && !validInitialMarketId) return "select"
     return "configure"
   })
@@ -142,12 +147,18 @@ export function LendActionPageClient({
   // is unresolvable at first and the page opened on the picker with the amount lost (B1z13). Once the markets
   // resolve it, open its form, once, unless the user already picked something.
   const appliedLateMarket = useRef(Boolean(validInitialMarketId))
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (appliedLateMarket.current || !validInitialMarketId) return
     appliedLateMarket.current = true
     setMarketId(validInitialMarketId)
     setStage((current) => (current === "select" ? "configure" : current))
   }, [validInitialMarketId])
+  // The markets are in and the requested one is not among them (a stale link): the picker, as before.
+  useLayoutEffect(() => {
+    if (embedded || appliedLateMarket.current || !hasInvalidInitialMarket) return
+    appliedLateMarket.current = true
+    setStage((current) => (current === "configure" ? "select" : current))
+  }, [embedded, hasInvalidInitialMarket])
   // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
     setStage,
@@ -187,7 +198,7 @@ export function LendActionPageClient({
     return options.length > 1 ? options : undefined
   }, [kind, session.state, walletId])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return
     if (withdrawItems.length === 1) {
       router.replace(actionPagePath("lend", "withdraw", { market: withdrawItems[0]!.id, ...actionReturnParams() }))
@@ -196,7 +207,7 @@ export function LendActionPageClient({
     if (withdrawItems.length > 1) setStage("select")
   }, [embedded, initialMarketId, kind, marketId, router, withdrawItems])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!validInitialMarketId) return
     setMarketId(validInitialMarketId)
     if (!embedded) setStage("configure")
@@ -319,7 +330,7 @@ export function LendActionPageClient({
     }
   }, [accrualSinceMs, deferredAmount, assetPriceUsd, kind, market, marketId, position, session, walletId])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Editing inputs after a failed submit clears the stale error banner and returns to
     // configure so the CTA is actionable again instead of stuck showing the old error.
     setOutcome(null)
@@ -501,14 +512,28 @@ export function LendActionPageClient({
 
   // A direct detail visit mounts before its asynchronous catalog has hydrated.
   // Keep the inline rail visible while the requested market arrives.
-  if (!market && stage !== "select")
+  // The wallet's balance is still being read: the loading card, never "Balance: 0 · Swap for GHO" for a moment (B1t).
+  const awaitingBalance = stage === "configure" && !embedded && isAddress(walletId) && !session.positionsLoaded
+  if ((!market || awaitingBalance) && stage !== "select")
     return marketLoad === "failed" ? (
       <ActionSessionUnavailable />
     ) : (
-      <ActionLoadingPanel label={descriptor.primaryVerb} />
+      // Inside the page's own frame and title, so the form replaces it in place.
+      <ActionPageShell
+        title={descriptor.title}
+        closeHref={closeHref}
+        mode={embedded ? "embedded" : "page"}
+        density={sidebar ? "sidebar" : "default"}
+        hideTitle={embedded || sidebar}
+        hideClose={embedded}
+        flowHeaderStage={!embedded ? stage : undefined}
+      >
+        <ActionLoadingPanel label={descriptor.primaryVerb} />
+      </ActionPageShell>
     )
 
-  const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
 
   return (
@@ -542,7 +567,7 @@ export function LendActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
-          hideHeader={embedded}
+          hideHeader
           amountLabel={descriptor.primaryVerb}
           preview={previewUi}
           primaryLabel={descriptor.primaryVerb}
