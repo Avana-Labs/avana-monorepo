@@ -92,6 +92,9 @@ const nextConfig = {
     // insights would flag each `connection()` on a client navigation. Validate only segments that export `instant`.
     // Development only; the build is unaffected.
     instantInsights: { validationLevel: "manual-warning" },
+    // Reuse a visited page for 30s on a client navigation instead of a fresh server render (the default is 0s).
+    // Markets and positions stay live: the page's Convex subscriptions update it right after.
+    staleTimes: { dynamic: 30 },
     // NOT inlining CSS: with `inlineCss: true` the ~127KB global stylesheet was embedded
     // three times in every HTML document (once as <style>, twice inside the RSC payload),
     // turning a ~20KB page into a 450KB one that the browser must download and parse before
