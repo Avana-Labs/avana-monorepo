@@ -17,7 +17,10 @@ vi.mock("convex/react", () => ({
 }))
 
 const messagesMock = vi.fn()
-vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() }))
+vi.mock("@convex-dev/agent/react", () => ({
+  useUIMessages: () => messagesMock(),
+  useSmoothText: (text: string) => [text, { cursor: text.length, isStreaming: false }],
+}))
 
 import { AskAIPageClient } from "../ask-ai-page-client"
 
