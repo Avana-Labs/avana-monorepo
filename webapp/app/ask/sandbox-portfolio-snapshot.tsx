@@ -132,7 +132,10 @@ export function SandboxPortfolioSnapshotSource({
 }) {
   const { walletId } = useAvanaIdentity()
   const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
-  const ready = summary.ready && lend.loaded && borrow.loaded
+  // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO
+  // (14 Dec 2026). A funded wallet with no priced row yet is still loading.
+  const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
+  const ready = summary.ready && lend.loaded && borrow.loaded && walletReady
   // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
   const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
 

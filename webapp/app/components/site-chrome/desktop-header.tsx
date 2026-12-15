@@ -7,7 +7,7 @@ import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
 import { WalletControl } from "@/app/components/wallet-control"
-import { useNavigationPrefetch } from "@/app/components/navigation-prefetch"
+import { useIntentPrefetch, useNavigationPrefetch } from "@/app/components/navigation-prefetch"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
@@ -63,6 +63,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
   const pathname = usePathname() || "/"
   const { t } = useTranslation()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
+  const intentPrefetch = useIntentPrefetch()
 
   return (
     <div className="hidden h-full min-w-0 flex-1 items-stretch gap-0 ps-3 pe-2 lg:flex xl:ps-5 xl:pe-3">
@@ -91,6 +92,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               key={link.href}
               href={link.href}
               prefetch={prefetchNavigation(link.href)}
+              {...intentPrefetch(link.href)}
               aria-current={active ? "page" : undefined}
               title={CompactIcon ? t(link.label) : undefined}
               className={cn(NAV_LINK_CLASS, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}

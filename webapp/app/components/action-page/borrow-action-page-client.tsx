@@ -249,7 +249,9 @@ export function BorrowActionPageClient({
   useEffect(() => {
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
     adoptedLinkedMarketRef.current = true
-    if (marketId) return
+    // The linked market wins over the largest-account default that may have filled first (Remove for WBTC/WETH opened
+    // WBTC/USDC, 14 Dec 2026). This runs once, before the user can pick, so it never overrides a choice.
+    if (marketId === initialMarketId) return
     setMarketId(initialMarketId)
     setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
   }, [embedded, hasInvalidInitialMarket, initialAssetId, initialMarketId, kind, marketId])

@@ -1,6 +1,7 @@
 import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
-import { formatUnits, zeroAddress, type Address, type Hex } from "viem"
+import type { Address, Hex } from "viem"
+import { formatUnits, zeroAddress } from "@/app/lib/web3/units"
 import type { QuoteResults } from "@cowprotocol/cow-sdk"
 import type { SwapQuote, SwapQuoteRequest } from "../quote-types"
 import type { SwapQuoteProvider } from "./types"

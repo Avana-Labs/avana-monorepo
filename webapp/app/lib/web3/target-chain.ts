@@ -1,4 +1,4 @@
-import { defineChain, type Chain } from "viem"
+import type { Chain } from "viem"
 import { base, mainnet } from "wagmi/chains"
 import { chainIds, defaultChainKey, enabledChainKeys, walletChainName, type ChainKey } from "@/app/lib/chains"
 
@@ -22,12 +22,17 @@ export function appChain(key: ChainKey): Chain {
   const rpc = chainRpcUrl(key)
   const known = KNOWN[key]
   if (id === known.id) return rpc ? { ...known, rpcUrls: { ...known.rpcUrls, default: { http: [rpc] } } } : known
-  return defineChain({
+  // The object viem's `defineChain` returns (its unused `extend` aside), built here so this first-load module does
+  // not import the "viem" entry point and its error classes and hashes.
+  return {
+    formatters: undefined,
+    fees: undefined,
+    serializers: undefined,
     id,
     name: walletChainName(key),
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: rpc ? [rpc] : [] } },
-  })
+  }
 }
 
 /** Ethereum then Base on this network. */

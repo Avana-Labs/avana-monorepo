@@ -8,7 +8,7 @@ vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
     lend: { loaded: true, data: { investments: [] } },
     borrow: { loaded: true, groups: [] },
     loops: { rows: [] },
-    wallet: { holdings: [] },
+    wallet: { loaded: true, holdings: [{ symbol: "GHO", balance: 10, valueUsd: 10 }] },
     figures: {},
   }),
 }))

@@ -122,7 +122,7 @@ export function ActionReviewStage({
       {/* The heading alone: no description line under it (C24). */}
       {!hideHeader ? (
         <div className="pb-1">
-          <h2 className="text-ui-heading font-semibold tracking-[-0.03em] text-foreground">{t(title)}</h2>
+          <h2 className="text-ui-heading font-semibold tracking-[-0.03em] text-foreground sm:font-medium">{t(title)}</h2>
         </div>
       ) : null}
 

@@ -1,6 +1,10 @@
 "use client"
 
+import { ArrowUp, Mic } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 
 export function AskAIHeaderTitleSkeleton() {
@@ -27,60 +31,78 @@ export function AskAIThreadSkeleton() {
   )
 }
 
-// One shell for every initial Ask AI loading stage. Matches the first-visit empty
-// state (centered greeting + composer + suggestion chips) so new users never see a
-// chat-bubble skeleton flip into a different layout before the real empty view. Its
-// main is the page's (ASK_AI_MAIN_CLASS): one height under the header, so the centered
-// greeting and composer sit where the page draws them (they sat 12px low on desktop
-// when the shell's main was 24px taller).
+// Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an
+// old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
+const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
+
+// The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
+// AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
 export function AskAILoadingBody() {
+  const [resuming, setResuming] = useState(false)
+  useEffect(() => {
+    setResuming(Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)))
+  }, [])
   return (
-    <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" className={ASK_AI_MAIN_CLASS}>
+    <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
+      {/* From lg the chat list sits on the left; its first row is always "New chat". */}
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col bg-muted/20 p-3 lg:flex">
         <div className="flex h-8 items-center gap-2 rounded-md bg-muted px-2.5 text-sm font-normal text-foreground">
-          <span aria-hidden className="inline-flex size-4 items-center justify-center text-xl font-light leading-none">
-            +
-          </span>
-          New Thread
-        </div>
-        <div className="mt-6 min-h-0 flex-1">
-          <p className="px-2.5 text-[12px] font-normal leading-4 text-muted-foreground">Today</p>
-          <Skeleton className="mt-1 ml-2.5 h-4 w-24 rounded-full" />
-        </div>
-        <div className="rounded-2xl border border-border/60 p-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <Skeleton className="h-5 w-24 rounded-full" />
-            <Skeleton className="h-4 w-20 rounded-full" />
-          </div>
-          <Skeleton className="mt-2.5 h-1 w-full rounded-full" />
-          <div className="mt-2.5 flex items-center justify-between gap-3">
-            <Skeleton className="h-4 w-16 rounded-full" />
-            <Skeleton className="h-7 w-20 rounded-full" />
-          </div>
+          <span className="inline-flex size-4 items-center justify-center text-xl font-light leading-none">+</span>
+          New chat
         </div>
       </aside>
-
-      <section aria-hidden className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+      <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <div className="flex h-16 shrink-0 items-center gap-3 px-5 sm:px-8">
-          <Skeleton className="size-8 rounded-md" />
+          <span aria-hidden className="inline-flex size-8 items-center justify-center text-muted-foreground">
+            <span className="relative block h-4 w-[18px] rounded-[3px] border border-current">
+              <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
+            </span>
+          </span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">
-          <div className="relative flex flex-1 flex-col overflow-hidden">
-            <div className="mx-auto flex w-full max-w-[44rem] flex-1 flex-col justify-center px-4 pt-4">
-              <div data-testid="ask-ai-empty-thread-skeleton" className="mb-6 flex flex-col items-center px-4">
-                <Skeleton className="h-[30px] w-56 rounded-full" />
+          <div
+            className={`mx-auto flex w-full max-w-[44rem] flex-1 flex-col px-4 pt-4 ${resuming ? "" : "justify-center"}`}
+          >
+            {resuming ? (
+              <AskAIThreadSkeleton />
+            ) : (
+              <div data-testid="ask-ai-loading-welcome" className="mb-6 flex flex-col items-center px-4 text-center">
+                <h1 className="text-[24px] font-normal leading-[30px] tracking-[-0.02em]">Welcome back!</h1>
               </div>
-              <div className="flex flex-col gap-4 bg-background pb-4 md:pb-6">
-                <Skeleton className="h-[106px] w-full rounded-[24px]" />
-                {/* The suggestion chips: a 20px line, 6px above and below, and a 1px border (34px). */}
+            )}
+            <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>
+              <Composer className="max-w-none">
+                <ComposerBar className="relative bg-card">
+                  <textarea
+                    disabled
+                    rows={1}
+                    aria-label="Ask Avana a question"
+                    placeholder="Ask Avana about markets, your positions, or how it works…"
+                    className="min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                  />
+                  <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                    <span className="inline-flex size-9 items-center justify-center text-muted-foreground">
+                      <Mic className="size-[18px]" aria-hidden />
+                    </span>
+                    <span className="inline-flex size-9 items-center justify-center rounded-full bg-foreground/15 text-foreground/40">
+                      <ArrowUp className="size-[18px]" aria-hidden />
+                    </span>
+                  </div>
+                </ComposerBar>
+              </Composer>
+              {resuming ? null : (
                 <div className="flex w-full flex-wrap items-center justify-center gap-2 px-4">
-                  <Skeleton className="h-[34px] w-[6.25rem] rounded-full" />
-                  <Skeleton className="h-[34px] w-[6.75rem] rounded-full" />
-                  <Skeleton className="h-[34px] w-[5.75rem] rounded-full" />
-                  <Skeleton className="h-[34px] w-[4.75rem] rounded-full" />
-                  <Skeleton className="h-[34px] w-[7.5rem] rounded-full" />
+                  {ASK_AI_SUGGESTIONS.map(({ icon: Icon, label }) => (
+                    <span
+                      key={label}
+                      className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3.5 py-1.5 text-[14px] font-normal leading-5 text-foreground"
+                    >
+                      <Icon className="size-4" aria-hidden />
+                      {label}
+                    </span>
+                  ))}
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

@@ -271,7 +271,8 @@ export function mapBorrowRepayPreviewToActionUi(
   const repaidUsd = fixedToNumber(preview.before.totalBorrowedUsd6 - preview.after.totalBorrowedUsd6, 6)
   const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
-  const healthAfter = hfToNumber(preview.after.healthFactorWad)
+  // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M", 14 Dec 2026).
+  const healthAfter = afterDebt < 0.01 ? Number.POSITIVE_INFINITY : hfToNumber(preview.after.healthFactorWad)
   // Block over-debt repays here: the engine silently caps them instead of throwing, so an
   // inflated amount would otherwise reach the CTA and persist as the processed amount.
   const exceedsDebt = options.exceedsDebt ?? false

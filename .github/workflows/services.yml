@@ -221,11 +221,16 @@ jobs:
           fi
 
   web:
-    name: web
+    # Five parallel parts instead of one serial job (8.8 min): lint and types, three test shards, and the build.
+    name: web (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, test-1, test-2, test-3, build]
     defaults:
       run:
         working-directory: webapp
@@ -251,21 +256,29 @@ jobs:
         run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Security check (no tracked env files, secret patterns or test-mode flags in a deploy build)
+        if: matrix.part == 'checks'
         run: npm run security:check
 
       - name: Lint
+        if: matrix.part == 'checks'
         run: npm run lint
 
       - name: Typecheck
+        if: matrix.part == 'checks'
         run: npm run typecheck
 
       - name: Test
-        run: npm test
+        if: startsWith(matrix.part, 'test-')
+        env:
+          SHARD: ${{ matrix.part }}
+        run: npm test -- --shard="${SHARD#test-}/3"
 
       - name: Build
+        if: matrix.part == 'build'
         run: npm run build
 
       - name: Bundle budgets (home and every budgeted route, from the build above)
+        if: matrix.part == 'build'
         run: npm run perf:bundle-budget
 
   gate:
