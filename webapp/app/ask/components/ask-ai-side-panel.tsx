@@ -140,6 +140,7 @@ function EnvironmentSection() {
   const { t } = useTranslation()
   const settings = useAppSettings()
   const voiceId = useId()
+  const memoryId = useId()
   const usage = useAskAIContextUsage()
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
@@ -162,6 +163,18 @@ function EnvironmentSection() {
           onCheckedChange={(askAiVoice) => setAppSettings({ askAiVoice })}
           className={SWITCH_CLASS}
           data-testid="ask-ai-voice-switch"
+        />
+      </div>
+      <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+        <label htmlFor={memoryId} className="min-w-0 flex-1 truncate text-foreground">
+          {t("Memory")}
+        </label>
+        <Switch
+          id={memoryId}
+          checked={settings.askAiMemory}
+          onCheckedChange={(askAiMemory) => setAppSettings({ askAiMemory })}
+          className={SWITCH_CLASS}
+          data-testid="ask-ai-memory-switch"
         />
       </div>
       <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
