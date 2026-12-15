@@ -4,16 +4,24 @@ import { chainIds, defaultChainKey, enabledChainKeys, walletChainName, type Chai
 
 /**
  * The app's two chains, Ethereum and Base, as the wallet sees them. The environment picks the network: each chain's id
- * comes from `chainIds()` and its RPC from NEXT_PUBLIC_RPC_ETHEREUM / NEXT_PUBLIC_RPC_BASE. On mainnet they are wagmi's
+ * comes from `chainIds()` and its RPC from `chainRpcUrl`. On mainnet they are wagmi's
  * `mainnet` and `base`; on any other network (the local forks, a testnet) the chain is built from env and keeps the name
  * "Ethereum" or "Base", so a wallet that does not know it can add it (`wallet_addEthereumChain`).
  */
 
 const KNOWN: Readonly<Record<ChainKey, Chain>> = { ethereum: mainnet, base }
 
-/** The RPC of a chain on this network, when env sets one. NEXT_PUBLIC_ variables are read by name so Next.js inlines them. */
+/**
+ * The RPC of a chain on this network. In the browser it is the app's own relay (`/api/rpc/<chain>`), so the node's key
+ * never ships in the page (16 Dec: the QuickNode URL was in the public bundle and burned the plan). On the server it is
+ * the node itself, from RPC_ETHEREUM / RPC_BASE (or the older NEXT_PUBLIC_ names, read by a computed name so Next.js
+ * never inlines them into a client bundle).
+ */
 export function chainRpcUrl(key: ChainKey): string | undefined {
-  const url = key === "ethereum" ? process.env.NEXT_PUBLIC_RPC_ETHEREUM : process.env.NEXT_PUBLIC_RPC_BASE
+  if (typeof window !== "undefined") return `${window.location.origin}/api/rpc/${key}`
+  const env = process.env as Record<string, string | undefined>
+  const name = key === "ethereum" ? "RPC_ETHEREUM" : "RPC_BASE"
+  const url = env[name]?.trim() || env[["NEXT", "PUBLIC", name].join("_")]
   return url?.trim() || undefined
 }
 

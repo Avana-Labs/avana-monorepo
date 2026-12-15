@@ -15,6 +15,8 @@ export function formatPercent(value: number, opts: { dp?: number; sign?: boolean
   const { dp = 2, sign = false } = opts
   if (!Number.isFinite(value)) return "—"
   const rounded = Number(value.toFixed(dp))
+  // A small but real rate (a new testnet Hub with little borrowing) reads "<0.01%", never a flat "0.00%" (B1z7).
+  if (!sign && rounded === 0 && value > 0) return `<${(10 ** -dp).toFixed(dp)}%`
   // A value that rounds to zero (including -0 and tiny negatives) renders unsigned: "0.00%", never "-0.00%".
   const body = (rounded === 0 ? 0 : value).toFixed(dp)
   return sign && rounded > 0 ? `+${body}%` : `${body}%`

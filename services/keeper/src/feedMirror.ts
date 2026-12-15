@@ -39,7 +39,7 @@ export interface MirrorConfig {
 }
 
 /** The deviation and heartbeat of Chainlink's ETH / USD feed (0.5 % is GHO / USD's), and one pass a minute. */
-export const MIRROR_DEFAULTS = { deviationBps: 50, heartbeatSeconds: 3_600, intervalMs: 60_000 } as const;
+export const MIRROR_DEFAULTS = { deviationBps: 50, heartbeatSeconds: 3_600, intervalMs: 300_000 } as const;
 
 /**
  * Chains whose price feeds Chainlink's own oracle networks run (Ethereum 1, Base 8453): the deployment there reads

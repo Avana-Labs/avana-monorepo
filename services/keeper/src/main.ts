@@ -110,6 +110,13 @@ async function main(): Promise<void> {
   for (;;) {
     try {
       const block = await client.getBlock();
+      // Nothing on chain moved since the last pass: a pass would re-read every account for the same answer (16 Dec:
+      // polling every 4 s on a 12 s chain spent most of the RPC plan). The mirror still gets its turn.
+      if (counters.passes > 0 && block.number === counters.lastBlock) {
+        if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
+        await sleep(settings.pollMs);
+        continue;
+      }
       const report = await runner.pass({ number: block.number, timestamp: Number(block.timestamp) });
       counters.passes++;
       counters.lastBlock = block.number;

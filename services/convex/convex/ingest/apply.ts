@@ -243,6 +243,13 @@ export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: Rea
       const x = (dep.integrations ?? []).find((i) => [i.lpVault, i.riskModule, i.liquidationModule, i.aaveAdapter, i.flashloanRepay].includes(address));
       return x ? x.integrationId : null;
     },
+    async marketOfPosition(integrationId, positionKey) {
+      const lpVault = (dep.integrations ?? []).find((i) => i.integrationId === integrationId)?.lpVault;
+      if (!lpVault) return null;
+      const rows = await ctx.db.query("positionEvents").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("lpVault", lpVault).eq("positionKey", positionKey)).collect();
+      const pledged = rows.filter((r) => r.marketId !== undefined && r.integrationId !== undefined).at(-1);
+      return pledged ? `${chainId}:${pledged.integrationId}:${pledged.marketId}` : null;
+    },
     marketSpoke(integrationId, marketId) {
       return (dep.markets ?? []).find((m) => m.integrationId === integrationId && m.marketId === marketId)?.spoke ?? null;
     },

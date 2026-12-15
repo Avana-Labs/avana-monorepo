@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // The crons run on the chains of AVANA_CHAIN_IDS only: a deployment without it (a development deployment) schedules
 // nothing, the production deployment names Ethereum and Base and the test deployment Sepolia and Base Sepolia. The
-// sampler and the pull run every 60 s; the intent tracker runs about once a block while intents are open (intents.ts).
+// sampler runs every 5 min and the pull every 60 s; the intent tracker every 12 s while intents are open (intents.ts).
 // A bad list stops the push instead of scheduling nothing.
 
 import { describe, expect, it } from "vitest";
@@ -15,18 +15,18 @@ describe("cron chains", () => {
     expect(cronChains({})).toEqual([]);
   });
 
-  it("samples and pulls every 60 s and tracks intents about once a block, on Ethereum and Base", () => {
-    expect([SAMPLE_SECONDS, PULL_SECONDS]).toEqual([60, 60]);
+  it("samples every 5 min, pulls every 60 s and tracks intents every 12 s, on Ethereum and Base", () => {
+    expect([SAMPLE_SECONDS, PULL_SECONDS]).toEqual([300, 60]);
     expect(cronChains({ [CHAIN_IDS_ENV]: "1,8453" })).toEqual([
-      { chainId: 1, sampleSeconds: 60, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
-      { chainId: 8453, sampleSeconds: 60, pullSeconds: 60, intentSeconds: 4, merklCron: "47 * * * *" },
+      { chainId: 1, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
+      { chainId: 8453, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "47 * * * *" },
     ]);
   });
 
   it("schedules Sepolia and Base Sepolia when the test deployment names them", () => {
     expect(cronChains({ [CHAIN_IDS_ENV]: "11155111, 84532" })).toEqual([
-      { chainId: 11155111, sampleSeconds: 60, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
-      { chainId: 84532, sampleSeconds: 60, pullSeconds: 60, intentSeconds: 4, merklCron: "47 * * * *" },
+      { chainId: 11155111, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
+      { chainId: 84532, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "47 * * * *" },
     ]);
     expect(cronChainIds({ [CHAIN_IDS_ENV]: "84532" })).toEqual([84532]);
   });

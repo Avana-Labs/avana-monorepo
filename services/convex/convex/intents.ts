@@ -16,6 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
+import { awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
 import { consumeWriteBudget } from "./writeRateLimit";
@@ -192,6 +193,12 @@ export const awardFee = internalMutation({
   handler: async (ctx, { wallet, chainId, txHash, transfers }) => awardFeePoints(ctx, { wallet, chainId, txHash, transfers, at: Date.now() }),
 });
 
+/** Completes the quest of a confirmed app transaction (a first borrow, repay, deposit or pledge), once per wallet (B1v). */
+export const awardQuest = internalMutation({
+  args: { wallet: v.string(), kind: v.string() },
+  handler: async (ctx, { wallet, kind }) => awardQuestForIntent(ctx, wallet, kind, Date.now()),
+});
+
 /**
  * One tracker run for a chain: reads the receipt, the canonical hash of the stored block and finality per open intent.
  * `run` is the token the run was scheduled with; however the run ends, `afterTrack` then schedules the next one while
@@ -272,6 +279,15 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
     const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
     await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, fullBatch: intents.length >= TRACK_BATCH, next: next === state ? null : fields });
+    // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
+    // quests do not name, so the intent is the record (B1v, 15 Dec: borrow and repay quests never credited).
+    if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed")) {
+      try {
+        await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+      } catch (e) {
+        console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     // The first time the transaction is seen on chain, its fee transfer earns points. A failure here never stops tracking.
     if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed") && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
