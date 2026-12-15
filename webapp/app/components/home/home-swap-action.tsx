@@ -34,6 +34,7 @@ import {
 import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
+import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 
 const ActionReviewStage = dynamic(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
@@ -64,6 +65,7 @@ const formatAmount = (value: number) => formatTokenAmount(value)
 export { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 
 export function HomeSwapAction() {
+  usePreloadActionStages()
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useContext(SwapSessionContext)

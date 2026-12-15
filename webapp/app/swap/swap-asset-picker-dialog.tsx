@@ -74,7 +74,7 @@ export function SwapAssetPickerDialog({
             {filteredAssets.length}
           </span>
         </div>
-        <div role="listbox" aria-label={t("Supported assets")} className="max-h-[430px] overflow-y-auto px-2 py-2.5">
+        <div role="listbox" aria-label={t("Supported assets")} className="h-[min(430px,calc(100dvh-260px))] overflow-y-auto px-2 py-2.5">
           {filteredAssets.map((asset) => {
             const balance = balances.find((item) => item.assetId === asset.id && item.sourceType === "wallet")?.amount
             const amount = balance ?? 0

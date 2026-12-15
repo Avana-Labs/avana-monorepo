@@ -1,5 +1,6 @@
 "use client"
 
+import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
@@ -100,6 +101,7 @@ export function SwapPageClient({
   initialAmount,
   embedded = false,
 }: SwapPageClientProps) {
+  usePreloadActionStages()
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useSwapSessionContext()
