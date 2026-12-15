@@ -14,7 +14,6 @@ import {
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
-import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
@@ -158,7 +157,7 @@ export function ActionReviewStage({
         </ActionCard>
       ) : null}
 
-      <ActionWalletSteps steps={preview.walletSteps} actionLabel={primaryLabel} />
+      {/* No "Wallet steps / Confirm in wallet" block: every action is one confirmation, and the button says what it does (B1y). */}
 
       {blockedReason ? <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedReason} /> : null}
 

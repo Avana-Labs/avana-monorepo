@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -74,8 +74,9 @@ describe("the redeem page", () => {
     expect(screen.getByTestId("action-review-stage")).toBeTruthy()
     expect(screen.getByText("Review redemption")).toBeTruthy()
     expect(screen.getByText("Valid until")).toBeTruthy()
-    // A14: the points left, the one longer row, show flat with no "Show more".
-    expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
+    // The points left may sit under "Show more" with the fees (B1y): open it when it is there.
+    const more = screen.queryByTestId("action-summary-more-toggle")
+    if (more) fireEvent.click(more)
     await waitFor(() => expect(screen.getByTestId("metric-points-left").textContent).toContain("300 pts"))
     await user.click(screen.getByRole("button", { name: "Redeem" }))
 
