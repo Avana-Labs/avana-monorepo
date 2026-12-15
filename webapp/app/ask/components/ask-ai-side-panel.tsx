@@ -1,6 +1,6 @@
 "use client"
 
-import { Component, useEffect, useId, useState, type ReactNode } from "react"
+import { Component, useContext, useEffect, useId, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { ChevronRight, Settings2, X } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
@@ -9,6 +9,7 @@ import { AskAiCheckinRows, MODEL_LABELS, Segmented } from "@/app/components/site
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -102,8 +103,39 @@ export function suggestedPrompts({
   return [...new Set(prompts)].slice(0, 4)
 }
 
+/** Whether a wallet session is mounted: a guest's Ask AI has none (product-runtime-providers.tsx). */
+export function useHasAvanaSession() {
+  return useContext(AvanaIdentityContext) !== null
+}
+
 /** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
 export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
+  const { t } = useTranslation()
+  if (!useHasAvanaSession()) {
+    const ask = (prompt: string) => {
+      composeAskAI(prompt)
+      onAsk?.(prompt)
+    }
+    return (
+      <div className="flex flex-col pb-3" data-testid="ask-ai-position">
+        <Section title={t("Your position")}>
+          <p className="px-2 text-[14px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
+        </Section>
+        <Section title={t("Suggested")}>
+          {suggestedPrompts({ debts: [], supplies: [], healthFactor: null }).map((prompt) => (
+            <button key={prompt} type="button" className={ROW_CLASS} onClick={() => ask(prompt)} data-testid="ask-ai-suggested">
+              <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
+              <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+            </button>
+          ))}
+        </Section>
+      </div>
+    )
+  }
+  return <SessionPositionContent onAsk={onAsk} />
+}
+
+function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
   const { t } = useTranslation()
   const { walletId, figures, positions, debts, supplies } = usePositionSummary()
   const ask = (prompt: string) => {
@@ -208,6 +240,10 @@ function RecentActions() {
 
 /** Phones: a compact HF · Net value chip under the header; it opens the same content in the shared sheet. */
 export function AskAIPositionChip({ className }: { className?: string }) {
+  return useHasAvanaSession() ? <SessionPositionChip className={className} /> : null
+}
+
+function SessionPositionChip({ className }: { className?: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const { walletId, figures } = usePositionSummary()

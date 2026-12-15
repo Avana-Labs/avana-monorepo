@@ -17,7 +17,8 @@ import {
 import { useUIMessages } from "@convex-dev/agent/react"
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
 import type { Id } from "@/convex/_generated/dataModel"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
 import { api } from "@/convex/_generated/api"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
@@ -509,6 +510,8 @@ export function AskAIPageClient({
   const displayName = walletProfile?.preferences?.name ?? null
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
+  // A guest's Ask AI mounts no wallet session (product-runtime-providers.tsx).
+  const hasSession = useContext(AvanaIdentityContext) !== null
   const guest = !sandbox && !siwe?.wallet
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
@@ -866,7 +869,7 @@ export function AskAIPageClient({
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
      <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
-      {sandbox ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
+      {sandbox && hasSession ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           open={threadsOpen}
