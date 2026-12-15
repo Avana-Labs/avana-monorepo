@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
+import { PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 import {
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
@@ -333,6 +334,19 @@ export function ActionAmountCard({
       )
     ) : null
 
+  // Uniswap's hover chips: 25/50/75/Max of the balance on an amount you type, quick-pick tokens on a token you choose.
+  const balanceNumber = parseBalanceNumber(balanceValue)
+  const quickPicks =
+    switchable && !useDialogPicker && readOnly
+      ? (assetOptions ?? []).filter((option) => option.id !== selectedAssetId && !option.borrowSymbol && !option.symbol.includes("/"))
+      : []
+  const aside =
+    onMax && !readOnly && !loading && balanceNumber > 0 ? (
+      <PercentChips onPercent={(fraction) => onAmountChange(fractionAmount(balanceNumber, fraction))} onMax={onMax} />
+    ) : quickPicks.length > 1 ? (
+      <QuickPickIcons items={quickPicks} onPick={(id) => onAssetSelect?.(id)} />
+    ) : null
+
   const amountRow = (
     <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
       {readOnly ? (
@@ -465,7 +479,7 @@ export function ActionAmountCard({
           {switchable && !gated && !useDialogPicker && menuOpen && !useMenuSheet ? (
             <div
               role="listbox"
-              aria-label={t("Select asset")}
+              aria-label={t("Select token")}
               className="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(20rem,calc(100vw-2rem))] min-w-[min(16rem,calc(100vw-2rem))] overflow-auto rounded-radius-lg border border-border bg-popover p-1 shadow-elev-3"
             >
               {assetOptions!.map((option) => renderAssetOption(option))}
@@ -509,7 +523,7 @@ export function ActionAmountCard({
 
   const menuSheet =
     useMenuSheet && (menuOpen || sheetMounted) ? (
-      <AssetMenuSheet open={menuOpen} onOpenChange={setMenuOpen} title={t("Select asset")}>
+      <AssetMenuSheet open={menuOpen} onOpenChange={setMenuOpen} title={t("Select a token")}>
         {assetOptions?.map((option) => renderAssetOption(option))}
       </AssetMenuSheet>
     ) : null
@@ -520,6 +534,7 @@ export function ActionAmountCard({
         <SwapStyleField
           label={t(label)}
           tone={variant === "raised" ? "raised" : "inset"}
+          aside={aside}
           // The toggle and footer sit inside the field, so it keeps its one radius on every corner.
           data-testid="action-amount-card"
         >
@@ -565,12 +580,15 @@ export function ActionAmountCard({
         className={cn(
           ACTION_FIELD_RADIUS_CLASS,
           ACTION_SECONDARY_SURFACE_CLASS,
-          "relative text-card-foreground has-[[role=listbox]]:z-30",
+          "group/field relative text-card-foreground has-[[role=listbox]]:z-30",
         )}
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
-          <div className="text-[14px] font-medium text-muted-foreground">{t(label)}</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[14px] font-medium text-muted-foreground">{t(label)}</div>
+            {aside}
+          </div>
           {amountRow}
           {usdRow}
         </div>

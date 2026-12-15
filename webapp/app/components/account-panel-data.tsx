@@ -6,6 +6,7 @@ import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { resolveSeriesChange, resolveSeriesTone } from "@/app/components/charts/chart-data"
 import { formatChartValue } from "@/app/components/charts/format"
+import { rememberAddressTotal } from "@/app/components/site-chrome/account-total-store"
 import { HotMarketTrend } from "@/app/components/hot-markets/hot-markets-card"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -196,13 +197,16 @@ export function resetSettledTotalsForTests(): void {
  * The panel's total: the live sum once it has settled, the last settled one meanwhile (undefined before any has). Each
  * settled sum is remembered for the next open.
  */
-function usePanelTotal(walletId: string): number | undefined {
+function usePanelTotal(walletId: string, walletAddress?: string | null): number | undefined {
   const summary = useDashboardPortfolioSummary(walletId)
   const settled = useSettledValue(summary.netValueUsd, summary.ready)
   const remembered = useRememberedTotal(walletId)
   useEffect(() => {
-    if (settled) rememberTotal(walletId, summary.netValueUsd)
-  }, [settled, summary.netValueUsd, walletId])
+    if (!settled) return
+    rememberTotal(walletId, summary.netValueUsd)
+    // The header's account button shows this total in place of the address (Uniswap's "$22.21").
+    rememberAddressTotal(walletAddress, summary.netValueUsd)
+  }, [settled, summary.netValueUsd, walletAddress, walletId])
   return settled ? summary.netValueUsd : remembered
 }
 
@@ -210,8 +214,8 @@ function usePanelTotal(walletId: string): number | undefined {
  * The total settling with the panel closed, once the account trigger has been reached (UX8): the click then opens the
  * panel on it, with no placeholder. It draws nothing.
  */
-function AccountPanelTotalWarmer({ walletId }: { walletId: string }) {
-  usePanelTotal(walletId)
+function AccountPanelTotalWarmer({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
+  usePanelTotal(walletId, walletAddress)
   return null
 }
 
@@ -221,13 +225,13 @@ function AccountPanelTotalWarmer({ walletId }: { walletId: string }) {
  * Portfolio's while the panel is open). Until a total has ever settled a fixed-size placeholder holds its place, so a
  * partial sum never shows (AN-11); after that the panel opens on the last settled total and moves to the live one.
  */
-function AccountPanelValue({ walletId }: { walletId: string }) {
+function AccountPanelValue({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const sandbox = useIsSandbox()
   const [nowMs] = useState(() => Date.now())
   const history = useNetValueHistory(walletId, sandbox, nowMs)
-  const total = usePanelTotal(walletId)
+  const total = usePanelTotal(walletId, walletAddress)
   const change = useMemo(
     () => (history && total !== undefined ? portfolioDayChange(history, total, nowMs) : null),
     [history, nowMs, total],
@@ -301,10 +305,10 @@ export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[]
   const valueShown = slots.some((slot) => slot.kind === "value")
   return (
     <>
-      {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} />}
+      {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} walletAddress={sessions.walletAddress} />}
       {slots.map((slot) =>
         createPortal(
-          slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} /> : <AccountPanelActivity />,
+          slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} walletAddress={sessions.walletAddress} /> : <AccountPanelActivity />,
           slot.element,
           slot.id,
         ),

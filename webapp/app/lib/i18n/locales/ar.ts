@@ -2511,6 +2511,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "سدّد الدين أولاً",
   "No fee data": "لا بيانات رسوم",
   "Cancelled in wallet": "أُلغي في المحفظة",
+  "Select a token": "اختر رمزًا",
+  "Search tokens": "ابحث عن الرموز",
+  "Your tokens": "رموزك",
+  "All tokens": "كل الرموز",
+  "No tokens found.": "لم يتم العثور على رموز.",
+  "Pick {symbol}": "اختر {symbol}",
+  "Search by name, symbol, or pool": "ابحث بالاسم أو الرمز أو المجمع",
 }
 
 export default dict

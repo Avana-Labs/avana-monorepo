@@ -2545,6 +2545,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "Lunasi utang dulu",
   "No fee data": "Belum ada data biaya",
   "Cancelled in wallet": "Dibatalkan di dompet",
+  "Select a token": "Pilih token",
+  "Search tokens": "Cari token",
+  "Your tokens": "Token Anda",
+  "All tokens": "Semua token",
+  "No tokens found.": "Token tidak ditemukan.",
+  "Pick {symbol}": "Pilih {symbol}",
+  "Search by name, symbol, or pool": "Cari nama, simbol, atau pool",
 }
 
 export default dict

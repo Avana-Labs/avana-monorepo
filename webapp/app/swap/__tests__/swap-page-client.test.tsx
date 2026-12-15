@@ -49,9 +49,9 @@ describe("SwapPageClient", () => {
     )
 
     expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
-    expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select asset")
-    // The empty side is the first step: the button opens its picker.
-    expect(screen.getByRole("button", { name: "Select token" })).toHaveAttribute("data-look", "step")
+    expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select token")
+    // Uniswap's empty card: the token pill is the brand button, the main button a grey "Select a token".
+    expect(screen.getByRole("button", { name: "Select a token" })).toBeDisabled()
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
@@ -68,7 +68,7 @@ describe("SwapPageClient", () => {
     renderSwap()
 
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-    fireEvent.change(await screen.findByLabelText("Find an asset"), { target: { value: "chain" } })
+    fireEvent.change(await screen.findByLabelText("Search tokens"), { target: { value: "chain" } })
     fireEvent.click(screen.getByText("Chainlink").closest("button")!)
 
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("LINK")

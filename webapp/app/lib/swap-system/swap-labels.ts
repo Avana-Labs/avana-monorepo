@@ -32,10 +32,13 @@ export function swapButtonState(o: {
   onReview: () => void
   onRetry: () => void
 }): MainButtonState {
-  const step = o.swapsAvailable && (!o.hasInput || !o.hasOutput) ? { label: "Select token", onClick: o.onSelectToken } : null
+  // Uniswap's empty card: the token pill is the brand button, the main button is a grey "Select a token".
+  const step = null
   const reason = !o.swapsAvailable
     ? STATUS_LINES.noSwaps
-    : !o.hasBalance
+    : !o.hasInput || !o.hasOutput
+      ? SELECT_A_TOKEN
+      : !o.hasBalance
       ? STATUS_LINES.insufficient
       : !o.amountMissing && o.restriction
         ? o.restriction
@@ -56,6 +59,8 @@ export function swapButtonState(o: {
     action: { label: o.actionLabel, onClick: o.onReview },
   })
 }
+
+export const SELECT_A_TOKEN = "Select a token"
 
 /** Price impact from which the swap button turns amber and Review asks the user to accept it. */
 export const HIGH_PRICE_IMPACT_PCT = 3

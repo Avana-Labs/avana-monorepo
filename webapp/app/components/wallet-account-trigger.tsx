@@ -4,6 +4,9 @@ import { forwardRef, type ButtonHTMLAttributes } from "react"
 import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { useAddressTotal } from "@/app/components/site-chrome/account-total-store"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
+import { formatChartValue } from "@/app/components/charts/format"
 import { truncateAddress, walletButtonClasses, walletGradient, type WalletControlSize } from "./wallet-control-shared"
 
 type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -26,13 +29,17 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
 ) {
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
-  const text = label ?? truncateAddress(address)
+  const total = useAddressTotal(address)
+  const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
+  // Uniswap's account button: the wallet's USD total next to its avatar once it is known, the address until then.
+  const totalText = total !== undefined && showDollarAmounts ? formatChartValue("usd", total) : null
+  const text = totalText ?? label ?? truncateAddress(address)
   return (
     <button
       ref={ref}
       type="button"
       title={title ?? address}
-      aria-label={`${t("Account")}: ${text}`}
+      aria-label={`${t("Account")}: ${label ?? truncateAddress(address)}`}
       className={cn(chip ? classes.chip : classes.pill, className)}
       {...props}
     >
@@ -41,7 +48,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         className="size-5 shrink-0 rounded-full ring-1 ring-border"
         style={{ background: walletGradient(address) }}
       />
-      <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
+      <span className={cn("min-w-0 truncate", (totalText !== null || label === undefined) && "font-data tabular-nums")}>{text}</span>
       <ChevronDown
         aria-hidden
         data-account-chevron=""

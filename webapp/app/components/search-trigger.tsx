@@ -13,7 +13,7 @@ import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
  * input that searches by itself. No hover change: the darker border and text it took on hover read as a dark flash.
  */
 export const HEADER_SEARCH_FIELD_CLASS =
-  "hidden h-8 w-[220px] shrink-0 items-center gap-2 rounded-radius-control border border-border bg-input pe-1.5 ps-3 text-[13px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
+  "hidden h-9 w-[240px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-2 ps-3.5 text-[13px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
 
 // The single source of truth for the header search trigger's markup. Both the
 // real SearchCommand and the pre-hydration placeholder (search-command is a
@@ -64,7 +64,7 @@ export function SearchTrigger({
           className={HEADER_SEARCH_FIELD_CLASS}
         >
           <Search aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-start">{t("Search")}</span>
+          <span className="min-w-0 flex-1 truncate text-start">{t("Search Avana")}</span>
           <kbd
             aria-hidden
             className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border px-1 font-sans text-[11px] leading-none text-muted-foreground"

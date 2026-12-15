@@ -46,7 +46,7 @@ describe("ActionAmountCard mobile selector", () => {
     // and it hosts the option list. Its code loads on first open, off the first paint.
     const dialog = await screen.findByRole("dialog")
     expect(dialog).toBeTruthy()
-    const listbox = within(dialog).getByRole("listbox", { name: /select asset/i })
+    const listbox = within(dialog).getByRole("listbox", { name: /select a token|select asset/i })
     expect(listbox).toBeTruthy()
 
     fireEvent.click(within(listbox).getByRole("option", { name: /USD Coin/i }))

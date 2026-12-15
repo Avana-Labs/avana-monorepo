@@ -551,7 +551,7 @@ export function LendActionPageClient({
           items={kind === "withdraw" ? withdrawItems : depositItems}
           loading={isAddress(walletId) && !session.positionsLoaded}
           sectionLabel={kind === "withdraw" ? t("Your positions") : t("Supported assets")}
-          searchPlaceholder={kind === "withdraw" ? t("Find an asset") : t("Search assets")}
+          searchPlaceholder={t("Search tokens")}
           emptyTitle={kind === "withdraw" ? STATUS_LINES.noDepositsFound : STATUS_LINES.noTokens}
           emptyDescription={kind === "withdraw" ? STATUS_LINES.depositFirst : STATUS_LINES.getTokensFirst}
           onSelect={(id) => {

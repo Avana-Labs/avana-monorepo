@@ -74,7 +74,7 @@ describe("a detail page's Swap tab", () => {
 
   it("leaves Sell at 0 on a market whose token the Swap form does not trade", () => {
     renderTab(["EURC"], { eth: 7.528554 })
-    expect(buyAsset()).toHaveTextContent("Select asset")
+    expect(buyAsset()).toHaveTextContent("Select token")
     expect(sellAsset()).toHaveTextContent("ETH")
     // The balance is a line under the field, never the field's value.
     expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("7.5286")

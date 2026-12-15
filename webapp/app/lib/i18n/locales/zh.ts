@@ -2553,6 +2553,11 @@ const dict: TranslationDictionary = {
   "Repay debt first": "请先还款",
   "No fee data": "暂无费用数据",
   "Cancelled in wallet": "已在钱包中取消",
+  "Your tokens": "你的代币",
+  "All tokens": "所有代币",
+  "No tokens found.": "未找到代币。",
+  "Pick {symbol}": "选择 {symbol}",
+  "Search by name, symbol, or pool": "按名称、符号或池搜索",
 }
 
 export default dict

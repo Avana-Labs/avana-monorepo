@@ -2569,6 +2569,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "先に返済してください",
   "No fee data": "手数料データなし",
   "Cancelled in wallet": "ウォレットでキャンセルされました",
+  "Select a token": "トークンを選択",
+  "Search tokens": "トークンを検索",
+  "Your tokens": "保有トークン",
+  "All tokens": "すべてのトークン",
+  "No tokens found.": "トークンが見つかりません。",
+  "Pick {symbol}": "{symbol}を選択",
+  "Search by name, symbol, or pool": "名前、シンボル、プールで検索",
 }
 
 export default dict

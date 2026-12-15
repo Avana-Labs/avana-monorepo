@@ -2535,6 +2535,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "पहले कर्ज़ चुकाएँ",
   "No fee data": "शुल्क डेटा नहीं",
   "Cancelled in wallet": "वॉलेट में रद्द किया गया",
+  "Select a token": "टोकन चुनें",
+  "Search tokens": "टोकन खोजें",
+  "Your tokens": "आपके टोकन",
+  "All tokens": "सभी टोकन",
+  "No tokens found.": "कोई टोकन नहीं मिला।",
+  "Pick {symbol}": "{symbol} चुनें",
+  "Search by name, symbol, or pool": "नाम, प्रतीक या पूल से खोजें",
 }
 
 export default dict

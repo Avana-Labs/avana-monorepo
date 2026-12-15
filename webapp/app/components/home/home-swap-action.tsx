@@ -1,5 +1,7 @@
 "use client"
 
+import type { ReactNode } from "react"
+
 import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
@@ -9,6 +11,8 @@ import dynamic from "next/dynamic"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
+import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
+import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -548,6 +552,24 @@ export function HomeSwapAction() {
                     }
                   : undefined
               }
+              aside={
+                !guest && inputBalance && inputBalance.amount > 0 ? (
+                  <PercentChips
+                    onPercent={(fraction) =>
+                      setAmount(fractionAmount(inputBalance.amount, fraction, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+                    }
+                    onMax={() => {
+                      const maxText = getMaxSwapInputText(inputBalance, {
+                        originProduct: "wallet",
+                        chainId: SWAP_CHAIN_ID,
+                        outputAssetId,
+                      })
+                      if (Number(maxText) > 0)
+                        setAmount(maxFillAmount(maxText, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+                    }}
+                  />
+                ) : null
+              }
               tone="raised"
             />
             <div>
@@ -560,11 +582,17 @@ export function HomeSwapAction() {
                 fiatLabel={
                   outputAmount === null
                     ? quoteFailed
-                      ? t("Not available")
+                      ? ""
                       : exact(0)
                     : exact(outputAmount * outputPriceUsd)
                 }
                 readOnly
+                aside={
+                  <QuickPickIcons
+                    items={quickPickAssets(swappableAssets, inputAssetId)}
+                    onPick={(assetId) => setOutputAssetId(assetId)}
+                  />
+                }
                 tone="inset"
               />
               {!quote && oracleEstimate !== null ? (
@@ -629,6 +657,7 @@ function HomeSwapAssetField({
   onBalanceClick,
   readOnly = false,
   tone,
+  aside,
 }: {
   label: string
   amount: string
@@ -640,11 +669,13 @@ function HomeSwapAssetField({
   onBalanceClick?: () => void
   readOnly?: boolean
   tone: "raised" | "inset"
+  /** The hover chips in the label row (25/50/75/Max on Sell, quick-pick tokens on Buy). */
+  aside?: ReactNode
 }) {
   const { t } = useTranslation()
   const asset = SWAP_ASSETS.find((item) => item.id === assetId) ?? null
   return (
-    <SwapStyleField label={label} tone={tone} className="py-3">
+    <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
       {/* Row sizing mirrors the shared ActionAmountCard (borrow/repay/claim/remove) exactly —
           no min-heights — so the Swap Sell/Buy cards are the SAME height as the other tabs'
           cards and there's no card-size shift when switching tabs. (#9) */}
@@ -668,7 +699,11 @@ function HomeSwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface-raised px-3 text-[14px] font-medium leading-5 text-foreground hover:bg-surface-hover max-[360px]:self-end"
+          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-[14px] font-medium leading-5 max-[360px]:self-end ${
+            asset
+              ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
+              : "border-transparent bg-brand text-white hover:bg-brand/90"
+          }`}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
@@ -684,10 +719,10 @@ function HomeSwapAssetField({
               </>
             ) : (
               // The empty pill reads as /swap's does ("Select asset"); the button under it keeps "Select token".
-              <span>{t("Select asset")}</span>
+              <span>{t("Select token")}</span>
             )}
           </span>
-          <span aria-hidden className="shrink-0 text-muted-foreground">
+          <span aria-hidden className={`shrink-0 ${asset ? "text-muted-foreground" : "text-white"}`}>
             ▾
           </span>
         </button>

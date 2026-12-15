@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { quoteStateOf, SWAP_RESTRICTION_STATUS, swapButtonState } from "@/app/lib/swap-system/swap-labels"
 
 const ready = {
@@ -25,7 +25,7 @@ const look = (o: Partial<Parameters<typeof swapButtonState>[0]>) => {
 describe("the swap card's main button", () => {
   it("reads one state at a time, in order", () => {
     expect(look({ swapsAvailable: false, hasInput: false })).toEqual(["blocked", "No swaps here"])
-    expect(look({ hasOutput: false, hasBalance: false })).toEqual(["step", "Select token"])
+    expect(look({ hasOutput: false, hasBalance: false })).toEqual(["blocked", "Select a token"])
     expect(look({ hasBalance: false })).toEqual(["blocked", "Insufficient {symbol}"])
     expect(look({ amountMissing: true })).toEqual(["input", undefined])
     expect(look({ restriction: "Minimum 0.001 ETH" })).toEqual(["blocked", "Minimum 0.001 ETH"])
@@ -36,11 +36,9 @@ describe("the swap card's main button", () => {
     expect(look({})).toEqual(["ready", "Swap 1 ETH"])
   })
 
-  it("opens the empty side's picker from Select token", () => {
-    const onSelectToken = vi.fn()
-    const state = swapButtonState({ ...ready, hasOutput: false, onSelectToken })
-    if (state.kind === "step") state.onClick?.()
-    expect(onSelectToken).toHaveBeenCalledTimes(1)
+  it("greys the main button while a token is missing; the token pill opens the picker (Uniswap)", () => {
+    const state = swapButtonState({ ...ready, hasOutput: false })
+    expect(state).toEqual({ kind: "blocked", reason: "Select a token" })
   })
 
   it("offers Try again only after a transient quote failure, never for an unsupported pair", () => {

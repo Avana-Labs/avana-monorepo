@@ -2600,6 +2600,13 @@ const dict: TranslationDictionary = {
   "Repay debt first": "Remboursez d'abord",
   "No fee data": "Pas de données de frais",
   "Cancelled in wallet": "Annulé dans le portefeuille",
+  "Select a token": "Sélectionner un jeton",
+  "Search tokens": "Rechercher des jetons",
+  "Your tokens": "Vos jetons",
+  "All tokens": "Tous les jetons",
+  "No tokens found.": "Aucun jeton trouvé.",
+  "Pick {symbol}": "Choisir {symbol}",
+  "Search by name, symbol, or pool": "Rechercher par nom, symbole ou pool",
 }
 
 export default dict
