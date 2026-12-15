@@ -130,6 +130,11 @@ type ActionConfigureStageProps = {
 }
 
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
+
+/** The smallest amount, in dollars, that opens or adds to a position (B1z8). */
+const MIN_ACTION_USD = 0.01
+const MIN_AMOUNT_VERBS = new Set(["Deposit", "Borrow", "Supply", "Pledge", "Loop", "Swap", "Stake"])
+
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
 
 /** The main button's next step, the reason it is disabled, or a retry (already translated). */
@@ -339,7 +344,17 @@ export function ActionConfigureStage({
   // When there is no position to reduce (e.g. repay with no debt, withdraw with nothing
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
-  const blockedReason = shownPreview?.blockedReason ?? emptyReason ?? null
+  // A new position or deposit under a cent skips the platform fee (it rounds to $0) and wastes gas (B1z8, 15 Dec
+  // Sepolia run): those actions need at least $0.01. Repaying or withdrawing dust stays allowed, to close it out.
+  const dustAmount =
+    MIN_AMOUNT_VERBS.has(verb) &&
+    typeof shownPreview?.amountUsd === "number" &&
+    shownPreview.amountUsd > 0 &&
+    shownPreview.amountUsd < MIN_ACTION_USD
+  const blockedReason =
+    shownPreview?.blockedReason ??
+    emptyReason ??
+    (dustAmount ? STATUS_LINES.belowMinimum.replace("{amount}", "$0.01") : null)
   // The caller's empty reason is already a short, button-sized label ("Nothing to deposit", "Nothing to repay"):
   // the CTA states it as is, so it says what is missing instead of a mapped guess.
   const primaryLabel = primaryCtaLabel({
