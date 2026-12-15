@@ -2542,6 +2542,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "कोई टोकन नहीं मिला।",
   "Pick {symbol}": "{symbol} चुनें",
   "Search by name, symbol, or pool": "नाम, प्रतीक या पूल से खोजें",
+  "No {pair} LP": "{pair} LP नहीं",
 }
 
 export default dict

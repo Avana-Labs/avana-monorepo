@@ -2552,6 +2552,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "Token tidak ditemukan.",
   "Pick {symbol}": "Pilih {symbol}",
   "Search by name, symbol, or pool": "Cari nama, simbol, atau pool",
+  "No {pair} LP": "Tidak ada LP {pair}",
 }
 
 export default dict

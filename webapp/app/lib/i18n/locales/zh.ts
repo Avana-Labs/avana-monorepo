@@ -2558,6 +2558,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "未找到代币。",
   "Pick {symbol}": "选择 {symbol}",
   "Search by name, symbol, or pool": "按名称、符号或池搜索",
+  "No {pair} LP": "无 {pair} LP",
 }
 
 export default dict

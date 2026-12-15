@@ -2550,6 +2550,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "Token bulunamadı.",
   "Pick {symbol}": "{symbol} seç",
   "Search by name, symbol, or pool": "Ad, sembol veya havuz ara",
+  "No {pair} LP": "{pair} LP yok",
 }
 
 export default dict

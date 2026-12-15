@@ -7,7 +7,7 @@ import { loadWeb3Module, useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { requestWalletDisconnect } from "@/app/lib/web3/wallet-disconnect-request"
 import { useWalletSlotRef } from "@/app/lib/web3/wallet-slots"
-import { signOutSiwe } from "@/app/lib/siwe/auth-store"
+import { parkSiweSession } from "@/app/lib/siwe/auth-store"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
@@ -169,10 +169,11 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
         size={size}
         address={token.wallet}
         onDisconnect={() => {
-          // The session signs out at once; the SDK, mounted for it, then disconnects the wallet.
+          // The page forgets the wallet at once; the SDK, mounted for it, then disconnects it. The sign-in itself stays
+          // until it expires, so reconnecting the same address does not ask for a signature again (#40).
           requestWalletDisconnect()
           activate()
-          void signOutSiwe().catch(() => undefined)
+          parkSiweSession()
         }}
       />
     )

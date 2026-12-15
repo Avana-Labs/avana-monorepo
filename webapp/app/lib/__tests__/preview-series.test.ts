@@ -27,7 +27,7 @@ function daySeries(days: number) {
     label: "tvl",
     points: Array.from({ length: days + 1 }, (_, index) => ({
       t: new Date(end - (days - index) * DAY * 1000).toISOString().slice(0, 10),
-      v: 1_000,
+      v: 1_000 + index,
     })),
   }
 }
@@ -89,6 +89,9 @@ describe("preview history span", () => {
     expect(historySpanDays(daySeries(13))).toBe(13)
     expect(historySpanDays(daySeries(14))).toBe(14)
     expect(historySpanDays({ points: [] })).toBe(0)
+    // #31: a history that never moved is no history yet, so the market keeps its preview line.
+    const flat = daySeries(20)
+    expect(historySpanDays({ ...flat, points: flat.points.map((point) => ({ ...point, v: 5 })) })).toBe(0)
     expect(historySpanDays(null)).toBeNull()
     expect(historySpanDays([])).toBeNull()
   })

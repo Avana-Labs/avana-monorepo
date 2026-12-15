@@ -112,6 +112,40 @@ export function clearSiweToken() {
   broadcastSession(null)
 }
 
+/**
+ * A disconnect keeps the sign-in (#40): the page forgets the wallet, but the HttpOnly session stays until it expires,
+ * so reconnecting the same address does not ask for a signature again. `resumeSiweSession` restores it on reconnect.
+ */
+const PARKED_KEY = "avana.siwe.parked"
+
+export function parkSiweSession(): void {
+  try {
+    if (current?.wallet) window.localStorage.setItem(PARKED_KEY, current.wallet)
+  } catch {
+    // Storage blocked: the next connect signs in again.
+  }
+  accessToken = null
+  refreshPromise = null
+  applySession(null)
+  broadcastSession(null)
+}
+
+/** The parked session, if the server still holds one: its wallet, read through a fresh access token. */
+export async function resumeSiweSession(): Promise<SiweSession | null> {
+  try {
+    if (!window.localStorage.getItem(PARKED_KEY)) return null
+    window.localStorage.removeItem(PARKED_KEY)
+    const response = await fetch("/api/siwe/token", { method: "POST", cache: "no-store" })
+    if (!response.ok) return null
+    const { token, wallet } = (await response.json()) as { token?: string; wallet?: string }
+    if (!token || !wallet) return null
+    setSiweToken(token, wallet)
+    return { wallet: wallet.toLowerCase() }
+  } catch {
+    return null
+  }
+}
+
 export async function signOutSiwe(everywhere = false): Promise<boolean> {
   try {
     const response = await fetch(everywhere ? "/api/siwe/logout-all" : "/api/siwe/logout", { method: "POST" })

@@ -176,14 +176,14 @@ describe("Loop action page", () => {
     )
   })
 
-  it("has no line repeating the missing LP, and on the testnet the button gets test funds", () => {
+  it("has no line repeating the missing LP, and the button names the LP it needs", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec: the main button is the next step, with no "No LP yet" line over it (C29).
+    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29 (Sepolia 16 Dec): a
+    // funded wallet was told "Get test funds"; the button now names the missing LP.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get test funds")
-    expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(`No ${market.pairLabel} LP`)
     // Nothing under the action card.
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
   })

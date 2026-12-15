@@ -275,7 +275,11 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         call = { kind: "borrow", marketId, reserveId, amount, fee: feeOn("borrow", amount) }
       } else {
         const owed = await readDebt(chain, account, reserve.reserveId)
-        const requested = amount < owed && intent.amountUsd6 < (debt?.debtSharesUsd6 ?? debtBefore) ? amount : owed
+        // An amount within 5 bps of the debt is a full repay (#25): the "Outstanding debt" figure was read a moment ago
+        // and interest has grown since, so repaying it exactly left dust (health 59.2M, "Repay debt first" on Remove).
+        // A full repay pulls the debt plus a buffer and the router returns what the debt does not take.
+        const nearFull = amount * 10_000n >= owed * 9_995n
+        const requested = amount < owed && !nearFull && intent.amountUsd6 < (debt?.debtSharesUsd6 ?? debtBefore) ? amount : owed
         if (requested <= 0n) throw new CurrentActionError("No repayable debt for this amount.")
         const full = requested === owed
         const approval = full ? owed + owed / 200n + 1n : requested

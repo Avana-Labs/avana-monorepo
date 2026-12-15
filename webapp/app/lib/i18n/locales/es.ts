@@ -2650,6 +2650,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "No se encontraron tokens.",
   "Pick {symbol}": "Elegir {symbol}",
   "Search by name, symbol, or pool": "Busca por nombre, símbolo o pool",
+  "No {pair} LP": "Sin LP de {pair}",
 }
 
 export default dict

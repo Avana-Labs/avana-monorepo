@@ -2518,6 +2518,7 @@ const dict: TranslationDictionary = {
   "No tokens found.": "لم يتم العثور على رموز.",
   "Pick {symbol}": "اختر {symbol}",
   "Search by name, symbol, or pool": "ابحث بالاسم أو الرمز أو المجمع",
+  "No {pair} LP": "لا يوجد LP لـ {pair}",
 }
 
 export default dict

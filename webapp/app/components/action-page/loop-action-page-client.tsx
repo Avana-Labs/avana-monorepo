@@ -73,7 +73,7 @@ import {
 } from "@/app/lib/loop-system/deleverage-repay"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
-import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -829,7 +829,14 @@ export function LoopActionPageClient({
   // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
   // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
-  const unpledgedBand = market?.bands.find((band) => (walletLpByMarket?.[band.slug] ?? 0n) > 0n)
+  // The wallet's LP NFTs as the chain read finds them (Uniswap v4 included), for a page where the Borrow session has
+  // not read them yet: the Loop then still sees LP the Borrow picker lists (#30).
+  const walletLps = useWalletLpPositions(walletId)
+  const unpledgedBand = market?.bands.find(
+    (band) =>
+      (walletLpByMarket?.[band.slug] ?? 0n) > 0n ||
+      Boolean(walletLps?.some((lp) => lp.market?.poolSlug === band.slug && lp.market.valueUsd6 > 0n)),
+  )
   // D5: the pledge comes back to this Loop: the market page that embeds it, or this full page with its own close
   // target, so the next step opens the loop.
   const pledgeReturnHref =
@@ -996,9 +1003,8 @@ export function LoopActionPageClient({
               },
             }
           : market
-            ? {
-                action: testFundsStep(walletId, t("Get test funds")),
-              }
+            ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet (#29).
+              { reason: t("No {pair} LP").replace("{pair}", market.pairLabel) }
             : null
 
   return (
