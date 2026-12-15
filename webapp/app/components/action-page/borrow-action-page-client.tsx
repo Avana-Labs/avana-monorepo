@@ -1626,12 +1626,8 @@ export function BorrowActionPageClient({
   const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
-      ? {
-          action: {
-            label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
-            ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
-          },
-        }
+      ? // Nothing borrowed: the button says so, the same on every Repay form (#44), instead of "Borrow Asset".
+        { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {
             // Get LP that failed is worth running again: the button reads "Try again" and runs it.

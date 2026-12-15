@@ -1,11 +1,10 @@
 "use client"
 
-import Link from "next/link"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { ActionCard } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { ProcessingNarration } from "@/app/components/action-page/processing-narration"
-import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
+import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { getProcessingTitle } from "@/app/lib/action-system/action-page-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -13,12 +12,11 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 export function ActionProcessingStage({
   verb,
   preview,
-  closeHref,
-  onClose,
   stage = "processing",
 }: {
   verb: string
   preview: ActionPreviewUi | null
+  /** Kept for callers; the page's own close button leaves the action running. */
   closeHref?: string
   onClose?: () => void
   stage?: ActionStage
@@ -61,25 +59,9 @@ export function ActionProcessingStage({
         </div>
       </ActionCard>
 
-      {/* The wallet's own prompts (approvals, signatures, the transaction), marked as each one happens. */}
-      <ActionWalletSteps steps={preview?.walletSteps} actionLabel={verb} live />
-
-      {closeHref ? (
-        <Link
-          href={closeHref}
-          className="flex h-12 w-full items-center justify-center rounded-full border border-border bg-surface-raised text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover"
-        >
-          {t("Keep running")}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-12 w-full rounded-full border border-border bg-surface-raised text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover"
-        >
-          {t("Keep running")}
-        </button>
-      )}
+      {/* One pending screen for every action, the swap's (#14, #23): no second "Wallet steps" list, and the button
+          says what is happening instead of "Keep running". The page's close button still leaves it running. */}
+      <ActionMainButton state={{ kind: "working", label: sandbox ? undefined : "Confirm in wallet" }} />
     </div>
   )
 }

@@ -274,14 +274,8 @@ export function HomeSwapAction() {
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
-      risk:
-        priceImpactPct >= HIGH_PRICE_IMPACT_PCT
-          ? {
-              level: "danger",
-              title: t("Large price difference"),
-              message: t("You will receive significantly less than the current market value."),
-            }
-          : null,
+      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button, #12).
+      risk: null,
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
@@ -387,6 +381,12 @@ export function HomeSwapAction() {
       })
       setStage("success")
     } catch (error) {
+      // A rejection in the wallet goes quietly back to the form with the amounts kept, as Uniswap does (#41).
+      const message = error instanceof Error ? error.message : ""
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) {
+        setStage("configure")
+        return
+      }
       setOutcome({ tone: "error", message: actionErrorMessage(error, t("Swap failed.")) })
       setStage("error")
     } finally {

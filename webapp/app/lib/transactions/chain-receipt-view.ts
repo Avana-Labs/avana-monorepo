@@ -86,8 +86,11 @@ export function chainReceiptView(input: {
     pair !== null &&
     (kind === "pledge" || kind === "add-liquidity" || kind === "remove" || (kind === "collect-fees" && amounts.length === 2))
 
+  // A confirmed action reads as the swap page's receipt (#8): "Swap successful", "50 GHO swapped for 49.96 USDT".
+  const confirmed = action !== null && facts.status !== "pending" && facts.status !== "reverted" && kind !== "transaction"
   let title = verb
-  if (swap) title = `Swap ${first.token.symbol} for ${second.token.symbol}`
+  if (confirmed) title = `${verb} successful`
+  else if (swap) title = `Swap ${first.token.symbol} for ${second.token.symbol}`
   else if (showsPair) title = `${verb} ${pair[0]} / ${pair[1]}`
   else if (first) title = `${verb} ${first.token.symbol}`
 
@@ -109,7 +112,9 @@ export function chainReceiptView(input: {
         ? "Waiting for this transaction to be included in a block."
         : facts.status === "reverted"
           ? "The transaction reverted."
-          : null,
+          : swap
+            ? `${labelOf(first)} swapped for ${labelOf(second)}`
+            : null,
     symbol: showsPair ? pair[0] : (first?.token.symbol ?? ""),
     ...(showsPair ? { pairSymbol: pair[1] } : {}),
     amountRowLabel,

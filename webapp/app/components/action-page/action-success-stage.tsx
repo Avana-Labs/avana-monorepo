@@ -59,8 +59,10 @@ export function ActionSuccessStage({
   // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name
   // the pair instead of a grey icon and the hash (B1w, 15 Dec Sepolia run).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
-  const pairMatch = receipt?.amountLabel.match(PAIR) ?? receipt?.marketValue?.trim().match(PAIR)
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
+  // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
+  const tokenAmount = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord)
+  const pairMatch = receipt?.amountLabel.match(PAIR) ?? (tokenAmount ? null : receipt?.marketValue?.trim().match(PAIR))
   const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
   // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no

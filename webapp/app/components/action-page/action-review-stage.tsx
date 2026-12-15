@@ -8,8 +8,6 @@ import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-p
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { SwapStyleFieldStack } from "@/app/components/action-page/swap-style-field"
 import {
-  ActionCard,
-  ActionInfoRow,
   ActionSummary,
   actionSummaryRows,
   claimSummaryRows,
@@ -81,10 +79,6 @@ export function ActionReviewStage({
   // A claim's total: Borrow's "Total fees" or Umbrella's "Claim total".
   const isClaimReview = preview.rateLabel === "Claim total" || preview.rateLabel === CLAIM_FEES_TOTAL_LABEL
   const riskShown = !isClaimReview && Boolean(preview.risk?.title && preview.risk.message)
-  // The risk banner already surfaces warnings[0] for leveraged actions, so suppress the
-  // duplicate "Note" row when it repeats the message the banner is showing.
-  const noteWarning =
-    preview.warnings[0] && !(riskShown && preview.warnings[0] === preview.risk?.message) ? preview.warnings[0] : null
   const sellCard = (
     <ActionAmountCard
       label={amountLabel ?? preview.amountTitle ?? "Amount"}
@@ -148,18 +142,7 @@ export function ActionReviewStage({
         <ActionRiskBanner level={preview.risk!.level} title={preview.risk!.title!} message={preview.risk!.message!} />
       ) : null}
 
-      {noteWarning ? (
-        // A note is a sentence, not a figure: it sits under its label at the card's full width and wraps, where a
-        // label-and-value row squeezed it beside "Note" and let it run past the card (SQ17).
-        <ActionCard data-testid="action-review-note">
-          <ActionInfoRow
-            label="Note"
-            // Plain text, not the animated figure: its inline-block span and the value cell never wrap, so the sentence ran past the card.
-            value={<span className="block whitespace-normal">{noteWarning}</span>}
-            className="flex-col items-start gap-1 [&>div:last-child]:w-full [&>div:last-child]:font-normal [&>div:last-child]:[overflow-wrap:anywhere]"
-          />
-        </ActionCard>
-      ) : null}
+      {/* No "Note" box (#18, #32): the review states figures; a sentence of caveats is not shown as a card. */}
 
       {/* No "Wallet steps / Confirm in wallet" block: every action is one confirmation, and the button says what it does (B1y). */}
 

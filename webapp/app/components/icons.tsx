@@ -28,6 +28,7 @@ import {
   DollarCircleIcon as _DollarCircleIcon,
   Droplets as _Droplets,
   EnteringGeoFenceIcon as _EnteringGeoFence,
+  FuelStationIcon as _FuelStation,
   ExternalLink as _ExternalLink,
   Eye as _Eye,
   EyeOff as _EyeOff,
@@ -187,6 +188,7 @@ export const Sparkles: IconComponent = /*#__PURE__*/ makeIcon(_Sparkles)
 export const SquareLock02: IconComponent = /*#__PURE__*/ makeIcon(_SquareLock02)
 export const SunMedium: IconComponent = /*#__PURE__*/ makeIcon(_SunMedium)
 export const Target: IconComponent = /*#__PURE__*/ makeIcon(_Target)
+export const FuelStation: IconComponent = /*#__PURE__*/ makeIcon(_FuelStation)
 export const TrendingUp: IconComponent = /*#__PURE__*/ makeIcon(_TrendingUp)
 export const Trophy: IconComponent = /*#__PURE__*/ makeIcon(_Trophy)
 export const Umbrella: IconComponent = /*#__PURE__*/ makeIcon(_Umbrella)

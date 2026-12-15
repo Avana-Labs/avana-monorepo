@@ -179,7 +179,7 @@ describe("/transactions/[hash] on a chain", () => {
     state.client = chainClient({ minedAt: () => 100n })
     await renderPage(HASH)
 
-    await waitFor(() => expect(screen.getByText("Deposit USDC")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
     expect(receipt).toHaveTextContent("1,000 USDC")
@@ -203,7 +203,7 @@ describe("/transactions/[hash] on a chain", () => {
     state.client = chainClient({ minedAt: () => 100n })
     await renderPage(HASH)
 
-    await waitFor(() => expect(screen.getByText("Deposit USDC")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
@@ -223,7 +223,7 @@ describe("/transactions/[hash] on a chain", () => {
       document.dispatchEvent(new Event("visibilitychange"))
     })
     await waitFor(() => expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed"))
-    expect(screen.getByText("Deposit USDC")).toBeInTheDocument()
+    expect(screen.getByText("Deposit successful")).toBeInTheDocument()
   })
 
   it("links to Etherscan while the receipt loads, before services/convex answers", async () => {
@@ -262,7 +262,7 @@ describe("/transactions/[hash] on a chain", () => {
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"))
     })
-    await waitFor(() => expect(screen.getByText("Deposit USDC")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expectEtherscanButton()
   })

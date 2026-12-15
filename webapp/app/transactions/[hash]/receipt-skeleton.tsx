@@ -13,7 +13,7 @@ function Bar({ className }: { className?: string }) {
 export const RECEIPT_ROW_CLASS =
   "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5"
 
-/** The rows a receipt usually lists: amount, value and Avana's fee (the rest open under Show more). */
+/** The rows a receipt usually lists: amount, value and Avana's fee (the rest show under them). */
 const ROW_VALUE_WIDTHS = ["w-24", "w-16", "w-14"]
 
 /**
@@ -58,10 +58,6 @@ export function ReceiptSkeleton() {
                 </span>
               </div>
             ))}
-          </div>
-
-          <div className="mx-auto block py-2 text-[12px] text-muted-foreground">
-            <Bar className="w-16" />
           </div>
 
           <div className="border-t border-dashed border-border pt-2">

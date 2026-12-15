@@ -50,7 +50,7 @@ describe("chainReceiptView", () => {
     expect(data).toMatchObject({
       tone: "confirmed",
       statusLabel: "Confirmed",
-      title: "Borrow GHO",
+      title: "Borrow successful",
       symbol: "GHO",
       amountRowLabel: "Borrow",
       amountLabel: "2,000 GHO",
@@ -79,7 +79,7 @@ describe("chainReceiptView", () => {
       }),
     )
     expect(data).toMatchObject({
-      title: "Remove WETH / USDC",
+      title: "Remove successful",
       symbol: "WETH",
       pairSymbol: "USDC",
       amountLabel: "1 WETH + 3,000 USDC",
@@ -94,7 +94,8 @@ describe("chainReceiptView", () => {
       market: { label: "CoW Protocol", pair: null, spoke: null },
     })
     expect(view(mined, swap).data).toMatchObject({
-      title: "Swap ETH for USDC",
+      title: "Swap successful",
+      description: "1 ETH swapped for 2,900 USDC",
       amountRowLabel: "Sold",
       amountLabel: "1 ETH",
       amountUsd: 3_000,
@@ -145,13 +146,13 @@ describe("chainReceiptView", () => {
       mined,
       action({ kind: "collect-fees", amounts: [token("WETH", 18, 10n ** 17n), token("USDC", 6, 300_000_000n)], market: pool }),
     )
-    expect(fees.data.title).toBe("Collect fees WETH / USDC")
+    expect(fees.data.title).toBe("Collect fees successful")
     expect(view({ ...mined, blockNumber: null }, null, "collect-fees").data.title).toBe("Collect fees")
 
     const rewards = view(
       mined,
       action({ kind: "claim", amounts: [token("GHO", 18, 10n ** 18n), token("USDC", 6, 1_000_000n)], market: pool }),
     )
-    expect(rewards.data.title).toBe("Claim GHO")
+    expect(rewards.data.title).toBe("Claim successful")
   })
 })
