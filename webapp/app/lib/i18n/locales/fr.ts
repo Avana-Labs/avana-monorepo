@@ -2608,6 +2608,7 @@ const dict: TranslationDictionary = {
   "Pick {symbol}": "Choisir {symbol}",
   "Search by name, symbol, or pool": "Rechercher par nom, symbole ou pool",
   "No {pair} LP": "Aucun LP {pair}",
+  "How does Umbrella staking work?": "Comment fonctionne le staking Umbrella ?",
 }
 
 export default dict

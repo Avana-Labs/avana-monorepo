@@ -2514,6 +2514,7 @@ const dict: TranslationDictionary = {
   "Pick {symbol}": "{symbol} 선택",
   "Search by name, symbol, or pool": "이름, 심볼 또는 풀로 검색",
   "No {pair} LP": "{pair} LP 없음",
+  "How does Umbrella staking work?": "Umbrella 스테이킹은 어떻게 작동하나요?",
 }
 
 export default dict

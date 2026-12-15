@@ -370,14 +370,8 @@ export function UmbrellaSidebar({
             message: "Your stake can lose value when Umbrella covers eligible deficits, including during cooldown.",
           }
         : null,
-    warnings:
-      tab === "cooldown"
-        ? [
-            plan.partial
-              ? "Your cooling stake continues to earn rewards and remains slashable."
-              : "Cooldown applies to your full staking balance. Stake remains slashable during cooldown.",
-          ]
-        : [],
+    // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
+    warnings: [],
     ...(walletSteps ? { walletSteps } : {}),
   }
 

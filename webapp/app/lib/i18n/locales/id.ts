@@ -2553,6 +2553,7 @@ const dict: TranslationDictionary = {
   "Pick {symbol}": "Pilih {symbol}",
   "Search by name, symbol, or pool": "Cari nama, simbol, atau pool",
   "No {pair} LP": "Tidak ada LP {pair}",
+  "How does Umbrella staking work?": "Bagaimana staking Umbrella bekerja?",
 }
 
 export default dict

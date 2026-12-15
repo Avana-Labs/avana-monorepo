@@ -124,7 +124,8 @@ export function suggestedPrompts({
   if (topDebt && healthFactor != null && Number.isFinite(healthFactor)) prompts.push("Raise my health factor")
   if (topSupply) prompts.push(`What am I earning on ${topSupply.symbol}?`)
   if (!topDebt && !topSupply) prompts.push("Supply 100 GHO", "Where can I earn the most?")
-  prompts.push("Stake 100 GHO in Umbrella")
+  // A question, not a fixed "Stake 100 GHO": it stays true after a stake (#35).
+  prompts.push("How does Umbrella staking work?")
   return [...new Set(prompts)].slice(0, 4)
 }
 
