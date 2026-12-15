@@ -10,6 +10,7 @@
 // requires `CONVEX_SESSION_SECRET`, compared in constant time, and fails closed when it is unset.
 
 import { v } from "convex/values";
+import { awardClientQuest } from "./lib/clientQuests.ts";
 import { codedError } from "./codedError";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
@@ -47,6 +48,8 @@ export const open = mutation({
     if (!SESSION_ID.test(sessionId)) throw codedError("INVALID_SESSION: sessionId is a lower-case SHA-256 hex digest");
     if (!WALLET.test(w)) throw codedError("INVALID_SESSION: wallet is a 20-byte address");
     if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + MAX_SESSION_MS + CLOCK_SKEW_MS) throw codedError("INVALID_SESSION: expiry must be within 7 days");
+    // Signing in is how a wallet connects: it completes the "Connect your wallet" quest (once; a repeat awards nothing).
+    await awardClientQuest(ctx, w, "connect-wallet", now);
     const existing = await ctx.db.query("siweSessions").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).unique();
     if (existing) {
       if (existing.wallet !== w) throw codedError("INVALID_SESSION: session belongs to another wallet");
