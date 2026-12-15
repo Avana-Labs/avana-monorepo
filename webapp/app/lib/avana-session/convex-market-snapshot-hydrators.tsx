@@ -9,7 +9,6 @@
  * this module must NOT open a second prices query.
  */
 import { useContext, useEffect, useMemo } from "react"
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
@@ -18,6 +17,7 @@ import { useBorrowSessionContext, useLendSessionContext } from "./avana-sessions
 import type { ProductRuntimeScope } from "./product-runtime-scope"
 import { withMarketVisuals } from "@/app/lib/markets/with-visuals"
 import { useMarketVisuals } from "@/app/lib/markets/use-market-visuals"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntimeScope }) {
   const borrow = useBorrowSessionContext()
@@ -26,7 +26,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
   const priceStatus = useContext(PriceStatusContext)
   // One reactive subscription for all products instead of one per product. The rows carry
   // `scope`, so we partition client-side. Skipped on routes that do not need catalogs.
-  const rawSnapshots = useQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
+  const rawSnapshots = useFastQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
   // The icons come apart from the rows (`markets.listMarketVisuals`), so each sample re-sends only the numbers.
   const visuals = useMarketVisuals(scope.marketSnapshots)
   const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])

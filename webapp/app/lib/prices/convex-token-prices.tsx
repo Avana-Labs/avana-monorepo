@@ -12,6 +12,7 @@ import type { CurrencyCode } from "@/app/components/display-preferences"
 import { validatedConvexPriceMap } from "./validated-convex-price"
 import { registerPriceSubscription } from "./price-subscription-telemetry"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /** A failing prices query must never take the page down: the subscriber just stops publishing. */
 class TokenPricesErrorBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
@@ -38,8 +39,8 @@ function ConvexTokenPricesQuery({
   seed?: Record<string, number>
   onChange: (live: LivePrices) => void
 }) {
-  const snapshot = useQuery(api.prices.getPriceSnapshot, {})
-  const providerStatus = useQuery(api.prices.getPriceStatus, {})
+  const snapshot = useFastQuery(api.prices.getPriceSnapshot, {})
+  const providerStatus = useFastQuery(api.prices.getPriceStatus, {})
   React.useEffect(() => {
     const route = typeof window === "undefined" ? "" : window.location.pathname
     return registerPriceSubscription(route)

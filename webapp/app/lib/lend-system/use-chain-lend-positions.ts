@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef } from "react"
-import { useAction, useConvexAuth, useQuery } from "convex/react"
+import { useAction, useConvexAuth} from "convex/react"
 import type { Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
@@ -16,6 +16,7 @@ import {
   type LendBasisCursor,
   type OlderHistoryLike,
 } from "@/app/lib/lend-system/lend-principal"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /** How often the wallet's supplies are re-read at the chain head. */
 export const LEND_POSITIONS_REFRESH_MS = 15_000
@@ -42,7 +43,7 @@ export function useChainLendPositions(walletId: string) {
   const session = useLendSessionContext()
   const { hydratePositions, state } = session
   const wallet = isAddress(walletId) ? walletId : undefined
-  const hubAssets = useQuery(api.hubAssets.list, wallet ? {} : "skip") as readonly LendHubAsset[] | undefined
+  const hubAssets = useFastQuery(api.hubAssets.list, wallet ? {} : "skip") as readonly LendHubAsset[] | undefined
   const older = useAction(api.wallet.history.older) as unknown as (args: {
     chainId: number
     wallet: string

@@ -6,12 +6,13 @@ import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { useBorrowSessionContext, useLoopSessionContext } from "./avana-sessions-context"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 function LoopMarketsSubscription({ walletId }: { walletId: string }) {
   const { hydrateMarkets, hydratePositionRefs } = useLoopSessionContext()
   // A Loop market is a Borrow LP market × a debt reserve: its debt figures are the Borrow session's.
   const { getBorrowableAssetsForMarket } = useBorrowSessionContext()
-  const rows = useQuery(api.loop.markets, {})
+  const rows = useFastQuery(api.loop.markets, {})
   const refs = useQuery(api.loop.positionsForWallet, isAddress(walletId) ? { wallet: walletId } : "skip")
   useEffect(() => {
     if (rows) hydrateMarkets(loopMarketsFromRows(rows, (slug) => ({ assets: getBorrowableAssetsForMarket(slug) })))

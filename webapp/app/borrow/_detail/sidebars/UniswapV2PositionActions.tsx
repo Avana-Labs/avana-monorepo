@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { useQuery } from "convex/react"
 import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
@@ -13,6 +12,7 @@ import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-syst
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 const wrapperAbi = parseAbi([
   "function POSITIONS() view returns (address)",
@@ -27,7 +27,7 @@ const lpAbi = parseAbi([
 
 export function UniswapV2PositionActions({ marketId, wallet }: { marketId: string; wallet: string }) {
   const { t } = useTranslation()
-  const markets = useQuery(api.collateralMarkets.listLite, {})
+  const markets = useFastQuery(api.collateralMarkets.listLite, {})
   const market = markets?.find((row) => row.slug === marketId && row.active)
   const nfts = useWalletLpPositions(wallet)?.filter((row) => row.venue === "uniswap-v2" && row.market?.poolSlug === marketId) ?? []
   const [amount, setAmount] = useState("")
