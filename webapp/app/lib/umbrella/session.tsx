@@ -6,6 +6,7 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useWalletGate, useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
+import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
 
 type Market = Awaited<ReturnType<typeof readUmbrellaMarket>>
 type Position = Awaited<ReturnType<typeof readUmbrellaPosition>>
@@ -103,15 +104,16 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
   }, [account, groups])
 
   useEffect(() => {
+    // No timer: read on open, when the tab comes back, and after this wallet's own transactions move.
     const refreshVisible = () => {
       if (!document.hidden) void refresh()
     }
     refreshVisible()
-    const interval = window.setInterval(refreshVisible, 15_000)
     document.addEventListener("visibilitychange", refreshVisible)
+    const unsubscribe = subscribeChainProgress(refreshVisible)
     return () => {
       generation.current++
-      window.clearInterval(interval)
+      unsubscribe()
       document.removeEventListener("visibilitychange", refreshVisible)
     }
   }, [refresh])

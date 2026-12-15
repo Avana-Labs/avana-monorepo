@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   }
 
   const client = batchedClient(settings.rpcUrl, settings.chainId);
-  const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, client as PublicClient, settings.rpcUrl) : null;
+  const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, createPublicClient({ transport: http(settings.rpcUrl) }) as PublicClient, settings.rpcUrl) : null;
   const sourceUrl = config.feedMirror?.sourceRpcUrl ?? "";
   const redactSource = (m: string) => (sourceUrl.length >= 8 ? m.split(sourceUrl).join("<source RPC>") : m);
   log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, uptimeHeartbeat: uptime !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
@@ -168,8 +168,9 @@ async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string
   const password = readFileSync(c.ocrPasswordFile, "utf8").replace(/\r?\n$/, "");
   const accounts = await Promise.all(c.ocrKeystores.map(async (f) => privateKeyToAccount(await decryptKeystore(readFileSync(f, "utf8"), password))));
   const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
-  // The source is a public chain's Aave oracle (Ethereum): its reads share one Multicall3 call.
-  const source = batchedClient(c.sourceRpcUrl, 1);
+  // Plain clients, never Multicall3: an OCR2 aggregator answers latestRoundData only to an allowed caller and reverts
+  // "No access" for the Multicall3 contract (17:41 UTC 15 Dec, after batching went live).
+  const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
   log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
   // The source RPC is the operator's endpoint (an API key in its path): never in a log line.
   const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<source RPC>") : m);
