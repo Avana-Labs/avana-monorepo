@@ -129,6 +129,7 @@ const CONNECTORS = [
   { name: "Aave v4", symbol: "AAVE", note: "Markets and positions" },
   { name: "Uniswap v4", symbol: "UNI", note: "Pools and LP" },
   { name: "CoW Swap", symbol: "COW", note: "Swaps" },
+  { name: "Balancer", symbol: "BAL", note: "LP collateral" },
 ] as const
 
 /**

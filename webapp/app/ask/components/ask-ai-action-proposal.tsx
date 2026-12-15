@@ -1,5 +1,6 @@
 "use client"
 
+import { Check } from "lucide-react"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -102,6 +103,22 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
   const inline = useMediaQuery("(min-width: 768px)")
   const [inlineOpen, setInlineOpen] = useState(true)
+  // "Done" line once the action's receipt shows, as Claude ends a task with a summary (B1z15).
+  const [done, setDone] = useState(false)
+  const inlineRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (done) return
+    const root = inline ? inlineRef.current : dialogOpen ? document.body : null
+    if (!root) return
+    const check = () => {
+      const scope = inline ? root : document.querySelector("[data-ask-ai-proposal-dialog]")
+      if (scope?.querySelector("[data-testid=action-success-stage]")) setDone(true)
+    }
+    check()
+    const observer = new MutationObserver(check)
+    observer.observe(root, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [inline, inlineOpen, dialogOpen, done])
   const setOpen = (open: boolean) => (inline ? setInlineOpen(open) : setDialogOpen(open))
   const anchorRef = useRef<HTMLSpanElement>(null)
   // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
@@ -162,6 +179,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
         <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
         {inlineOpen ? (
           <div
+            ref={inlineRef}
             className="w-full max-w-[480px] rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
             data-ask-ai-proposal-dialog=""
             data-testid="ask-ai-proposal-inline"
@@ -175,6 +193,12 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
             {label}
           </button>
         )}
+        {done ? (
+          <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
+            <Check aria-hidden className="size-4 text-brand" />
+            {t("Done")}: {label}
+          </p>
+        ) : null}
       </>
     )
   }
@@ -196,6 +220,12 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
           </ActionInSheetContext.Provider>
         </SheetContent>
       </Dialog>
+      {done ? (
+        <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
+          <Check aria-hidden className="size-4 text-brand" />
+          {t("Done")}: {label}
+        </p>
+      ) : null}
     </>
   )
 }
