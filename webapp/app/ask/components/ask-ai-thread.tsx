@@ -1,6 +1,7 @@
 "use client"
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { useSmoothText } from "@convex-dev/agent/react"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
@@ -137,8 +138,18 @@ function SourcesPart({ sources }: { sources: Source[] }) {
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
 }
 
-function DirectAssistantPart({ part }: { part: ThreadMessage["content"][number] }) {
-  if (part.type === "text") return <AskAIMarkdown text={part.text} />
+/**
+ * A reply still being written: the server sends it in word chunks every quarter second, so the text is played out
+ * at a steady pace instead of jumping in blocks (B1z15). A finished reply shows whole.
+ */
+function StreamingText({ text, streaming }: { text: string; streaming: boolean }) {
+  // Set once: a reply that finishes mid-play keeps playing to its end instead of jumping.
+  const [visible] = useSmoothText(text, { startStreaming: streaming })
+  return <AskAIMarkdown text={visible} />
+}
+
+function DirectAssistantPart({ part, streaming }: { part: ThreadMessage["content"][number]; streaming?: boolean }) {
+  if (part.type === "text") return <StreamingText text={part.text} streaming={Boolean(streaming)} />
   if (part.type !== "data") return null
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
   if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
@@ -209,7 +220,7 @@ function DirectAssistantMessage({
           // for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive />
         ) : (
-          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} />)
+          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} streaming={message.status?.type === "running"} />)
         )}
         {failed ? (
           <ErrorState
