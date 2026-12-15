@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
@@ -111,6 +111,8 @@ describe("ActionSuccessStage", () => {
     // info icon) must not.
     await waitFor(() => expect(screen.getByText("1.000000 ETH")).toBeInTheDocument())
     expect(screen.getByText("Pledge")).toBeInTheDocument()
+    // Market sits under Show more, so the receipt fits without scrolling (B1g).
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }))
     expect(screen.getByText("Market")).toBeInTheDocument()
     // Three info-row tooltips (amount + market + fee) — no orphan "rate" tooltip row.
     expect(screen.getAllByRole("button", { name: /more info/i })).toHaveLength(3)

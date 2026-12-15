@@ -62,8 +62,28 @@ function publish(next: readonly WalletStepEvent[]) {
   for (const listener of listeners) listener()
 }
 
+/** Whether the last send was cancelled in the wallet: the review then says so in one short line (B1z6). */
+let cancelled = false
+const cancelListeners = new Set<() => void>()
+export function reportWalletCancelled(value: boolean) {
+  if (cancelled === value) return
+  cancelled = value
+  for (const listener of [...cancelListeners]) listener()
+}
+export function walletCancelled(): boolean {
+  return cancelled
+}
+export function subscribeWalletCancelled(listener: () => void): () => void {
+  cancelListeners.add(listener)
+  return () => {
+    cancelListeners.delete(listener)
+  }
+}
+
 export function resetWalletStepProgress() {
+  reportWalletCancelled(false)
   if (events.length > 0) publish([])
+  if (Object.keys(chain).length > 0) resetChainProgress()
 }
 
 export function reportWalletStep(event: WalletStepEvent) {
@@ -99,4 +119,37 @@ export function walletStepStatuses(steps: readonly WalletStep[], log: readonly W
     if (index >= 0) statuses[index] = event.phase
   }
   return statuses
+}
+
+/*
+ * The chain side of the action in flight, after the wallet answers: the hash once it is sent, the block once it is
+ * mined. The processing stage narrates these real steps instead of timed lines (B1m, 15 Dec Sepolia run).
+ */
+export type ChainProgress = { hash?: string; block?: bigint | number | null; sentAt?: number; chainId?: number }
+let chain: ChainProgress = {}
+const chainListeners = new Set<() => void>()
+
+export function reportChainProgress(next: ChainProgress) {
+  // A new transaction (an approval, then the action) starts its own wait: no block yet, a fresh seconds count.
+  chain =
+    next.hash && next.hash !== chain.hash
+      ? { ...chain, block: undefined, ...next, sentAt: chain.hash || !chain.sentAt ? Date.now() : chain.sentAt }
+      : { ...chain, ...next }
+  for (const listener of chainListeners) listener()
+}
+
+export function resetChainProgress() {
+  chain = {}
+  for (const listener of chainListeners) listener()
+}
+
+export function chainProgress(): ChainProgress {
+  return chain
+}
+
+export function subscribeChainProgress(listener: () => void): () => void {
+  chainListeners.add(listener)
+  return () => {
+    chainListeners.delete(listener)
+  }
 }

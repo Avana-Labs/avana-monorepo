@@ -291,7 +291,8 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
     // The highest leverage the market allows, the slider's end (L10).
     { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
-    { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
+    // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
+    { id: "netApyAtMax", label: t("Net APY"), value: market.swapFeeApr > 0 ? pct(market.netApyAtMax) : t("No fee data") },
     {
       id: "feeType",
       label: t("Swap fee"),

@@ -142,6 +142,21 @@ describe("Uniswap quotes", () => {
     expect(order.minAmountOut).toBe((99_900_000_000_000_000_000n * 9_950n) / 10_000n)
   })
 
+  it("sells native ETH as the chain's WETH when no pool trades ETH itself, and wraps it first (16 Dec live check)", async () => {
+    const WETH: Address = "0x00000000000000000000000000000000000000e7"
+    const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
+    const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]
+    const reads = quoters({ v4: null, v3: 1_500_000n })
+    const provider = createUniswapSwapProvider(config({ pools, token: (id) => tokens[id] ?? null }), reads, () => 1_000)
+    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })
+
+    expect(quote.status).toBe("valid")
+    const order = provider.orderQuote(quote.id)!
+    expect(order.wrap).toBe(true)
+    expect(order.sell.address).toBe(WETH)
+    expect(order.amountIn).toBe(1_000_000_000_000_000n)
+  })
+
   it("quotes exactly the amount asked: 0.1 GHO is 10^17 base units, not toFixed's 6 more", async () => {
     const reads = quoters({ v4: 99_000n, v3: null })
     const provider = createUniswapSwapProvider(config(), reads, () => 1_000)

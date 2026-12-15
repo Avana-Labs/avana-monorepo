@@ -8,6 +8,7 @@ import { ProcessingNarration } from "@/app/components/action-page/processing-nar
 import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { getProcessingTitle } from "@/app/lib/action-system/action-page-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 
 export function ActionProcessingStage({
   verb,
@@ -23,6 +24,8 @@ export function ActionProcessingStage({
   stage?: ActionStage
 }) {
   const { t } = useTranslation()
+  const sandbox = useNetworkMode() === "sandbox"
+  void stage
   // The amount's last word names the token, unless it is not one: Remove's "25%" drew a grey "25%" circle (B1z2).
   const lastWord = preview?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const symbol = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : (preview?.assetSymbol ?? "Asset")
@@ -52,7 +55,8 @@ export function ActionProcessingStage({
               redundant across every action, so it's intentionally not rendered. */}
           <ProcessingNarration
             verb={verb}
-            waiting={stage === "approve_allowance" || stage === "wallet_sign" || stage === "processing"}
+            // On a chain the lines follow the real wallet and block (B1m); the Sandbox has no wallet and plays its own.
+            waiting={!sandbox}
           />
         </div>
       </ActionCard>

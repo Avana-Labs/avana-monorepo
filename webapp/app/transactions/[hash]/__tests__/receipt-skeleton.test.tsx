@@ -18,7 +18,8 @@ const plain = (className: string) => className.replace(TONE_CLASSES, "").replace
 function receiptBoxes(root: Element) {
   const card = root.firstElementChild!
   const inner = card.firstElementChild!
-  const [pillRow, centre, rows, barcode] = Array.from(inner.children)
+  const [pillRow, centre, rows, more, barcode] = Array.from(inner.children)
+  const text = centre!.children[1]!
   return {
     root: root.className,
     card: plain(card.className),
@@ -26,8 +27,10 @@ function receiptBoxes(root: Element) {
     pillRow: pillRow!.className,
     pill: plain(pillRow!.firstElementChild!.className),
     centre: centre!.className,
-    title: centre!.children[1]!.className,
-    receiptLine: centre!.children[2]!.className,
+    text: text.className,
+    title: text.children[0]!.className,
+    receiptLine: text.children[1]!.className,
+    more: more!.className.replace(/\s*(transition-colors|hover:text-foreground)/g, ""),
     rows: rows!.className,
     row: rows!.firstElementChild!.className,
     barcode: barcode!.className,

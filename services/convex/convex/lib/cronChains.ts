@@ -11,7 +11,7 @@
 export const CHAIN_IDS_ENV = "AVANA_CHAIN_IDS";
 
 /** Seconds between current-value samples of each chain. */
-export const SAMPLE_SECONDS = 60;
+export const SAMPLE_SECONDS = 300;
 /** Seconds between export pulls of each chain. */
 export const PULL_SECONDS = 60;
 
@@ -51,7 +51,7 @@ export function chainSchedule(chainId: number): ChainSchedule {
   const block = BLOCK_SECONDS[chainId];
   if (block === undefined) throw new Error(`no schedule for chain ${chainId}`);
   const slow = block >= 12;
-  return { chainId, sampleSeconds: SAMPLE_SECONDS, pullSeconds: PULL_SECONDS, intentSeconds: slow ? 12 : 4, merklCron: slow ? "17 * * * *" : "47 * * * *" };
+  return { chainId, sampleSeconds: SAMPLE_SECONDS, pullSeconds: PULL_SECONDS, intentSeconds: 12, merklCron: slow ? "17 * * * *" : "47 * * * *" };
 }
 
 /** Every scheduled chain with its intervals. */

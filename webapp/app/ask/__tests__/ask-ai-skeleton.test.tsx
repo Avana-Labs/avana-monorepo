@@ -15,7 +15,8 @@ describe("Ask AI loading body", () => {
     expect(screen.getByPlaceholderText(/Ask Avana about markets/)).toBeDisabled()
     for (const chip of ["Markets", "Positions", "Borrow", "Risk", "Stress test"]) expect(screen.getByText(chip)).toBeInTheDocument()
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
-    expect(container.querySelectorAll(".skeleton-shimmer").length).toBe(0)
+    // Only the side panels are grey while they load (B1d): the welcome and composer are real.
+    expect(container.querySelector("section")!.querySelectorAll(".skeleton-shimmer").length).toBe(0)
   })
 
   it("shows the message skeleton when reopening a stored chat", async () => {

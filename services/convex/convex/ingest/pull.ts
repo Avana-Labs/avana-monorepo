@@ -42,12 +42,13 @@ export const pull = internalAction({
     const exp = exportClient();
     for (let i = 0; i < PAGES_PER_RUN; i++) {
       const { checkpoint } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
+      // The export first: a run with nothing new (most minutes) reads no block from the RPC at all.
+      const page = await exp.pages(chainId, checkpoint ? BigInt(checkpoint.throughBlock) : null);
+      if (!page) break;
       if (checkpoint) {
         const block = await client.getBlock({ blockNumber: BigInt(checkpoint.throughBlock) });
         if (block.hash !== checkpoint.throughBlockHash) return rebuild(ctx, chainId);
       }
-      const page = await exp.pages(chainId, checkpoint ? BigInt(checkpoint.throughBlock) : null);
-      if (!page) break;
       const tip = await client.getBlock({ blockNumber: BigInt(page.toBlock) });
       if (tip.hash !== page.toBlockHash) throw new Error(`ingest ${chainId}: toBlock ${page.toBlock} hash differs from RPC`);
       const { applied } = await ctx.runMutation(internal.ingest.apply.applyPage, { chainId, page });

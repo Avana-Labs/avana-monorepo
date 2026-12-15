@@ -103,6 +103,31 @@ describe("discovery", () => {
     chain.logs = [];
     expect(await set.refresh()).toHaveLength(2);
   });
+
+  it("reads several adapters in one query and at most once per interval", async () => {
+    const chain = new FakeChain();
+    const OTHER = "0x00000000000000000000000000000000000000ad" as Address;
+    let queries = 0;
+    chain.getAccountCreatedLogs = async (adapters: Address | readonly Address[], from: bigint, to: bigint) => {
+      queries++;
+      expect(adapters).toEqual([ADAPTER, OTHER]);
+      return chain.logs.filter((l) => l.block >= from && l.block <= to).map((l) => ({ ...l, adapter: l.account === SICK ? ADAPTER : OTHER }));
+    };
+    let heads = 0;
+    chain.getBlockNumber = async () => (heads++, 30_000n);
+    let now = 0;
+    const set = new AccountSet(chain, [ADAPTER, OTHER], 0n, 10_000n, 60_000, () => now);
+    expect((await set.refreshFor(ADAPTER)).map((a) => a.account)).toEqual([SICK]);
+    expect((await set.refreshFor(OTHER)).map((a) => a.account)).toEqual([WELL]);
+    expect(heads).toBe(1);
+    now = 59_000;
+    await set.refreshFor(ADAPTER);
+    expect(heads).toBe(1);
+    now = 61_000;
+    await set.refreshFor(ADAPTER);
+    expect(heads).toBe(2);
+    expect(queries).toBe(4);
+  });
 });
 
 describe("liquidation pass", () => {

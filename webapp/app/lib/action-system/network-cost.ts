@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { chainIds, chainKey } from "@/app/lib/chains"
 import { chainRpcUrl } from "@/app/lib/web3/target-chain"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
@@ -116,24 +115,26 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
   useEffect(() => {
     if (!enabled) return undefined
     const key = chainKey(chainId)
-    const client = key && chainRpcUrl(key) ? chainPublicClient(chainId) : null
-    if (!client) {
+    if (!key || !chainRpcUrl(key)) {
       setGasPrice(null)
       return undefined
     }
     let cancelled = false
+    // The chain client (viem) loads on first read, so it stays out of the home page's first load.
     const read = () =>
-      // What the wallet sets aside (max fee per gas), not the bare base price: Sepolia's base read ~0 and the row said
-      // "~ $0.00" while each action burned ~0.0017 ETH (B1o, 15 Dec Sepolia run).
-      client.estimateFeesPerGas().then(
-        (fees) => {
-          const price = fees.maxFeePerGas ?? fees.gasPrice ?? null
-          if (!cancelled) setGasPrice(price)
-        },
-        () => {
-          if (!cancelled) setGasPrice(null)
-        },
-      )
+      import("@/app/lib/chain/public-client")
+        // What the wallet sets aside (max fee per gas), not the bare base price: Sepolia's base read ~0 and the row said
+        // "~ $0.00" while each action burned ~0.0017 ETH (B1o, 15 Dec Sepolia run).
+        .then(({ chainPublicClient }) => chainPublicClient(chainId)?.estimateFeesPerGas() ?? null)
+        .then(
+          (fees) => {
+            const price = fees?.maxFeePerGas ?? fees?.gasPrice ?? null
+            if (!cancelled) setGasPrice(price)
+          },
+          () => {
+            if (!cancelled) setGasPrice(null)
+          },
+        )
     void read()
     const timer = window.setInterval(() => void read(), GAS_PRICE_REFRESH_MS)
     return () => {

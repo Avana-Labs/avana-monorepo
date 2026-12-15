@@ -235,7 +235,8 @@ describe("Borrow pool card with no LP in the wallet", () => {
 
 // SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
-  it("names the pool and offers the wallet's LP as its balance, with Max", async () => {
+  // An LP position is pledged whole on a live chain: the amount is filled with the wallet's LP and read-only.
+  it("names the pool and fills the wallet's whole LP position", async () => {
     const session = sessionWith({ pledged: false })
     session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
     state.session = session
@@ -247,9 +248,7 @@ describe("Pledge with LP in the wallet", () => {
     expect(within(card).queryByText("USD")).toBeNull()
     expect(within(card).getByText("LP")).toBeInTheDocument()
     expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
-    const max = within(card).getByRole("button", { name: /Balance: \$32,330\.00/ })
-    fireEvent.click(max)
-    expect(within(card).getByRole("textbox")).toHaveValue("32,330")
+    expect(card).toHaveTextContent("32,330")
   })
 })
 
@@ -325,14 +324,14 @@ describe("Borrow Review (M21)", () => {
     fireEvent.click(reviewButton)
 
     const review = await screen.findByTestId("action-review-stage")
-    const title = within(review).getByRole("heading", { name: "Review borrow" })
+    // The page title stays above the review, in the same place as on the form (B1t); the review draws no heading.
+    expect(within(review).queryByRole("heading")).toBeNull()
     const collateral = within(review).getByTestId("action-context-selector-card")
     const amount = within(review).getByTestId("action-amount-card")
-    expect(follows(title, collateral)).toBe(true)
     expect(follows(collateral, amount)).toBe(true)
     expect(collateral).toHaveTextContent("Collateral")
     expect(amount).toHaveTextContent("Borrow")
-    // One Collateral card, under the title: nothing sits above the title.
+    // One Collateral card.
     expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
     // The two cards keep the form's gap between them.
     expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-2")

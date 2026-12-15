@@ -116,6 +116,15 @@ export class SupplySync {
     let checks = 0;
     let sends = 0;
     const order = [...this.queue].sort(([, x], [, y]) => Number(y.liquidated || y.pending !== undefined) - Number(x.liquidated || x.pending !== undefined));
+    // The due candidates' entitlement reads leave together (one Multicall3 call on a batched chain), not one per check.
+    const entitlements = new Map<string, Promise<{ ok: true; value: bigint } | { ok: false; error: unknown }>>();
+    if (!halted) {
+      for (const [key, c] of order) {
+        if (entitlements.size >= SYNC_CHECKS_PER_PASS) break;
+        if (c.pending || head < c.notBefore) continue;
+        entitlements.set(key, this.entitlement(c).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error })));
+      }
+    }
     for (const [key, c] of order) {
       if (checks >= SYNC_CHECKS_PER_PASS) break;
       const subject = { integrationId: c.target.integrationId, account: c.account, marketId: c.marketId };
@@ -138,7 +147,9 @@ export class SupplySync {
         }
         if (halted || head < c.notBefore) continue;
         checks++;
-        const entitlement = await this.chain.read<bigint>({ address: c.target.liquidationModule, abi: liquidationModuleAbi, functionName: "remintEntitlement", args: [c.account, c.marketId] });
+        const read = await (entitlements.get(key) ?? this.entitlement(c).then((value) => ({ ok: true as const, value })));
+        if (!read.ok) throw read.error;
+        const entitlement = read.value;
         if (entitlement === 0n) {
           this.queue.delete(key);
           continue;
@@ -198,6 +209,10 @@ export class SupplySync {
       known.attempts = 0;
       known.liquidated = true;
     }
+  }
+
+  private entitlement(c: Candidate): Promise<bigint> {
+    return this.chain.read<bigint>({ address: c.target.liquidationModule, abi: liquidationModuleAbi, functionName: "remintEntitlement", args: [c.account, c.marketId] });
   }
 
   /** The wallet an account belongs to (`AccountProxy.OWNER`), read once. */

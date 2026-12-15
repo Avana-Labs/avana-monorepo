@@ -44,6 +44,24 @@ export const listLite = query({
 });
 
 /**
+ * Only what the wallet balance reader needs (webapp `BalanceMarket`): every connected page loads this list, so it
+ * carries half of `listLite`'s bytes and arrives sooner.
+ */
+export const listForWallet = query({
+  args: { chainId: v.number() },
+  handler: async (ctx, { chainId }) =>
+    (await listMarkets(ctx, chainId, undefined)).map((m) => {
+      const x = m as typeof m & { lpVault?: string; riskModule?: string; integrationKind?: string };
+      return {
+        marketId: x.marketId, slug: x.slug, name: x.name, symbol: x.symbol, tokens: x.tokens, tickLower: x.tickLower, tickUpper: x.tickUpper,
+        ammProtocol: x.ammProtocol, integrationId: x.integrationId, vaultToken: x.vaultToken, vaultDecimals: x.vaultDecimals,
+        acceptedPrice: x.acceptedPrice, collateralFactorBps: x.collateralFactorBps, lpVault: x.lpVault, riskModule: x.riskModule,
+        integrationKind: x.integrationKind, pool: x.pool,
+      };
+    }),
+});
+
+/**
  * One market by `integrationId` and `marketId` (each integration's RiskModule numbers its own markets from 1). Without
  * `integrationId` the market ID must be listed by one integration only on the chain; an ID two integrations list is
  * refused rather than answered with either.

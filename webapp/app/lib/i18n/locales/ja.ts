@@ -2555,6 +2555,17 @@ const dict: TranslationDictionary = {
   "Suggested": "おすすめ",
   "Recent actions": "最近のアクション",
   "Connect a wallet to see your position here.": "ウォレットを接続すると、ここにポジションが表示されます。",
+  "Signed in your wallet": "ウォレットで署名済み",
+  "Sent to the network": "ネットワークに送信済み",
+  "Waiting for a block": "ブロックを待機中",
+  "Confirmed in block {block}": "ブロック {block} で確認済み",
+  "Nothing pledged yet": "まだ担保なし",
+  "Gas (ETH)": "ガス (ETH)",
+  "position": "ポジション",
+  "Sending": "送信中",
+  "Repay debt first": "先に返済してください",
+  "No fee data": "手数料データなし",
+  "Cancelled in wallet": "ウォレットでキャンセルされました",
 }
 
 export default dict

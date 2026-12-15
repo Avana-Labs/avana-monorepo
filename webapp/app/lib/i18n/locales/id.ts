@@ -2530,6 +2530,18 @@ const dict: TranslationDictionary = {
   "Suggested": "Saran",
   "Recent actions": "Tindakan terbaru",
   "Connect a wallet to see your position here.": "Hubungkan dompet untuk melihat posisi Anda di sini.",
+  "Signed in your wallet": "Ditandatangani di dompet Anda",
+  "Sent to the network": "Dikirim ke jaringan",
+  "Waiting for a block": "Menunggu blok",
+  "Confirmed in block {block}": "Dikonfirmasi di blok {block}",
+  "Updating your balances": "Memperbarui saldo Anda",
+  "Nothing pledged yet": "Belum ada yang dijaminkan",
+  "Gas (ETH)": "Biaya gas (ETH)",
+  "position": "posisi",
+  "Sending": "Mengirim",
+  "Repay debt first": "Lunasi utang dulu",
+  "No fee data": "Belum ada data biaya",
+  "Cancelled in wallet": "Dibatalkan di dompet",
 }
 
 export default dict

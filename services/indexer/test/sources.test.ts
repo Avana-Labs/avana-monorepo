@@ -135,7 +135,7 @@ describe("indexer sources", () => {
 
   it("indexes the manifest's chain over RPC_URL and RPC_URL_FALLBACK", () => {
     expect(sources.activeChains.map((c) => c.id)).toEqual([CHAIN_ID]);
-    expect(sources.chainSources()).toEqual({ [KEY]: { id: CHAIN_ID, rpc: ["http://127.0.0.1:1", "http://127.0.0.1:2"], ws: undefined, reorgWindow: 600, ethGetLogsBlockRange: 10_000 } });
+    expect(sources.chainSources()).toEqual({ [KEY]: { id: CHAIN_ID, rpc: ["http://127.0.0.1:1", "http://127.0.0.1:2"], ws: undefined, pollingInterval: sources.activeChains[0]!.blockTimeSeconds * 1_000, reorgWindow: 600, ethGetLogsBlockRange: 10_000 } });
   });
 
   it("follows no PoolManager on a chain whose manifest names none", () => {
@@ -147,5 +147,18 @@ describe("indexer sources", () => {
     expect(sources.poolManagerOf(pm(50))).toEqual({ address: addr(0x44), startBlock: 100 });
     expect(sources.poolManagerOf(pm(150))).toEqual({ address: addr(0x44), startBlock: 150 });
     expect(sources.poolManagerOf({ avana: { accessManager: { startBlock: 100 } } } as never)).toBeNull();
+  });
+
+  it("filters the PoolManager to the listed v4 pools by topic, so other pools' blocks are skipped", () => {
+    const ID = `0x${"ab".repeat(32)}`;
+    const m = {
+      avana: { integrations: [{ integrationId: 1, kind: "uniswap-v4" }, { integrationId: 2, kind: "uniswap-v3" }] },
+      markets: [{ integrationId: 1, pool: ID.toUpperCase().replace("0X", "0x") }, { integrationId: 1, pool: ID }, { integrationId: 2, pool: POOL }],
+    } as never;
+    expect(sources.v4PoolIds(m)).toEqual([ID]);
+    // This manifest lists no v4 pool: the swap filters name an id no pool has, never every pool.
+    const filter = sources.poolManagerFilter();
+    expect(filter.map((f) => f.event)).toEqual(["Initialize", "Swap", "ModifyLiquidity", "Donate"]);
+    expect(filter[1]).toEqual({ event: "Swap", args: { id: [`0x${"0".repeat(64)}`] } });
   });
 });

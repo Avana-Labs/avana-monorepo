@@ -36,7 +36,8 @@ type Candidate = { reserveId: bigint; debt: bigint; asset: Address; value: bigin
 type ExecutableDecision = Extract<Decision, { kind: "direct" | "flash" }>;
 type Prepared = { call: WriteCall; approval: boolean; sales?: readonly InventorySale[] };
 type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision; sales?: readonly InventorySale[] };
-const HEALTH_READ_BATCH = 32;
+// Health reads of one batch go out together, as one Multicall3 call where the chain has it (viemChain).
+const HEALTH_READ_BATCH = 512;
 
 export class LiquidationBot {
   private contracts?: Promise<readonly [Address, Address]>;

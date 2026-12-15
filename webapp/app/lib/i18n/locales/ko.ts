@@ -2491,6 +2491,18 @@ const dict: TranslationDictionary = {
   "Suggested": "추천",
   "Recent actions": "최근 활동",
   "Connect a wallet to see your position here.": "지갑을 연결하면 여기에서 포지션을 볼 수 있습니다.",
+  "Signed in your wallet": "지갑에서 서명됨",
+  "Sent to the network": "네트워크로 전송됨",
+  "Waiting for a block": "블록 대기 중",
+  "Confirmed in block {block}": "블록 {block}에서 확인됨",
+  "Updating your balances": "잔액 업데이트 중",
+  "Nothing pledged yet": "아직 담보 없음",
+  "Gas (ETH)": "가스 (ETH)",
+  "position": "포지션",
+  "Sending": "전송 중",
+  "Repay debt first": "먼저 부채 상환",
+  "No fee data": "수수료 데이터 없음",
+  "Cancelled in wallet": "지갑에서 취소됨",
 }
 
 export default dict

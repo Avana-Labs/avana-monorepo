@@ -30,6 +30,8 @@ export interface Resolver {
   integrationOf(address: string): number | null;
   /** The CDP Spoke of a market of the deployment, or null for a market it does not list. */
   marketSpoke(integrationId: number, marketId: string): string | null;
+  /** Market key of the market a pledged position is in, from its LPVault pledge, or null before it is known. */
+  marketOfPosition?(integrationId: number, positionKey: string): Promise<string | null>;
   /** Last value recorded for a parameter, for "previous" in the changelog. */
   previous(scope: ChangeScope, key: string, parameter: string): Promise<string | null>;
 }
@@ -121,6 +123,13 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
     case "AaveAdapter.Borrowed":
     case "AaveAdapter.Repaid":
       return { log: { ...base, ...marketOf(args.marketId), wallet: a(args.wallet) }, changes };
+    // Removing liquidity from, or adding it to, a pledged position: filed under the position's market so the pool page's
+    // table lists it (B1z11, 15 Dec: Remove and Increase never showed there).
+    case "AaveAdapter.Withdrawn":
+    case "AaveAdapter.LiquidityAdded": {
+      const marketKey = integrationId !== null && res.marketOfPosition ? await res.marketOfPosition(integrationId, String(args.positionKey).toLowerCase()) : null;
+      return { log: { ...base, ...(marketKey ? { marketKey } : {}), wallet: a(args.wallet) }, changes };
+    }
     case "LiquidationModule.Liquidated": {
       const account = await res.account(a(args.account));
       return { log: { ...base, ...marketOf(args.marketId), ...(account ? { wallet: account.wallet } : {}) }, changes };
@@ -191,6 +200,8 @@ const FEED_KINDS: Readonly<Record<"lend" | "asset" | "pool", Readonly<Record<str
     "AaveAdapter.Pledged": "supply",
     "AaveAdapter.Borrowed": "borrow",
     "AaveAdapter.Repaid": "repay",
+    "AaveAdapter.LiquidityAdded": "add",
+    "AaveAdapter.Withdrawn": "withdraw",
     "LiquidationModule.Liquidated": "liquidation",
   },
 };
@@ -215,6 +226,8 @@ function amountOf(log: IngestedLog): { units: bigint; token: "asset" | "collater
       return { units: BigInt(String(x.amount)), token: "asset" };
     case "LiquidationModule.Liquidated":
       return { units: BigInt(String(x.debtRepaid)), token: "asset" };
+    case "AaveAdapter.LiquidityAdded":
+      return { units: BigInt(String(x.credit)), token: "collateral" };
     case "AaveAdapter.Pledged":
       // The floor credit pledged is the vault-token units supplied as collateral.
       return { units: BigInt(String(x.credit)), token: "collateral" };

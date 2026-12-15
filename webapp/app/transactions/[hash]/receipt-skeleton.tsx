@@ -13,8 +13,8 @@ function Bar({ className }: { className?: string }) {
 export const RECEIPT_ROW_CLASS =
   "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5"
 
-/** The rows a receipt usually lists: amount, value, Avana's fee and the date. */
-const ROW_VALUE_WIDTHS = ["w-24", "w-16", "w-14", "w-32"]
+/** The rows a receipt usually lists: amount, value and Avana's fee (the rest open under Show more). */
+const ROW_VALUE_WIDTHS = ["w-24", "w-16", "w-14"]
 
 /**
  * A receipt before its transaction is read: TransactionReceipt's card (the status pill, the token icon, the title and
@@ -35,13 +35,15 @@ export function ReceiptSkeleton() {
             </div>
           </div>
 
-          <div className="flex flex-col items-center py-3 text-center">
-            <Skeleton className="size-12 rounded-full" />
-            <div className="mt-3 text-[1.25rem] font-medium tracking-[-0.03em]">
-              <Bar className="w-44" />
-            </div>
-            <div className="mt-2 font-data text-[12px] text-muted-foreground">
-              <Bar className="w-36" />
+          <div className="flex items-center gap-3 py-3">
+            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <div className="min-w-0">
+              <div className="text-[1.125rem] font-medium tracking-[-0.03em]">
+                <Bar className="w-44" />
+              </div>
+              <div className="truncate text-[13px] text-muted-foreground">
+                <Bar className="w-36" />
+              </div>
             </div>
           </div>
 
@@ -58,7 +60,11 @@ export function ReceiptSkeleton() {
             ))}
           </div>
 
-          <div className="mt-3 border-t border-dashed border-border pt-3">
+          <div className="mx-auto block py-2 text-[12px] text-muted-foreground">
+            <Bar className="w-16" />
+          </div>
+
+          <div className="border-t border-dashed border-border pt-2">
             <div className="flex h-6 items-end justify-center gap-[2px]">
               <Skeleton className="h-6 w-56 rounded-xs" />
             </div>

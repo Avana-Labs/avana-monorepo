@@ -49,7 +49,8 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     swapFeeApr: pct(market.swapFeeApr),
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
     kind: "Loop",
-    apy: pct(market.netApyAtMax),
+    // Without swap fees yet the Net APY is only the borrow cost (B1p): "No fee data", not a bare negative.
+    apy: market.swapFeeApr > 0 ? pct(market.netApyAtMax) : "No fee data",
     apyLabel: "Net APY",
     // The leverage the Net APY is quoted at (the target health factor's), not the liquidation edge.
     partnerRewards: `${(market.targetLeverage ?? maxLeverage).toFixed(2)}x`,

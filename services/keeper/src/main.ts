@@ -15,7 +15,7 @@ import { type PublicClient, createPublicClient, createWalletClient, http } from 
 import { privateKeyToAccount } from "viem/accounts";
 import { decryptKeystore } from "@avana/services-common/keystore";
 import { FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
-import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
+import { AccountSet, CowInventory, LiquidationBot, loadSigner, multicallBatch, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
 import { uptimeHeartbeat } from "./uptimeHeartbeat.ts";
@@ -25,6 +25,18 @@ import { type Instance, type StreamRead, Runner, instanceConfig } from "./runner
 import { IndexerStream, PAGES_PER_PASS, accountsFromRecords, liquidationsFromRecords, readStreamKey } from "./stream.ts";
 import { SupplySync } from "./supplySync.ts";
 import type { Alert } from "./alerts.ts";
+
+const DISCOVERY_INTERVAL_MS = 60_000;
+
+/** A public client whose same-tick reads go out as one Multicall3 call where the chain has it. */
+function batchedClient(rpcUrl: string, chainId: number): PublicClient {
+  const mc = multicallBatch(chainId);
+  return createPublicClient({
+    chain: { id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } }, contracts: mc.contracts },
+    transport: http(rpcUrl),
+    ...(mc.batch ? { batch: mc.batch } : {}),
+  }) as PublicClient;
+}
 
 const log = (message: string, fields: Record<string, unknown> = {}) =>
   console.log(JSON.stringify({ t: new Date().toISOString(), type: "keeper", message, ...fields }, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -52,11 +64,15 @@ async function main(): Promise<void> {
   // One inventory for the signer's wallet, shared by every integration's bot.
   const inventory = settings.cow ? new CowInventory(settings.cow, settings.chainId, chain, signer, undefined, log) : null;
   const integrations = integrationsOf(manifest, signer.address);
+  // One account discovery for every integration: one head read and one log query over all the adapters, once a minute.
+  const discovery = new AccountSet(chain, integrations.map((x) => x.aaveAdapter), BigInt(Math.min(...manifest.avana.integrations.map((i) => i.aaveAdapter.startBlock))), 10_000n, DISCOVERY_INTERVAL_MS);
   const instances: Instance[] = integrations.map((x) => ({
     integrationId: x.integrationId,
     adapter: x.aaveAdapter.toLowerCase(),
     bot: new LiquidationBot(botChain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
-    rpcAccounts: new AccountSet(chain, x.aaveAdapter, BigInt(Math.min(...manifest.avana.integrations.map((i) => i.aaveAdapter.startBlock)))),
+    // New accounts are looked for once a minute over all adapters at once, not per integration per pass: those log
+    // queries were most of the keeper's RPC use (16 Dec). The indexer stream, when set, replaces this read.
+    rpcAccounts: { refresh: () => discovery.refreshFor(x.aaveAdapter) },
   }));
   if (!manifest.roles.keepers.some((k) => k.toLowerCase() === signer.address.toLowerCase())) {
     log("warning: this signer is not in the RiskModules' keeper registry of the manifest", { signer: signer.address });
@@ -102,7 +118,7 @@ async function main(): Promise<void> {
     }).listen(config.metricsPort);
   }
 
-  const client = createPublicClient({ transport: http(settings.rpcUrl) });
+  const client = batchedClient(settings.rpcUrl, settings.chainId);
   const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, client as PublicClient, settings.rpcUrl) : null;
   const sourceUrl = config.feedMirror?.sourceRpcUrl ?? "";
   const redactSource = (m: string) => (sourceUrl.length >= 8 ? m.split(sourceUrl).join("<source RPC>") : m);
@@ -110,6 +126,15 @@ async function main(): Promise<void> {
   for (;;) {
     try {
       const block = await client.getBlock();
+      // One pass a minute by default (LIQUIDATION_BOT_POLL_MS): a Sepolia price moves only when the feed mirror sends
+      // a report (every 5 minutes at most), so a pass every block re-read the same health factors.
+      // Nothing on chain moved since the last pass: a pass would re-read every account for the same answer (16 Dec:
+      // polling every 4 s on a 12 s chain spent most of the RPC plan). The mirror still gets its turn.
+      if (counters.passes > 0 && block.number === counters.lastBlock) {
+        if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
+        await sleep(settings.pollMs);
+        continue;
+      }
       const report = await runner.pass({ number: block.number, timestamp: Number(block.timestamp) });
       counters.passes++;
       counters.lastBlock = block.number;
@@ -143,7 +168,8 @@ async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string
   const password = readFileSync(c.ocrPasswordFile, "utf8").replace(/\r?\n$/, "");
   const accounts = await Promise.all(c.ocrKeystores.map(async (f) => privateKeyToAccount(await decryptKeystore(readFileSync(f, "utf8"), password))));
   const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
-  const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
+  // The source is a public chain's Aave oracle (Ethereum): its reads share one Multicall3 call.
+  const source = batchedClient(c.sourceRpcUrl, 1);
   log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
   // The source RPC is the operator's endpoint (an API key in its path): never in a log line.
   const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<source RPC>") : m);

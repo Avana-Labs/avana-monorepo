@@ -1,7 +1,7 @@
 "use client"
 
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -352,7 +352,7 @@ export function LoopActionPageClient({
   const [leverage, setLeverage] = useState(() =>
     kind === "close" ? "1" : (initialLeverage ?? (kind === "deleverage" ? "" : defaultLoopLeverage)),
   )
-  useEffect(() => {
+  useLayoutEffect(() => {
     // A link to a market that no longer lists falls back to the picker once the markets have loaded.
     if (embedded || initialPositionId || !initialMarketId || !session.marketsLoaded || validInitialMarketId) return
     setStage((current) => (current === "configure" ? "select" : current))
@@ -550,7 +550,7 @@ export function LoopActionPageClient({
     session.previewTransaction,
   ])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Editing inputs after a failed submit clears the stale error and returns to configure.
     setOutcome(null)
     setStage((prev) => (prev === "error" ? "configure" : prev))
@@ -851,7 +851,8 @@ export function LoopActionPageClient({
     )
   }
 
-  const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
   const effectiveLeverageMax =
@@ -1045,7 +1046,7 @@ export function LoopActionPageClient({
                 : "Total collateral"
               : "Collateral"
           }
-          hideHeader={embedded}
+          hideHeader
           preview={previewUi}
           leadRows={previewUi.leadRows}
           primaryLabel={primaryVerb}

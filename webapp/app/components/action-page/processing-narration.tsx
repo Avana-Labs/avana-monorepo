@@ -1,7 +1,17 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Check, LoaderCircle } from "@/app/components/icons"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { Check, ExternalLink, LoaderCircle } from "@/app/components/icons"
+import { shortReceiptHash } from "@/app/components/action-page/transaction-receipt"
+import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
+import {
+  type ChainProgress,
+  chainProgress,
+  resetChainProgress,
+  subscribeChainProgress,
+  subscribeWalletStepProgress,
+  walletStepProgress,
+} from "@/app/lib/routers/wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
@@ -126,23 +136,106 @@ function usePrefersReducedMotion() {
 }
 
 /**
- * `waiting`: the wallet has not signed yet (or the chain has not taken the transaction): the first line stays the
- * current one, so no step reads done before the wallet signs (B5, 8 Dec 2026).
+ * `waiting`: an on-chain action whose wallet and chain steps are real. The lines follow them as they happen (B1m,
+ * 15 Dec Sepolia run: timed lines said "Connecting to Aave v4" after the wallet had signed, and the card looked
+ * frozen): Confirm in your wallet → Sent, with the hash and a live seconds count → Confirmed in block N → Updating
+ * your balances. Without `waiting` (the Sandbox, no wallet) the action's own lines play on a timer.
  */
 export function ProcessingNarration({ verb, waiting = false }: { verb: string; waiting?: boolean }) {
+  return waiting ? <LiveChainNarration /> : <TimedNarration verb={verb} />
+}
+
+function useChainProgress(): ChainProgress {
+  return useSyncExternalStore(subscribeChainProgress, chainProgress, chainProgress)
+}
+
+function useWalletSigned(): boolean {
+  const log = useSyncExternalStore(subscribeWalletStepProgress, walletStepProgress, walletStepProgress)
+  return log.some((event) => event.kind === "transaction" && event.phase === "done")
+}
+
+function useSecondsSince(since: number | undefined, running: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!since || !running) return
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [since, running])
+  return since ? Math.max(0, Math.floor((now - since) / 1000)) : 0
+}
+
+function NarrationLine({ done, children }: { done: boolean; children: ReactNode }) {
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-2.5 text-[14px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
+        done ? "text-muted-foreground" : "font-medium text-foreground",
+      )}
+    >
+      {done ? (
+        <Check className="size-4 shrink-0 text-brand" aria-hidden />
+      ) : (
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
+      )}
+      {children}
+    </li>
+  )
+}
+
+function LiveChainNarration() {
   const { t } = useTranslation()
-  // The wallet's own step comes first and stays current until it signs: "Connecting to Aave v4" showed while the
-  // wallet was still open, and after it confirmed the card looked stuck (B1m / B1o, 15 Dec Sepolia run). The action's
-  // last line is the chain's confirmation, spinning until the receipt.
+  // The card opens before the wallet does: whatever a previous action left is cleared here.
+  useLayoutEffect(() => resetChainProgress(), [])
+  const progress = useChainProgress()
+  const signed = useWalletSigned() || Boolean(progress.sentAt)
+  const mined = progress.block != null
+  const seconds = useSecondsSince(progress.sentAt, signed && !mined)
+  const explorerBase = progress.hash && progress.chainId ? chainExplorerBase(progress.chainId, undefined) : null
+  const href = explorerBase && progress.hash ? explorerTxUrl(explorerBase, progress.hash) : null
+
+  return (
+    <ol data-testid="processing-narration" aria-live="polite" className="space-y-3 border-t border-border pt-4">
+      <NarrationLine done={signed}>
+        <span>{t(signed ? "Signed in your wallet" : WALLET_LINE)}</span>
+      </NarrationLine>
+      {signed ? (
+        <NarrationLine done={mined}>
+          <span>{t(mined ? "Sent to the network" : "Waiting for a block")}</span>
+          {!mined ? <span className="font-data text-[12px] text-muted-foreground">{seconds}s</span> : null}
+          {href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto inline-flex items-center gap-1 text-[12px] font-normal text-muted-foreground hover:text-foreground"
+            >
+              {shortReceiptHash(progress.hash!)}
+              <ExternalLink className="size-3" />
+            </a>
+          ) : null}
+        </NarrationLine>
+      ) : null}
+      {mined ? (
+        <>
+          <NarrationLine done>
+            <span>{t("Confirmed in block {block}").replace("{block}", String(progress.block))}</span>
+          </NarrationLine>
+          <NarrationLine done={false}>
+            <span>{t("Updating your balances")}</span>
+          </NarrationLine>
+        </>
+      ) : null}
+    </ol>
+  )
+}
+
+function TimedNarration({ verb }: { verb: string }) {
+  const { t } = useTranslation()
   const lines = useMemo(() => [WALLET_LINE, ...processingNarrationScript(verb).slice(1, -1), CHAIN_LINE], [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)
 
   useEffect(() => {
-    if (waiting) {
-      setShown(1)
-      return
-    }
     if (reduceMotion) {
       setShown(lines.length)
       return
@@ -155,32 +248,15 @@ export function ProcessingNarration({ verb, waiting = false }: { verb: string; w
       if (revealed >= lines.length) window.clearInterval(id)
     }, LINE_MS)
     return () => window.clearInterval(id)
-  }, [lines, reduceMotion, waiting])
+  }, [lines, reduceMotion])
 
   return (
     <ol data-testid="processing-narration" aria-live="polite" className="space-y-3 border-t border-border pt-4">
-      {lines.slice(0, shown).map((line, index) => {
-        const isDone = index < shown - 1
-        return (
-          <li
-            key={line}
-            className={cn(
-              "flex items-center gap-2.5 text-[14px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
-              isDone ? "text-muted-foreground" : "font-medium text-foreground",
-            )}
-          >
-            {isDone ? (
-              <Check className="size-4 shrink-0 text-brand" aria-hidden />
-            ) : (
-              <LoaderCircle
-                className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none"
-                aria-hidden
-              />
-            )}
-            <span>{t(line)}</span>
-          </li>
-        )
-      })}
+      {lines.slice(0, shown).map((line, index) => (
+        <NarrationLine key={line} done={index < shown - 1}>
+          <span>{t(line)}</span>
+        </NarrationLine>
+      ))}
     </ol>
   )
 }

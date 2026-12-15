@@ -1,5 +1,5 @@
 import type { OracleConfiguration, OracleFeed } from "@/app/components/detail-page/oracle-configuration"
-import { chainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { chainExplorerBase } from "@/app/lib/activity/explorer"
 
 /**
  * Sandbox: a market's oracle as the contracts would serve it (LPOracle over Aave V4's oracle for LP

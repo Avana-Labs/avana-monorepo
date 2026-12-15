@@ -46,6 +46,9 @@ export function chainSources() {
         id: c.id,
         rpc: [rpc.url, rpc.fallback],
         ws: rpc.ws,
+        // Without a websocket (or after it fails) Ponder polls for a new block every second by default: 86,400 block
+        // reads a day on a 12 s chain (16 Dec: a quarter of the RPC plan). One poll per block is enough.
+        pollingInterval: c.blockTimeSeconds * 1_000,
         reorgWindow: 600,
         ethGetLogsBlockRange: 10_000,
       },
@@ -157,6 +160,31 @@ export const poolManagerSource = () =>
       return pm ? [[c.key, pm] as const] : [];
     }),
   );
+
+/**
+ * The PoolIds the manifest's Uniswap v4 markets list, lower-case. The PoolManager's Swap, ModifyLiquidity and Donate are
+ * followed for these only, as a topic filter: a block whose log bloom holds none of them is skipped without a log or
+ * block read (16 Dec: following every pool of Sepolia's shared PoolManager cost two extra RPC calls nearly every block).
+ * A pool listed after the manifest is followed once the manifest names it.
+ */
+export function v4PoolIds(m: ServiceManifest): `0x${string}`[] {
+  const v4 = new Set(m.avana.integrations.filter((x) => x.kind === "uniswap-v4").map((x) => x.integrationId));
+  return [...new Set(m.markets.filter((mk) => v4.has(mk.integrationId)).map((mk) => mk.pool.toLowerCase() as `0x${string}`))];
+}
+
+/** The PoolManager's event filter on every active chain: Initialize of any pool, the rest of the listed pools only. */
+export function poolManagerFilter() {
+  const ids = [...new Set(activeChains.flatMap((c) => v4PoolIds(manifests.get(c.id)!)))];
+  // Without a listed pool the filter names an id no pool has: a contract event left out of the filter is followed for
+  // every pool, which is what this filter is for.
+  if (ids.length === 0) ids.push(`0x${"0".repeat(64)}`);
+  return [
+    { event: "Initialize" as const, args: {} },
+    { event: "Swap" as const, args: { id: ids } },
+    { event: "ModifyLiquidity" as const, args: { id: ids } },
+    { event: "Donate" as const, args: { id: ids } },
+  ];
+}
 
 /** The LPVaults of a manifest's Uniswap v4 integrations. */
 const v4LpVaults = (m: ServiceManifest) => m.avana.integrations.filter((x) => x.kind === "uniswap-v4").map((x) => x.lpVault);

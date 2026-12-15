@@ -53,6 +53,7 @@ export function ActionPageClient({
   initialPositionId,
   initialDebtId,
   initialLeverage,
+  embedded = false,
 }: {
   product: ActionProduct
   kind: ActionKind
@@ -63,6 +64,8 @@ export function ActionPageClient({
   initialPositionId?: string
   initialDebtId?: string
   initialLeverage?: string
+  /** Inside another page (an Ask AI card): the action card alone, never the page's picker or its address (B1z13). */
+  embedded?: boolean
 }) {
   if (!isValidAction(product, kind)) {
     const fallbackHref =
@@ -93,6 +96,7 @@ export function ActionPageClient({
         initialAmount={initialAmount}
         initialPositionId={initialPositionId}
         initialDebtId={initialDebtId}
+        embedded={embedded}
       />
     )
   }
@@ -109,6 +113,7 @@ export function ActionPageClient({
           initialMarketId={initialMarketId}
           initialPositionId={initialPositionId}
           initialLeverage={initialLeverage}
+          embedded={embedded}
         />
       </LoopLoadingContext.Provider>
     )
@@ -121,6 +126,7 @@ export function ActionPageClient({
       initialAssetId={initialAssetId}
       initialMarketId={initialMarketId}
       initialAmount={initialAmount}
+      embedded={embedded}
     />
   )
 }

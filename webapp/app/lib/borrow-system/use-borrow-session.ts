@@ -56,6 +56,8 @@ export function useBorrowSession({
   const [transactionReceipts] = useState<SyntheticTransactionReceipt[]>([])
   const [isPending, setIsPending] = useState(false)
   const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
+  // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first (B1t).
+  const [loadedLpWallet, setLoadedLpWallet] = useState<string | null>(null)
 
   // A wallet switch starts from an empty account; the markets are kept.
   useEffect(() => {
@@ -77,6 +79,7 @@ export function useBorrowSession({
   }, [])
 
   const hydrateWalletLpBalances = useCallback((id: string, walletLpBalancesUsd6: Record<string, bigint>) => {
+    setLoadedLpWallet(id)
     setState((prev) => {
       const account = prev.accounts[id]
       if (!account) return prev
@@ -209,6 +212,7 @@ export function useBorrowSession({
       hydrateWalletLpBalances,
       hydrateAccountPositions,
       positionsLoaded: Boolean(injectedReadAdapter) || loadedPositionsWallet === walletId,
+      lpBalancesLoaded: Boolean(injectedReadAdapter) || loadedLpWallet === walletId,
       getLp: null as GetLp | null,
     }),
     [
@@ -236,6 +240,7 @@ export function useBorrowSession({
       hydrateAccountPositions,
       injectedReadAdapter,
       loadedPositionsWallet,
+      loadedLpWallet,
     ],
   )
 }

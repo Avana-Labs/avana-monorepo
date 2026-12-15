@@ -1,7 +1,7 @@
 import "server-only"
 import { getAddress, isAddress, type Address } from "viem"
 import { CHAIN_KEYS, type ChainKey } from "@/app/lib/chains"
-import { failedLines, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantStep } from "./grant"
+import { failedLines, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantProgress, type GrantStep } from "./grant"
 import { GAS_REFILL_BELOW_ETH, GAS_REFILL_EVERY_MS } from "./grants"
 
 /**
@@ -158,7 +158,7 @@ export class Faucet {
     return { status, wallet: address, grants, failed }
   }
 
-  async grant(chain: string, wallet: string): Promise<GrantResult> {
+  async grant(chain: string, wallet: string, onProgress?: (event: GrantProgress) => void): Promise<GrantResult> {
     if (!(CHAIN_KEYS as readonly string[]).includes(chain)) return { ok: false, status: 400, error: `unknown chain ${chain}` }
     const key = chain as ChainKey
     if (!isAddress(wallet)) return { ok: false, status: 400, error: "wallet is not an address" }
@@ -177,7 +177,7 @@ export class Faucet {
         return { ok: false, status: 503, error: "the grant store is unavailable" }
       }
       if (claim.state === "done") {
-        const record = await this.rerunFailedLines(key, options, address, claim.record)
+        const record = await this.rerunFailedLines(key, options, address, claim.record, onProgress)
         return { ok: true, record: recordOf(key, record), existing: true }
       }
       if (claim.state === "claimed") break
@@ -187,7 +187,7 @@ export class Faucet {
 
     let steps: GrantStep[]
     try {
-      steps = await runGrant(options, address)
+      steps = await runGrant(options, address, undefined, onProgress)
     } catch (error) {
       // The cause goes to the server's log; the answer names the step only.
       this.log(`faucet: grant ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -233,7 +233,13 @@ export class Faucet {
    * Re-runs the failed token and LP lines of a recorded grant and records the merged steps. The record stays a granted
    * one whatever happens: a re-run that fails keeps the lines failed, for the next try.
    */
-  private async rerunFailedLines(chain: ChainKey, options: ChainGrantOptions, wallet: Address, record: StoredGrant): Promise<StoredGrant> {
+  private async rerunFailedLines(
+    chain: ChainKey,
+    options: ChainGrantOptions,
+    wallet: Address,
+    record: StoredGrant,
+    onProgress?: (event: GrantProgress) => void,
+  ): Promise<StoredGrant> {
     const lines = failedLines(record.steps)
     if (lines.length === 0 || !this.store.reclaim || !this.store.refinish) return record
     const claimId = this.claimId()
@@ -248,7 +254,7 @@ export class Faucet {
     const recorded = recordOf(chain, claim.record).steps
     let rerun: readonly GrantStep[]
     try {
-      rerun = await runGrant(options, wallet, new Set(failedLines(recorded)))
+      rerun = await runGrant(options, wallet, new Set(failedLines(recorded)), onProgress)
     } catch (error) {
       this.log(`faucet: re-run ${chain} ${wallet} failed: ${error instanceof Error ? error.message : String(error)}`)
       rerun = error instanceof StepFailed ? error.done : []

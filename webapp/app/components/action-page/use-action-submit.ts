@@ -5,6 +5,7 @@ import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
 /** A cancel in the wallet, thrown as the wallet's error or as an action's "You rejected the transaction." result. */
 export function isWalletCancel(error: unknown): boolean {
@@ -49,12 +50,14 @@ export function useActionSubmit<Stage extends string>({
       if (pendingRef.current) return
       pendingRef.current = true
       setOutcome(null)
+      reportWalletCancelled(false)
       setIsPending(true)
       try {
         await run()
       } catch (error) {
         // A cancel just gives the button back: the review again, no red box (B7, 8 Dec 2026).
         if (isWalletCancel(error)) {
+          reportWalletCancelled(true)
           setStage("review" as Stage)
           return
         }

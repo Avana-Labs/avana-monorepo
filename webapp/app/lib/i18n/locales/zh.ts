@@ -2539,6 +2539,17 @@ const dict: TranslationDictionary = {
   "Suggested": "建议",
   "Recent actions": "最近操作",
   "Connect a wallet to see your position here.": "连接钱包即可在此查看你的仓位。",
+  "Signed in your wallet": "已在钱包中签名",
+  "Sent to the network": "已发送到网络",
+  "Waiting for a block": "正在等待区块",
+  "Confirmed in block {block}": "已在区块 {block} 中确认",
+  "Nothing pledged yet": "尚未质押",
+  "Gas (ETH)": "燃料费 (ETH)",
+  "position": "仓位",
+  "Sending": "正在发送",
+  "Repay debt first": "请先还款",
+  "No fee data": "暂无费用数据",
+  "Cancelled in wallet": "已在钱包中取消",
 }
 
 export default dict

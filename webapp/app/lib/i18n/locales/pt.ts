@@ -2584,6 +2584,17 @@ const dict: TranslationDictionary = {
   "Suggested": "Sugestões",
   "Recent actions": "Ações recentes",
   "Connect a wallet to see your position here.": "Conecte uma carteira para ver sua posição aqui.",
+  "Signed in your wallet": "Assinado na sua carteira",
+  "Sent to the network": "Enviado para a rede",
+  "Waiting for a block": "Aguardando um bloco",
+  "Confirmed in block {block}": "Confirmado no bloco {block}",
+  "Nothing pledged yet": "Nada penhorado ainda",
+  "Gas (ETH)": "Gás (ETH)",
+  "position": "posição",
+  "Sending": "Enviando",
+  "Repay debt first": "Pague a dívida antes",
+  "No fee data": "Sem dados de taxas",
+  "Cancelled in wallet": "Cancelado na carteira",
 }
 
 export default dict

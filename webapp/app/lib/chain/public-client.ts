@@ -9,6 +9,11 @@ export const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11" a
 
 const clients = new Map<number, PublicClient>()
 
+/** How often a client checks for a new block: once per block time (Base 2 s, polled every 4 s; Ethereum 12 s). */
+export function blockPollMs(chainId: number): number {
+  return chainId === 8453 || chainId === 84532 ? 4_000 : 12_000
+}
+
 /** The chain with a Multicall3 address, which viem needs to batch reads. */
 export function withMulticall(chain: Chain): Chain {
   if (chain.contracts?.multicall3) return chain
@@ -27,7 +32,13 @@ export function chainPublicClient(chainId: number): PublicClient | null {
   const chain = APP_CHAINS.find((c) => c.id === chainId)
   const url = chain?.rpcUrls.default.http[0]
   if (!chain || !url) return null
-  const client = createPublicClient({ chain: withMulticall(chain), transport: http(url), batch: { multicall: true } }) as PublicClient
+  const client = createPublicClient({
+    chain: withMulticall(chain),
+    transport: http(url),
+    // Larger Multicall3 batches (viem's default is 1 KB of calldata) and one head check per block, not every 4 s.
+    batch: { multicall: { batchSize: 16_384 } },
+    pollingInterval: blockPollMs(chainId),
+  }) as PublicClient
   clients.set(chainId, client)
   return client
 }

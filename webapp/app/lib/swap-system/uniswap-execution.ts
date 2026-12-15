@@ -202,6 +202,12 @@ export function receivedAmount(logs: readonly Log[], buy: UniswapToken, account:
   return found ? total : null
 }
 
+/** `WETH.deposit()`: wraps the call's value. */
+const WETH_DEPOSIT_DATA = encodeFunctionData({
+  abi: [{ type: "function", name: "deposit", stateMutability: "payable", inputs: [], outputs: [] }] as const,
+  functionName: "deposit",
+})
+
 /** Sends a quoted Uniswap swap and waits for it. Resolves with the swap's record, never throws. */
 export async function sendUniswapSwap(
   deps: UniswapExecutionDeps,
@@ -226,6 +232,15 @@ export async function sendUniswapSwap(
   try {
     const router = deps.config.universalRouter
     const deadline = (await deps.chain.latestBlockTimestamp()) + BigInt(deps.deadlineSeconds ?? deadlineSeconds())
+    // ETH sold as WETH: wrap the amount first, in the batch with the swap (one prompt), or as its own transaction.
+    if (order.wrap) {
+      const wrapCall = { to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn }
+      if (wallet.batch) wallet.batch.queued.push(wrapCall)
+      else {
+        const hash = await wallet.sendTransaction(wrapCall)
+        if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
+      }
+    }
     const permit = order.sell.isNative
       ? null
       : await permitForSwap({

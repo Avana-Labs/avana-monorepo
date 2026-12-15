@@ -1,5 +1,6 @@
 "use client"
 
+import { formatPercent } from "@/app/lib/format"
 import Image from "next/image"
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -29,7 +30,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   if (!gho) return null
   const shown = ghoSavingsShown(gho)
   const supplied = shown.suppliedUsd
-  const apy = Number.isFinite(shown.supplyApyPct) ? `${shown.supplyApyPct.toFixed(2)}%` : "—"
+  const apy = Number.isFinite(shown.supplyApyPct) ? formatPercent(shown.supplyApyPct) : "—"
 
   return (
     <section

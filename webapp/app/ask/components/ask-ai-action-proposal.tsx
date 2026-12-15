@@ -56,6 +56,7 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
     <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
   ) : (
     <ActionPageClient
+      embedded
       product={proposal.product as ActionProduct}
       kind={proposal.kind as ActionKind}
       closeHref="/ask"

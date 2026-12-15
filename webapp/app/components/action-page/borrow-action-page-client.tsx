@@ -2,7 +2,8 @@
 
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import { isAddress } from "viem"
@@ -246,7 +247,7 @@ export function BorrowActionPageClient({
   // A linked market (`?market=`) checked before the session loaded its pools read as unknown, so Remove opened the
   // pool picker (#28). Once the pools load and the market is valid, adopt it and leave the picker, once.
   const adoptedLinkedMarketRef = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
     adoptedLinkedMarketRef.current = true
     // The linked market wins over the largest-account default that may have filled first (Remove for WBTC/WETH opened
@@ -363,9 +364,18 @@ export function BorrowActionPageClient({
     claimPositionId,
     removePositionId,
   ])
-  const previewUi = previewResult?.key === previewKey ? previewResult.value : null
+  const rawPreviewUi = previewResult?.key === previewKey ? previewResult.value : null
 
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
+  // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never
+  // a bare "Not available" (B1x, 15 Dec Sepolia run).
+  const previewUi = useMemo(() => {
+    if (kind !== "remove" || !rawPreviewUi || !rawPreviewUi.blockedReason) return rawPreviewUi
+    if (!((debts[marketId] ?? 0) > 0)) return rawPreviewUi
+    const label = rawPreviewUi.blockedCta ?? blockedCtaLabel(rawPreviewUi.blockedReason).label
+    if (label !== "Not available" && label !== "Reduce amount" && label !== t("Not available")) return rawPreviewUi
+    return { ...rawPreviewUi, blockedReason: "Repay debt first", blockedCta: t("Repay debt first") }
+  }, [debts, kind, marketId, rawPreviewUi, t])
   const activePool = useMemo(() => {
     const matched = collateralPoolOptions.find((pool) => pool.id === activeMarketId)
     if (matched) return matched
@@ -686,7 +696,7 @@ export function BorrowActionPageClient({
       ? session.state.accounts[walletId]?.rewardPositions.find((position) => position.id === initialPositionId)
           ?.marketId
       : undefined
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!linkedRewardMarket) return
     setMarketId(linkedRewardMarket)
     setStage((current) => (current === "select" ? "configure" : current))
@@ -694,7 +704,7 @@ export function BorrowActionPageClient({
 
   // The share to remove is left as it is (0% unless the link gives one): like every sidebar input, it starts at 0 and
   // the user sets it, rather than a full withdrawal being one click from Review.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (kind !== "remove" || !removePosition?.positionKey) return
     setMarketId(removePosition.marketId)
     setStage((current) => (current === "select" ? "configure" : current))
@@ -704,7 +714,7 @@ export function BorrowActionPageClient({
     if (initialDebtId) setDebtPositionId(initialDebtId)
   }, [initialDebtId])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || kind !== "repay" || stage !== "select") return
     const position = initialDebtId
       ? debtPositions.find((entry) => entry.id === initialDebtId)
@@ -715,7 +725,7 @@ export function BorrowActionPageClient({
     setStage("configure")
   }, [debtPositions, embedded, initialDebtId, initialMarketId, kind, resolvedInitialAsset, stage])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || kind !== "repay" || initialMarketId || initialDebtId || debtPositionId) return
     if (debtPositions.length === 1) {
       setDebtPositionId(debtPositions[0]!.id)
@@ -733,7 +743,7 @@ export function BorrowActionPageClient({
     }
   }, [assetId, embedded, kind, marketId, session])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || !initialAssetId) return
     if (lastInitialAssetIdRef.current === initialAssetId) return
     lastInitialAssetIdRef.current = initialAssetId
@@ -776,7 +786,7 @@ export function BorrowActionPageClient({
     setAssetId(borrowTokens[0]!.id)
   }, [activeMarketId, assetId, borrowTokens, initialAssetId, kind, session.state, unavailableAsset])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || !initialMarketId) return
     if (lastInitialMarketIdRef.current === initialMarketId) return
     lastInitialMarketIdRef.current = initialMarketId
@@ -788,7 +798,7 @@ export function BorrowActionPageClient({
     }
   }, [embedded, initialMarketId, kind, marketId, resolvedInitialAsset, stage])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || kind !== "supply" || !initialMarketId || hasInvalidInitialMarket) return
     setMarketId(initialMarketId)
     setStage((current) => (current === "select" ? "configure" : current))
@@ -800,7 +810,7 @@ export function BorrowActionPageClient({
     }
   }, [initialAssetId, resolvedInitialMarket])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (embedded || kind !== "borrow" || !resolvedInitialAsset || !resolvedInitialMarket) return
     setAssetId(resolvedInitialAsset)
     setStage((current) => (current === "select" ? "configure" : current))
@@ -1082,7 +1092,7 @@ export function BorrowActionPageClient({
     walletId,
   ])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Editing inputs after a failed submit clears the stale error banner and drops back to
     // configure, so the CTA is actionable again instead of stuck showing the old error.
     setOutcome(null)
@@ -1117,7 +1127,7 @@ export function BorrowActionPageClient({
     walletId,
   ])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previewUi == null || successUi != null) return
     // Only recover the success screen while a submit is in flight. Matching on the
     // "configure" stage too let a revisit within 15s of any same-market success
@@ -1376,8 +1386,10 @@ export function BorrowActionPageClient({
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
-          href: dashboardHrefForProduct("borrow"),
-          primaryCtaLabel: successDashboardCtaLabel("borrow"),
+          // A pledge reached from Loop goes back to the loop it was opened for (B1r).
+          ...(kind === "supply" && closeHref.startsWith("/actions/loop/")
+            ? { href: closeHref, primaryCtaLabel: "Back to loop" }
+            : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
@@ -1414,6 +1426,13 @@ export function BorrowActionPageClient({
   const pledgeAvailableUsd6 =
     kind === "supply" && marketId ? (session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n) : 0n
   const showActionMax = kind === "borrow" || kind === "repay" || (kind === "supply" && pledgeAvailableUsd6 > 0n)
+  // On a chain a pledge moves the whole LP position (one NFT), so the amount is that position's value, filled in and
+  // not typed: typing 1,000 of a $1,980 position pledged all $1,980 (B1j, 15 Dec Sepolia run).
+  const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
+  useEffect(() => {
+    if (!wholePositionPledge || pledgeAvailableUsd6 <= 0n) return
+    setAmount(pledgeFillAmount(pledgeAvailableUsd6))
+  }, [pledgeAvailableUsd6, wholePositionPledge])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
     // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).
@@ -1467,7 +1486,8 @@ export function BorrowActionPageClient({
     )
   }
 
-  const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
   // Require a collateral pool before the borrow-asset picker opens, so the asset
@@ -1706,7 +1726,10 @@ export function BorrowActionPageClient({
       {stage === "select" && !embedded ? (
         <ActionSelectStage
           items={selectItems}
-          loading={isAddress(walletId) && !session.positionsLoaded}
+          loading={
+            isAddress(walletId) &&
+            (!session.positionsLoaded || (kind === "supply" && session.lpBalancesLoaded === false))
+          }
           sectionLabel={
             kind === "supply" ? "Supported pools" : kind === "remove" ? "Your collateral" : "Available assets"
           }
@@ -1819,7 +1842,7 @@ export function BorrowActionPageClient({
           // The same card as on the configure screen: same name, same surface.
           amountLabel={kind === "remove" ? undefined : descriptor.primaryVerb}
           amountVariant={useWorkspaceFields ? "inset" : amountVariantUnderCollateral}
-          hideHeader={embedded}
+          hideHeader
           preview={reviewPreviewUi}
           primaryLabel={descriptor.primaryVerb}
           onPrimary={() => void handlePrimary()}
@@ -1843,6 +1866,7 @@ export function BorrowActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
+          amountReadOnly={wholePositionPledge && pledgeAvailableUsd6 > 0n}
           networkCost={BORROW_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}

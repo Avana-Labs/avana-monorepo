@@ -13,6 +13,7 @@ import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
 import { chainIds } from "@/app/lib/chains"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { SWAP_ASSETS } from "./catalog"
@@ -116,7 +117,7 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
   const chainId = chainIds()[useActiveChainKey()]
   const wallet = walletId && isAddress(walletId) ? (walletId.toLowerCase() as Address) : null
   const contracts = useQuery(api.deployments.swapContractsOf, wallet ? { chainId } : "skip")
-  const markets = useQuery(api.collateralMarkets.listLite, wallet ? { chainId } : "skip")
+  const markets = useQuery(api.collateralMarkets.listForWallet, wallet ? { chainId } : "skip")
   // A chain without an RPC on this network has nothing to read.
   const client = wallet ? chainPublicClient(chainId) : null
   const key = wallet && client ? `${chainId}:${wallet}` : null
@@ -175,6 +176,10 @@ function balancesSnapshot(key: string): ChainWalletRead | undefined {
  */
 const readers = new Map<string, { count: number; read: () => Promise<ChainWalletRead>; stop: () => void }>()
 
+const BALANCE_IDLE_MS = 30_000
+const BALANCE_BUSY_MS = 120_000
+let lastOwnActivity = 0
+
 function startBalanceReads(
   key: string,
   read: () => Promise<ChainWalletRead>,
@@ -213,7 +218,30 @@ function startBalanceReads(
       })
   }
   entry.refresh = refresh
-  const unwatch = client.watchBlockNumber({ onBlockNumber: refresh, emitOnBegin: true })
+  // Balances change when this wallet transacts: re-read on every block for two minutes after one of its own
+  // transactions moves, otherwise at most every 30 s, and never in a hidden tab (each read is an RPC call per open tab).
+  let lastRead = 0
+  const timed = () => {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") return
+    const now = Date.now()
+    if (now - lastRead < BALANCE_IDLE_MS && now - lastOwnActivity > BALANCE_BUSY_MS) return
+    lastRead = now
+    refresh()
+  }
+  const onVisible = () => {
+    if (document.visibilityState === "visible") timed()
+  }
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible)
+  const unsubscribe = subscribeChainProgress(() => {
+    lastOwnActivity = Date.now()
+    lastRead = 0
+  })
+  const unwatchBlocks = client.watchBlockNumber({ onBlockNumber: timed, emitOnBegin: true })
+  const unwatch = () => {
+    unwatchBlocks()
+    unsubscribe()
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible)
+  }
   readers.set(key, {
     count: 1,
     read,

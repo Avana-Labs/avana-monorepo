@@ -4,7 +4,7 @@ import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
-import { useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
 import dynamic from "next/dynamic"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -21,6 +21,7 @@ import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
+import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import {
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
@@ -85,6 +86,9 @@ export function HomeSwapAction() {
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
+  // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
+  // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
+  const pickerClosedAt = useRef(0)
   const [stage, setStage] = useState<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
@@ -103,6 +107,7 @@ export function HomeSwapAction() {
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
   const inputBalanceLabel = inputAsset && inputBalance ? formatAmount(inputBalance.amount) : null
+  const gasCostLabel = useNetworkCostLabel("swap")
   const validation = useMemo(
     () =>
       inputBalance && inputAsset && outputAsset
@@ -213,7 +218,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
-  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
+  }, [gasCostLabel, amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -260,7 +265,11 @@ export function HomeSwapAction() {
         },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
-      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
+      networkCostLabel: (() => {
+        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
+        const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
+        return stated === "—" && gasCostLabel ? gasCostLabel : stated
+      })(),
       risk:
         priceImpactPct >= HIGH_PRICE_IMPACT_PCT
           ? {
@@ -586,7 +595,10 @@ export function HomeSwapAction() {
         <SwapAssetPickerDialog
           open={pickerSide !== null}
           onOpenChange={(open) => {
-            if (!open) setPickerSide(null)
+            if (!open) {
+              pickerClosedAt.current = Date.now()
+              setPickerSide(null)
+            }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
           assets={swappableAssets}
