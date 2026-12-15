@@ -2363,6 +2363,8 @@ const dict: TranslationDictionary = {
   "Swap unavailable": "Swap tidak tersedia",
   "Swap for {symbol}": "Tukar ke {symbol}",
   "Borrow {symbol}": "Pinjam {symbol}",
+  "Connect your wallet": "Hubungkan dompet Anda",
+  "See your positions here": "Lihat posisi Anda di sini",
   "Get test funds": "Dapatkan dana uji",
   "Add liquidity": "Tambahkan likuiditas",
   "Pledge LP": "Jaminkan LP",

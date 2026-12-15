@@ -2417,6 +2417,8 @@ const dict: TranslationDictionary = {
   "Swap unavailable": "Troca indisponível",
   "Swap for {symbol}": "Trocar por {symbol}",
   "Borrow {symbol}": "Tomar {symbol}",
+  "Connect your wallet": "Conecte sua carteira",
+  "See your positions here": "Veja suas posições aqui",
   "Get test funds": "Obter fundos de teste",
   "Add liquidity": "Adicionar liquidez",
   "Pledge LP": "Empenhar LP",

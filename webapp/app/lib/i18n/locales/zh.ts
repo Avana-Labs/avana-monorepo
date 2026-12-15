@@ -2373,6 +2373,8 @@ const dict: TranslationDictionary = {
   "Swap unavailable": "兑换不可用",
   "Swap for {symbol}": "兑换 {symbol}",
   "Borrow {symbol}": "借入 {symbol}",
+  "Connect your wallet": "连接你的钱包",
+  "See your positions here": "在这里查看你的仓位",
   "Get test funds": "获取测试资金",
   "Add liquidity": "添加流动性",
   "Pledge LP": "质押 LP",

@@ -2368,6 +2368,8 @@ const dict: TranslationDictionary = {
   "Swap unavailable": "Swap niet beschikbaar",
   "Swap for {symbol}": "Swap naar {symbol}",
   "Borrow {symbol}": "{symbol} lenen",
+  "Connect your wallet": "Verbind je wallet",
+  "See your positions here": "Bekijk hier je posities",
   "Get test funds": "Testgeld ophalen",
   "Add liquidity": "Liquiditeit toevoegen",
   "Pledge LP": "LP verpanden",

@@ -2368,6 +2368,8 @@ const dict: TranslationDictionary = {
   "Swap unavailable": "Обмен недоступен",
   "Swap for {symbol}": "Обменять на {symbol}",
   "Borrow {symbol}": "Занять {symbol}",
+  "Connect your wallet": "Подключите кошелёк",
+  "See your positions here": "Смотрите свои позиции здесь",
   "Get test funds": "Получить тестовые средства",
   "Add liquidity": "Добавить ликвидность",
   "Pledge LP": "Заложить LP",
