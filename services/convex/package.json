@@ -22,7 +22,6 @@
     "@convex-dev/agent": "0.7.0",
     "@convex-dev/rag": "0.7.6",
     "@convex-dev/rate-limiter": "0.3.2",
-    "@vercel/blob": "2.9.0",
     "ai": "7.0.0",
     "convex": "1.50.0",
     "viem": "2.57.11",

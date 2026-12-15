@@ -1,11 +1,9 @@
-"use node";
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Public reads (markets, prices, assets, explorers) copied to Vercel Blob after each current-value sample, one file per
 // read, so the web app paints them from the nearest Vercel edge (~25-30 ms) before Convex's live subscription answers.
 // The files hold only what these public queries return to anyone. Without BLOB_READ_WRITE_TOKEN nothing is published.
 
-import { put } from "@vercel/blob";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { internalAction } from "./_generated/server";
@@ -13,6 +11,29 @@ import { edgeSnapshotPath } from "./lib/edgeSnapshotPath";
 
 /** Seconds the edge may serve a copy before checking for a newer one (Blob's minimum). */
 const EDGE_MAX_AGE_SECONDS = 60;
+/** Blob's upload API (what @vercel/blob's `put` calls), here with fetch so Convex needs no package for it. */
+const BLOB_API = "https://vercel.com/api/blob/";
+const BLOB_API_VERSION = "13";
+
+async function putPublic(token: string, pathname: string, body: string): Promise<void> {
+  // A read-write token is vercel_blob_rw_<storeId>_<secret>.
+  const storeId = token.split("_")[3] ?? "";
+  const r = await fetch(`${BLOB_API}?${new URLSearchParams({ pathname })}`, {
+    method: "PUT",
+    body,
+    headers: {
+      authorization: `Bearer ${token}`,
+      "x-api-version": BLOB_API_VERSION,
+      "x-vercel-blob-store-id": storeId,
+      "x-vercel-blob-access": "public",
+      "x-content-type": "application/json",
+      "x-add-random-suffix": "0",
+      "x-allow-overwrite": "1",
+      "x-cache-control-max-age": String(EDGE_MAX_AGE_SECONDS),
+    },
+  });
+  if (!r.ok) throw new Error(`blob put ${pathname}: ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
 
 export const publish = internalAction({
   args: { chainId: v.number() },
@@ -32,14 +53,7 @@ export const publish = internalAction({
     const results = await Promise.allSettled(
       reads.map(async ([name, args, read]) => {
         const body = JSON.stringify({ value: (await read()) ?? null, at: Date.now() });
-        await put(edgeSnapshotPath(name, args), body, {
-          access: "public",
-          token,
-          addRandomSuffix: false,
-          allowOverwrite: true,
-          contentType: "application/json",
-          cacheControlMaxAge: EDGE_MAX_AGE_SECONDS,
-        });
+        await putPublic(token, edgeSnapshotPath(name, args), body);
       }),
     );
     const failed = results.filter((r) => r.status === "rejected").length;
