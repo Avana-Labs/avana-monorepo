@@ -53,7 +53,9 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     const loopHf = riskyLoop?.position.healthFactor ?? null
     const loopIsLowest = loopHf != null && (borrowHf == null || loopHf < borrowHf)
     return {
-      netValueUsd: summary.netValueUsd,
+      // Plus the equity of loops the Borrow accounts do not hold (the Sandbox's): Borrowed counts their debt, so Net
+      // value must count their collateral too (14 Dec 2026: the Sandbox's net value left out $250K of loop equity).
+      netValueUsd: summary.netValueUsd + loopsOutside.collateralUsd - loopsOutside.debtUsd,
       netApyPct: summary.hasNetApy ? summary.netApyPct : null,
       suppliedUsd: lendMetrics.totalSuppliedUsd,
       suppliedApyPct: lendMetrics.totalSuppliedUsd > 0 ? lendMetrics.netApyPct : null,
@@ -67,7 +69,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       availableToBorrowUsd: borrow.groups.reduce((sum, group) => sum + group.availableUsd, 0),
       spokeCount: borrow.groups.length,
     }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.debts, summary])
+  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, summary])
 
   return { summary, lend, borrow, loops, wallet, figures }
 }
