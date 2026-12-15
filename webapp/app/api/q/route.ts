@@ -6,6 +6,8 @@ import { EDGE_FRESH_SECONDS, EDGE_QUERIES, EDGE_STALE_SECONDS } from "@/app/lib/
  * One public Convex read, cached at Vercel's edge (edge-queries.ts lists what may be read). The live deployment only:
  * Sandbox pages answer their reads in the tab and never call this.
  */
+export const runtime = "edge"
+
 export async function GET(request: Request) {
   const url = new URL(request.url)
   const name = url.searchParams.get("f") ?? ""
