@@ -32,7 +32,7 @@ describe("SwapQuoteSummary", () => {
   it("shows the rate and network cost on one closed line", () => {
     render(<SwapQuoteSummary preview={preview()} />)
     const toggle = screen.getByTestId("swap-quote-summary-toggle")
-    expect(toggle).toHaveTextContent("1 ETH = 1,581.84 USDC · $0.29")
+    expect(toggle).toHaveTextContent(/^1 ETH = 1,581\.84 USDC\s*\$0\.29$/)
     expect(toggle).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByTestId(/^metric-/)).toBeNull()
   })

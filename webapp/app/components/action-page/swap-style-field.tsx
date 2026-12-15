@@ -70,7 +70,7 @@ export function SwapStyleField({
 export function SwapStyleFieldStack({
   children,
   className,
-  showConnector = true,
+  showConnector = false,
 }: {
   children: ReactNode
   className?: string

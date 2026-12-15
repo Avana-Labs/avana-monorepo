@@ -2558,6 +2558,8 @@ const dict: TranslationDictionary = {
   "No tokens found.": "未找到代币。",
   "Pick {symbol}": "选择 {symbol}",
   "Search by name, symbol, or pool": "按名称、符号或池搜索",
+  "No {pair} LP": "无 {pair} LP",
+  "How does Umbrella staking work?": "Umbrella 质押如何运作？",
 }
 
 export default dict

@@ -258,7 +258,7 @@ function IntentIcon({
         <TokenIcon
           symbol={row.token.pairSymbol}
           size="sm"
-          className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-background", pairClassName)}
+          className={cn("absolute bottom-0 right-0 rounded-full", pairClassName)}
         />
       </span>
     )
@@ -506,7 +506,7 @@ export function RecentActivity({
                           symbol={pair[1]}
                           size="sm"
                           className={cn(
-                            "absolute bottom-0 right-0 rounded-full ring-2 ring-background",
+                            "absolute bottom-0 right-0 rounded-full",
                             listRow.pairIcon,
                           )}
                         />

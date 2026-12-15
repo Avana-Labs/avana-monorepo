@@ -14,11 +14,16 @@ const rows: ActionMetricRow[] = [
   { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
 ]
 
-/** Three longer rows past the two shown: enough to earn "Show more" (A14). */
+/** A truly long list (eight longer rows past the two shown): only that earns "Show more" (#34). */
 const longRows: ActionMetricRow[] = [
   ...rows,
   { id: "borrow-apr", label: "Borrow APR", value: "5%", priority: "detail" },
   { id: "net-apy", label: "Net APY", value: "4%", priority: "detail" },
+  { id: "r1", label: "Row 1", value: "1", priority: "detail" },
+  { id: "r2", label: "Row 2", value: "2", priority: "detail" },
+  { id: "r3", label: "Row 3", value: "3", priority: "detail" },
+  { id: "r4", label: "Row 4", value: "4", priority: "detail" },
+  { id: "r5", label: "Row 5", value: "5", priority: "detail" },
 ]
 
 describe("ActionMetricsBlock Show more", () => {

@@ -129,7 +129,7 @@ describe("a detail page's Swap tab", () => {
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     const toggle = await screen.findByTestId("swap-quote-summary-toggle")
-    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH( · \$[\d.,]+)?$/)
+    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH(\s*\$[\d.,]+)?$/)
     fireEvent.click(toggle)
     const rows = within(screen.getByTestId("swap-quote-summary-details"))
       .getAllByTestId(/^metric-/)

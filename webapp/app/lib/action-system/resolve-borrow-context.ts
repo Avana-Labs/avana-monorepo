@@ -314,7 +314,7 @@ export function borrowSelectItemsForMarket(
         (spokeId ? networkLabel(spokeId) : asset.symbol),
       trailingLabel:
         liquidityUsd != null
-          ? `${formatActionUsd(liquidityUsd, { compact: true })} liquidity`
+          ? `Available to borrow ${formatActionUsd(liquidityUsd, { compact: true })}`
           : `${asset.borrowApr.toFixed(2)}% APR`,
     }
   })

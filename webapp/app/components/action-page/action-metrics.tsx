@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
-import { ChevronDown, Heart } from "@/app/components/icons"
+import { ChevronDown, FuelStation, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import {
   ACTION_INSET_CLASS,
@@ -9,7 +9,7 @@ import {
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
-import { SUMMARY_MIN_COLLAPSED, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
+import { summaryVisibility } from "@/app/lib/action-system/summary-visibility"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
@@ -341,11 +341,24 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   )
   // A cost the quote does not state ("—") is left off the closed line rather than shown as a dash after the rate.
   const cost = preview.networkCostLabel && preview.networkCostLabel !== "—" ? preview.networkCostLabel : null
-  const closedLine = [preview.rateValue, cost].filter(Boolean).join(" · ")
-  if (!closedLine && rows.length === 0) return null
+  const closedText = [preview.rateValue, cost].filter(Boolean).join(" · ")
+  if (!closedText && rows.length === 0) return null
+  // Uniswap's line: the rate, then a gas pump before the network cost, so it reads at a glance (#13).
+  const closedLine = closedText ? (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+      {preview.rateValue ? <span>{preview.rateValue}</span> : null}
+      {cost ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground" title="Network cost">
+          <FuelStation aria-hidden className="size-3.5" />
+          {cost}
+        </span>
+      ) : null}
+    </span>
+  ) : null
   // A14: the toggle only when it hides three lines or more; fewer show flat under the closed line.
   // The closed line is what shows, so every row would go under the toggle.
-  if (rows.length < SUMMARY_MIN_COLLAPSED) {
+  // The quote row is Uniswap's collapsed row (C23), not a "Show more": it folds from three rows.
+  if (rows.length < 3) {
     return (
       <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
         {closedLine ? <div className="py-1.5 text-[13px] leading-5 tabular-nums text-foreground">{closedLine}</div> : null}

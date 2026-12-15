@@ -30,9 +30,9 @@ export function HomeActionContextBar({
   // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
   const valueLabel = pool ? pool.name : "0"
-  // A pool with nothing pledged says so, not "$0.00" under an LP the wallet holds (B1r, 15 Dec Sepolia run).
+  // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line (#18).
   const approxUsdLabel =
-    pool && !(pool.collateralUsd > 0) ? t("Nothing pledged yet") : formatActionApproxUsd(pool?.collateralUsd ?? 0)
+    pool && !(pool.collateralUsd > 0) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
 
   if (variant === "inset") {
     return (

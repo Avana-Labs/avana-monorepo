@@ -32,6 +32,7 @@ const LOCAL_ASSET_ICON_SLUGS: Record<string, string> = {
   UNI: "uni",
   LDO: "ldo",
   BAL: "bal",
+  COW: "cowswap",
   GNO: "gno",
   AURA: "aura",
   AERO: "aero",

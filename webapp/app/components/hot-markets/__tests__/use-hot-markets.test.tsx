@@ -48,7 +48,7 @@ const daySeries = (days: number) => ({
   label: "tvl",
   points: Array.from({ length: days + 1 }, (_, index) => ({
     t: new Date(Date.UTC(2026, 11, 3) - (days - index) * 86_400_000).toISOString().slice(0, 10),
-    v: 1,
+    v: 1 + index,
   })),
 })
 

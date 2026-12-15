@@ -141,28 +141,8 @@ describe("action stage flow UI", () => {
     expect(screen.getAllByText(message)).toHaveLength(1)
   })
 
-  it("still shows a distinct Note warning alongside the risk banner", () => {
-    render(
-      <ActionReviewStage
-        title="Review borrow"
-        preview={{
-          ...preview,
-          risk: { level: "warning", title: "Review leverage carefully", message: "Watch your health factor." },
-          warnings: ["Liquidity is thin in this market."],
-        }}
-        primaryLabel="Borrow"
-        onPrimary={() => undefined}
-        onSecondary={() => undefined}
-      />,
-    )
-
-    expect(screen.getByTestId("action-risk-banner")).toHaveTextContent("Watch your health factor.")
-    expect(screen.getByText("Note")).toBeInTheDocument()
-    expect(screen.getByText("Liquidity is thin in this market.")).toBeInTheDocument()
-  })
-
-  // SQ17: Umbrella Cooldown's note ran past its card beside the "Note" label.
-  it("stacks a review note under its label so the sentence wraps inside its card", () => {
+  // #18, #32 (Josue 12-15): no "Note" box on a review, whatever the warning says.
+  it("shows no Note box on review", () => {
     const note = "Cooldown applies to your full staking balance. Stake remains slashable during cooldown."
     render(
       <ActionReviewStage
@@ -173,16 +153,8 @@ describe("action stage flow UI", () => {
         onSecondary={() => undefined}
       />,
     )
-    const row = screen.getByTestId("action-review-note").firstElementChild as HTMLElement
-    expect(row).toHaveClass("flex-col", "items-start")
-    expect(row).not.toHaveClass("items-center")
-    // The sentence takes the card's full width and may break anywhere rather than overflow.
-    expect(row.className).toContain("[&>div:last-child]:w-full")
-    expect(row.className).toContain("[&>div:last-child]:[overflow-wrap:anywhere]")
-    expect(row.lastElementChild).toHaveTextContent(note)
-    // Plain wrapping text: the animated figure's inline-block span kept it on one line past the card.
-    expect(row.lastElementChild?.firstElementChild).toHaveClass("block", "whitespace-normal")
-    expect(row.lastElementChild?.firstElementChild).not.toHaveClass("inline-block")
+    expect(screen.queryByTestId("action-review-note")).toBeNull()
+    expect(screen.queryByText(note)).toBeNull()
   })
 
   it("requires explicit confirmation for a gated review", async () => {

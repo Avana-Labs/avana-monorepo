@@ -1470,7 +1470,15 @@ export function BorrowActionPageClient({
   // the wallet: in Sandbox the session stays unhydrated until the tab's engine has booted and read the wallet, about
   // 5 s on a new tab (M22). Every later step still waits for it.
   const catalogPicker = kind === "borrow" && stage === "select" && !embedded
-  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions) {
+  // A repay link for one debt waits on the loading card until that debt is read, instead of flashing an empty
+  // "Repay 0" card and the debt list first (#24).
+  const repayLinkPending =
+    kind === "repay" &&
+    stage === "select" &&
+    !embedded &&
+    Boolean(initialDebtId || (initialMarketId && resolvedInitialAsset)) &&
+    !session.positionsLoaded
+  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions || repayLinkPending) {
     return (
       <ActionPageShell
         title={descriptor.title}
@@ -1626,12 +1634,8 @@ export function BorrowActionPageClient({
   const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
-      ? {
-          action: {
-            label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
-            ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
-          },
-        }
+      ? // Nothing borrowed: the button says so, the same on every Repay form (#44), instead of "Borrow Asset".
+        { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {
             // Get LP that failed is worth running again: the button reads "Try again" and runs it.
@@ -1718,7 +1722,7 @@ export function BorrowActionPageClient({
           amountField={stackedAmountField}
           switchable={!initialMarketId && Boolean(supplyAssetOptions) && (stage === "configure" || stage === "error")}
         />
-      ) : stage === "review" ? null : (
+      ) : stage === "review" || (kind === "repay" && stage === "select") ? null : (
         // Review shows the collateral under its title instead (M21).
         collateralContextBar
       )}

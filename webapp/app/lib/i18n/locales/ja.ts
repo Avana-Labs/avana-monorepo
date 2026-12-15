@@ -2576,6 +2576,8 @@ const dict: TranslationDictionary = {
   "No tokens found.": "トークンが見つかりません。",
   "Pick {symbol}": "{symbol}を選択",
   "Search by name, symbol, or pool": "名前、シンボル、プールで検索",
+  "No {pair} LP": "{pair} LPなし",
+  "How does Umbrella staking work?": "Umbrella のステーキングの仕組みは？",
 }
 
 export default dict

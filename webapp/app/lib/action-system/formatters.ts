@@ -38,6 +38,9 @@ export function formatActionPercent(value: number, digits = 2) {
 
 export function formatActionRatioPercent(value: number, digits = 2) {
   if (!Number.isFinite(value)) return "—"
+  // A rate above zero but under the last digit reads "<0.01%", as the Earn list shows it (#16), never "0.00%".
+  const floor = 10 ** -digits
+  if (value > 0 && value * 100 < floor) return `<${floor.toFixed(digits)}%`
   return `${(value * 100).toFixed(digits)}%`
 }
 

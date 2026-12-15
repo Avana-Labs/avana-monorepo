@@ -51,6 +51,16 @@ export function historySpanDays(series: unknown): number | null {
   const first = dayOf(points[0])
   const last = dayOf(points[points.length - 1])
   if (!Number.isFinite(first) || !Number.isFinite(last)) return null
+  // A history that never moved (a new chain's 0% fee days) draws a flat line: it is no history yet, and the market
+  // keeps its preview line until the figures move (#31, Sepolia 16 Dec: flat red Featured lines).
+  const shapes = new Set(
+    points.map((point) => {
+      if (!point || typeof point !== "object") return ""
+      const { t: _t, ...rest } = point as Record<string, unknown>
+      return JSON.stringify(rest)
+    }),
+  )
+  if (points.length > 1 && shapes.size <= 1) return 0
   return Math.max(0, (last - first) / (DAY_SECONDS * 1000))
 }
 

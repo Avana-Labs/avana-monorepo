@@ -14,7 +14,13 @@ export function resolveRequestedLendMarketId(
 ): string | undefined {
   if (!requested) return undefined
   if (markets[requested]) return requested
-  const wanted = resolveLendMarketId(requested)
-  const matches = Object.keys(markets).filter((id) => resolveLendMarketId(markets[id]!.asset.symbol) === wanted)
-  return matches.length === 1 ? matches[0] : undefined
+  // Ask AI may name a market by symbol, or by a scoped id such as "hub:gho" (#37): try the whole id, then each part.
+  const ids = Object.keys(markets)
+  for (const candidate of [requested, ...requested.split(/-|:|\//)]) {
+    const wanted = resolveLendMarketId(candidate)
+    const matches = ids.filter((id) => resolveLendMarketId(markets[id]!.asset.symbol) === wanted)
+    if (matches.length === 1) return matches[0]
+    if (matches.length > 1) return undefined
+  }
+  return undefined
 }

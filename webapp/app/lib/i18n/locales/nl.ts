@@ -2557,6 +2557,8 @@ const dict: TranslationDictionary = {
   "No tokens found.": "Geen tokens gevonden.",
   "Pick {symbol}": "Kies {symbol}",
   "Search by name, symbol, or pool": "Zoek op naam, symbool of pool",
+  "No {pair} LP": "Geen {pair}-LP",
+  "How does Umbrella staking work?": "Hoe werkt staken in Umbrella?",
 }
 
 export default dict

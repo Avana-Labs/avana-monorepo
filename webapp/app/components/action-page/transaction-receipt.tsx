@@ -1,7 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
 import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/components/icons"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
@@ -126,7 +125,8 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const StatusIcon = tone.icon
   const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
   // Key rows only; the rest open under Details so the receipt fits without scrolling (B1g).
-  const [details, setDetails] = useState(false)
+  // Every row shows: no Show more on a receipt (#34).
+  const details = true
   // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
@@ -243,14 +243,6 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               </>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={() => setDetails((open) => !open)}
-            aria-expanded={details}
-            className="mx-auto block py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {t(details ? "Show less" : "Show more")}
-          </button>
 
           {data.hash ? (
             <div className="border-t border-dashed border-border pt-2">

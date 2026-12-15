@@ -3,7 +3,7 @@
 import type { SIWEConfig } from "connectkit"
 import { TARGET_CHAIN_ID } from "@/app/lib/web3/target-chain"
 import { buildSiweMessage } from "./message"
-import { getSiweSession, setSiweSession, signOutSiwe } from "./auth-store"
+import { getSiweSession, parkSiweSession, resumeSiweSession, setSiweSession } from "./auth-store"
 
 /**
  * ConnectKit SIWE configuration. This unifies wallet connection and Sign-In With
@@ -45,10 +45,15 @@ export const siweConfig: SIWEConfig = {
   // ConnectKit polls this to know whether the wallet is already signed in. The root
   // layout hydrates this non-secret wallet metadata from the HttpOnly session.
   getSession: async () => {
-    const session = getSiweSession()
+    // After a disconnect the server session stays (#40): reconnecting reads it back instead of asking to sign again.
+    const session = getSiweSession() ?? (await resumeSiweSession())
     if (!session?.wallet) return null
     return { address: session.wallet as `0x${string}`, chainId: TARGET_CHAIN_ID }
   },
 
-  signOut: () => signOutSiwe(),
+  // A wallet disconnect keeps the sign-in until it expires (#40); Log out in the account panel ends it.
+  signOut: async () => {
+    parkSiweSession()
+    return true
+  },
 }

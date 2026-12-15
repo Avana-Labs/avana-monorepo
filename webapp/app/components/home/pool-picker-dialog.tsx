@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Check } from "@/app/components/icons"
-import { getHealthStatus } from "@/app/lib/home-view-model"
+import { getHealthStatus, type HomeCollateralPool } from "@/app/lib/home-view-model"
 import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
@@ -66,6 +66,15 @@ export function PoolPickerDialog({
   // Headers only when both kinds of row are listed.
   const grouped = pledged.length > 0 && inWallet.length > 0
 
+  // Rows with the same pair ("USDC / USDT" three times: a v3 and two v4 LPs) say which is which (#43).
+  const nameCounts = new Map<string, number>()
+  for (const row of rows) nameCounts.set(row.pool.name, (nameCounts.get(row.pool.name) ?? 0) + 1)
+  const tellApart = (pool: HomeCollateralPool) => {
+    if ((nameCounts.get(pool.name) ?? 0) < 2) return ""
+    const tail = pool.id.split(/[:/]/).filter(Boolean).slice(-1)[0] ?? pool.id
+    return ` · ${pool.category ? `${pool.category} · ` : ""}#${tail.length > 10 ? tail.slice(-6) : tail}`
+  }
+
   const renderRow = (row: CollateralPickerRow) => {
     const { pool } = row
     const isSelected = pool.id === selectedPoolId
@@ -94,7 +103,8 @@ export function PoolPickerDialog({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[14px] font-normal leading-5 text-foreground">{pool.name}</span>
           <span className="text-[12px] leading-4 text-muted-foreground">
-            {pool.venue} · {t("Max LTV")} {pool.maxLtv}%
+            {pool.venue}
+            {tellApart(pool)} · {t("Max LTV")} {pool.maxLtv}%
           </span>
         </div>
         <div className="flex flex-col items-end">
