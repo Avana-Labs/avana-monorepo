@@ -1,6 +1,7 @@
 "use client"
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
@@ -19,7 +20,6 @@ import {
   Composer as ElementComposer,
   ComposerActions,
   ComposerBar,
-  ComposerContext,
   ComposerToolbar,
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
@@ -396,15 +396,8 @@ function Composer({
               </div>
             ) : (
               <ComposerActions className="pointer-events-auto ml-auto">
-                {usage ? (
-                  <ComposerContext
-                    usage={{
-                      input: usage.inputTokens,
-                      output: usage.outputTokens,
-                      total: ASK_AI_CONFIG.contextWindowTokens,
-                    }}
-                  />
-                ) : null}
+                {/* The context meter lives in the right panel's Environment (B1z15). */}
+                <PublishContextUsage usage={usage} />
                 {running ? (
                   <button
                     type="button"
@@ -558,7 +551,7 @@ export function AskAIThread({
         </div>
       </div>
 
-      <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">
+      <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
         <div
           ref={viewportRef}
           onScroll={(event) => {
@@ -570,7 +563,7 @@ export function AskAIThread({
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
         >
           <div
-            className={`mx-auto flex w-full max-w-[44rem] flex-1 flex-col px-4 pt-4 ${
+            className={`mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 pt-4 ${
               isEmpty && !loading ? "justify-center" : ""
             }`}
           >
@@ -683,4 +676,16 @@ export function AskAIThread({
       </ThreadPrimitive.Root>
     </section>
   )
+}
+
+/** Hands the thread's token use to the right panel's Environment. */
+function PublishContextUsage({ usage }: { usage: { inputTokens: number; outputTokens: number } | null | undefined }) {
+  const input = usage?.inputTokens
+  const output = usage?.outputTokens
+  useEffect(() => {
+    publishAskAIContextUsage(
+      input != null && output != null ? { input, output, total: ASK_AI_CONFIG.contextWindowTokens } : null,
+    )
+  }, [input, output])
+  return null
 }

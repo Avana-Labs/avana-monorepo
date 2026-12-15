@@ -5,15 +5,15 @@ import { cn } from "@/lib/utils"
 import { ChevronRight, Settings2, X } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
-import { AskAiCheckinRows, MODEL_LABELS, Segmented } from "@/app/components/site-chrome/settings-sections"
+import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
+import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
-import { ASK_AI_MODEL_OPTIONS, setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
+import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { loopsOutsideBorrow } from "@/app/portfolio-2/loop-groups"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { Dialog } from "@/components/ui/dialog"
@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { SheetContent } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { AskAIProposalPreview, type AskAIProposal } from "./ask-ai-action-proposal"
+import { useAskAIContextUsage } from "./ask-ai-environment-store"
 
 /** Puts a question in the Ask AI composer (the thread listens), without sending it. */
 export const ASK_AI_COMPOSE_EVENT = "ask-ai:compose"
@@ -42,6 +43,12 @@ const compactUsd = (value: number) =>
     ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value)
     : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
+
+/** A suggestion's token icon, or a blank of the same size so the rows line up. */
+function PromptIcon({ prompt }: { prompt: string }) {
+  const symbol = promptSymbol(prompt)
+  return symbol ? <ActionTokenIcon symbol={symbol} size="sm" /> : <span aria-hidden className="size-7 shrink-0" />
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -112,6 +119,64 @@ export function useHasAvanaSession() {
 }
 
 /** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
+/** The token a suggestion acts on ("Repay 100 USDC" → USDC), for its icon. */
+function promptSymbol(prompt: string) {
+  return prompt.match(/\b([A-Z][A-Za-z0-9]{1,6})\b(?=\s*(?:in|\?|$))/)?.[1] ?? prompt.match(/\b([A-Z]{2,6})\b/)?.[1] ?? null
+}
+
+/** What Ask AI reads and acts through: shown so a user knows where its answers and actions come from. */
+const CONNECTORS = [
+  { name: "Aave v4", symbol: "AAVE", note: "Markets and positions" },
+  { name: "Uniswap v4", symbol: "UNI", note: "Pools and LP" },
+  { name: "CoW Swap", symbol: "COW", note: "Swaps" },
+] as const
+
+/**
+ * The right panel's first section (B1z15, Josue 15 Dec 2026): the connectors Ask AI uses, the voice input switch and
+ * the chat's context use, which moved here from the input box. The chat-settings menu no longer repeats the header's
+ * network switch or offers a model choice.
+ */
+function EnvironmentSection() {
+  const { t } = useTranslation()
+  const settings = useAppSettings()
+  const voiceId = useId()
+  const usage = useAskAIContextUsage()
+  const used = usage ? usage.input + usage.output : 0
+  const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
+  return (
+    <Section title={t("Environment")}>
+      {CONNECTORS.map((connector) => (
+        <div key={connector.name} className="flex min-h-10 items-center gap-3 px-2 text-[14px]" data-testid="ask-ai-connector">
+          <ActionTokenIcon symbol={connector.symbol} size="sm" />
+          <span className="min-w-0 flex-1 truncate text-foreground">{connector.name}</span>
+          <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(connector.note)}</span>
+        </div>
+      ))}
+      <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+        <label htmlFor={voiceId} className="min-w-0 flex-1 truncate text-foreground">
+          {t("Voice input")}
+        </label>
+        <Switch
+          id={voiceId}
+          checked={settings.askAiVoice}
+          onCheckedChange={(askAiVoice) => setAppSettings({ askAiVoice })}
+          className={SWITCH_CLASS}
+          data-testid="ask-ai-voice-switch"
+        />
+      </div>
+      <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
+        <div className="flex items-baseline justify-between text-[14px]">
+          <span className="text-foreground">{t("Context")}</span>
+          <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${pctUsed}%` : "0%"}</span>
+        </div>
+        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
+          <span className="block h-full rounded-full bg-foreground/50 transition-[width] duration-700" style={{ width: `${pctUsed}%` }} />
+        </div>
+      </div>
+    </Section>
+  )
+}
+
 export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
   const { t } = useTranslation()
   if (!useHasAvanaSession()) {
@@ -121,12 +186,14 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
     }
     return (
       <div className="flex flex-col pb-3" data-testid="ask-ai-position">
+        <EnvironmentSection />
         <Section title={t("Your position")}>
           <p className="px-2 text-[14px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
         </Section>
         <Section title={t("Suggested")}>
           {suggestedPrompts({ debts: [], supplies: [], healthFactor: null }).map((prompt) => (
             <button key={prompt} type="button" className={ROW_CLASS} onClick={() => ask(prompt)} data-testid="ask-ai-suggested">
+              <PromptIcon prompt={prompt} />
               <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
               <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
             </button>
@@ -150,6 +217,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
   const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
+      <EnvironmentSection />
       <Section title={t("Your position")}>
         {walletId ? (
           <div className="px-2">
@@ -184,6 +252,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
           <div className="mt-2 flex flex-col">
             {positions.map((row) => (
               <button key={row.key} type="button" className={ROW_CLASS} onClick={() => ask(positionQuestion(row))} data-testid="ask-ai-position-row">
+                <ActionTokenIcon symbol={row.symbol} size="sm" />
                 <span className="min-w-0 flex-1 truncate">
                   {row.symbol} <span className="text-muted-foreground">· {row.side === "borrow" ? t("Borrowed") : t("Supplied")}</span>
                 </span>
@@ -197,6 +266,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
       <Section title={t("Suggested")}>
         {suggestedPrompts({ debts, supplies, healthFactor: hf }).map((prompt) => (
           <button key={prompt} type="button" className={ROW_CLASS} onClick={() => ask(prompt)} data-testid="ask-ai-suggested">
+            <PromptIcon prompt={prompt} />
             <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
             <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
           </button>
@@ -283,40 +353,27 @@ function SessionPositionChip({ className }: { className?: string }) {
   )
 }
 
-function SettingRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-10 items-center gap-3 text-[14px]">
-      <label htmlFor={htmlFor} className="min-w-0 flex-1 truncate text-foreground">
-        {label}
-      </label>
-      <div className="flex shrink-0 items-center gap-2 text-muted-foreground">{children}</div>
-    </div>
-  )
-}
-
-/** The Ask AI header's gear: network, model, voice and check-ins. */
+/**
+ * The Ask AI header's gear: the wallet's check-ins. The network is the header's own switch and voice input lives in the
+ * right panel's Environment, so neither is repeated here; the model choice was dropped (B1z15).
+ */
 export function AskAISettingsMenu() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const settings = useAppSettings()
-  const network = useNetworkMenu()
   const { isSignedIn } = useSiweAuth()
-  const voiceId = useId()
-  const choices = network.options.filter((option) => !option.unavailable)
-  const current = choices.find((option) => option.code === network.current)
-  const next = choices.find((option) => option.code !== network.current)
   useEffect(() => {
     const onOpen = () => setOpen(true)
     window.addEventListener(ASK_AI_OPEN_SETTINGS_EVENT, onOpen)
     return () => window.removeEventListener(ASK_AI_OPEN_SETTINGS_EVENT, onOpen)
   }, [])
+  if (!isSignedIn) return null
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={t("Settings")}
-          title={t("Settings")}
+          aria-label={t("Check-ins")}
+          title={t("Check-ins")}
           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           data-testid="ask-ai-settings"
         >
@@ -324,37 +381,9 @@ export function AskAISettingsMenu() {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[min(320px,calc(100vw-24px))] p-3" id="ask-ai-panel-settings">
-        <SettingRow label={t("Network")}>
-          <span>{current?.label ?? network.current}</span>
-          {next ? (
-            <button
-              type="button"
-              disabled={network.switching}
-              onClick={() => network.select(next.code)}
-              className="rounded-md border border-border px-2 py-0.5 text-[13px] text-foreground hover:bg-muted disabled:opacity-50"
-              data-testid="ask-ai-panel-switch-network"
-            >
-              {t("Switch")}
-            </button>
-          ) : null}
-        </SettingRow>
-        <SettingRow label={t("Model")}>
-          <Segmented
-            ariaLabel={t("Model")}
-            value={settings.askAiModel}
-            options={ASK_AI_MODEL_OPTIONS}
-            labelOf={(option) => t(MODEL_LABELS[option])}
-            onChange={(askAiModel) => setAppSettings({ askAiModel })}
-          />
-        </SettingRow>
-        <SettingRow label={t("Voice input")} htmlFor={voiceId}>
-          <Switch id={voiceId} checked={settings.askAiVoice} onCheckedChange={(askAiVoice) => setAppSettings({ askAiVoice })} className={SWITCH_CLASS} />
-        </SettingRow>
-        {isSignedIn ? (
-          <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[14px]">
-            <AskAiCheckinRows />
-          </div>
-        ) : null}
+        <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[14px]">
+          <AskAiCheckinRows />
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )
