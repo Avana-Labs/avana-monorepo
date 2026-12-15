@@ -78,6 +78,8 @@ export const refresh = internalAction({
       nativeUsd8: nativeUsd8.toString(),
       blockNumber: block.number.toString(),
     });
+    // The public reads, now fresh, copied to the Vercel edge (edgeSnapshot.ts).
+    await ctx.scheduler.runAfter(0, internal.edgeSnapshot.publish, { chainId });
   },
 });
 
