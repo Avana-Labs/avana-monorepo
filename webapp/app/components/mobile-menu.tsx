@@ -27,7 +27,7 @@ import { CurrencyFlag } from "./currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
 import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
-import { useNavigationPrefetch } from "./navigation-prefetch"
+import { useIntentPrefetch, useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { NetworkModeSwitch } from "./site-chrome/network-switch"
@@ -55,6 +55,7 @@ type MobileMenuProps = {
 export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
+  const intentPrefetch = useIntentPrefetch()
   const [open, setOpen] = useState(initialOpen)
   const [renderMenu, setRenderMenu] = useState(initialOpen)
   const [isShown, setIsShown] = useState(false)
@@ -222,6 +223,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                 <Link
                   href={link.href}
                   prefetch={prefetchNavigation(link.href)}
+                  {...intentPrefetch(link.href)}
                   onClick={onClose}
                   className="flex items-end justify-between gap-5 py-3"
                 >
