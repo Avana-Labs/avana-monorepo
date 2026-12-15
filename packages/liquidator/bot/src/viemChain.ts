@@ -2,13 +2,29 @@
 // Copyright (c) 2026 Avana Labs
 // The `Chain` surface on viem clients.
 
-import { type LocalAccount, createPublicClient, createWalletClient, defineChain, http, TransactionReceiptNotFoundError } from "viem";
+import { type Address, type LocalAccount, createPublicClient, createWalletClient, defineChain, http, TransactionReceiptNotFoundError } from "viem";
 import { adapterAbi } from "./abis.ts";
 import type { Chain } from "./chain.ts";
 
+/** Multicall3's canonical address, on the chains where it is deployed (a local node may not have it). */
+export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
+const MULTICALL3_CHAINS: ReadonlySet<number> = new Set([1, 8453, 11155111, 84532]);
+
+/**
+ * Reads issued in the same tick go out as one Multicall3 `eth_call` where the chain has Multicall3: an RPC plan bills
+ * each `eth_call`, so one pass over hundreds of accounts costs one call, not hundreds (16 Dec: the keeper's separate
+ * reads spent most of the plan).
+ */
+export function multicallBatch(chainId: number) {
+  return MULTICALL3_CHAINS.has(chainId)
+    ? { contracts: { multicall3: { address: MULTICALL3 } }, batch: { multicall: { batchSize: 16_384, wait: 5 } } as const }
+    : { contracts: {}, batch: undefined };
+}
+
 export function viemChain(rpcUrl: string, chainId: number, signer: LocalAccount): Chain {
-  const chain = defineChain({ id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } });
-  const pub = createPublicClient({ chain, transport: http(rpcUrl, { batch: { batchSize: 64, wait: 5 } }) });
+  const mc = multicallBatch(chainId);
+  const chain = defineChain({ id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } }, contracts: mc.contracts });
+  const pub = createPublicClient({ chain, transport: http(rpcUrl, { batch: { batchSize: 64, wait: 5 } }), ...(mc.batch ? { batch: mc.batch } : {}) });
   const wallet = createWalletClient({ chain, transport: http(rpcUrl), account: signer });
   const submit: NonNullable<Chain["submit"]> = async (c) => {
     const { request } = await pub.simulateContract({ ...c, account: signer } as never);
@@ -17,8 +33,8 @@ export function viemChain(rpcUrl: string, chainId: number, signer: LocalAccount)
   return {
     getBlockNumber: () => pub.getBlockNumber(),
     async getAccountCreatedLogs(adapter, fromBlock, toBlock) {
-      const logs = await pub.getContractEvents({ address: adapter, abi: adapterAbi, eventName: "AccountCreated", fromBlock, toBlock });
-      return logs.map((l) => ({ account: l.args.account!, marketId: l.args.marketId! }));
+      const logs = await pub.getContractEvents({ address: adapter as Address | Address[], abi: adapterAbi, eventName: "AccountCreated", fromBlock, toBlock });
+      return logs.map((l) => ({ account: l.args.account!, marketId: l.args.marketId!, adapter: l.address }));
     },
     read: (c) => pub.readContract(c as never) as never,
     async simulate(c) {

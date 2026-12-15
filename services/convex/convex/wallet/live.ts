@@ -71,31 +71,34 @@ export const accounts = action({
     if (markets.length === 0) return { status: "ok", accounts: [] };
     const client = rpcClient(chainId);
     const block = await client.getBlockNumber();
-    const out: AccountSummary[] = [];
-    for (const market of markets) {
+    // Every market at once: on the batched client each round of reads leaves as one Multicall3 call, not one per read.
+    const summaries = await Promise.all(markets.map(async (market): Promise<AccountSummary | null> => {
       const id = market.marketId;
       const adapter = known.adapters.find((a) => a.integrationId === market.integrationId)?.aaveAdapter;
-      if (!adapter) continue;
+      if (!adapter) return null;
       const read = <T>(address: string, abi: readonly unknown[], functionName: string, args: readonly unknown[]) =>
         client.readContract({ address: address as Hex, abi: abi as never, functionName: functionName as never, args: args as never, blockNumber: block }) as Promise<T>;
       const deployedAccount = await read<Hex>(adapter, aaveAdapterAbi, "accountOf", [w, BigInt(id)]);
       const deployed = deployedAccount !== zeroAddress;
       const proxy = deployed ? deployedAccount : await read<Hex>(adapter, aaveAdapterAbi, "predictAccount", [w, BigInt(id)]);
-      const data = deployed
-        ? await read<{ riskPremium: bigint; avgCollateralFactor: bigint; healthFactor: bigint; totalCollateralValue: bigint; totalDebtValueRay: bigint }>(market.spoke, spokeAbi, "getUserAccountData", [proxy])
-        : { riskPremium: 0n, avgCollateralFactor: 0n, healthFactor: (1n << 256n) - 1n, totalCollateralValue: 0n, totalDebtValueRay: 0n };
-      const debts = [];
-      if (deployed) {
-        for (const r of known.debtReserves.filter((x) => x.spoke === market.spoke)) {
-          const total = await read<bigint>(market.spoke, spokeAbi, "getUserTotalDebt", [BigInt(r.reserveId), proxy]);
-          if (total === 0n) continue;
-          const reserve = await read<{ underlying: string }>(market.spoke, spokeAbi, "getReserve", [BigInt(r.reserveId)]);
-          debts.push({ reserveId: BigInt(r.reserveId), asset: reserve.underlying, total, paused: false, priceFresh: true });
-        }
-      }
+      const reserves = deployed ? known.debtReserves.filter((x) => x.spoke === market.spoke) : [];
+      const [data, debtReads] = await Promise.all([
+        deployed
+          ? read<{ riskPremium: bigint; avgCollateralFactor: bigint; healthFactor: bigint; totalCollateralValue: bigint; totalDebtValueRay: bigint }>(market.spoke, spokeAbi, "getUserAccountData", [proxy])
+          : Promise.resolve({ riskPremium: 0n, avgCollateralFactor: 0n, healthFactor: (1n << 256n) - 1n, totalCollateralValue: 0n, totalDebtValueRay: 0n }),
+        Promise.all(reserves.map(async (r) => {
+          const [total, reserve] = await Promise.all([
+            read<bigint>(market.spoke, spokeAbi, "getUserTotalDebt", [BigInt(r.reserveId), proxy]),
+            read<{ underlying: string }>(market.spoke, spokeAbi, "getReserve", [BigInt(r.reserveId)]),
+          ]);
+          return total === 0n ? null : { reserveId: BigInt(r.reserveId), asset: reserve.underlying, total, paused: false, priceFresh: true };
+        })),
+      ]);
+      const debts = debtReads.filter((d) => d !== null);
       const view: AccountViewLike = { blockNumber: block, integrationId: market.integrationId, marketId: BigInt(id), proxy, deployed, ...data, walletFrozen: false, breakerReasons: 0, debts };
-      out.push(accountSummary(view));
-    }
+      return accountSummary(view);
+    }));
+    const out = summaries.filter((x): x is AccountSummary => x !== null);
     return { status: "ok", accounts: out, ...(matched.length > start + markets.length ? { nextCursor: key(markets.at(-1)!) } : {}) };
   },
 });

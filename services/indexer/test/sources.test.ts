@@ -135,7 +135,7 @@ describe("indexer sources", () => {
 
   it("indexes the manifest's chain over RPC_URL and RPC_URL_FALLBACK", () => {
     expect(sources.activeChains.map((c) => c.id)).toEqual([CHAIN_ID]);
-    expect(sources.chainSources()).toEqual({ [KEY]: { id: CHAIN_ID, rpc: ["http://127.0.0.1:1", "http://127.0.0.1:2"], ws: undefined, reorgWindow: 600, ethGetLogsBlockRange: 10_000 } });
+    expect(sources.chainSources()).toEqual({ [KEY]: { id: CHAIN_ID, rpc: ["http://127.0.0.1:1", "http://127.0.0.1:2"], ws: undefined, pollingInterval: sources.activeChains[0]!.blockTimeSeconds * 1_000, reorgWindow: 600, ethGetLogsBlockRange: 10_000 } });
   });
 
   it("follows no PoolManager on a chain whose manifest names none", () => {

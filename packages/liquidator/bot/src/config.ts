@@ -137,7 +137,7 @@ export function loadSettings(env: Env): Settings {
     routeConnectors: addresses(env, "LIQUIDATION_BOT_ROUTE_CONNECTORS"),
     ...(cow ? { cow } : {}),
     fromBlock: BigInt(env.LIQUIDATION_BOT_FROM_BLOCK ?? "0"),
-    pollMs: Number(env.LIQUIDATION_BOT_POLL_MS ?? "4000"),
+    pollMs: Number(env.LIQUIDATION_BOT_POLL_MS ?? "60000"),
     maxTopUp: BigInt(env.LIQUIDATION_BOT_MAX_TOP_UP ?? "0"),
     profitSlippageBps: slippage,
     keystore: need(env, "LIQUIDATION_BOT_KEYSTORE"),

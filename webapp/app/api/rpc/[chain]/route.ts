@@ -27,28 +27,68 @@ const READ_METHODS = new Set([
   "net_version",
 ])
 
-/** How long an answer is shared. A receipt or a block number older than this is still fresh for the app. */
-const SHARE_MS = 2_000
+/**
+ * How long an answer is shared, by method: what cannot change (the chain id, a mined receipt, a numbered block) for an
+ * hour; the head, fees and reads at the head for 4 s (a third of a Sepolia block). Every user reading the same thing
+ * in that window costs the node one call between them, so the node's bill stays flat as users grow.
+ */
+const STABLE_MS = 3_600_000
+const HEAD_MS = 4_000
+function shareMs(method: string, params: unknown, result: unknown): number {
+  if (method === "eth_chainId" || method === "net_version") return STABLE_MS
+  if (method === "eth_getCode") return 60_000
+  if (method === "eth_getTransactionReceipt" || method === "eth_getTransactionByHash") return result == null ? 2_000 : STABLE_MS
+  if (method === "eth_getBlockByHash") return STABLE_MS
+  if (method === "eth_getBlockByNumber") {
+    const tag = Array.isArray(params) ? params[0] : undefined
+    return typeof tag === "string" && tag.startsWith("0x") ? STABLE_MS : HEAD_MS
+  }
+  return HEAD_MS
+}
+
 const MAX_BODY_BYTES = 64_000
 const MAX_BATCH = 50
+/** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
+const CALLS_PER_MINUTE = 600
 
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
-const shared = new Map<string, { at: number; answer: Promise<unknown> }>()
+type Reply = { result?: unknown; error?: unknown }
+const shared = new Map<string, { until: number; answer: Promise<Reply> }>()
+const visitors = new Map<string, { windowStart: number; calls: number }>()
 
-function forward(url: string, call: RpcRequest): Promise<unknown> {
-  const key = `${url}|${String(call.method)}|${JSON.stringify(call.params ?? [])}`
+function allowed(visitor: string, calls: number, now = Date.now()): boolean {
+  const v = visitors.get(visitor)
+  if (!v || now - v.windowStart >= 60_000) {
+    if (visitors.size > 10_000) visitors.clear()
+    visitors.set(visitor, { windowStart: now, calls })
+    return calls <= CALLS_PER_MINUTE
+  }
+  v.calls += calls
+  return v.calls <= CALLS_PER_MINUTE
+}
+
+function forward(url: string, call: RpcRequest): Promise<Reply> {
+  const method = String(call.method)
+  const key = `${url}|${method}|${JSON.stringify(call.params ?? [])}`
   const now = Date.now()
   const hit = shared.get(key)
-  if (hit && now - hit.at < SHARE_MS) return hit.answer
+  if (hit && now < hit.until) return hit.answer
   const answer = fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: call.method, params: call.params ?? [] }),
     cache: "no-store",
-  }).then((r) => r.json() as Promise<{ result?: unknown; error?: unknown }>)
-  shared.set(key, { at: now, answer })
-  if (shared.size > 2_000) for (const [k, v] of shared) if (now - v.at >= SHARE_MS) shared.delete(k)
-  answer.catch(() => shared.delete(key))
+  }).then((r) => r.json() as Promise<Reply>)
+  const entry = { until: now + HEAD_MS, answer }
+  shared.set(key, entry)
+  answer.then(
+    (reply) => {
+      if (reply.error !== undefined) shared.delete(key)
+      else entry.until = Date.now() + shareMs(method, call.params, reply.result)
+    },
+    () => shared.delete(key),
+  )
+  if (shared.size > 5_000) for (const [k, v] of shared) if (now >= v.until) shared.delete(k)
   return answer
 }
 
@@ -58,7 +98,7 @@ async function answerOne(url: string, call: RpcRequest) {
     return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not available on this RPC" } }
   }
   try {
-    const reply = (await forward(url, call)) as { result?: unknown; error?: unknown }
+    const reply = await forward(url, call)
     return reply.error !== undefined ? { jsonrpc: "2.0", id, error: reply.error } : { jsonrpc: "2.0", id, result: reply.result }
   } catch {
     return { jsonrpc: "2.0", id, error: { code: -32603, message: "Upstream RPC unavailable" } }
@@ -76,6 +116,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
     body = JSON.parse(text) as RpcRequest | RpcRequest[]
   } catch {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 })
+  }
+  const visitor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
+  if (!allowed(visitor, Array.isArray(body) ? body.length : 1)) {
+    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
   }
   if (Array.isArray(body)) {
     if (body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })

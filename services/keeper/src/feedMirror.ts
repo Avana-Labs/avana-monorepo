@@ -150,8 +150,10 @@ export class FeedMirror {
     this.#last = nowMs;
     try {
       const block = await this.deps.chain.getBlock();
+      // Every feed's two reads at once: on batched clients they leave as one Multicall3 call per chain, not 2 per feed.
+      const reads = await Promise.all(this.config.feeds.map((f) => this.#read(f).then((r) => ({ ok: true as const, ...r }), (error: unknown) => ({ ok: false as const, error }))));
       const out: MirrorOutcome[] = [];
-      for (const f of this.config.feeds) out.push(await this.#one(f, block.timestamp));
+      for (const [i, f] of this.config.feeds.entries()) out.push(await this.#one(f, block.timestamp, reads[i]!));
       return out;
     } finally {
       this.#running = false;
@@ -164,10 +166,18 @@ export class FeedMirror {
     return answer;
   }
 
-  async #one(f: MirroredFeed, now: bigint): Promise<MirrorOutcome> {
+  async #read(f: MirroredFeed): Promise<{ source: bigint; answer: bigint; updatedAt: bigint }> {
+    const [source, [, answer, , updatedAt]] = await Promise.all([
+      this.#price(f.source),
+      this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestRoundData" }),
+    ]);
+    return { source, answer, updatedAt };
+  }
+
+  async #one(f: MirroredFeed, now: bigint, read: ({ ok: true } & { source: bigint; answer: bigint; updatedAt: bigint }) | { ok: false; error: unknown }): Promise<MirrorOutcome> {
     try {
-      const source = await this.#price(f.source);
-      const [, answer, , updatedAt] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestRoundData" });
+      if (!read.ok) throw read.error;
+      const { source, answer, updatedAt } = read;
       const why = updateReason({ answer, updatedAt }, source, now, this.config);
       if (!why) return { name: f.name, kind: "current", detail: `${answer}` };
       const [, digest, epoch] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestConfigDigestAndEpoch" });

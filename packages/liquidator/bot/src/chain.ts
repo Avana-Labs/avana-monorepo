@@ -17,7 +17,8 @@ export interface WriteCall extends ReadCall {
 
 export interface Chain {
   getBlockNumber(): Promise<bigint>;
-  getAccountCreatedLogs(adapter: Address, fromBlock: bigint, toBlock: bigint): Promise<readonly { account: Address; marketId: bigint }[]>;
+  /** `AccountCreated` logs of one adapter or several in one query; `adapter` names the log's emitter when known. */
+  getAccountCreatedLogs(adapter: Address | readonly Address[], fromBlock: bigint, toBlock: bigint): Promise<readonly { account: Address; marketId: bigint; adapter?: Address }[]>;
   read<T>(call: ReadCall): Promise<T>;
   /** Simulates the call from `account` and returns its result; throws on a revert. */
   simulate<T>(call: WriteCall): Promise<T>;

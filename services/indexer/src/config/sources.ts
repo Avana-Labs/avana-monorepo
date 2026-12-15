@@ -46,6 +46,9 @@ export function chainSources() {
         id: c.id,
         rpc: [rpc.url, rpc.fallback],
         ws: rpc.ws,
+        // Without a websocket (or after it fails) Ponder polls for a new block every second by default: 86,400 block
+        // reads a day on a 12 s chain (16 Dec: a quarter of the RPC plan). One poll per block is enough.
+        pollingInterval: c.blockTimeSeconds * 1_000,
         reorgWindow: 600,
         ethGetLogsBlockRange: 10_000,
       },

@@ -29,7 +29,17 @@ export function rpcSuffix(chainId: number, env: Readonly<Record<string, string |
 export function rpcClient(chainId: number): PublicClient {
   const suffix = rpcSuffix(chainId);
   const urls = [requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)].filter((u): u is string => u !== undefined);
-  return createPublicClient({ transport: fallback(urls.map((u) => http(u))) }) as PublicClient;
+  // Reads issued together leave as one Multicall3 eth_call on the public chains (an RPC plan bills each eth_call).
+  const multicall = chainId in CHAIN_SUFFIX;
+  return createPublicClient({
+    ...(multicall
+      ? {
+          chain: { id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: urls } }, contracts: { multicall3: { address: MULTICALL3_ADDRESS } } },
+          batch: { multicall: { batchSize: MULTICALL_BATCH_BYTES, wait: 5 } },
+        }
+      : {}),
+    transport: fallback(urls.map((u) => http(u))),
+  }) as PublicClient;
 }
 
 /**
