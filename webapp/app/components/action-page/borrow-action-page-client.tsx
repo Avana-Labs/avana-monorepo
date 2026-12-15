@@ -1470,7 +1470,15 @@ export function BorrowActionPageClient({
   // the wallet: in Sandbox the session stays unhydrated until the tab's engine has booted and read the wallet, about
   // 5 s on a new tab (M22). Every later step still waits for it.
   const catalogPicker = kind === "borrow" && stage === "select" && !embedded
-  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions) {
+  // A repay link for one debt waits on the loading card until that debt is read, instead of flashing an empty
+  // "Repay 0" card and the debt list first (#24).
+  const repayLinkPending =
+    kind === "repay" &&
+    stage === "select" &&
+    !embedded &&
+    Boolean(initialDebtId || (initialMarketId && resolvedInitialAsset)) &&
+    !session.positionsLoaded
+  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions || repayLinkPending) {
     return (
       <ActionPageShell
         title={descriptor.title}
@@ -1714,7 +1722,7 @@ export function BorrowActionPageClient({
           amountField={stackedAmountField}
           switchable={!initialMarketId && Boolean(supplyAssetOptions) && (stage === "configure" || stage === "error")}
         />
-      ) : stage === "review" ? null : (
+      ) : stage === "review" || (kind === "repay" && stage === "select") ? null : (
         // Review shows the collateral under its title instead (M21).
         collateralContextBar
       )}

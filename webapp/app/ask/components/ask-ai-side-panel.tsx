@@ -40,7 +40,12 @@ const usd = (value: number) => formatChartValue("usd", value)
 /** Key figures in a narrow column: $617.7K, not a clipped $617,670.40. */
 const compactUsd = (value: number) =>
   Math.abs(value) >= 10_000
-    ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value)
+    ? new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format(value)
     : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
 
@@ -52,8 +57,9 @@ function PromptIcon({ prompt }: { prompt: string }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="px-2 pt-4 first:pt-1">
-      <h3 className="mb-1 px-2 text-[13px] font-medium text-muted-foreground">{title}</h3>
+    // Each section is its own card, as a wallet side panel groups them, so settings never read as part of the position (#39).
+    <section className="mx-2 mt-3 rounded-2xl border border-border/60 bg-card p-2 first:mt-1">
+      <h3 className="mb-1 px-2 pt-1 text-[13px] font-medium text-muted-foreground">{title}</h3>
       <div className="flex flex-col">{children}</div>
     </section>
   )
@@ -72,11 +78,20 @@ export function usePositionSummary() {
     group.accounts.flatMap((block) =>
       block.debts
         .filter((debt) => debt.borrowedUsd >= DUST_USD)
-        .map((debt, i) => ({ key: `b:${block.accountId}:${i}`, symbol: debt.debtAssetSymbol, usd: debt.borrowedUsd, side: "borrow" as const })),
+        .map((debt, i) => ({
+          key: `b:${block.accountId}:${i}`,
+          symbol: debt.debtAssetSymbol,
+          usd: debt.borrowedUsd,
+          side: "borrow" as const,
+        })),
     ),
   )
   // Loops' debt the Borrow accounts do not hold (the Sandbox's loops), as Borrowed counts it.
-  const withDebt = new Set(borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)))
+  const withDebt = new Set(
+    borrow.groups.flatMap((group) =>
+      group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId),
+    ),
+  )
   for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt).debts.entries())
     if (debt.usd >= DUST_USD) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
   const supplies: PositionRow[] = (lend.data?.investments ?? [])
@@ -121,7 +136,9 @@ export function useHasAvanaSession() {
 /** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
 /** The token a suggestion acts on ("Repay 100 USDC" → USDC), for its icon. */
 function promptSymbol(prompt: string) {
-  return prompt.match(/\b([A-Z][A-Za-z0-9]{1,6})\b(?=\s*(?:in|\?|$))/)?.[1] ?? prompt.match(/\b([A-Z]{2,6})\b/)?.[1] ?? null
+  return (
+    prompt.match(/\b([A-Z][A-Za-z0-9]{1,6})\b(?=\s*(?:in|\?|$))/)?.[1] ?? prompt.match(/\b([A-Z]{2,6})\b/)?.[1] ?? null
+  )
 }
 
 /** What Ask AI reads and acts through: shown so a user knows where its answers and actions come from. */
@@ -146,48 +163,59 @@ function EnvironmentSection() {
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
   return (
-    <Section title={t("Environment")}>
-      {CONNECTORS.map((connector) => (
-        <div key={connector.name} className="flex min-h-10 items-center gap-3 px-2 text-[14px]" data-testid="ask-ai-connector">
-          <ActionTokenIcon symbol={connector.symbol} size="sm" />
-          <span className="min-w-0 flex-1 truncate text-foreground">{connector.name}</span>
-          <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(connector.note)}</span>
+    <>
+      <Section title={t("Environment")}>
+        {CONNECTORS.map((connector) => (
+          <div
+            key={connector.name}
+            className="flex min-h-10 items-center gap-3 px-2 text-[14px]"
+            data-testid="ask-ai-connector"
+          >
+            <ActionTokenIcon symbol={connector.symbol} size="sm" />
+            <span className="min-w-0 flex-1 truncate text-foreground">{connector.name}</span>
+            <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(connector.note)}</span>
+          </div>
+        ))}
+      </Section>
+      <Section title={t("Settings")}>
+        <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+          <label htmlFor={voiceId} className="min-w-0 flex-1 truncate text-foreground">
+            {t("Voice input")}
+          </label>
+          <Switch
+            id={voiceId}
+            checked={settings.askAiVoice}
+            onCheckedChange={(askAiVoice) => setAppSettings({ askAiVoice })}
+            className={SWITCH_CLASS}
+            data-testid="ask-ai-voice-switch"
+          />
         </div>
-      ))}
-      <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
-        <label htmlFor={voiceId} className="min-w-0 flex-1 truncate text-foreground">
-          {t("Voice input")}
-        </label>
-        <Switch
-          id={voiceId}
-          checked={settings.askAiVoice}
-          onCheckedChange={(askAiVoice) => setAppSettings({ askAiVoice })}
-          className={SWITCH_CLASS}
-          data-testid="ask-ai-voice-switch"
-        />
-      </div>
-      <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
-        <label htmlFor={memoryId} className="min-w-0 flex-1 truncate text-foreground">
-          {t("Memory")}
-        </label>
-        <Switch
-          id={memoryId}
-          checked={settings.askAiMemory}
-          onCheckedChange={(askAiMemory) => setAppSettings({ askAiMemory })}
-          className={SWITCH_CLASS}
-          data-testid="ask-ai-memory-switch"
-        />
-      </div>
-      <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
-        <div className="flex items-baseline justify-between text-[14px]">
-          <span className="text-foreground">{t("Context")}</span>
-          <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${pctUsed}%` : "0%"}</span>
+        <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+          <label htmlFor={memoryId} className="min-w-0 flex-1 truncate text-foreground">
+            {t("Memory")}
+          </label>
+          <Switch
+            id={memoryId}
+            checked={settings.askAiMemory}
+            onCheckedChange={(askAiMemory) => setAppSettings({ askAiMemory })}
+            className={SWITCH_CLASS}
+            data-testid="ask-ai-memory-switch"
+          />
         </div>
-        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
-          <span className="block h-full rounded-full bg-foreground/50 transition-[width] duration-700" style={{ width: `${pctUsed}%` }} />
+        <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
+          <div className="flex items-baseline justify-between text-[14px]">
+            <span className="text-foreground">{t("Context")}</span>
+            <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${pctUsed}%` : "0%"}</span>
+          </div>
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
+            <span
+              className="block h-full rounded-full bg-foreground/50 transition-[width] duration-700"
+              style={{ width: `${pctUsed}%` }}
+            />
+          </div>
         </div>
-      </div>
-    </Section>
+      </Section>
+    </>
   )
 }
 
@@ -206,7 +234,13 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
         </Section>
         <Section title={t("Suggested")}>
           {suggestedPrompts({ debts: [], supplies: [], healthFactor: null }).map((prompt) => (
-            <button key={prompt} type="button" className={ROW_CLASS} onClick={() => ask(prompt)} data-testid="ask-ai-suggested">
+            <button
+              key={prompt}
+              type="button"
+              className={ROW_CLASS}
+              onClick={() => ask(prompt)}
+              data-testid="ask-ai-suggested"
+            >
               <PromptIcon prompt={prompt} />
               <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
               <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
@@ -239,7 +273,10 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
               <div className="pb-3">
                 <div className="flex items-baseline justify-between">
                   <span className="text-[14px] text-muted-foreground">{t("Health factor")}</span>
-                  <span className={cn("text-[22px] font-medium tabular-nums", tone.text)} data-testid="ask-ai-position-hf">
+                  <span
+                    className={cn("text-[22px] font-medium tabular-nums", tone.text)}
+                    data-testid="ask-ai-position-hf"
+                  >
                     {hfText(hf)}
                   </span>
                 </div>
@@ -254,7 +291,9 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
               ].map(([label, value]) => (
                 <div key={label as string} className="min-w-0">
                   <dt className="truncate text-muted-foreground">{label}</dt>
-                  <dd className="truncate text-[16px] font-medium tabular-nums text-foreground">{compactUsd(value as number)}</dd>
+                  <dd className="truncate text-[16px] font-medium tabular-nums text-foreground">
+                    {compactUsd(value as number)}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -265,10 +304,19 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
         {positions.length > 0 ? (
           <div className="mt-2 flex flex-col">
             {positions.map((row) => (
-              <button key={row.key} type="button" className={ROW_CLASS} onClick={() => ask(positionQuestion(row))} data-testid="ask-ai-position-row">
+              <button
+                key={row.key}
+                type="button"
+                className={ROW_CLASS}
+                onClick={() => ask(positionQuestion(row))}
+                data-testid="ask-ai-position-row"
+              >
                 <ActionTokenIcon symbol={row.symbol} size="sm" />
                 <span className="min-w-0 flex-1 truncate">
-                  {row.symbol} <span className="text-muted-foreground">· {row.side === "borrow" ? t("Borrowed") : t("Supplied")}</span>
+                  {row.symbol}{" "}
+                  <span className="text-muted-foreground">
+                    · {row.side === "borrow" ? t("Borrowed") : t("Supplied")}
+                  </span>
                 </span>
                 <span className="tabular-nums">{usd(row.usd)}</span>
                 <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
@@ -279,7 +327,13 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
       </Section>
       <Section title={t("Suggested")}>
         {suggestedPrompts({ debts, supplies, healthFactor: hf }).map((prompt) => (
-          <button key={prompt} type="button" className={ROW_CLASS} onClick={() => ask(prompt)} data-testid="ask-ai-suggested">
+          <button
+            key={prompt}
+            type="button"
+            className={ROW_CLASS}
+            onClick={() => ask(prompt)}
+            data-testid="ask-ai-suggested"
+          >
             <PromptIcon prompt={prompt} />
             <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
             <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
@@ -309,19 +363,23 @@ function RecentActions() {
   const activity = useSessionActivityRows().rows.slice(0, 3)
   if (activity.length === 0) return null
   return (
-        <Section title={t("Recent actions")}>
-          {activity.map((row) => (
-            <div key={row.id} className="flex min-h-11 items-center gap-3 px-2 text-[14px]" data-testid="ask-ai-recent-action">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-foreground">{row.primaryLabel}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{row.secondaryLabel}</span>
-              </span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">
-                {row.amountUsd != null ? usd(row.amountUsd) : (row.tokenAmountLabel ?? "")}
-              </span>
-            </div>
-          ))}
-        </Section>
+    <Section title={t("Recent actions")}>
+      {activity.map((row) => (
+        <div
+          key={row.id}
+          className="flex min-h-11 items-center gap-3 px-2 text-[14px]"
+          data-testid="ask-ai-recent-action"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-foreground">{row.primaryLabel}</span>
+            <span className="block truncate text-[12px] text-muted-foreground">{row.secondaryLabel}</span>
+          </span>
+          <span className="shrink-0 tabular-nums text-muted-foreground">
+            {row.amountUsd != null ? usd(row.amountUsd) : (row.tokenAmountLabel ?? "")}
+          </span>
+        </div>
+      ))}
+    </Section>
   )
 }
 
@@ -352,7 +410,9 @@ function SessionPositionChip({ className }: { className?: string }) {
           <>
             <span className="text-muted-foreground">{t("HF")}</span>
             <span className={cn("font-medium tabular-nums", tone.text)}>{hfText(figures.lowestHealthFactor)}</span>
-            <span aria-hidden className="text-muted-foreground">·</span>
+            <span aria-hidden className="text-muted-foreground">
+              ·
+            </span>
           </>
         ) : null}
         <span className="tabular-nums">{compactUsd(figures.netValueUsd)}</span>

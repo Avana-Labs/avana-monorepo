@@ -822,6 +822,20 @@ export function LoopActionPageClient({
     [kind, marketsById, router, session.markets, walletPositions],
   )
 
+  // Opening a loop, the collateral pill switches between the loops on offer: one per LP pool, at its default debt (#29).
+  const openMarketOptions = useMemo(() => {
+    if (!openingNew) return undefined
+    const bySlug = new Map<string, typeof session.markets>()
+    for (const entry of session.markets) bySlug.set(entry.poolSlug, [...(bySlug.get(entry.poolSlug) ?? []), entry])
+    const options = [...bySlug.values()].flatMap((inPool) => {
+      const pick = defaultLoopDebtMarket(inPool) ?? inPool[0]
+      return pick
+        ? [{ id: pick.id, label: `${pick.pairLabel} LP`, symbol: pick.token0.symbol, borrowSymbol: pick.token1.symbol }]
+        : []
+    })
+    return options.length > 1 ? options : undefined
+  }, [openingNew, session.markets])
+
   const shellTitle = kind === "loop" ? t("Loop") : kind === "deleverage" ? t("Deleverage") : t("Close position")
 
   const step = useActionStep()
@@ -1121,9 +1135,13 @@ export function LoopActionPageClient({
           assetSymbol={market?.token0.symbol}
           borrowSymbol={market?.token1.symbol}
           assetLabel={market?.pairLabel}
-          assetOptions={openingNew ? undefined : positionOptions}
-          selectedAssetId={(adding ? realPosition : position)?.id}
+          assetOptions={openingNew ? openMarketOptions : positionOptions}
+          selectedAssetId={openingNew ? market?.id : (adding ? realPosition : position)?.id}
           onAssetSelect={(id) => {
+            if (openingNew) {
+              handlePick(id)
+              return
+            }
             // Another position starts at its own leverage, as the page opens (C21): Loop waits for the ruler again.
             setHasUserInput(kind === "close")
             setSelectedPositionId(id)
