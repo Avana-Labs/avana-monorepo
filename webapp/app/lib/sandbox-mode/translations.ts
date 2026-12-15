@@ -114,6 +114,10 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
   },
   // The slim list the live subscribers read: the same Sandbox rows.
+  "collateralMarkets:listForWallet": async ({ chainId }, ctx) => {
+    const rows = await ctx.read("markets:listBorrowMarketSnapshots", {}).catch(() => null)
+    return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
+  },
   "collateralMarkets:listLite": async ({ chainId }, ctx) => {
     const rows = await ctx.read("markets:listBorrowMarketSnapshots", {}).catch(() => null)
     return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
