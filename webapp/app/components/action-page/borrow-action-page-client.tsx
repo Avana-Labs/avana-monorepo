@@ -1706,6 +1706,7 @@ export function BorrowActionPageClient({
       {stage === "select" && !embedded ? (
         <ActionSelectStage
           items={selectItems}
+          loading={isAddress(walletId) && !session.positionsLoaded}
           sectionLabel={
             kind === "supply" ? "Supported pools" : kind === "remove" ? "Your collateral" : "Available assets"
           }

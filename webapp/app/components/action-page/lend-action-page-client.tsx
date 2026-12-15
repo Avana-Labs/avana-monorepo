@@ -1,5 +1,6 @@
 "use client"
 
+import { isAddress } from "viem"
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
@@ -523,6 +524,7 @@ export function LendActionPageClient({
       {stage === "select" && !embedded ? (
         <ActionSelectStage
           items={kind === "withdraw" ? withdrawItems : depositItems}
+          loading={isAddress(walletId) && !session.positionsLoaded}
           sectionLabel={kind === "withdraw" ? t("Your positions") : t("Supported assets")}
           searchPlaceholder={kind === "withdraw" ? t("Find an asset") : t("Search assets")}
           emptyTitle={kind === "withdraw" ? STATUS_LINES.noDepositsFound : STATUS_LINES.noTokens}

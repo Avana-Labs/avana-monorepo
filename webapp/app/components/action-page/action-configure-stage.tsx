@@ -329,6 +329,9 @@ export function ActionConfigureStage({
       : shownPreview
   // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
   const isValid = Boolean(shownPreview?.allowed)
+  // A valid number whose first preview has not landed yet is quoting too: the button flashed "Invalid amount" for a
+  // frame on every first keystroke (B1t, 15 Dec Sepolia run).
+  const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
   // Progressive disclosure (opt-in): keep the risk banner + network-fee row hidden
   // until an amount is entered, so the empty state stays clean.
@@ -380,9 +383,12 @@ export function ActionConfigureStage({
       nextStep?.reason ??
       (blockedReason && primaryLabel !== "Enter an amount"
         ? primaryLabel
-        : !blockedReason && !isValid && amountEntered && !quotePending
-          ? STATUS_LINES.invalidAmount
-          : null),
+        : firstPreviewPending && !blockedReason
+          ? // Held, not clickable, on the action's own words until its first preview lands (B1t).
+            t(verb)
+          : !blockedReason && !isValid && amountEntered && !quotePending
+            ? STATUS_LINES.invalidAmount
+            : null),
     needsAmount: !isValid && !amountEntered,
     quoting: quotePending,
     risk: risky ? MAIN_BUTTON_LABELS.risky : null,

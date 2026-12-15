@@ -57,11 +57,12 @@ describe("ActionSessionLoading", () => {
     expect(screen.queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
   })
 
-  it("leaves the pill out elsewhere, with the card still first", () => {
+  // B1t: every loaded card shows a pill, so the loading card keeps its box on full pages too.
+  it("keeps the empty pill box on a full page too, with the card first", () => {
     render(<ActionSessionLoading />)
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
-    expect(panel.querySelector(".h-11.rounded-full")).toBeNull()
+    expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
   })
 
   // State 5: a failed read is the card's own state: no status line, the button says Try again.
