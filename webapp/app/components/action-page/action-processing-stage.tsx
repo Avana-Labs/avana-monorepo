@@ -23,7 +23,9 @@ export function ActionProcessingStage({
   stage?: ActionStage
 }) {
   const { t } = useTranslation()
-  const symbol = preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // The amount's last word names the token, unless it is not one: Remove's "25%" drew a grey "25%" circle (B1z2).
+  const lastWord = preview?.amountLabel.split(" ").slice(-1)[0] ?? ""
+  const symbol = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : (preview?.assetSymbol ?? "Asset")
   // An LP pair's action (a Loop, a pledge) shows the pair's two icons, as its receipt does. Its amount is in dollars,
   // and the circle drew "$1." from it (M19).
   const pair =
@@ -41,7 +43,7 @@ export function ActionProcessingStage({
               <ActionTokenIcon symbol={symbol} className="size-14" />
             )}
             <h2 className="sr-only">
-              {t(getProcessingTitle(verb, symbol))}
+              {t(getProcessingTitle(verb, lastWord || symbol))}
             </h2>
           </div>
 

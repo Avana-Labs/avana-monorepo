@@ -98,9 +98,10 @@ function formatReceiptDate(ms: number) {
 const TONES = {
   confirmed: {
     icon: CheckCircle2,
-    accent: "border-t-emerald-500/70",
-    pill: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-    glyph: "bg-emerald-500/10 text-emerald-500",
+    // Avana cyan with white text (B1l, 15 Dec Sepolia run): the pale green pill was unreadable.
+    accent: "border-t-brand",
+    pill: "border-brand bg-brand text-white",
+    glyph: "bg-brand text-white",
   },
   pending: {
     icon: LoaderCircle,
@@ -179,7 +180,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
                 href={data.hashHref ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground transition-colors hover:text-brand-readable"
               >
                 {t(data.explorerLabel ?? "Explorer")}
                 <ExternalLink className="size-3.5" />
@@ -187,17 +188,17 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : null}
           </div>
 
-          <div className="flex flex-col items-center py-6 text-center">
+          <div className="flex flex-col items-center py-3 text-center">
             {data.symbol && data.pairSymbol ? (
               <ActionTokenPairIcon collateralSymbol={data.symbol} borrowSymbol={data.pairSymbol} size="md" />
             ) : data.symbol ? (
-              <ActionTokenIcon symbol={data.symbol} className="size-14" />
+              <ActionTokenIcon symbol={data.symbol} className="size-12" />
             ) : (
-              <span className={cn("flex size-14 items-center justify-center rounded-full", tone.glyph)}>
-                <StatusIcon className={cn("size-7", spin)} aria-hidden="true" />
+              <span className={cn("flex size-12 items-center justify-center rounded-full", tone.glyph)}>
+                <StatusIcon className={cn("size-6", spin)} aria-hidden="true" />
               </span>
             )}
-            <h2 className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
+            <h2 className="mt-3 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
             {data.description ? (
               <p className="mt-1.5 max-w-sm text-[14px] text-muted-foreground">{t(data.description)}</p>
             ) : null}
@@ -234,19 +235,16 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
           </div>
 
           {data.hash ? (
-            <div className="mt-4 border-t border-dashed border-border pt-4">
-              <div className="flex h-10 items-end justify-center gap-[2px]" aria-hidden="true">
+            <div className="mt-3 border-t border-dashed border-border pt-3">
+              <div className="flex h-6 items-end justify-center gap-[2px]" aria-hidden="true">
                 {barcodeBars(data.hash).map((bar, index) => (
                   <span
                     key={index}
                     className={cn("block", bar.on ? "bg-foreground" : "bg-transparent")}
-                    style={{ width: `${bar.width}px`, height: `${bar.height}px` }}
+                    style={{ width: `${bar.width}px`, height: `${Math.round(bar.height * 0.6)}px` }}
                   />
                 ))}
               </div>
-              <p className="mt-2 text-center font-data text-[12px] text-muted-foreground" title={data.hash}>
-                {shortHash}
-              </p>
             </div>
           ) : null}
         </div>
