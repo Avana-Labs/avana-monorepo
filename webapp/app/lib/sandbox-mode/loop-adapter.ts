@@ -358,6 +358,7 @@ export function useSandboxLoopAdapter(
         deadline: Math.floor(Date.now() / 1000) + SIMULATED_DEADLINE_SECONDS,
         fee: null,
       }
+      const platformFee = sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta))
       const preview: LoopTransactionPreview = {
         intent,
         allowed: errors.length === 0,
@@ -373,13 +374,14 @@ export function useSandboxLoopAdapter(
           borrowedUsd: Math.max(0, debtDelta),
           repaidUsd: Math.max(0, -debtDelta),
           liquidityValueChangeUsd: afterCollateral - before.collateralValueUsd,
-          returnedUsd: intent.actionType === "close" ? equity : 0,
+          // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in (14 Dec 2026).
+          returnedUsd: intent.actionType === "close" ? Math.max(0, equity - platformFee.usd) : 0,
         },
         rates: { swapFeeApr: supplyApy, borrowApr: borrowApy },
         executionCostUsd: 0,
         otherSymbol: record.collateralAsset.symbol,
         trade: null,
-        platformFee: sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta)),
+        platformFee,
         reviewed,
       }
       return { preview, action }

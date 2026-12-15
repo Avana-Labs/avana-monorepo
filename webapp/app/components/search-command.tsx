@@ -303,7 +303,16 @@ export function SearchCommand({
     const tabScoped = resolvedResults.filter((result) => activeTab === "all" || result.tab === activeTab)
     const ranked = rankResults(tabScoped, normalizedQuery)
     const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : 12
-    return (["pools", "borrow", "lend", "loops"] as const)
+    const tabs = ["pools", "borrow", "lend", "loops"] as const
+    // With a query, the group holding the best match comes first, so Enter opens it ("gho" opened a USDC/USDT pool).
+    const ordered = normalizedQuery
+      ? [...tabs].sort((a, b) => {
+          const ia = ranked.findIndex((result) => result.tab === a)
+          const ib = ranked.findIndex((result) => result.tab === b)
+          return (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib)
+        })
+      : tabs
+    return ordered
       .map(
         (tab) =>
           [tab, ranked.filter((result) => result.tab === tab).slice(0, groupLimit)] as [
