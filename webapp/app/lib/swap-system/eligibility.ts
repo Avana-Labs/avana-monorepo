@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from "viem"
+import { formatUnits, parseUnits } from "@/app/lib/web3/units"
 import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { NATIVE_GAS_RESERVE_ETH, getSwapAsset, getSwapPair } from "./catalog"
 import type { SwapAmountValidationResult, SwapContext, SwapEligibilityResult, UserAssetBalance } from "./contracts"

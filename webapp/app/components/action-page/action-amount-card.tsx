@@ -12,8 +12,7 @@ import {
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
-import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import dynamic from "next/dynamic"
 import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import {
   closePendingAmountSource,
@@ -31,6 +30,21 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
 import { ScopedMorphIcon } from "@/app/components/morph"
+
+// The asset picker and the phone's asset sheet: Radix Dialog and its focus and scroll locks (about 22 KiB gzip) load
+// after the page is idle, not before the first paint (bundle analysis, 14 Dec 2026).
+const loadTokenPicker = () => import("@/app/components/home/token-picker-dialog")
+const loadAssetSheet = () => import("@/app/components/action-page/asset-menu-sheet")
+const TokenPickerDialog = dynamic(() => loadTokenPicker().then((mod) => mod.TokenPickerDialog), { ssr: false })
+const AssetMenuSheet = dynamic(() => loadAssetSheet().then((mod) => mod.AssetMenuSheet), { ssr: false })
+let pickersPreloaded = false
+function preloadAssetPickers() {
+  if (pickersPreloaded || typeof window === "undefined") return
+  pickersPreloaded = true
+  const start = () => void Promise.all([loadTokenPicker(), loadAssetSheet()]).catch(() => (pickersPreloaded = false))
+  if ("requestIdleCallback" in window) window.requestIdleCallback(start, { timeout: 4000 })
+  else setTimeout(start, 1500)
+}
 
 // The amount text scales down as the number grows so it always stays fully
 // visible (Uniswap-style), rather than clipping under the asset pill. A hidden
@@ -209,6 +223,12 @@ export function ActionAmountCard({
   const showAssetLabel = !(borrowSymbol && variant !== "card") || !switchable
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
+  // The picker and sheet mount on first open and stay (their close animation); before that their code is not needed.
+  const [pickerMounted, setPickerMounted] = useState(false)
+  const [sheetMounted, setSheetMounted] = useState(false)
+  if (dialogOpen && !pickerMounted) setPickerMounted(true)
+  if (menuOpen && !sheetMounted) setSheetMounted(true)
+  useEffect(() => preloadAssetPickers(), [])
   const menuRef = useRef<HTMLDivElement>(null)
   // On mobile the inline "menu" selector opens as a bottom-sheet (matching the
   // dialog picker and the search sheet); the anchored popover stays on desktop.
@@ -474,7 +494,7 @@ export function ActionAmountCard({
   )
 
   const assetPickerDialog =
-    useDialogPicker && switchable && pickerTokens ? (
+    useDialogPicker && switchable && pickerTokens && (dialogOpen || pickerMounted) ? (
       <TokenPickerDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
@@ -487,22 +507,12 @@ export function ActionAmountCard({
       />
     ) : null
 
-  const menuSheet = useMenuSheet ? (
-    <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-      <DialogContent className="max-w-lg gap-0 p-0 pt-2 sm:max-w-[420px]">
-        <DialogHeader className="px-4 pb-2 pt-3 text-left space-y-0">
-          <DialogTitle className="text-[13px] font-medium">{t("Select asset")}</DialogTitle>
-        </DialogHeader>
-        <div
-          role="listbox"
-          aria-label={t("Select asset")}
-          className="max-h-[60dvh] overflow-y-auto px-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-        >
-          {assetOptions?.map((option) => renderAssetOption(option))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  ) : null
+  const menuSheet =
+    useMenuSheet && (menuOpen || sheetMounted) ? (
+      <AssetMenuSheet open={menuOpen} onOpenChange={setMenuOpen} title={t("Select asset")}>
+        {assetOptions?.map((option) => renderAssetOption(option))}
+      </AssetMenuSheet>
+    ) : null
 
   if (variant === "inset" || variant === "raised") {
     return (
