@@ -2564,6 +2564,8 @@ const dict: TranslationDictionary = {
   "position": "ポジション",
   "Sending": "送信中",
   "Repay debt first": "先に返済してください",
+  "No fee data": "手数料データなし",
+  "Cancelled in wallet": "ウォレットでキャンセルされました",
 }
 
 export default dict

@@ -1,6 +1,7 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useSyncExternalStore } from "react"
+import { reportWalletCancelled, subscribeWalletCancelled, walletCancelled } from "@/app/lib/routers/wallet-steps"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
@@ -69,6 +70,9 @@ export function ActionReviewStage({
   contextCard?: ReactNode
 }) {
   const { t } = useTranslation()
+  const cancelledInWallet = useSyncExternalStore(subscribeWalletCancelled, walletCancelled, () => false)
+  // The note belongs to this review only: leaving it clears it.
+  useEffect(() => () => reportWalletCancelled(false), [])
   const networkCostLabel = useNetworkCostLabel(networkCost)
   // A preview that carries its own network cost (a swap quote's) keeps it.
   const summaryPreview =
@@ -171,6 +175,12 @@ export function ActionReviewStage({
           />
           <span>{t(confirmationGate.label)}</span>
         </label>
+      ) : null}
+
+      {cancelledInWallet ? (
+        <p className="text-center text-[13px] text-muted-foreground" data-testid="action-review-cancelled">
+          {t("Cancelled in wallet")}
+        </p>
       ) : null}
 
       <ActionFooter

@@ -2540,6 +2540,8 @@ const dict: TranslationDictionary = {
   "position": "posisi",
   "Sending": "Mengirim",
   "Repay debt first": "Lunasi utang dulu",
+  "No fee data": "Belum ada data biaya",
+  "Cancelled in wallet": "Dibatalkan di dompet",
 }
 
 export default dict

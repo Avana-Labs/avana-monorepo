@@ -2530,6 +2530,8 @@ const dict: TranslationDictionary = {
   "position": "पोज़िशन",
   "Sending": "भेजा जा रहा है",
   "Repay debt first": "पहले कर्ज़ चुकाएँ",
+  "No fee data": "शुल्क डेटा नहीं",
+  "Cancelled in wallet": "वॉलेट में रद्द किया गया",
 }
 
 export default dict

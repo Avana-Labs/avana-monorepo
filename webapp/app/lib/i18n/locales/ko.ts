@@ -2501,6 +2501,8 @@ const dict: TranslationDictionary = {
   "position": "포지션",
   "Sending": "전송 중",
   "Repay debt first": "먼저 부채 상환",
+  "No fee data": "수수료 데이터 없음",
+  "Cancelled in wallet": "지갑에서 취소됨",
 }
 
 export default dict

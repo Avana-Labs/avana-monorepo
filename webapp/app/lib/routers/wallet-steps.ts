@@ -62,7 +62,26 @@ function publish(next: readonly WalletStepEvent[]) {
   for (const listener of listeners) listener()
 }
 
+/** Whether the last send was cancelled in the wallet: the review then says so in one short line (B1z6). */
+let cancelled = false
+const cancelListeners = new Set<() => void>()
+export function reportWalletCancelled(value: boolean) {
+  if (cancelled === value) return
+  cancelled = value
+  for (const listener of [...cancelListeners]) listener()
+}
+export function walletCancelled(): boolean {
+  return cancelled
+}
+export function subscribeWalletCancelled(listener: () => void): () => void {
+  cancelListeners.add(listener)
+  return () => {
+    cancelListeners.delete(listener)
+  }
+}
+
 export function resetWalletStepProgress() {
+  reportWalletCancelled(false)
   if (events.length > 0) publish([])
   if (Object.keys(chain).length > 0) resetChainProgress()
 }

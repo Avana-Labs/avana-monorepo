@@ -1386,8 +1386,10 @@ export function BorrowActionPageClient({
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
-          href: dashboardHrefForProduct("borrow"),
-          primaryCtaLabel: successDashboardCtaLabel("borrow"),
+          // A pledge reached from Loop goes back to the loop it was opened for (B1r).
+          ...(kind === "supply" && closeHref.startsWith("/actions/loop/")
+            ? { href: closeHref, primaryCtaLabel: "Back to loop" }
+            : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),

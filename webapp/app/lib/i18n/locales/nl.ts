@@ -2545,6 +2545,8 @@ const dict: TranslationDictionary = {
   "position": "positie",
   "Sending": "Verzenden",
   "Repay debt first": "Eerst schuld aflossen",
+  "No fee data": "Geen feegegevens",
+  "Cancelled in wallet": "Geannuleerd in wallet",
 }
 
 export default dict

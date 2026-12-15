@@ -2545,6 +2545,8 @@ const dict: TranslationDictionary = {
   "position": "позиция",
   "Sending": "Отправка",
   "Repay debt first": "Сначала погасите долг",
+  "No fee data": "Нет данных о комиссиях",
+  "Cancelled in wallet": "Отменено в кошельке",
 }
 
 export default dict

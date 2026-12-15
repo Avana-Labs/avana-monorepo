@@ -2548,6 +2548,8 @@ const dict: TranslationDictionary = {
   "position": "仓位",
   "Sending": "正在发送",
   "Repay debt first": "请先还款",
+  "No fee data": "暂无费用数据",
+  "Cancelled in wallet": "已在钱包中取消",
 }
 
 export default dict

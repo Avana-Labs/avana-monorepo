@@ -7,7 +7,7 @@ import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
@@ -15,6 +15,7 @@ import { ActionProcessingStage } from "@/app/components/action-page/action-proce
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel } from "@/app/lib/action-system/main-button"
+import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import {
   NATIVE_GAS_RESERVE_ETH,
   SWAP_ASSETS,
@@ -146,6 +147,9 @@ export function SwapPageClient({
   const [isPending, setIsPending] = useState(false)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
+  // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
+  // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
+  const pickerClosedAt = useRef(0)
   const [acceptedPriceImpact, setAcceptedPriceImpact] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
 
@@ -162,6 +166,7 @@ export function SwapPageClient({
     : 0
   // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
   const walletBalanceAmount = inputBalance?.amount ?? 0
+  const gasCostLabel = useNetworkCostLabel("swap")
   const validation = useMemo(
     () =>
       inputBalance
@@ -238,7 +243,7 @@ export function SwapPageClient({
     // Max slippage can change in the header's Settings while the review is open: that drops the reviewed quote, so
     // the form comes back and quotes again, and a minimum the user did not review is never signed.
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
-  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
+  }, [gasCostLabel, amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -286,7 +291,11 @@ export function SwapPageClient({
         },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
-      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
+      networkCostLabel: (() => {
+        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
+        const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
+        return stated === "—" && gasCostLabel ? gasCostLabel : stated
+      })(),
       risk:
         priceImpactPct >= HIGH_PRICE_IMPACT_PCT
           ? {
@@ -614,7 +623,10 @@ export function SwapPageClient({
         <SwapAssetPickerDialog
           open={pickerSide !== null}
           onOpenChange={(open) => {
-            if (!open) setPickerSide(null)
+            if (!open) {
+              pickerClosedAt.current = Date.now()
+              setPickerSide(null)
+            }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
           assets={swappableAssets}

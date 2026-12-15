@@ -2538,6 +2538,8 @@ const dict: TranslationDictionary = {
   "position": "pozisyon",
   "Sending": "Gönderiliyor",
   "Repay debt first": "Önce borcu öde",
+  "No fee data": "Ücret verisi yok",
+  "Cancelled in wallet": "Cüzdanda iptal edildi",
 }
 
 export default dict
