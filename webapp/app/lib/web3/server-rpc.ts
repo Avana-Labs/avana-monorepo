@@ -15,8 +15,10 @@ export function serverRpcUrl(key: ChainKey): string | undefined {
 
 /**
  * The node URLs in the order to try them: the variable may list several, comma-separated, a free endpoint first and
- * the paid one last, so the paid plan serves only what the free one refuses or fails.
+ * the paid one last, so (RPC_ETHEREUM_FREE / RPC_BASE_FREE, keyless, go first)
+ * so the paid plan serves only what the free one refuses or fails.
  */
 export function serverRpcUrls(key: ChainKey): string[] {
-  return (serverRpcUrl(key) ?? "").split(",").map((u) => u.trim()).filter(Boolean)
+  const free = key === "ethereum" ? process.env.RPC_ETHEREUM_FREE : process.env.RPC_BASE_FREE
+  return [free ?? "", serverRpcUrl(key) ?? ""].join(",").split(",").map((u) => u.trim()).filter(Boolean)
 }
