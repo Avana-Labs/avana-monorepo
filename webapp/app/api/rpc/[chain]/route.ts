@@ -46,7 +46,7 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   return HEAD_MS
 }
 
-const MAX_BODY_BYTES = 64_000
+const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
 /** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
 const CALLS_PER_MINUTE = 600
