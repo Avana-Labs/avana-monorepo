@@ -9,7 +9,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp, Plus } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
@@ -443,6 +443,7 @@ function Composer({
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
+  onNewThread,
   threadId,
   usage,
   messagesRemaining = null,
@@ -462,6 +463,8 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
+  /** Starts a fresh chat from the header, as in Claude (B1z15). */
+  onNewThread?: () => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -558,6 +561,17 @@ export function AskAIThread({
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <AskAIPositionChip className="lg:hidden" />
+          {onNewThread && !isEmpty ? (
+            <button
+              type="button"
+              onClick={onNewThread}
+              className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              data-testid="ask-ai-new"
+            >
+              <Plus aria-hidden className="size-4" />
+              New
+            </button>
+          ) : null}
           <AskAISettingsMenu />
         </div>
       </div>

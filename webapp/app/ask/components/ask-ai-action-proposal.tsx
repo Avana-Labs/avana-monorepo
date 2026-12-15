@@ -1,5 +1,6 @@
 "use client"
 
+import { useMediaQuery } from "@/app/lib/use-media-query"
 import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
@@ -98,8 +99,10 @@ function pressPrimary(root: HTMLElement | null, tries = 20) {
 export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
-  // Every width opens the same pop-up: centred like the header Search from md, the bottom sheet below it.
-  const setOpen = setDialogOpen
+  // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
+  const inline = useMediaQuery("(min-width: 768px)")
+  const [inlineOpen, setInlineOpen] = useState(true)
+  const setOpen = (open: boolean) => (inline ? setInlineOpen(open) : setDialogOpen(open))
   const anchorRef = useRef<HTMLSpanElement>(null)
   // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
   const linkOnly = proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()
@@ -127,6 +130,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       setAnswered(true)
       delete w[ASK_AI_PENDING_PROPOSAL]
       setDialogOpen(false)
+      setInlineOpen(false)
       closePanel?.()
     }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
@@ -152,6 +156,28 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const title = proposalTitle(proposal, t)
   // The button names the action ("Deposit 2 GHO", "Swap 10 USDC"), never a bare "Review action" (B1z15).
   const label = proposalButtonLabel(proposal, title)
+  if (inline) {
+    return (
+      <>
+        <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
+        {inlineOpen ? (
+          <div
+            className="w-full max-w-[480px] rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+            data-ask-ai-proposal-dialog=""
+            data-testid="ask-ai-proposal-inline"
+          >
+            <ActionInSheetContext.Provider value>
+              <AskAIProposalPreview proposal={proposal} />
+            </ActionInSheetContext.Provider>
+          </div>
+        ) : (
+          <button type="button" className={buttonClass} onClick={() => setInlineOpen(true)} data-testid="ask-ai-proposal">
+            {label}
+          </button>
+        )}
+      </>
+    )
+  }
   return (
     <>
       <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />

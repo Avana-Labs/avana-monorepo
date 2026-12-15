@@ -912,6 +912,7 @@ export function AskAIPageClient({
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
+          onNewThread={() => void handleNewThread()}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
           displayName={displayName}
