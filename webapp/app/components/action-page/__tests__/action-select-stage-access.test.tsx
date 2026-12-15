@@ -29,13 +29,17 @@ function renderPicker(access: TransactAccess, items = ITEMS, emptyAction?: { lab
 describe("ActionSelectStage empty state access", () => {
   afterEach(() => cleanup())
 
-  it("offers Enter the testnet to a guest with an empty list", () => {
+  // B1z9: one clear state, a line and Connect wallet, with no empty-list text or search.
+  it("offers Connect wallet to a guest with an empty list", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <ActionSelectStage items={[]} onSelect={() => {}} emptyTitle="No assets in your wallet" />
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("href", "/portfolio")
+    expect(screen.getByRole("link", { name: "Connect wallet" })).toHaveAttribute("href", "/portfolio")
+    expect(screen.getByText("Connect your wallet")).toBeInTheDocument()
+    expect(screen.queryByText("No assets in your wallet")).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
   })
 
   it("shows no CTA to a signed-in wallet", () => {

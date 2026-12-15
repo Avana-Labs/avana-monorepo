@@ -92,7 +92,10 @@ export function AskAIThreadList({
         <div className="flex shrink-0 items-start gap-2">
           <nav className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={t("Ask AI")}>
             <button type="button" onClick={() => void onNewThread()} className={NAV_ROW}>
-              <Plus className="size-4 shrink-0" aria-hidden />
+              {/* Claude-style: the plus in a filled round badge (B1z15). */}
+              <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+                <Plus className="size-3.5" />
+              </span>
               {t("New chat")}
             </button>
             <button

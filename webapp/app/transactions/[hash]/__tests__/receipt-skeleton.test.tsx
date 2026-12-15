@@ -10,7 +10,7 @@ import { ReceiptSkeleton } from "../receipt-skeleton"
 
 afterEach(cleanup)
 
-const TONE_CLASSES = /\s*\b(border-t-(emerald|amber|rose)-500\/70|border-t-border|border-(emerald|amber|rose)-500\/30|bg-(emerald|amber|rose)-500\/10|text-(emerald|amber|rose)-(300|500)|border-transparent|animate-in|fade-in|slide-in-from-top-2|duration-500|motion-reduce:animate-none)\b/g
+const TONE_CLASSES = /\s*\b(border-t-(emerald|amber|rose)-500\/70|border-t-brand|border-brand|bg-brand|text-white|border-t-border|border-(emerald|amber|rose)-500\/30|bg-(emerald|amber|rose)-500\/10|text-(emerald|amber|rose)-(300|500)|border-transparent|animate-in|fade-in|slide-in-from-top-2|duration-500|motion-reduce:animate-none)\b/g
 
 const plain = (className: string) => className.replace(TONE_CLASSES, "").replace(/\s+/g, " ").trim()
 

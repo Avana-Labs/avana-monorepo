@@ -17,7 +17,9 @@ export const ActionLoadingLabelContext = createContext<string | null>(null)
  * Set inside a detail page's sidebar card (DetailSidebarActionCard), whose loaded card always shows the token pill:
  * the loading card there keeps the pill's box, empty (T3).
  */
-export const KeepTokenPillContext = createContext(false)
+// Every action form's loaded card shows a token pill, so the loading card keeps its empty box everywhere: the pill
+// popping in moved the amount and changed the card when the data landed (B1t, 15 Dec Sepolia run).
+export const KeepTokenPillContext = createContext(true)
 
 /** The verb of the action being loaded ("Loop", "Pledge"), for the waiting form's button when its card says otherwise. */
 export const ActionLoadingVerbContext = createContext<string | null>(null)

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 // Passthrough translator with {chain} placeholder support, mirroring translate().
@@ -74,47 +74,20 @@ describe("WrongNetworkBannerInner", () => {
     reset()
   })
 
-  it("renders nothing on the correct network", () => {
+  it("renders nothing and asks for no switch on the correct network", () => {
     reset()
     const { container } = render(<WrongNetworkBannerInner />)
     expect(container.firstChild).toBeNull()
+    expect(state.switchToTargetChain).not.toHaveBeenCalled()
   })
 
-  it("shows a switch prompt when on the wrong network", () => {
+  it("shows no banner on the wrong network and asks the wallet to switch once", () => {
     reset()
     state.isWrongNetwork = true
-    render(<WrongNetworkBannerInner />)
-    expect(screen.getByRole("alert")).toBeInTheDocument()
-    expect(screen.getByText("Wrong network")).toBeInTheDocument()
-    // {chain} placeholder is interpolated with the target chain name.
-    expect(screen.getByText("Switch to Ethereum")).toBeInTheDocument()
-  })
-
-  it("triggers a chain switch when the button is clicked", () => {
-    reset()
-    state.isWrongNetwork = true
-    const spy = vi.fn()
-    state.switchToTargetChain = spy
-    render(<WrongNetworkBannerInner />)
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Ethereum" }))
-    expect(spy).toHaveBeenCalledTimes(1)
-  })
-
-  it("disables the button and shows progress while switching", () => {
-    reset()
-    state.isWrongNetwork = true
-    state.isSwitching = true
-    render(<WrongNetworkBannerInner />)
-    const button = screen.getByRole("button")
-    expect(button).toBeDisabled()
-    expect(button).toHaveTextContent("Switching…")
-  })
-
-  it("surfaces a switch rejection error", () => {
-    reset()
-    state.isWrongNetwork = true
-    state.switchError = "User rejected the request."
-    render(<WrongNetworkBannerInner />)
-    expect(screen.getByText("User rejected the request.")).toBeInTheDocument()
+    const { container, rerender } = render(<WrongNetworkBannerInner />)
+    expect(container.firstChild).toBeNull()
+    expect(screen.queryByTestId("wrong-network-banner")).toBeNull()
+    rerender(<WrongNetworkBannerInner />)
+    expect(state.switchToTargetChain).toHaveBeenCalledTimes(1)
   })
 })

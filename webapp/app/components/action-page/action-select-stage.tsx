@@ -27,8 +27,11 @@ export function ActionSelectStage({
   emptyTitle = STATUS_LINES.noResults,
   emptyDescription = STATUS_LINES.tryAnotherSearch,
   emptyAction,
+  loading = false,
 }: {
   items: ActionSelectItem[]
+  /** The wallet's list is still being read: an empty list then shows nothing, not "No deposits found" for a moment (B1t). */
+  loading?: boolean
   onSelect: (id: string) => void
   sectionLabel?: string
   searchPlaceholder?: string
@@ -64,6 +67,23 @@ export function ActionSelectStage({
   const guest = access === "guest"
   const nextStep = accessLabel ? null : filtered.length === 0 && !searching ? emptyAction : null
 
+  // A guest with an empty list (Repay, Withdraw, Remove: the list is the wallet's own positions) sees one clear state,
+  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Connect wallet, no search.
+  if (guest && items.length === 0 && !loading) {
+    return (
+      <div data-testid="action-select-stage">
+        <div className="px-4 py-8 text-center" data-testid="action-select-connect">
+          <div className="text-[14px] font-medium">{t("Connect your wallet")}</div>
+          <div className="mt-1 text-[13px] text-muted-foreground">{t("See your positions here")}</div>
+        </div>
+        <ActionMainButton
+          state={{ kind: "step", label: t("Connect wallet"), href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
+          className="mt-4"
+        />
+      </div>
+    )
+  }
+
   return (
     <div data-testid="action-select-stage">
       <label className="relative block">
@@ -84,6 +104,11 @@ export function ActionSelectStage({
         {noMatches ? (
           <div className="px-4 py-8 text-center" data-testid="action-select-no-matches">
             <div className="text-[14px] font-medium">{t(STATUS_LINES.noResults)}</div>
+          </div>
+        ) : filtered.length === 0 && loading ? (
+          // The empty line's own box, blank, so nothing moves when the list lands.
+          <div className="px-4 py-8" aria-busy="true" data-testid="action-select-loading">
+            <div className="h-[41px]" />
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-4 py-8 text-center">

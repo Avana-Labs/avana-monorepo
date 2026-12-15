@@ -1,13 +1,15 @@
 "use client"
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { useSmoothText } from "@convex-dev/agent/react"
+import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp, Plus } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
@@ -19,7 +21,6 @@ import {
   Composer as ElementComposer,
   ComposerActions,
   ComposerBar,
-  ComposerContext,
   ComposerToolbar,
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
@@ -137,8 +138,18 @@ function SourcesPart({ sources }: { sources: Source[] }) {
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
 }
 
-function DirectAssistantPart({ part }: { part: ThreadMessage["content"][number] }) {
-  if (part.type === "text") return <AskAIMarkdown text={part.text} />
+/**
+ * A reply still being written: the server sends it in word chunks every quarter second, so the text is played out
+ * at a steady pace instead of jumping in blocks (B1z15). A finished reply shows whole.
+ */
+function StreamingText({ text, streaming }: { text: string; streaming: boolean }) {
+  // Set once: a reply that finishes mid-play keeps playing to its end instead of jumping.
+  const [visible] = useSmoothText(text, { startStreaming: streaming })
+  return <AskAIMarkdown text={visible} />
+}
+
+function DirectAssistantPart({ part, streaming }: { part: ThreadMessage["content"][number]; streaming?: boolean }) {
+  if (part.type === "text") return <StreamingText text={part.text} streaming={Boolean(streaming)} />
   if (part.type !== "data") return null
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
   if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
@@ -209,7 +220,7 @@ function DirectAssistantMessage({
           // for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive />
         ) : (
-          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} />)
+          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} streaming={message.status?.type === "running"} />)
         )}
         {failed ? (
           <ErrorState
@@ -396,15 +407,8 @@ function Composer({
               </div>
             ) : (
               <ComposerActions className="pointer-events-auto ml-auto">
-                {usage ? (
-                  <ComposerContext
-                    usage={{
-                      input: usage.inputTokens,
-                      output: usage.outputTokens,
-                      total: ASK_AI_CONFIG.contextWindowTokens,
-                    }}
-                  />
-                ) : null}
+                {/* The context meter lives in the right panel's Environment (B1z15). */}
+                <PublishContextUsage usage={usage} />
                 {running ? (
                   <button
                     type="button"
@@ -439,6 +443,7 @@ function Composer({
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
+  onNewThread,
   threadId,
   usage,
   messagesRemaining = null,
@@ -458,6 +463,8 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
+  /** Starts a fresh chat from the header, as in Claude (B1z15). */
+  onNewThread?: () => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -554,11 +561,22 @@ export function AskAIThread({
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <AskAIPositionChip className="lg:hidden" />
+          {onNewThread && !isEmpty ? (
+            <button
+              type="button"
+              onClick={onNewThread}
+              className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              data-testid="ask-ai-new"
+            >
+              <Plus aria-hidden className="size-4" />
+              New
+            </button>
+          ) : null}
           <AskAISettingsMenu />
         </div>
       </div>
 
-      <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:44rem]">
+      <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
         <div
           ref={viewportRef}
           onScroll={(event) => {
@@ -570,7 +588,7 @@ export function AskAIThread({
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
         >
           <div
-            className={`mx-auto flex w-full max-w-[44rem] flex-1 flex-col px-4 pt-4 ${
+            className={`mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 pt-4 ${
               isEmpty && !loading ? "justify-center" : ""
             }`}
           >
@@ -683,4 +701,16 @@ export function AskAIThread({
       </ThreadPrimitive.Root>
     </section>
   )
+}
+
+/** Hands the thread's token use to the right panel's Environment. */
+function PublishContextUsage({ usage }: { usage: { inputTokens: number; outputTokens: number } | null | undefined }) {
+  const input = usage?.inputTokens
+  const output = usage?.outputTokens
+  useEffect(() => {
+    publishAskAIContextUsage(
+      input != null && output != null ? { input, output, total: ASK_AI_CONFIG.contextWindowTokens } : null,
+    )
+  }, [input, output])
+  return null
 }

@@ -17,7 +17,9 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
     <main className="bg-background">
       <h1 className="sr-only">Avana workspace</h1>
       <HomeWorkspaceCard mode={mode} onModeChange={onModeChange ?? (() => {})}>
-        <ActionSessionLoading />
+        {/* Swap waits as the Swap form itself (it needs no wallet session), not a generic "Amount · Continue" card
+            that turned into Sell and Buy a moment later (B1c / B1z5, 15 Dec Sepolia run). */}
+        {mode === "swap" ? <HomeSwapAction /> : <ActionSessionLoading />}
       </HomeWorkspaceCard>
     </main>
   )

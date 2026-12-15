@@ -123,8 +123,11 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
     }
     let cancelled = false
     const read = () =>
-      client.getGasPrice().then(
-        (price) => {
+      // What the wallet sets aside (max fee per gas), not the bare base price: Sepolia's base read ~0 and the row said
+      // "~ $0.00" while each action burned ~0.0017 ETH (B1o, 15 Dec Sepolia run).
+      client.estimateFeesPerGas().then(
+        (fees) => {
+          const price = fees.maxFeePerGas ?? fees.gasPrice ?? null
           if (!cancelled) setGasPrice(price)
         },
         () => {
@@ -158,5 +161,8 @@ export function useNetworkCostLabel(action: NetworkCostAction | undefined, chain
   }
   const ethUsd = priceFor("ETH")
   if (gasPrice === null || !ethUsd || !Number.isFinite(ethUsd)) return NETWORK_COST_UNAVAILABLE
-  return formatActionNetworkFee(networkCostUsd(ACTION_GAS_UNITS[action], gasPrice, ethUsd))
+  // The ETH amount next to the dollars, as the wallet shows it (B1o).
+  const eth = (ACTION_GAS_UNITS[action] * Number(gasPrice)) / 1e18
+  const ethLabel = eth >= 0.0001 ? `${eth.toFixed(4)} ETH` : "< 0.0001 ETH"
+  return `${formatActionNetworkFee(networkCostUsd(ACTION_GAS_UNITS[action], gasPrice, ethUsd))} · ${ethLabel}`
 }

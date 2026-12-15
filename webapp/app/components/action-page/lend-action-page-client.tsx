@@ -1,5 +1,6 @@
 "use client"
 
+import { isAddress } from "viem"
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
@@ -137,6 +138,16 @@ export function LendActionPageClient({
     if (kind === "deposit" && !validInitialMarketId) return "select"
     return "configure"
   })
+  // On Sepolia the markets arrive after the first render, so a requested market (an Ask AI proposal, a deep link)
+  // is unresolvable at first and the page opened on the picker with the amount lost (B1z13). Once the markets
+  // resolve it, open its form, once, unless the user already picked something.
+  const appliedLateMarket = useRef(Boolean(validInitialMarketId))
+  useEffect(() => {
+    if (appliedLateMarket.current || !validInitialMarketId) return
+    appliedLateMarket.current = true
+    setMarketId(validInitialMarketId)
+    setStage((current) => (current === "select" ? "configure" : current))
+  }, [validInitialMarketId])
   // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
     setStage,
@@ -513,6 +524,7 @@ export function LendActionPageClient({
       {stage === "select" && !embedded ? (
         <ActionSelectStage
           items={kind === "withdraw" ? withdrawItems : depositItems}
+          loading={isAddress(walletId) && !session.positionsLoaded}
           sectionLabel={kind === "withdraw" ? t("Your positions") : t("Supported assets")}
           searchPlaceholder={kind === "withdraw" ? t("Find an asset") : t("Search assets")}
           emptyTitle={kind === "withdraw" ? STATUS_LINES.noDepositsFound : STATUS_LINES.noTokens}

@@ -34,7 +34,7 @@ describe("ActionProcessingStage", () => {
     expect(screen.queryByText("Pending")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Depositing WETH" })).toBeInTheDocument()
     expect(screen.getByTestId("processing-narration")).toBeInTheDocument()
-    expect(screen.getByText("Connecting to Aave v4")).toBeInTheDocument()
+    expect(screen.getByText("Confirm in your wallet")).toBeInTheDocument()
     // The redundant executionSteps list is intentionally NOT rendered — the narration
     // animation above already conveys the per-verb steps (was duplicated on every action).
     expect(screen.queryByRole("list", { name: "Execution steps" })).not.toBeInTheDocument()

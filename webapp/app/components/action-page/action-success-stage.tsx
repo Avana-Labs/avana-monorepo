@@ -56,7 +56,10 @@ export function ActionSuccessStage({
 
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
   // ("… WETH / USDC") shows both tokens.
-  const pairMatch = receipt?.amountLabel.match(/([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/)
+  // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name
+  // the pair instead of a grey icon and the hash (B1w, 15 Dec Sepolia run).
+  const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
+  const pairMatch = receipt?.amountLabel.match(PAIR) ?? receipt?.marketValue?.trim().match(PAIR)
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 

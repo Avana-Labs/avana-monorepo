@@ -35,9 +35,9 @@ export function ReceiptSkeleton() {
             </div>
           </div>
 
-          <div className="flex flex-col items-center py-6 text-center">
-            <Skeleton className="size-14 rounded-full" />
-            <div className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">
+          <div className="flex flex-col items-center py-3 text-center">
+            <Skeleton className="size-12 rounded-full" />
+            <div className="mt-3 text-[1.25rem] font-medium tracking-[-0.03em]">
               <Bar className="w-44" />
             </div>
             <div className="mt-2 font-data text-[12px] text-muted-foreground">
@@ -58,10 +58,9 @@ export function ReceiptSkeleton() {
             ))}
           </div>
 
-          <div className="mt-4 border-t border-dashed border-border pt-4">
-            <Skeleton className="mx-auto h-10 w-56 rounded-xs" />
-            <div className="mt-2 text-center font-data text-[12px]">
-              <Bar className="w-24" />
+          <div className="mt-3 border-t border-dashed border-border pt-3">
+            <div className="flex h-6 items-end justify-center gap-[2px]">
+              <Skeleton className="h-6 w-56 rounded-xs" />
             </div>
           </div>
         </div>

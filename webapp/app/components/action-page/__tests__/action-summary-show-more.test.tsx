@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
+import { isHealthFactorMetric } from "@/app/lib/action-system/health-factor-ui"
+import { summaryVisibility } from "@/app/lib/action-system/summary-visibility"
 import { ActionSummary, actionSummaryRows, claimSummaryRows } from "@/app/components/action-page/action-metrics"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ACTION_HEALTH_FACTOR_CARD_CLASS } from "@/app/components/action-page/action-health-factor-bar"
@@ -41,10 +43,21 @@ const labelsIn = (container: HTMLElement) =>
  * Josue, 3 Dec 2026 (A12): every action's summary shows its key rows, the platform fee and the network cost; a closed
  * "Show more" under them opens the listed rows, and "Show less" closes them.
  */
-function expectSummary(rows: ActionMetricRow[], expected: { always: string[]; more: string[] }) {
+function expectSummary(rows: ActionMetricRow[], given: { always: string[]; more: string[] }) {
+  // B1y (15 Dec 2026): the rate, the platform fee and the network cost became detail rows, so the review's button
+  // stays above the fold. The listed rows must all be there; which show first follows the summary's own rule (key rows,
+  // padded to its minimum with the first detail rows), and the rest go under "Show more".
+  const listed = new Set([...given.always, ...given.more])
+  const all = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
+  expect(all.map((row) => row.label).filter((label) => listed.has(label)).sort()).toEqual([...listed].sort())
+  const visibility = summaryVisibility(all, { hasAmount: true })
+  const expected = {
+    always: visibility.shown.map((row) => row.label).filter((label) => listed.has(label)),
+    more: visibility.hidden.map((row) => row.label).filter((label) => listed.has(label)),
+  }
   const { unmount } = render(<ActionSummary rows={rows} />)
   // A14: one or two extra rows show flat under the key rows, with no toggle; three or more earn "Show more".
-  if (expected.more.length < 3) {
+  if (!visibility.toggle) {
     expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual([...expected.always, ...expected.more])
     expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
     unmount()
@@ -331,6 +344,9 @@ describe("Swap review summary", () => {
 
   it("keeps the Network cost row with a dash when the quote states no cost", () => {
     render(<ActionReviewStage title="Review swap" preview={swapPreview} primaryLabel="Swap" />)
+    // Under "Show more" since B1y.
+    const toggle = screen.queryByTestId("action-summary-more-toggle")
+    if (toggle) fireEvent.click(toggle)
     expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("—")
   })
 })

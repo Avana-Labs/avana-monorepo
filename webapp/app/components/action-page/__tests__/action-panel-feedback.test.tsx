@@ -44,9 +44,9 @@ afterEach(() => {
 })
 
 describe("action summary rows", () => {
-  // Josue, 2 Dec 2026 (Uniswap's pattern): the rate, the fee and the network cost always show; the market and the
-  // longer rows open under "Show more", below the fee.
-  it("keeps the rate, the key rows, the fee and the network cost visible, then the market and the rest", () => {
+  // Josue, 15 Dec 2026 (B1y): the key rows show; the rate, the fee, the network cost, the market and the longer rows
+  // are detail rows, under "Show more", so the review's button stays above the fold.
+  it("keeps the key rows first and marks the rate, the fee, the network cost and the market as detail", () => {
     const rows = actionSummaryRows({
       ...preview,
       networkCostLabel: "$0.24",
@@ -62,8 +62,9 @@ describe("action summary rows", () => {
       "ltv",
     ])
     const priority = (id: string) => rows.find((row) => row.id === id)?.priority
-    expect(priority("summary-fee")).toBeUndefined()
-    expect(priority("summary-network-cost")).toBeUndefined()
+    expect(priority("summary-rate")).toBe("detail")
+    expect(priority("summary-fee")).toBe("detail")
+    expect(priority("summary-network-cost")).toBe("detail")
     expect(priority("summary-market")).toBe("detail")
     expect(priority("ltv")).toBe("detail")
   })

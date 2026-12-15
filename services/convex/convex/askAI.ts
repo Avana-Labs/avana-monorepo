@@ -994,6 +994,29 @@ function cleanThreadTitle(value: string) {
   return title
 }
 
+/**
+ * Memory off (B1z15, 15 Dec 2026): the chat is not kept. Deletes the thread row, its messages (the agent component),
+ * its rich parts and its finished turns. Usage rows stay, as the quota is counted from them.
+ */
+export const forget = mutation({
+  args: { threadId: v.string() },
+  handler: async (ctx, { threadId }) => {
+    const { thread } = await requireOwnedThread(ctx, threadId)
+    const busy = await ctx.db
+      .query("askAITurns")
+      .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
+      .first()
+    if (busy) return { forgotten: false }
+    for (const part of await ctx.db.query("askAIMessageParts").withIndex("by_thread", (q) => q.eq("threadId", threadId)).take(500))
+      await ctx.db.delete(part._id)
+    for (const turn of await ctx.db.query("askAITurns").withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId)).take(500))
+      await ctx.db.delete(turn._id)
+    await ctx.db.delete(thread._id)
+    await ctx.runMutation(components.agent.threads.deleteAllForThreadIdAsync, { threadId })
+    return { forgotten: true }
+  },
+})
+
 export const rename = mutation({
   args: { threadId: v.string(), title: v.string() },
   handler: async (ctx, { threadId, title }) => {

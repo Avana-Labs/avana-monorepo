@@ -453,6 +453,8 @@ export function actionSummaryRows(
         /rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue)
           ? ACTION_INFO_TOOLTIPS.fxRate
           : ACTION_INFO_TOOLTIPS.rate,
+      // The rate, the fee and the network cost sit under "Show more", so the button stays above the fold (B1y).
+      priority: "detail",
     })
   }
   rows.push(...shown)
@@ -464,6 +466,7 @@ export function actionSummaryRows(
       label: "Avana Platform Fee",
       value: preview.platformFeeLabel,
       tooltip: ACTION_INFO_TOOLTIPS.fee,
+      priority: "detail",
     })
   }
   if (showFee && preview.networkCostLabel) {
@@ -472,6 +475,7 @@ export function actionSummaryRows(
       label: "Network cost",
       value: preview.networkCostLabel,
       tooltip: ACTION_INFO_TOOLTIPS.networkCost,
+      priority: "detail",
     })
   }
   const market: ActionMetricRow[] = preview.marketBreakdown

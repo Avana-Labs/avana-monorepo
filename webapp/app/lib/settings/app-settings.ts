@@ -30,6 +30,8 @@ export type AppSettings = {
   askAiAaveData: boolean
   /** The mic in Ask AI's input and saying "confirm" to open the wallet; kept on this device. */
   askAiVoice: boolean
+  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15, 15 Dec 2026). */
+  askAiMemory: boolean
 }
 
 export const AUTO_SLIPPAGE_BPS = 50
@@ -52,6 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   askAiModel: "auto",
   askAiAaveData: true,
   askAiVoice: true,
+  askAiMemory: false,
 }
 
 export const APP_SETTINGS_STORAGE_KEY = "avana-settings"
@@ -86,6 +89,7 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
     askAiModel: model ?? defaults.askAiModel,
     askAiAaveData: bool(input.askAiAaveData, defaults.askAiAaveData),
     askAiVoice: bool(input.askAiVoice, defaults.askAiVoice),
+    askAiMemory: bool(input.askAiMemory, defaults.askAiMemory),
   }
 }
 

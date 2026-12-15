@@ -4,7 +4,7 @@ import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, 
 import { ASK_AI_OPEN_SETTINGS_EVENT, AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
-import { getAppSettings } from "@/app/lib/settings/app-settings"
+import { getAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
   AssistantRuntimeProvider,
@@ -640,6 +640,24 @@ export function AskAIPageClient({
     })
   }, [messageResults, richPartsByMessage])
 
+  // Memory off: a chat is deleted once you leave it, by switching chats, starting a new one or leaving Ask AI (B1z15).
+  const forgetThread = useMutation(api.askAI.forget)
+  const memoryOn = useAppSettings().askAiMemory
+  const leftThreadRef = useRef<string | null>(null)
+  useEffect(() => {
+    const previous = leftThreadRef.current
+    leftThreadRef.current = resolvedActiveThreadId
+    if (memoryOn || !previous || previous === resolvedActiveThreadId) return
+    void Promise.resolve(forgetThread({ threadId: previous })).catch(() => {})
+  }, [resolvedActiveThreadId, memoryOn, forgetThread])
+  useEffect(
+    () => () => {
+      const left = leftThreadRef.current
+      if (left && !getAppSettings().askAiMemory) void Promise.resolve(forgetThread({ threadId: left })).catch(() => {})
+    },
+    [forgetThread],
+  )
+
   const handleNewThread = useCallback(() => {
     setPendingTurn(null)
     pendingActiveThreadRef.current = null
@@ -912,6 +930,7 @@ export function AskAIPageClient({
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
+          onNewThread={() => void handleNewThread()}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
           displayName={displayName}
