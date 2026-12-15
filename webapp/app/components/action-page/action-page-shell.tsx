@@ -117,7 +117,7 @@ export function ActionPageShell({
         {/* The title alone: no description line under it on any step (C24). */}
         {showTitleBlock ? (
           <div className="pb-5">
-            <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem]">
+            <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem] sm:font-medium">
               {t(title)}
             </h1>
           </div>
