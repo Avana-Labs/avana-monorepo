@@ -2363,6 +2363,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol} borç al",
   "Connect your wallet": "Cüzdanını bağla",
   "See your positions here": "Pozisyonlarını burada gör",
+  "Context": "Bağlam",
+  "Memory": "Bellek",
   "Get test funds": "Test fonu al",
   "Add liquidity": "Likidite ekle",
   "Pledge LP": "LP rehin ver",

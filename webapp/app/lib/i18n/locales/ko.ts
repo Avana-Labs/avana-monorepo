@@ -2326,6 +2326,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol} 대출",
   "Connect your wallet": "지갑을 연결하세요",
   "See your positions here": "여기에서 포지션을 확인하세요",
+  "Context": "컨텍스트",
+  "Memory": "메모리",
   "Get test funds": "테스트 자금 받기",
   "Add liquidity": "유동성 추가",
   "Pledge LP": "LP 담보 맡기기",

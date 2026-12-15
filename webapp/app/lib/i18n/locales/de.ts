@@ -2423,6 +2423,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol} leihen",
   "Connect your wallet": "Verbinde deine Wallet",
   "See your positions here": "Sieh hier deine Positionen",
+  "Context": "Kontext",
+  "Memory": "Gedächtnis",
   "Get test funds": "Testguthaben holen",
   "Add liquidity": "Liquidität hinzufügen",
   "Pledge LP": "LP verpfänden",

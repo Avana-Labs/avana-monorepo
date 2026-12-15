@@ -2331,6 +2331,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "اقترض {symbol}",
   "Connect your wallet": "اربط محفظتك",
   "See your positions here": "اعرض مراكزك هنا",
+  "Context": "السياق",
+  "Memory": "الذاكرة",
   "Get test funds": "احصل على أموال تجريبية",
   "Add liquidity": "إضافة سيولة",
   "Pledge LP": "ارهن LP",

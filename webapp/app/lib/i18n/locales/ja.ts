@@ -2390,6 +2390,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol}を借りる",
   "Connect your wallet": "ウォレットを接続",
   "See your positions here": "ここでポジションを確認",
+  "Context": "コンテキスト",
+  "Memory": "メモリー",
   "Get test funds": "テスト資金を受け取る",
   "Add liquidity": "流動性を追加",
   "Pledge LP": "LPを担保に入れる",

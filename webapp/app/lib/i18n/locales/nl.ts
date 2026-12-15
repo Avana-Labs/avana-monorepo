@@ -2370,6 +2370,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol} lenen",
   "Connect your wallet": "Verbind je wallet",
   "See your positions here": "Bekijk hier je posities",
+  "Context": "Gesprekscontext",
+  "Memory": "Geheugen",
   "Get test funds": "Testgeld ophalen",
   "Add liquidity": "Liquiditeit toevoegen",
   "Pledge LP": "LP verpanden",

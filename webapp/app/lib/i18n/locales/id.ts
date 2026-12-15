@@ -2365,6 +2365,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "Pinjam {symbol}",
   "Connect your wallet": "Hubungkan dompet Anda",
   "See your positions here": "Lihat posisi Anda di sini",
+  "Context": "Konteks",
+  "Memory": "Memori",
   "Get test funds": "Dapatkan dana uji",
   "Add liquidity": "Tambahkan likuiditas",
   "Pledge LP": "Jaminkan LP",

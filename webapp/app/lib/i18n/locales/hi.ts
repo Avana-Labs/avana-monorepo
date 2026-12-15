@@ -2355,6 +2355,8 @@ const dict: TranslationDictionary = {
   "Borrow {symbol}": "{symbol} उधार लें",
   "Connect your wallet": "अपना वॉलेट कनेक्ट करें",
   "See your positions here": "अपनी पोज़िशन यहां देखें",
+  "Context": "संदर्भ",
+  "Memory": "मेमोरी",
   "Get test funds": "टेस्ट फंड पाएं",
   "Add liquidity": "लिक्विडिटी जोड़ें",
   "Pledge LP": "LP गिरवी रखें",
