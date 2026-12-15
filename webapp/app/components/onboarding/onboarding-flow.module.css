@@ -20,7 +20,7 @@
   inset: 0;
   background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.75) 50%, transparent 100%);
   transform: translateX(-100%);
-  animation: rail-sweep 1.4s ease-in-out infinite;
+  animation: rail-sweep 1.1s ease-in-out infinite;
 }
 
 @keyframes rail-sweep {
@@ -29,8 +29,29 @@
   }
 }
 
+/* A soft wave that rolls along the whole onboarding rail, past the fill, while the funds are on their way. */
+.wave {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, hsl(var(--brand) / 0.35) 50%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: rail-wave 1.8s ease-in-out infinite;
+}
+
+@keyframes rail-wave {
+  from {
+    background-position: -40% 0;
+  }
+
+  to {
+    background-position: 140% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal,
+  .wave,
   .sweep {
     animation: none;
   }

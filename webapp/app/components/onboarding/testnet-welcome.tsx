@@ -4,7 +4,7 @@
    which the guest layout ships, free of the token-icon registry */
 import Link from "next/link"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useState } from "react"
-import { Check, ExternalLink, Layers3, LoaderCircle, X } from "@/app/components/icons"
+import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
@@ -54,13 +54,38 @@ const TERMS_CLASS = "mt-5 max-w-[460px] text-[12px] leading-[18px]"
 /** The network pill's box: 28px tall with the 18px chain icon first (the skeleton draws the same box). */
 const NETWORK_PILL_FRAME_CLASS = "inline-flex h-7 items-center gap-1.5 rounded-full pe-3 ps-[5px] text-[12px] font-semibold leading-none"
 
-/** The rail across the top: it fills as the funds arrive, and a light sweeps along it while they are on their way. */
-function ProgressRail({ pct, running = false }: { pct: number; running?: boolean }) {
+/**
+ * While running, the fill creeps on by itself toward the next step (never past `cap`), so a long wait for a block
+ * still moves; a step that lands jumps it to its share.
+ */
+function useCreep(pct: number, running: boolean, cap: number): number {
+  const [shown, setShown] = useState(pct)
+  useEffect(() => setShown((s) => Math.max(s, pct)), [pct])
+  useEffect(() => {
+    if (!running) return
+    const id = window.setInterval(() => setShown((s) => (s < cap ? s + (cap - s) * 0.04 : s)), 400)
+    return () => window.clearInterval(id)
+  }, [running, cap])
+  return running ? shown : pct
+}
+
+/**
+ * The rail across the top: it fills as the funds arrive; while they are on their way a wave rolls along the whole
+ * track and the fill creeps and shimmers, so the page never reads as stuck.
+ */
+function ProgressRail({ pct, running = false, cap = pct }: { pct: number; running?: boolean; cap?: number }) {
+  const shown = useCreep(pct, running, cap)
   return (
-    <div aria-hidden="true" className={RAIL_CLASS} data-testid="onboarding-rail" data-running={running || undefined}>
+    <div
+      aria-hidden="true"
+      className={cn(RAIL_CLASS, running && "relative h-1.5")}
+      data-testid="onboarding-rail"
+      data-running={running || undefined}
+    >
+      {running ? <span className={styles.wave} /> : null}
       <div
         className="relative h-full overflow-hidden rounded-full bg-brand transition-[width] duration-700 ease-out"
-        style={{ width: `${pct}%` }}
+        style={{ width: `${shown}%` }}
       >
         {running ? <span className={styles.sweep} /> : null}
       </div>
@@ -120,8 +145,10 @@ function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon:
       id: "positions",
       label: t("LP positions to borrow against"),
       icon: (
-        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Layers3 className="size-3.5" />
+        <span className="flex -space-x-3">
+          <TokenImage symbol="uni" className="size-5 ring-2 ring-background" />
+          <TokenImage symbol="eth" className="size-5 ring-2 ring-background" />
+          <TokenImage symbol="usdc" className="size-5 ring-2 ring-background" />
         </span>
       ),
     },
@@ -211,6 +238,35 @@ function GrantLiveLines({ chainId }: { chainId?: number }) {
   )
 }
 
+/**
+ * A short line under the headline that moves on every few seconds, so a long wait for a block never reads as stuck:
+ * first the eligibility check (the faucet does check the session's wallet and its one grant), then that it passed and
+ * the funds are on their way, then a loop of "still going" lines.
+ */
+const STILL_WORKING = ["Not stuck, still working…", "One more second…", "Almost there…"] as const
+
+function StillWorking() {
+  const { t } = useTranslation()
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setI((n) => n + 1), 3500)
+    return () => window.clearInterval(id)
+  }, [])
+  const line =
+    i === 0
+      ? `${t("Verifying eligibility")}…`
+      : i === 1
+        ? `${t("You're eligible.")} ${t("Sending your test funds…")}`
+        : i === 2
+          ? t("Getting your test funds ready…")
+          : t(STILL_WORKING[(i - 3) % STILL_WORKING.length]!)
+  return (
+    <p key={i} className={cn("mt-2 text-[13px] italic text-brand", styles.reveal)} data-testid="onboarding-still-working">
+      {line}
+    </p>
+  )
+}
+
 /** The rail's fill while the funds arrive: a fifth at the click, then a share per received row; never full before done. */
 function fundingPct(progress: GrantRows | null): number {
   if (!progress) return 20
@@ -278,13 +334,20 @@ export function TestnetWelcome({
   if (screen === "entering") {
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state="entering">
-        <ProgressRail pct={allReceived ? 96 : fundingPct(progress)} running />
+        <ProgressRail pct={allReceived ? 96 : fundingPct(progress)} cap={allReceived ? 99 : fundingPct(progress) + 22} running />
         <div key="entering" className={styles.reveal} role="status" aria-busy="true">
-          {network ? <NetworkPill mode={network} /> : null}
+          <div className="flex items-center gap-2">
+            {network ? <NetworkPill mode={network} /> : null}
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[12px] font-semibold text-brand" data-testid="onboarding-processing">
+              <span aria-hidden className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
+              {t("Processing…")}
+            </span>
+          </div>
           <Headline
             title={t("Setting up your wallet")}
             line={allReceived ? t("Almost there…") : activeLine ? `${t("Sending")} ${grantLineLabel(activeLine.line, t)}…` : t("Sending your test funds…")}
           />
+          <StillWorking />
           <ul aria-live="polite" className={GRANT_LIST_CLASS}>
             {rows.map((row) => {
               const status = progress?.[row.id] ?? "pending"
