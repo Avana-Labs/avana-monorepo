@@ -54,7 +54,7 @@ describe("cron budget", () => {
     const perJob = Object.fromEntries(Object.entries(crons).map(([name, c]) => [name, runsPerDay(c.schedule)]));
     const total = Object.values(perJob).reduce((a, b) => a + b, 0);
     const perChain =
-      1440 + // current-value sampler, every 60 s
+      288 + // current-value sampler, every 5 minutes
       1440 + // export pull, every 60 s
       24; // Merkl incentives, hourly
     const fixed =

@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { Check, ExternalLink, LoaderCircle } from "@/app/components/icons"
 import { shortReceiptHash } from "@/app/components/action-page/transaction-receipt"
-import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/receipt-links"
+import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
 import {
   type ChainProgress,
   chainProgress,
