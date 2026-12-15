@@ -59,6 +59,8 @@ export function formatActionPercentBeforeAfter(beforePct: number, afterPct: numb
 
 export function formatActionNetworkFee(value: number) {
   if (!Number.isFinite(value) || value <= 0) return `~ ${formatActionUsd(0, { exact: true })}`
+  // A real fee under half a cent reads "< $0.01", not "~ $0.00", so it is not mistaken for no fee (B1z8).
+  if (value < 0.005) return `< ${formatActionUsd(0.01, { exact: true })}`
   return `~ ${formatActionUsd(value)}`
 }
 

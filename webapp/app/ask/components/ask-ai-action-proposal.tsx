@@ -66,7 +66,7 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
 }
 
 const KIND_TITLES: Record<string, string> = {
-  supply: "Supply", deposit: "Supply", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw",
+  supply: "Supply", deposit: "Deposit", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw",
 }
 
 /** The sheet header: the action's name, e.g. "Stake", "Swap", "Borrow". */
@@ -74,6 +74,13 @@ export function proposalTitle(proposal: AskAIProposal, t: (key: string) => strin
   if (proposal.type === "swap") return t("Swap")
   if (proposal.product === "umbrella") return t("Stake")
   return t(KIND_TITLES[proposal.kind] ?? proposal.kind.charAt(0).toUpperCase() + proposal.kind.slice(1))
+}
+
+/** The proposal button's words: the action, then the amount and token when the proposal names them. */
+export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
+  if (proposal.type === "swap") return [title, proposal.amount, proposal.from.toUpperCase()].filter(Boolean).join(" ")
+  const symbol = proposal.assetId ? (proposal.assetId.split(/[-:]/).pop() ?? "").toUpperCase() : ""
+  return [title, proposal.amount, symbol].filter(Boolean).join(" ")
 }
 
 /** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
@@ -142,8 +149,9 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
     )
   }
 
-  const label = proposal.type === "swap" ? t("Review swap") : t("Review action")
   const title = proposalTitle(proposal, t)
+  // The button names the action ("Deposit 2 GHO", "Swap 10 USDC"), never a bare "Review action" (B1z15).
+  const label = proposalButtonLabel(proposal, title)
   return (
     <>
       <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />

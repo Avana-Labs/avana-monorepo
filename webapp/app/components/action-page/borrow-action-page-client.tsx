@@ -509,7 +509,8 @@ export function BorrowActionPageClient({
     const scopedMarketId = kind === "borrow" ? activeMarketId : (debtPosition?.marketId ?? marketId ?? activeMarketId)
     const market = scopedMarketId ? session.state.markets[scopedMarketId] : null
     if (!market) return null
-    return market.display.venue || market.spokeId
+    // The Spoke's own listing name ("Uniswap v4 Stable"), not the pool's venue ("Uniswap v4"): B1z3.
+    return market.spokeName?.trim() || market.display.venue || market.spokeId
   }, [activeMarketId, debtPosition?.marketId, kind, marketId, session.state.markets])
 
   const repayAssetOptions = useMemo(() => {

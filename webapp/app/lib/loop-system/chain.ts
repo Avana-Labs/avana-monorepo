@@ -211,14 +211,16 @@ export async function readLoopPositions(
   deps: Pick<LoopExecutionDeps, "refs" | "chain">,
   wallet: string,
   markets: readonly LoopMarket[],
-  /** `loop.positionsForWallet`: when given, only the NFTs it lists as still pledged are read. */
+  /** `loop.positionsForWallet`: when given, the NFTs it lists as released are skipped. */
   positionRefs: readonly LoopPositionRef[] | null = null,
 ): Promise<LoopPosition[]> {
   const refs = deps.refs(wallet)
   if (!refs) return []
-  const listed = positionRefs
+  // Only an NFT the index says was released is skipped: one pledged since the index last caught up is still read
+  // from the chain, so Loop does not offer test funds right after a pledge (B1s, 15 Dec Sepolia run).
+  const released = positionRefs
     ? new Set(
-        positionRefs.filter((ref) => ref.held).map((ref) => `${ref.chainId}:${ref.marketId}:${lower(ref.positionKey)}`),
+        positionRefs.filter((ref) => !ref.held).map((ref) => `${ref.chainId}:${ref.marketId}:${lower(ref.positionKey)}`),
       )
     : null
   // A position belongs to the LP market; its Loop markets (one per debt token) share it.
@@ -261,7 +263,7 @@ export async function readLoopPositions(
         return await Promise.all(
           account.records
             .filter((r) => r.liquidity > 0n)
-            .filter((r) => !listed || listed.has(`${market.chainId}:${market.marketId}:${lower(r.key)}`))
+            .filter((r) => !released?.has(`${market.chainId}:${market.marketId}:${lower(r.key)}`))
             .map(async (record): Promise<LoopPosition | null> => {
               const [pool, tickLower, tickUpper, liquidity] = (await chain.readContract({
                 address: chainRefs.lpVault,

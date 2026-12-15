@@ -55,22 +55,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | "supply" }
 
 /** The wallet's figures, positions, suggested prompts and recent activity, from the portfolio's own hooks. */
+/** Below half a cent a row reads "$0.00": interest dust left after a full repay is not a position (B1z14). */
+const DUST_USD = 0.005
+
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
   const { figures, lend, borrow, loops } = usePortfolioFigures(walletId)
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
-        .filter((debt) => debt.borrowedUsd > 0)
+        .filter((debt) => debt.borrowedUsd >= DUST_USD)
         .map((debt, i) => ({ key: `b:${block.accountId}:${i}`, symbol: debt.debtAssetSymbol, usd: debt.borrowedUsd, side: "borrow" as const })),
     ),
   )
   // Loops' debt the Borrow accounts do not hold (the Sandbox's loops), as Borrowed counts it.
   const withDebt = new Set(borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)))
   for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt).debts.entries())
-    if (debt.usd > 0) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
+    if (debt.usd >= DUST_USD) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
   const supplies: PositionRow[] = (lend.data?.investments ?? [])
-    .filter((item) => item.suppliedUsd > 0)
+    .filter((item) => item.suppliedUsd >= DUST_USD)
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   // Debts first (what the health factor hangs on), then the largest supplies.
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
@@ -143,7 +146,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
     onAsk?.(prompt)
   }
   const hf = figures.lowestHealthFactor
-  const hasDebt = figures.borrowedUsd > 0
+  const hasDebt = figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
@@ -248,7 +251,7 @@ function SessionPositionChip({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const { walletId, figures } = usePositionSummary()
   if (!walletId) return null
-  const hasDebt = figures.borrowedUsd > 0
+  const hasDebt = figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? figures.lowestHealthFactor : null)
   return (
     <>

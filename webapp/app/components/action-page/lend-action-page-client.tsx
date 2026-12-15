@@ -137,6 +137,16 @@ export function LendActionPageClient({
     if (kind === "deposit" && !validInitialMarketId) return "select"
     return "configure"
   })
+  // On Sepolia the markets arrive after the first render, so a requested market (an Ask AI proposal, a deep link)
+  // is unresolvable at first and the page opened on the picker with the amount lost (B1z13). Once the markets
+  // resolve it, open its form, once, unless the user already picked something.
+  const appliedLateMarket = useRef(Boolean(validInitialMarketId))
+  useEffect(() => {
+    if (appliedLateMarket.current || !validInitialMarketId) return
+    appliedLateMarket.current = true
+    setMarketId(validInitialMarketId)
+    setStage((current) => (current === "select" ? "configure" : current))
+  }, [validInitialMarketId])
   // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
     setStage,

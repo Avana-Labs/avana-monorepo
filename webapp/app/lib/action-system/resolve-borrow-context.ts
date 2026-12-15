@@ -363,7 +363,8 @@ export function repaySelectItemsForWallet(session: BorrowContextSession, walletI
         debtUsd,
       }
     })
-    .filter((item) => item.debtUsd > 0)
+    // Interest dust left by a full repay reads "$0.00 owed": it is not a debt to offer (B1z12).
+    .filter((item) => item.debtUsd >= 0.005)
     .sort((a, b) => b.debtUsd - a.debtUsd)
     .map(({ debtUsd: _debtUsd, ...item }) => item)
 }
