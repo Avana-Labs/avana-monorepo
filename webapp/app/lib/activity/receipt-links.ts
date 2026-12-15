@@ -1,12 +1,12 @@
 "use client"
 
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { chainIds } from "@/app/lib/chains"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { chainExplorerBase } from "./explorer"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 export { chainExplorerBase, explorerButtonLabel, explorerTxUrl } from "./explorer"
 
@@ -57,6 +57,6 @@ export function useActiveChainId(): number | null {
  */
 export function useActiveChainExplorerBase(): string | null {
   const chainId = useActiveChainId()
-  const explorers = useQuery(api.deployments.explorers, chainId === null ? "skip" : {})
+  const explorers = useFastQuery(api.deployments.explorers, chainId === null ? "skip" : {})
   return chainExplorerBase(chainId, explorers)
 }

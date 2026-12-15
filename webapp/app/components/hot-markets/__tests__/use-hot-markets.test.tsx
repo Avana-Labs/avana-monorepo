@@ -81,6 +81,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkMode: () => state.mode,
+  useIsSandbox: () => state.mode === "sandbox",
   useNetworkModeUndeployed: () => false,
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({

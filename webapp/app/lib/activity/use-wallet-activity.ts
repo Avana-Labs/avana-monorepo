@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAction, useConvexAuth, usePaginatedQuery, useQuery } from "convex/react"
+import { useAction, useConvexAuth, usePaginatedQuery} from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { mapWalletActivityRows, type WalletActivityRowLike } from "./wallet-activity"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /** Rows read per page of the wallet's indexed activity. */
 export const WALLET_ACTIVITY_PAGE_SIZE = 20
@@ -59,7 +60,7 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
     wallet ? { wallet } : "skip",
     { initialNumItems: WALLET_ACTIVITY_PAGE_SIZE },
   )
-  const chains = useQuery(api.deployments.explorers, wallet ? {} : "skip") as readonly { chainId: number }[] | undefined
+  const chains = useFastQuery(api.deployments.explorers, wallet ? {} : "skip") as readonly { chainId: number }[] | undefined
   const older = useAction(api.wallet.history.older) as unknown as OlderAction
   const markets = useBorrowSessionContextOptional()?.state.markets
 

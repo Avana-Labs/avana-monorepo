@@ -1,6 +1,5 @@
 "use client"
 
-import { useQuery } from "convex/react"
 import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -64,6 +63,7 @@ import {
   walletTabFigures,
   type WalletPoolFacts,
 } from "./wallet-tab-model"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
@@ -118,7 +118,7 @@ function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
 }
 
 function useListedBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
-  const docs = useQuery(api.collateralMarkets.listLite, needed ? {} : "skip")
+  const docs = useFastQuery(api.collateralMarkets.listLite, needed ? {} : "skip")
   return (docs as unknown as CollateralMarketDoc[] | undefined) ?? NO_BANDS
 }
 

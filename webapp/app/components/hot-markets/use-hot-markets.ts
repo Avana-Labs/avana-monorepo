@@ -1,6 +1,6 @@
 "use client"
 
-import { useConvex, useQuery } from "convex/react"
+import { useConvex} from "convex/react"
 import { usePathname } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { api } from "@/convex/_generated/api"
@@ -38,6 +38,7 @@ import {
   type HotMarketProduct,
 } from "./hot-markets-model"
 import { useUmbrellaMarkets } from "./use-umbrella-markets"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 type SparklineRow = { slug: string; points: number[] }
 
@@ -91,7 +92,7 @@ function useChainRows(enabled: boolean): ChainRows {
 function useConvexChainRows(enabled: boolean): ChainRows {
   const scope = resolveProductRuntimeScope(usePathname())
   const convex = useConvex()
-  const sharedSnapshots = useQuery(
+  const sharedSnapshots = useFastQuery(
     api.markets.listMarketSnapshots,
     enabled && scope.marketSnapshots ? {} : "skip",
   ) as MarketSnapshotRowLike[] | undefined
@@ -102,7 +103,7 @@ function useConvexChainRows(enabled: boolean): ChainRows {
     "snapshots",
     NO_SNAPSHOTS,
   )
-  const sharedLoops = useQuery(api.loop.markets, enabled && scope.loopMarkets ? {} : "skip") as
+  const sharedLoops = useFastQuery(api.loop.markets, enabled && scope.loopMarkets ? {} : "skip") as
     | ServerLoopMarketRow[]
     | undefined
   const onceLoops = useReadOnce(

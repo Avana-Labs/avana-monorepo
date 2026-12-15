@@ -19,6 +19,7 @@ import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { SWAP_ASSETS } from "./catalog"
 import { readChainWallet, type WalletLpPosition } from "./chain-wallet-balances"
 import type { UserAssetBalance } from "./contracts"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /**
  * Per-token cost basis of the wallet's holdings, keyed by lowercased assetId. No source exists yet
@@ -117,7 +118,7 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
   const chainId = chainIds()[useActiveChainKey()]
   const wallet = walletId && isAddress(walletId) ? (walletId.toLowerCase() as Address) : null
   const contracts = useQuery(api.deployments.swapContractsOf, wallet ? { chainId } : "skip")
-  const markets = useQuery(api.collateralMarkets.listForWallet, wallet ? { chainId } : "skip")
+  const markets = useFastQuery(api.collateralMarkets.listForWallet, wallet ? { chainId } : "skip")
   // A chain without an RPC on this network has nothing to read.
   const client = wallet ? chainPublicClient(chainId) : null
   const key = wallet && client ? `${chainId}:${wallet}` : null
