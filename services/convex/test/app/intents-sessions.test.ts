@@ -196,6 +196,15 @@ describe("SIWE sessions", () => {
     expect(await t.query(api.siweSessions.status, { secret, sessionId: SID })).toMatchObject({ active: false, wallet: WALLET });
   });
 
+  test("signing in completes the connect-wallet quest once", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
+    await t.mutation(api.siweSessions.open, { secret, sessionId: "f".repeat(64), wallet: WALLET, expiresAt: future() });
+    const s = await t.query(api.wallet.rewards.summary, { wallet: WALLET });
+    expect(s.completedQuests).toContain("connect-wallet");
+    expect(s.questPoints).toBe(25);
+  });
+
   test("profiles, onboarding and support stop with the session too", async () => {
     const t = convexTest(schema, modules);
     await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
