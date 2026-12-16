@@ -150,3 +150,36 @@ export function mapWalletActivityRows(
   }
   return out
 }
+
+/** One row of services/convex `faucetGrants.activity`: a test-fund transfer the faucet sent the wallet. */
+export type GrantActivityRowLike = {
+  id: string
+  at: number
+  txHash: string
+  label: string
+  tokenAmountLabel?: string
+  amountUsd?: number
+}
+
+/**
+ * The wallet's test-fund grants as feed rows (Josue: "those are users activities"): "Claim USDC" with the amount
+ * received, an LP position as its pair with its USD value.
+ */
+export function mapGrantActivityRows(rows: readonly GrantActivityRowLike[]): PortfolioActivityRow[] {
+  return rows.map((row) => {
+    const amount = row.amountUsd !== undefined
+      ? { amountUsd: row.amountUsd }
+      : { tokenAmountLabel: formatActivityTokenAmount(tokenAmount(row.tokenAmountLabel), row.label) }
+    return {
+      id: row.id,
+      at: new Date(row.at).toISOString(),
+      product: "onboarding",
+      kind: "claim",
+      status: "confirmed",
+      ...amount,
+      primaryLabel: row.label.replace("/", " / "),
+      secondaryLabel: "",
+      txHash: row.txHash,
+    }
+  })
+}

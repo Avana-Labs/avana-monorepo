@@ -156,3 +156,27 @@ describe("faucetGrants", () => {
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(10, "gas"))).toMatchObject({ state: "claimed" });
   });
 });
+
+describe("faucetGrants.activity", () => {
+  test("lists a granted wallet's sent lines as Activity rows, never failed lines or a pending grant", async () => {
+    const t = convexTest(schema, modules);
+    const hash = (b: string) => `0x${b.repeat(32)}`;
+    const steps = [
+      { step: "check chain", detail: "chain 999" },
+      { step: "gas", detail: "topped up to 0.05 ETH (50000000000000000 wei)", txHash: hash("01") },
+      { step: "token USDC", detail: "1000 USDC (1000000000 units) sent", txHash: hash("02") },
+      { step: "token GHO", detail: "execution reverted", failed: true },
+      { step: "Loop LP", detail: "USDC/USDT (market 1:2), stable, Uniswap v4: minted to the wallet, unpledged; up to 1000 USDC + 1000 USDT ($1,000 each) on ticks [-10, 10]", txHash: hash("03") },
+    ];
+    expect(await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 1))).toEqual({ state: "claimed" });
+    expect(await t.query(api.faucetGrants.activity, { wallet: WALLET })).toEqual([]);
+    await t.mutation(api.faucetGrants.finish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(1), outcome: { status: "done", steps } });
+    const rows = await t.query(api.faucetGrants.activity, { wallet: WALLET });
+    expect(rows.map((r) => [r.label, r.tokenAmountLabel, r.amountUsd, r.txHash])).toEqual([
+      ["ETH", "0.05 ETH", undefined, hash("01")],
+      ["USDC", "1000 USDC", undefined, hash("02")],
+      ["USDC/USDT", undefined, 2000, hash("03")],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("reverted");
+  });
+});

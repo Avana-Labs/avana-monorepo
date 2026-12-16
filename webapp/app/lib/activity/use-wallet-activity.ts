@@ -1,12 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAction, useConvexAuth, usePaginatedQuery} from "convex/react"
+import { useAction, useConvexAuth, usePaginatedQuery, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
-import { mapWalletActivityRows, type WalletActivityRowLike } from "./wallet-activity"
+import { mapGrantActivityRows, mapWalletActivityRows, type GrantActivityRowLike, type WalletActivityRowLike } from "./wallet-activity"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /** Rows read per page of the wallet's indexed activity. */
@@ -60,6 +60,8 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
     wallet ? { wallet } : "skip",
     { initialNumItems: WALLET_ACTIVITY_PAGE_SIZE },
   )
+  // The test funds the faucet sent: the wallet's first activity on a testnet.
+  const grants = useQuery(api.faucetGrants.activity, wallet ? { wallet } : "skip") as readonly GrantActivityRowLike[] | undefined
   const chains = useFastQuery(api.deployments.explorers, wallet ? {} : "skip") as readonly { chainId: number }[] | undefined
   const older = useAction(api.wallet.history.older) as unknown as OlderAction
   const markets = useBorrowSessionContextOptional()?.state.markets
@@ -117,8 +119,8 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
       seen.add(r.id)
       return true
     })
-    return mapWalletActivityRows([...recent, ...olderRows], markets)
-  }, [results, olderOfWallet.rows, markets])
+    return [...mapWalletActivityRows([...recent, ...olderRows], markets), ...mapGrantActivityRows(grants ?? [])]
+  }, [results, olderOfWallet.rows, markets, grants])
 
   const exhausted = status === "Exhausted"
   return useMemo(

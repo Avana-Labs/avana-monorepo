@@ -1,4 +1,4 @@
-export type PortfolioActivityProduct = "borrow" | "pool" | "lend" | "rewards" | "swap"
+export type PortfolioActivityProduct = "borrow" | "pool" | "lend" | "rewards" | "swap" | "onboarding"
 
 export type PortfolioActivityKind =
   | "swap"

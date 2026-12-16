@@ -228,3 +228,69 @@ export const chainManifest = query({
     };
   },
 });
+
+/** One grant transfer as an Activity row: the test funds the faucet sent the wallet are the wallet's activity too. */
+export type GrantActivityRow = {
+  id: string;
+  at: number;
+  chainId: number;
+  txHash: string;
+  /** "USDC", or an LP's pair ("USDC/USDT"). */
+  label: string;
+  /** A token or gas line: what was sent ("1000 USDC"). */
+  tokenAmountLabel?: string;
+  /** An LP line: its USD value at the grant. */
+  amountUsd?: number;
+};
+
+const WEI_PER_ETH = 10n ** 18n;
+
+/** A sent grant step as an Activity row; null for a failed or chain-check step, or one whose detail does not parse. */
+export function grantActivityRow(chainId: number, at: number, s: { step: string; detail: string; txHash?: string; failed?: boolean }): GrantActivityRow | null {
+  if (s.failed || !s.txHash) return null;
+  const base = { id: `grant:${chainId}:${s.txHash.toLowerCase()}:${s.step}`, at, chainId, txHash: s.txHash };
+  if (s.step === "gas" || s.step === "gas refill") {
+    // "topped up to 0.05 ETH (49000000000000000 wei)": the wei sent.
+    const wei = /\((\d+) wei\)/.exec(s.detail)?.[1];
+    if (!wei) return null;
+    const whole = BigInt(wei);
+    const eth = Number(whole / WEI_PER_ETH) + Number(whole % WEI_PER_ETH) / 1e18;
+    return { ...base, label: "ETH", tokenAmountLabel: `${Number(eth.toPrecision(6))} ETH` };
+  }
+  if (s.step.startsWith("token ")) {
+    // "1000 USDC (1000000000 units) sent".
+    const m = /^([\d.,]+) (\S+)/.exec(s.detail);
+    if (!m) return null;
+    return { ...base, label: m[2]!, tokenAmountLabel: `${m[1]} ${m[2]}` };
+  }
+  if (s.step.endsWith(" LP")) {
+    // "USDC/USDT (market 1:2), …: minted …; up to 1000 USDC + 1000 USDT ($1,000 each) on ticks […]".
+    const pair = /up to [\d.,]+ (\S+) \+ [\d.,]+ (\S+) \(\$([\d,]+) each\)/.exec(s.detail);
+    if (!pair) return null;
+    return { ...base, label: `${pair[1]}/${pair[2]}`, amountUsd: 2 * Number(pair[3]!.replace(/,/g, "")) };
+  }
+  return null;
+}
+
+/**
+ * The wallet's test-fund grants as Activity rows, newest first: each sent line (gas, tokens, LP positions) with its
+ * transaction. Public like `wallet.activity.listForWallet`: the transfers are on chain, and error text is never returned.
+ */
+export const activity = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, { wallet }) => {
+    const w = checkWallet(wallet);
+    const rows = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w)).collect();
+    const out: GrantActivityRow[] = [];
+    for (const row of rows) {
+      if (row.grantedAt === undefined) continue;
+      for (const s of row.steps ?? []) {
+        // A refill is dated when it ran; the grant's lines when it was granted.
+        const at = s.step === "gas refill" ? (row.gasRefilledAt ?? row.grantedAt) : row.grantedAt;
+        const mapped = grantActivityRow(row.chainId, at, s);
+        if (mapped) out.push(mapped);
+      }
+    }
+    return out.sort((a, b) => b.at - a.at);
+  },
+});

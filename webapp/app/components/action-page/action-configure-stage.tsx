@@ -518,10 +518,10 @@ export function ActionConfigureStage({
       {summaryPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
           {previewBlocked ? (
-            // A blocked action has no projection and charges nothing: the rate only, no metrics or fee (an over-balance
-            // amount showed a fee on money that cannot move).
+            // A blocked action has no projection: the rate only, no metrics. A Lend deposit keeps its fee lines, so an
+            // over-balance amount still says what it would cost (check 36, Josue 16 Dec).
             <ActionSummary
-              rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: false })}
+              rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: networkCost === "lend-deposit" })}
               hasAmount={summaryHasAmount}
             />
           ) : (

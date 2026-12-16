@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
+import { getFunctionName } from "convex/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { WalletActivityRowLike } from "../wallet-activity"
 
@@ -13,7 +14,9 @@ vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => undefined }))
 vi.mock("convex/react", () => ({
   usePaginatedQuery: () => paginated.current,
-  useQuery: () => [{ chainId: 1 }, { chainId: 8453 }],
+  // The faucet's grant rows (faucetGrants.activity) are empty here; every other read is the explorers list.
+  useQuery: (ref: unknown) =>
+    getFunctionName(ref as Parameters<typeof getFunctionName>[0]) === "faucetGrants:activity" ? [] : [{ chainId: 1 }, { chainId: 8453 }],
   useAction: () => older,
   useConvexAuth: () => ({ isAuthenticated: true }),
 }))

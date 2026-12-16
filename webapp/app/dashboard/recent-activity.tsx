@@ -114,6 +114,8 @@ function activityPairFromLabel(label: string | undefined): [string, string] | nu
 export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, string] | null {
   const isPoolActivity =
     row.product === "pool" ||
+    // A test-fund grant's LP position names its pair.
+    (row.product === "onboarding" && row.primaryLabel.includes("/")) ||
     (row.product === "borrow" && ["withdraw", "pledge", "addCollateral", "claim", "liquidation"].includes(row.kind))
   if (!isPoolActivity) return null
 

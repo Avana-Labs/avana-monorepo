@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mapWalletActivityRows, type WalletActivityRowLike } from "../wallet-activity"
+import { mapGrantActivityRows, mapWalletActivityRows, type WalletActivityRowLike } from "../wallet-activity"
 
 const MARKETS = {
   "weth-usdc": { display: { name: "WETH / USDC", visuals: [{ symbol: "WETH" }, { symbol: "USDC" }] } },
@@ -104,5 +104,18 @@ describe("mapWalletActivityRows", () => {
       ["repay", undefined, undefined],
     ])
     expect(rows.every((r) => !("amountUsd" in r))).toBe(true)
+  })
+})
+
+describe("mapGrantActivityRows", () => {
+  it("lists the faucet's grant lines as received claims: tokens by amount, an LP by its USD value", () => {
+    const rows = mapGrantActivityRows([
+      { id: "g1", at: 1_765_900_000_000, txHash: "0x1", label: "USDC", tokenAmountLabel: "1000 USDC" },
+      { id: "g2", at: 1_765_900_000_000, txHash: "0x2", label: "USDC/USDT", amountUsd: 2000 },
+    ])
+    expect(rows.map((r) => [r.product, r.kind, r.primaryLabel, r.tokenAmountLabel, r.amountUsd])).toEqual([
+      ["onboarding", "claim", "USDC", "1,000 USDC", undefined],
+      ["onboarding", "claim", "USDC / USDT", undefined, 2000],
+    ])
   })
 })
