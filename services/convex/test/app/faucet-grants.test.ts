@@ -31,6 +31,17 @@ afterEach(() => {
 const claimArgs = (wallet: string, n: number, chainId = CHAIN_ID) => ({ secret, chainId, chain: "ethereum", wallet, claimId: claimId(n) });
 
 describe("faucetGrants", () => {
+  test("a finished grant lists each sent step in the wallet's Activity, once", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 1));
+    const steps = [...STEPS, { step: "token USDC", detail: "100 USDC (100000000 units) sent", txHash: `0x${"cd".repeat(32)}` }];
+    await t.mutation(api.faucetGrants.finish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(1), outcome: { status: "done", steps } });
+    expect(await t.mutation(internal.faucetGrants.backfillGrantActivity, {})).toEqual({ written: 0 });
+    const page = await t.query(api.wallet.activity.listForWallet, { wallet: WALLET, paginationOpts: { numItems: 10, cursor: null } });
+    expect(page.page.map((r) => [r.kind, r.tokenAmountLabel ?? null])).toEqual(expect.arrayContaining([["grant", "100 USDC"], ["grant", null]]));
+    expect(page.page).toHaveLength(2);
+  });
+
   test("claims a wallet once, records the grant, and answers the record after", async () => {
     const t = convexTest(schema, modules);
     expect(await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 1))).toEqual({ state: "claimed" });

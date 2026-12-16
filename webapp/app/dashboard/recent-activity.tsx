@@ -154,6 +154,7 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   deleverage: 0,
   // Points spent on a fee discount: nothing enters or leaves the wallet.
   redeem: 0,
+  grant: 1,
 }
 
 /** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */

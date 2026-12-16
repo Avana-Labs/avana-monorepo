@@ -80,8 +80,13 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
       return null
     case "swap":
       return { product: "swap", kind: "swap", primaryLabel: slug ? tokenLabel(slug) : "Swap" }
+    case "onboarding":
+      // The starter grant: a token into the wallet, or an LP (a pool slug names its pair).
+      if (item.kind !== "starterAssetGrant") return null
+      return slug.split("--")[0]!.split(/[-_]/).filter(Boolean).length >= 2
+        ? { product: "pool", kind: "grant", primaryLabel: pairLabel(slug) }
+        : { product: "wallet", kind: "grant", primaryLabel: tokenLabel(slug) }
     default:
-      // Onboarding grants are the starting portfolio, not the visitor's actions.
       return null
   }
 }

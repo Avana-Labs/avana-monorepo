@@ -132,6 +132,22 @@ function lendRow(row: WalletActivityRowLike, slug: string): PortfolioActivityRow
   }
 }
 
+/** A faucet grant (test gas, tokens or an LP sent to the wallet): no market page, no USD value. */
+function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
+  const symbol = row.tokenSymbol ?? "ETH"
+  return {
+    id: row.id,
+    at: row.at,
+    product: "wallet",
+    kind: "grant",
+    status: "confirmed",
+    ...(withoutUsd(row) ?? { amountUsd: row.amountUsd ?? 0 }),
+    primaryLabel: symbol,
+    secondaryLabel: row.tokenAmountLabel ? formatActivityTokenAmount(tokenAmount(row.tokenAmountLabel), symbol) : "",
+    txHash: row.txHash ?? "",
+  }
+}
+
 /** Feed rows of indexed activity; events no feed row shows (asset-page copies, Lend-page borrows) are left out. */
 export function mapWalletActivityRows(
   rows: readonly WalletActivityRowLike[],
@@ -139,6 +155,10 @@ export function mapWalletActivityRows(
 ): PortfolioActivityRow[] {
   const out: PortfolioActivityRow[] = []
   for (const row of rows) {
+    if (row.kind === "grant") {
+      out.push(grantRow(row))
+      continue
+    }
     if (!row.page) continue
     const mapped =
       row.page.scope === "pool"
