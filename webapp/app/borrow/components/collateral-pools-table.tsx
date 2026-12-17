@@ -199,10 +199,8 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     figureUsd: pool.tvlUsd,
     identity: {
       chainLabel: pool.chain ?? "—",
-      meta: [
-        heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.spokeLabel, pool.dexLabel) ?? "",
-        pool.feeTier ?? "",
-      ].filter(Boolean),
+      // The page's row: network, the pool's family, address (UX19); the fee tier is in About.
+      venueLabel: heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel),
     },
   })
   return (

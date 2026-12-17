@@ -210,15 +210,15 @@ describe("detail shell contract line", () => {
   // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026, with the simulated address chip of dcea3d3),
   // beside the shell's row for that page: the same chips, the address chip without an explorer link.
   it.each<[DetailProduct, ComponentProps<typeof HeroContractLine>]>([
-    ["lend", { venueLabel: "Avana Earn", chainLabel: "Ethereum", contract: simulated }],
+    // UX19: Lend and Loop show the network and the address; a Borrow pool adds its family.
+    ["lend", { chainLabel: "Ethereum", contract: simulated }],
     ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: simulated }],
-    ["pool", { chainLabel: "Ethereum", meta: ["Uniswap v3 Blue-Chip", "0.30%"], contract: simulated }],
+    ["pool", { chainLabel: "Ethereum", venueLabel: "Uniswap v3 Blue-Chip", contract: simulated }],
     // C25: a phone's Loop row starts with the title's "Borrow GHO".
     [
       "loop",
       {
         chainLabel: "Ethereum",
-        meta: ["Sandbox Loop"],
         contract: simulated,
         lead: <HeroTitlePhoneTag title="USDC / GHO · Borrow GHO" />,
       },

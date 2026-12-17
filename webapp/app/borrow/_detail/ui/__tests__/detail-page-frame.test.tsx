@@ -198,8 +198,12 @@ describe("detail round links on phones", () => {
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
     const crumbLinks = root.querySelector('[data-frame="crumb-links"]')
     expect(classes(crumbLinks)).toEqual(expect.arrayContaining(["lg:hidden"]))
-    // The shell holds the three links' places: three round slots, as the page's three links.
-    expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(3)
+    // The page's three links: drawn as the page's when the route tells them (token pages, Loop), else three slots
+    // (a Borrow pool whose venue no row named yet).
+    expect(crumbLinks?.querySelectorAll('[data-testid^="hero-link-"]')).toHaveLength(3)
+    if (!path.startsWith("/borrow/markets/")) {
+      expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(0)
+    }
   })
 })
 
