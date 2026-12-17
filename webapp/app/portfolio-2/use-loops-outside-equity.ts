@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
@@ -30,4 +30,34 @@ export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): n
     const outside = loopsOutsideBorrow(rows, withDebt)
     return outside.collateralUsd - outside.debtUsd
   }, [borrow, loop, walletId])
+}
+
+/**
+ * The header's account panel sits above the Sandbox's session providers, so it cannot read the loops itself: the
+ * Sandbox bridge publishes the figure here (SandboxLoopEquityPublisher) and the panel reads it.
+ */
+let publishedEquityUsd = 0
+const listeners = new Set<() => void>()
+
+export function SandboxLoopEquityPublisher({ walletId }: { walletId: string }) {
+  const equity = useLoopsOutsideEquityUsd(walletId)
+  useEffect(() => {
+    publishedEquityUsd = equity
+    for (const listener of [...listeners]) listener()
+  }, [equity])
+  return null
+}
+
+export function usePublishedLoopEquityUsd(enabled: boolean): number {
+  const value = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    () => publishedEquityUsd,
+    () => 0,
+  )
+  return enabled ? value : 0
 }
