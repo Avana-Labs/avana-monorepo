@@ -54,14 +54,14 @@ function preloadAssetPickers() {
 const MAX_AMOUNT_FONT_PX = 32
 const MIN_AMOUNT_FONT_PX = 15
 
-// Fixed-HEIGHT asset-selector pill: a size-8 icon fits inside the stable h-11
+// Fixed-HEIGHT asset-selector pill: a size-6 icon fits inside the stable h-9
 // box rather than driving its height, so the pill no longer grows tall when an
 // asset is picked. Width hugs the content (no min-width / justify-between) so
 // short tickers don't leave a large gap before the chevron. Shared by every
 // variant in the selector slot — and mirrored in home-swap-action.tsx — so the
 // box is consistent across the homepage, action pages, and detail pages.
 const ASSET_PILL_CLASS =
-  "inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface-raised px-3 text-[14px] font-medium text-foreground"
+  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-raised pl-1.5 pr-2.5 text-[14px] font-medium text-foreground"
 
 function useFitAmountFontSize(text: string) {
   const containerRef = useRef<HTMLDivElement & HTMLLabelElement>(null)

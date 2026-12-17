@@ -9,7 +9,7 @@ const ICON_SIZES = {
   sm: { box: "size-7", text: "text-[9px]", px: 28, container: "h-7 w-[46px]", offset: "left-[18px]" },
   // Asset-selector pill icon: 32px single / overlapping pair. Sits inside the
   // fixed-height pill without driving its height.
-  pill: { box: "size-8", text: "text-[10px]", px: 32, container: "h-8 w-[52px]", offset: "left-5" },
+  pill: { box: "size-6", text: "text-[9px]", px: 24, container: "h-6 w-[40px]", offset: "left-4" },
   md: { box: "size-12", text: "text-[12px]", px: TOKEN_ICON_TABLE_PX, container: "h-12 w-[72px]", offset: "left-6" },
 } as const
 
