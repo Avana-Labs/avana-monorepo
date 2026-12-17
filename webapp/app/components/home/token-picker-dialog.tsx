@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Check, Search, X } from "@/app/components/icons"
+import { Check, Search, Wallet, X } from "@/app/components/icons"
 import type { HomeBorrowToken } from "@/app/lib/home-view-model"
 import { TokenBubble } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -75,7 +75,13 @@ export function TokenPickerDialog({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-2">
+        <div className="h-[min(500px,calc(100dvh-220px))] overflow-y-auto px-2 pb-2 pt-3">
+          {shown.length > 0 && shown.some((token) => token.balanceLabel) ? (
+            <div className="flex items-center gap-2 px-3 pb-1 pt-1 text-[14px] text-muted-foreground">
+              <Wallet aria-hidden className="size-4" />
+              {t("Your tokens")}
+            </div>
+          ) : null}
           {shown.map((token) => {
             const isSelected = token.id === selectedTokenId
 
@@ -108,6 +114,9 @@ export function TokenPickerDialog({
             )
           })}
 
+          {tokens.length > 0 && shown.length === 0 ? (
+            <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No tokens found.")}</div>
+          ) : null}
           {tokens.length === 0 ? (
             <div className="mx-4 my-3 rounded-radius-sm border border-dashed border-border px-4 py-6 text-center text-[12px] text-muted-foreground">
               {emptyLabel}
