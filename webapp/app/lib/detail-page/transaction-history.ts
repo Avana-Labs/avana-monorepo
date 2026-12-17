@@ -190,10 +190,8 @@ export function mapLendSessionRows(
   return history
     .filter((item) => detailMarketKeysMatch(item.marketId, marketId))
     .map((item) => {
-      const signedUsd =
-        priceUsd != null && priceUsd > 0
-          ? formatCompactUsd(item.amount * priceUsd * (item.kind === "withdraw" ? -1 : 1))
-          : undefined
+      // Unsigned, like the indexed rows beside it (#40): the row's kind already says Withdraw.
+      const signedUsd = priceUsd != null && priceUsd > 0 ? formatCompactUsd(item.amount * priceUsd) : undefined
       return {
         id: item.id,
         at: new Date(item.timestamp).toISOString(),
