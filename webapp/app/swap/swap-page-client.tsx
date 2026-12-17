@@ -37,6 +37,7 @@ import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -727,11 +728,7 @@ function SwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[14px] font-medium max-[360px]:self-end ${
-            asset
-              ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
-              : "border-transparent bg-brand text-white hover:bg-brand/90"
-          }`}
+          className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
@@ -743,9 +740,7 @@ function SwapAssetField({
           ) : (
             <span className="truncate">{t("Select token")}</span>
           )}
-          <span aria-hidden className={`shrink-0 ${asset ? "text-muted-foreground" : "text-white"}`}>
-            ▾
-          </span>
+          <PillChevron onBrand={!asset} />
         </button>
       </div>
       <div className="mt-1 flex min-h-5 items-center justify-between gap-3 text-[13px]">

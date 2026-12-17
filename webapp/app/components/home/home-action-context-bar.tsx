@@ -8,6 +8,7 @@ import { ActionTokenPairIcon } from "@/app/components/action-page/action-token-i
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 
 export function HomeActionContextBar({
   pool,
@@ -53,7 +54,7 @@ export function HomeActionContextBar({
           >
             {valueLabel}
           </div>
-          <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 text-[14px] font-normal leading-5 max-[360px]:self-end">
+          <div className={assetPillClass({ empty: !pool, locked: !switchable })}>
             {pool ? (
               <>
                 <ActionTokenPairIcon
@@ -67,11 +68,7 @@ export function HomeActionContextBar({
             ) : (
               <span>{t("Select Pool")}</span>
             )}
-            {switchable ? (
-              <span className="text-muted-foreground" aria-hidden>
-                ▾
-              </span>
-            ) : null}
+            {switchable ? <PillChevron onBrand={!pool} /> : null}
           </div>
         </button>
         <div className="mt-1 text-[13px] leading-5 text-muted-foreground">

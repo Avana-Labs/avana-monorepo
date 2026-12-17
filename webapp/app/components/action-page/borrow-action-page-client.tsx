@@ -1574,10 +1574,10 @@ export function BorrowActionPageClient({
           min={0}
           max={100}
           step={1}
-          label="Percentage to remove"
+          label="Remove"
           valueSuffix="%"
           subvalue={previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined}
-          variant="embedded"
+          variant="field"
         />
       ) : (
         <ActionConfigureAmountSection
@@ -1640,7 +1640,11 @@ export function BorrowActionPageClient({
       ? (session.state.accounts[walletId]?.collateralPositions ?? []).filter((position) => position.marketId === marketId)
           .length
       : 0
-  const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
+  const borrowNextStep: ActionNextStep | null =
+    // No pool picked yet on the Trade tabs: the button names the first step, never "Enter amount".
+    !activePool && (kind === "borrow" || kind === "claim" || kind === "remove")
+      ? { reason: t("Select a pool"), action: null }
+      : actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
       ? // Nothing borrowed: the button says so, the same on every Repay form (#44), instead of "Borrow Asset".

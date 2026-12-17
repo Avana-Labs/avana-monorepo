@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Search, X } from "@/app/components/icons"
+import { Search, Wallet, X } from "@/app/components/icons"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { SwapAsset, UserAssetBalance } from "@/app/lib/swap-system"
@@ -72,19 +72,19 @@ export function SwapAssetPickerDialog({
         aria-selected={asset.id === selectedAssetId}
         aria-label={`${asset.name} (${asset.symbol})`}
         onClick={() => choose(asset.id)}
-        className="group flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left transition-colors hover:bg-hover aria-selected:bg-surface-inset"
+        className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-surface-inset"
       >
-        <SwapAssetIcon asset={asset} className="size-9" />
+        <SwapAssetIcon asset={asset} className="size-10" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-medium text-foreground">{asset.name}</span>
-          <span className="block truncate text-[12px] leading-5 text-muted-foreground">{asset.symbol}</span>
+          <span className="block truncate text-[16px] font-medium leading-6 text-foreground">{asset.name}</span>
+          <span className="block truncate text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
         </span>
         {amount > 0 ? (
           <span className="text-right">
-            <span className="block font-data text-[14px] font-medium text-foreground">
+            <span className="block font-data text-[16px] font-medium leading-6 text-foreground">
               {exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN))}
             </span>
-            <span className="block font-data text-[12px] text-muted-foreground">{formatTokenAmount(amount, asset.symbol)}</span>
+            <span className="block font-data text-[13px] leading-5 text-muted-foreground">{formatTokenAmount(amount, asset.symbol)}</span>
           </span>
         ) : null}
         {asset.id === selectedAssetId ? <span className="sr-only">{t("Selected")}</span> : null}
@@ -102,21 +102,21 @@ export function SwapAssetPickerDialog({
     >
       <DialogContent className="max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
-          <DialogTitle className="text-[16px] font-medium text-foreground">{t("Select a token")}</DialogTitle>
+          <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label={t("Close")}
             className="-mr-1 grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
-            <X className="size-5" />
+            <X className="size-6" />
           </button>
         </div>
         <DialogDescription className="sr-only">{t(title)}</DialogDescription>
 
         <div className="px-4">
-          <div className="flex h-11 items-center gap-2.5 rounded-full border border-border bg-surface-inset px-3.5">
-            <Search className="h-[17px] w-[17px] shrink-0 text-muted-foreground" />
+          <div className="flex h-12 items-center gap-2.5 rounded-radius-lg border border-border bg-surface-inset px-3.5 focus-within:border-foreground/20">
+            <Search className="size-5 shrink-0 text-muted-foreground" />
             <input
               autoFocus
               value={query}
@@ -128,18 +128,18 @@ export function SwapAssetPickerDialog({
           </div>
         </div>
 
-        <div role="listbox" aria-label={t("Tokens")} className="h-[min(500px,calc(100dvh-220px))] overflow-y-auto px-2 pb-3 pt-3">
+        <div role="listbox" aria-label={t("Tokens")} className="h-[min(500px,calc(100dvh-220px))] overflow-y-auto px-2 pb-2 pt-3">
           {!query && quickPicks.length > 0 ? (
-            <div className="grid grid-cols-4 gap-2 px-2 pb-3">
+            <div className="flex flex-wrap gap-2 px-2 pb-3">
               {quickPicks.map((asset) => (
                 <button
                   key={asset.id}
                   type="button"
                   onClick={() => choose(asset.id)}
                   aria-label={t("Pick {symbol}").replace("{symbol}", asset.symbol)}
-                  className="flex flex-col items-center gap-1 rounded-radius-lg border border-border py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
+                  className="flex w-[68px] flex-col items-center gap-1 rounded-radius-lg bg-surface-inset py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-hover"
                 >
-                  <SwapAssetIcon asset={asset} className="size-7" />
+                  <SwapAssetIcon asset={asset} className="size-6" />
                   {asset.symbol}
                 </button>
               ))}
@@ -147,13 +147,16 @@ export function SwapAssetPickerDialog({
           ) : null}
           {owned.length > 0 ? (
             <>
-              <div className="px-3 pb-1 pt-1 text-[13px] font-medium text-muted-foreground">{t("Your tokens")}</div>
+              <div className="flex items-center gap-2 px-3 pb-1 pt-1 text-[14px] text-muted-foreground">
+                <Wallet aria-hidden className="size-4" />
+                {t("Your tokens")}
+              </div>
               {owned.map(row)}
             </>
           ) : null}
           {others.length > 0 ? (
             <>
-              <div className="px-3 pb-1 pt-3 text-[13px] font-medium text-muted-foreground">{t("All tokens")}</div>
+              <div className="px-3 pb-1 pt-3 text-[14px] text-muted-foreground">{t("All tokens")}</div>
               {others.map(row)}
             </>
           ) : null}

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { cn } from "@/lib/utils"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -60,8 +61,7 @@ const MIN_AMOUNT_FONT_PX = 15
 // short tickers don't leave a large gap before the chevron. Shared by every
 // variant in the selector slot — and mirrored in home-swap-action.tsx — so the
 // box is consistent across the homepage, action pages, and detail pages.
-const ASSET_PILL_CLASS =
-  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-raised pl-1.5 pr-2.5 text-[14px] font-medium text-foreground"
+const ASSET_PILL_CLASS = assetPillClass({ empty: false })
 
 function useFitAmountFontSize(text: string) {
   const containerRef = useRef<HTMLDivElement & HTMLLabelElement>(null)
@@ -445,9 +445,9 @@ export function ActionAmountCard({
               aria-label={t("Change asset, current {asset}").replace("{asset}", assetLabel)}
               disabled={(readOnly && !allowAssetSwitchWhenReadOnly) || (gated && !gatedClickable)}
               className={cn(
-                ASSET_PILL_CLASS,
-                "hover:bg-surface-hover",
-                gated ? (gatedClickable ? "opacity-60" : "cursor-default opacity-60") : "cursor-pointer",
+                assetPillClass({ empty: isAssetPlaceholder && !borrowSymbol, locked: gated }),
+                gated && !(isAssetPlaceholder && !borrowSymbol) && "opacity-60",
+                gated && !gatedClickable ? "cursor-default" : "cursor-pointer",
               )}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
@@ -460,12 +460,10 @@ export function ActionAmountCard({
                 )}
                 {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
               </span>
-              <span className="shrink-0 text-muted-foreground" aria-hidden>
-                ▾
-              </span>
+              <PillChevron onBrand={isAssetPlaceholder && !borrowSymbol && !gated} />
             </button>
           ) : (
-            <div className={cn(ASSET_PILL_CLASS, "cursor-default")}>
+            <div className={cn(isAssetPlaceholder && !borrowSymbol ? assetPillClass({ empty: true, locked: true }) : ASSET_PILL_CLASS, "cursor-default")}>
               {borrowSymbol ? (
                 <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
               ) : isAssetPlaceholder ? null : (
