@@ -78,28 +78,6 @@ function assertBandValueBounds(mathint s, mathint X, mathint Y) {
     assert X * b <= s * s * (Y - X);
 }
 
-// X <= s <= x: c * bandNum(s) * x * y <= L * s^2 * d * Y.
-function assertCoveredBelow(mathint c, mathint L, mathint s, mathint x, mathint y, mathint X, mathint Y) {
-    mathint b = bandNum(s, X, Y);
-    mathint d = y - x;
-    mathint D = Y - X;
-    assertBandValueBounds(s, X, Y);
-    assert c * D * x * y * b <= L * d * X * Y * b;
-    assert L * d * Y * (X * b) <= L * d * Y * (s * s * D);
-    assert c * x * y * b * D <= L * d * Y * s * s * D;
-    assert c * x * y * b <= L * d * Y * s * s;
-}
-
-// y <= s <= Y: c * bandNum(s) <= L * d * Y.
-function assertCoveredAbove(mathint c, mathint L, mathint s, mathint x, mathint y, mathint X, mathint Y) {
-    mathint b = bandNum(s, X, Y);
-    mathint D = Y - X;
-    assertBandValueBounds(s, X, Y);
-    assert c * b <= c * D * Y;
-    assert c * D * Y <= L * (y - x) * Y;
-    assert c * b <= L * (y - x) * Y;
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Division and product lemmas, over fresh variables. The edge and monotonicity rules below apply each to their own
 // terms as a `require`, named on its line, and assert only a linear step.
@@ -374,21 +352,50 @@ rule creditSuperadditive(mathint L1, mathint L2, mathint x, mathint y, mathint X
 // Value at every price in the band
 // ---------------------------------------------------------------------------------------------------------------------
 
-// X <= s <= x: the position holds only token0.
+// For 0 < X <= s <= Y: 0 <= bandNum(s) <= D * Y and X * bandNum(s) <= s^2 * D, over fresh variables.
+rule bandValueBounds(mathint s, mathint X, mathint Y) {
+    require 0 < X && X <= s && s <= Y;
+    mathint b = bandNum(s, X, Y);
+    assertBandValueBounds(s, X, Y);
+    assert b >= 0 && b <= (Y - X) * Y && X * b <= s * s * (Y - X), "the band unit's value is outside its bounds";
+}
+
+// X <= s <= x: the position holds only token0. Each `require` after the premises is a proven rule applied to this
+// rule's terms, named on its line; the shape and the edge bounds give each its premises (b, c, L, d >= 0; D, Y > 0).
 rule creditValueCoveredBelowPosition(mathint c, mathint L, mathint s, mathint x, mathint y, mathint X, mathint Y) {
     requireShape(L, x, y, X, Y);
     requireEdgeBounds(c, L, x, y, X, Y);
     require X <= s && s <= x;
-    assertCoveredBelow(c, L, s, x, y, X, Y);
+    mathint b = bandNum(s, X, Y);
+    mathint d = y - x;
+    mathint D = Y - X;
+    // bandValueBounds(s, X, Y)
+    require b >= 0 && X * b <= s * s * D;
+    // productMonotone(a = c * D * x * y, b = L * d * X * Y, k = b), with the second edge bound
+    require (c * D * x * y <= L * d * X * Y && b >= 0) => c * D * x * y * b <= L * d * X * Y * b;
+    // productNonNegative(L, d) and productNonNegative(L * d, Y)
+    require L * d >= 0 && L * d * Y >= 0;
+    // productMonotone(a = X * b, b = s * s * D, k = L * d * Y)
+    require (X * b <= s * s * D && L * d * Y >= 0) => X * b * (L * d * Y) <= s * s * D * (L * d * Y);
+    // cancelPositiveFactor(p = c * x * y * b, q = L * d * Y * s * s, k = D)
+    require (D > 0 && c * x * y * b * D <= L * d * Y * s * s * D) => c * x * y * b <= L * d * Y * s * s;
     assert c * bandNum(s, X, Y) * x * y <= L * s * s * (y - x) * Y, "the credit is worth more than the position";
 }
 
-// y <= s <= Y: the position holds only token1.
+// y <= s <= Y: the position holds only token1. Lemmas applied as in the rule above.
 rule creditValueCoveredAbovePosition(mathint c, mathint L, mathint s, mathint x, mathint y, mathint X, mathint Y) {
     requireShape(L, x, y, X, Y);
     requireEdgeBounds(c, L, x, y, X, Y);
     require y <= s && s <= Y;
-    assertCoveredAbove(c, L, s, x, y, X, Y);
+    mathint b = bandNum(s, X, Y);
+    mathint d = y - x;
+    mathint D = Y - X;
+    // bandValueBounds(s, X, Y)
+    require b <= D * Y;
+    // productMonotone(a = b, b = D * Y, k = c)
+    require (b <= D * Y && c >= 0) => b * c <= D * Y * c;
+    // productMonotone(a = c * D, b = L * d, k = Y), with the first edge bound
+    require (c * D <= L * d && Y >= 0) => c * D * Y <= L * d * Y;
     assert c * bandNum(s, X, Y) <= L * (y - x) * Y, "the credit is worth more than the position";
 }
 
