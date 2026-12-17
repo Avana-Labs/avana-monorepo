@@ -351,7 +351,8 @@ export function BorrowActionPageClient({
     lockedToPage ||
     !borrowAccounts.loaded ||
     picker.holds(id) ||
-    (kind === "remove" && borrowAccounts.supplies.some((supply) => supply.pool.id === id))
+    ((kind === "remove" || kind === "claim") &&
+      (borrowAccounts.supplies.some((supply) => supply.pool.id === id) || session.collateralPools.some((pool) => pool.id === id)))
   const fallbackMarketId = picker ? (picker.defaultId ?? "") : (session.collateralPools[0]?.id ?? "")
   const activeMarketId =
     hasInvalidInitialMarket && !picker
@@ -860,14 +861,23 @@ export function BorrowActionPageClient({
   const marketHeld = Boolean(marketId && picker && keepsMarket(marketId))
   useEffect(() => {
     if (!picker || !borrowAccounts.loaded || isHomeZeroState || lockedToPage) return
+    // A Remove or Collect link holds its pool until the positions have loaded, and keeps it while the wallet has pledged
+    // there: on a direct load the pool lists fill in steps, and an early read without the linked pool moved DAI/USDC to
+    // the largest account for good (#60, 17 Dec run).
+    if ((kind === "remove" || kind === "claim") && initialMarketId) {
+      const pledgedThere =
+        borrowAccounts.supplies.some((supply) => supply.pool.id === initialMarketId) ||
+        session.collateralPools.some((pool) => pool.id === initialMarketId)
+      if (pledgedThere || !session.positionsLoaded) {
+        if (marketId !== initialMarketId) setMarketId(initialMarketId)
+        return
+      }
+    }
     if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return
-    // A Remove or Collect link to a pool the wallet has pledged in keeps it: on a direct load the accounts arrive in
-    // steps, and an early read without that pool moved DAI/USDC to WETH/cbBTC (#60, 17 Dec run).
-    if ((kind === "remove" || kind === "claim") && marketId && marketId === initialMarketId && !hasInvalidInitialMarket) return
     if (scopeCollateralToAsset) setMarketId(defaultMarketId)
     else handlePoolChange(defaultMarketId)
     // Runs when the selection or the accounts change, not on every new handler.
-  }, [borrowAccounts.loaded, defaultMarketId, hasInvalidInitialMarket, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset])
+  }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.positionsLoaded])
 
   useEffect(() => {
     // executeTransaction updates the shared session during reconciliation. Keep the reviewed
