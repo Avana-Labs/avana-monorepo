@@ -160,8 +160,8 @@ describe("loading placeholder", () => {
         <ActionSessionLoading />
       </ActionLoadingLabelContext.Provider>,
     )
-    // The card's label and (A13) the button's, which keeps the action's own name while it waits.
-    expect(screen.getAllByText("Borrow")).toHaveLength(2)
+    // The card's label only: the button stays blank and grey until the form knows its label.
+    expect(screen.getAllByText("Borrow")).toHaveLength(1)
     expect(screen.queryByText("Amount")).toBeNull()
   })
 })

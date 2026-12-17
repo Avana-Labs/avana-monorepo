@@ -83,6 +83,8 @@ function openPicker(title: string) {
   const dialog = screen.getByRole("dialog", { name: title })
   const rows = within(dialog)
     .queryAllByRole("button")
+    // The header's Close is an icon button (named by its aria-label), not a row.
+    .filter((button) => button.getAttribute("aria-label") !== "Close")
     .map((button) => button.textContent?.trim() ?? "")
     .filter((text) => text !== "Close")
   return { dialog, rows }
