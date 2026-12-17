@@ -162,7 +162,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   }, [moveTrackTo])
 
   useEffect(() => {
-    if (paused) return
+    // A pause (hover, off screen) waits for a running step to end: stopping mid-step froze the row on two cut cards.
+    if (paused && !steppingRef.current) return
 
     let frameId = 0
     let previousTime: number | null = null
@@ -186,6 +187,9 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
             if (syncKey) carouselPhaseByKey.set(syncKey, Math.max(0, Math.min(1, -xRef.current / sequenceWidth)))
           }
           previousTime = time
+        } else if (paused) {
+          // The step has ended: the pause takes hold now.
+          return
         } else if (wholeCards) {
           previousTime = time
         } else if (previousTime !== null) {
