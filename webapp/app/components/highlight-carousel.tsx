@@ -44,7 +44,11 @@ type HighlightCarouselProps = {
   durationSeconds?: number
   onHoverChange?: (hovered: boolean) => void
   syncKey?: string
+  /** S45: show whole cards only: the row is as wide as the cards that fit, and it moves one card at a time. */
+  wholeCards?: boolean
 }
+
+const WHOLE_CARD_STEP_EVERY_MS = 4_000
 
 export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCarouselProps>(function HighlightCarousel(
   {
@@ -55,9 +59,12 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     durationSeconds = DEFAULT_MARQUEE_DURATION_SECONDS,
     onHoverChange,
     syncKey,
+    wholeCards = false,
   },
   ref,
 ) {
+  const [fitWidth, setFitWidth] = useState<number | null>(null)
+  const stepRef = useRef<(direction: -1 | 1) => void>(() => {})
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
@@ -170,6 +177,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
             stepStartTimeRef.current = null
           }
           previousTime = time
+        } else if (wholeCards) {
+          previousTime = time
         } else if (previousTime !== null) {
           const speed = sequenceWidth / durationSeconds
           // Clamp the frame delta. During load/hydration rAF frames get starved, so
@@ -198,7 +207,45 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 
     frameId = requestAnimationFrame(animate)
     return () => cancelAnimationFrame(frameId)
-  }, [durationSeconds, paused, syncKey])
+  }, [durationSeconds, paused, syncKey, wholeCards])
+
+  // Whole cards: one card forward every few seconds, resting on a card edge.
+  useEffect(() => {
+    if (!wholeCards || paused) return
+    const id = window.setInterval(() => stepRef.current(1), WHOLE_CARD_STEP_EVERY_MS)
+    return () => window.clearInterval(id)
+  }, [paused, wholeCards])
+
+  // Whole cards: the row is as wide as the cards that fit in the space, so no card is cut at either edge.
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const parent = viewport?.parentElement
+    const sequence = sequenceRef.current
+    if (!wholeCards || !parent || !sequence) return
+    const fit = () => {
+      const card = sequence.firstElementChild as HTMLElement | null
+      if (!card) return
+      const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
+      const step = card.offsetWidth + gap
+      const count = Math.max(1, Math.floor((parent.clientWidth + gap) / step))
+      setFitWidth(count * step - gap)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(parent)
+    observer.observe(sequence)
+    return () => observer.disconnect()
+  }, [wholeCards])
+
+  /** Whole cards: after a drag or swipe, settle on the nearest card edge. */
+  const snapToCard = useCallback(() => {
+    const card = sequenceRef.current?.firstElementChild as HTMLElement | null
+    const sequence = sequenceRef.current
+    if (!card || !sequence) return
+    const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
+    const step = card.offsetWidth + gap
+    moveTrackTo(Math.round(xRef.current / step) * step)
+  }, [moveTrackTo])
 
   const setHover = (next: boolean) => {
     setHovered(next)
@@ -239,6 +286,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       suppressClickRef.current = false
     }, 0)
     setDragging(false)
+    if (wholeCards) snapToCard()
   }
 
   const onClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -248,10 +296,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     event.stopPropagation()
   }
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      step(direction) {
+  const step = useCallback(
+    (direction: -1 | 1) => {
         const sequence = sequenceRef.current
         const track = trackRef.current
         const card = sequence?.firstElementChild as HTMLElement | null
@@ -278,16 +324,21 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
         stepToXRef.current = nextX
         stepStartTimeRef.current = null
         steppingRef.current = true
-      },
-    }),
+    },
     [moveTrackTo, reduceMotion],
   )
+  useImperativeHandle(ref, () => ({ step }), [step])
+  useEffect(() => {
+    stepRef.current = step
+  }, [step])
 
   return (
     <div
       ref={viewportRef}
       className={cn(
-        "relative w-full touch-pan-y overflow-hidden [mask-image:linear-gradient(to_right,transparent_0,black_1rem,black_calc(100%-1rem),transparent_100%)]",
+        "relative w-full touch-pan-y overflow-hidden",
+        !wholeCards &&
+          "[mask-image:linear-gradient(to_right,transparent_0,black_1rem,black_calc(100%-1rem),transparent_100%)]",
         dragging && "cursor-grabbing select-none",
         className,
       )}
@@ -301,13 +352,14 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       onPointerCancel={endDrag}
       onClickCapture={onClickCapture}
       onDragStart={(event) => event.preventDefault()}
+      style={wholeCards && fitWidth ? { maxWidth: fitWidth } : undefined}
     >
       {/* Left padding offsets the mask's left fade zone so the leading card is
           fully visible at rest; it sits outside the measured sequence so the
           marquee loop width (sequenceRef) is unaffected. */}
       <div
         ref={trackRef}
-        className={cn("flex w-max items-start", leadPadClassName)}
+        className={cn("flex w-max items-start", wholeCards ? "pl-0" : leadPadClassName)}
         style={{ transform: "translate3d(0px, 0px, 0px)", willChange: paused ? "auto" : "transform" }}
       >
         <div ref={sequenceRef} className={cn("flex shrink-0 items-start pr-3", gapClassName)}>

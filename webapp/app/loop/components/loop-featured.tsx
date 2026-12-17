@@ -9,7 +9,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { lendSparklinePath } from "@/app/lib/lend-system/read-model"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
-import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
@@ -144,12 +144,6 @@ function FeaturedLoopCard({
             {formatPct(market.netApyPct)}
           </div>
           <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">{t("Net APY")}</div>
-          {/* Preview (M34): the line and figure are the market's preview until it has 14 days of history. */}
-          {market.preview ? (
-            <div className={cn(STAT_LABEL_CLASS, "mt-0.5 whitespace-nowrap leading-4")} data-preview-label="">
-              {t("Preview")}
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -223,6 +217,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
         <HighlightCarousel
           ref={carouselRef}
           syncKey="loop-featured"
+          wholeCards
           gapClassName="gap-3"
           durationSeconds={featuredCarouselSeconds(markets.length)}
           renderSequence={(interactive) =>

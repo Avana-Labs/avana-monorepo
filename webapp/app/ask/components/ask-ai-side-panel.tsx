@@ -2,7 +2,7 @@
 
 import { Component, useContext, useEffect, useId, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { ChevronRight, Settings2, X } from "lucide-react"
+import { ChevronRight, MoreHorizontal, X } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
@@ -34,7 +34,7 @@ export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
 const ROW_CLASS =
-  "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-[14px] text-foreground transition hover:bg-muted/70"
+  "flex min-h-11 lg:min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition hover:bg-muted/70"
 
 const usd = (value: number) => formatChartValue("usd", value)
 /** Key figures in a narrow column: $617.7K, not a clipped $617,670.40. */
@@ -57,9 +57,9 @@ function PromptIcon({ prompt }: { prompt: string }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    // Each section is its own card, as a wallet side panel groups them, so settings never read as part of the position (#39).
-    <section className="mx-2 mt-3 rounded-2xl border border-border/60 bg-card p-2 first:mt-1">
-      <h3 className="mb-1 px-2 pt-1 text-[13px] font-medium text-muted-foreground">{title}</h3>
+    // S41: plain sections like the Claude app's right panel: a small grey title, rows, a thin divider between sections.
+    <section className="border-t border-border/40 px-2 py-3 first:border-t-0 first:pt-1">
+      <h3 className="mb-1 px-2 text-[12px] font-normal text-muted-foreground">{title}</h3>
       <div className="flex flex-col">{children}</div>
     </section>
   )
@@ -170,7 +170,7 @@ function EnvironmentSection() {
         {CONNECTORS.map((connector) => (
           <div
             key={connector.name}
-            className="flex min-h-10 items-center gap-3 px-2 text-[14px]"
+            className="flex min-h-10 items-center gap-3 px-2 text-[13px]"
             data-testid="ask-ai-connector"
           >
             <ActionTokenIcon symbol={connector.symbol} size="sm" />
@@ -180,7 +180,7 @@ function EnvironmentSection() {
         ))}
       </Section>
       <Section title={t("Settings")}>
-        <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+        <div className="flex min-h-10 items-center gap-3 px-2 text-[13px]">
           <label htmlFor={voiceId} className="min-w-0 flex-1 truncate text-foreground">
             {t("Voice input")}
           </label>
@@ -192,7 +192,7 @@ function EnvironmentSection() {
             data-testid="ask-ai-voice-switch"
           />
         </div>
-        <div className="flex min-h-10 items-center gap-3 px-2 text-[14px]">
+        <div className="flex min-h-10 items-center gap-3 px-2 text-[13px]">
           <label htmlFor={memoryId} className="min-w-0 flex-1 truncate text-foreground">
             {t("Memory")}
           </label>
@@ -205,7 +205,7 @@ function EnvironmentSection() {
           />
         </div>
         <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
-          <div className="flex items-baseline justify-between text-[14px]">
+          <div className="flex items-baseline justify-between text-[13px]">
             <span className="text-foreground">{t("Context")}</span>
             <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${pctUsed}%` : "0%"}</span>
           </div>
@@ -232,7 +232,7 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
       <div className="flex flex-col pb-3" data-testid="ask-ai-position">
         <EnvironmentSection />
         <Section title={t("Your position")}>
-          <p className="px-2 text-[14px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
+          <p className="px-2 text-[13px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
         </Section>
         <Section title={t("Suggested")}>
           {suggestedPrompts({ debts: [], supplies: [], healthFactor: null }).map((prompt) => (
@@ -274,7 +274,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
             {hasDebt ? (
               <div className="pb-3">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-[14px] text-muted-foreground">{t("Health factor")}</span>
+                  <span className="text-[13px] text-muted-foreground">{t("Health factor")}</span>
                   <span
                     className={cn("text-[22px] font-medium tabular-nums", tone.text)}
                     data-testid="ask-ai-position-hf"
@@ -301,7 +301,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
             </dl>
           </div>
         ) : (
-          <p className="px-2 text-[14px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
+          <p className="px-2 text-[13px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
         )}
         {positions.length > 0 ? (
           <div className="mt-2 flex flex-col">
@@ -369,7 +369,7 @@ function RecentActions() {
       {activity.map((row) => (
         <div
           key={row.id}
-          className="flex min-h-11 items-center gap-3 px-2 text-[14px]"
+          className="flex min-h-11 items-center gap-3 px-2 text-[13px]"
           data-testid="ask-ai-recent-action"
         >
           <span className="min-w-0 flex-1">
@@ -450,14 +450,14 @@ export function AskAISettingsMenu() {
           type="button"
           aria-label={t("Check-ins")}
           title={t("Check-ins")}
-          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           data-testid="ask-ai-settings"
         >
-          <Settings2 className="size-4" />
+          <MoreHorizontal className="size-4" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[min(320px,calc(100vw-24px))] p-3" id="ask-ai-panel-settings">
-        <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[14px]">
+      <DropdownMenuContent align="start" className="w-[min(320px,calc(100vw-24px))] p-3" id="ask-ai-panel-settings">
+        <div id="ask-ai-panel-checkins" className="-mx-3 [&_label]:text-[13px]">
           <AskAiCheckinRows />
         </div>
       </DropdownMenuContent>

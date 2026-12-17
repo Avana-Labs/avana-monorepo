@@ -4,9 +4,6 @@ import { forwardRef, type ButtonHTMLAttributes } from "react"
 import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { useAddressTotal } from "@/app/components/site-chrome/account-total-store"
-import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
-import { formatChartValue } from "@/app/components/charts/format"
 import { truncateAddress, walletButtonClasses, walletGradient, type WalletControlSize } from "./wallet-control-shared"
 
 type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -29,16 +26,8 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
 ) {
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
-  const total = useAddressTotal(address)
-  const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
-  // Uniswap's account button: the wallet's USD total next to its avatar once it is known, the address until then.
-  const totalText = total !== undefined && showDollarAmounts ? formatChartValue("usd", total) : null
-  const text = totalText ?? label ?? truncateAddress(address)
-  // S40: at phone widths the full total is cut off, so it shows compact ("$766.6K") there.
-  const compactText =
-    totalText !== null && total !== undefined
-      ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(total)
-      : null
+  // S42: the short address (0x5F19…dc4F), never the USD total, so it always fits.
+  const text = label ?? truncateAddress(address)
   return (
     <button
       ref={ref}
@@ -53,16 +42,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         className="size-5 shrink-0 rounded-full ring-1 ring-border"
         style={{ background: walletGradient(address) }}
       />
-      <span className={cn("min-w-0 truncate", (totalText !== null || label === undefined) && "font-data tabular-nums")}>
-        {compactText ? (
-          <>
-            <span className="sm:hidden">{compactText}</span>
-            <span className="max-sm:hidden">{text}</span>
-          </>
-        ) : (
-          text
-        )}
-      </span>
+      <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
       <ChevronDown
         aria-hidden
         data-account-chevron=""

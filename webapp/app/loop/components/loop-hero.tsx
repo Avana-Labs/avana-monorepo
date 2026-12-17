@@ -47,11 +47,6 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
                 {metric.label}
               </p>
               <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-                {metric.preview ? (
-                  <span className={cn(STAT_LABEL_CLASS, "mr-1.5 font-sans font-normal")} data-preview-label="">
-                    {t("Preview")}
-                  </span>
-                ) : null}
                 {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
               </p>
             </div>
@@ -70,11 +65,6 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
               {metric.label}
             </p>
             <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-              {metric.preview ? (
-                <span className={cn(STAT_LABEL_CLASS, "mr-1.5 font-sans font-normal")} data-preview-label="">
-                  {t("Preview")}
-                </span>
-              ) : null}
               {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
             </p>
           </div>

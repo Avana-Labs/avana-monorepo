@@ -160,7 +160,7 @@ describe("For you", () => {
     expect(headline("loop")).toContain("WETH/USDT")
   })
 
-  it("opens on the rate, 26px in brand cyan at the normal weight, over its label, with Hot markets' Preview label", () => {
+  it("opens on the rate, 26px in brand cyan at the normal weight, over its label", () => {
     state.markets = [...LEND, { ...LOOPS[0], preview: true }]
     render(<ForYouSection />)
     const figure = cardOf("loop")!.querySelector("[data-for-you-rate]")!
@@ -171,7 +171,7 @@ describe("For you", () => {
     expect(figure.className).toContain("leading-none")
     // The rate comes first in the card, after the decorative corner mark.
     expect(cardOf("loop")!.querySelector("a > :not([data-for-you-corner-mark])")).toBe(figure)
-    expect(cardOf("loop")).toHaveTextContent("Net APY · Preview")
+    expect(cardOf("loop")).toHaveTextContent("Net APY")
     expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
   })
 

@@ -9,7 +9,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp, Plus } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
@@ -443,7 +443,7 @@ function Composer({
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
-  onNewThread,
+  onNewThread: _onNewThread,
   threadId,
   usage,
   messagesRemaining = null,
@@ -537,7 +537,7 @@ export function AskAIThread({
 
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex h-16 shrink-0 items-center gap-3 px-5 sm:px-8">
+      <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
         <button
           type="button"
           aria-label={threadsOpen ? "Hide sidebar" : "Open sidebar"}
@@ -549,31 +549,21 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        {title ? (
-          <button
-            type="button"
-            onClick={onToggleThreads}
-            title={title}
-            className="min-w-0 flex-1 truncate text-left text-[15px] leading-6 text-foreground hover:text-foreground/80"
-          >
-            {title}
-          </button>
-        ) : null}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <AskAIPositionChip className="lg:hidden" />
-          {onNewThread && !isEmpty ? (
+        {/* S41: one thin row like the Claude app: the title, its "…" menu beside it; no New or filter on the right. */}
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {title ? (
             <button
               type="button"
-              onClick={onNewThread}
-              className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              data-testid="ask-ai-new"
+              onClick={onToggleThreads}
+              title={title}
+              className="min-w-0 truncate text-left text-[14px] leading-6 text-foreground hover:text-foreground/80"
             >
-              <Plus aria-hidden className="size-4" />
-              New
+              {title}
             </button>
           ) : null}
           <AskAISettingsMenu />
         </div>
+        <AskAIPositionChip className="ml-auto shrink-0 lg:hidden" />
       </div>
 
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
