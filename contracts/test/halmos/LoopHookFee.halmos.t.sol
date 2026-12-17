@@ -144,6 +144,8 @@ contract LoopHookFeeHalmosTest is Test {
     /// @notice `toFeeE6` never falls as the fee rises. Below 2^40 any two values that are the clamped ceilings of
     /// `a <= b` are ordered (this check, no division); from 2^40 up the larger one is the clamp, which bounds the
     /// other (the two checks above).
+    /// @dev Bitwuzla: Yices does not settle the two products in the budget.
+    /// @custom:halmos --solver bitwuzla
     function check_toFeeE6MonotoneFromTheCeiling(
         uint40 a,
         uint40 b,
