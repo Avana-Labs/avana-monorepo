@@ -45,6 +45,11 @@ describe("ActionConfigureStage", () => {
     )
 
     expect(screen.getByTestId("action-amount-card")).toBeInTheDocument()
+    // The details sit on one line under the button; the chevron opens the rows.
+    expect(screen.getByTestId("action-footer").compareDocumentPosition(screen.getByTestId("action-details-line")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByText("Health factor")).toBeInTheDocument()
     expect(screen.getByTestId("action-footer")).toBeInTheDocument()
     // Ready: the button names the action and its amount, and opens the review.
@@ -214,6 +219,9 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
+    // The health factor reads on the closed line under the button; its bar opens with the chevron.
+    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("HF")
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
     const card = screen.getByTestId("action-health-factor-card")
     expect(within(card).getByTestId("action-health-factor-bar")).toBeInTheDocument()
     expect(within(card).getByText("Health factor")).toBeInTheDocument()
