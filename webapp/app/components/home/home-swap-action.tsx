@@ -40,12 +40,12 @@ import { formatTokenAmount } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 
 
+
+
+
 const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
-
 const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
-
 const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
-
 const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
 )
@@ -354,6 +354,8 @@ export function HomeSwapAction() {
         receiptHash: transaction.swapTransactionHash ?? null,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        compactReceipt: true,
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),

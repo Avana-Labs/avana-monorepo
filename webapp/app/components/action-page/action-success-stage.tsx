@@ -104,7 +104,8 @@ export function ActionSuccessStage({
     hashExternal: hashHref !== null,
     explorerLabel,
     // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
-    metrics: success.metrics.filter((row) => row.before === undefined && row.after === undefined),
+    compact: success.compactReceipt,
+    metrics: success.compactReceipt ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
 
