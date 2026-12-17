@@ -88,6 +88,8 @@ describe("ActionSuccessStage", () => {
           closeHref="/borrow"
           success={{
             title: "Pledge successful",
+            // The long receipt, which only an action that asks for it still gets.
+            compactReceipt: false,
             description: "1.000000 ETH processed.",
             receiptHash: "sim-456",
             metrics: [],
@@ -124,6 +126,8 @@ describe("ActionSuccessStage", () => {
           closeHref="/borrow"
           success={{
             title: "Repay successful",
+            // The long receipt, which only an action that asks for it still gets.
+            compactReceipt: false,
             description: "10,000 USDC processed.",
             receiptHash: "sim-789",
             metrics: [

@@ -231,7 +231,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {!data.compact && typeof data.platformFeeUsd === "number" ? (
               <ActionInfoRow label="Avana Platform Fee" value={fee(data.platformFeeUsd)} tooltip="fee" />
             ) : null}
-            {data.compact && data.rateLabel && data.rateValue ? (
+            {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {details ? (

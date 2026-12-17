@@ -96,14 +96,16 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec (Josue, 2 Dec 2026), sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
-  it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and nothing under it", () => {
+  it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
     // C29: "Swap for GHO" says it; no "No GHO yet" line repeats it.
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
     expect(umbrellaSwapHref("GHO")).toBe("/swap?to=gho&return=%2Fumbrella")
-    expect(mainButton().nextElementSibling).toBeNull()
+    // Under the button only the one details line may follow (the Swap pattern), never a status or note.
+    const under = mainButton().nextElementSibling
+    if (under) expect(under).toHaveAttribute("data-testid", "action-details-line")
     expect(screen.queryByText("Enter an amount")).not.toBeInTheDocument()
   })
 
@@ -151,7 +153,8 @@ describe("Umbrella action card states", () => {
       }),
     ])
     renderSidebar(value, { tab: "cooldown" })
-    expect(screen.getByText("2,495 GHO")).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
+    expect(screen.getByTestId("action-details-line")).toHaveTextContent("2,495 GHO")
     fireEvent.click(mainButton())
     fireEvent.click(screen.getByRole("button", { name: "Cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))

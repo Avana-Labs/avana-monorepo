@@ -107,8 +107,11 @@ export function ActionSuccessStage({
     explorerHref,
     explorerLabel,
     // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
-    compact: success.compactReceipt,
-    metrics: success.compactReceipt ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
+    // Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card. Only an action that
+    // asks for the long form (compactReceipt: false) gets it; the transaction page keeps the full record.
+    compact: success.compactReceipt ?? true,
+    metrics:
+      (success.compactReceipt ?? true) ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
 

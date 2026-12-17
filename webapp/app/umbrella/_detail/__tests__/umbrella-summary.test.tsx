@@ -78,26 +78,29 @@ const labelsIn = (container: HTMLElement) =>
     .queryAllByTestId(/^metric-/)
     .map((row) => row.querySelector("span")?.textContent ?? "")
 
-/** The rows the summary shows, then the ones Show more opens. */
+/** The one details line under the button (its closed text), then every row its chevron opens. */
 function summaryRows() {
-  const always = labelsIn(screen.getByTestId("action-summary-rows"))
-  fireEvent.click(screen.getByTestId("action-summary-more-toggle"))
-  return { always, more: labelsIn(screen.getByTestId("action-summary-more")) }
+  const closed = screen.getByTestId("action-details-closed").textContent ?? ""
+  fireEvent.click(screen.getByTestId("action-details-toggle"))
+  const rows = labelsIn(screen.getByTestId("action-details-rows"))
+  return { closed, rows, all: `${closed} | ${rows.join(" | ")}` }
+}
+
+const expectAll = (text: string, labels: string[]) => {
+  for (const label of labels) expect(text).toContain(label)
 }
 
 const RISK = ["Staked", "Staking target", "Avana Deficits Offset", "GHO reserve deficit"]
 
-// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary, the reserve's risk figures under Show more.
+// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary; since the one-line pattern its headline sits on
+// the closed line under the button and the fees and the reserve's risk figures open from the chevron.
 describe("Umbrella summaries", () => {
   it("Stake: Reward APR and the fees once an amount is typed", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
-    const { always, more } = summaryRows()
-    // B1y: the fee and the network cost sit under Show more with the reserve's figures; two key lines show.
-    expect(always).toHaveLength(2)
-    expect([...always, ...more]).toEqual(
-      expect.arrayContaining(["Reward APR", "Avana Platform Fee", "Network cost", "Covered reserve", ...RISK]),
-    )
+    const { closed, all } = summaryRows()
+    expect(closed).toContain("Reward APR")
+    expectAll(all, ["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
   })
 
   it.each<UmbrellaActionKind>(["cooldown", "unstake"])("%s: the cooldown's state, Reward APR and the fees", (tab) => {
@@ -108,26 +111,21 @@ describe("Umbrella summaries", () => {
         : {},
     )
     if (tab === "unstake") fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
-    const { always, more } = summaryRows()
-    expect(always).toEqual(expect.arrayContaining(["Reward APR", "Cooldown status"]))
-    expect([...always, ...more]).toEqual(
-      expect.arrayContaining(["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK]),
-    )
+    const { all } = summaryRows()
+    expectAll(all, ["Reward APR", "Cooldown status", "Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
   })
 
   it("Claim: the claim total and the fees", () => {
     renderTab("claim", { rewards: [{ token: GHO, amount: units(2), decimals: 18, symbol: "GHO" }] })
-    const { always, more } = summaryRows()
-    expect(always[0]).toBe("Claim total")
-    expect([...always, ...more]).toEqual(
-      expect.arrayContaining(["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK]),
-    )
+    const { closed, all } = summaryRows()
+    expect(closed).toContain("Claim total")
+    expectAll(all, ["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
   })
 
   it("states the network cost, a dash when it cannot be read", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
-    fireEvent.click(screen.getByTestId("action-summary-more-toggle"))
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("—")
   })
 })
