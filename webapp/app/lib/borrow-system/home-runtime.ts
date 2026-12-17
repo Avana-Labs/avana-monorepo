@@ -29,6 +29,7 @@ import {
   buildDepositPreviewModel,
   buildRepayPreviewModel,
   buildWithdrawPreviewModel,
+  repayExceedsDebt,
 } from "./preview-builders"
 import { selectBorrowCollateralPools, selectBorrowableAssets } from "./selectors"
 
@@ -231,7 +232,7 @@ export function buildHomeRepayPreview(
   const currentHealthFactor = currentMetrics
     ? healthFactorToNumber(currentMetrics.healthFactorWad, currentMetrics.totalBorrowedUsd6)
     : Number.POSITIVE_INFINITY
-  const exceedsDebt = amountUsd > currentDebtUsd
+  const exceedsDebt = repayExceedsDebt(amountUsd, currentDebtUsd)
 
   if (amountUsd <= 0) {
     return {
