@@ -1,11 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
-import {
-  useBorrowSessionContextOptional,
-  useLoopSessionContextOptional,
-} from "@/app/lib/avana-session/avana-sessions-context"
+import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { loopsOutsideBorrow } from "./loop-groups"
@@ -15,11 +11,18 @@ import { loopsOutsideBorrow } from "./loop-groups"
  * (`use-portfolio-figures.ts`), so the header's total is the same number (S12). Zero outside the session providers.
  */
 export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): number {
-  const loop = useLoopSessionContextOptional()
-  const borrow = useBorrowSessionContextOptional()
+  const sessions = useOptionalAvanaSessions()
+  const loop = sessions?.loop
+  const borrow = sessions?.borrow
   return useMemo(() => {
     if (!loop || !borrow || !walletId) return 0
-    const rows = buildDashboardLoopRows(loop.positions, loop.markets)
+    // The Portfolio's loop rows (buildDashboardLoopRows) without the Loop tab's imports, which the header must not load.
+    const rows = loop.positions.flatMap((position) => {
+      if (position.collateralValueUsd <= 0 || position.debtValueUsd <= 0) return []
+      const inPool = loop.markets.filter((market) => market.poolSlug === position.marketSlug)
+      const market = inPool.find((entry) => position.debtReserveIds.includes(entry.debt.reserveId)) ?? inPool[0]
+      return market ? [{ position, market }] : []
+    })
     if (rows.length === 0) return 0
     const data = borrow.state.accounts[walletId] ? buildPortfolioBorrowData(borrow.state, walletId) : null
     const debts = (data?.debtPositions as DebtRowContext[] | undefined) ?? []
