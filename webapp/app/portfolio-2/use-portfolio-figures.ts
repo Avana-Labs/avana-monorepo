@@ -4,6 +4,9 @@ import { useMemo } from "react"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weakestAccount } from "./borrow-groups"
 import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
 import type { PortfolioFigures } from "./portfolio-hero"
@@ -23,6 +26,20 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const borrow = usePortfolioBorrow()
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
+  const priceFor = useCanonicalPriceFor()
+  // Sandbox: the Umbrella stake tokens the Wallet tab lists with the other tokens count in Net value too (#105: it left
+  // out their value, so Net value was short of the tabs' sum by exactly the stake).
+  const sandboxUmbrella = (
+    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
+  )?.umbrella
+  const stakeUsd = useMemo(
+    () =>
+      sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor).reduce(
+        (sum, row) => (row.priceUnavailable || !(row.valueUsd > 0) ? sum : sum + row.valueUsd),
+        0,
+      ),
+    [priceFor, sandboxUmbrella],
+  )
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
@@ -55,7 +72,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     return {
       // Plus the equity of loops the Borrow accounts do not hold (the Sandbox's): Borrowed counts their debt, so Net
       // value must count their collateral too (14 Dec 2026: the Sandbox's net value left out $250K of loop equity).
-      netValueUsd: summary.netValueUsd + loopsOutside.collateralUsd - loopsOutside.debtUsd,
+      netValueUsd: summary.netValueUsd + stakeUsd + loopsOutside.collateralUsd - loopsOutside.debtUsd,
       netApyPct: summary.hasNetApy ? summary.netApyPct : null,
       suppliedUsd: lendMetrics.totalSuppliedUsd,
       suppliedApyPct: lendMetrics.totalSuppliedUsd > 0 ? lendMetrics.netApyPct : null,
@@ -69,7 +86,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       availableToBorrowUsd: borrow.groups.reduce((sum, group) => sum + group.availableUsd, 0),
       spokeCount: borrow.groups.length,
     }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, summary])
+  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, stakeUsd, summary])
 
   return { summary, lend, borrow, loops, wallet, figures }
 }
