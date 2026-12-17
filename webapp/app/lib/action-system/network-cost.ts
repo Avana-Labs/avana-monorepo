@@ -52,13 +52,17 @@ export const ACTION_GAS_UNITS: Readonly<Record<NetworkCostAction, number>> = {
   "umbrella-cooldown": 90_000,
   "umbrella-unstake": 200_000,
   "umbrella-claim": 180_000,
-  swap: 180_000,
+  // #9: a Sepolia swap batch (Permit2 approve + multi-hop route) burned 768,947 gas; 180k read "< $0.01".
+  swap: 750_000,
 }
 
 /** Shown when the cost cannot be read (no RPC, no gas price or no ETH price). */
 export const NETWORK_COST_UNAVAILABLE = "—"
 
 /** How often the gas price is read again while a card is open. */
+/** The gas the Sandbox engine's quoted swap cost stands for, so its other actions scale as before. */
+const SANDBOX_SWAP_GAS_UNITS = 180_000
+
 const GAS_PRICE_REFRESH_MS = 60_000
 
 /** USD cost of `gasUnits` at `gasPriceWei`, with ETH at `ethUsd`. */
@@ -68,7 +72,7 @@ export function networkCostUsd(gasUnits: number, gasPriceWei: bigint, ethUsd: nu
 
 /** Sandbox's network cost of an action: the swap engine's quoted cost (`swapFeeUsd`), scaled by the action's gas. */
 export function sandboxNetworkCostUsd(action: NetworkCostAction, swapFeeUsd: number): number {
-  return (swapFeeUsd * ACTION_GAS_UNITS[action]) / ACTION_GAS_UNITS.swap
+  return action === "swap" ? swapFeeUsd : (swapFeeUsd * ACTION_GAS_UNITS[action]) / SANDBOX_SWAP_GAS_UNITS
 }
 
 /**
