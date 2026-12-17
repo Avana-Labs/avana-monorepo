@@ -463,7 +463,7 @@ export function SearchCommand({
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
                     "rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-                    isActive ? "bg-surface-inset text-foreground" : "text-muted-foreground hover:text-foreground",
+                    isActive ? "bg-field-bottom text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t(tab.label)}
@@ -523,7 +523,7 @@ export function SearchCommand({
                   <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
                     {showLanding && tab === groupedResults[0]?.[0] ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
                     <span>{showLanding && tab === groupedResults[0]?.[0] ? t("Trending") : t(SECTION_TITLES[tab])}</span>
-                    <span className="ml-auto rounded-full bg-surface-inset px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
+                    <span className="ml-auto rounded-full bg-field-bottom px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
                       {group.length}
                     </span>
                   </div>
@@ -543,7 +543,7 @@ export function SearchCommand({
                           onMouseMove={() => setActiveIndex(flatIndex)}
                           className={cn(
                             "group flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left transition-colors hover:bg-hover",
-                            isActive && "bg-surface-inset",
+                            isActive && "bg-field-bottom",
                           )}
                         >
                           <ResultIcon result={result} />
@@ -552,7 +552,7 @@ export function SearchCommand({
                               <span className="truncate text-[14px] font-medium leading-5 text-foreground">
                                 {result.title}
                               </span>
-                              <span className="hidden shrink-0 rounded-full bg-surface-inset px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+                              <span className="hidden shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
                                 {t(result.eyebrow)}
                               </span>
                             </span>

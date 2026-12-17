@@ -99,7 +99,7 @@ export function PoolPickerDialog({
         }}
         className={cn(
           "flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover",
-          isSelected && "bg-surface-inset",
+          isSelected && "bg-field-bottom",
         )}
       >
         <PairVisual visuals={pool.visuals} />

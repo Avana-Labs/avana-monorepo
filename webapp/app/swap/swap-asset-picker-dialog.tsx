@@ -72,7 +72,7 @@ export function SwapAssetPickerDialog({
         aria-selected={asset.id === selectedAssetId}
         aria-label={`${asset.name} (${asset.symbol})`}
         onClick={() => choose(asset.id)}
-        className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-surface-inset"
+        className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-field-bottom"
       >
         <SwapAssetIcon asset={asset} className="size-10" />
         <span className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function SwapAssetPickerDialog({
         <DialogDescription className="sr-only">{t(title)}</DialogDescription>
 
         <div className="px-4">
-          <div className="flex h-12 items-center gap-2.5 rounded-radius-lg border border-border bg-surface-inset px-3.5 focus-within:border-foreground/20">
+          <div className="flex h-12 items-center gap-2.5 rounded-radius-lg bg-field-bottom px-3.5">
             <Search className="size-5 shrink-0 text-muted-foreground" />
             <input
               autoFocus
@@ -137,7 +137,7 @@ export function SwapAssetPickerDialog({
                   type="button"
                   onClick={() => choose(asset.id)}
                   aria-label={t("Pick {symbol}").replace("{symbol}", asset.symbol)}
-                  className="flex w-[68px] flex-col items-center gap-1 rounded-radius-lg bg-surface-inset py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-hover"
+                  className="flex w-[68px] flex-col items-center gap-1 rounded-radius-lg bg-field-bottom py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-hover"
                 >
                   <SwapAssetIcon asset={asset} className="size-6" />
                   {asset.symbol}
