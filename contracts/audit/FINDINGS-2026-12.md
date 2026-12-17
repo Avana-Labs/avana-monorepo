@@ -109,7 +109,59 @@ Together under 8% of a pledge. Most of the cost is Aave V4 and the position mana
 
 ## Coverage
 
-`AvanaUmbrella.sol` and `LoopHook.sol` compile only through the IR pipeline in the coverage profile (the legacy
-pipeline fails with "stack too deep" at `AvanaUmbrella.sol:468`). In such a build `forge coverage` records many
-`require` branches as not taken on both sides although tests run them. Tests that call the linked libraries from a
-contract built on the legacy pipeline are measured correctly: `UmbrellaConfigLogic.sol` went from 45.83% to 100%.
+Branch coverage per file: the CI report of `main`, then that report merged with coverage runs of the new tests. The
+merged figure is not a full local run; CI is the measure.
+
+| File | CI before | Merged | Minimum |
+|---|---|---|---|
+| `AaveAdapter.sol` | 90.91% | 43/44, one unreachable | 100 |
+| `LPVault.sol` | 95.00% | 100% | 100 |
+| `LiquidationModule.sol` | 88.73% | 70/71, one unreachable | 100 |
+| `RiskModule.sol` | 96.23% | 100% | 100 |
+| `UniswapV4Integration.sol` | 96.15% | 100% | 100 |
+| `LoopExecutor.sol` | 77.61% | 100% | 100 |
+| `LoopHook.sol` | 78.00% | 86% (43/50) | 86 |
+| `AaveAdapterLogic.sol` | 54.55% | 100% | 100 (new) |
+| `AvanaUmbrella.sol` | 42.59% | 24/54 recorded, 30 unrecorded | 100 (new) |
+| `UmbrellaBase.sol` | 0% | 100% | 100 (new) |
+| `UmbrellaConfigurationV4.sol` | 66.67% | 100% | 100 (new) |
+| `UmbrellaStkManager.sol` | 7.14% | 100% | 100 (new) |
+| `AvanaUmbrellaLogic.sol` | 51.43% | 100% | 100 (new) |
+| `UmbrellaConfigLogic.sol` | 45.83% | 100% | 100 (new) |
+| `UmbrellaStakeTokenLogic.sol` | 42.86% | 100% | 100 (new) |
+| `UmbrellaMath.sol` | 100% | 100% | 100 (new) |
+
+The gate run on the merged report passes: 36 files, 696 of 703 branches.
+
+Unreachable, listed in the config with their reasons:
+
+- `AaveAdapter.sol:473`, the `: 0` side of `_contextSuffixLength`. OpenZeppelin `Multicall` asks for the suffix length
+  only when the caller is not `_msgSender()`, which is the router alone.
+- `LiquidationModule.sol:599`, `_trySend` to the zero address. Its only caller passes the fee recipient, and with no
+  recipient the fee is zero, so it returns one line earlier.
+
+Unrecorded. `AvanaUmbrella.sol` and `LoopHook.sol` compile only with via-IR in the coverage profile: without it
+`AvanaUmbrella.sol:468` fails with "stack too deep", and so does any harness that inherits the contract. In a via-IR
+build forge does not record the branches of a single-condition `require(x, Error())` and records a compound one on
+one side only. The gate has an `unrecorded` list for these: each entry names the line and the tests that run it, and
+fails once a named test is gone or forge records the branch. `AvanaUmbrella.sol`, 30 branches, each line run by a test
+on both sides:
+
+| Line | Branches | Check |
+|---|---|---|
+| 77, 78 | 2 each | `setDeficitOffset`: `AssetCoverageNotSetup`, `SpokeNotCovered` |
+| 85 | 1 | `OffsetExceedsEscrow` |
+| 90 | 2 | `TooMuchDeficitOffsetReduction` |
+| 108, 134, 146 | 2 each | `NothingScheduled` |
+| 120 | 1 | `requestOffsetWithdrawal`: `ZeroAmount` |
+| 147, 249 | 2 each | `NoticeNotElapsed` |
+| 216 | 1 | `SpokeIsConfigured` |
+| 234 | 2 | `fundDeficitOffset`: `ZeroAmount` |
+| 248 | 2 | `NothingScheduled` |
+| 267, 513 | 2 each | `ZeroDeficitToCover` |
+| 277 | 2 | `CannotSlash` |
+| 320 | 1 | `InvalidReservationWindow` |
+
+`LoopHook.sol` keeps 7 branches at zero and needs no entry at 86%: 488 (both), 505, 516 and 555 are run and asserted
+by `LoopHook.FeeDecay.integration.t.sol` and not recorded; 528 (both) is a ternary whose `: 0` side, a swap in the
+block of a fee-config reset, has no test.
