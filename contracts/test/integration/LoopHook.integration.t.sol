@@ -764,6 +764,34 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
         hook.quoteFee(_poolId(fixedPool), true);
     }
 
+    /// @notice Attack: fake the liquidity the hook saw the PositionManager add, which the executor checks a top-up
+    /// against, by calling the hook's callbacks directly and naming the PositionManager as the sender. Only the
+    /// PoolManager may call them; nothing is recorded.
+    function test_hookCallbacks_refuseDirectCallsAndRecordNothing() public {
+        UniswapV4PoolKey memory k = _integrationKey(pool);
+        bytes32 salt = bytes32(uint256(1));
+        IPoolManager.ModifyLiquidityParams memory add = IPoolManager.ModifyLiquidityParams(-600, 600, 1e30, salt);
+        bytes[3] memory calls = [
+            abi.encodeWithSelector(
+                IHooks.afterAddLiquidity.selector, address(posm), k, add, int256(0), int256(0), bytes("")
+            ),
+            abi.encodeWithSelector(IHooks.beforeAddLiquidity.selector, address(posm), k, add, bytes("")),
+            abi.encodeWithSelector(
+                IHooks.beforeSwap.selector, address(posm), k, IPoolManager.SwapParams(true, -1, 0), bytes("")
+            )
+        ];
+        address[2] memory callers = [makeAddr("attacker"), address(posm)];
+        for (uint256 c; c < callers.length; ++c) {
+            for (uint256 i; i < calls.length; ++i) {
+                vm.prank(callers[c]);
+                (bool ok, bytes memory ret) = address(hook).call(calls[i]);
+                assertFalse(ok, "a callback ran outside the PoolManager");
+                assertEq(ret, abi.encodeWithSignature("NotPoolManager()"));
+            }
+        }
+        assertEq(hook.observedLiquidity(_poolId(pool), salt), 0, "nothing observed");
+    }
+
     /// @notice A pool without a fee mode quotes nothing and swaps nothing.
     function test_fee_unconfiguredPoolRefusesSwapsAndQuotes() public {
         PoolKey memory unconfigured = _createUnconfiguredPool(LPFeeLibrary.DYNAMIC_FEE_FLAG, 10);

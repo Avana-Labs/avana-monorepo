@@ -474,6 +474,46 @@ contract LPVaultUniswapV4IntegrationTest is UniswapV4WorldFixture, AmmParityChec
         assertEq(IERC721(address(posm)).ownerOf(uint256(pk)), address(vault));
     }
 
+    /// @notice Bug hunted: a position NFT sent straight to the vault, with no pledge, gets a record or credit, or a way
+    /// out to someone. A safe transfer is refused (the vault has no receiver hook); a plain transfer leaves the NFT
+    /// with no record, and no pledge, release, unwind or fee collection can move it or its liquidity.
+    function test_unsolicitedNft_getsNoRecordAndCannotBeTakenOut() public {
+        (bytes32 pk, uint128 live) = _position(key, -600, 600, 1e20);
+        (bool ok,) = address(posm)
+            .call(
+                abi.encodeWithSignature(
+                    "safeTransferFrom(address,address,uint256)", address(this), address(vault), uint256(pk)
+                )
+            );
+        assertFalse(ok, "the vault accepted a safe transfer");
+        (ok,) = address(posm)
+            .call(
+                abi.encodeWithSignature(
+                    "transferFrom(address,address,uint256)", address(this), address(vault), uint256(pk)
+                )
+            );
+        assertTrue(ok);
+        assertEq(vault.getPosition(pk).account, address(0), "no record");
+
+        vm.startPrank(adapter);
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.NotTokenOwner.selector, pk));
+        vault.pledge(address(vault), account, MARKET, pk);
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.NotTokenOwner.selector, pk));
+        vault.pledge(address(this), account, MARKET, pk);
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.NotPledged.selector, pk));
+        vault.release(pk, address(this));
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.NotPledged.selector, pk));
+        vault.removeLiquidity(pk, 1, 0, 0, recipient);
+        vm.stopPrank();
+        vm.prank(liquidator);
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.NotPledged.selector, pk));
+        vault.unwind(pk, 1, 0, 0, liquidator);
+
+        assertEq(vault.getMarket(MARKET).totalCredit, 0);
+        assertEq(vault.positionsOf(account).length, 0);
+        assertEq(_live(key, pk), live, "its liquidity is untouched");
+    }
+
     /// @notice Bug hunted: tokens left in the PositionManager (anyone can send them; its SWEEP returns them to whoever
     /// calls next) come back to the vault in a top-up's sweep and are netted against the payer's spend. The vault then
     /// reports less than the pool took, so the payer's minimums misfire, and a stray balance above the amount used
