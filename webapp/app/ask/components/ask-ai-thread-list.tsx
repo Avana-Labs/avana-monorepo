@@ -1,12 +1,12 @@
 "use client"
 
-import { Activity, Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
-import Link from "next/link"
+import { Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { QuotaBanner } from "@/components/elements/quota-banner"
+import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -33,7 +33,6 @@ export function AskAIThreadList({
   canLoadMoreArchived,
   onLoadMoreArchived,
   quota,
-  onOpenCheckins,
 }: {
   open: boolean
   activeThreadId: string | null
@@ -50,14 +49,12 @@ export function AskAIThreadList({
   canLoadMoreArchived: boolean
   onLoadMoreArchived: () => void
   quota?: { used: number; limit: number; resetsAt: number }
-  /** Check-ins: shows the panel's Ask AI check-ins. */
-  onOpenCheckins?: () => void
 }) {
   const { t } = useTranslation()
-  const [searching, setSearching] = useState(false)
-  const [query, setQuery] = useState("")
-  const needle = query.trim().toLowerCase()
-  const shownThreads = needle ? threads.filter((thread) => thread.title.toLowerCase().includes(needle)) : threads
+  // Search and Check-ins open the header Search's pop-up (Josue, 16 Dec), not an inline box.
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [checkinsOpen, setCheckinsOpen] = useState(false)
+  const shownThreads = threads
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
@@ -82,6 +79,13 @@ export function AskAIThreadList({
           onClick={onClose}
         />
       ) : null}
+      <AskAIChatSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        threads={threads}
+        onSelectThread={onSelectThread}
+      />
+      <AskAICheckinsDialog open={checkinsOpen} onOpenChange={setCheckinsOpen} />
       <aside
         ref={asideRef}
         aria-label="Ask AI thread history"
@@ -96,38 +100,14 @@ export function AskAIThreadList({
               <Plus className="size-4 shrink-0" aria-hidden />
               {t("New chat")}
             </button>
-            <button
-              type="button"
-              aria-expanded={searching}
-              onClick={() => {
-                setSearching((current) => !current)
-                setQuery("")
-              }}
-              className={NAV_ROW}
-            >
+            <button type="button" onClick={() => setSearchOpen(true)} className={NAV_ROW} data-testid="ask-ai-search-open">
               <Search className="size-4 shrink-0" aria-hidden />
               {t("Search")}
             </button>
-            {searching ? (
-              <input
-                autoFocus
-                type="search"
-                aria-label={t("Search")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className="h-11 lg:h-8 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
-              />
-            ) : null}
-            {onOpenCheckins ? (
-              <button type="button" onClick={onOpenCheckins} className={NAV_ROW}>
-                <CalendarClock className="size-4 shrink-0" aria-hidden />
-                {t("Check-ins")}
-              </button>
-            ) : null}
-            <Link href="/portfolio" className={NAV_ROW}>
-              <Activity className="size-4 shrink-0" aria-hidden />
-              {t("Activity")}
-            </Link>
+            <button type="button" onClick={() => setCheckinsOpen(true)} className={NAV_ROW} data-testid="ask-ai-checkins-open">
+              <CalendarClock className="size-4 shrink-0" aria-hidden />
+              {t("Check-ins")}
+            </button>
           </nav>
           <button
             type="button"

@@ -1,7 +1,7 @@
 "use client"
 
 import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
-import { ASK_AI_OPEN_SETTINGS_EVENT, AskAISidePanel } from "./components/ask-ai-side-panel"
+import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
@@ -482,10 +482,6 @@ export function AskAIPageClient({
   // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
-  const openCheckins = useCallback(() => {
-    setPanelProposal(null)
-    window.dispatchEvent(new Event(ASK_AI_OPEN_SETTINGS_EVENT))
-  }, [])
   const {
     results: threads,
     status: threadPageStatus,
@@ -921,7 +917,6 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
-          onOpenCheckins={openCheckins}
           canLoadMore={threadPageStatus === "CanLoadMore"}
           onLoadMore={() => loadMoreThreads(30)}
           canLoadMoreArchived={archivedPageStatus === "CanLoadMore"}

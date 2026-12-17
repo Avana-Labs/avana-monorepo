@@ -1360,6 +1360,8 @@ export default defineSchema({
     .index("by_thread_status_created", ["threadId", "status", "createdAt"])
     .index("by_status_created", ["status", "createdAt"])
     .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"])
+    // The Ask AI Search pop-up: a wallet's own questions, by their words.
+    .searchIndex("search_prompt", { searchField: "prompt", filterFields: ["ownerSubject"] })
     .index("by_wallet", ["wallet", "createdAt"]),
 
   askAIFeedback: defineTable({

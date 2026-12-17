@@ -1,6 +1,6 @@
 "use client"
 
-import { Component, useContext, useEffect, useId, useState, type ReactNode } from "react"
+import { useContext, useEffect, useId, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { ChevronRight, MoreHorizontal, X } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
@@ -8,10 +8,10 @@ import { HealthFactorPositionBar } from "@/app/components/action-page/action-hea
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
-import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { loopsOutsideBorrow } from "@/app/portfolio-2/loop-groups"
@@ -65,6 +65,9 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
+type PositionGroup = { key: string; label: string; count: number; usd: number }
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
 type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | "supply" }
 
 /** The wallet's figures, positions, suggested prompts and recent activity, from the portfolio's own hooks. */
@@ -73,7 +76,7 @@ const DUST_USD = 0.005
 
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
-  const { figures, lend, borrow, loops } = usePortfolioFigures(walletId)
+  const { figures, lend, borrow, loops, wallet } = usePortfolioFigures(walletId)
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
@@ -101,7 +104,21 @@ export function usePositionSummary() {
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
   // Every position (Josue): debts first, then supplies, each by size.
   const positions = [...byUsd(debts), ...byUsd(supplies)]
-  return { walletId, figures, positions, debts, supplies }
+  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' debt; Loop is each loop's equity.
+  const borrowDebts = debts.filter((row) => row.key.startsWith("b:"))
+  const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
+  const groups: PositionGroup[] = [
+    { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
+    { key: "lend", label: "Lend", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
+    { key: "borrow", label: "Borrow", count: borrowDebts.length, usd: sum(borrowDebts.map((row) => row.usd)) },
+    {
+      key: "loop",
+      label: "Loop",
+      count: loopRows.length,
+      usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
+    },
+  ]
+  return { walletId, figures, positions, debts, supplies, groups }
 }
 
 export function positionQuestion(row: PositionRow) {
@@ -143,12 +160,15 @@ function promptSymbol(prompt: string) {
   )
 }
 
-/** What Ask AI reads and acts through: shown so a user knows where its answers and actions come from. */
-const CONNECTORS = [
-  { name: "Aave v4", symbol: "AAVE", note: "Markets and positions" },
-  { name: "Uniswap v4", symbol: "UNI", note: "Pools and LP" },
-  { name: "CoW Swap", symbol: "COW", note: "Swaps" },
-  { name: "Balancer", symbol: "BAL", note: "LP collateral" },
+/**
+ * Where Ask AI's answers come from: the sources its Convex agent really reads (services/convex/convex/askAIAgent.ts,
+ * lib/askAI/providers/liveAdapters.ts, askAITools.ts, askAIRag.ts). Positions come from the Sandbox tab's own summary
+ * in Sandbox and from the Avana indexer's on-chain rows elsewhere.
+ */
+const SOURCES = [
+  { name: "Aave MCP", note: "Markets, rates" },
+  { name: "DeFi Llama", note: "Pool yields" },
+  { name: "Avana docs", note: "Knowledge" },
 ] as const
 
 /**
@@ -167,20 +187,22 @@ function EnvironmentSection() {
   const voiceId = useId()
   const memoryId = useId()
   const usage = useAskAIContextUsage()
+  const positionSource = useIsSandbox()
+    ? { name: "Sandbox engine", note: "Your positions" }
+    : { name: "Avana indexer", note: "Your positions" }
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
   return (
     <>
       <Section title={t("Environment")}>
-        {CONNECTORS.map((connector) => (
+        {[...SOURCES, positionSource].map((source) => (
           <div
-            key={connector.name}
-            className="flex min-h-10 items-center gap-3 px-2 text-[13px]"
+            key={source.name}
+            className="flex min-h-8 items-center gap-3 px-2 text-[13px]"
             data-testid="ask-ai-connector"
           >
-            <ActionTokenIcon symbol={connector.symbol} size="sm" />
-            <span className="min-w-0 flex-1 truncate text-foreground">{connector.name}</span>
-            <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(connector.note)}</span>
+            <span className="min-w-0 flex-1 truncate text-foreground">{t(source.name)}</span>
+            <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(source.note)}</span>
           </div>
         ))}
       </Section>
@@ -262,7 +284,7 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
 
 function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
   const { t } = useTranslation()
-  const { walletId, figures, positions, debts, supplies } = usePositionSummary()
+  const { walletId, figures, groups, debts, supplies } = usePositionSummary()
   const ask = (prompt: string) => {
     composeAskAI(prompt)
     onAsk?.(prompt)
@@ -310,15 +332,14 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
         )}
       </Section>
       <EnvironmentSection />
-      {positions.length > 0 ? (
+      {walletId ? (
         <Section title={t("Your positions")}>
-          {positions.map((row) => (
-            <div key={row.key} className="flex min-h-10 items-center gap-2.5 px-2 text-[13px]" data-testid="ask-ai-position-row">
-              <ActionTokenIcon symbol={row.symbol} size="sm" />
+          {groups.map((group) => (
+            <div key={group.key} className="flex min-h-8 items-center gap-2.5 px-2 text-[13px]" data-testid="ask-ai-position-row">
               <span className="min-w-0 flex-1 truncate text-foreground">
-                {row.symbol} <span className="text-muted-foreground">· {row.side === "borrow" ? t("Borrowed") : t("Supplied")}</span>
+                {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
               </span>
-              <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{usd(row.usd)}</span>
+              <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{compactUsd(group.usd)}</span>
             </div>
           ))}
         </Section>
@@ -338,46 +359,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
           </button>
         ))}
       </Section>
-      <RecentActionsBoundary>
-        <RecentActions />
-      </RecentActionsBoundary>
     </div>
-  )
-}
-
-/** A failed Activity read (an older backend) hides Recent actions instead of taking down Ask AI. */
-class RecentActionsBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
-function RecentActions() {
-  const { t } = useTranslation()
-  const activity = useSessionActivityRows().rows.slice(0, 3)
-  if (activity.length === 0) return null
-  return (
-    <Section title={t("Recent actions")}>
-      {activity.map((row) => (
-        <div
-          key={row.id}
-          className="flex min-h-11 items-center gap-3 px-2 text-[13px]"
-          data-testid="ask-ai-recent-action"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-foreground">{row.primaryLabel}</span>
-            <span className="block truncate text-[12px] text-muted-foreground">{row.secondaryLabel}</span>
-          </span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">
-            {row.amountUsd != null ? usd(row.amountUsd) : (row.tokenAmountLabel ?? "")}
-          </span>
-        </div>
-      ))}
-    </Section>
   )
 }
 

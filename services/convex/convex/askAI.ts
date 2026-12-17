@@ -376,6 +376,28 @@ export const list = query({
   },
 })
 
+/** The Search pop-up: the caller's chats whose questions match, best match first, each once. Titles match client-side. */
+export const searchThreads = query({
+  args: { query: v.string() },
+  handler: async (ctx, { query: text }) => {
+    const needle = text.trim().slice(0, 200)
+    if (!needle) return []
+    const ownerSubject = await requireOwnerSubject(ctx)
+    const turns = await ctx.db
+      .query("askAITurns")
+      .withSearchIndex("search_prompt", (q) => q.search("prompt", needle).eq("ownerSubject", ownerSubject))
+      .take(50)
+    const seen = new Set<string>()
+    const hits: { threadId: string; snippet: string }[] = []
+    for (const turn of turns) {
+      if (seen.has(turn.threadId)) continue
+      seen.add(turn.threadId)
+      hits.push({ threadId: turn.threadId, snippet: turn.prompt.slice(0, 140) })
+    }
+    return hits.slice(0, 20)
+  },
+})
+
 export const listPage = query({
   args: {
     status: v.union(v.literal("active"), v.literal("archived")),
