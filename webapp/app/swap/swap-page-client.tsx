@@ -413,8 +413,10 @@ export function SwapPageClient({
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
         compactReceipt: true,
-        primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/portfolio?tab=wallet",
+        // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop (#73).
+        ...(returnHref.startsWith("/actions/loop/")
+          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),
@@ -456,6 +458,7 @@ export function SwapPageClient({
     previewUi,
     priceImpactPct,
     quote,
+    returnHref,
     slippageBps,
     swap,
     t,

@@ -286,12 +286,13 @@ export function mapBorrowRepayPreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed,
-    amountLabel: formatActionAmount(amountTokens, options.symbol),
+    // Four decimals: Max fills the debt with its accrued interest, which read "Repay 50.000001 GHO".
+    amountLabel: formatActionAmount(amountTokens, options.symbol, 4),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
     // In the debt token, like the amount typed; the USD equivalent sits under the input.
     rateLabel: "Repay amount",
-    rateValue: formatActionAmount(amountTokens, options.symbol),
+    rateValue: formatActionAmount(amountTokens, options.symbol, 4),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: "Outstanding debt",

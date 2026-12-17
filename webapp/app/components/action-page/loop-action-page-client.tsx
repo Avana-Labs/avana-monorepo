@@ -1015,8 +1015,12 @@ export function LoopActionPageClient({
   // back to this loop. A Sandbox loop is funded from the wallet's collateral token, so it swaps for it; a real loop
   // pledges this pool's LP.
   const pledgeBand = unpledgedBand ?? market?.bands[0]
+  // Under a dollar is dust a Max swap leaves behind (0.000057 AAVE), not something to loop. In the Sandbox, an amount
+  // over the budget is also met by swapping for more.
+  const sandboxSwapFunds =
+    sandbox && market != null && loopSwapHref(market.token0.symbol, pledgeReturnHref) != null && overBudget
   const fundingStep: ActionNextStep | null =
-    takesAmount && openingNew && session.positionsLoaded && market && openBudgetUsd <= 0.005
+    takesAmount && openingNew && session.positionsLoaded && market && (openBudgetUsd < 1 || sandboxSwapFunds)
       ? sandbox
         ? loopSwapHref(market.token0.symbol, pledgeReturnHref)
           ? {
