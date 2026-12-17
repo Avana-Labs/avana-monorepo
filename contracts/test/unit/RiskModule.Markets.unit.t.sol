@@ -558,6 +558,24 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.activateMarket(full, token, oracle);
     }
 
+    /// @notice Bug hunted: activating a pool's Full range market points the pool's route at the wrong market. The first
+    /// pool's Full range market is 1, so the second pool's (3) is the one that tells the right id from a constant.
+    function test_activateMarket_fullRangeOfASecondPoolKeepsItsOwnRoute() public {
+        _list();
+        bytes32 second = bytes32(uint256(POOL) + 1);
+        IRiskModule.ListPoolParams memory p = _params();
+        p.pool = second;
+        (uint256 full, uint256 custom) = rm.listPool(p);
+        assertEq(full, 3, "not the first market");
+        (address token, address oracle,) = _prepare(full);
+        rm.activateMarket(full, token, oracle);
+
+        assertEq(rm.marketsOf(second).fullRange, full);
+        assertEq(rm.marketsOf(second).customRange, custom);
+        assertEq(rm.routeOf(second, -887_270, 887_270), full, "full range pledges go to the pool's own market");
+        assertEq(rm.marketsOf(POOL).fullRange, 1, "the first pool is untouched");
+    }
+
     function test_activateMarket_revertsUnlisted() public {
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.MarketNotListed.selector, 9));
         rm.activateMarket(9, address(1), address(2));
