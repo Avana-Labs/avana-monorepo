@@ -49,7 +49,7 @@ describe("ActionSelectStage empty state access", () => {
 
   it("makes the empty list's next step the main button for a ready wallet", () => {
     renderPicker("ready", [], { label: "Get LP on Swap", href: "/swap" })
-    expect(screen.getByText("No assets in your wallet")).toBeInTheDocument()
+    expect(screen.queryByText("No assets in your wallet")).toBeNull()
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("Get LP on Swap")
     expect(cta).toHaveAttribute("href", "/swap")

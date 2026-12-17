@@ -1765,6 +1765,17 @@ export function BorrowActionPageClient({
                     ? STATUS_LINES.noLp
                     : STATUS_LINES.nothingToBorrow
           }
+          {...(kind === "remove"
+            ? {
+                emptyAction: {
+                  label: t("Pledge LP"),
+                  href: actionPagePath("borrow", "supply", {
+                    ...(initialMarketId ? { market: initialMarketId } : {}),
+                    return: closeHref,
+                  }),
+                },
+              }
+            : {})}
           emptyDescription={
             kind === "repay"
               ? STATUS_LINES.borrowFirst
