@@ -1,4 +1,3 @@
-import { encodeEthFillOrder } from "@/app/lib/swap-system/eth-fill"
 import { decodeEventLog, encodeFunctionData, formatUnits, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { approveCall, ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
@@ -55,10 +54,7 @@ export type UniswapExecutionDeps = {
   chain: SwapChain
   wallet(): Promise<SwapWallet | null>
   provider: Pick<UniswapSwapProvider, "orderQuote">
-  config: Pick<UniswapSwapConfig, "universalRouter" | "permit2" | "ethFillKeeper">
-  /** How long to wait for the keeper's payout of an ETH sell (#4), and how often to look. */
-  keeperFillWaitMs?: number
-  keeperFillPollMs?: number
+  config: Pick<UniswapSwapConfig, "universalRouter" | "permit2">
   now?: () => number
   newId?: (prefix: string) => string
   /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`, which does nothing without a session. */
@@ -247,11 +243,6 @@ export async function sendUniswapSwap(
     recordSentHashes(recorder, { chainId: deps.chainId, wallet: wallet.account, kind, hashes: [hash] })
   const hashes: Partial<SwapTransactionRecord> = {}
   try {
-    if (order.keeperFill) {
-      const keeper = deps.config.ethFillKeeper
-      if (!keeper) return record("failed", { failureReason: "ETH sells are not available right now." })
-      return await sendKeeperFill(deps, order, wallet, keeper, record, recordSent("swap"))
-    }
     const router = deps.config.universalRouter
     const deadline = (await deps.chain.latestBlockTimestamp()) + BigInt(deps.deadlineSeconds ?? deadlineSeconds())
     // ETH sold as WETH: wrap the amount first, in the batch with the swap (one prompt), or as its own transaction.
@@ -312,49 +303,4 @@ export async function sendUniswapSwap(
     if (error instanceof TransactionRevertedError) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
-}
-
-const BALANCE_ABI = [
-  { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
-] as const
-
-/**
- * #4: an ETH sell filled by the keeper. One plain transaction sends the ETH and the order; the keeper pays the token from
- * its stock within a block or two, or refunds the ETH. The swap is confirmed once the token lands in the wallet.
- */
-async function sendKeeperFill(
-  deps: UniswapExecutionDeps,
-  order: UniswapOrderQuote,
-  wallet: SwapWallet,
-  keeper: Address,
-  record: (status: SwapTransactionStatus, extra?: Partial<SwapTransactionRecord>) => SwapTransactionRecord,
-  onSent: (hash: Hex) => void,
-): Promise<SwapTransactionRecord> {
-  const balance = async () =>
-    (await deps.chain.readContract({ address: order.buy.address, abi: BALANCE_ABI, functionName: "balanceOf", args: [wallet.account] })) as bigint
-  const before = await balance()
-  const hash = await wallet.sendTransaction({
-    to: keeper,
-    value: order.amountIn,
-    data: encodeEthFillOrder(order.route, order.buy.address, order.minReceived),
-  })
-  onSent(hash)
-  if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
-  const waitMs = deps.keeperFillWaitMs ?? 180_000
-  const pollMs = deps.keeperFillPollMs ?? 4_000
-  for (let waited = 0; waited <= waitMs; waited += pollMs) {
-    const now = await balance()
-    if (now > before) {
-      return record("confirmed", {
-        swapTransactionHash: hash,
-        outputAmount: Number(formatUnits(now - before, order.buy.decimals)),
-        confirmedAt: deps.now?.() ?? Date.now(),
-      })
-    }
-    await new Promise((resolve) => setTimeout(resolve, pollMs))
-  }
-  return record("failed", {
-    swapTransactionHash: hash,
-    failureReason: "Sent. The token or a refund of your ETH arrives in a few minutes.",
-  })
 }

@@ -1,6 +1,5 @@
 "use client"
 
-import { ethFillKeeper } from "@/app/lib/swap-system/eth-fill"
 import { useCallback, useMemo, useState } from "react"
 import type { Address } from "viem"
 import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
@@ -91,7 +90,6 @@ export function uniswapSwapConfig(
       const address = asset.isNative ? NATIVE_CURRENCY : bySymbol.get(asset.symbol.toUpperCase())
       return address ? { symbol: asset.symbol, address, decimals: asset.decimals, isNative: asset.isNative } : null
     },
-    ethFillKeeper: ethFillKeeper(),
     fee() {
       const bips = feeBpsOf(options.feeBps())
       return recipient && bips > 0 ? { recipient, bips } : null

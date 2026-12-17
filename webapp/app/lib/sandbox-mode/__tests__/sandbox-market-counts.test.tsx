@@ -41,7 +41,7 @@ const PINNED = {
   lend: { all: 31, ethereum: 31, base: 0, solana: 0 },
   lendFeatured: 1,
   borrowPools: { all: 80, ethereum: 35, base: 21, solana: 24 },
-  borrowAssets: { all: 65, ethereum: 37, base: 13, solana: 15 },
+  borrowAssets: { all: 73, ethereum: 42, base: 16, solana: 15 },
   borrowTrending: 10,
   loop: { all: 20, ethereum: 20, base: 0, solana: 0 },
   loopFeatured: 6,
