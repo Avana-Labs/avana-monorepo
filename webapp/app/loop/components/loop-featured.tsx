@@ -124,7 +124,7 @@ function FeaturedLoopCard({
           tooltipLeft: Math.max(84, Math.min(bounds.width - 84, event.clientX - bounds.left)),
         })
       }}
-      className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[min(372px,calc(100vw-2rem))] snap-start")}
+      className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[var(--whole-card-w,min(372px,calc(100vw-2rem)))] snap-start")}
     >
       <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
