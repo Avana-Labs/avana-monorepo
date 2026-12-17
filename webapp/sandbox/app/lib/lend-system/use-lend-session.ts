@@ -100,6 +100,7 @@ type ConvexLendWalletData = {
   /** Canonical unallocated wallet holdings from wallet.productBalances.listForWallet. */
   balances?: Array<{
     assetId: string
+    symbol?: string
     amount: number
     valueUsd: number
   }>
@@ -433,10 +434,15 @@ export function useLendSession({
           }
         })
       const walletBalances: LendSystemState["walletBalances"] = { [walletId]: {} }
+      // By asset id, else by symbol: a Lend withdraw can book its tokens under another id than the seeded row
+      // ("Balance: 0" on Deposit while Portfolio showed 49.99 USDC, #20). Rows for one market add up.
       for (const row of data.balances ?? []) {
-        const marketId = resolveLendMarketId(row.assetId)
-        if (stateRef.current.markets[marketId]) {
-          walletBalances[walletId]![marketId] = row.amount
+        const marketId = [row.assetId, row.symbol]
+          .filter((key): key is string => Boolean(key))
+          .map(resolveLendMarketId)
+          .find((id) => stateRef.current.markets[id])
+        if (marketId) {
+          walletBalances[walletId]![marketId] = (walletBalances[walletId]![marketId] ?? 0) + row.amount
         }
       }
       for (const row of data.lendBalances ?? []) {
