@@ -2373,6 +2373,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "领取手续费",
   "No fees yet": "暂无手续费",
   "Select fees": "选择手续费",
+  "Switch tokens": "切换代币",
   "Swap unavailable": "兑换不可用",
   "Swap for {symbol}": "兑换 {symbol}",
   "Borrow {symbol}": "借入 {symbol}",

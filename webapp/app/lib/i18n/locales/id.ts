@@ -2363,6 +2363,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "Kumpulkan biaya",
   "No fees yet": "Belum ada biaya",
   "Select fees": "Pilih biaya",
+  "Switch tokens": "Tukar token",
   "Swap unavailable": "Swap tidak tersedia",
   "Swap for {symbol}": "Tukar ke {symbol}",
   "Borrow {symbol}": "Pinjam {symbol}",

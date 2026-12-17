@@ -2388,6 +2388,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "手数料を回収",
   "No fees yet": "手数料はまだありません",
   "Select fees": "手数料を選択",
+  "Switch tokens": "トークンを入れ替え",
   "Swap unavailable": "スワップは利用できません",
   "Swap for {symbol}": "{symbol}にスワップ",
   "Borrow {symbol}": "{symbol}を借りる",

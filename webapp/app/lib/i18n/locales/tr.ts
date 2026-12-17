@@ -2361,6 +2361,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "Ücretleri topla",
   "No fees yet": "Henüz ücret yok",
   "Select fees": "Ücretleri seç",
+  "Switch tokens": "Tokenları değiştir",
   "Swap unavailable": "Takas kullanılamıyor",
   "Swap for {symbol}": "{symbol} için takas et",
   "Borrow {symbol}": "{symbol} borç al",

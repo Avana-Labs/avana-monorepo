@@ -2353,6 +2353,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "शुल्क एकत्र करें",
   "No fees yet": "अभी कोई शुल्क नहीं",
   "Select fees": "शुल्क चुनें",
+  "Switch tokens": "टोकन बदलें",
   "Swap unavailable": "स्वैप उपलब्ध नहीं",
   "Swap for {symbol}": "{symbol} के लिए स्वैप करें",
   "Borrow {symbol}": "{symbol} उधार लें",

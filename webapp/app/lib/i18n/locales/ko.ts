@@ -2324,6 +2324,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "수수료 수령",
   "No fees yet": "아직 수수료 없음",
   "Select fees": "수수료 선택",
+  "Switch tokens": "토큰 바꾸기",
   "Swap unavailable": "스왑을 사용할 수 없음",
   "Swap for {symbol}": "{symbol}(으)로 스왑",
   "Borrow {symbol}": "{symbol} 대출",

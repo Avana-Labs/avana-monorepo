@@ -2368,6 +2368,7 @@ const dict: TranslationDictionary = {
   "Collect fees": "Собрать комиссии",
   "No fees yet": "Комиссий пока нет",
   "Select fees": "Выберите комиссии",
+  "Switch tokens": "Поменять токены",
   "Swap unavailable": "Обмен недоступен",
   "Swap for {symbol}": "Обменять на {symbol}",
   "Borrow {symbol}": "Занять {symbol}",
