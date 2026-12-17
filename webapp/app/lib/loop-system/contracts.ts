@@ -1,6 +1,6 @@
 import type { Address } from "viem"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
-import type { LoopRouterCall } from "./chain"
+import type { LoopPledge, LoopRouterCall } from "./chain"
 
 export type LoopActionType = "loop" | "deleverage" | "close"
 export type LoopTransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -55,6 +55,8 @@ export type LoopReviewedCall = {
   fee: LoopFeeLeg | null
   /** The hook's LoopExecutor, whose `LoopExecuted` / `UnwindExecuted` logs carry the receipt's totals. */
   executor?: Address | null
+  /** An NFT still in the wallet: the Borrow pledge sent ahead of the loop in the same batch (B1q). */
+  pledge?: LoopPledge
 }
 
 export type LoopTransactionPreview = {
