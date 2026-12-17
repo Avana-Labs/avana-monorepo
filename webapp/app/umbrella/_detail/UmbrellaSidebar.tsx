@@ -366,20 +366,24 @@ export function UmbrellaSidebar({
             { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
           ]),
+      // The slashing risk is a row with its explanation, not a note box over the buttons (no note boxes; #86).
+      ...(tab === "stake"
+        ? [
+            {
+              id: "umbrella-slashing",
+              label: "Slashing risk",
+              value: "Covers deficits",
+              tooltip: "Your stake can lose value when Umbrella covers eligible deficits, including during cooldown.",
+            },
+          ]
+        : []),
       ...umbrellaRiskRows(t, entry),
     ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
     platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
     blockedReason,
     validationErrors: [],
-    risk:
-      tab === "stake"
-        ? {
-            level: "warning",
-            title: "Slashing risk",
-            message: "Your stake can lose value when Umbrella covers eligible deficits, including during cooldown.",
-          }
-        : null,
+    risk: null,
     // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
     warnings: [],
     ...(walletSteps ? { walletSteps } : {}),
