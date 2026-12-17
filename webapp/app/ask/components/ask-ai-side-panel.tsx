@@ -311,7 +311,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
       </Section>
       <EnvironmentSection />
       {positions.length > 0 ? (
-        <Section title={t("Positions")}>
+        <Section title={t("Your positions")}>
           {positions.map((row) => (
             <div key={row.key} className="flex min-h-10 items-center gap-2.5 px-2 text-[13px]" data-testid="ask-ai-position-row">
               <ActionTokenIcon symbol={row.symbol} size="sm" />
