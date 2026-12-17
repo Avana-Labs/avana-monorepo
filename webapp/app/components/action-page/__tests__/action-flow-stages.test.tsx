@@ -49,8 +49,8 @@ describe("action stage flow UI", () => {
       />,
     )
 
-    await user.click(screen.getByRole("button", { name: "More information about Rate" }))
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Estimated exchange rate for this swap")
+    // Configure leads its one line with the rate; its help shows where the rows are listed (Review).
+    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("1 USDC = 0.00031 WETH")
     unmount()
 
     render(
