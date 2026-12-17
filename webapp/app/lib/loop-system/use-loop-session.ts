@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { isAddress } from "viem"
 import {
   chainBorrowRefs,
+  pledgeableLps,
   onBorrowPositionsRefresh,
   requestBorrowPositionsRefresh,
 } from "@/app/lib/borrow-system/chain-refs"
@@ -66,6 +67,8 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         wallet: viem.connectedLoopWallet,
         market: (slug) => marketsRef.current.find((market) => market.id === slug) ?? null,
         onConfirmed: requestBorrowPositionsRefresh,
+        // LP NFTs still in the wallet: Loop pledges one and loops it in one batch (B1q).
+        lps: pledgeableLps,
       }
       return { chain, deps }
     }

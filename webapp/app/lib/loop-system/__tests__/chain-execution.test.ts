@@ -306,3 +306,58 @@ describe("loop chain helpers", () => {
     await expect(readV4Slot0(chain, ADAPTER, KEY)).resolves.toEqual({ sqrtPriceX96, tick })
   })
 })
+
+describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
+  const NPM = getAddress("0x00000000000000000000000000000000000000e1")
+  const VAULT = getAddress("0x00000000000000000000000000000000000000e2")
+  const pledge = {
+    adapter: ADAPTER,
+    lp: { chainId: 1, marketId: "7", integrationId: 1, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, valueUsd6: 1_000_000_000n },
+    call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 0n, feeToken: USDC },
+  }
+
+  it("sends the pledge and the loop in one wallet batch, the pledge first", async () => {
+    const { d, sendTransaction } = deps()
+    const batches: { to: Address; data: Hex }[][] = []
+    const queued: { to: Address; data: Hex }[] = []
+    const simulateCalls = vi.fn(async () => ({ ok: true as const, data: "0x" as Hex }))
+    const base = d.chain(1)!
+    const chain: LoopChain = {
+      ...base,
+      simulateCalls,
+      readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
+        if (functionName === "targetKind") return 0
+        if (functionName === "getApproved") return VAULT
+        if (functionName === "isApprovedForAll") return true
+        if (functionName === "ownerOf") return WALLET
+        throw new Error(`unexpected read ${functionName}`)
+      }) as never,
+    }
+    const wallet = await d.wallet(1)
+    const batchDeps: LoopExecutionDeps = {
+      ...d,
+      chain: () => chain,
+      wallet: async () => ({
+        ...wallet!,
+        batch: {
+          queued,
+          sendCalls: async (calls: readonly { to: Address; data: Hex }[]) => {
+            batches.push([...calls])
+            return "batch-1"
+          },
+          waitForCalls: async () => ({ status: "success" as const, hashes: ["0xhash" as Hex] }),
+        } as never,
+      }),
+    }
+    const result = await executeLoopReviewed(batchDeps, intent, { ...reviewed, pledge })
+    expect(result.status).toBe("success")
+    expect(sendTransaction).not.toHaveBeenCalled()
+    expect(batches).toHaveLength(1)
+    const names = batches[0]!
+      .filter((c) => c.to === ROUTER)
+      .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
+    expect(names).toEqual(["pledge", "loop"])
+    // The quote check simulated the pledge and the loop together.
+    expect(simulateCalls).toHaveBeenCalled()
+  })
+})

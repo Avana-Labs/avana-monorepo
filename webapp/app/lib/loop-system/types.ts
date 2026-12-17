@@ -235,6 +235,8 @@ export type LoopPosition = {
   debtReserveIds: string[]
   /** Whether the account holds other NFTs in the market (its debt is then shared). */
   sharesAccount: boolean
+  /** An LP NFT still in the wallet: the loop pledges it in the same batch (B1q). */
+  unpledged?: boolean
   /** When the loop was opened (ms); only the Sandbox engine records it. */
   openedAtMs?: number
   /** Collateral-token price (USD) at which the loop is liquidated; only the Sandbox engine computes it. */

@@ -110,7 +110,8 @@ export function ActionSelectStage({
           <div className="px-4 py-8" aria-busy="true" data-testid="action-select-loading">
             <div className="h-[41px]" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && nextStep ? null : filtered.length === 0 ? (
+          // With a next step, the button says it: no "No LP pledged · Pledge first" over it (reasons on the button).
           <div className="px-4 py-8 text-center">
             <div className="text-[14px] font-medium">{t(emptyTitle)}</div>
             <div className="mt-1 text-[13px] text-muted-foreground">{t(emptyDescription)}</div>
