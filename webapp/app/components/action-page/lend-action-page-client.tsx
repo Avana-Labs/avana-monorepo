@@ -190,14 +190,23 @@ export function LendActionPageClient({
     if (kind !== "deposit") return undefined
     const options = Object.values(session.state.markets)
       .filter((entry) => getWalletBalanceForLendMarket(session.state, walletId, entry) > 0)
-      .map((entry) => ({
-        id: entry.marketId,
-        label: entry.asset.symbol,
-        symbol: entry.asset.symbol,
-        sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
-      }))
-    return options.length > 1 ? options : undefined
-  }, [kind, session.state, walletId])
+      .map((entry) => {
+        const balance = getWalletBalanceForLendMarket(session.state, walletId, entry)
+        const price = priceFor(entry.asset.symbol) ?? entry.assetPriceUsd
+        return {
+          usd: price ? balance * price : 0,
+          id: entry.marketId,
+          label: entry.asset.symbol,
+          symbol: entry.asset.symbol,
+          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
+          balanceLabel: `${balance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${entry.asset.symbol}`,
+          balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
+        }
+      })
+    // Swap's order: the largest holding by USD value first.
+    options.sort((a, b) => b.usd - a.usd)
+    return options.length > 1 ? options.map(({ usd: _usd, ...option }) => option) : undefined
+  }, [kind, session.state, walletId, priceFor])
 
   useLayoutEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return

@@ -1,6 +1,7 @@
 "use client"
 
-import { Check, X } from "@/app/components/icons"
+import { useMemo, useState } from "react"
+import { Check, Search, X } from "@/app/components/icons"
 import type { HomeBorrowToken } from "@/app/lib/home-view-model"
 import { TokenBubble } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -27,15 +28,26 @@ export function TokenPickerDialog({
 }) {
   const { t } = useTranslation()
   const emptyLabel = t(STATUS_LINES.nothingToBorrow)
+  const [query, setQuery] = useState("")
+  // The Swap picker's search: by symbol or name, and Enter picks the top match.
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return tokens
+    return tokens.filter((token) => token.symbol.toLowerCase().includes(needle) || token.name.toLowerCase().includes(needle))
+  }, [query, tokens])
+  const setOpen = (next: boolean) => {
+    onOpenChange(next)
+    if (!next) setQuery("")
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className={PICKER_CONTENT_CLASS}>
         <div className="flex items-center justify-between px-4 pb-2 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
             type="button"
-            onClick={() => onOpenChange(false)}
+            onClick={() => setOpen(false)}
             aria-label={t("Close")}
             className="-mr-1 grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
@@ -43,8 +55,28 @@ export function TokenPickerDialog({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-1">
-          {tokens.map((token) => {
+        <div className="px-4 pb-1">
+          <div className="flex h-12 items-center gap-2.5 rounded-radius-lg bg-field-bottom px-3.5">
+            <Search className="size-5 shrink-0 text-muted-foreground" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || !query.trim() || !shown[0]) return
+                event.preventDefault()
+                setQuery("")
+                onSelect(shown[0].id)
+              }}
+              placeholder={t("Search tokens")}
+              aria-label={t("Search tokens")}
+              className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-2">
+          {shown.map((token) => {
             const isSelected = token.id === selectedTokenId
 
             return (
@@ -62,7 +94,16 @@ export function TokenPickerDialog({
                   <span className="truncate text-[16px] font-medium leading-6 text-foreground">{token.name}</span>
                   <span className="text-[13px] leading-5 text-muted-foreground">{token.symbol}</span>
                 </div>
-                {isSelected ? <Check className="h-3.5 w-3.5 text-foreground" /> : null}
+                {token.balanceLabel ? (
+                  <span className="text-right">
+                    {token.balanceUsdLabel ? (
+                      <span className="block font-data text-[16px] font-medium leading-6 text-foreground">{token.balanceUsdLabel}</span>
+                    ) : null}
+                    <span className="block font-data text-[13px] leading-5 text-muted-foreground">{token.balanceLabel}</span>
+                  </span>
+                ) : isSelected ? (
+                  <Check className="h-3.5 w-3.5 text-foreground" />
+                ) : null}
               </button>
             )
           })}

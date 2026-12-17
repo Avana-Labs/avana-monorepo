@@ -121,6 +121,14 @@ export function SwapAssetPickerDialog({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter picks the top match, as Uniswap's search does.
+                if (event.key !== "Enter" || !query.trim()) return
+                const top = owned[0] ?? others[0]
+                if (!top) return
+                event.preventDefault()
+                choose(top.id)
+              }}
               placeholder={t("Search tokens")}
               aria-label={t("Search tokens")}
               className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"

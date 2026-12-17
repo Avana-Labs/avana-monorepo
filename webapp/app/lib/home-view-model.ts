@@ -34,6 +34,8 @@ export type HomeBorrowToken = {
   subtitle: string
   borrowApr: number
   visual: HomeAssetVisual
+  balanceLabel?: string
+  balanceUsdLabel?: string
 }
 
 export type HomeClaimBreakdown = {

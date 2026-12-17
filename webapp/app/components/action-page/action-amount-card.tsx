@@ -103,6 +103,9 @@ export type ActionAssetOption = {
   symbol: string
   borrowSymbol?: string
   sublabel?: string
+  /** Wallet balance shown on the right of a token dialog row, as Swap's picker does ("25,000 USDC" over "$24,995"). */
+  balanceLabel?: string
+  balanceUsdLabel?: string
 }
 
 type ActionAmountCardProps = {
@@ -218,6 +221,8 @@ export function ActionAmountCard({
           symbol: option.symbol,
           subtitle: option.sublabel ?? "",
           borrowApr: 0,
+          balanceLabel: option.balanceLabel,
+          balanceUsdLabel: option.balanceUsdLabel,
           visual: { symbol: option.symbol, shortLabel: option.symbol.slice(0, 2), bgClassName: "bg-muted", textClassName: "text-foreground" },
         }))
       : undefined
