@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { searchTokens } from "@/app/lib/token-search"
 import { ChevronRight, Search } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -49,14 +50,12 @@ export function ActionSelectStage({
   const [query, setQuery] = useState("")
   const searching = query.trim() !== ""
   const filtered = useMemo(() => {
+    // Best match first, as in the Swap picker: ETH before Tether USD for "eth". A sublabel match (a Spoke name) comes last.
     const needle = query.trim().toLowerCase()
     if (!needle) return items
-    return items.filter(
-      (item) =>
-        item.name.toLowerCase().includes(needle) ||
-        item.symbol.toLowerCase().includes(needle) ||
-        item.sublabel?.toLowerCase().includes(needle),
-    )
+    const ranked = searchTokens(items, needle, (item) => item)
+    const bySublabel = items.filter((item) => !ranked.includes(item) && item.sublabel?.toLowerCase().includes(needle))
+    return [...ranked, ...bySublabel]
   }, [items, query])
   // A search that matches nothing is not an empty wallet: its copy ("No assets in your wallet") misled when an amount
   // was typed into the search box (QA F-036).
@@ -95,6 +94,12 @@ export function ActionSelectStage({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter picks the top match, as in the Swap picker.
+            if (event.key !== "Enter" || !searching || !filtered[0]) return
+            event.preventDefault()
+            onSelect(filtered[0].id)
+          }}
           placeholder={t(searchPlaceholder)}
           className="h-11 w-full rounded-full border border-[#e6e6e6] bg-[#fafafa] pl-11 pr-4 text-[14px] font-normal tracking-[-0.01em] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground/20 dark:border-border/60 dark:bg-surface-2 dark:focus:border-brand/30"
         />

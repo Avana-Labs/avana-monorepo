@@ -129,7 +129,10 @@ function buildSwapReceiptData(input: {
     rateLabel: "Received",
     rateValue: formatTokenAmount(input.outputAmount, input.outputSymbol),
     marketValue: input.provider ?? null,
-    platformFeeUsd: input.networkFeeUsd ?? syntheticNetworkFeeUsdFromHash(input.hash),
+    // The platform fee is Avana's front-end fee on the swap, as the review showed it; the network cost is its own row
+    // (the receipt printed the network cost as the platform fee: $0.24 vs the review's $2.11).
+    platformFeeUsd: frontendFeeUsd("swap", input.amountUsd),
+    networkCostLabel: `~ $${(input.networkFeeUsd ?? syntheticNetworkFeeUsdFromHash(input.hash)).toFixed(2)}`,
     block: syntheticBlockFromTime(input.dateMs),
     dateMs: input.dateMs,
     hash: input.hash,

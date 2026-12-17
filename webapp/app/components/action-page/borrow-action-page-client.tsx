@@ -344,7 +344,14 @@ export function BorrowActionPageClient({
 
   // A linked or kept market stands only while the wallet holds something there the action can use (or the page is that
   // pool's own); otherwise the wallet's largest account does, never a market it holds nothing in.
-  const keepsMarket = (id: string) => !picker || lockedToPage || !borrowAccounts.loaded || picker.holds(id)
+  // Remove keeps a linked pool the wallet has pledged in even while its debt blocks the removal, so the button says
+  // "Repay debt first" there instead of the page opening another pool (#60, 17 Dec run).
+  const keepsMarket = (id: string) =>
+    !picker ||
+    lockedToPage ||
+    !borrowAccounts.loaded ||
+    picker.holds(id) ||
+    (kind === "remove" && borrowAccounts.supplies.some((supply) => supply.pool.id === id))
   const fallbackMarketId = picker ? (picker.defaultId ?? "") : (session.collateralPools[0]?.id ?? "")
   const activeMarketId =
     hasInvalidInitialMarket && !picker
@@ -356,7 +363,12 @@ export function BorrowActionPageClient({
     [activeMarketId, assetId, kind, session.state],
   )
   // The wallet's LP in this pool is part of the key: after Get LP the pledge preview runs again (it said Insufficient LP).
-  const walletLpKey = String(walletLpBalancesUsd6?.[activeMarketId] ?? 0n)
+  // The preview's engine catches up with a Get LP a moment after the balance shows it, so a finished Get LP also asks
+  // for the preview again shortly after (it kept "Insufficient LP" until the amount was retyped, 17 Dec run).
+  const [lpRefresh, setLpRefresh] = useState(0)
+  // Odd while that catch-up runs: no preview is asked for, so the button waits instead of flashing "Insufficient LP".
+  const lpSyncing = lpRefresh % 2 === 1
+  const walletLpKey = `${String(walletLpBalancesUsd6?.[activeMarketId] ?? 0n)}:${lpRefresh}`
   const previewKey = JSON.stringify([
     amount,
     percent,
@@ -649,7 +661,11 @@ export function BorrowActionPageClient({
     if (!getLp || !marketId) return
     setLpMint({ marketId, state: "pending" })
     getLp(marketId).then(
-      () => setLpMint(null),
+      () => {
+        setLpMint(null)
+        setLpRefresh((n) => n + 1)
+        window.setTimeout(() => setLpRefresh((n) => n + 1), 1_000)
+      },
       () => setLpMint({ marketId, state: "failed" }),
     )
   }, [getLp, marketId])
@@ -851,6 +867,7 @@ export function BorrowActionPageClient({
     // preview stable across the submit lifecycle; rerunning here clears it and makes the
     // health-factor bar visibly jump.
     if (stage !== "configure" && stage !== "review" && stage !== "error") return undefined
+    if (lpSyncing) return undefined
     let cancelled = false
     const key = JSON.stringify([
       deferredAmount,
@@ -1102,6 +1119,7 @@ export function BorrowActionPageClient({
     stage,
     walletId,
     walletLpKey,
+    lpSyncing,
   ])
 
   useLayoutEffect(() => {
