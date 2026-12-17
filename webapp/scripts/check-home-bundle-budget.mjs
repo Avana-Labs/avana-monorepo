@@ -11,6 +11,7 @@ import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
+import vm from "node:vm"
 import { gzipSync } from "node:zlib"
 
 // 315 KiB: home measured 311 KiB on CI on 3 Dec 2026, after Sandbox mode, the network switcher, the settings menu and
@@ -23,15 +24,13 @@ const FORBIDDEN_GROUPS = {
   viem: ["viem/_esm", "viem/actions"],
 }
 
+/** Runs the manifest script the way Next's `evalManifest` does, so a change in how Next writes it cannot break the parse. */
 export function parseClientReferenceManifest(source) {
-  const assignment = source.lastIndexOf("= {")
-  if (assignment < 0) throw new Error("client-reference manifest has no assignment")
-  return JSON.parse(
-    source
-      .slice(assignment + 2)
-      .trim()
-      .replace(/;$/, ""),
-  )
+  const manifestGlobal = {}
+  vm.compileFunction(source, ["globalThis", "process"])(manifestGlobal, { env: {} })
+  const manifests = Object.values(manifestGlobal.__RSC_MANIFEST ?? {})
+  if (manifests.length !== 1) throw new Error(`client-reference manifest registers ${manifests.length} pages, expected 1`)
+  return manifests[0]
 }
 
 /**

@@ -24,6 +24,13 @@ describe("home bundle budget", () => {
     expect(manifest.entryJSFiles["[project]/app/page"]).toEqual(["static/page.js"])
   })
 
+  it("parses a manifest script with statements after the assignment, as Next 16.5 writes it", () => {
+    const manifest = parseClientReferenceManifest(
+      'globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {}; globalThis.__RSC_MANIFEST["/page"] = {"entryJSFiles":{"[project]/app/page":["static/page.js"]},"rscModuleMapping":{}}; globalThis.__RSC_MANIFEST["/page"].deploymentId = process.env.NEXT_DEPLOYMENT_ID ?? {};',
+    )
+    expect(manifest.entryJSFiles["[project]/app/page"]).toEqual(["static/page.js"])
+  })
+
   it("reads the layout and page entries named from the monorepo root, as every build names them (G-03)", () => {
     expect(
       collectInitialFiles({
