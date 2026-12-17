@@ -76,6 +76,7 @@ import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 import { useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 
@@ -1010,17 +1011,35 @@ export function LoopActionPageClient({
   // Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
-  // No pledged LP in this pool at all (#73): the next step is to pledge some, then come back to this loop.
+  // Nothing to loop with in this market (#73), shown before an amount is typed: the next step gets some, then comes
+  // back to this loop. A Sandbox loop is funded from the wallet's collateral token, so it swaps for it; a real loop
+  // pledges this pool's LP.
   const pledgeBand = unpledgedBand ?? market?.bands[0]
-  const nextStep: ActionNextStep | null = overBudget
-    ? openBudgetUsd <= 0.005 && market && pledgeBand
-      ? {
-          action: {
-            label: t("Pledge LP"),
-            href: actionPagePath("borrow", "supply", { market: pledgeBand.slug, return: pledgeReturnHref }),
-          },
-        }
-      : { reason: t("Insufficient balance") }
+  const fundingStep: ActionNextStep | null =
+    takesAmount && openingNew && session.positionsLoaded && market && openBudgetUsd <= 0.005
+      ? sandbox
+        ? loopSwapHref(market.token0.symbol, pledgeReturnHref)
+          ? {
+              action: {
+                label: t("Swap for {symbol}").replace("{symbol}", market.token0.symbol),
+                href: loopSwapHref(market.token0.symbol, pledgeReturnHref)!,
+              },
+            }
+          : // The Sandbox swaps a few tokens only: for any other collateral the button just says it is missing.
+            { reason: t(STATUS_LINES.noToken).replace("{symbol}", market.token0.symbol) }
+        : pledgeBand
+          ? {
+              action: {
+                label: t("Pledge LP"),
+                href: actionPagePath("borrow", "supply", { market: pledgeBand.slug, return: pledgeReturnHref }),
+              },
+            }
+          : null
+      : null
+  const nextStep: ActionNextStep | null = fundingStep
+    ? fundingStep
+    : overBudget
+    ? { reason: t("Insufficient balance") }
     : openingNew || position != null || !session.positionsLoaded
       ? null
       : isExitKind
@@ -1225,4 +1244,12 @@ export function LoopActionPageClient({
       ) : null}
     </ActionPageShell>
   )
+}
+
+/** The swap that buys a Sandbox loop's collateral token, coming back to the loop after; null when it can't be swapped. */
+function loopSwapHref(symbol: string, returnHref: string) {
+  const asset = SWAP_ASSETS.find(
+    (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
+  )
+  return asset ? `/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
 }
