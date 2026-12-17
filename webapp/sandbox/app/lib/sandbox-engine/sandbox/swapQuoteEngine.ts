@@ -13,7 +13,8 @@
  *   minOutput   = estOutput × (1 − slippageBps/10_000)
  */
 
-export const SWAP_FEE_BPS = 30
+/** Avana's stated swap fee (`frontendFeeBps("swap")`): the review, the receipt and Sepolia all show 10 bps. */
+export const SWAP_FEE_BPS = 10
 export const SWAP_PROVIDER = "CoW Protocol"
 export const SWAP_CHAIN_ID = 1
 export const SWAP_QUOTE_TTL_MS = 120_000

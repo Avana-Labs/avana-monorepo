@@ -853,7 +853,8 @@ export function BorrowActionPageClient({
   // largest account the action acts on, chosen as a pick would be. An asset page's picker keeps to the markets that
   // lend its asset (never an unrelated one), and a pool page's sidebar keeps its pool.
   const defaultMarketId = picker?.defaultId ?? null
-  const marketHeld = Boolean(marketId && picker?.holds(marketId))
+  // keepsMarket's rule: Remove stays on a linked pool the wallet pledged in even while debt blocks it (#60).
+  const marketHeld = Boolean(marketId && picker && keepsMarket(marketId))
   useEffect(() => {
     if (!picker || !borrowAccounts.loaded || isHomeZeroState || lockedToPage) return
     if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return

@@ -30,7 +30,8 @@ describe("Sandbox swap quotes on a local or test stack", () => {
     expect(quote.provider).toBe("Sandbox")
     expect(quote.estimatedOutputAmount).toBeGreaterThan(0)
     // The app reads the fee in the input token: 30 bps of 1,000 USDC.
-    expect(quote.feeAmount).toBeCloseTo(3, 9)
+    // Avana's stated 10 bps swap fee, in the input token.
+    expect(quote.feeAmount).toBeCloseTo(1, 9)
     expect((await calls.getIndicativeQuote(request)).status).toBe("valid")
   })
 

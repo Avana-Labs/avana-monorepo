@@ -180,7 +180,7 @@ export const SWAP_PAIRS: SwapPair[] = ROUTED_ASSET_IDS.flatMap((inputAssetId) =>
     outputAssetId,
     isEnabled: true,
     provider: "CoW Protocol",
-    feeBps: 30,
+    feeBps: 10,
   })),
 )
 

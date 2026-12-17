@@ -754,7 +754,9 @@ async function assertBorrowCollateralConserved(
       : undefined
     const exceeds =
       next.tokens !== undefined && ownedTokens !== undefined
-        ? next.tokens > ownedTokens * (1 + 1e-9) + 1e-12
+        ? // A pledge is typed in USD and turned into tokens at the live LP price, which moves a little between the
+          // balance read and the confirm: Max on a whole USDC/USDT balance came out a hair over and was refused (#48).
+          next.tokens > ownedTokens * 1.005 + 1e-12
         : // The stored USD is frozen at claim while the pledge is valued live, so Max at a slightly higher LP price
           // failed (S14). Allow 1% of drift; LP tokens stay the exact check whenever rows carry them.
           next.usd > ownedUsd * 1.01 + 0.02
