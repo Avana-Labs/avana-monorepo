@@ -62,13 +62,13 @@ harmless; the test named is the evidence.
 | Suite | Gap | Action |
 |---|---|---|
 | `LiquidationModule.invariant` | Passed even if no liquidation ever landed; any revert of `liquidate` other than a backing revert was swallowed | Added `test_handlerLandsALiquidation` and `invariant_unhealthyAccountsCanBeLiquidated` |
-| `certora/specs/LPVaultV3.spec` `creditWithinFloorCredit` | Assumes `creditSuperadditive`, one of the 14 `FloorCreditMath` rules with no recorded proof; no Foundry test covered it | Added `testFuzz_creditSuperadditiveInLiquidity`. The Certora rule still needs a run. |
-| Certora, all specs | No rule mentioned the re-mint entitlement (`_settleRemintEntitlement`, `consumeRemintEntitlement`) | Wrote `certora/specs/LiquidationRemint.spec` and its conf (3 rules, passes the methods check, not yet run). The entitlement a liquidation creates and the market-wide sum stay with `invariant_entitlementsWithinUnsuppliedCredit`: the sum is private. |
+| `certora/specs/LPVaultV3.spec` `creditWithinFloorCredit` | Assumes `creditSuperadditive`, one of the 14 `FloorCreditMath` rules with no recorded proof; no Foundry test covered it | Added `testFuzz_creditSuperadditiveInLiquidity`. The Certora rule is now proved (Certora section). |
+| Certora, all specs | No rule mentioned the re-mint entitlement (`_settleRemintEntitlement`, `consumeRemintEntitlement`) | Wrote `certora/specs/LiquidationRemint.spec` and its conf (3 rules, proved on 17 December). The entitlement a liquidation creates and the market-wide sum stay with `invariant_entitlementsWithinUnsuppliedCredit`: the sum is private. |
 | `LPVault.Credit.invariant` | The `accrueAndCollect` action never landed: its `vm.prank` was consumed by an argument read, so every fee collection reverted unauthorized and the campaign swallowed it | Fixed the handler; added `test_handlerLandsEveryAction`. The six invariants hold with fee collection landing. |
 | `LoopHook.invariant` | Both actions swallow every revert; no reach test | Added `test_handlerLandsALoopAndAnUnwind` |
 | `LiquidationModule.invariant` | Runs on a mock position manager and a mock Spoke; a pool price away from the oracle price was exercised by one integration test | Added `testFuzz_poolAwayFromOracle_payoutCoversTheSeizedUnits` (real v3 pool, pinned Aave V4, 1,000 ticks) and `test_partialLiquidationThenSync_restoresSupplyToCreditOnce` |
 | `AvanaUmbrella` unit tests | `ZeroAmount` had no test at all; `NothingScheduled` was tested at one of its four sites | Added `test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts`, `test_cancelledEscrowWithdrawalCannotBeExecuted` |
-| Certora confs with no recorded proof | `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`; `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Open, WSL runs |
+| Certora confs with no recorded proof | `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`; `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Run on 17 December: the first five and `LiquidationMath` are proved; the three `LPOracle` confs, `LoopHook` and the `PlatformFlow` rule stay open (Certora section) |
 
 ## M-gate: the mutants that survived the slow mutation gate on main
 
@@ -130,6 +130,52 @@ checks pass, all but two in 83 to 145 seconds. The five checks of `FloorCreditMa
 
 `test/fuzz/LoopHookFee.fuzz.t.sol` checks the same properties by fuzzing (5,000 runs each pass), in case a solver
 budget in CI cuts a check short.
+
+## Certora, local runs of 17 December
+
+A locally built Prover in WSL, no key, one conf at a time, on a copy of this branch. No rule found a violation of the
+code. Eight rule failures were spec gaps (below) and are fixed in the specs; three rules that did not finish were
+rewritten as proven lemmas plus one linear step.
+
+| Conf | Result | Time |
+|---|---|---|
+| `LiquidationRemint` (new) | Pass, 3 of 3 | 179 s |
+| `FloorCreditMath` | Pass, 25 of 25, run in groups | 14 to 28 s a group after the rewrites |
+| `LPVaultV3`, rule `creditWithinFloorCredit` | Pass on all 8 methods | 88 s |
+| `VaultToken` | Pass, 7 of 7 | 37 s |
+| `Hub` | Pass, 2 of 2 | 139 s |
+| `AaveAdapterRouting` | Pass, 3 of 3 | 70 s |
+| `AaveAdapterAccounts` | Pass, 6 of 6, after the spec fixes | 139 s |
+| `RiskModuleBands` | Pass, all rules, after the spec fixes | 127 s |
+| `LiquidationMath` (rerun) | Pass, 6 of 6 | 14 s |
+| `LPOracle` | Timed out at a 7-minute cap; not proven here | 420 s |
+| `LPOracleSummaries` | Timed out at a 6-minute cap; not proven here | 360 s |
+| `LPOracleSummariesPrecise` | Stopped after 5 minutes with 0 of 4 rules done: WSL was close to out of memory | stopped |
+| `LoopHook` (rerun), `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Not run: the time allowed for Certora ended | |
+
+The three `LPOracle` confs need a longer budget than this round allowed and more memory than WSL's 4 GB leaves
+beside the Prover; the last recorded state of `LoopHook` is 18 of 18 before the code changes of 2 December.
+
+`FloorCreditMath`. `token0SideSuperadditive` did not finish in 30 minutes (it divides by the symbolic `x * y`), and
+`creditValueCoveredBelowPosition` and `creditValueCoveredAbovePosition` made no progress in 13 minutes. Each is now
+lemmas over fresh variables (`floorSuperadditive`, `productDistributes`, `unit0Positive`, `bandValueBounds`, and the
+existing product and division lemmas) applied to the rule's own terms as a `require`, with one linear assertion.
+`creditSuperadditive`, which `LPVaultV3.creditWithinFloorCredit` assumes, is proved with both of its side rules.
+
+`AaveAdapterAccounts`, triage of the failures. None is a violation of the code.
+
+| Failure | Cause | Fix in the spec |
+|---|---|---|
+| `borrowOnlyFromOwnAccount`; `onlyPositionOwnerChangesPosition` on `addLiquidity`; `accountOnlyCreatedForCaller` on `pledge` and `allowWithdraw` | The rules took `msg.sender` as the wallet. A call from `ROUTER` acts for the wallet in its calldata suffix (`_msgSender`), by design. | The rules take a wallet calling directly, as `PlatformFlow.spec` does; the router path is tested in `AvanaBorrowRouter.unit.t.sol`. The router is never a withdrawal operator: it has no `onWithdrawAllowed`. |
+| `onlyPositionOwnerChangesPosition` on `withdraw` | The `settleWithdrawal` call to the LiquidationModule (and the other re-mint calls) had no summary, so the Prover rewrote the position record in the middle of a full withdrawal. | The calls are summarized (they write only the module); the owner is read before the call. |
+| Vacuous on `borrowForLoop`, `addForLoop`, `repayForLoop`, `withdrawForLoop` | They always revert in a new transaction: no loop is open. | Left out of the parametric rules; new rule `loopEntryPointsRevertOutsideALoop` proves that revert. |
+
+`RiskModuleBands`, triage of the failures. None is a violation of the code; the spec predates re-listing.
+
+| Failure | Cause | Fix in the spec |
+|---|---|---|
+| `listPoolCustomBandContainsListingPrice` | The rule priced the market at `_nextMarketId`; on a first listing `listPool` prices the Custom range market, one ID later. | The rule prices the Custom range market's ID. |
+| `listPoolCustomBandNarrowerThanFullRange`, `listPoolFullRangeIsUsableTicks` | On a re-listing `listPool` returns the pool's existing Full range market, which the Prover starts with any band. | The rules cover a first listing; the existing market's band never changes (`listedBandNeverChanges`). |
 
 ## Gas
 
