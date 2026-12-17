@@ -122,6 +122,7 @@ export function loopBlockedCta(t: Translate, reason: string | undefined): string
     return t("Choose a new leverage")
   if (r.includes("full close")) return t("Use Close")
   if (r.includes("too small to unwind")) return t("Change too small")
+  if (r === "amount too small" || r.includes("must be positive")) return t("Amount too small")
   if (r.includes("no debt to repay")) return t("Nothing to repay")
   if (r.includes("no liquidity")) return t("No liquidity to use")
   if (r.includes("at the current price")) return t("Not possible at this price")
