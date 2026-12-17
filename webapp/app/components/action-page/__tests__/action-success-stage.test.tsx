@@ -181,7 +181,7 @@ describe("ActionSuccessStage explorer link", () => {
 
   beforeEach(() => resetIntentTokenHintsForTests())
 
-  it("links a mined hash to Etherscan and remembers its token for the Activity row", async () => {
+  it("links a mined hash to its transaction page, Etherscan on the button, and remembers its token", async () => {
     render(
       <DisplayPreferencesProvider>
         <ActionSuccessStage success={success(MINED, 11155111)} />
@@ -192,7 +192,8 @@ describe("ActionSuccessStage explorer link", () => {
     expect(button).toHaveAttribute("target", "_blank")
     const hashLinks = screen.getAllByTitle(MINED).filter((node) => node.tagName === "A")
     expect(hashLinks.length).toBeGreaterThan(0)
-    for (const link of hashLinks) expect(link).toHaveAttribute("href", `https://sepolia.etherscan.io/tx/${MINED}`)
+    // #30: the hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
+    for (const link of hashLinks) expect(link).toHaveAttribute("href", `/transactions/${MINED}`)
     const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
     expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })
   })
