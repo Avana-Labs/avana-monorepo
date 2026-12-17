@@ -63,6 +63,25 @@ harmless; the test named is the evidence.
 | `AvanaUmbrella` unit tests | `ZeroAmount` had no test at all; `NothingScheduled` was tested at one of its four sites | Added `test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts`, `test_cancelledEscrowWithdrawalCannotBeExecuted` |
 | Certora confs with no recorded proof | `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`; `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Open, WSL runs |
 
+## M-gate: the mutants that survived the slow mutation gate on main
+
+Run 50040073610 left 8 mutants alive (9 lines: the pool id has two). Each was applied by hand, the test named was run
+and failed, and the source file was restored. No mutant is reachable as a bug in the real code.
+
+| Mutant | Why it survived | Killed by |
+|---|---|---|
+| `AaveAdapter`: `LOOP_AUTHORIZATION...tstore(bytes32(0))` removed (after `loop`, and after `deleverage`/`close`) | No test reused an authorization in the transaction that opened it. A check made from the test contract after the call returns passes with or without the clear, because separate top-level test calls do not share transient storage. | `test_authorization_cannotBeReusedLaterInTheSameTransaction`: a contract wallet batches the loop call and a second executor call back; repay, partial withdrawal, NFT release and borrow are each refused. Kills both sites. |
+| `AaveAdapter`: `msg.data[msg.data.length - 20:]` to `msg.data[msg.data.length/20:]` | No unit test called through the router suffix. | `test_multicall_fromTheRouterActsForTheSuffixedWallet`. The `>= 24` length bound itself cannot be observed: every function that reads the caller takes at least one argument, so its calldata is 36 bytes or more. |
+| `AaveConfigLogic.checkBacking`: `issued > credit` to `credit > issued` | The file's mutants run against `test/{unit,fuzz}/RiskModule*`, which never reached the check. | `RiskModule.Backing.unit.t.sol`: refused at 101 against 100, passes at equality and with credit above, and a fuzz over both. |
+| `RiskModule.activateMarket`: `pm.fullRange = marketId` to `= 1` | Every test's full range market was market 1. | `test_activateMarket_fullRangeOfASecondPoolKeepsItsOwnRoute` (market 3). |
+| `LiquidationModule._deficitUnits`: `value(...) + 2` to `value(...)**2` | With both pool tokens at $1 and 18 decimals `value(1, 1)` is 2, and `2 + 2 == 2 ** 2`: the mutant was equivalent on the fixture. | `LiquidationModule.DustMargin.unit.t.sol`, token0 at $3: the margin is exactly 6 and the units are the debt left plus it. |
+| `UniswapV4Integration.registerHookedPool`: `poolId = keccak256(abi.encode(key))` removed, or `= 0` | No hooked-pool test matched the file's glob `test/{unit,fuzz,integration}/LPVault*`. | `test_registerHookedPool_storesTheKeyUnderItsHash` and the refusal tests, which expect the exact id. The hookless site was already killed. |
+| `UniswapV4Integration.revokeHook`: `_approvedHooks[hook] = false` removed | Same: no test of a revocation in the glob. | `test_revokeHook_clearsTheApproval`, `test_registerHookedPool_refusesARevokedHook`. |
+| `UniswapV4Integration._checkHook`: `&` to `**` on `FORBIDDEN_HOOK_FLAGS` | Same: no approval of a hook in the glob. | Any approval (the suite's `setUp`); `test_setHookApproval_refusesAHookWithoutCodeOrWithARemovalFlag` tries each of the six forbidden bits. |
+
+The hooked-pool tests were renamed to `test/integration/LPVault.UniswapV4HookedPool.integration.t.sol` so the gate runs
+them against `UniswapV4Integration`. Gambit itself was not rerun.
+
 ## Gas
 
 Measured with `forge test --gas-report` on `MarketLifecycle.AaveV4.integration.t.sol` (Uniswap v3 position, pinned Aave V4).

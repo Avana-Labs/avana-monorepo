@@ -302,6 +302,9 @@ contract AaveAdapterLoopAuthorizationTest is AaveAdapterTestBase {
     }
 
     /// @notice The authorization ends with the call that opened it.
+    /// @dev Each call below is its own top-level call, which does not share transient storage with the one before, so
+    /// this alone does not show that the adapter clears it: `test_authorization_cannotBeReusedLaterInTheSameTransaction`
+    /// does.
     function test_authorization_isClearedWhenTheCallReturns() public {
         executor.set(LoopExecutorStub.Action.Repay, 1e16, address(0));
         _deleverage();
