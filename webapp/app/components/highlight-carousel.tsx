@@ -45,11 +45,10 @@ type HighlightCarouselProps = {
   durationSeconds?: number
   onHoverChange?: (hovered: boolean) => void
   syncKey?: string
-  /** S45: show whole cards only: the row is as wide as the cards that fit, and it moves one card at a time. */
+  /** Cards sized so whole cards fill the row; the row drifts like every other marquee. */
   wholeCards?: boolean
 }
 
-const WHOLE_CARD_STEP_EVERY_MS = 4_000
 const WHOLE_CARD_MIN_PX = 340
 
 export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCarouselProps>(function HighlightCarousel(
@@ -67,7 +66,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 ) {
   const [fitWidth, setFitWidth] = useState<number | null>(null)
   const [allFit, setAllFit] = useState(false)
-  const stepRef = useRef<(direction: -1 | 1) => void>(() => {})
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
@@ -83,7 +81,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   const dragRef = useRef<{ pointerId: number; startX: number; startTrackX: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)", false, true)
-  const paused = hovered || dragging || reduceMotion || !isVisible
+  // Every card already in view (two Sepolia markets): the row stays still rather than showing its copy.
+  const paused = hovered || dragging || reduceMotion || !isVisible || (wholeCards && allFit)
 
   /** Moves the track to `nextX`, wrapped into one sequence width so manual scrolling loops too. */
   const moveTrackTo = useCallback(
@@ -190,8 +189,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
         } else if (paused) {
           // The step has ended: the pause takes hold now.
           return
-        } else if (wholeCards) {
-          previousTime = time
         } else if (previousTime !== null) {
           const speed = sequenceWidth / durationSeconds
           // Clamp the frame delta. During load/hydration rAF frames get starved, so
@@ -220,14 +217,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 
     frameId = requestAnimationFrame(animate)
     return () => cancelAnimationFrame(frameId)
-  }, [durationSeconds, paused, syncKey, wholeCards])
-
-  // Whole cards: one card forward every few seconds, resting on a card edge.
-  useEffect(() => {
-    if (!wholeCards || paused || allFit) return
-    const id = window.setInterval(() => stepRef.current(1), WHOLE_CARD_STEP_EVERY_MS)
-    return () => window.clearInterval(id)
-  }, [allFit, paused, wholeCards])
+  }, [durationSeconds, paused, syncKey])
 
   // Whole cards: the row is as wide as the cards that fit in the space, so no card is cut at either edge.
   useLayoutEffect(() => {
@@ -363,17 +353,13 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     [moveTrackTo, reduceMotion],
   )
   useImperativeHandle(ref, () => ({ step }), [step])
-  useEffect(() => {
-    stepRef.current = step
-  }, [step])
 
   return (
     <div
       ref={viewportRef}
       className={cn(
         "relative w-full touch-pan-y overflow-hidden",
-        !wholeCards &&
-          "[mask-image:linear-gradient(to_right,transparent_0,black_1rem,black_calc(100%-1rem),transparent_100%)]",
+        "[mask-image:linear-gradient(to_right,transparent_0,black_1rem,black_calc(100%-1rem),transparent_100%)]",
         dragging && "cursor-grabbing select-none",
         className,
       )}
