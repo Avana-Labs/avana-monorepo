@@ -10,6 +10,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type CSSProperties,
   type ReactNode,
 } from "react"
 import { cn } from "@/lib/utils"
@@ -49,6 +50,7 @@ type HighlightCarouselProps = {
 }
 
 const WHOLE_CARD_STEP_EVERY_MS = 4_000
+const WHOLE_CARD_MIN_PX = 340
 
 export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCarouselProps>(function HighlightCarousel(
   {
@@ -223,17 +225,16 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     const sequence = sequenceRef.current
     if (!wholeCards || !parent || !sequence) return
     const fit = () => {
-      const card = sequence.firstElementChild as HTMLElement | null
-      if (!card) return
+      // S45: whole cards fill the row with no gap: as many as fit at ~340px, each stretched to share the width.
       const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
-      const step = card.offsetWidth + gap
-      const count = Math.max(1, Math.floor((parent.clientWidth + gap) / step))
-      setFitWidth(count * step - gap)
+      const style = getComputedStyle(parent)
+      const width = parent.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
+      const count = Math.max(1, Math.floor((width + gap) / (WHOLE_CARD_MIN_PX + gap)))
+      setFitWidth(Math.floor((width - (count - 1) * gap) / count))
     }
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(parent)
-    observer.observe(sequence)
     return () => observer.disconnect()
   }, [wholeCards])
 
@@ -352,7 +353,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       onPointerCancel={endDrag}
       onClickCapture={onClickCapture}
       onDragStart={(event) => event.preventDefault()}
-      style={wholeCards && fitWidth ? { maxWidth: fitWidth } : undefined}
+      style={wholeCards && fitWidth ? ({ "--whole-card-w": `${fitWidth}px` } as CSSProperties) : undefined}
     >
       {/* Left padding offsets the mask's left fade zone so the leading card is
           fully visible at rest; it sits outside the measured sequence so the

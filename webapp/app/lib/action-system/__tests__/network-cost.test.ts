@@ -13,7 +13,7 @@ describe("Sandbox network cost", () => {
     expect(await loadSandboxSwapFeeUsd()).toBe(swapFee)
     expect(sandboxNetworkCostUsd("swap", swapFee)).toBe(swapFee)
     expect(sandboxNetworkCostUsd("loop-open", swapFee)).toBeCloseTo(
-      (swapFee * ACTION_GAS_UNITS["loop-open"]) / ACTION_GAS_UNITS.swap,
+      (swapFee * ACTION_GAS_UNITS["loop-open"]) / 180_000,
     )
   })
 })
