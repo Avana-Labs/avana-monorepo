@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient } from "../ask-ai-page-client"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
+const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
+
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: (_query: unknown, args: unknown) =>
     args === "skip" ? undefined : { used: 0, limit: 20, resetsAt: Date.now() + 60_000 },
-  usePaginatedQuery: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
+  usePaginatedQuery: () => ({ results: [], status: threadListStatus.value, loadMore: vi.fn() }),
   useMutation: () => async () => ({ threadId: "thread-test", title: "New Chat" }),
 }))
 
@@ -16,7 +18,11 @@ vi.mock("@convex-dev/agent/react", () => ({
   useUIMessages: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
 }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  threadListStatus.value = "Exhausted"
+  window.sessionStorage.clear()
+})
 
 describe("AskAIPageClient", () => {
   it("renders the public empty state and scoped suggestions", () => {
@@ -31,6 +37,24 @@ describe("AskAIPageClient", () => {
     expect(screen.queryByRole("button", { name: "Add attachment" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveAttribute("maxlength", "2000")
+  })
+
+  it("shows the welcome at once while the chat list loads, with no chat to reopen", () => {
+    threadListStatus.value = "LoadingFirstPage"
+    render(<AskAIPageClient />)
+
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
+  })
+
+  it("reopening a stored chat shows the message skeleton with the composer at the bottom, no starter chips", () => {
+    threadListStatus.value = "LoadingFirstPage"
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "t1")
+    render(<AskAIPageClient />)
+
+    expect(screen.getByTestId("ask-ai-thread-skeleton")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Positions: Analyze my positions/i })).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" }).closest(".mt-auto")).not.toBeNull()
   })
 
   it("previews the suggestion prompt in the composer on hover", async () => {

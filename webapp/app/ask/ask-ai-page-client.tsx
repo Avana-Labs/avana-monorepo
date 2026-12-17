@@ -941,8 +941,9 @@ export function AskAIPageClient({
           displayName={displayName}
           guest={guest}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
+          // The message skeleton only while a chat is opening: a new chat has nothing to load, so it shows the welcome.
           loading={
-            threadPageStatus === "LoadingFirstPage" ||
+            (Boolean(activeThreadId) && threadPageStatus === "LoadingFirstPage") ||
             (Boolean(resolvedActiveThreadId) && messagePageStatus === "LoadingFirstPage")
           }
           usage={
