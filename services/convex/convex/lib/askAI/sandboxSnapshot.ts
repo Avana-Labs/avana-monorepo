@@ -103,14 +103,23 @@ function sandboxBase(snapshot: SandboxSnapshot) {
   return { simulated: true as const, dataSource: "sandbox" as const, note: SANDBOX_DATA_NOTE, asOf: snapshot.asOf }
 }
 
-/** The Borrow product's own figures (loops are separate products), for capacity and risk. */
+/**
+ * Capacity and risk figures as the Portfolio panel shows them (S6): every loan, the Borrow accounts' and the loops'
+ * outside them, so "What is my health factor?" answers the panel's Health and Borrowed, never "no borrow positions".
+ */
 function borrowFigures(snapshot: SandboxSnapshot) {
-  const collateralValueUsd = cents(sum(snapshot.borrow.map((row) => row.collateralUsd)))
-  const totalBorrowedUsd = cents(sum(snapshot.borrow.map((row) => row.debtUsd)))
+  const collateralValueUsd = cents(
+    sum(snapshot.borrow.map((row) => row.collateralUsd)) + sum(snapshot.loops.map((row) => row.collateralUsd)),
+  )
+  const totalBorrowedUsd = cents(
+    Math.max(snapshot.borrowedUsd, sum(snapshot.borrow.map((row) => row.debtUsd)) + sum(snapshot.loops.map((row) => row.debtUsd))),
+  )
   const availableBorrowCapacityUsd = cents(snapshot.availableToBorrowUsd)
   return {
     availableBorrowCapacityUsd,
-    healthFactor: lowest(snapshot.borrow.map((row) => row.healthFactor)),
+    healthFactor:
+      snapshot.lowestHealthFactor ??
+      lowest([...snapshot.borrow.map((row) => row.healthFactor), ...snapshot.loops.map((row) => row.healthFactor)]),
     totalBorrowedUsd,
     borrowCapacityUsd: cents(totalBorrowedUsd + availableBorrowCapacityUsd),
     collateralValueUsd,
@@ -147,8 +156,6 @@ export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
 
 /** The portfolio tool's answer: the same totals and rows a wallet portfolio carries, so the same card shows it. */
 export function sandboxPortfolio(snapshot: SandboxSnapshot) {
-  // The wallet rows' total when the tab's wallet figure is missing, so Liquid is never $0 beside a funded wallet.
-  const liquid = cents(Math.max(snapshot.walletUsd, sum(snapshot.wallet.map((row) => row.valueUsd))))
   const lend = cents(snapshot.suppliedUsd)
   // Borrow net value is collateral minus debt, from the rows themselves, so debt is never counted as value.
   const borrowNet = cents(
@@ -157,14 +164,16 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       0,
     ) + snapshot.loops.reduce((sum, loop) => sum + loop.collateralUsd - loop.debtUsd, 0),
   )
-  // The Portfolio hero's own net value, so Ask AI and the Portfolio always show the same figure.
+  // The Portfolio hero's own net value, so Ask AI, the Portfolio and the header always show the same figure (S12).
   const net = cents(snapshot.netValueUsd)
   return {
     ...sandboxBase(snapshot),
     totals: {
       lendNetValueUsd: lend,
       borrowNetValueUsd: borrowNet,
-      liquidNetValueUsd: liquid,
+      // Liquid is what the hero's net value holds beyond Lend and Borrow, so the three parts add up to that net value
+      // (toCentsTotals rebuilds the net from them).
+      liquidNetValueUsd: cents(Math.max(0, net - lend - borrowNet)),
       netValueUsd: net,
       totalDebtUsd: cents(snapshot.borrowedUsd),
       availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),

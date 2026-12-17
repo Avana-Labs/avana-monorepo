@@ -82,3 +82,32 @@ export function grantRows(
   }
   return rows
 }
+
+/** The row a faucet line fills: "… LP" lines are positions, "token …" lines tokens, any other line gas. */
+function lineRow(line: string): GrantRowId {
+  if (line.endsWith(" LP")) return "positions"
+  if (line.startsWith("token ")) return "tokens"
+  return "gas"
+}
+
+/**
+ * The rows with the faucet's own confirmations folded in (Sepolia #7): a row whose every line confirmed, once the
+ * faucet has moved on to a later row, is done even while the wallet read still lags; the next row then waits.
+ */
+export function withConfirmedLines(
+  rows: GrantRows,
+  lines: readonly { line: string; phase: string }[],
+): GrantRows {
+  if (lines.length === 0) return rows
+  const next = { ...rows }
+  GRANT_ROW_IDS.forEach((id, index) => {
+    const own = lines.filter((entry) => lineRow(entry.line) === id)
+    const later = lines.some((entry) => GRANT_ROW_IDS.indexOf(lineRow(entry.line)) > index)
+    if (own.length > 0 && later && own.every((entry) => entry.phase === "confirmed")) next[id] = "done"
+  })
+  if (GRANT_ROW_IDS.some((id) => rows[id] === "waiting")) {
+    const firstOpen = GRANT_ROW_IDS.find((id) => next[id] !== "done")
+    for (const id of GRANT_ROW_IDS) if (next[id] !== "done") next[id] = id === firstOpen ? "waiting" : "pending"
+  }
+  return next
+}

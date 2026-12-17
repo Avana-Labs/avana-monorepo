@@ -19,7 +19,7 @@ function setup() {
 
 const SNAPSHOT: SandboxSnapshot = {
   asOf: 1_765_000_000_000,
-  netValueUsd: 12_500,
+  netValueUsd: 17_300,
   walletUsd: 2_000,
   suppliedUsd: 7_300,
   borrowedUsd: 4_000,
@@ -106,7 +106,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(portfolio).toMatchObject({
       simulated: true,
       dataSource: "sandbox",
-      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 12_500 },
+      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 17_300 },
     })
     expect(portfolio.walletRequired).toBeUndefined()
     expect(portfolio.borrow).toEqual([
@@ -114,21 +114,21 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
       expect.objectContaining({ symbol: "GHO", valueUsd: 3_000, state: "debt" }),
     ])
 
-    // The Borrow product's own figures: the loop's debt is not Borrow debt.
+    // Every loan, as the panel shows it (S6): the Borrow account and the loop outside it.
     expect(await t.query(internal.askAITools.borrowCapacityForTurn, { turnId })).toMatchObject({
       simulated: true,
       capacity: {
         availableBorrowCapacityUsd: 1_500,
         healthFactor: 1.62,
-        totalBorrowedUsd: 3_000,
-        borrowCapacityUsd: 4_500,
-        collateralValueUsd: 8_000,
-        currentLtv: 0.375,
+        totalBorrowedUsd: 4_000,
+        borrowCapacityUsd: 5_500,
+        collateralValueUsd: 12_000,
+        currentLtv: 4_000 / 12_000,
       },
     })
     expect(await t.query(internal.askAITools.positionRiskForTurn, { turnId })).toMatchObject({
       simulated: true,
-      engine: { borrow: { healthFactor: 1.62, totalBorrowedUsd: 3_000 } },
+      engine: { borrow: { healthFactor: 1.62, totalBorrowedUsd: 4_000 } },
       loops: [{ pair: "wstETH / WETH", debtSymbol: "WETH" }],
     })
     // 5,000 at 5% and 2,300 at 2% over 365 days.

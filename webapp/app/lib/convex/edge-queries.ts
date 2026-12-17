@@ -19,6 +19,7 @@ export const EDGE_QUERIES: ReadonlySet<string> = new Set([
   "collateralMarkets:listForWallet",
   "loop:markets",
   "loop:market",
+  "wallet/positions:borrowCatalog",
 ])
 
 /** Seconds the CDN serves a copy before refreshing it in the background. */

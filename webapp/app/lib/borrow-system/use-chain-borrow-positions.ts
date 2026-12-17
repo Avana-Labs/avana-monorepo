@@ -1,5 +1,6 @@
 "use client"
 
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 import { useCallback, useEffect, useMemo, useRef } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
 import { zeroAddress, type Address, type PublicClient } from "viem"
@@ -208,8 +209,9 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
   const discovery = useMemo(() => wallet && createBorrowAccountDiscovery(wallet), [wallet])
   const { isAuthenticated } = useConvexAuth()
   const principal = useQuery(api.wallet.positions.borrowPrincipal, wallet && isAuthenticated ? { wallet } : "skip")
-  const catalog = useQuery(api.wallet.positions.borrowCatalog, wallet ? {} : "skip")
-  const pointers = useQuery(api.wallet.positions.borrowAccountPointers, wallet ? { wallet } : "skip")
+  // The catalog paints from the edge copy, the wallet's pointers from this device's last answer (Sepolia #1).
+  const catalog = useFastQuery(api.wallet.positions.borrowCatalog, wallet ? {} : "skip")
+  const pointers = useFastQuery(api.wallet.positions.borrowAccountPointers, wallet ? { wallet } : "skip", { persist: true })
   const refs = useMemo<BorrowAccountsResult | undefined>(() => {
     if (!catalog || !pointers) return
     const slugs = new Map(catalog.markets.map((m) => [`${m.chainId}:${m.integrationId}:${m.marketId}`, m.poolSlug]))

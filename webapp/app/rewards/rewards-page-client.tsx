@@ -403,6 +403,7 @@ export function RewardsPageClient() {
               claimHref={redeemHref}
               redeemMinPoints={rewards?.redemption.pointsPerStep}
               variant="hero"
+              loading={Boolean(walletId) && rewards === undefined}
             />
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">

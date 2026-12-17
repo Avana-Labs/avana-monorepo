@@ -75,3 +75,17 @@ describe("grant rows after the click", () => {
     expect(holdsWholeGrant({ gas: true, tokens: true, positions: true })).toBe(true)
   })
 })
+
+describe("withConfirmedLines", () => {
+  it("marks tokens done once every token line confirmed and the LP lines began", async () => {
+    const { withConfirmedLines } = await import("../grant-progress")
+    const rows = { gas: "done", tokens: "waiting", positions: "pending" } as const
+    const lines = [
+      { line: "gas", phase: "confirmed" },
+      { line: "token USDC", phase: "confirmed" },
+      { line: "Loop LP", phase: "sending" },
+    ]
+    expect(withConfirmedLines(rows, lines)).toEqual({ gas: "done", tokens: "done", positions: "waiting" })
+    expect(withConfirmedLines(rows, lines.slice(0, 2))).toEqual(rows)
+  })
+})
