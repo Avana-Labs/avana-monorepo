@@ -1922,6 +1922,7 @@ const dict: TranslationDictionary = {
   "Net equity": "Net özsermaye",
   "Position APY": "Pozisyon getirisi",
   "Price difference": "Fiyat farkı",
+  "Increase leverage": "Kaldıracı artır",
   "Reduce leverage": "Kaldıracı azalt",
   "Select debt asset": "Borç varlığını seç",
   "Selling": "Satış",

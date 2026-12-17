@@ -1935,6 +1935,7 @@ const dict: TranslationDictionary = {
   "Net equity": "净权益",
   "Position APY": "头寸 APY",
   "Price difference": "价格差异",
+  "Increase leverage": "提高杠杆",
   "Reduce leverage": "降低杠杆",
   "Select debt asset": "选择债务资产",
   "Selling": "卖出",

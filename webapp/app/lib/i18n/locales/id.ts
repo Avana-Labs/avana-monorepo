@@ -1924,6 +1924,7 @@ const dict: TranslationDictionary = {
   "Net equity": "Ekuitas bersih",
   "Position APY": "APY posisi",
   "Price difference": "Selisih harga",
+  "Increase leverage": "Tambah leverage",
   "Reduce leverage": "Kurangi leverage",
   "Select debt asset": "Pilih aset utang",
   "Selling": "Menjual",

@@ -1982,6 +1982,7 @@ const dict: TranslationDictionary = {
   "Net equity": "Nettoeigenkapital",
   "Position APY": "Positions-APY",
   "Price difference": "Preisabweichung",
+  "Increase leverage": "Hebel erhöhen",
   "Reduce leverage": "Hebel reduzieren",
   "Select debt asset": "Schuldtitel auswählen",
   "Selling": "Verkauf",

@@ -1885,6 +1885,7 @@ const dict: TranslationDictionary = {
   "Net equity": "순자산",
   "Position APY": "포지션 APY",
   "Price difference": "가격 차이",
+  "Increase leverage": "레버리지 늘리기",
   "Reduce leverage": "레버리지 축소",
   "Select debt asset": "부채 자산 선택",
   "Selling": "매도",

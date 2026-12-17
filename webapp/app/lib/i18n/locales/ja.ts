@@ -1949,6 +1949,7 @@ const dict: TranslationDictionary = {
   "Net equity": "純資産",
   "Position APY": "ポジションAPY",
   "Price difference": "価格差",
+  "Increase leverage": "レバレッジを上げる",
   "Reduce leverage": "レバレッジを下げる",
   "Select debt asset": "負債資産を選択",
   "Selling": "売却",

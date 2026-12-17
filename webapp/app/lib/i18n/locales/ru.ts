@@ -1929,6 +1929,7 @@ const dict: TranslationDictionary = {
   "Net equity": "Чистый капитал",
   "Position APY": "APY позиции",
   "Price difference": "Разница в цене",
+  "Increase leverage": "Увеличить плечо",
   "Reduce leverage": "Снизить плечо",
   "Select debt asset": "Выбрать актив долга",
   "Selling": "Продажа",

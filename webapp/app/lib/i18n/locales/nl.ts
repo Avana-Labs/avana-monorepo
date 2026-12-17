@@ -1929,6 +1929,7 @@ const dict: TranslationDictionary = {
   "Net equity": "Netto eigen vermogen",
   "Position APY": "Positie-APY",
   "Price difference": "Prijsverschil",
+  "Increase leverage": "Hefboom verhogen",
   "Reduce leverage": "Hefboom verlagen",
   "Select debt asset": "Schuldactief kiezen",
   "Selling": "Verkoop",

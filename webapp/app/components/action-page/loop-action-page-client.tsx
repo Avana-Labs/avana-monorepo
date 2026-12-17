@@ -499,7 +499,13 @@ export function LoopActionPageClient({
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
   // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
-  const primaryVerb = reducing ? t("Reduce leverage") : descriptor.primaryVerb
+  // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
+  const leverageChange = kind === "loop" && position != null && !openingNew && !adding
+  const primaryVerb = reducing
+    ? t("Reduce leverage")
+    : leverageChange
+      ? t("Increase leverage")
+      : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
@@ -1134,7 +1140,14 @@ export function LoopActionPageClient({
           }
           // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one. A blocked
           // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
-          preview={requested && previewUi && (quoteCurrent || previewUi.allowed) ? previewUi : null}
+          preview={
+            requested && previewUi && (quoteCurrent || previewUi.allowed)
+              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone (#77).
+                leverageChange
+                ? { ...previewUi, amountLabel: "" }
+                : previewUi
+              : null
+          }
           previewOutdated={!quoteCurrent}
           // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
           // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.

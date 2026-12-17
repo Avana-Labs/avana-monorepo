@@ -1890,6 +1890,7 @@ const dict: TranslationDictionary = {
   "Net equity": "صافي حقوق الملكية",
   "Position APY": "العائد السنوي للمركز",
   "Price difference": "فرق السعر",
+  "Increase leverage": "زيادة الرافعة",
   "Reduce leverage": "خفض الرافعة",
   "Select debt asset": "اختيار أصل الدين",
   "Selling": "البيع",

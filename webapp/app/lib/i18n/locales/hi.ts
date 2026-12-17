@@ -1914,6 +1914,7 @@ const dict: TranslationDictionary = {
   "Net equity": "शुद्ध इक्विटी",
   "Position APY": "पोज़िशन APY",
   "Price difference": "कीमत का अंतर",
+  "Increase leverage": "लीवरेज बढ़ाएं",
   "Reduce leverage": "लेवरेज घटाएँ",
   "Select debt asset": "ऋण एसेट चुनें",
   "Selling": "बिक्री",
