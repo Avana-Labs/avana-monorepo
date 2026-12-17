@@ -923,6 +923,9 @@ export function LoopActionPageClient({
   // Deleverage's debt card is its input: the debt to repay, with Max for all of it. Without a position (still loading,
   // or none) it stays the same card, read-only, so the tab does not change shape when the position arrives.
   const repaying = kind === "deleverage" && position != null
+  // Loop on an open position starts neutral: Debt empty and the ruler at its start until the user moves it or types.
+  // The position's leverage still shows, read-only, under the card.
+  const loopNeutral = kind === "loop" && position != null && !openingNew && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
       debtSymbol={market.debt.symbol}
@@ -937,6 +940,7 @@ export function LoopActionPageClient({
             : undefined
       }
       currentDebt={kind !== "loop" || !quote?.allowed}
+      empty={loopNeutral}
       footer={debtFooter}
       repay={
         kind === "deleverage"
@@ -970,8 +974,9 @@ export function LoopActionPageClient({
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
-  const rulerValue =
-    parsePositiveActionAmount(leverage) != null
+  const rulerValue = loopNeutral
+    ? String(leverageMin)
+    : parsePositiveActionAmount(leverage) != null
       ? leverage
       : kind === "deleverage"
         ? String(effectiveLeverageMax)

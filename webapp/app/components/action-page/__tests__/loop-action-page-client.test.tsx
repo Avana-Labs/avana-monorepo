@@ -242,7 +242,7 @@ describe("Loop action page", () => {
   describe("on a loop the wallet already holds", () => {
     const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
 
-    it("starts the ruler at the position's leverage after a pick on the market picker", () => {
+    it("starts the ruler at its start after a pick on the market picker, the position's leverage read-only", () => {
       state.session = sessionWith([at150])
       render(<LoopActionPageClient kind="loop" />)
       const picker = within(screen.getByTestId("action-select-stage"))
@@ -250,7 +250,9 @@ describe("Loop action page", () => {
       expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
-      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
+      // Neutral until the user acts: the ruler at its start and the Debt empty; the 1.50x shows under the card.
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toMatch(/^1(\.0+)?x$/)
+      expect(screen.getByText("1.50x")).toBeInTheDocument()
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -264,7 +266,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toMatch(/^1(\.0+)?x$/)
     })
   })
 })
