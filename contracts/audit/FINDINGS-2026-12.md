@@ -89,6 +89,49 @@ and failed, and the source file was restored. No mutant is reachable as a bug in
 The hooked-pool tests were renamed to `test/integration/LPVault.UniswapV4HookedPool.integration.t.sol` so the gate runs
 them against `UniswapV4Integration`. Gambit itself was not rerun.
 
+## Gambit, file by file
+
+Mutants drawn with the gate's seed and operators (`.github/security/mutation-layers.json`), each copied over its file,
+run against the file's tests in the `mutation` profile at 256 fuzz runs, and the file restored. Done on this PC one
+mutant at a time, not with `script/security-gambit.sh`; the CI gate stays the measure.
+
+| File | Tests | Mutants | Killed | Did not compile | Survived |
+|---|---|---|---|---|---|
+| `FloorCreditMath` | `test/{fuzz,invariant}/{FloorCreditMath,LPVault.Credit}.*` | 4 (all Gambit finds) | 4 | 0 | 0 |
+| `LPOracle` | `test/{unit,fuzz}/LPOracle*` | 10 | 9 | 1 | 0 |
+| `LiquidationMath` | `test/{unit,fuzz,invariant}/LiquidationModule*` | 20 | 20 | 0 | 0 |
+| `AvanaUmbrellaLogic` | `test/umbrella/AvanaUmbrella*` | 20 | 20 | 0 | 0 |
+| `LoopExecutor` | `test/{unit,integration}/Loop*` | 20 | 20 | 0 | 0 |
+| `LoopHook` | `test/integration/LoopHook*` | 20 | 17 | 0 | 3, now killed |
+| `LPVault` | `test/{unit,fuzz,integration,invariant}/LPVault.{U,C,u}*` (the Slipstream suites need build output this checkout lacks) | 10 | 10 | 0 | 0 |
+
+The three `LoopHook` survivors were all in `_validateReferenceSqrtPriceX96` (`1e6 - MAX_OPTIMAL_FEE_E6` to `/`, and
+a `*` to `+` or `-` in each bound): the tests only tried a reference price of 0 and of v4's maximum.
+`test_fee_stableReferencePriceBoundsAreExact` now sets the lowest accepted price and the last one, and is refused one
+below and at the limit, with the bounds computed from the numbers. Each of the three mutants fails it. Not a bug in
+the code: the function matches Uniswap's `StableFeeConfiguration`.
+
+`LoopExecutor`, `LoopHook` and `AvanaUmbrellaLogic` are in no layer of `mutation-layers.json`, so the CI gate does
+not mutate them; the test globs above are the ones used here.
+
+## Halmos, `LoopHookFee` on this PC
+
+One check at a time in WSL, `--loop 8`, a ten-minute cap each (CI allows an hour). Of its 33
+checks 32 pass, all but one in 83 to 145 seconds. The five checks of `FloorCreditMath.halmos` and
+`LPVaultUnwind.halmos` pass too. `check_toFeeE6BoundedAndMonotone` did not finish in ten minutes and was split:
+
+| Check | Result |
+|---|---|
+| `check_toFeeE6Bounded` | Pass, 93 s |
+| `check_toFeeE6IsTheClampFromTwoPow40` | Pass, 83 s |
+| `check_toFeeE6IsTheClampedCeilingBelowTwoPow40` | Pass, 297 s, with Bitwuzla (annotated on the check; Yices does not finish) |
+| `check_toFeeE6MonotoneFromTheCeiling` | Timed out at ten minutes with Yices, three times. Not proven here. |
+
+Backstop for the part not proven: `test/fuzz/LoopHookFee.fuzz.t.sol` (the clamped ceiling against a reference,
+monotone over random pairs, single steps across every multiple of 1e6 and the clamp; 5,000 runs each pass).
+With the three checks that pass, monotonicity follows on paper: below 2^40 the value is the exact ceiling, which
+never falls, and from 2^40 up it is the clamp.
+
 ## Gas
 
 Measured with `forge test --gas-report` on `MarketLifecycle.AaveV4.integration.t.sol` (Uniswap v3 position, pinned Aave V4).
