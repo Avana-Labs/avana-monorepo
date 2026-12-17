@@ -1,6 +1,6 @@
 "use client"
 
-import { Activity, ArrowUp, Mic, Plus, Search } from "lucide-react"
+import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -59,8 +59,8 @@ export function AskAILoadingBody() {
           Search
         </div>
         <div className={SKELETON_NAV_ROW}>
-          <Activity className="size-4 shrink-0" />
-          Activity
+          <CalendarClock className="size-4 shrink-0" />
+          Check-ins
         </div>
         <div className="mt-4 space-y-2.5 px-2.5">
           <Skeleton className="h-3 w-16" />
