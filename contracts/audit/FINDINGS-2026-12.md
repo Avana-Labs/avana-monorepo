@@ -1,0 +1,97 @@
+# Adversarial review of the contracts, December 2026
+
+Scope: `contracts/src` at `9dd81fe9`. Method: every contract read against its NatSpec and `design/*.md`, each suspicion
+turned into a test, long-running suites checked for vacuity. Severity: High (fund loss), Medium (broken check or
+accounting), Low (edge case with a bounded effect), Info.
+
+## Result
+
+No High, Medium or Low finding. No contract source was changed. Every scenario below was tried and is refused or
+harmless; the test named is the evidence.
+
+## Findings
+
+| ID | Severity | Where | Scenario | Evidence | Status |
+|---|---|---|---|---|---|
+| I-1 | Info | `LPVault.sol:186`, `LiquidationModule.sol:95` | A liquidation that empties an account leaves its position records in place with zero credit. An account at `MAX_POSITIONS` cannot pledge again until the owner withdraws the emptied NFTs. | `test_maxEqualPositions_emptyingLiquidationFitsTheTransactionGasCap` (16 records, credit 0 after the call) | By design: the NFTs and their held fees stay the borrower's. Worth one line in the UI. |
+| I-2 | Info | `AaveConfigLogic.checkCollateralConfig`, `AaveAdapterLogic.sol:56` | The vault-token reserve's `receiveSharesEnabled` is rechecked only on a borrow and a supply sync. If Aave governance enables it, an outside liquidator can receive Aave shares instead of vault tokens and bypass the LiquidationModule until the next borrow. | Read of the pinned Aave V4 `a3ef63e` | Governance risk, not reachable by a user. Monitor the reserve config. |
+| I-3 | Info | `RiskModule.sol` | A market cannot be deactivated in the RiskModule; stopping one relies on Aave's freeze and collateral factor. | `test_freezeAndCfZero_blockNewCollateralAndBorrows_keepExitsOpen` | By design. |
+| I-4 | Info | `FloorCreditMath.sol:63` | Credit rounds down twice per side. For a band whose token0 amount per unit is below one raw unit, one pledge can lose more than one credit unit to rounding. The loss is always the user's, never the protocol's. | `testFuzz_creditSuperadditiveInLiquidity`, `testFuzz_creditRoundsDown` | Safe direction. |
+
+## Scenarios tried, with the test that refuses each
+
+| Question | Scenario | Result | Test |
+|---|---|---|---|
+| Valuation | Split a position or top up in steps to collect more credit than the whole | Refused: credit is superadditive in liquidity | `testFuzz_creditSuperadditiveInLiquidity` (new) |
+| Valuation | Position worth less than its credit at some price | Refused at every price below, inside and above the band | `testFuzz_valueCoversCreditAtAnyPrice`, `testFuzz_creditTimesPriceWithinPositionValue` |
+| Valuation | Move the pool price to raise collateral value | No effect: the oracle prices a unit from Aave's token prices and never reads the pool | `LPOracle.Attacks` suite |
+| Liquidation | An unhealthy account that no call can liquidate | None in 4,096 handler calls | `invariant_unhealthyAccountsCanBeLiquidated` (new) |
+| Liquidation | 16 equal positions emptied with a deficit do not fit one transaction | 4,176,185 gas against the 16,777,216 cap | `test_maxEqualPositions_emptyingLiquidationFitsTheTransactionGasCap` (new) |
+| Liquidation | 15 dust positions hide the real collateral | 5,556,671 gas, real position unwound | `test_maxDustPositions_cannotBlockLiquidation` |
+| Liquidation | Sandwich the pool around a liquidation | Takes no more, does not pay | `test_sandwichedLiquidation_takesNoMoreAndDoesNotPay` |
+| Liquidation | Healthy account liquidated | Refused by Aave's own check | `liquidateGoesThroughAaveLiquidationCall` (Certora), handler `Healthy` path |
+| Umbrella | Slashing config with a bad stake, oracle, fee or asset | Each refused with its own error | `UmbrellaConfigLogic.unit.t.sol` (new, 15 tests) |
+
+## Where tokens can leave
+
+| Path | Who can call | Gate |
+|---|---|---|
+| `LPVault.release`, `removeLiquidity`, `collectFees` | AaveAdapter only (`restricted`) | Adapter acts for the position's own wallet; Aave checks health on the supply trim |
+| `LPVault.unwind` | LiquidationModule only (`restricted`) | Runs only after Aave's `liquidationCall` seized units; credit removed is at most the units seized unless Aave emptied the account |
+| `LPVault.addLiquidity` refund | AaveAdapter only | Refund goes to the payer that was pulled from |
+| `AaveAdapter.borrow` | The account's wallet (or the router for its caller) | Aave health check, `checkBorrow`, `checkCollateralConfig` |
+| `AaveAdapter.repay` refund | Anyone | Refund of the unspent amount to the payer |
+| `AaveAdapter.allowWithdraw` and the loop callbacks | Operator or executor named in transient storage for one call | Health factor may not fall; authorization hash binds executor, wallet, position, reserve and kind |
+| `LiquidationModule.liquidate` payout | Anyone | Pays the unwound tokens to the receiver, Avana's share of the bonus to the fee recipient; module holds nothing after (`invariant_moduleKeepsNothing`) |
+| `VaultToken` transfers | Proxy to Hub, Hub to proxy or LiquidationModule | Path rule; mint and burn `restricted` |
+| Routers `_forward` | Caller | Sends the router's balance of the action's token to `msg.sender` only |
+| `LoopExecutor` leftovers, `FlashloanRepay._sweep` | The wallet that opened the loop or repay | Sent to that wallet only |
+| `AvanaUmbrellaLogic` slash proceeds | Permissionless `slash` and `settle` | Tokens go to the Hub for the deficit; any excess to the configured recipient |
+| `UmbrellaStkManager.emergencyTokenTransferStk` | `RESCUE_GUARDIAN_ROLE` | Aave's stake-token rescue, limited to tokens above the staked assets |
+
+## Long-running tests: what they cover and what was missing
+
+| Suite | Gap | Action |
+|---|---|---|
+| `LiquidationModule.invariant` | Passed even if no liquidation ever landed; any revert of `liquidate` other than a backing revert was swallowed | Added `test_handlerLandsALiquidation` and `invariant_unhealthyAccountsCanBeLiquidated` |
+| `certora/specs/LPVaultV3.spec` `creditWithinFloorCredit` | Assumes `creditSuperadditive`, one of the 14 `FloorCreditMath` rules with no recorded proof; no Foundry test covered it | Added `testFuzz_creditSuperadditiveInLiquidity`. The Certora rule still needs a run. |
+| Certora, all specs | No rule mentions the re-mint entitlement (`_settleRemintEntitlement`, `consumeRemintEntitlement`) | Covered only by `invariant_entitlementsWithinUnsuppliedCredit` on mocks. A rule is still to write. |
+| `LPVault.Credit.invariant`, `LoopHook.invariant` | No reach test: a campaign whose calls all return early would pass | Open |
+| `LiquidationModule.invariant` | Runs on a mock position manager and a mock Spoke; a pool price away from the oracle price is exercised only by the integration tests | Open |
+| Certora confs with no recorded proof | `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`; `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Open, WSL runs |
+
+## Gas
+
+Measured with `forge test --gas-report` on `MarketLifecycle.AaveV4.integration.t.sol` (Uniswap v3 position, pinned Aave V4).
+
+| Call | Min | Average | Max |
+|---|---|---|---|
+| `pledge` | 21,230 | 606,671 | 749,204 |
+| `addLiquidity` | 510,680 | 520,037 | 529,395 |
+| `borrow` | 73,053 | 276,942 | 348,374 |
+| `repay` | 148,616 | 209,468 | 239,408 |
+| `withdraw` | 264,351 | 403,567 | 614,524 |
+| `collectFees` | 297,261 | 303,013 | 320,271 |
+| `liquidate` | 283,489 | 567,335 | 1,093,046 |
+
+A first pledge of 728,000 gas splits into: `LPVault.pledge` 247,570 (of which the position NFT transfer 97,065), Aave
+`supply` 129,899, vault-token `mint` 52,624, `setUsingAsCollateral` 32,324, `addValidProxy` 31,725,
+`setUserPositionManager` 29,935, `positionInfo` 27,890, vault-token `approve` 24,780, `routeOf` 22,546. Of a first
+borrow's 348,374, Aave's own `borrow` is 250,702.
+
+Possible savings, none applied:
+
+| Change | Saves per call | On |
+|---|---|---|
+| One standing vault-token approval to the Spoke instead of an approve per supply | about 20,000 | pledge, top-up, sync |
+| Read the position once at pledge (the adapter reads it to route, the vault reads it again for the credit) | about 15,000 | pledge |
+| A narrow market view instead of the whole `Market` struct (18,762 per `getMarket`) | about 10,000 | pledge, borrow, withdraw |
+
+Together under 8% of a pledge. Most of the cost is Aave V4 and the position manager.
+
+## Coverage
+
+`AvanaUmbrella.sol` and `LoopHook.sol` compile only through the IR pipeline in the coverage profile (the legacy
+pipeline fails with "stack too deep" at `AvanaUmbrella.sol:468`). In such a build `forge coverage` records many
+`require` branches as not taken on both sides although tests run them. Tests that call the linked libraries from a
+contract built on the legacy pipeline are measured correctly: `UmbrellaConfigLogic.sol` went from 45.83% to 100%.
