@@ -275,21 +275,58 @@ function side1Of(mathint L, mathint x, mathint y, mathint X, mathint Y) returns 
     return (L * (y - x) / Q()) * U() / unit1(X, Y);
 }
 
+// floor(n1 / q) + floor(n2 / q) <= floor((n1 + n2) / q) when n1, n2 >= 0 and q > 0, over fresh variables.
+rule floorSuperadditive(mathint n1, mathint n2, mathint q) {
+    require n1 >= 0 && n2 >= 0 && q > 0;
+    assertFloorSuperadditive(n1, n2, q);
+    assert n1 / q + n2 / q <= (n1 + n2) / q, "two floor quotients exceed the floor quotient of the sum";
+}
+
+// (a + b) * k == a * k + b * k.
+rule productDistributes(mathint a, mathint b, mathint k) {
+    assert (a + b) * k == a * k + b * k, "a product does not distribute over a sum";
+}
+
+// The band unit holds a positive amount of token0.
+rule unit0Positive(mathint X, mathint Y) {
+    require 0 < X && X < Y;
+    assert X * Y > 0;
+    assert U() * Q() * (Y - X) + X * Y - 1 >= X * Y;
+    assert unit0(X, Y) > 0, "the band unit holds no token0";
+}
+
+// The token0 side divides by x * y, so every nonlinear step is a lemma applied to this rule's own terms as a
+// `require`, named on its line; the shape gives each lemma its premises (x, y > 0, d > 0, L1, L2 >= 0, X < Y). The
+// assertion is then one linear step.
 rule token0SideSuperadditive(mathint L1, mathint L2, mathint x, mathint y, mathint X, mathint Y) {
     requireShape(L1, x, y, X, Y);
     require L2 >= 0;
     mathint d = y - x;
+    mathint p = x * y;
     mathint u0 = unit0(X, Y);
-    assert u0 > 0;
-    assert (L1 + L2) * Q() * d == L1 * Q() * d + L2 * Q() * d;
-    assertFloorSuperadditive(L1 * Q() * d, L2 * Q() * d, x * y);
-    mathint a1 = L1 * Q() * d / (x * y);
-    mathint a2 = L2 * Q() * d / (x * y);
-    mathint a = (L1 + L2) * Q() * d / (x * y);
-    assert a1 + a2 <= a;
-    assert a1 * U() + a2 * U() <= a * U();
-    assertFloorSuperadditive(a1 * U(), a2 * U(), u0);
-    assertFloorMonotone(a1 * U() + a2 * U(), a * U(), u0);
+    mathint n1 = L1 * Q() * d;
+    mathint n2 = L2 * Q() * d;
+    mathint n = (L1 + L2) * Q() * d;
+    mathint a1 = n1 / p;
+    mathint a2 = n2 / p;
+    mathint a = n / p;
+    // unit0Positive(X, Y)
+    require u0 > 0;
+    // productPositive(x, y)
+    require p > 0;
+    // productNonNegative(L1 * Q, d) and (L2 * Q, d)
+    require n1 >= 0 && n2 >= 0;
+    // productDistributes(L1 * Q, L2 * Q, d)
+    require n == n1 + n2;
+    // floorSuperadditive(n1, n2, p)
+    require a1 + a2 <= (n1 + n2) / p;
+    // floorDivLower(n1, p) and (n2, p)
+    require a1 >= 0 && a2 >= 0;
+    // floorSuperadditive(a1 * U, a2 * U, u0)
+    require a1 * U() / u0 + a2 * U() / u0 <= (a1 * U() + a2 * U()) / u0;
+    // floorMonotone(a1 * U + a2 * U, a * U, u0)
+    require (0 <= a1 * U() + a2 * U() && a1 * U() + a2 * U() <= a * U() && u0 > 0)
+        => (a1 * U() + a2 * U()) / u0 <= a * U() / u0;
     assert side0Of(L1, x, y, X, Y) + side0Of(L2, x, y, X, Y) <= side0Of(L1 + L2, x, y, X, Y),
         "the token0 side of two liquidities exceeds that of their sum";
 }
