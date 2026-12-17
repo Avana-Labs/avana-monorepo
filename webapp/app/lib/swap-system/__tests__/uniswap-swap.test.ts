@@ -69,9 +69,13 @@ function config(overrides: Partial<UniswapSwapConfig> = {}): UniswapSwapConfig {
 }
 
 /** The quoters, mocked: each answers `out` for whatever it is asked, or reverts when `out` is null. */
-function quoters(out: { v4: bigint | null; v3: bigint | null }) {
+function quoters(out: { v4: bigint | null; v3: bigint | null }, wraps = true) {
   return {
     readContract: vi.fn(async ({ address, functionName }: { address: Address; functionName: string }) => {
+      if (functionName === "deposit") {
+        if (!wraps) throw new Error("revert")
+        return undefined
+      }
       expect(functionName).toBe("quoteExactInput")
       const amount = address === V4_QUOTER ? out.v4 : out.v3
       if (amount === null) throw new Error("revert")
@@ -155,6 +159,15 @@ describe("Uniswap quotes", () => {
     expect(order.wrap).toBe(true)
     expect(order.sell.address).toBe(WETH)
     expect(order.amountIn).toBe(1_000_000_000_000_000n)
+  })
+
+  it("#4: answers unsupported for ETH when the chain's WETH is a test token with no deposit()", async () => {
+    const WETH: Address = "0x00000000000000000000000000000000000000e8"
+    const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
+    const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]
+    const provider = createUniswapSwapProvider(config({ pools, token: (id) => tokens[id] ?? null }), quoters({ v4: null, v3: 1_500_000n }, false), () => 1_000)
+    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })
+    expect(quote.status).toBe("unsupported")
   })
 
   it("quotes exactly the amount asked: 0.1 GHO is 10^17 base units, not toFixed's 6 more", async () => {

@@ -24,6 +24,23 @@ export const UNISWAP_SWAP_CHAIN_IDS: readonly number[] = [11155111]
 /** v4's currency for native ETH. */
 export const NATIVE_CURRENCY: Address = zeroAddress
 
+/** #4: a testnet "WETH" may be a plain test token with no deposit(), so wrapping would revert the whole batch.
+ * A zero-value deposit() call succeeds on real WETH and reverts on such a token. Cached per address. */
+const wrapSupport = new Map<string, Promise<boolean>>()
+const WETH_DEPOSIT_ABI = [{ type: "function", name: "deposit", stateMutability: "payable", inputs: [], outputs: [] }] as const
+export function canWrap(reads: Pick<RouterReads, "readContract">, weth: Address): Promise<boolean> {
+  const key = weth.toLowerCase()
+  let found = wrapSupport.get(key)
+  if (!found) {
+    found = (reads.readContract({ address: weth, abi: WETH_DEPOSIT_ABI, functionName: "deposit" } as never) as Promise<unknown>).then(
+      () => true,
+      () => false,
+    )
+    wrapSupport.set(key, found)
+  }
+  return found
+}
+
 export function uniswapSwapsOn(chainId: number): boolean {
   return UNISWAP_SWAP_CHAIN_IDS.includes(chainId)
 }
@@ -293,7 +310,7 @@ export function createUniswapSwapProvider(
       let wrap = false
       // No pool trades native ETH itself: sell the chain's WETH, wrapped in the same batch.
       const weth = sell.isNative ? config.token("weth") : null
-      if (!best && weth && !weth.isNative && !same(weth.address, buy.address)) {
+      if (!best && weth && !weth.isNative && !same(weth.address, buy.address) && (await canWrap(reads, weth.address))) {
         best = await bestRoute(weth)
         if (best) {
           soldToken = weth
