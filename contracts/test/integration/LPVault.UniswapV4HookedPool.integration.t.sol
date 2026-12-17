@@ -77,6 +77,43 @@ contract UniswapV4IntegrationHookedPoolTest is UniswapV4WorldFixture {
         vault.registerHookedPool(k);
     }
 
+    /// @notice Bug hunted: a hooked pool registered under the wrong id, so its market reads another pool's state. An
+    /// initialized dynamic-fee pool of an approved hook is registered under the hash of its key, and nowhere else.
+    function test_registerHookedPool_storesTheKeyUnderItsHash() public {
+        UniswapV4PoolKey memory k = _hookedKey(DYNAMIC_FEE);
+        bytes32 poolId = keccak256(abi.encode(k));
+        (bool ok,) = address(pm)
+            .call(
+                abi.encodeWithSignature(
+                    "initialize((address,address,uint24,int24,address),uint160)", k, uint160(1 << 96)
+                )
+            );
+        assertTrue(ok, "pool initialized");
+
+        vm.expectEmit(address(vault));
+        emit IUniswapV4Integration.PoolRegistered(poolId, address(t0), address(t1), DYNAMIC_FEE, 60);
+        bytes32 returned = vault.registerHookedPool(k);
+
+        assertEq(returned, poolId);
+        UniswapV4PoolKey memory stored = vault.poolKey(poolId);
+        assertEq(stored.hooks, HOOK);
+        assertEq(stored.currency0, address(t0));
+        assertEq(stored.currency1, address(t1));
+        assertEq(stored.fee, DYNAMIC_FEE);
+        assertEq(vault.poolKey(bytes32(0)).currency1, address(0), "nothing under the zero id");
+    }
+
+    /// @notice A revoked hook is no longer approved, and approving it again takes the governance call.
+    function test_revokeHook_clearsTheApproval() public {
+        assertTrue(vault.isApprovedHook(HOOK));
+        vm.expectEmit(address(vault));
+        emit IUniswapV4Integration.HookApprovalSet(HOOK, false);
+        vault.revokeHook(HOOK);
+        assertFalse(vault.isApprovedHook(HOOK));
+        vault.setHookApproval(HOOK, true);
+        assertTrue(vault.isApprovedHook(HOOK));
+    }
+
     /// @notice A hook whose approval was revoked can register no further pool, dynamic fee or not.
     function test_registerHookedPool_refusesARevokedHook() public {
         vault.revokeHook(HOOK);
