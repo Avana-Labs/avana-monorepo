@@ -123,10 +123,8 @@ export function ActionPageShell({
           </div>
         ) : null}
 
-        {/* One consistent gap between the stacked cards on every surface — the tight
-            homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action
-            pages used before. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>
+        {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. */}
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-1")}>
           <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
         </div>
 

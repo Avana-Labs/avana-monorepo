@@ -472,6 +472,8 @@ export function ActionAmountCard({
                 </ScopedMorphIcon>
               )}
               {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
+              {/* The empty pill reads like every other "Select token": same arrow, greyed until a pool picks the token. */}
+              {isAssetPlaceholder && !borrowSymbol ? <PillChevron /> : null}
             </div>
           )}
           {switchable && !gated && !useDialogPicker && menuOpen && !useMenuSheet ? (

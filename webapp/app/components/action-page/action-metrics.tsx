@@ -89,10 +89,10 @@ function toneClassName(tone: ActionMetricTone) {
 
 function TokenSymbolRow({ symbols }: { symbols: string[] }) {
   return (
-    // Wraps onto a second line instead of running past the card (six assets were cut off in the pledge receipt).
-    <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="borrowable-asset-icons">
+    // Small 20px icons on one line with the row's text (never 48px icons over two lines).
+    <div className="flex flex-nowrap items-center justify-end gap-1" data-testid="borrowable-asset-icons">
       {symbols.map((symbol) => (
-        <ActionTokenIcon key={symbol} symbol={symbol} />
+        <ActionTokenIcon key={symbol} symbol={symbol} size="pill" className="size-5" />
       ))}
     </div>
   )

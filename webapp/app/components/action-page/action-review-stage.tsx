@@ -125,7 +125,7 @@ export function ActionReviewStage({
 
       {contextCard ? (
         // The configure screen's card stack gap (ActionPageShell's gap-2) between the collateral and the amount.
-        <div className="flex flex-col gap-2" data-testid="action-review-context">
+        <div className="flex flex-col gap-1" data-testid="action-review-context">
           {contextCard}
           {amountCards}
         </div>

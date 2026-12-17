@@ -546,7 +546,6 @@ export function ActionConfigureStage({
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }
           sticky={!(homeLayout || singlePrimaryCta)}
-          className={homeLayout || singlePrimaryCta ? "mt-1" : undefined}
         />
       ) : null}
 

@@ -403,7 +403,7 @@ export function PledgedLiquidityIncrease({
     ) : null
 
   return (
-    <div className="flex flex-col gap-2" data-testid="pool-increase">
+    <div className="flex flex-col gap-1" data-testid="pool-increase">
       {positions.length > 1 && stage === "configure" ? (
         // More than one pledged NFT: pick by value, never by its id.
         <div className="mb-1 flex flex-wrap gap-2" role="radiogroup" aria-label={t("Choose a position")}>

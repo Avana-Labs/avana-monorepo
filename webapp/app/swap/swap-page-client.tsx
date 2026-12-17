@@ -561,7 +561,7 @@ export function SwapPageClient({
       ) : null}
 
       {stage === "configure" || stage === "error" ? (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-1">
           <div className="flex flex-col gap-1">
             <SwapAssetField
               label={t("Sell")}

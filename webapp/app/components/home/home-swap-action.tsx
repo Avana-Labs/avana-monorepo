@@ -482,7 +482,7 @@ export function HomeSwapAction() {
   ].includes(stage)
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-1">
       {isTransactionStage ? (
         <ActionProcessingStage verb="Swap" preview={reviewPreviewUi ?? previewUi} onClose={resetSwap} stage={stage} />
       ) : null}
@@ -611,7 +611,6 @@ export function HomeSwapAction() {
           <ActionMainButton
             state={buttonState}
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
-            className="mt-1"
           />
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
