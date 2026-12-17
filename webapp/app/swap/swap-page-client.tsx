@@ -50,6 +50,7 @@ import {
 } from "@/app/lib/swap-system/swap-labels"
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 
 
 const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
@@ -108,6 +109,9 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
+  // Josue: no ETH sells on Sepolia (its WETH cannot be wrapped); Sandbox keeps ETH.
+  const noEthSells = useNetworkMode() === "ethereum-sepolia"
+  const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
   // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
   // repeats the Buy token and settles on the wallet's tokens once its balances load.
@@ -127,7 +131,8 @@ export function SwapPageClient({
         : DEFAULT_SELL_ASSET_ID,
     [canonicalPriceFor, outputAssetId, swap.walletBalances],
   )
-  const inputAssetId = pickedInputAssetId ?? defaultInputAssetId
+  const chosenInputAssetId = pickedInputAssetId ?? defaultInputAssetId
+  const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === chosenInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : chosenInputAssetId
   // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
   const [amount, setAmount] = useState(() => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
   // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
@@ -657,7 +662,7 @@ export function SwapPageClient({
             }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
-          assets={swappableAssets}
+          assets={pickerSide === "input" ? sellableAssets : swappableAssets}
           balances={swap.walletBalances}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
