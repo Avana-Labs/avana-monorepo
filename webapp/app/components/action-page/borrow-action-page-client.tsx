@@ -838,8 +838,11 @@ export function BorrowActionPageClient({
   }, [embedded, kind, resolvedInitialAsset, resolvedInitialMarket])
 
   useEffect(() => {
+    // Remove, Collect fees and Pledge act on the pool picked or linked: a debt elsewhere moved Remove for DAI/USDC to
+    // WETH/cbBTC (#60, 17 Dec run).
+    if (kind === "remove" || kind === "claim" || kind === "supply") return
     if (debtPosition?.marketId) setMarketId(debtPosition.marketId)
-  }, [debtPosition?.marketId])
+  }, [debtPosition?.marketId, kind])
 
   useEffect(() => {
     if (embedded || kind !== "supply" || initialMarketId || marketId) return
