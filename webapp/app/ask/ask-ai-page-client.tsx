@@ -931,6 +931,16 @@ export function AskAIPageClient({
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
           onNewThread={() => void handleNewThread()}
+          onRenameThread={async (threadId, title) => {
+            await renameThread({ threadId, title })
+          }}
+          onArchiveThread={async (threadId) => {
+            await archiveThread({ threadId })
+            setPendingTurn(null)
+            const fallbackThreadId = threads.find((thread) => thread.threadId !== threadId)?.threadId ?? null
+            activeThreadIdRef.current = fallbackThreadId
+            setActiveThreadId(fallbackThreadId)
+          }}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
           displayName={displayName}

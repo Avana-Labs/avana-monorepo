@@ -27,7 +27,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
   // S42: the short address (0x5F19…dc4F), never the USD total, so it always fits.
-  const text = label ?? truncateAddress(address)
+  const text = label ?? (address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-3)}` : address)
   return (
     <button
       ref={ref}
@@ -46,7 +46,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
       <ChevronDown
         aria-hidden
         data-account-chevron=""
-        className="size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-data-[state=open]/account:rotate-180"
+        className="ml-1 size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-data-[state=open]/account:rotate-180"
       />
     </button>
   )

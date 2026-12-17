@@ -66,6 +66,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   ref,
 ) {
   const [fitWidth, setFitWidth] = useState<number | null>(null)
+  const [allFit, setAllFit] = useState(false)
   const stepRef = useRef<(direction: -1 | 1) => void>(() => {})
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -213,10 +214,10 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 
   // Whole cards: one card forward every few seconds, resting on a card edge.
   useEffect(() => {
-    if (!wholeCards || paused) return
+    if (!wholeCards || paused || allFit) return
     const id = window.setInterval(() => stepRef.current(1), WHOLE_CARD_STEP_EVERY_MS)
     return () => window.clearInterval(id)
-  }, [paused, wholeCards])
+  }, [allFit, paused, wholeCards])
 
   // Whole cards: the row is as wide as the cards that fit in the space, so no card is cut at either edge.
   useLayoutEffect(() => {
@@ -229,7 +230,9 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
       const style = getComputedStyle(parent)
       const width = parent.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
-      const count = Math.max(1, Math.floor((width + gap) / (WHOLE_CARD_MIN_PX + gap)))
+      // Never more slots than cards: two Sepolia markets fill the row as two wide cards, not two and a gap.
+      const count = Math.max(1, Math.min(sequence.children.length, Math.floor((width + gap) / (WHOLE_CARD_MIN_PX + gap))))
+      setAllFit(sequence.children.length <= count)
       setFitWidth(Math.floor((width - (count - 1) * gap) / count))
     }
     fit()

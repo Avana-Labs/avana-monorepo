@@ -55,11 +55,11 @@ function PromptIcon({ prompt }: { prompt: string }) {
   return symbol ? <ActionTokenIcon symbol={symbol} size="sm" /> : <span aria-hidden className="size-7 shrink-0" />
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     // S41: plain sections like the Claude app's right panel: a small grey title, rows, a thin divider between sections.
     <section className="border-t border-border/40 px-2 py-3 first:border-t-0 first:pt-1">
-      <h3 className="mb-1 px-2 text-[12px] font-normal text-muted-foreground">{title}</h3>
+      {title ? <h3 className="mb-1 px-2 text-[12px] font-normal text-muted-foreground">{title}</h3> : null}
       <div className="flex flex-col">{children}</div>
     </section>
   )
@@ -99,8 +99,8 @@ export function usePositionSummary() {
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   // Debts first (what the health factor hangs on), then the largest supplies.
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
-  const topDebts = byUsd(debts).slice(0, 2)
-  const positions = [...topDebts, ...byUsd(supplies)].slice(0, 4)
+  // Every position (Josue): debts first, then supplies, each by size.
+  const positions = [...byUsd(debts), ...byUsd(supplies)]
   return { walletId, figures, positions, debts, supplies }
 }
 
@@ -156,6 +156,11 @@ const CONNECTORS = [
  * the chat's context use, which moved here from the input box. The chat-settings menu no longer repeats the header's
  * network switch or offers a model choice.
  */
+/** "12.3K" tokens: the Context row reads real use, which rounds to "0%" for most chats. */
+function compactTokens(n: number) {
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n)
+}
+
 function EnvironmentSection() {
   const { t } = useTranslation()
   const settings = useAppSettings()
@@ -207,12 +212,12 @@ function EnvironmentSection() {
         <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
           <div className="flex items-baseline justify-between text-[13px]">
             <span className="text-foreground">{t("Context")}</span>
-            <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${pctUsed}%` : "0%"}</span>
+            <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${compactTokens(used)} / ${compactTokens(usage.total)}` : "0"}</span>
           </div>
           <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
             <span
               className="block h-full rounded-full bg-foreground/50 transition-[width] duration-700"
-              style={{ width: `${pctUsed}%` }}
+              style={{ width: `${used > 0 ? Math.max(1, pctUsed) : 0}%` }}
             />
           </div>
         </div>
@@ -267,8 +272,8 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
   const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
-      <EnvironmentSection />
-      <Section title={t("Your position")}>
+      {/* S41 (Josue): the figures first, untitled; then Environment, Settings, every position, Suggested. */}
+      <Section>
         {walletId ? (
           <div className="px-2">
             {hasDebt ? (
@@ -303,30 +308,21 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
         ) : (
           <p className="px-2 text-[13px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
         )}
-        {positions.length > 0 ? (
-          <div className="mt-2 flex flex-col">
-            {positions.map((row) => (
-              <button
-                key={row.key}
-                type="button"
-                className={ROW_CLASS}
-                onClick={() => ask(positionQuestion(row))}
-                data-testid="ask-ai-position-row"
-              >
-                <ActionTokenIcon symbol={row.symbol} size="sm" />
-                <span className="min-w-0 flex-1 truncate">
-                  {row.symbol}{" "}
-                  <span className="text-muted-foreground">
-                    · {row.side === "borrow" ? t("Borrowed") : t("Supplied")}
-                  </span>
-                </span>
-                <span className="tabular-nums">{usd(row.usd)}</span>
-                <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        ) : null}
       </Section>
+      <EnvironmentSection />
+      {positions.length > 0 ? (
+        <Section title={t("Positions")}>
+          {positions.map((row) => (
+            <div key={row.key} className="flex min-h-10 items-center gap-2.5 px-2 text-[13px]" data-testid="ask-ai-position-row">
+              <ActionTokenIcon symbol={row.symbol} size="sm" />
+              <span className="min-w-0 flex-1 truncate text-foreground">
+                {row.symbol} <span className="text-muted-foreground">· {row.side === "borrow" ? t("Borrowed") : t("Supplied")}</span>
+              </span>
+              <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{usd(row.usd)}</span>
+            </div>
+          ))}
+        </Section>
+      ) : null}
       <Section title={t("Suggested")}>
         {suggestedPrompts({ debts, supplies, healthFactor: hf }).map((prompt) => (
           <button
@@ -433,7 +429,7 @@ function SessionPositionChip({ className }: { className?: string }) {
  * The Ask AI header's gear: the wallet's check-ins. The network is the header's own switch and voice input lives in the
  * right panel's Environment, so neither is repeated here; the model choice was dropped (B1z15).
  */
-export function AskAISettingsMenu() {
+export function AskAISettingsMenu({ hiddenTrigger = false }: { hiddenTrigger?: boolean } = {}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const { isSignedIn } = useSiweAuth()
@@ -450,7 +446,11 @@ export function AskAISettingsMenu() {
           type="button"
           aria-label={t("Check-ins")}
           title={t("Check-ins")}
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className={cn(
+            "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+            hiddenTrigger && "pointer-events-none size-0 overflow-hidden opacity-0",
+          )}
+          tabIndex={hiddenTrigger ? -1 : undefined}
           data-testid="ask-ai-settings"
         >
           <MoreHorizontal className="size-4" />
