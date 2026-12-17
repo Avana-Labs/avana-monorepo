@@ -5,6 +5,7 @@
 // redeemable for a temporary fee discount. They are not a token and move no funds.
 
 import type { MutationCtx } from "../_generated/server";
+import { CLIENT_QUEST_POINTS } from "./clientQuests.ts";
 import { checkRewardsReady } from "./redemption.ts";
 
 /** Points of each quest, by quest id (the ids of the app's Rewards cards). */
@@ -25,6 +26,10 @@ export const QUEST_OF_LOG: Readonly<Record<string, string>> = {
   "AaveAdapter.Pledged": "pledge-uniswap-v3-position",
   "FlashloanRepay.RepaidWithCollateral": "first-repay",
   "AaveAdapter.CollateralAdded": "pledge-uniswap-v3-position",
+  // The one-click router borrows and repays on the account proxy directly: only the Spoke's own event shows it. Ingest
+  // files it under a wallet only when the proxy is an Avana account, so a Lend or outside Spoke action earns nothing.
+  "AaveSpoke.Borrow": "first-borrow",
+  "AaveSpoke.Repay": "first-repay",
 };
 
 /** The quest a confirmed app transaction completes, by intent kind (a first deposit, borrow, repay or pledge). */
@@ -78,10 +83,16 @@ export async function awardPoints(
   return true;
 }
 
+/** A wallet that acted on chain has connected: the "Connect your wallet" quest is credited even without a sign-in. */
+async function awardConnect(ctx: Pick<MutationCtx, "db">, wallet: string, at: number): Promise<void> {
+  await awardPoints(ctx, { wallet, kind: "quest", key: "quest:connect-wallet", points: CLIENT_QUEST_POINTS["connect-wallet"]!, at, questId: "connect-wallet" });
+}
+
 /** Completes the quest that a recorded log stands for, once per wallet; nothing for any other log. */
 export async function awardQuestForLog(ctx: Pick<MutationCtx, "db">, wallet: string, kind: string, at: number): Promise<void> {
   const questId = QUEST_OF_LOG[kind];
   if (!questId || !Number.isFinite(at) || at <= 0) return;
+  await awardConnect(ctx, wallet, at);
   await awardPoints(ctx, { wallet, kind: "quest", key: `quest:${questId}`, points: QUEST_POINTS[questId]!, at, questId });
 }
 
@@ -89,6 +100,7 @@ export async function awardQuestForLog(ctx: Pick<MutationCtx, "db">, wallet: str
 export async function awardQuestForIntent(ctx: Pick<MutationCtx, "db">, wallet: string, kind: string, at: number): Promise<void> {
   const questId = QUEST_OF_INTENT_KIND[kind];
   if (!questId || !Number.isFinite(at) || at <= 0) return;
+  await awardConnect(ctx, wallet, at);
   await awardPoints(ctx, { wallet, kind: "quest", key: `quest:${questId}`, points: QUEST_POINTS[questId]!, at, questId });
 }
 

@@ -94,7 +94,9 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
       active: true,
       rewardApr: market.apy,
     } as any,
-    position: {
+    // Until the Sandbox state loads its balances are placeholder zeros: no position yet, so the card shows its
+    // loading state instead of "Wallet balance 0".
+    position: session.isHydrated === false ? undefined : ({
       balance: units(walletTokens),
       shares: units(staked),
       maxDeposit: units(walletTokens),
@@ -112,7 +114,7 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
         position && (position.pendingRewardsUsd ?? 0) > 0
           ? [{ token: deployment.asset, amount: tokens(position.pendingRewardsUsd), symbol: market.symbol, decimals: DECIMALS }]
           : [],
-    } as any,
+    } as any),
   }
 }
 

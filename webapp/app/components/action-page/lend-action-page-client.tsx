@@ -464,6 +464,10 @@ export function LendActionPageClient({
             market.asset.symbol,
             Date.now(),
             frontendFeeBps(feeActionForKind(kind) ?? ""),
+          ).map((row) =>
+            // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
+            // "Lifetime earnings" so the two read the same.
+            row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
           ),
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),

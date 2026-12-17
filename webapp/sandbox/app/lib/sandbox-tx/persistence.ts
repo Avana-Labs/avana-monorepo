@@ -123,10 +123,9 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
   const amountUsd =
     item.kind === "deleverage" && result.preview
       ? Math.max(0, result.preview.before.debtValueUsd - result.preview.after.debtValueUsd)
-      : // A loop on an open position books the debt it adds, as its receipt does; the top-up alone read $0 (#21).
-        item.kind === "multiply" && result.preview && result.preview.after.debtValueUsd > result.preview.before.debtValueUsd
-        ? result.preview.after.debtValueUsd - result.preview.before.debtValueUsd
-        : item.amountUsd
+      : // A loop books the equity it puts in (the adapter's amount), the headline its receipt shows; a re-leverage
+        // with no equity books the debt it adds. Booking the debt added for every loop disagreed with the receipt.
+        item.amountUsd
 
   return {
     wallet,
