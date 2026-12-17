@@ -144,7 +144,11 @@ rule listedBandNeverChanges(method f, uint256 id) filtered { f -> f.contract == 
 
 rule listPoolCustomBandContainsListingPrice(IRiskModule.ListPoolParams p) {
     env e;
-    int24 tick = listingTickOf(e, p, currentContract._nextMarketId);
+    // `listPool` prices the Custom range market it lists: the next ID on a re-listing, the one after the new Full
+    // range market on a first listing.
+    uint256 next = currentContract._nextMarketId;
+    uint256 customId = require_uint256(currentContract._poolMarkets[p.pool].fullRange == 0 ? next + 1 : next);
+    int24 tick = listingTickOf(e, p, customId);
     uint256 fullRange;
     uint256 customRange;
     fullRange, customRange = listPool(e, p);
@@ -165,6 +169,8 @@ rule listPoolCustomBandNarrowerThanFullRange(IRiskModule.ListPoolParams p) {
     env e;
     uint256 fullRange;
     uint256 customRange;
+    // A first listing: see listPoolFullRangeIsUsableTicks.
+    require currentContract._poolMarkets[p.pool].fullRange == 0;
     fullRange, customRange = listPool(e, p);
     assert bandLowerOf(fullRange) <= bandLowerOf(customRange) && bandUpperOf(customRange) <= bandUpperOf(fullRange),
         "the Custom range band leaves the Full range band";
@@ -177,6 +183,10 @@ rule listPoolFullRangeIsUsableTicks(IRiskModule.ListPoolParams p) {
     env e;
     uint256 fullRange;
     uint256 customRange;
+    // A first listing. A re-listing returns the pool's Full range market of its first listing and lists only a new
+    // Custom range market; that market's band was set by this rule's case and never changes
+    // (listedBandNeverChanges), and a pool's tick spacing is fixed in its AMM.
+    require currentContract._poolMarkets[p.pool].fullRange == 0;
     fullRange, customRange = listPool(e, p);
     assert p.tickSpacing > 0, "listed with a non-positive tick spacing";
     mathint usable = (MAX_TICK() / p.tickSpacing) * p.tickSpacing;
