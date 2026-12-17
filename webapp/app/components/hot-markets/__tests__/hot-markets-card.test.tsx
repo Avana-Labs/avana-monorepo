@@ -164,7 +164,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     }
     render(<HotMarketsCard />)
     const card = screen.getByTestId("hot-markets")
-    expect(card.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
+    expect(card.querySelector("[data-preview-label]")).toBeNull()
     const rows = within(card).getAllByRole("link")
     expect(rows.map((row) => row.getAttribute("data-preview"))).toEqual(["true", null])
     expect(rows[0]?.querySelector("[data-hot-market-name]")?.textContent).toBe("WETH/USDC")
