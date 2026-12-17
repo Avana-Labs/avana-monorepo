@@ -152,7 +152,7 @@ describe("Loop page preview", () => {
   const read = async (slug: string) => daySeries(slug === "young" ? 3 : 20)
 
   it("shows a young market's preview line and figure, keeps a market with 14 days' history real, and labels the average", async () => {
-    const page = await withLoopPreview(buildLoopPageData([young, old], new Map(), NOW), read, NOW)
+    const page = await withLoopPreview(buildLoopPageData([young, old], new Map(), NOW), read, NOW, "real")
     const preview = loopPreviewNetApy(young)! * 100
     const youngCard = page.featured.find((card) => card.marketId === "young--gho")!
     expect(youngCard.preview).toBe(true)
@@ -166,10 +166,19 @@ describe("Loop page preview", () => {
     expect(page.heroMetrics.averageMaxApy).toBeCloseTo((preview / 100 + 0.12) / 2, 9)
   })
 
+  it("S44: seeded (the default) gives the list, the cards and the average one figure, never negative", async () => {
+    const page = await withLoopPreview(buildLoopPageData([young, old], new Map(), NOW), read, NOW)
+    for (const card of page.featured) {
+      const row = page.rows.find((entry) => entry.href.includes(card.marketId))!
+      expect(row.apy).toBe(`${card.netApyPct.toFixed(2)}%`)
+      expect(card.netApyPct).toBeGreaterThanOrEqual(0)
+    }
+  })
+
   it("leaves the page as it was once every market has 14 days, or when the history cannot be read", async () => {
     const base = buildLoopPageData([young, old], new Map(), NOW)
-    expect(await withLoopPreview(base, async () => daySeries(PREVIEW_HISTORY_DAYS), NOW)).toBe(base)
-    expect(await withLoopPreview(base, async () => Promise.reject(new Error("down")), NOW)).toBe(base)
+    expect(await withLoopPreview(base, async () => daySeries(PREVIEW_HISTORY_DAYS), NOW, "real")).toBe(base)
+    expect(await withLoopPreview(base, async () => Promise.reject(new Error("down")), NOW, "real")).toBe(base)
   })
 })
 

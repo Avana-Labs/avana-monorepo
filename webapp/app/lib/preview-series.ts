@@ -1,6 +1,6 @@
 import { SANDBOX_POOL_FEE_APR, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
-import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopQuoteBand } from "@/app/lib/loop-system/read-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopMarketToRow, loopQuoteBand } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopNetApySeries, LoopPageData } from "@/app/lib/loop-system/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
@@ -153,23 +153,38 @@ const loopHistorySlug = (market: LoopMarket) => loopQuoteBand(market)?.slug ?? m
  * draws the preview line and shows its last value, and the header's Avg Net APY averages each market's shown figure
  * (the preview's where it has one), both marked `preview`. Never throws: an unknown span leaves the page as it was.
  */
-export async function withLoopPreview(page: LoopPageData, read: PreviewHistoryRead, now: number): Promise<LoopPageData> {
+/**
+ * S44 (Josue, 17 Dec): until he says the testnet has enough real users, every Loop Net APY (list, Featured cards,
+ * header average) is the seeded figure, never a negative. Set NEXT_PUBLIC_LOOP_NET_APY=real to show real data.
+ */
+export const LOOP_NET_APY_SOURCE: "seeded" | "real" = process.env.NEXT_PUBLIC_LOOP_NET_APY === "real" ? "real" : "seeded"
+
+export async function withLoopPreview(
+  page: LoopPageData,
+  read: PreviewHistoryRead,
+  now: number,
+  source: "seeded" | "real" = LOOP_NET_APY_SOURCE,
+): Promise<LoopPageData> {
   if (page.markets.length === 0) return page
-  const spans = await readPreviewSpans(page.markets.map(loopHistorySlug), read)
+  const spans = source === "seeded" ? null : await readPreviewSpans(page.markets.map(loopHistorySlug), read)
   const previewPct = new Map<string, number>()
   for (const market of page.markets) {
-    if (!inPreview(spans.get(loopHistorySlug(market)))) continue
+    if (spans && !inPreview(spans.get(loopHistorySlug(market)))) continue
     const netApy = loopPreviewNetApy(market)
-    if (netApy != null) previewPct.set(market.id, netApy * 100)
+    if (netApy != null) previewPct.set(market.id, Math.max(0, netApy) * 100)
   }
   if (previewPct.size === 0) return page
+  // One source: the list rows, the Featured cards and the header average all read the same figure.
+  const markets = page.markets.map((market) => {
+    const pct = previewPct.get(market.id)
+    return pct === undefined ? market : { ...market, netApyAtMax: pct / 100 }
+  })
   const featured = page.featured.map((card) => {
     const pct = previewPct.get(card.marketId)
     return pct === undefined ? card : { ...card, netApyPct: pct, series: previewSeries(card.marketId, pct, now), preview: true }
   })
-  const shown = page.markets.map((market) => previewPct.get(market.id) ?? market.netApyAtMax * 100)
-  const averageMaxApy = shown.reduce((sum, pct) => sum + pct, 0) / shown.length / 100
-  return { ...page, featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
+  const averageMaxApy = markets.reduce((sum, market) => sum + market.netApyAtMax, 0) / markets.length
+  return { ...page, markets, rows: markets.map(loopMarketToRow), featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
 }
 
 /** The Borrow slugs whose history decides the hot-market rows: a Loop's quoted band, a Borrow pool's own slug. */
