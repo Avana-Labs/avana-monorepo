@@ -10,6 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenAmount } from "@/app/lib/format"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
+import { searchTokens } from "@/app/lib/token-search"
 
 export function SwapAssetPickerDialog({
   open,
@@ -40,19 +41,19 @@ export function SwapAssetPickerDialog({
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
   const filteredAssets = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    return assets.filter(
-      (asset) =>
-        asset.id !== excludedAssetId &&
-        (!normalized ||
-          asset.symbol.toLowerCase().includes(normalized) ||
-          asset.name.toLowerCase().includes(normalized)),
+    // Best match first (ETH before Tether USD for "eth").
+    return searchTokens(
+      assets.filter((asset) => asset.id !== excludedAssetId),
+      query,
+      (asset) => asset,
     )
   }, [assets, excludedAssetId, query])
   // Uniswap's picker: the tokens you hold first (largest USD value on top), then the rest.
+  // While searching, the best match stays on top; otherwise the largest holding is.
+  const searching = Boolean(query.trim())
   const owned = filteredAssets
     .filter((asset) => valueOf(asset).amount > 0)
-    .sort((a, b) => valueOf(b).usd - valueOf(a).usd)
+    .sort((a, b) => (searching ? 0 : valueOf(b).usd - valueOf(a).usd))
   const others = filteredAssets.filter((asset) => valueOf(asset).amount <= 0)
   const quickPicks = quickPickAssets(assets, excludedAssetId)
 
@@ -124,7 +125,7 @@ export function SwapAssetPickerDialog({
               onKeyDown={(event) => {
                 // Enter picks the top match, as Uniswap's search does.
                 if (event.key !== "Enter" || !query.trim()) return
-                const top = owned[0] ?? others[0]
+                const top = filteredAssets[0]
                 if (!top) return
                 event.preventDefault()
                 choose(top.id)

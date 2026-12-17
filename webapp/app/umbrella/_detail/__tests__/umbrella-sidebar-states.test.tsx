@@ -141,7 +141,7 @@ describe("Umbrella action card states", () => {
 
   // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
   // runs, the card shows the stake it covers and its timer; stake added since is not covered until a new cooldown.
-  it("restarts a running cooldown over the whole stake, showing what the running one covers", () => {
+  it("restarts a running cooldown over the whole stake, showing what the new one covers", () => {
     const value = session([
       entry({
         position: position({
@@ -154,7 +154,7 @@ describe("Umbrella action card states", () => {
     ])
     renderSidebar(value, { tab: "cooldown" })
     fireEvent.click(screen.getByTestId("action-details-toggle"))
-    expect(screen.getByTestId("action-details-line")).toHaveTextContent("2,495 GHO")
+    expect(screen.getByTestId("action-details-line")).toHaveTextContent("6,000 GHO")
     fireEvent.click(mainButton())
     fireEvent.click(screen.getByRole("button", { name: "Cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))

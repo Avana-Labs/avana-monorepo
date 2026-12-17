@@ -33,7 +33,7 @@ import {
   swapQuoteAmount,
   validateSwapInputAmount,
 } from "@/app/lib/swap-system"
-import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -203,7 +203,7 @@ export function SwapPageClient({
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
   // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
+  const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
   const getQuote = swap.getQuote

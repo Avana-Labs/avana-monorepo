@@ -24,7 +24,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { NATIVE_GAS_RESERVE_ETH, SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
-import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import {
@@ -140,7 +140,7 @@ export function HomeSwapAction() {
   const quote = current?.quote ?? null
   const quoteReviewable = Boolean(current && !current.indicative)
   // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
+  const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
   const getIndicativeQuote = swap?.getIndicativeQuote
 

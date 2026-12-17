@@ -248,9 +248,12 @@ export function LoopActionPageClient({
     const inPinnedPool = pinnedPool ? walletPositions.find((entry) => entry.marketSlug === pinnedPool) : undefined
     // A full Deleverage or Close page linked to a market where the wallet has no loop opens on its largest loop
     // instead (C15); Loop keeps the market it opens on, and a market page's sidebar keeps its own.
-    if (pinnedPool && (inPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
+    // A loop held in the pinned pool with no debt keeps the page on it (nothing to close) and never falls back to
+    // another loop: Close on ETH/USDT at 1.00x closed cbBTC/WBTC.
+    const heldInPinnedPool = pinnedPool ? session.positions.some((entry) => entry.marketSlug === pinnedPool) : false
+    if (pinnedPool && (inPinnedPool || heldInPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
     return walletPositions[0] ?? null
-  }, [embedded, isExitKind, pinnedPool, selectedPositionId, walletPositions])
+  }, [embedded, isExitKind, pinnedPool, selectedPositionId, session.positions, walletPositions])
   // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const market = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined

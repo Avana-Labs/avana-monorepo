@@ -354,7 +354,14 @@ export function UmbrellaSidebar({
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
             // The running cooldown's timer and the stake it covers, up front: stake added since is not covered, and a
             // new cooldown restarts the timer for all of it (#22).
-            ...(plan.cooling > 0n && status === "cooling"
+            // A new cooldown on the Cooldown tab: what it starts, the stake it covers and the full period, not the running
+            // one's (the review read 9d · 2,500 while the confirmed cooldown was 20d for all 5,005).
+            ...(tab === "cooldown" && canCooldown && amount > 0n
+              ? [
+                  { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
+                  { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) },
+                ]
+              : plan.cooling > 0n && status === "cooling"
               ? [
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.cooling, decimals, symbol) },
                   { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },

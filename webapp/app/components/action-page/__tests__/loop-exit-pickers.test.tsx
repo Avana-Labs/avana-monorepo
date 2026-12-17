@@ -169,10 +169,12 @@ describe.each([
     expect(text).toContain("HF 1.80")
   })
 
-  it("Close opens on the largest loop, and on a linked market only where the wallet has a loop", async () => {
+  it("Close never stands in another loop for a linked debt-free one, and opens on a linked market's own loop", async () => {
+    // Close on ETH/USDT at 1.00x closed cbBTC/WBTC (17 Dec Sandbox run): a debt-free loop has nothing to close.
     render(<LoopActionPageClient kind="close" initialMarketId={MARKET_C.id} />)
     await act(async () => undefined)
-    expect(await quotedPositionId()).toBe(loops.large.id)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(state.previewTransaction).not.toHaveBeenCalled()
     cleanup()
     state.previewTransaction.mockClear()
 

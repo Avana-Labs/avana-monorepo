@@ -76,6 +76,7 @@ import {
 } from "@/app/lib/action-system/stage-machine"
 import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import {
+  pledgeAmountUsd6,
   pledgeFillAmount,
   repayMaxFillAmount,
   repayUsdForTokenAmount,
@@ -354,6 +355,8 @@ export function BorrowActionPageClient({
     () => (kind === "borrow" && assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""),
     [activeMarketId, assetId, kind, session.state],
   )
+  // The wallet's LP in this pool is part of the key: after Get LP the pledge preview runs again (it said Insufficient LP).
+  const walletLpKey = String(walletLpBalancesUsd6?.[activeMarketId] ?? 0n)
   const previewKey = JSON.stringify([
     amount,
     percent,
@@ -364,6 +367,7 @@ export function BorrowActionPageClient({
     debtPosition?.id,
     claimPositionId,
     removePositionId,
+    walletLpKey,
   ])
   const rawPreviewUi = previewResult?.key === previewKey ? previewResult.value : null
 
@@ -858,6 +862,7 @@ export function BorrowActionPageClient({
       debtPosition?.id,
       claimPositionId,
       removePositionId,
+      walletLpKey,
     ])
     const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
     const safeAmount = parsePositiveActionAmount(deferredAmount) ?? 0
@@ -935,7 +940,10 @@ export function BorrowActionPageClient({
             type: "supplyCollateral",
             walletId,
             marketId,
-            amountUsd6: parseFixed(safeAmount.toFixed(6), 6),
+            amountUsd6: pledgeAmountUsd6(
+              parseFixed(safeAmount.toFixed(6), 6),
+              session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n,
+            ),
           }),
         )
         .then((preview) => {
@@ -1093,6 +1101,7 @@ export function BorrowActionPageClient({
     session,
     stage,
     walletId,
+    walletLpKey,
   ])
 
   useLayoutEffect(() => {
@@ -1246,7 +1255,10 @@ export function BorrowActionPageClient({
           type: "supplyCollateral",
           walletId,
           marketId,
-          amountUsd6: parseFixed(safeAmount.toFixed(6), 6),
+          amountUsd6: pledgeAmountUsd6(
+            parseFixed(safeAmount.toFixed(6), 6),
+            session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n,
+          ),
         })
       } else if (kind === "repay") {
         if (!debtPosition) throw new Error("No debt selected")

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { searchTokens } from "@/app/lib/token-search"
 
 // The same box as the swap token picker (swap-asset-picker-dialog.tsx).
 const PICKER_CONTENT_CLASS =
@@ -31,9 +32,8 @@ export function TokenPickerDialog({
   const [query, setQuery] = useState("")
   // The Swap picker's search: by symbol or name, and Enter picks the top match.
   const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return tokens
-    return tokens.filter((token) => token.symbol.toLowerCase().includes(needle) || token.name.toLowerCase().includes(needle))
+    // Best match first: ETH before Tether USD for "eth".
+    return query.trim() ? searchTokens(tokens, query, (token) => token) : tokens
   }, [query, tokens])
   const setOpen = (next: boolean) => {
     onOpenChange(next)
