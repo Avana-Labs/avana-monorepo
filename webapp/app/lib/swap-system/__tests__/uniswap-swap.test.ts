@@ -297,7 +297,7 @@ describe("sending a Uniswap swap", () => {
     expect(args[2]).toBe(1_900n)
   })
 
-  it("sends a batching wallet's Permit2 approval, the router's Permit2 allowance and the swap as one batch", async () => {
+  it("sends a batching wallet's input to the router and the swap as one batch, with no Permit2", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
     const quote = await provider.quote(request)
     const { chain, wallet, sent } = sending(99_800_000_000_000_000_000n)
@@ -321,13 +321,10 @@ describe("sending a Uniswap swap", () => {
     expect(sent).toEqual([])
     expect(wallet.signTypedData).not.toHaveBeenCalled()
     const calls = sendCalls.mock.calls[0]![0]
-    expect(calls.map((c) => c.to)).toEqual([USDC, PERMIT2, UR])
-    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[0]!.data }).args).toEqual([PERMIT2, 100_000_000n])
-    expect(
-      decodeFunctionData({ abi: parseAbi(["function approve(address,address,uint160,uint48)"]), data: calls[1]!.data }).args,
-    ).toEqual([USDC, UR, 100_000_000n, 1_900])
-    // No PERMIT2_PERMIT command: the router uses the allowance set in the batch.
-    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: calls[2]!.data }).args[0]).toBe("0x10")
+    // The input goes straight to the router in the batch: no Permit2 approvals for MetaMask to flag (#6).
+    expect(calls.map((c) => c.to)).toEqual([USDC, UR])
+    expect(decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: calls[0]!.data }).args).toEqual([UR, 100_000_000n])
+    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: calls[1]!.data }).args[0]).toBe("0x10")
   })
 
   it("pays a native ETH input as the call's value, with no approval or signature", async () => {

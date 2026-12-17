@@ -74,7 +74,12 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
  * A v3 route without a fee pays the wallet directly; with one, the output stays in the router, which pays the fee's
  * portion and sweeps the rest to the wallet.
  */
-export function uniswapSwapCommands(order: UniswapOrderQuote, permit: SignedPermit | null): UniversalRouterCommand[] {
+export function uniswapSwapCommands(
+  order: UniswapOrderQuote,
+  permit: SignedPermit | null,
+  /** The input was transferred to the router in the same batch: it pays from its own balance, no Permit2 (#6). */
+  prepaid = false,
+): UniversalRouterCommand[] {
   const commands: UniversalRouterCommand[] = []
   if (permit) commands.push({ command: UR_COMMAND.PERMIT2_PERMIT, input: permit2PermitInput(permit.permit, permit.signature) })
   const { route } = order
@@ -86,6 +91,7 @@ export function uniswapSwapCommands(order: UniswapOrderQuote, permit: SignedPerm
         currencyOut: route.currencyOut,
         minAmountOut: order.minReceived,
         fee: order.fee,
+        prepaid,
       }),
     })
     return commands
@@ -98,7 +104,7 @@ export function uniswapSwapCommands(order: UniswapOrderQuote, permit: SignedPerm
         amountIn: order.amountIn,
         amountOutMin: order.minReceived,
         path: route.path,
-        payerIsUser: true,
+        payerIsUser: !prepaid,
       }),
     })
     return commands
@@ -111,7 +117,7 @@ export function uniswapSwapCommands(order: UniswapOrderQuote, permit: SignedPerm
         amountIn: order.amountIn,
         amountOutMin: order.minAmountOut,
         path: route.path,
-        payerIsUser: true,
+        payerIsUser: !prepaid,
       }),
     },
     { command: UR_COMMAND.PAY_PORTION, input: payPortionInput(order.buy.address, order.fee.recipient, order.fee.bips) },
@@ -202,6 +208,13 @@ export function receivedAmount(logs: readonly Log[], buy: UniswapToken, account:
   return found ? total : null
 }
 
+const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
+
+/** `token.transfer(to, amount)`, as a batch call. */
+function transferCall(token: Address, to: Address, amount: bigint) {
+  return { to: token, data: encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [to, amount] }) }
+}
+
 /** `WETH.deposit()`: wraps the call's value. */
 const WETH_DEPOSIT_DATA = encodeFunctionData({
   abi: [{ type: "function", name: "deposit", stateMutability: "payable", inputs: [], outputs: [] }] as const,
@@ -241,7 +254,11 @@ export async function sendUniswapSwap(
         if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
       }
     }
-    const permit = order.sell.isNative
+    // A batching wallet sends an ERC-20 input straight to the router in the same atomic batch: no Permit2 approvals,
+    // which MetaMask flagged as an "Unnecessary permission" (#6). ETH sold as WETH keeps the Permit2 path.
+    const prepaid = Boolean(wallet.batch) && !order.sell.isNative && !order.wrap
+    if (prepaid) wallet.batch!.queued.push(transferCall(order.sell.address, router, order.amountIn))
+    const permit = order.sell.isNative || prepaid
       ? null
       : await permitForSwap({
           chain: deps.chain,
@@ -258,7 +275,7 @@ export async function sendUniswapSwap(
         })
     const call = {
       to: router,
-      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit), deadline),
+      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit, prepaid), deadline),
       ...(order.sell.isNative ? { value: order.amountIn } : {}),
     }
     const onSent = (hash: Hex) => {

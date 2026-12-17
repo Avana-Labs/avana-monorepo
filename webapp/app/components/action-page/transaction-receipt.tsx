@@ -59,6 +59,8 @@ export type TransactionReceiptData = {
   explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
+  /** One small swap receipt: the amount and rate rows only, no fee, market, cost, block, date or barcode (S46). */
+  compact?: boolean
   /** Play the reveal animation on mount (default true). */
   animate?: boolean
 }
@@ -126,7 +128,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
   // Key rows only; the rest open under Details so the receipt fits without scrolling (B1g).
   // Every row shows: no Show more on a receipt (#34).
-  const details = true
+  const details = !data.compact
   // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
@@ -220,11 +222,14 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
             ) : null}
             {/* An amount already in dollars needs no separate Value row. */}
-            {typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
+            {!data.compact && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
               <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
             ) : null}
-            {typeof data.platformFeeUsd === "number" ? (
+            {!data.compact && typeof data.platformFeeUsd === "number" ? (
               <ActionInfoRow label="Avana Platform Fee" value={fee(data.platformFeeUsd)} tooltip="fee" />
+            ) : null}
+            {data.compact && data.rateLabel && data.rateValue ? (
+              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {details ? (
               <>
@@ -244,7 +249,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : null}
           </div>
 
-          {data.hash ? (
+          {data.hash && !data.compact ? (
             <div className="border-t border-dashed border-border pt-2">
               <div className="flex h-6 items-end justify-center gap-[2px]" aria-hidden="true">
                 {barcodeBars(data.hash).map((bar, index) => (

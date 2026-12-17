@@ -19,6 +19,7 @@ export const UR_COMMAND = {
 /** The v4 router actions a V4_SWAP runs. */
 export const V4_ACTION = {
   SWAP_EXACT_IN: 0x07,
+  SETTLE: 0x0b,
   SETTLE_ALL: 0x0c,
   TAKE_ALL: 0x0f,
   TAKE_PORTION: 0x10,
@@ -84,11 +85,18 @@ export function v4SwapInput(swap: {
   currencyOut: Address
   minAmountOut: bigint
   fee: OutputFee | null
+  /** The input was sent to the router before the call (a batch's transfer): settled from its balance, no Permit2. */
+  prepaid?: boolean
 }): Hex {
-  const actions: number[] = [V4_ACTION.SWAP_EXACT_IN, V4_ACTION.SETTLE_ALL]
+  const actions: number[] = [V4_ACTION.SWAP_EXACT_IN, swap.prepaid ? V4_ACTION.SETTLE : V4_ACTION.SETTLE_ALL]
   const params: Hex[] = [
     encodeV4ExactInputParams(swap.params),
-    encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [swap.params.currencyIn, swap.params.amountIn]),
+    swap.prepaid
+      ? encodeAbiParameters(
+          [{ type: "address" }, { type: "uint256" }, { type: "bool" }],
+          [swap.params.currencyIn, swap.params.amountIn, false],
+        )
+      : encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [swap.params.currencyIn, swap.params.amountIn]),
   ]
   if (swap.fee) {
     actions.push(V4_ACTION.TAKE_PORTION)

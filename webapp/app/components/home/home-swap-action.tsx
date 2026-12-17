@@ -8,6 +8,11 @@ import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
 import dynamic from "next/dynamic"
+// Review, pending and receipt are imported, not loaded on demand: a late chunk blanked the card between steps and
+// swallowed the first click on Swap (S8, #5, #11).
+import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -40,11 +45,8 @@ import { formatTokenAmount } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 
 
-const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
 
-const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
 
-const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
@@ -354,6 +356,8 @@ export function HomeSwapAction() {
         receiptHash: transaction.swapTransactionHash ?? null,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        compactReceipt: true,
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
