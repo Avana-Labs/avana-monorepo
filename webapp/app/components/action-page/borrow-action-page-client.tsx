@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
@@ -210,7 +211,7 @@ export function BorrowActionPageClient({
     () => (initialAssetId ? resolveBorrowAssetId(session.state, initialAssetId, resolvedInitialMarket) : ""),
     [initialAssetId, resolvedInitialMarket, session.state],
   )
-  const [stage, setStage] = useState<ActionStage>(() => {
+  const [stage, setStage] = useActionStage<ActionStage>(() => {
     if (embedded) return "configure"
     // A bad/unknown market id lands on the picker (pick a market) rather than a
     // "Market unavailable" dead-end.

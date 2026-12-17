@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
@@ -135,7 +136,7 @@ export function LendActionPageClient({
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
   const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
-  const [stage, setStage] = useState<ActionStage>(() => {
+  const [stage, setStage] = useActionStage<ActionStage>(() => {
     if (embedded) return "configure"
     if (hasInvalidInitialMarket) return "select"
     if (kind === "withdraw" && !validInitialMarketId && !awaitingRequestedMarket) return "select"

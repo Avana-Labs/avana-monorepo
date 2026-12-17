@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -341,7 +342,7 @@ export function LoopActionPageClient({
   }, [adding, kind, leverageMin, loopLeverageMax, market, position?.leverage, realPosition?.leverage])
 
   // A full page opened without a market or position starts on the picker (step 1), as Lend and Borrow do.
-  const [stage, setStage] = useState<ActionStage>(() =>
+  const [stage, setStage] = useActionStage<ActionStage>(() =>
     !embedded && !initialMarketId && !initialPositionId ? "select" : "configure",
   )
   // The success screen, the outcome banner, the pending flag and the submit they share with every action page.

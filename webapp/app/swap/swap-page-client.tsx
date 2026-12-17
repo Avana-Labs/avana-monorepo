@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
@@ -150,7 +151,7 @@ export function SwapPageClient({
   const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteRetry, setQuoteRetry] = useState(0)
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)

@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
@@ -89,7 +90,7 @@ export function HomeSwapAction() {
   // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
   // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)

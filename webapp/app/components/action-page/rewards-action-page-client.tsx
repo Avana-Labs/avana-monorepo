@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { useCallback, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -37,7 +38,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const closeAction = useActionClose(closeHref)
   const { walletId } = useAvanaSessions()
   const rewards = useWalletRewards(walletId)
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [reviewQuote, setReviewQuote] = useState<{ preview: ActionPreviewUi; steps: number } | null>(null)
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
