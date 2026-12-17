@@ -96,7 +96,8 @@ export function TransactionTokenCell({
     return <LpPairWithIcons token0={row.tokenSymbol} token1={row.tokenSymbolSecondary} />
   }
   const token = resolveTransactionTokenDisplay(row, priceContext, reconcileToLiveUsd)
-  if (!token) return <EmptyAlign />
+  // S15: no amount (a session row with only a USD figure) read "U — USD"; leave the cell empty instead.
+  if (!token || !token.amount || token.amount === "—" || token.symbol === "USD") return <EmptyAlign />
   if (compactAmount) return <CompactTokenAmountWithIcon symbol={token.symbol} amount={token.amount} />
 
   return <TokenAmountWithIcon symbol={token.symbol} amount={`${token.amount} ${token.symbol}`} />

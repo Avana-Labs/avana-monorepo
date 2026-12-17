@@ -24,6 +24,8 @@ import { readHalt, startKillSwitch } from "./killSwitch.ts";
 import { type Instance, type StreamRead, Runner, instanceConfig } from "./runner.ts";
 import { IndexerStream, PAGES_PER_PASS, accountsFromRecords, liquidationsFromRecords, readStreamKey } from "./stream.ts";
 import { SupplySync } from "./supplySync.ts";
+import { ETH_FILL_ERC20_ABI, EthFill, type EthFillChain } from "./ethFill.ts";
+import { type Address, type Hash, type Hex, getAddress, parseEther } from "viem";
 import type { Alert } from "./alerts.ts";
 
 const DISCOVERY_INTERVAL_MS = 60_000;
@@ -99,6 +101,9 @@ async function main(): Promise<void> {
   const supplySync = config.supplySync === "off" ? null : new SupplySync(chain, signer.address, integrations, config.supplySync);
   const runner = new Runner(settings.chainId, instances, sink, state, stream, (b) => monitor?.heartbeat(b), log, inventory, supplySync);
 
+  // ETH sells filled from the keeper's stock (ethFill.ts): on when the test WETH and the tokens it pays are set.
+  const ethFill = ethFillOf(process.env, settings.rpcUrl, settings.chainId, signer);
+
   const counters = { passes: 0, liquidations: 0, failures: 0, lastBlock: 0n, supplySyncs: 0, supplySyncFailures: 0 };
   if (config.metricsPort !== null) {
     createServer((req, res) => {
@@ -149,6 +154,13 @@ async function main(): Promise<void> {
         if (o.decision.kind === "error") counters.failures++;
         log("outcome", { integrationId: o.integrationId, account: o.account, marketId: o.marketId, kind: o.decision.kind, hash: (o as { hash?: string }).hash ?? null });
       }
+      if (ethFill) {
+        try {
+          await ethFill.step(report.halted);
+        } catch (e) {
+          log("ETH fill step failed", { message: e instanceof Error ? e.message : String(e) });
+        }
+      }
       for (const e of report.supplySync) {
         if (e.kind === "synced") counters.supplySyncs++;
         if (e.kind === "failed") counters.supplySyncFailures++;
@@ -187,6 +199,50 @@ async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string
     },
     log,
   });
+}
+
+/** KEEPER_ETH_FILL_WETH and KEEPER_ETH_FILL_PAYOUTS (the tokens it pays) turn it on; the quoters, fee, cap and state file have defaults. */
+function ethFillOf(env: NodeJS.ProcessEnv, rpcUrl: string, chainId: number, signer: Awaited<ReturnType<typeof loadSigner>>): EthFill | null {
+  const weth = env.KEEPER_ETH_FILL_WETH;
+  const payouts = env.KEEPER_ETH_FILL_PAYOUTS;
+  if (!weth || !payouts) return null;
+  const chainDef = { id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } };
+  const pub = createPublicClient({ chain: chainDef, transport: http(rpcUrl) });
+  const wallet = createWalletClient({ chain: chainDef, transport: http(rpcUrl), account: signer });
+  const waitOk = async (hash: Hash) => {
+    const r = await pub.waitForTransactionReceipt({ hash });
+    if (r.status !== "success") throw new Error(`${hash} reverted`);
+    return hash;
+  };
+  const chain: EthFillChain = {
+    getBlockNumber: () => pub.getBlockNumber(),
+    async getBlockTransactions(blockNumber) {
+      const block = await pub.getBlock({ blockNumber, includeTransactions: true });
+      return block.transactions.map((tx) => ({ hash: tx.hash, from: tx.from, to: tx.to ?? null, value: tx.value, input: tx.input as Hex }));
+    },
+    receiptStatus: async (hash) => (await pub.getTransactionReceipt({ hash })).status,
+    read: (c) => pub.readContract(c as never) as never,
+    simulate: async (c) => (await pub.simulateContract({ ...c, account: signer.address } as never)).result as never,
+    transfer: async (token, to, amount) => waitOk(await wallet.writeContract({ address: token, abi: ETH_FILL_ERC20_ABI, functionName: "transfer", args: [to, amount] })),
+    sendEth: async (to, value) => waitOk(await wallet.sendTransaction({ to, value })),
+  };
+  const addr = (v: string | undefined) => (v ? (getAddress(v) as Address) : null);
+  const fill = new EthFill(
+    chain,
+    signer.address,
+    {
+      weth: getAddress(weth),
+      v3Quoter: addr(env.KEEPER_ETH_FILL_V3_QUOTER),
+      v4Quoter: addr(env.KEEPER_ETH_FILL_V4_QUOTER),
+      tokens: payouts.split(",").map((t) => getAddress(t.trim())),
+      feeBps: Number(env.KEEPER_ETH_FILL_FEE_BPS ?? "0"),
+      maxWei: parseEther(env.KEEPER_ETH_FILL_MAX_ETH ?? "1"),
+      statePath: env.KEEPER_ETH_FILL_STATE_PATH ?? "/data/eth-fill.json",
+    },
+    log,
+  );
+  log("ETH fill on", { keeper: signer.address, tokens: payouts.split(",").length });
+  return fill;
 }
 
 main().catch((e) => {
