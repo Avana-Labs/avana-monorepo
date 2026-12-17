@@ -47,6 +47,7 @@ export const publish = internalAction({
       ["deployments:explorers", {}, () => ctx.runQuery(api.deployments.explorers, {})],
       ["prices:getPriceSnapshot", {}, () => ctx.runQuery(api.prices.getPriceSnapshot, {})],
       ["prices:getPriceStatus", {}, () => ctx.runQuery(api.prices.getPriceStatus, {})],
+      ["wallet/positions:borrowCatalog", {}, () => ctx.runQuery(api.wallet.positions.borrowCatalog, {})],
       ["collateralMarkets:listLite", {}, () => ctx.runQuery(api.collateralMarkets.listLite, {})],
       ["collateralMarkets:listForWallet", { chainId }, () => ctx.runQuery(api.collateralMarkets.listForWallet, { chainId })],
     ];

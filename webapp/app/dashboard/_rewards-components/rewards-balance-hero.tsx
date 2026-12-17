@@ -59,10 +59,13 @@ function FeeCard({
   help,
   action,
   size = "default",
+  loading = false,
 }: {
   label: string
   value: string
   hidden: boolean
+  /** While the wallet's rewards load: a skeleton, never a false 0. */
+  loading?: boolean
   help: string
   action?: ReactNode
   size?: FeeCardSize
@@ -83,7 +86,13 @@ function FeeCard({
               hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, statValueSizeClass(value)),
             )}
           >
-            {hidden ? "••••" : value}
+            {loading ? (
+              <span aria-hidden className="inline-block h-[0.8em] w-20 animate-pulse rounded bg-muted align-middle" />
+            ) : hidden ? (
+              "••••"
+            ) : (
+              value
+            )}
           </span>
         </div>
         {hero ? null : action}
@@ -106,7 +115,10 @@ export function PortfolioRewardsCards({
   activeTab,
   showQuickActions = false,
   variant = "default",
+  loading = false,
 }: {
+  /** True until the wallet's rewards arrive: the figures show a skeleton instead of 0. */
+  loading?: boolean
   claimHref?: string
   /** Points one redemption step needs: the disabled button says how many unlock it. */
   redeemMinPoints?: number
@@ -136,6 +148,7 @@ export function PortfolioRewardsCards({
       hidden={!showDollarAmounts}
       help={t("Total points you've earned from quests, membership time and fees paid.")}
       size={hero ? "stat" : "default"}
+      loading={loading}
     />
   )
   const claimableCard = (
@@ -145,6 +158,7 @@ export function PortfolioRewardsCards({
       hidden={!showDollarAmounts}
       help={t("Points you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
+      loading={loading}
       action={
         // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
         claimHref ? (
