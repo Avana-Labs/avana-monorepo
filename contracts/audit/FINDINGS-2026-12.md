@@ -103,7 +103,7 @@ mutant at a time, not with `script/security-gambit.sh`; the CI gate stays the me
 | `AvanaUmbrellaLogic` | `test/umbrella/AvanaUmbrella*` | 20 | 20 | 0 | 0 |
 | `LoopExecutor` | `test/{unit,integration}/Loop*` | 20 | 20 | 0 | 0 |
 | `LoopHook` | `test/integration/LoopHook*` | 20 | 17 | 0 | 3, now killed |
-| `LPVault` | `test/{unit,fuzz,integration,invariant}/LPVault.{U,C,u}*` (the Slipstream suites need build output this checkout lacks) | 10 | 10 | 0 | 0 |
+| `LPVault` | `test/{unit,fuzz,integration,invariant}/LPVault*`, in two runs (the Slipstream suites apart) | 10 | 10 | 0 | 0 |
 
 The three `LoopHook` survivors were all in `_validateReferenceSqrtPriceX96` (`1e6 - MAX_OPTIMAL_FEE_E6` to `/`, and
 a `*` to `+` or `-` in each bound): the tests only tried a reference price of 0 and of v4's maximum.
@@ -111,13 +111,14 @@ a `*` to `+` or `-` in each bound): the tests only tried a reference price of 0 
 below and at the limit, with the bounds computed from the numbers. Each of the three mutants fails it. Not a bug in
 the code: the function matches Uniswap's `StableFeeConfiguration`.
 
-`LoopExecutor`, `LoopHook` and `AvanaUmbrellaLogic` are in no layer of `mutation-layers.json`, so the CI gate does
-not mutate them; the test globs above are the ones used here.
+`LoopExecutor`, `LoopHook` and `AvanaUmbrellaLogic` were in no layer of `mutation-layers.json`; they are now layer
+2.6, with the test globs above, so the CI gate mutates them. The Slipstream suites alone kill 5 of the 10 `LPVault`
+mutants; the other suites kill all 10.
 
 ## Halmos, `LoopHookFee` on this PC
 
-One check at a time in WSL, `--loop 8`, a ten-minute cap each (CI allows an hour). Of its 33
-checks 32 pass, all but one in 83 to 145 seconds. The five checks of `FloorCreditMath.halmos` and
+One check at a time in WSL, `--loop 8`, a ten-minute cap each (CI allows an hour). All 33 of its
+checks pass, all but two in 83 to 145 seconds. The five checks of `FloorCreditMath.halmos` and
 `LPVaultUnwind.halmos` pass too. `check_toFeeE6BoundedAndMonotone` did not finish in ten minutes and was split:
 
 | Check | Result |
@@ -125,12 +126,10 @@ checks 32 pass, all but one in 83 to 145 seconds. The five checks of `FloorCredi
 | `check_toFeeE6Bounded` | Pass, 93 s |
 | `check_toFeeE6IsTheClampFromTwoPow40` | Pass, 83 s |
 | `check_toFeeE6IsTheClampedCeilingBelowTwoPow40` | Pass, 297 s, with Bitwuzla (annotated on the check; Yices does not finish) |
-| `check_toFeeE6MonotoneFromTheCeiling` | Timed out at ten minutes with Yices, three times. Not proven here. |
+| `check_toFeeE6MonotoneFromTheCeiling` | Pass, 313 s, with Bitwuzla (annotated; timed out three times with Yices) |
 
-Backstop for the part not proven: `test/fuzz/LoopHookFee.fuzz.t.sol` (the clamped ceiling against a reference,
-monotone over random pairs, single steps across every multiple of 1e6 and the clamp; 5,000 runs each pass).
-With the three checks that pass, monotonicity follows on paper: below 2^40 the value is the exact ceiling, which
-never falls, and from 2^40 up it is the clamp.
+`test/fuzz/LoopHookFee.fuzz.t.sol` checks the same properties by fuzzing (5,000 runs each pass), in case a solver
+budget in CI cuts a check short.
 
 ## Gas
 
