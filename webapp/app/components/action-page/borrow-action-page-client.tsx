@@ -861,10 +861,13 @@ export function BorrowActionPageClient({
   useEffect(() => {
     if (!picker || !borrowAccounts.loaded || isHomeZeroState || lockedToPage) return
     if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return
+    // A Remove or Collect link to a pool the wallet has pledged in keeps it: on a direct load the accounts arrive in
+    // steps, and an early read without that pool moved DAI/USDC to WETH/cbBTC (#60, 17 Dec run).
+    if ((kind === "remove" || kind === "claim") && marketId && marketId === initialMarketId && !hasInvalidInitialMarket) return
     if (scopeCollateralToAsset) setMarketId(defaultMarketId)
     else handlePoolChange(defaultMarketId)
     // Runs when the selection or the accounts change, not on every new handler.
-  }, [borrowAccounts.loaded, defaultMarketId, isHomeZeroState, lockedToPage, marketHeld, marketId, scopeCollateralToAsset])
+  }, [borrowAccounts.loaded, defaultMarketId, hasInvalidInitialMarket, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset])
 
   useEffect(() => {
     // executeTransaction updates the shared session during reconciliation. Keep the reviewed
