@@ -642,8 +642,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   const parts: ReactNode[] = []
   if (headline && headlineText) {
     parts.push(
-      <span key="headline" className="truncate" title={headline.label}>
-        {headlineText}
+      // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
+      <span key="headline" className="truncate">
+        <span className="text-muted-foreground">{headline.label}</span> {headlineText}
       </span>,
     )
   }
@@ -682,6 +683,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
           className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           aria-controls={detailsId}
+          aria-label={["Details", headline && headlineText ? `${headline.label} ${headlineText}` : null, hfText ? `HF ${hfText}` : null, cost]
+            .filter(Boolean)
+            .join(", ")}
           onClick={() => setOpen((current) => !current)}
           data-testid="action-details-toggle"
         >
