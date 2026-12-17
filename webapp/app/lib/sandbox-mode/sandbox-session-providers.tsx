@@ -9,6 +9,7 @@ import {
 } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
+import { SandboxLoopEquityPublisher } from "@/app/portfolio-2/use-loops-outside-equity"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import {
   AvanaIdentityContext,
@@ -120,6 +121,7 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
             <SwapSessionContext.Provider value={swap}>
               <LoopSessionContext.Provider value={loop}>
                 <SandboxLoopMarketsHydrator />
+                <SandboxLoopEquityPublisher walletId={SANDBOX_WALLET} />
                 {children}
               </LoopSessionContext.Provider>
             </SwapSessionContext.Provider>
