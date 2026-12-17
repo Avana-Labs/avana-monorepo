@@ -178,6 +178,12 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           if (t >= 1) {
             steppingRef.current = false
             stepStartTimeRef.current = null
+            // A step that ends on the second copy's first card moves back one sequence: the same picture, no frame.
+            if (xRef.current <= -sequenceWidth) {
+              xRef.current += sequenceWidth
+              track.style.transform = `translate3d(${xRef.current}px, 0, 0)`
+            }
+            if (syncKey) carouselPhaseByKey.set(syncKey, Math.max(0, Math.min(1, -xRef.current / sequenceWidth)))
           }
           previousTime = time
         } else if (wholeCards) {
@@ -315,16 +321,32 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
         const gap =
           Number.parseFloat(getComputedStyle(sequence).columnGap || getComputedStyle(sequence).gap || "12") || 12
         const cardStep = card.getBoundingClientRect().width + gap
-        const sequenceWidth = sequenceWidthRef.current
-        const fromX = xRef.current
-        let nextX = fromX - direction * cardStep
+        const sequenceWidth = sequence.offsetWidth || sequenceWidthRef.current
+        // Every step lands on a card edge, so no sliver of a cut card shows at the left. The edge the row is at (or
+        // passing, if a step is still running) is kept inside the first copy, where the track never shows a gap.
+        let fromX = xRef.current
+        let base = Math.round(fromX / cardStep) * cardStep
         if (sequenceWidth > 0) {
-          while (nextX <= -sequenceWidth) nextX += sequenceWidth
-          while (nextX > 0) nextX -= sequenceWidth
+          // Never moved right of 0: mid-step near the wrap the row may rest one card past the first copy, which the
+          // second copy still covers, and the end of the step moves it back.
+          while (base <= -sequenceWidth && fromX + sequenceWidth <= 0) {
+            base += sequenceWidth
+            fromX += sequenceWidth
+          }
+          while (base > 0) {
+            base -= sequenceWidth
+            fromX -= sequenceWidth
+          }
+        }
+        let nextX = base - direction * cardStep
+        // The wrap slides like any other step: the track holds two copies, so the row moves one whole sequence
+        // (the same picture) and the card slides in, instead of the row jumping in one frame (the blink).
+        if (nextX > 0 && sequenceWidth > 0) {
+          fromX -= sequenceWidth
+          nextX -= sequenceWidth
         }
 
-        // Loop wrap would animate the whole track the wrong way — keep that instant.
-        if (reduceMotion || Math.abs(nextX - fromX) > cardStep * 1.5) {
+        if (reduceMotion) {
           moveTrackTo(nextX)
           return
         }
@@ -369,7 +391,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       <div
         ref={trackRef}
         className={cn("flex w-max items-start", wholeCards ? "pl-0" : leadPadClassName)}
-        style={{ transform: "translate3d(0px, 0px, 0px)", willChange: paused ? "auto" : "transform" }}
+        // The layer stays promoted: dropping it on hover repainted the row (a flash).
+        style={{ transform: "translate3d(0px, 0px, 0px)", willChange: "transform" }}
       >
         <div ref={sequenceRef} className={cn("flex shrink-0 items-start pr-3", gapClassName)}>
           {renderSequence(true)}
