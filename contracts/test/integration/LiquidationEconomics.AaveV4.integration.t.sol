@@ -170,6 +170,31 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         emit log_named_uint("gas: liquidation through 16 positions (with checks)", used);
     }
 
+    /// @notice Bug hunted: an account of `MAX_POSITIONS` equal positions falls so far that one liquidation empties it,
+    /// unwinds every position and settles a deficit, and that transaction does not fit under the per-transaction gas
+    /// cap of EIP-7825 (2^24), so the worst account could only be liquidated in parts.
+    function test_maxEqualPositions_emptyingLiquidationFitsTheTransactionGasCap() public {
+        uint256 n = vault.MAX_POSITIONS();
+        for (uint256 i; i < n; ++i) {
+            (bytes32 key,) = _mintFull(carol, BIG / n);
+            _pledge(carol, key);
+        }
+        _borrow(carol, 15_000e18);
+        _setPrices(0.5e8);
+        address account = adapter.accountOf(carol, MARKET);
+        assertLt(_hf(account), 1e18, "liquidatable");
+
+        uint256 gasBefore = gasleft();
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        uint256 used = gasBefore - gasleft();
+        assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), 0, "emptied");
+        assertGt(_deficit(), 0, "a deficit was reported");
+        assertEq(vault.accountCredit(account, MARKET), 0, "every position unwound to no credit");
+        assertEq(r.creditUnwound, r.seized, "all the credit, which is the supply Aave seized");
+        assertLt(used, 2 ** 24, "the emptying liquidation of a full account fits in one transaction");
+        emit log_named_uint("gas: emptying liquidation, 16 equal positions, deficit settled", used);
+    }
+
     // ─── Case 3: the pool moves between quote and execution ───
 
     /// @notice Bug hunted: a liquidator moves the pool before liquidating, to make a healthy account liquidatable, to
