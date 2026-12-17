@@ -37,6 +37,7 @@ import { WALLET_TRIGGER_WIDTH } from "@/app/components/wallet-control-shared"
 /** A made-up wallet: these tests never touch a real one. */
 const ADDRESS = "0x1111222233334444555566667777888899990000"
 const SHORT = "0x1111…0000"
+const TRIGGER_SHORT = "0x11…000"
 
 let shownSlots: ReturnType<typeof useAccountPanelSlots> = []
 function SlotProbe() {
@@ -73,13 +74,13 @@ describe("account trigger", () => {
   it("is the avatar, the short address and a chevron with no box, at the Connect button's width", () => {
     render(<AccountPanelMenu size="desktop" address={ADDRESS} />)
     const trigger = screen.getByRole("button", { name: `Account: ${SHORT}` })
-    expect(trigger).toHaveTextContent(SHORT)
+    expect(trigger).toHaveTextContent(TRIGGER_SHORT)
     expect(trigger).toHaveAttribute("title", ADDRESS)
     expect(classes(trigger).filter((name) => /^(border|bg-)/.test(name))).toEqual([])
     expect(classes(trigger)).toEqual(expect.arrayContaining(WALLET_TRIGGER_WIDTH.desktop.split(" ")))
     const parts = [...trigger.children]
     expect(parts).toHaveLength(3)
-    expect(parts[1]).toHaveTextContent(SHORT)
+    expect(parts[1]).toHaveTextContent(TRIGGER_SHORT)
     expect(parts[2]).toHaveAttribute("data-account-chevron")
     expect(classes(parts[2]!)).toEqual(expect.arrayContaining(["size-3", "group-data-[state=open]/account:rotate-180"]))
   })

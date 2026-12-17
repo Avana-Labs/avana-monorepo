@@ -9,7 +9,8 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowUp, Check, ChevronDown, Copy, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { Archive, ArrowUp, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
@@ -444,6 +445,8 @@ export function AskAIThread({
   threadsOpen,
   onToggleThreads,
   onNewThread: _onNewThread,
+  onRenameThread,
+  onArchiveThread,
   threadId,
   usage,
   messagesRemaining = null,
@@ -465,6 +468,8 @@ export function AskAIThread({
   onToggleThreads: () => void
   /** Starts a fresh chat from the header, as in Claude (B1z15). */
   onNewThread?: () => void
+  onRenameThread?: (threadId: string, title: string) => Promise<void>
+  onArchiveThread?: (threadId: string) => Promise<void>
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -518,6 +523,8 @@ export function AskAIThread({
   const viewportRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const [showScrollToLatest, setShowScrollToLatest] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [draftTitle, setDraftTitle] = useState("")
 
   const scrollToLatest = useCallback((smooth = false) => {
     const viewport = viewportRef.current
@@ -551,7 +558,27 @@ export function AskAIThread({
         </button>
         {/* S41: one thin row like the Claude app: the title, its "…" menu beside it; no New or filter on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {title ? (
+          {title && threadId && renaming ? (
+            <form
+              className="min-w-0 flex-1"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const next = draftTitle.trim()
+                setRenaming(false)
+                if (next && next !== title) void onRenameThread?.(threadId, next)
+              }}
+            >
+              <input
+                autoFocus
+                aria-label={`Rename ${title}`}
+                value={draftTitle}
+                maxLength={80}
+                onChange={(event) => setDraftTitle(event.target.value)}
+                onBlur={() => setRenaming(false)}
+                className="h-7 w-full max-w-[28rem] rounded-md border border-border bg-background px-2 text-[14px] outline-none focus:ring-2 focus:ring-ring"
+              />
+            </form>
+          ) : title ? (
             <button
               type="button"
               onClick={onToggleThreads}
@@ -561,7 +588,41 @@ export function AskAIThread({
               {title}
             </button>
           ) : null}
-          <AskAISettingsMenu />
+          {title && threadId && !renaming && (onRenameThread || onArchiveThread) ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Chat options"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  data-testid="ask-ai-title-menu"
+                >
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-[160px]">
+                {onRenameThread ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setDraftTitle(title)
+                      setRenaming(true)
+                    }}
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                    Rename
+                  </DropdownMenuItem>
+                ) : null}
+                {onArchiveThread ? (
+                  <DropdownMenuItem onSelect={() => void onArchiveThread(threadId)}>
+                    <Archive className="size-4" aria-hidden />
+                    Archive
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+          {/* Check-ins: opened from the sidebar's Check-ins row; its menu anchors here without a visible button. */}
+          <AskAISettingsMenu hiddenTrigger />
         </div>
         <AskAIPositionChip className="ml-auto shrink-0 lg:hidden" />
       </div>
