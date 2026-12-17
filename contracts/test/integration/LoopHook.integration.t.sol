@@ -764,6 +764,39 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
         hook.quoteFee(_poolId(fixedPool), true);
     }
 
+    /// @notice The reference price of a StablePair configuration is bounded exactly as Uniswap's
+    /// `StableFeeConfiguration` bounds it, so that the optimal range stays inside v4's price limits: the lowest price
+    /// accepted is `ceil(MIN_SQRT_PRICE * 1e6 / r)` and the first refused is `MAX_SQRT_PRICE * r / 1e6`, with
+    /// `r = floor(sqrt(1e6 * (1e6 - 1e4)))`. The bounds are computed here from the numbers, not from the hook.
+    function test_fee_stableReferencePriceBoundsAreExact() public {
+        UniswapV4PoolKey memory key = _integrationKey(_createUnconfiguredPool(LPFeeLibrary.DYNAMIC_FEE_FLAG, 10));
+        uint256 root = 994_987;
+        assertLe(root * root, 990_000e6);
+        assertGt((root + 1) * (root + 1), 990_000e6);
+        uint256 lowest = (uint256(TickMath.MIN_SQRT_PRICE) * 1e6 + root - 1) / root;
+        uint256 limit = uint256(TickMath.MAX_SQRT_PRICE) * root / 1e6;
+        assertGt(lowest, TickMath.MIN_SQRT_PRICE);
+        assertLt(limit, TickMath.MAX_SQRT_PRICE);
+
+        StableFeeConfig memory sc = _stableConfig();
+        sc.referenceSqrtPriceX96 = uint160(lowest - 1);
+        _expectStable(
+            key, sc, abi.encodeWithSelector(IStableFeeConfiguration.InvalidReferenceSqrtPriceX96.selector, lowest - 1)
+        );
+        sc.referenceSqrtPriceX96 = uint160(limit);
+        _expectStable(
+            key, sc, abi.encodeWithSelector(IStableFeeConfiguration.InvalidReferenceSqrtPriceX96.selector, limit)
+        );
+        sc.referenceSqrtPriceX96 = uint160(lowest);
+        hook.setStableFeeConfig(key, sc);
+        (StableFeeConfig memory stored,) = hook.stableFee(keccak256(abi.encode(key)));
+        assertEq(stored.referenceSqrtPriceX96, lowest);
+        sc.referenceSqrtPriceX96 = uint160(limit - 1);
+        hook.setStableFeeConfig(key, sc);
+        (stored,) = hook.stableFee(keccak256(abi.encode(key)));
+        assertEq(stored.referenceSqrtPriceX96, limit - 1);
+    }
+
     /// @notice Attack: fake the liquidity the hook saw the PositionManager add, which the executor checks a top-up
     /// against, by calling the hook's callbacks directly and naming the PositionManager as the sender. Only the
     /// PoolManager may call them; nothing is recorded.
