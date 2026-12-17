@@ -578,7 +578,7 @@ export function HomeSwapAction() {
                 // Uniswap's flip: the tokens trade places and the quoted Buy amount becomes the Sell amount.
                 setInputAssetId(outputAssetId)
                 setOutputAssetId(inputAssetId)
-                if (outputAmount !== null) setAmount(String(Number(outputAmount.toFixed(8))))
+                if (outputAmount !== null) setAmount(String(Number(outputAmount.toPrecision(8))))
               }}
             />
             <div>

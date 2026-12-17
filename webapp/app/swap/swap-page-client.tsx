@@ -617,7 +617,8 @@ export function SwapPageClient({
                 // Uniswap's flip: the tokens trade places and the quoted Buy amount becomes the Sell amount.
                 setPickedInputAssetId(outputAssetId)
                 setOutputAssetId(inputAssetId)
-                if (quote) setAmount(String(Number(quote.estimatedOutputAmount.toFixed(8))))
+                // Eight significant digits (1390.6546, 0.000714), never a 12-figure tail.
+                if (quote) setAmount(String(Number(quote.estimatedOutputAmount.toPrecision(8))))
               }}
             />
 
