@@ -117,6 +117,7 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     loop: "Loop",
     deleverage: "Deleverage",
     redeem: "Redeem",
+    grant: "Grant",
   },
   tones: {
     supply: INFLOW_TONE,

@@ -12,7 +12,8 @@
 
 import { v } from "convex/values";
 import { codedError } from "./codedError";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { recordGrantActivity } from "./lib/grantActivity.ts";
 
 /** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
 export const LOCK_MS = 6 * 60 * 1000;
@@ -111,6 +112,7 @@ export const finish = mutation({
     const now = Date.now();
     if (outcome.status === "done") {
       await ctx.db.patch(row._id, { status: "done", grantedAt: now, steps: outcome.steps, lockedUntil: now });
+      await recordGrantActivity(ctx, chainId, w, outcome.steps, now);
       return { finished: true, record: recordOf({ ...row, grantedAt: now, steps: outcome.steps }) };
     }
     await ctx.db.patch(row._id, {
@@ -170,6 +172,7 @@ export const refinish = mutation({
     if (!row || row.status !== "pending" || row.claimId !== claimId || row.grantedAt === undefined) return { finished: false };
     const now = Date.now();
     await ctx.db.patch(row._id, { status: "done", steps, lockedUntil: now, ...(gasRefilled ? { gasRefilledAt: now } : {}) });
+    await recordGrantActivity(ctx, chainId, w, steps, now);
     return { finished: true };
   },
 });
@@ -226,5 +229,18 @@ export const chainManifest = query({
       markets,
       external: (d.external ?? []).map((e) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
     };
+  },
+});
+
+/** Writes the Activity rows of grants finished before grants wrote them (each row once); run by hand after a deploy. */
+export const backfillGrantActivity = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let written = 0;
+    for (const row of await ctx.db.query("faucetGrants").collect()) {
+      if (row.status !== "done" || row.grantedAt === undefined) continue;
+      written += await recordGrantActivity(ctx, row.chainId, row.wallet, row.steps ?? [], row.grantedAt);
+    }
+    return { written };
   },
 });

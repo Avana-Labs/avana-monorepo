@@ -39,10 +39,21 @@ describe("the Sandbox engine's activity as feed rows", () => {
     expect(rows[0]!.at).toBe("2026-12-04T05:00:00.000Z")
   })
 
-  it("leaves out failed actions and the onboarding grant", () => {
+  it("leaves out failed actions and other onboarding rows", () => {
     expect(
       mapSandboxActivityRows([item({ status: "failed" }), item({ product: "onboarding", kind: "starter_grant" })]),
     ).toEqual([])
+  })
+
+  it("lists the starter grant: tokens as wallet grants, an LP by its pair", () => {
+    const rows = mapSandboxActivityRows([
+      item({ id: "g1", product: "onboarding", kind: "starterAssetGrant", marketSlug: "usdc" }),
+      item({ id: "g2", product: "onboarding", kind: "starterAssetGrant", marketSlug: "usdc-gho" }),
+    ])
+    expect(rows.map((r) => [r.product, r.kind, r.primaryLabel])).toEqual([
+      ["wallet", "grant", "USDC"],
+      ["pool", "grant", "USDC / GHO"],
+    ])
   })
 })
 

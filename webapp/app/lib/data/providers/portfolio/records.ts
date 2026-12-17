@@ -1,4 +1,4 @@
-export type PortfolioActivityProduct = "borrow" | "pool" | "lend" | "rewards" | "swap"
+export type PortfolioActivityProduct = "borrow" | "pool" | "lend" | "rewards" | "swap" | "wallet"
 
 export type PortfolioActivityKind =
   | "swap"
@@ -24,6 +24,8 @@ export type PortfolioActivityKind =
   | "deleverage"
   // Points spent on a fee discount (Rewards' Redeem): no tokens move.
   | "redeem"
+  // Test funds the onboarding grant sent the wallet (Sandbox's starter grant, the testnet faucet).
+  | "grant"
 
 export type PortfolioActivityStatus = "confirmed" | "pending" | "failed"
 
