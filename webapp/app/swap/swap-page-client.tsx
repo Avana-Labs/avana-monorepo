@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
@@ -32,11 +33,12 @@ import {
   swapQuoteAmount,
   validateSwapInputAmount,
 } from "@/app/lib/swap-system"
-import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -149,7 +151,7 @@ export function SwapPageClient({
   const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteRetry, setQuoteRetry] = useState(0)
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
@@ -201,7 +203,7 @@ export function SwapPageClient({
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
   // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
+  const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
   const getQuote = swap.getQuote
@@ -411,8 +413,10 @@ export function SwapPageClient({
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
         compactReceipt: true,
-        primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/portfolio?tab=wallet",
+        // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop (#73).
+        ...(returnHref.startsWith("/actions/loop/")
+          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),
@@ -454,6 +458,7 @@ export function SwapPageClient({
     previewUi,
     priceImpactPct,
     quote,
+    returnHref,
     slippageBps,
     swap,
     t,
@@ -559,7 +564,7 @@ export function SwapPageClient({
       ) : null}
 
       {stage === "configure" || stage === "error" ? (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-1">
           <div className="flex flex-col gap-1">
             <SwapAssetField
               label={t("Sell")}
@@ -727,11 +732,7 @@ function SwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[14px] font-medium max-[360px]:self-end ${
-            asset
-              ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
-              : "border-transparent bg-brand text-white hover:bg-brand/90"
-          }`}
+          className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
@@ -743,9 +744,7 @@ function SwapAssetField({
           ) : (
             <span className="truncate">{t("Select token")}</span>
           )}
-          <span aria-hidden className={`shrink-0 ${asset ? "text-muted-foreground" : "text-white"}`}>
-            ▾
-          </span>
+          <PillChevron onBrand={!asset} />
         </button>
       </div>
       <div className="mt-1 flex min-h-5 items-center justify-between gap-3 text-[13px]">

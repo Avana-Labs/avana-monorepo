@@ -78,6 +78,8 @@ export function ActionMainButton({
   const primaryClassName = cn(
     primaryCtaClass({ disabled: look.disabled && !look.spinner, pending: look.spinner, className: "gap-2" }),
     look.tone === "amber" && AMBER_CLASS,
+    // A gray step: the neutral look, still pressable.
+    look.tone === "muted" && !look.disabled && "bg-field-bottom text-foreground hover:bg-hover active:bg-hover",
     !secondary && !sticky && !framed && className,
   )
   const content = (

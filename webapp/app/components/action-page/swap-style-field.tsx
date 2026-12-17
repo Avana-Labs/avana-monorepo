@@ -1,7 +1,6 @@
 "use client"
 
 import { Children, Fragment } from "react"
-import { ArrowDown } from "@/app/components/icons"
 import {
   ACTION_FIELD_STACK_CLASS,
   ACTION_FIELD_SURFACE_CLASS,
@@ -70,11 +69,9 @@ export function SwapStyleField({
 export function SwapStyleFieldStack({
   children,
   className,
-  showConnector = false,
 }: {
   children: ReactNode
   className?: string
-  showConnector?: boolean
 }) {
   const items = Children.toArray(children)
   return (
@@ -82,18 +79,9 @@ export function SwapStyleFieldStack({
       {items.map((child, index) => (
         <Fragment key={index}>
           {child}
-          {showConnector && index === 0 && items.length > 1 ? (
-            // Uniswap-style directional affordance between the two fields. Decorative
-            // only (not a swap button): borrow's collateral→borrow flow isn't
-            // reversible, so this indicates direction without implying a toggle.
-            <div aria-hidden className="relative z-10 -my-3 flex justify-center">
-              <span className="flex size-7 items-center justify-center rounded-radius-md border-4 border-background bg-field-bottom text-foreground">
-                <ArrowDown className="size-3.5" />
-              </span>
-            </div>
-          ) : null}
         </Fragment>
       ))}
     </div>
   )
 }
+

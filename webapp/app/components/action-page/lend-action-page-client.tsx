@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
@@ -135,7 +136,7 @@ export function LendActionPageClient({
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
   const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
-  const [stage, setStage] = useState<ActionStage>(() => {
+  const [stage, setStage] = useActionStage<ActionStage>(() => {
     if (embedded) return "configure"
     if (hasInvalidInitialMarket) return "select"
     if (kind === "withdraw" && !validInitialMarketId && !awaitingRequestedMarket) return "select"
@@ -189,14 +190,23 @@ export function LendActionPageClient({
     if (kind !== "deposit") return undefined
     const options = Object.values(session.state.markets)
       .filter((entry) => getWalletBalanceForLendMarket(session.state, walletId, entry) > 0)
-      .map((entry) => ({
-        id: entry.marketId,
-        label: entry.asset.symbol,
-        symbol: entry.asset.symbol,
-        sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
-      }))
-    return options.length > 1 ? options : undefined
-  }, [kind, session.state, walletId])
+      .map((entry) => {
+        const balance = getWalletBalanceForLendMarket(session.state, walletId, entry)
+        const price = priceFor(entry.asset.symbol) ?? entry.assetPriceUsd
+        return {
+          usd: price ? balance * price : 0,
+          id: entry.marketId,
+          label: entry.asset.symbol,
+          symbol: entry.asset.symbol,
+          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
+          balanceLabel: `${balance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${entry.asset.symbol}`,
+          balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
+        }
+      })
+    // Swap's order: the largest holding by USD value first.
+    options.sort((a, b) => b.usd - a.usd)
+    return options.length > 1 ? options.map(({ usd: _usd, ...option }) => option) : undefined
+  }, [kind, session.state, walletId, priceFor])
 
   useLayoutEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return
@@ -450,8 +460,10 @@ export function LendActionPageClient({
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       const payload = preview.intent.payload
       const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
-      setSuccessUi(
-        mapBorrowSuccessToActionUi({
+      setSuccessUi({
+        // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
+        compactReceipt: true,
+        ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           // The amount that was executed (the reviewed intent), in the app's token format.
           description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
@@ -476,7 +488,7 @@ export function LendActionPageClient({
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
         }),
-      )
+      })
       setStage("success")
     })
   }, [

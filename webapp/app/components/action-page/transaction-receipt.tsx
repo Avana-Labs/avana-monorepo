@@ -55,6 +55,8 @@ export type TransactionReceiptData = {
   hashHref?: string | null
   /** External (new tab) vs in-app navigation for the hash link. */
   hashExternal?: boolean
+  /** The block explorer's page for the hash, behind the Explorer button, when the hash itself links in-app. */
+  explorerHref?: string | null
   /** The external link's button text ("View on Etherscan"); "Explorer" when absent. */
   explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
@@ -133,6 +135,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
   const hashLink = data.hash && data.hashHref
+  const explorerHref = data.explorerHref ?? (hashLink && data.hashExternal ? data.hashHref : null)
   const linkClass =
     "text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-readable"
 
@@ -182,9 +185,9 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <StatusIcon className={cn("size-3.5", spin)} />
               {t(data.statusLabel ?? "Confirmed")}
             </div>
-            {hashLink && data.hashExternal ? (
+            {explorerHref ? (
               <a
-                href={data.hashHref ?? undefined}
+                href={explorerHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground transition-colors hover:text-brand-readable"
@@ -228,7 +231,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {!data.compact && typeof data.platformFeeUsd === "number" ? (
               <ActionInfoRow label="Avana Platform Fee" value={fee(data.platformFeeUsd)} tooltip="fee" />
             ) : null}
-            {data.compact && data.rateLabel && data.rateValue ? (
+            {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {details ? (

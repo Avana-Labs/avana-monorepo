@@ -272,7 +272,10 @@ export function mapBorrowRepayPreviewToActionUi(
   const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M", 14 Dec 2026).
-  const healthAfter = afterDebt < 0.01 ? Number.POSITIVE_INFINITY : hfToNumber(preview.after.healthFactorWad)
+  // Only when no other debt is left on the position: clearing USDC while GHO is still owed is not ∞.
+  const otherDebtAfter = Math.max(0, fixedToNumber(preview.after.totalBorrowedUsd6, 6) - afterDebt)
+  const healthAfter =
+    afterDebt < 0.01 && otherDebtAfter < 0.01 ? Number.POSITIVE_INFINITY : hfToNumber(preview.after.healthFactorWad)
   // Block over-debt repays here: the engine silently caps them instead of throwing, so an
   // inflated amount would otherwise reach the CTA and persist as the processed amount.
   const exceedsDebt = options.exceedsDebt ?? false
@@ -283,12 +286,13 @@ export function mapBorrowRepayPreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed,
-    amountLabel: formatActionAmount(amountTokens, options.symbol),
+    // Four decimals: Max fills the debt with its accrued interest, which read "Repay 50.000001 GHO".
+    amountLabel: formatActionAmount(amountTokens, options.symbol, 4),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
     // In the debt token, like the amount typed; the USD equivalent sits under the input.
     rateLabel: "Repay amount",
-    rateValue: formatActionAmount(amountTokens, options.symbol),
+    rateValue: formatActionAmount(amountTokens, options.symbol, 4),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: "Outstanding debt",

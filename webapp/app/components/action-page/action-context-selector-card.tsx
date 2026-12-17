@@ -1,5 +1,6 @@
 "use client"
 
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
@@ -52,7 +53,7 @@ export function ActionContextSelectorCard({
           <div className="min-w-0 flex-1 break-words text-[clamp(0.95rem,7cqi,2rem)] font-normal leading-none tracking-[-0.04em] text-foreground min-[361px]:truncate">
             {value}
           </div>
-          <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 text-[14px] font-medium max-[360px]:self-end">
+          <div className={assetPillClass({ empty: false })}>
             {borrowSymbol ? (
               <ActionTokenPairIcon collateralSymbol={collateralSymbol} borrowSymbol={borrowSymbol} size="pill" />
             ) : (
@@ -62,11 +63,7 @@ export function ActionContextSelectorCard({
                 (icon + label + chevron). LP pairs read "LP"; a single-asset
                 collateral shows its ticker. */}
             <span>{borrowSymbol ? "LP" : collateralSymbol}</span>
-            {switchable ? (
-              <span className="text-muted-foreground" aria-hidden>
-                ▾
-              </span>
-            ) : null}
+            {switchable ? <PillChevron /> : null}
           </div>
         </div>
         {approxUsdLabel ? (

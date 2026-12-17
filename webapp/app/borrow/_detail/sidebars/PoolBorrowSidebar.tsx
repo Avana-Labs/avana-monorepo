@@ -15,7 +15,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { bandForAction, poolNftOptions, type PoolNftOption } from "@/app/lib/borrow-system/pool-groups"
 import {
   DetailRailFrame,
-  POOL_TAB_ITEMS,
+  poolTabItems,
   RAIL_TOP,
   SIDEBAR_CLASS,
   useDetailRailTab,
@@ -154,9 +154,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   // Increase adds tokens to a pledged Uniswap NFT on chain; Sandbox pledges have no NFT, so it showed "Pledge LP" with
   // an LP pledged (S13). Sandbox adds collateral through Pledge.
   const sandbox = useIsSandbox()
-  const tabs: readonly { id: SidebarTab; label: string }[] = sandbox
-    ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase")
-    : POOL_TAB_ITEMS
+  const tabs: readonly { id: SidebarTab; label: string }[] = poolTabItems(sandbox)
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(

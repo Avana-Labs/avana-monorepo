@@ -143,6 +143,15 @@ export function usdPriceImpactPct(quote: Pick<SwapQuote, "inputAmount" | "estima
   return Math.max(0, (1 - valueOut / valueIn) * 100)
 }
 
+/** The impact a review shows: the quote's own when it states one (Sandbox), so the receipt (which stores it) agrees. */
+export function shownPriceImpactPct(
+  quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount" | "priceImpactPct">,
+  inputPriceUsd: number,
+  outputPriceUsd: number,
+): number {
+  return quote.priceImpactPct > 0 ? quote.priceImpactPct : usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd)
+}
+
 function emptyQuote(request: SwapQuoteRequest, now: number, status: SwapQuote["status"]): SwapQuote {
   return {
     id: `quote-${request.inputAssetId}-${request.outputAssetId}-${now}`,

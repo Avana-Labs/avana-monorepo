@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
-import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
+import { ActionDetailsLine, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 
@@ -106,5 +106,28 @@ describe("Costs row", () => {
     )
     expect(screen.queryByText("Avana Platform Fee")).toBeNull()
     expect(screen.getByTestId("metric-costs")).toBeInTheDocument()
+  })
+})
+
+describe("ActionDetailsLine", () => {
+  it("states the headline, the health factor and the network cost on one closed line; the chevron opens the rest", () => {
+    render(
+      <ActionDetailsLine
+        rows={[
+          { id: "summary-rate", label: "Borrow APR", value: "4.20%", priority: "detail" },
+          { id: "health-factor", label: "Health factor", value: "1.85", before: "2.10", after: "1.85" },
+          { id: "summary-fee", label: "Avana Platform Fee", value: "$0.10", priority: "detail" },
+          { id: "summary-network-cost", label: "Network cost", value: "$0.29", priority: "detail" },
+        ]}
+      />,
+    )
+    const closed = screen.getByTestId("action-details-closed")
+    expect(closed).toHaveTextContent("4.20%")
+    expect(closed).toHaveTextContent("HF 1.85")
+    expect(closed).toHaveTextContent("$0.29")
+    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
+    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
+    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
   })
 })

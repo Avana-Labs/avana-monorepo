@@ -155,7 +155,13 @@ function applySupplyCollateralAction(
     throw new Error("Wallet has insufficient LP balance for this collateral deposit")
   }
 
-  const tokenAmount = usd6ToTokenAmount(action.amountUsd6, market.snapshot.lpTokenPriceUsd6)
+  let tokenAmount = usd6ToTokenAmount(action.amountUsd6, market.snapshot.lpTokenPriceUsd6)
+  // The whole balance pledges every LP token held: the USD balance and the live LP price can sit a tick apart, and a
+  // few wei over the wallet's tokens was refused ("more LP than you hold", 17 Dec run).
+  const heldTokens = account.walletLpTokens?.[action.marketId]
+  if (heldTokens !== undefined && heldTokens > 0n && (tokenAmount > heldTokens || action.amountUsd6 === walletLpBalanceUsd6)) {
+    tokenAmount = heldTokens
+  }
   const collateralShares = assetsToShares(tokenAmount, market.snapshot.supplyIndexRay)
   const existing = account.collateralPositions.find((position) => position.marketId === action.marketId)
 
@@ -175,7 +181,8 @@ function applySupplyCollateralAction(
   market.snapshot.totalCollateralShares += collateralShares
   market.snapshot.totalLiquidityUsd6 += action.amountUsd6
   market.snapshot.availableUsd6 += action.amountUsd6
-  account.walletLpBalancesUsd6[action.marketId] = walletLpBalanceUsd6 - action.amountUsd6
+  account.walletLpBalancesUsd6[action.marketId] =
+    heldTokens !== undefined && tokenAmount === heldTokens ? 0n : walletLpBalanceUsd6 - action.amountUsd6
   // The tracked token count moves with the pledge, so the balance keeps repricing from what is left.
   const walletTokens = account.walletLpTokens?.[action.marketId]
   if (account.walletLpTokens && walletTokens !== undefined) {

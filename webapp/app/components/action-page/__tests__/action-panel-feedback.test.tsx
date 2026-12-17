@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionMetricRow, actionSummaryRows } from "@/app/components/action-page/action-metrics"
@@ -112,6 +112,7 @@ describe("configure stage while typing", () => {
         singlePrimaryCta
       />,
     )
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
     const healthCard = screen.getByTestId("action-health-factor-card")
 
     rerender(
@@ -160,8 +161,8 @@ describe("loading placeholder", () => {
         <ActionSessionLoading />
       </ActionLoadingLabelContext.Provider>,
     )
-    // The card's label and (A13) the button's, which keeps the action's own name while it waits.
-    expect(screen.getAllByText("Borrow")).toHaveLength(2)
+    // The card's label only: the button stays blank and grey until the form knows its label.
+    expect(screen.getAllByText("Borrow")).toHaveLength(1)
     expect(screen.queryByText("Amount")).toBeNull()
   })
 })

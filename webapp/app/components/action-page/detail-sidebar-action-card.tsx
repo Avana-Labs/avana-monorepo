@@ -11,7 +11,7 @@ import { KeepTokenPillContext } from "@/app/components/action-page/action-sessio
 export function DetailSidebarActionCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <KeepTokenPillContext.Provider value>
-      <div className={cn("flex flex-col gap-2", className)} data-testid="detail-sidebar-action-card">
+      <div className={cn("flex flex-col gap-1", className)} data-testid="detail-sidebar-action-card">
         {children}
       </div>
     </KeepTokenPillContext.Provider>

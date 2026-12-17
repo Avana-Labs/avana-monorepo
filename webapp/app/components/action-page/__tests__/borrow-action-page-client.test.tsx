@@ -334,7 +334,7 @@ describe("Borrow Review (M21)", () => {
     // One Collateral card.
     expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
     // The two cards keep the form's gap between them.
-    expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-2")
+    expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-1")
   })
 })
 

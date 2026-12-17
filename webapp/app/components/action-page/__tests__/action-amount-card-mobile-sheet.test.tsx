@@ -23,7 +23,7 @@ const baseProps = {
 }
 
 describe("ActionAmountCard mobile selector", () => {
-  it("opens the token/market selector as a bottom-sheet dialog on mobile", async () => {
+  it("opens the Swap-style token dialog on mobile too (#20)", async () => {
     const onAssetSelect = vi.fn()
     render(
       <ActionAmountCard
@@ -44,12 +44,8 @@ describe("ActionAmountCard mobile selector", () => {
 
     // The overlay is a Radix Dialog (same primitive as the search/token sheets),
     // and it hosts the option list. Its code loads on first open, off the first paint.
-    const dialog = await screen.findByRole("dialog")
-    expect(dialog).toBeTruthy()
-    const listbox = within(dialog).getByRole("listbox", { name: /select a token|select asset/i })
-    expect(listbox).toBeTruthy()
-
-    fireEvent.click(within(listbox).getByRole("option", { name: /USD Coin/i }))
+    const dialog = await screen.findByRole("dialog", { name: "Select a token" })
+    fireEvent.click(within(dialog).getByRole("button", { name: /USD Coin/i }))
     expect(onAssetSelect).toHaveBeenCalledWith("usdc")
   })
 })

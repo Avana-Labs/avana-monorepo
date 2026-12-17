@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
 import { useMemo, useRef, useState } from "react"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
@@ -131,7 +132,7 @@ export function PledgedLiquidityIncrease({
   const [pickedId, setPositionId] = useState("")
   const position = positions.find((entry) => entry.id === pickedId) ?? positions[0]
   const [amounts, setAmounts] = useState<[string, string]>(["", ""])
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [quote, setQuote] = useState<Quote | null>(null)
   const [hash, setHash] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -402,7 +403,7 @@ export function PledgedLiquidityIncrease({
     ) : null
 
   return (
-    <div className="flex flex-col gap-2" data-testid="pool-increase">
+    <div className="flex flex-col gap-1" data-testid="pool-increase">
       {positions.length > 1 && stage === "configure" ? (
         // More than one pledged NFT: pick by value, never by its id.
         <div className="mb-1 flex flex-wrap gap-2" role="radiogroup" aria-label={t("Choose a position")}>

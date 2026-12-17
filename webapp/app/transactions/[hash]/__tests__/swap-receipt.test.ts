@@ -71,7 +71,9 @@ describe("toReceiptData — stored swap row (no in-session history)", () => {
       rateLabel: "Received",
       rateValue: "1.925 USDC",
       marketValue: "Avana mock router",
-      platformFeeUsd: 0.24,
+      // The platform fee is Avana's swap fee; the stored network fee is the Network cost row.
+      platformFeeUsd: frontendFeeUsd("swap", 3.21),
+      networkCostLabel: "~ $0.24",
       hash: "0xswap123",
       quoteId: "quote-1",
     })
@@ -97,8 +99,8 @@ describe("toReceiptData — stored swap row (no in-session history)", () => {
     })
     expect(data.description).toBe("Swap did not complete.")
     expect(data.metrics).toBeUndefined()
-    // Falls back to a hash-derived fee when none was stored.
-    expect(data.platformFeeUsd).toBeGreaterThan(0)
+    // Falls back to a hash-derived network cost when none was stored.
+    expect(data.networkCostLabel).toMatch(/^~ \$\d+\.\d{2}$/)
   })
 })
 

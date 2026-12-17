@@ -12,7 +12,7 @@ export const ACTION_FIELD_RADIUS_CLASS = "rounded-radius-xl"
 export const ACTION_FIELD_SURFACE_CLASS =
   "rounded-radius-xl px-4 py-3 group-data-[density=default]/action:px-5 group-data-[density=default]/action:py-4"
 
-export const ACTION_FIELD_STACK_CLASS = "flex flex-col gap-2"
+export const ACTION_FIELD_STACK_CLASS = "flex flex-col gap-1"
 
 /**
  * An uncarded block of a panel (a slider, a summary, the wallet steps, the status line): a card's horizontal padding

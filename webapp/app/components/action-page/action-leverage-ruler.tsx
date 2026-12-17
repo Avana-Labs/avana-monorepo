@@ -4,7 +4,11 @@ import { useCallback, useMemo, type KeyboardEvent } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
-import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
+import {
+  ACTION_FIELD_SURFACE_CLASS,
+  ACTION_INSET_CLASS,
+  ACTION_SECONDARY_SURFACE_CLASS,
+} from "@/app/components/action-page/action-surface-tokens"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
   LOOP_ACTION_SLIDER_MAX,
@@ -135,8 +139,8 @@ export function ActionLeverageRuler({
   label?: string
   valueSuffix?: string
   subvalue?: string
-  /** Spacing only — never wraps in a card. */
-  variant?: "card" | "embedded"
+  /** card/embedded: spacing only. field: the gray box of the Trade tabs, so Remove matches the cards above it. */
+  variant?: "card" | "embedded" | "field"
 }) {
   const { t } = useTranslation()
   const parsed = Number.parseFloat(value)
@@ -172,9 +176,18 @@ export function ActionLeverageRuler({
 
   return (
     // Inset as a card's text, with no fill or border, so the label lines up with the cards above it (L9).
-    <div className={ACTION_INSET_CLASS} data-testid="action-leverage-ruler">
+    <div
+      className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : ACTION_INSET_CLASS}
+      data-testid="action-leverage-ruler"
+    >
       {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
-      <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+      <div
+        className={
+          variant === "field"
+            ? "text-[14px] font-normal leading-5 text-muted-foreground"
+            : "text-[15px] font-semibold tracking-[-0.02em] text-foreground"
+        }
+      >
         {t(label)}
         <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
           {formatRulerValue(currentValue, valueSuffix)}

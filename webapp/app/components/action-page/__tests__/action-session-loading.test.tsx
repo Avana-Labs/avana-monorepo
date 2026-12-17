@@ -30,7 +30,8 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("textbox", { name: "Deposit amount" })).toHaveAttribute("placeholder", "0")
     expect(screen.getByText("$0.00")).toBeInTheDocument()
     expect(screen.getByText("Deposit", { selector: "[data-testid='action-amount-card'] *" })).toBeInTheDocument()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposit")
+    // Blank until the form knows its real label, so it never reads one word and then another.
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(/^$/)
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Loading…" })).not.toBeInTheDocument()
     // A13 part 2: the amount takes typing from the first paint.
@@ -38,9 +39,9 @@ describe("ActionSessionLoading", () => {
     expect(document.querySelector(".animate-pulse")).toBeNull()
   })
 
-  it("names the button with the action's verb when the card's label is another word", () => {
+  it("keeps the button blank even when the action's verb is known", () => {
     render(<ActionLoadingPanel label="Collateral" actionLabel="Loop" />)
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Loop")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(/^$/)
   })
 
   // T3 (3 Dec 2026): in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when

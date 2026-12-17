@@ -26,7 +26,6 @@ import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
-import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
@@ -449,8 +448,8 @@ const LoopTableRow = React.memo(function LoopTableRow({
     // its figure as a number, for the detail page's loading shell on a first visit.
     ...(row.tvlUsd !== undefined ? { figureUsd: row.tvlUsd } : {}),
     identity: {
+      // The page's row is the network and the address only (UX19); venue and fee tier are in About.
       chainLabel: row.chainId ? (chainName(row.chainId) ?? "—") : "—",
-      meta: [heroVenueLabel(row.poolVenue, row.poolMarketLabel, "Uniswap v4") ?? "", row.poolFeeTier ?? ""].filter(Boolean),
     },
   })
   const cell = (children: React.ReactNode, className?: string, label?: string) => (

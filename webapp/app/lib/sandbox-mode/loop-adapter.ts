@@ -75,6 +75,7 @@ export const SANDBOX_LOOP_MESSAGES = {
   noDebt: "This position has no debt to repay.",
   prices: "Prices for this pool are unavailable. Try again shortly.",
   closed: "Choose a pledged position in this market.",
+  tooSmall: "Amount too small",
   unavailable: "Action unavailable",
 } as const
 
@@ -100,6 +101,8 @@ export function sandboxLoopMessage(engineError: string): string {
   if (reason.includes("no debt")) return SANDBOX_LOOP_MESSAGES.noDebt
   if (reason.includes("price is stale")) return SANDBOX_LOOP_MESSAGES.prices
   if (reason.includes("unknown position") || reason.includes("no open position")) return SANDBOX_LOOP_MESSAGES.closed
+  // A few cents of collateral borrows less than the engine counts as debt (#76): say the amount is too small.
+  if (reason.includes("must be positive")) return SANDBOX_LOOP_MESSAGES.tooSmall
   return SANDBOX_LOOP_MESSAGES.unavailable
 }
 

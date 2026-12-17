@@ -278,7 +278,8 @@ describe("a first visit's shell from the row's data", () => {
 })
 
 // C33 (Josue, 7 Dec 2026): the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
-// the action's verb on the grey disabled button, or the brand access button for a viewer who can't transact yet.
+// the grey disabled button, blank until the form knows its label (so it never reads one word then another), or the
+// brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
   const shellButton = (access: TransactAccess) => {
     navigation.pathname = "/lend/markets/handoff-button"
@@ -290,12 +291,12 @@ describe("the shell's main button", () => {
     return getByTestId("detail-sidebar-skeleton").querySelector<HTMLElement>('[data-testid="action-footer-primary"]')!
   }
 
-  it("is the grey disabled button with the action's verb, not clickable", () => {
+  it("is the grey disabled button, blank and not clickable", () => {
     const button = shellButton("ready")
     // The shared main button's blocked state: a real disabled button, so a press does nothing.
     expect(button).toBeDisabled()
     expect(button.className).toMatch(/(^|\s)bg-field-bottom(\s|$)/)
-    expect(button).toHaveTextContent("Deposit")
+    expect(button).toHaveTextContent(/^$/)
   })
 
   it("is the brand access button for a guest, as the panel's", () => {

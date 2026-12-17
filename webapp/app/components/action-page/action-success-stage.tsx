@@ -72,7 +72,9 @@ export function ActionSuccessStage({
   // page there and renders as plain text.
   // Sandbox never links out, even for a swap whose simulated hash looks mined.
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
-  const hashHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
+  const explorerHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
+  // The hash opens the app's own transaction page (#30); the explorer stays one click away on its button.
+  const hashHref = hash ? `/transactions/${encodeURIComponent(hash)}` : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 
   // The Activity list's in-flight row for this hash shows the same token until the indexer names it.
@@ -101,11 +103,15 @@ export function ActionSuccessStage({
     dateMs: metadata?.dateMs ?? null,
     hash,
     hashHref,
-    hashExternal: hashHref !== null,
+    hashExternal: false,
+    explorerHref,
     explorerLabel,
     // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
-    compact: success.compactReceipt,
-    metrics: success.compactReceipt ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
+    // Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card. Only an action that
+    // asks for the long form (compactReceipt: false) gets it; the transaction page keeps the full record.
+    compact: success.compactReceipt ?? true,
+    metrics:
+      (success.compactReceipt ?? true) ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
 

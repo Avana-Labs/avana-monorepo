@@ -124,7 +124,13 @@ export function swapNetworkCostLabel(
   inputPriceUsd: number,
   formatUsd: (value: number) => string,
 ): string {
-  const usd = quote.networkFeeAmount !== undefined ? quote.networkFeeAmount * inputPriceUsd : quote.networkFeeUsd
+  // A stated USD fee wins (Sandbox): the receipt stores that number, so the review and the receipt agree.
+  const usd =
+    quote.networkFeeUsd > 0
+      ? quote.networkFeeUsd
+      : quote.networkFeeAmount !== undefined
+        ? quote.networkFeeAmount * inputPriceUsd
+        : quote.networkFeeUsd
   return Number.isFinite(usd) && usd > 0 ? formatUsd(usd) : "—"
 }
 

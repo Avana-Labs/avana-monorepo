@@ -7,7 +7,8 @@
  * - ready: cyan, enabled, verb + amount ("Deposit 1,000 GHO").
  * - input: gray, disabled, "Enter amount".
  * - blocked: gray, disabled, why it can't run, from `status-lines.ts` ("Insufficient GHO", "Deposits paused").
- * - step: cyan, enabled, names the step that comes first and does it ("Get GHO", "Switch to Sepolia").
+ * - step: cyan, enabled, names the step that comes first and does it ("Switch to Sepolia"). A form's own next step
+ *   before any amount ("Get LP", "Swap for AAVE") is gray like Swap's neutral button, still pressable (Josue, 17 Dec).
  * - working: cyan with a spinner, disabled ("Getting quote…", "Processing…").
  * - retry: cyan, enabled, "Try again", only when retrying can work (a quote that timed out, a read that failed).
  * - warning: amber, enabled, the action plus its risk ("Swap · 6% impact", "Borrow · Risky").
@@ -16,7 +17,7 @@ export type MainButtonState =
   | { kind: "ready"; label: string; onClick?: () => void; href?: string }
   | { kind: "input" }
   | { kind: "blocked"; reason: string }
-  | { kind: "step"; label: string; onClick?: () => void; href?: string; external?: boolean; iconSrc?: string }
+  | { kind: "step"; label: string; onClick?: () => void; href?: string; external?: boolean; iconSrc?: string; muted?: boolean }
   | { kind: "working"; label?: string }
   | { kind: "retry"; onClick: () => void }
   | { kind: "warning"; label: string; risk: string; onClick?: () => void; href?: string }
@@ -51,7 +52,7 @@ export function mainButtonLook(state: MainButtonState): MainButtonLook {
     case "blocked":
       return { label: state.reason, tone: "muted", disabled: true, spinner: false }
     case "step":
-      return { label: state.label, tone: "brand", disabled: false, spinner: false }
+      return { label: state.label, tone: state.muted ? "muted" : "brand", disabled: false, spinner: false }
     case "working":
       return { label: state.label ?? MAIN_BUTTON_LABELS.working, tone: "brand", disabled: true, spinner: true }
     case "retry":
@@ -93,12 +94,14 @@ export function mainButtonState(o: {
   risk?: string | null
   action: { label: string; onClick?: () => void; href?: string }
 }): MainButtonState {
-  const asStep = (s: MainButtonStep): MainButtonState =>
-    s.pending ? { kind: "working" } : { kind: "step", label: s.label, onClick: s.onClick, href: s.href, iconSrc: s.iconSrc }
+  const asStep = (s: MainButtonStep, muted = false): MainButtonState =>
+    s.pending
+      ? { kind: "working" }
+      : { kind: "step", label: s.label, onClick: s.onClick, href: s.href, iconSrc: s.iconSrc, ...(muted ? { muted } : {}) }
   if (o.access) return asStep(o.access)
   if (o.wrongNetwork) return asStep(o.wrongNetwork)
   if (o.working) return { kind: "working", ...(typeof o.working === "string" ? { label: o.working } : {}) }
-  if (o.step) return asStep(o.step)
+  if (o.step) return asStep(o.step, Boolean(o.needsAmount))
   if (o.retry) return { kind: "retry", onClick: o.retry }
   if (o.reason) return { kind: "blocked", reason: o.reason }
   if (o.needsAmount) return { kind: "input" }

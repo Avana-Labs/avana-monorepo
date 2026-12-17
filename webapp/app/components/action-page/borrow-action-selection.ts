@@ -20,6 +20,15 @@ export function repayUsdForTokenAmount(state: BorrowSession["state"], assetId: s
  * USD6 value so it never exceeds what the wallet holds. A float floor of `usd × 100` lost a cent (570.67 filled
  * 570.66, M26). Nothing held fills nothing.
  */
+/**
+ * The LP to pledge, in USD6. Max shows the balance cut to cents, so a typed amount within a cent of the whole balance
+ * pledges all of it: the cut left $0.01 of LP dust in the wallet.
+ */
+export function pledgeAmountUsd6(typedUsd6: bigint, availableUsd6: bigint): bigint {
+  const gap = availableUsd6 - typedUsd6
+  return gap > 0n && gap < 10_000n ? availableUsd6 : typedUsd6
+}
+
 export function pledgeFillAmount(lpUsd6: bigint): string {
   return lpUsd6 > 0n ? maxFillAmount(formatUnits(lpUsd6, 6), 2) : ""
 }

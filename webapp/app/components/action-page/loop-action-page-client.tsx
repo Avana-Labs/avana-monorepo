@@ -1,8 +1,10 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/contracts"
@@ -43,7 +45,7 @@ import {
   LOOP_ACTION_SLIDER_STEP,
   getDeleverageLeverageMax,
   getLoopLeverageMin,
-  loopLeverageCap,
+  loopRulerMax,
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
@@ -75,6 +77,7 @@ import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 import { useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 
@@ -245,9 +248,12 @@ export function LoopActionPageClient({
     const inPinnedPool = pinnedPool ? walletPositions.find((entry) => entry.marketSlug === pinnedPool) : undefined
     // A full Deleverage or Close page linked to a market where the wallet has no loop opens on its largest loop
     // instead (C15); Loop keeps the market it opens on, and a market page's sidebar keeps its own.
-    if (pinnedPool && (inPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
+    // A loop held in the pinned pool with no debt keeps the page on it (nothing to close) and never falls back to
+    // another loop: Close on ETH/USDT at 1.00x closed cbBTC/WBTC.
+    const heldInPinnedPool = pinnedPool ? session.positions.some((entry) => entry.marketSlug === pinnedPool) : false
+    if (pinnedPool && (inPinnedPool || heldInPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
     return walletPositions[0] ?? null
-  }, [embedded, isExitKind, pinnedPool, selectedPositionId, walletPositions])
+  }, [embedded, isExitKind, pinnedPool, selectedPositionId, session.positions, walletPositions])
   // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const market = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined
@@ -318,12 +324,7 @@ export function LoopActionPageClient({
   // A top-up starts from the leverage the added collateral leaves: below it the loop would have to shrink.
   const leverageMin =
     adding && position && addUsd != null ? getLoopLeverageMin(position.leverage) : LOOP_ACTION_MIN_LEVERAGE
-  const loopLeverageMax = market
-    ? Math.max(
-        LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP,
-        Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)),
-      )
-    : LOOP_ACTION_SLIDER_MAX
+  const loopLeverageMax = market ? loopRulerMax(market) : LOOP_ACTION_SLIDER_MAX
   // The header's Settings → Max slippage sets it (A1), and a change there re-quotes at once, as on Swap. The Loop card
   // has no gear of its own (C24). Null is Auto: the quote uses LOOP_DEFAULT_SLIPPAGE_BPS.
   const slippageBps = useAppSettings().slippageBps
@@ -341,7 +342,7 @@ export function LoopActionPageClient({
   }, [adding, kind, leverageMin, loopLeverageMax, market, position?.leverage, realPosition?.leverage])
 
   // A full page opened without a market or position starts on the picker (step 1), as Lend and Borrow do.
-  const [stage, setStage] = useState<ActionStage>(() =>
+  const [stage, setStage] = useActionStage<ActionStage>(() =>
     !embedded && !initialMarketId && !initialPositionId ? "select" : "configure",
   )
   // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
@@ -498,7 +499,13 @@ export function LoopActionPageClient({
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
   // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
-  const primaryVerb = reducing ? t("Reduce leverage") : descriptor.primaryVerb
+  // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
+  const leverageChange = kind === "loop" && position != null && !openingNew && !adding
+  const primaryVerb = reducing
+    ? t("Reduce leverage")
+    : leverageChange
+      ? t("Increase leverage")
+      : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
@@ -922,6 +929,9 @@ export function LoopActionPageClient({
   // Deleverage's debt card is its input: the debt to repay, with Max for all of it. Without a position (still loading,
   // or none) it stays the same card, read-only, so the tab does not change shape when the position arrives.
   const repaying = kind === "deleverage" && position != null
+  // Loop on an open position starts neutral: Debt empty and the ruler at its start until the user moves it or types.
+  // The position's leverage still shows, read-only, under the card.
+  const loopNeutral = kind === "loop" && position != null && !openingNew && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
       debtSymbol={market.debt.symbol}
@@ -936,6 +946,7 @@ export function LoopActionPageClient({
             : undefined
       }
       currentDebt={kind !== "loop" || !quote?.allowed}
+      empty={loopNeutral}
       footer={debtFooter}
       repay={
         kind === "deleverage"
@@ -967,10 +978,22 @@ export function LoopActionPageClient({
     kind === "loop"
       ? position != null
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
+  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
+  const detailPath = usePathname() ?? ""
+  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
+  useEffect(() => {
+    if (!neutralShape) return
+    rememberLoopShellShape(detailPath, {
+      adding,
+      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
+    })
+  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
-  const rulerValue =
-    parsePositiveActionAmount(leverage) != null
+  const rulerValue = loopNeutral
+    ? String(leverageMin)
+    : parsePositiveActionAmount(leverage) != null
       ? leverage
       : kind === "deleverage"
         ? String(effectiveLeverageMax)
@@ -998,7 +1021,38 @@ export function LoopActionPageClient({
   // Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
-  const nextStep: ActionNextStep | null = overBudget
+  // Nothing to loop with in this market (#73), shown before an amount is typed: the next step gets some, then comes
+  // back to this loop. A Sandbox loop is funded from the wallet's collateral token, so it swaps for it; a real loop
+  // pledges this pool's LP.
+  const pledgeBand = unpledgedBand ?? market?.bands[0]
+  // Under a dollar is dust a Max swap leaves behind (0.000057 AAVE), not something to loop. In the Sandbox, an amount
+  // over the budget is also met by swapping for more.
+  const sandboxSwapFunds =
+    sandbox && market != null && loopSwapHref(market.token0.symbol, pledgeReturnHref) != null && overBudget
+  const fundingStep: ActionNextStep | null =
+    takesAmount && openingNew && session.positionsLoaded && market && (openBudgetUsd < 1 || sandboxSwapFunds)
+      ? sandbox
+        ? loopSwapHref(market.token0.symbol, pledgeReturnHref)
+          ? {
+              action: {
+                label: t("Swap for {symbol}").replace("{symbol}", market.token0.symbol),
+                href: loopSwapHref(market.token0.symbol, pledgeReturnHref)!,
+              },
+            }
+          : // The Sandbox swaps a few tokens only: for any other collateral the button just says it is missing.
+            { reason: t(STATUS_LINES.noToken).replace("{symbol}", market.token0.symbol) }
+        : pledgeBand
+          ? {
+              action: {
+                label: t("Pledge LP"),
+                href: actionPagePath("borrow", "supply", { market: pledgeBand.slug, return: pledgeReturnHref }),
+              },
+            }
+          : null
+      : null
+  const nextStep: ActionNextStep | null = fundingStep
+    ? fundingStep
+    : overBudget
     ? { reason: t("Insufficient balance") }
     : openingNew || position != null || !session.positionsLoaded
       ? null
@@ -1128,7 +1182,14 @@ export function LoopActionPageClient({
           }
           // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one. A blocked
           // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
-          preview={requested && previewUi && (quoteCurrent || previewUi.allowed) ? previewUi : null}
+          preview={
+            requested && previewUi && (quoteCurrent || previewUi.allowed)
+              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone (#77).
+                leverageChange
+                ? { ...previewUi, amountLabel: "" }
+                : previewUi
+              : null
+          }
           previewOutdated={!quoteCurrent}
           // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
           // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.
@@ -1197,4 +1258,12 @@ export function LoopActionPageClient({
       ) : null}
     </ActionPageShell>
   )
+}
+
+/** The swap that buys a Sandbox loop's collateral token, coming back to the loop after; null when it can't be swapped. */
+function loopSwapHref(symbol: string, returnHref: string) {
+  const asset = SWAP_ASSETS.find(
+    (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
+  )
+  return asset ? `/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
 }

@@ -107,13 +107,10 @@ type FactChipBar = { kind: "venue" | "fee"; width: string }
  * logo and a 4px gap.
  */
 export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
-  lend: [{ kind: "venue", width: "w-[24px]" }],
+  lend: [],
   asset: [],
-  pool: [
-    { kind: "venue", width: "w-[68px]" },
-    { kind: "fee", width: "w-[33px]" },
-  ],
-  loop: [{ kind: "venue", width: "w-[76px]" }],
+  pool: [{ kind: "venue", width: "w-[68px]" }],
+  loop: [],
 }
 
 /**
@@ -378,15 +375,14 @@ function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGr
  * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend, Borrow and Loop pages, Key
  * Statistics after it, in the section stack with its dividers.
  */
-export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStatisticsShell }) {
+export function DetailAboutPlaceholder({ statistics, title }: { statistics?: DetailStatisticsShell; title?: string }) {
   const { t } = useTranslation()
   return (
     <div className={cn(detailSectionStackClass, "pt-10", "pt-0")}>
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
-            <TextBar flush className="h-[1em] w-56" />
-          </h2>
+          {/* The page's own heading when the name is known (a row or an earlier visit named it). */}
+          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>{title ?? <TextBar flush className="h-[1em] w-56" />}</h2>
         </div>
         <div className="text-[15px] leading-[1.6] text-muted-foreground md:text-[16px]">
           {ABOUT_LINE_WIDTHS.map((width, index) => (

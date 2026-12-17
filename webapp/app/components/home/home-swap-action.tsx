@@ -1,5 +1,6 @@
 "use client"
 
+import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
@@ -17,12 +18,13 @@ import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-conte
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { NATIVE_GAS_RESERVE_ETH, SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
-import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import {
@@ -88,7 +90,7 @@ export function HomeSwapAction() {
   // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
   // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
-  const [stage, setStage] = useState<ActionStage>("configure")
+  const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
@@ -138,7 +140,7 @@ export function HomeSwapAction() {
   const quote = current?.quote ?? null
   const quoteReviewable = Boolean(current && !current.indicative)
   // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
+  const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
   const getIndicativeQuote = swap?.getIndicativeQuote
 
@@ -480,7 +482,7 @@ export function HomeSwapAction() {
   ].includes(stage)
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-1">
       {isTransactionStage ? (
         <ActionProcessingStage verb="Swap" preview={reviewPreviewUi ?? previewUi} onClose={resetSwap} stage={stage} />
       ) : null}
@@ -609,7 +611,6 @@ export function HomeSwapAction() {
           <ActionMainButton
             state={buttonState}
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
-            className="mt-1"
           />
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
@@ -697,11 +698,7 @@ function HomeSwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[14px] font-medium leading-5 max-[360px]:self-end ${
-            asset
-              ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
-              : "border-transparent bg-brand text-white hover:bg-brand/90"
-          }`}
+          className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
@@ -720,9 +717,7 @@ function HomeSwapAssetField({
               <span>{t("Select token")}</span>
             )}
           </span>
-          <span aria-hidden className={`shrink-0 ${asset ? "text-muted-foreground" : "text-white"}`}>
-            ▾
-          </span>
+          <PillChevron onBrand={!asset} />
         </button>
       </div>
       <div className="mt-1 flex items-center justify-between gap-3 text-[13px] leading-5">

@@ -231,7 +231,8 @@ function LiveChainNarration() {
 
 function TimedNarration({ verb }: { verb: string }) {
   const { t } = useTranslation()
-  const lines = useMemo(() => [...processingNarrationScript(verb).slice(0, -1), CHAIN_LINE], [verb])
+  // One chain line at the end, even when the verb's script already names it (Loop did: a duplicate React key).
+  const lines = useMemo(() => [...processingNarrationScript(verb).slice(0, -1).filter((line) => line !== CHAIN_LINE), CHAIN_LINE], [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)
 

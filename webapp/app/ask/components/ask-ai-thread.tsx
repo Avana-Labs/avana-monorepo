@@ -681,7 +681,7 @@ export function AskAIThread({
 
             <div
               className={`flex flex-col gap-4 overflow-visible bg-background pb-4 md:pb-6 ${
-                isEmpty ? "" : "sticky bottom-0 mt-auto rounded-t-3xl"
+                isEmpty && !loading ? "" : "sticky bottom-0 mt-auto rounded-t-3xl"
               }`}
             >
               {showScrollToLatest ? (
@@ -715,7 +715,7 @@ export function AskAIThread({
                 onSend={onSend}
                 onCancel={onCancelRunning}
               />
-              {isEmpty && messagesRemaining !== 0 ? (
+              {isEmpty && !loading && messagesRemaining !== 0 ? (
                 <div
                   className="flex w-full flex-wrap items-center justify-center gap-2 px-4"
                   onMouseLeave={() => setHoveredPrompt(null)}

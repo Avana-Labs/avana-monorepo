@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { cn } from "@/lib/utils"
+import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -60,8 +61,7 @@ const MIN_AMOUNT_FONT_PX = 15
 // short tickers don't leave a large gap before the chevron. Shared by every
 // variant in the selector slot — and mirrored in home-swap-action.tsx — so the
 // box is consistent across the homepage, action pages, and detail pages.
-const ASSET_PILL_CLASS =
-  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-raised pl-1.5 pr-2.5 text-[14px] font-medium text-foreground"
+const ASSET_PILL_CLASS = assetPillClass({ empty: false })
 
 function useFitAmountFontSize(text: string) {
   const containerRef = useRef<HTMLDivElement & HTMLLabelElement>(null)
@@ -103,6 +103,9 @@ export type ActionAssetOption = {
   symbol: string
   borrowSymbol?: string
   sublabel?: string
+  /** Wallet balance shown on the right of a token dialog row, as Swap's picker does ("25,000 USDC" over "$24,995"). */
+  balanceLabel?: string
+  balanceUsdLabel?: string
 }
 
 type ActionAmountCardProps = {
@@ -118,6 +121,8 @@ type ActionAmountCardProps = {
   balanceValue?: string
   onMax?: () => void
   readOnly?: boolean
+  /** A loading shell's read-only copy of an input card: the amount row keeps the input's height, so nothing moves. */
+  holdInputHeight?: boolean
   /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
   loading?: boolean
   receiveWeth?: boolean
@@ -160,6 +165,7 @@ export function ActionAmountCard({
   balanceValue,
   onMax,
   readOnly = false,
+  holdInputHeight = false,
   loading = false,
   receiveWeth = false,
   onReceiveWethChange,
@@ -206,14 +212,35 @@ export function ActionAmountCard({
   // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
   const isLpPair = assetLabel.includes("/")
   const displayAssetLabel = isAssetPlaceholder ? t("Select token") : isLpPair ? "LP" : assetLabel
-  const useDialogPicker = assetPickerVariant === "dialog" && Boolean(pickerTokens && pickerTokens.length > 1)
+  // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
+  // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
+  const optionTokens: HomeBorrowToken[] | undefined =
+    assetPickerVariant === "menu" &&
+    assetOptions &&
+    assetOptions.every((option) => !option.borrowSymbol && !option.symbol.includes("/"))
+      ? assetOptions.map((option) => ({
+          id: option.id,
+          name: option.label,
+          symbol: option.symbol,
+          subtitle: option.sublabel ?? "",
+          borrowApr: 0,
+          balanceLabel: option.balanceLabel,
+          balanceUsdLabel: option.balanceUsdLabel,
+          visual: { symbol: option.symbol, shortLabel: option.symbol.slice(0, 2), bgClassName: "bg-muted", textClassName: "text-foreground" },
+        }))
+      : undefined
+  const dialogTokens = assetPickerVariant === "dialog" ? pickerTokens : optionTokens
+  const useDialogPicker = Boolean(
+    dialogTokens &&
+      (dialogTokens.length > 1 || (dialogTokens.length === 1 && dialogTokens[0]!.id !== selectedAssetId)),
+  )
   const switchable = Boolean(
     !hideAssetSelector &&
     onAssetSelect &&
     (!readOnly || allowAssetSwitchWhenReadOnly) &&
     // A lone option is still a switch when it isn't the asset already shown.
     (useDialogPicker
-      ? pickerTokens!.length > 1
+      ? true
       : assetOptions &&
         (assetOptions.length > 1 || (assetOptions.length === 1 && assetOptions[0]!.id !== selectedAssetId))),
   )
@@ -350,7 +377,10 @@ export function ActionAmountCard({
   const amountRow = (
     <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
       {readOnly ? (
-        <div ref={fit.containerRef} className="relative min-w-0 flex-1 overflow-hidden">
+        <div
+          ref={fit.containerRef}
+          className={cn("relative min-w-0 flex-1 overflow-hidden", holdInputHeight && "flex min-h-10 items-center")}
+        >
           <div
             title={displayAmount || "0"}
             style={{ fontSize: `${fit.fontPx}px` }}
@@ -445,9 +475,9 @@ export function ActionAmountCard({
               aria-label={t("Change asset, current {asset}").replace("{asset}", assetLabel)}
               disabled={(readOnly && !allowAssetSwitchWhenReadOnly) || (gated && !gatedClickable)}
               className={cn(
-                ASSET_PILL_CLASS,
-                "hover:bg-surface-hover",
-                gated ? (gatedClickable ? "opacity-60" : "cursor-default opacity-60") : "cursor-pointer",
+                assetPillClass({ empty: isAssetPlaceholder && !borrowSymbol, locked: gated }),
+                gated && !(isAssetPlaceholder && !borrowSymbol) && "opacity-60",
+                gated && !gatedClickable ? "cursor-default" : "cursor-pointer",
               )}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
@@ -460,12 +490,10 @@ export function ActionAmountCard({
                 )}
                 {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
               </span>
-              <span className="shrink-0 text-muted-foreground" aria-hidden>
-                ▾
-              </span>
+              <PillChevron onBrand={isAssetPlaceholder && !borrowSymbol && !gated} />
             </button>
           ) : (
-            <div className={cn(ASSET_PILL_CLASS, "cursor-default")}>
+            <div className={cn(isAssetPlaceholder && !borrowSymbol ? assetPillClass({ empty: true, locked: true }) : ASSET_PILL_CLASS, "cursor-default")}>
               {borrowSymbol ? (
                 <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
               ) : isAssetPlaceholder ? null : (
@@ -474,6 +502,8 @@ export function ActionAmountCard({
                 </ScopedMorphIcon>
               )}
               {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
+              {/* The empty pill reads like every other "Select token": same arrow, greyed until a pool picks the token. */}
+              {isAssetPlaceholder && !borrowSymbol ? <PillChevron /> : null}
             </div>
           )}
           {switchable && !gated && !useDialogPicker && menuOpen && !useMenuSheet ? (
@@ -508,12 +538,12 @@ export function ActionAmountCard({
   )
 
   const assetPickerDialog =
-    useDialogPicker && switchable && pickerTokens && (dialogOpen || pickerMounted) ? (
+    useDialogPicker && switchable && dialogTokens && (dialogOpen || pickerMounted) ? (
       <TokenPickerDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         selectedTokenId={selectedAssetId ?? null}
-        tokens={pickerTokens}
+        tokens={dialogTokens}
         onSelect={(tokenId) => {
           onAssetSelect!(tokenId)
           setDialogOpen(false)

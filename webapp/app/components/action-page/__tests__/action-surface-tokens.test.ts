@@ -13,7 +13,7 @@ describe("action surface tokens", () => {
     expect(ACTION_FIELD_SURFACE_CLASS).toContain("rounded-radius-xl px-4 py-3")
     // The full action page is the sidebar design at a larger size.
     expect(ACTION_FIELD_SURFACE_CLASS).toContain("group-data-[density=default]/action:py-4")
-    expect(ACTION_FIELD_STACK_CLASS).toBe("flex flex-col gap-2")
+    expect(ACTION_FIELD_STACK_CLASS).toBe("flex flex-col gap-1")
   })
 
   it("draws the first input bordered and secondary boxes as a borderless fill", () => {

@@ -6,22 +6,19 @@ import { ActionAmountCard, type ActionAssetOption } from "@/app/components/actio
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { cn } from "@/lib/utils"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
-  ActionSummary,
+  ActionDetailsLine,
   actionSummaryRows,
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
-import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
-import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
   primaryCtaLabel,
@@ -297,7 +294,6 @@ export function ActionConfigureStage({
   displayAmount,
   detailsSlot,
   deferDetailsUntilAmount = false,
-  animateDetails = true,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
   nextStep,
@@ -309,9 +305,6 @@ export function ActionConfigureStage({
   const networkCostLabel = useNetworkCostLabel(networkCost)
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
-  // The summary's rule (A14): before an amount is typed it shows its first key lines only, with no "Show more". An
-  // action with no amount to type (a claim, a read-only amount driven by a ruler) always has its full summary.
-  const summaryHasAmount = amountEntered || hideAmountInput || amountReadOnly
   // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
   // factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never
   // unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
@@ -415,39 +408,19 @@ export function ActionConfigureStage({
   const walletStage = stage === "approve_allowance" || stage === "wallet_sign" ? stage : null
   const showStackedAmount = amountPlacement === "stacked"
   const showInlineAmount = !hideAmountInput && !showStackedAmount
-  const showHomeDetails = !homeLayout
   const showStandaloneLeverage = Boolean(onMultiplierChange) && !(homeLayout && showStackedAmount)
   // A blocked/invalid action has no valid projection — the engine returns
   // after === before, so showing the metrics would misrepresent a SAFE, unchanged
   // position. Hide the projected metrics and let the block reason speak instead.
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
-  const healthFactorRow = previewBlocked
-    ? undefined
-    : shownPreview?.metrics.find((row) => isHealthFactorMetric(row.label, row.id))
-  const healthFactorValue = parseHealthFactorValue(healthFactorRow?.after ?? healthFactorRow?.value)
-  const showConfigureHealthFactor = homeLayout && isConfigureVisibleStage(configureStage) && healthFactorRow != null
-  const [previewMounted, setPreviewMounted] = useState(false)
-
-  useEffect(() => {
-    if (!shownPreview) {
-      setPreviewMounted(false)
-      return undefined
-    }
-    if (previewMounted) return undefined
-
-    const frame = window.requestAnimationFrame(() => {
-      setPreviewMounted(true)
-    })
-
-    return () => window.cancelAnimationFrame(frame)
-  }, [shownPreview, previewMounted])
-
-  // The details slide in only as the answer to a typed amount. A preview that is there without typing (a tab just
-  // opened, a claim, a ruler) shows at once, so switching tabs never flashes the panel.
-  const previewMotionClassName = cn(
-    "transition-all duration-200 ease-out",
-    previewMounted || !amountEntered ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
-  )
+  // Rows for the details line: a claim's own rows, a blocked action's rate and fee only (no projection), or the
+  // action's summary rows. A product's detail content (Umbrella's risk figures) opens with them.
+  const detailRows = !summaryPreview
+    ? []
+    : claimSummary
+      ? claimSummaryRows(summaryPreview)
+      : actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false } : { showFee: showDeferredDetails })
+  const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (
     <>
@@ -501,41 +474,6 @@ export function ActionConfigureStage({
         </div>
       ) : null}
 
-      {showConfigureHealthFactor ? (
-        <div className={previewMotionClassName}>
-          <ActionHealthFactorCard value={healthFactorValue} label={healthFactorRow?.label ?? "Health factor"} />
-        </div>
-      ) : null}
-
-      {/* Claim: the compact home/sidebar layout hides the generic preview cards, so
-          surface the claim total + market + per-token breakdown here directly. */}
-      {homeLayout && claimSummary && summaryPreview ? (
-        <div className={previewMotionClassName} data-testid="action-claim-summary">
-          <ActionSummary rows={claimSummaryRows(summaryPreview)} />
-        </div>
-      ) : null}
-
-      {summaryPreview && showHomeDetails ? (
-        <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
-          {previewBlocked ? (
-            // A blocked action has no projection: the rate and the fee the amount would pay, no metrics (#15: the fee
-            // line stays, also over the balance).
-            <ActionSummary
-              rows={actionSummaryRows(summaryPreview, { showMetrics: false })}
-              hasAmount={summaryHasAmount}
-            />
-          ) : (
-            // A product's own detail content (Umbrella's risk figures) opens under "Show more" with the longer rows.
-            <ActionSummary
-              rows={actionSummaryRows(summaryPreview, { showFee: showDeferredDetails })}
-              more={detailsSlot}
-              hasAmount={summaryHasAmount}
-            />
-          )}
-
-        </div>
-      ) : null}
-
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
       {isConfigureVisibleStage(stage) ? (
@@ -546,8 +484,12 @@ export function ActionConfigureStage({
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }
           sticky={!(homeLayout || singlePrimaryCta)}
-          className={homeLayout || singlePrimaryCta ? "mt-1" : undefined}
         />
+      ) : null}
+
+      {/* Everything read-only, as one line under the button (Swap's pattern): the chevron opens the rows. */}
+      {isConfigureVisibleStage(stage) && detailRows.length + (detailsMore ? 1 : 0) > 0 ? (
+        <ActionDetailsLine rows={detailRows} more={detailsMore} />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

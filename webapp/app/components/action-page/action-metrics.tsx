@@ -89,10 +89,10 @@ function toneClassName(tone: ActionMetricTone) {
 
 function TokenSymbolRow({ symbols }: { symbols: string[] }) {
   return (
-    // Wraps onto a second line instead of running past the card (six assets were cut off in the pledge receipt).
-    <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="borrowable-asset-icons">
+    // Small 20px icons on one line with the row's text (never 48px icons over two lines).
+    <div className="flex flex-nowrap items-center justify-end gap-1" data-testid="borrowable-asset-icons">
       {symbols.map((symbol) => (
-        <ActionTokenIcon key={symbol} symbol={symbol} />
+        <ActionTokenIcon key={symbol} symbol={symbol} size="pill" className="size-5" />
       ))}
     </div>
   )
@@ -602,6 +602,119 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
           ) : null}
         </ActionCard>
       ) : null}
+    </div>
+  )
+}
+
+/** The row the closed details line leads with: the rate or APY, else a claim total, else the first key figure. */
+const DETAILS_COST_IDS = new Set(["summary-fee", "summary-network-cost", "costs"])
+
+function detailsHeadline(rows: ActionMetricRow[]): ActionMetricRow | undefined {
+  const listed = rows.filter((row) => !isHealthFactorMetric(row.label, row.id) && !row.tokenSymbols?.length)
+  return (
+    listed.find((row) => row.id === "summary-rate") ??
+    listed.find((row) => row.id === "summary-claim-total") ??
+    listed.find((row) => row.priority !== "detail" && !DETAILS_COST_IDS.has(row.id ?? "")) ??
+    listed.find((row) => !DETAILS_COST_IDS.has(row.id ?? ""))
+  )
+}
+
+/**
+ * Everything read-only on an action's configure step, as ONE line under its button, like Swap's quote row
+ * (`SwapQuoteSummary`): closed, the headline figure, the health factor and a gas pump before the network cost
+ * ("6.40% · HF 1.85 · ⛽ $0.29"); the chevron opens the health-factor bar and every row, product content last. It sits
+ * under the button, so nothing above the button changes height while an amount is typed.
+ */
+export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
+  if (rows.length === 0 && !more) return null
+
+  const headline = detailsHeadline(rows)
+  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
+  const hfText = hfRow ? (hfRow.after ?? hfRow.value) : undefined
+  const hfTone = hfRow ? resolveMetricTone(hfRow.label, hfRow.tone ?? "default", hfRow.after, hfRow.id) : "default"
+  const costRow = rows.find((row) => row.id === "summary-network-cost")
+  const cost = costRow && costRow.value && costRow.value !== "—" ? costRow.value : null
+  const headlineText = headline ? (headline.after ?? headline.value) : undefined
+  const openRows = rows.filter((row) => row !== headline && row !== hfRow)
+  const hasDetails = openRows.length > 0 || Boolean(hfRow) || Boolean(more)
+  const parts: ReactNode[] = []
+  if (headline && headlineText) {
+    parts.push(
+      // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
+      <span key="headline" className="truncate">
+        <span className="text-muted-foreground">{headline.label}</span> {headlineText}
+      </span>,
+    )
+  }
+  if (hfRow && hfText) {
+    parts.push(
+      <span key="hf" className={cn("shrink-0", toneClassName(hfTone))} title={hfRow.label}>
+        HF {hfText}
+      </span>,
+    )
+  }
+  if (cost) {
+    parts.push(
+      <span key="cost" className="inline-flex shrink-0 items-center gap-1 text-muted-foreground" title="Network cost">
+        <FuelStation aria-hidden className="size-3.5" />
+        {cost}
+      </span>,
+    )
+  }
+  if (parts.length === 0 && !hasDetails) return null
+  const closedLine = (
+    <span className="flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap" data-testid="action-details-closed">
+      {parts.map((part, index) => (
+        <span key={index} className={cn("inline-flex min-w-0 items-center gap-x-1.5", index > 0 && "shrink-0")}>
+          {index > 0 ? <span aria-hidden className="text-muted-foreground">·</span> : null}
+          {part}
+        </span>
+      ))}
+    </span>
+  )
+
+  return (
+    <div className={ACTION_INSET_CLASS} data-testid="action-details-line">
+      {hasDetails ? (
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-expanded={open}
+          aria-controls={detailsId}
+          aria-label={["Details", headline && headlineText ? `${headline.label} ${headlineText}` : null, hfText ? `HF ${hfText}` : null, cost]
+            .filter(Boolean)
+            .join(", ")}
+          onClick={() => setOpen((current) => !current)}
+          data-testid="action-details-toggle"
+        >
+          <span className="min-w-0 tabular-nums">{closedLine}</span>
+          <ChevronDown
+            className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+      ) : (
+        <div className="py-1.5 text-[13px] leading-5 tabular-nums text-foreground">{closedLine}</div>
+      )}
+      <div id={detailsId} hidden={!open} data-testid="action-details-rows">
+        {open ? (
+          <div className="space-y-2 pb-1">
+            {hfRow ? (
+              <ActionHealthFactorCard value={parseHealthFactorValue(hfText)} label={hfRow.label} />
+            ) : null}
+            {openRows.length > 0 ? (
+              <div>
+                {openRows.map((row) => (
+                  <SummaryRow key={row.id ?? row.label} {...row} />
+                ))}
+              </div>
+            ) : null}
+            {more ? <div>{more}</div> : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }
