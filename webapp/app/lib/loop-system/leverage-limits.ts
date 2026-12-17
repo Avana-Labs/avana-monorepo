@@ -140,3 +140,8 @@ export function loopLeverageCap(market: {
   }
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, Math.min(...caps)).toFixed(2))
 }
+
+/** The Loop ruler's right end on a market: its cap, at least one step past 1x. */
+export function loopRulerMax(market: Parameters<typeof loopLeverageCap>[0]) {
+  return Math.max(LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP, Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)))
+}

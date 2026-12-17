@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
@@ -10,6 +10,9 @@ import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sid
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
+import { LoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { LOOP_ACTION_MIN_LEVERAGE, LOOP_ACTION_SLIDER_STEP, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
 import { transactAccessCtaLabel, useTransactAccess } from "@/app/lib/transact-access"
 
 /**
@@ -211,6 +214,8 @@ export function SidebarShellAmountCard({
       unitLabel={first ? undefined : EMPTY_PILL}
       variant={variant}
       readOnly
+      // The page's card holds an input here (40px), the inset debt card a read-only amount, as this copy.
+      holdInputHeight={variant === "raised"}
     />
   )
 }
@@ -224,7 +229,7 @@ export function SidebarShellAmountCard({
 function SidebarShellButton() {
   const accessLabel = transactAccessCtaLabel(useTransactAccess())
   return (
-    <div className="mt-1" style={{ pointerEvents: "none" }} aria-disabled="true">
+    <div style={{ pointerEvents: "none" }} aria-disabled="true">
       <ActionMainButton state={accessLabel ? { kind: "step", label: accessLabel } : { kind: "blocked", reason: "" }} />
     </div>
   )
@@ -250,11 +255,72 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
 }
 
 /**
- * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt). No leverage
- * ruler: the page shows it only once there is collateral to loop (C32, Josue 7 Dec 2026: the shell's ruler flashed and
- * went). `pair` and `debt` are the market's tokens, when known.
+ * What a Loop sidebar drew before any input, per detail page, for this tab: its card's label and, for an open loop, its
+ * leverage ruler. The page's shell draws the same rows on the next visit, so the form does not grow under it.
+ */
+export type LoopShellShape = {
+  adding: boolean
+  ruler: { min: number; max: number; step: number } | null
+}
+
+const LOOP_SHAPES_KEY = "avana.loop.sidebar-shape.v1"
+let loopShapes: Record<string, LoopShellShape> | null = null
+
+function readLoopShapes(): Record<string, LoopShellShape> {
+  if (loopShapes) return loopShapes
+  try {
+    loopShapes = JSON.parse(window.sessionStorage.getItem(LOOP_SHAPES_KEY) ?? "{}") as Record<string, LoopShellShape>
+  } catch {
+    loopShapes = {}
+  }
+  return loopShapes
+}
+
+/** Kept by the Loop sidebar (loop-action-page-client) under its detail page's path. */
+export function rememberLoopShellShape(path: string, shape: LoopShellShape) {
+  if (typeof window === "undefined" || !path) return
+  const shapes = readLoopShapes()
+  if (JSON.stringify(shapes[path]) === JSON.stringify(shape)) return
+  loopShapes = { ...shapes, [path]: shape }
+  try {
+    window.sessionStorage.setItem(LOOP_SHAPES_KEY, JSON.stringify(loopShapes))
+  } catch {
+    // Storage full or blocked: the shape lives in memory for this page's life.
+  }
+}
+
+const noSubscribe = () => () => {}
+
+/**
+ * The shape the Loop sidebar will draw: from the wallet's loops when the session has read them (a loop in this pool
+ * shows the ruler, as the sidebar does), else what this page's sidebar drew last in this tab.
+ */
+function useLoopShellShape(path: string): LoopShellShape | null {
+  const remembered = useSyncExternalStore(
+    noSubscribe,
+    () => readLoopShapes()[path] ?? null,
+    () => null,
+  )
+  const loop = useContext(LoopSessionContext)
+  const sandbox = useIsSandbox()
+  const slug = decodeURIComponent(path.split("/").filter(Boolean).at(-1) ?? "")
+  const market = loop?.markets.find((entry) => entry.id === slug)
+  if (!loop?.positionsLoaded || !market) return remembered
+  const held = loop.positions.some((entry) => entry.marketSlug === market.poolSlug)
+  return {
+    adding: held && sandbox,
+    ruler: held ? { min: LOOP_ACTION_MIN_LEVERAGE, max: loopRulerMax(market), step: LOOP_ACTION_SLIDER_STEP } : null,
+  }
+}
+
+/**
+ * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt), and the
+ * leverage ruler when this page's sidebar showed one before any input (an open loop). A first visit has no ruler: the
+ * page shows it only once there is collateral to loop (C32, Josue 7 Dec 2026: the shell's ruler flashed and went).
+ * `pair` and `debt` are the market's tokens, when known.
  */
 export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]; debt?: string }) {
+  const shape = useLoopShellShape(usePathname() ?? "")
   return (
     <div className={SIDEBAR_CLASS}>
       <DetailRailFrame
@@ -265,10 +331,22 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
         className={RAIL_TOP}
       >
         <SidebarShellPanel actionLabel="Loop">
-          <SidebarShellAmountCard label="Collateral" symbols={pair} />
+          <SidebarShellAmountCard label={shape?.adding ? "Add collateral" : "Collateral"} symbols={pair} />
           <div>
             <SidebarShellAmountCard label="Debt" symbols={debt ? [debt] : []} variant="inset" />
           </div>
+          {shape?.ruler ? (
+            <div>
+              <ActionLeverageRuler
+                value={String(shape.ruler.min)}
+                onChange={noop}
+                min={shape.ruler.min}
+                max={shape.ruler.max}
+                step={shape.ruler.step}
+                label="Leverage"
+              />
+            </div>
+          ) : null}
         </SidebarShellPanel>
       </DetailRailFrame>
     </div>

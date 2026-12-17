@@ -121,6 +121,8 @@ type ActionAmountCardProps = {
   balanceValue?: string
   onMax?: () => void
   readOnly?: boolean
+  /** A loading shell's read-only copy of an input card: the amount row keeps the input's height, so nothing moves. */
+  holdInputHeight?: boolean
   /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
   loading?: boolean
   receiveWeth?: boolean
@@ -163,6 +165,7 @@ export function ActionAmountCard({
   balanceValue,
   onMax,
   readOnly = false,
+  holdInputHeight = false,
   loading = false,
   receiveWeth = false,
   onReceiveWethChange,
@@ -374,7 +377,10 @@ export function ActionAmountCard({
   const amountRow = (
     <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
       {readOnly ? (
-        <div ref={fit.containerRef} className="relative min-w-0 flex-1 overflow-hidden">
+        <div
+          ref={fit.containerRef}
+          className={cn("relative min-w-0 flex-1 overflow-hidden", holdInputHeight && "flex min-h-10 items-center")}
+        >
           <div
             title={displayAmount || "0"}
             style={{ fontSize: `${fit.fontPx}px` }}

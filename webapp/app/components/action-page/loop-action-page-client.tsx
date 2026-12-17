@@ -3,7 +3,8 @@
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/contracts"
@@ -44,7 +45,7 @@ import {
   LOOP_ACTION_SLIDER_STEP,
   getDeleverageLeverageMax,
   getLoopLeverageMin,
-  loopLeverageCap,
+  loopRulerMax,
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
@@ -320,12 +321,7 @@ export function LoopActionPageClient({
   // A top-up starts from the leverage the added collateral leaves: below it the loop would have to shrink.
   const leverageMin =
     adding && position && addUsd != null ? getLoopLeverageMin(position.leverage) : LOOP_ACTION_MIN_LEVERAGE
-  const loopLeverageMax = market
-    ? Math.max(
-        LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP,
-        Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)),
-      )
-    : LOOP_ACTION_SLIDER_MAX
+  const loopLeverageMax = market ? loopRulerMax(market) : LOOP_ACTION_SLIDER_MAX
   // The header's Settings → Max slippage sets it (A1), and a change there re-quotes at once, as on Swap. The Loop card
   // has no gear of its own (C24). Null is Auto: the quote uses LOOP_DEFAULT_SLIPPAGE_BPS.
   const slippageBps = useAppSettings().slippageBps
@@ -979,6 +975,17 @@ export function LoopActionPageClient({
     kind === "loop"
       ? position != null
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
+  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
+  const detailPath = usePathname() ?? ""
+  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
+  useEffect(() => {
+    if (!neutralShape) return
+    rememberLoopShellShape(detailPath, {
+      adding,
+      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
+    })
+  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   const rulerValue = loopNeutral
