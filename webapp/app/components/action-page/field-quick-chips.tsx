@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
  */
 export function FieldHoverAside({ children }: { children: ReactNode }) {
   return (
-    <div className="-my-1 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/field:opacity-100 group-focus-within/field:opacity-100 [@media(hover:none)]:opacity-100">
+    <div className="-my-1 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/field:opacity-100 group-focus-within/field:opacity-100 pointer-events-none group-hover/field:pointer-events-auto group-focus-within/field:pointer-events-auto">
       {children}
     </div>
   )
