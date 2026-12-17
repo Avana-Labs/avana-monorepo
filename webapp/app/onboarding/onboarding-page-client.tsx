@@ -7,6 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { networkSwitchState, useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
+import { takePageBeforeOnboarding } from "@/app/lib/network-mode/onboarding-after-switch"
 import { testnetInviteMode } from "@/app/lib/network-mode/try-testnet"
 import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
 import { GuestOnboardingFlow } from "@/app/components/onboarding/guest-onboarding-flow"
@@ -37,6 +38,7 @@ function SwitchToTestnet() {
   // Read so the effect runs again when a switch starts, lands or is abandoned.
   const pending = useNetworkSwitch()
   const asked = useRef(false)
+  const leaveTo = useRef<string | null>(null)
 
   useEffect(() => {
     // The store, not `pending`: a switch this effect started is already in it when the effect runs again.
@@ -49,7 +51,10 @@ function SwitchToTestnet() {
       switchTo(target)
       return
     }
-    router.replace("/")
+    // Back to the page the Sepolia switch left (it went home from /lend, #3).
+    // Read once: the effect can run again before the page leaves.
+    leaveTo.current ??= takePageBeforeOnboarding()
+    router.replace(leaveTo.current)
   }, [pending, router, switchTo])
 
   return <TestnetWelcomeSkeleton />

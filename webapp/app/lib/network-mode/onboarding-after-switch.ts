@@ -59,8 +59,33 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
     // A mode with no deployment data here shows its "coming soon" panel: no onboarding over it.
     if (!isNetworkModeConnected(requested)) return
     const path = onboardingPath()
-    if (pathname !== path) router.push(path)
+    if (pathname === path) return
+    rememberPageBeforeOnboarding(`${pathname}${typeof window === "undefined" ? "" : window.location.search}`)
+    router.push(path)
   }, [mode, pathname, pending, requested, router, status])
+}
+
+const RETURN_KEY = "avana.onboarding.return.v1"
+
+/** The page the switch left for onboarding, so a switch back to Sandbox returns there, not home (#3, 17 Dec run). */
+function rememberPageBeforeOnboarding(path: string) {
+  try {
+    window.sessionStorage.setItem(RETURN_KEY, path)
+  } catch {
+    // Storage blocked: the way back is home.
+  }
+}
+
+/** Where leaving onboarding goes: the page it opened over (once), or home. Never back to onboarding itself. */
+export function takePageBeforeOnboarding(): string {
+  try {
+    const path = window.sessionStorage.getItem(RETURN_KEY)
+    window.sessionStorage.removeItem(RETURN_KEY)
+    if (path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/onboarding") && !path.startsWith(onboardingPath())) return path
+  } catch {
+    // Storage blocked.
+  }
+  return "/"
 }
 
 /** Test reset. */
