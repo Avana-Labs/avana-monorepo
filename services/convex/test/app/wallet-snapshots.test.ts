@@ -1,8 +1,9 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Portfolio 2's daily wallet snapshot (wallet/snapshots.ts): the signed-in wallet records its figures once a UTC day
-// (the day's last write kept), only its own session writes or reads them, and bad figures are refused.
+// Portfolio 2's wallet snapshots (wallet/snapshots.ts): the signed-in wallet records a point after every change and
+// hourly, days older than a week fold to their last point, only its own session writes or reads them, and bad figures
+// are refused.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -36,7 +37,7 @@ afterEach(() => {
 })
 
 describe("wallet snapshots", () => {
-  test("keeps one row per UTC day, the day's last write, and lists them oldest first", async () => {
+  test("keeps a point per write the same day, merges a resend within seconds, lists them oldest first", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const t = harness()
     const asA = t.withIdentity({ subject: A })
@@ -44,15 +45,31 @@ describe("wallet snapshots", () => {
     await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(100) })
     vi.setSystemTime(NOON)
     await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(150) })
+    vi.setSystemTime(NOON + 3_000)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(160) })
     vi.setSystemTime(NOON + 3_600_000)
     const { day } = await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(175, null) })
-    expect(day).toBe(Date.UTC(2026, 11, 2))
+    expect(day).toBe(NOON + 3_600_000)
 
     const rows = await asA.query(api.wallet.snapshots.list, { wallet: A })
     expect(rows.map((row) => [row.day, row.netValueUsd, row.lowestHealthFactor])).toEqual([
-      [Date.UTC(2026, 11, 1), 100, 1.8],
-      [Date.UTC(2026, 11, 2), 175, null],
+      [NOON - DAY, 100, 1.8],
+      [NOON + 3_000, 160, 1.8],
+      [NOON + 3_600_000, 175, null],
     ])
+  })
+
+  test("folds days older than a week to their last point", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const t = harness()
+    const asA = t.withIdentity({ subject: A })
+    vi.setSystemTime(NOON - 8 * DAY)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(1) })
+    vi.setSystemTime(NOON - 8 * DAY + 3_600_000)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(2) })
+    vi.setSystemTime(NOON)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(3) })
+    expect((await asA.query(api.wallet.snapshots.list, { wallet: A })).map((row) => row.netValueUsd)).toEqual([2, 3])
   })
 
   test("lists only the asked days", async () => {

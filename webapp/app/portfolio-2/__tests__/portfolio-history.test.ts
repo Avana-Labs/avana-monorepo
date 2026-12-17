@@ -5,6 +5,8 @@ import {
   seededSandboxHistory,
   seededTimeline,
   snapshotHistory,
+  figuresMoved,
+  withPoints,
   utcDayStart,
   type HistoryFigures,
 } from "../chart/portfolio-history"
@@ -27,24 +29,33 @@ describe("snapshotHistory", () => {
     lowestHealthFactor: hf,
   })
 
-  it("draws the days before today, oldest first, and leaves today to the live figure", () => {
-    const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10)], [], NOW, label)
-    expect(history.netValue.map((point) => point.value)).toEqual([10, 30])
-    expect(history.supplied.map((point) => point.value)).toEqual([5, 15])
-    expect(history.borrowed.map((point) => point.value)).toEqual([2.5, 7.5])
+  // #27 (Josue, 16 Dec): the chart moves the same day, so today's earlier points draw too; only a future one does not.
+  it("draws every point before now, oldest first, today's included", () => {
+    const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10), { ...row(0, 1), day: NOW + 1 }], [], NOW, label)
+    expect(history.netValue.map((point) => point.value)).toEqual([10, 30, 99])
+    expect(history.supplied.map((point) => point.value)).toEqual([5, 15, 49.5])
     expect(history.netValue[0]!.time).toBe(utcDayStart(NOW) - 3 * DAY)
   })
 
-  it("prefers the accounts' daily debt for Borrowed and skips days without a health factor", () => {
-    const debt = [{ time: NOW - 30 * DAY, value: 5, label: "a" }]
-    const history = snapshotHistory([row(2, 20, null), row(1, 30)], debt, NOW, label)
-    expect(history.borrowed).toEqual(debt)
-    expect(history.healthFactor.map((point) => point.value)).toEqual([1.5])
+  it("prefers the accounts' daily debt for Borrowed, then today's points, and skips points without a health factor", () => {
+    const debt = [{ time: utcDayStart(NOW) - DAY, value: 5, label: "a" }]
+    const history = snapshotHistory([row(2, 20, null), row(1, 30), { ...row(0, 40), day: NOW - HOUR }], debt, NOW, label)
+    expect(history.borrowed.map((point) => point.value)).toEqual([5, 10])
+    expect(history.healthFactor.map((point) => point.value)).toEqual([1.5, 1.5])
+  })
+})
+
+describe("withPoints and figuresMoved", () => {
+  it("appends a session's points after each line's last one", () => {
+    const base = { netValue: [{ time: 10, value: 1, label: "" }], supplied: [], borrowed: [], healthFactor: [] }
+    const next = withPoints(base, [{ at: 5, figures }, { at: 20, figures }], label)
+    expect(next.netValue.map((point) => point.time)).toEqual([10, 20])
+    expect(next.supplied.map((point) => point.time)).toEqual([5, 20])
   })
 
-  it("has no history from today's snapshot alone, so the chart keeps its note", () => {
-    const history = snapshotHistory([row(0, 99)], [], NOW, label)
-    expect(Object.values(history).every((points) => points.length === 0)).toBe(true)
+  it("counts a transaction as a move, not price noise", () => {
+    expect(figuresMoved({ ...figures, suppliedUsd: figures.suppliedUsd + 500 }, figures)).toBe(true)
+    expect(figuresMoved({ ...figures, netValueUsd: figures.netValueUsd * 1.0001 }, figures)).toBe(false)
   })
 })
 

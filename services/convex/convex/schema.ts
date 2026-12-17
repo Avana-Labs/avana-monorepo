@@ -962,7 +962,7 @@ export default defineSchema({
    */
   walletSnapshots: defineTable({
     wallet: address,
-    /** Start of the UTC day, ms. */
+    /** When the point was recorded, ms (older rows: the start of their UTC day). */
     day: v.number(),
     netValueUsd: v.number(),
     suppliedUsd: v.number(),

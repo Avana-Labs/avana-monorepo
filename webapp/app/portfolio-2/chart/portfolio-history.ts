@@ -22,9 +22,10 @@ export function utcDayStart(ms: number): number {
 }
 
 /**
- * Chain mode: the wallet's stored days as chart lines, the days before today only (the hero ends every line on today's
- * live figure). Borrowed prefers the accounts' own daily debt, which reaches back before the first snapshot. A day
- * without debt has no health factor point.
+ * Chain mode: the wallet's stored points as chart lines, everything before now (the hero ends every line on the live
+ * figure). Points come a day apart before the last week and after every change and hourly within it, so 1D moves the
+ * same day (#27). Borrowed prefers the accounts' own daily debt, which reaches back before the first snapshot, with
+ * today's points after it. A point without debt has no health factor.
  */
 export function snapshotHistory(
   rows: readonly SnapshotRow[],
@@ -32,20 +33,53 @@ export function snapshotHistory(
   nowMs: number,
   label: (time: number) => string,
 ): ComboSeries {
-  const today = utcDayStart(nowMs)
-  const past = rows.filter((row) => row.day < today).sort((a, b) => a.day - b.day)
-  const line = (pick: (row: SnapshotRow) => number | null): ChartPoint[] =>
-    past.flatMap((row) => {
+  const past = rows.filter((row) => row.day < nowMs).sort((a, b) => a.day - b.day)
+  const line = (from: readonly SnapshotRow[], pick: (row: SnapshotRow) => number | null): ChartPoint[] =>
+    from.flatMap((row) => {
       const value = pick(row)
       return value == null || !Number.isFinite(value) ? [] : [{ time: row.day, value, label: label(row.day) }]
     })
+  const lastDebtDay = borrowed.reduce((latest, point) => Math.max(latest, point.time), -Infinity)
   return {
-    netValue: line((row) => row.netValueUsd),
-    supplied: line((row) => row.suppliedUsd),
-    borrowed: borrowed.length > 0 ? [...borrowed] : line((row) => row.borrowedUsd),
-    healthFactor: line((row) => row.lowestHealthFactor),
+    netValue: line(past, (row) => row.netValueUsd),
+    supplied: line(past, (row) => row.suppliedUsd),
+    borrowed:
+      borrowed.length > 0
+        ? [...borrowed, ...line(past.filter((row) => row.day > lastDebtDay), (row) => row.borrowedUsd)]
+        : line(past, (row) => row.borrowedUsd),
+    healthFactor: line(past, (row) => row.lowestHealthFactor),
   }
 }
+
+/** A recorded point of the figures: a Sandbox session's own moves after its seeded history (#27). */
+export type FigurePoint = { at: number; figures: HistoryFigures }
+
+/** Appends recorded points to a history, each after the line's last point. */
+export function withPoints(history: ComboSeries, points: readonly FigurePoint[], label: (time: number) => string): ComboSeries {
+  const add = (line: readonly ChartPoint[], pick: (f: HistoryFigures) => number | null): ChartPoint[] => {
+    const last = line.reduce((latest, point) => Math.max(latest, point.time), -Infinity)
+    const more = points.flatMap(({ at, figures }) => {
+      const value = pick(figures)
+      return at > last && value != null && Number.isFinite(value) ? [{ time: at, value, label: label(at) }] : []
+    })
+    return more.length > 0 ? [...line, ...more] : [...line]
+  }
+  return {
+    netValue: add(history.netValue, (f) => f.netValueUsd),
+    supplied: add(history.supplied, (f) => f.suppliedUsd),
+    borrowed: add(history.borrowed, (f) => f.borrowedUsd),
+    healthFactor: add(history.healthFactor, (f) => f.lowestHealthFactor),
+  }
+}
+
+/** Whether two figures differ enough to be a new point (a transaction moved them), not price noise. */
+export function figuresMoved(a: HistoryFigures, b: HistoryFigures): boolean {
+  const moved = (x: number, y: number) => Math.abs(x - y) > Math.max(0.01, Math.abs(y) * 0.0005)
+  return moved(a.netValueUsd, b.netValueUsd) || moved(a.suppliedUsd, b.suppliedUsd) || moved(a.borrowedUsd, b.borrowedUsd)
+}
+
+/** A point at least this often while the page is open. */
+export const POINT_EVERY_MS = HOUR_MS
 
 // ─── Sandbox: a seeded year that ends on the wallet's figures ───
 

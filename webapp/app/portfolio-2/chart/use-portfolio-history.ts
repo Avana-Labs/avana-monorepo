@@ -14,9 +14,12 @@ import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex
 import type { ComboSeries } from "./combo-chart-model"
 import {
   EMPTY_HISTORY,
+  figuresMoved,
+  POINT_EVERY_MS,
   seededSandboxHistory,
   snapshotHistory,
-  utcDayStart,
+  withPoints,
+  type FigurePoint,
   type HistoryFigures,
   type SnapshotRow,
 } from "./portfolio-history"
@@ -29,9 +32,13 @@ export type PortfolioHistory = { history: ComboSeries; pending: boolean }
 const RECORD_SETTLE_MS = 5_000
 /** The days the chart may ask for ("All"). */
 const SNAPSHOT_DAYS = 730
-const RECORDED_KEY = (wallet: string) => `avana.portfolio-snapshot.${wallet}`
+const RECORDED_KEY = (wallet: string) => `avana.portfolio-point.${wallet}`
 /** sessionStorage: the Sandbox figures the seeded history ends on, kept for the tab's Sandbox session. */
 export const SANDBOX_ANCHOR_KEY = "avana.sandbox.portfolio-anchor.v1"
+/** sessionStorage: the Sandbox session's own points after its seeded history (#27). */
+export const SANDBOX_POINTS_KEY = "avana.sandbox.portfolio-points.v1"
+/** The Sandbox points kept: a session's moves, never an unbounded list. */
+const MAX_SANDBOX_POINTS = 500
 
 const isAddress = (value: string | null | undefined): value is string => Boolean(value && /^0x[0-9a-fA-F]{40}$/.test(value))
 
@@ -81,11 +88,77 @@ function useSandboxHistory(walletId: string, figures: HistoryFigures, label: (ti
     }, 1_000)
     return () => window.clearTimeout(timer)
   }, [anchor, ready, walletId])
+  const [points, setPoints] = useState<FigurePoint[]>(() => readSandboxPoints(walletId))
+  useRecordPoints(ready && anchor !== null, figures, anchor, (point) => {
+    setPoints((current) => {
+      const next = [...current, point].slice(-MAX_SANDBOX_POINTS)
+      try {
+        window.sessionStorage.setItem(SANDBOX_POINTS_KEY, JSON.stringify({ wallet: walletId, points: next }))
+      } catch {
+        // Storage blocked: the points last for this page load only.
+      }
+      return next
+    })
+    return Promise.resolve()
+  })
   const history = useMemo(
-    () => (anchor ? seededSandboxHistory(anchor, `${walletId}:portfolio`, label) : EMPTY_HISTORY),
-    [anchor, label, walletId],
+    () => (anchor ? withPoints(seededSandboxHistory(anchor, `${walletId}:portfolio`, label), points, label) : EMPTY_HISTORY),
+    [anchor, label, points, walletId],
   )
   return { history, pending: anchor === null }
+}
+
+function readSandboxPoints(walletId: string): FigurePoint[] {
+  try {
+    const parsed = JSON.parse(window.sessionStorage.getItem(SANDBOX_POINTS_KEY) ?? "null") as { wallet?: string; points?: FigurePoint[] } | null
+    if (parsed?.wallet !== walletId || !Array.isArray(parsed.points)) return []
+    return parsed.points.flatMap((p) => {
+      const figures = p && typeof p.at === "number" ? finiteFigures(p.figures) : null
+      return figures ? [{ at: p.at, figures }] : []
+    })
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Records a point once the figures have loaded and settled: whenever a transaction moves them, and at least hourly
+ * while the page is open (#27). `last` is the latest point already kept, so a reload does not repeat it.
+ */
+function useRecordPoints(
+  ready: boolean,
+  figures: HistoryFigures,
+  last: FigurePoint | null,
+  save: (point: FigurePoint) => Promise<void>,
+) {
+  const latest = useRef(figures)
+  latest.current = figures
+  const kept = useRef<FigurePoint | null>(last)
+  if (!kept.current && last) kept.current = last
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    if (!ready) return
+    const timer = window.setTimeout(() => {
+      const settled = finiteFigures(latest.current)
+      if (!settled) return
+      const now = Date.now()
+      const prev = kept.current
+      if (prev && !figuresMoved(settled, prev.figures) && now - prev.at < POINT_EVERY_MS) return
+      const point = { at: now, figures: settled }
+      kept.current = point
+      void saveRef.current(point).catch(() => {
+        // Offline, signed out or over the write budget: the next change or hour records it.
+        kept.current = prev
+      })
+    }, RECORD_SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [ready, figures, tick])
 }
 
 function readSandboxAnchor(walletId: string): { at: number; figures: HistoryFigures } | null {
@@ -102,8 +175,8 @@ function readSandboxAnchor(walletId: string): { at: number; figures: HistoryFigu
 }
 
 /**
- * Chain mode: the wallet's daily snapshots (Convex `wallet.snapshots`), recorded here once a UTC day from the figures
- * the headline shows once every one of them has loaded, and the accounts' daily debt for Borrowed.
+ * Chain mode: the wallet's snapshots (Convex `wallet.snapshots`), recorded here after every change and hourly from the
+ * figures the headline shows once every one of them has loaded, and the accounts' daily debt for Borrowed.
  */
 function useChainHistory(walletId: string, figures: HistoryFigures, label: (time: number) => string): PortfolioHistory {
   const borrow = useBorrowHistory(walletId, label)
@@ -125,44 +198,32 @@ function useSnapshotHistory(
     | undefined
   const record = useMutation(api.wallet.snapshots.record)
   const ready = useFiguresReady(walletId)
-  const latest = useRef(figures)
-  latest.current = figures
-
-  useEffect(() => {
-    if (!wallet || !isAuthenticated || !ready) return
-    const today = utcDayStart(Date.now())
-    if (recordedDay(wallet) === today) return
-    const timer = window.setTimeout(() => {
-      const settled = finiteFigures(latest.current)
-      if (!settled) return
-      void record({ wallet, ...settled })
-        .then(() => markRecorded(wallet, today))
-        .catch(() => {
-          // Offline, signed out or over the write budget: the next visit records the day.
-        })
-    }, RECORD_SETTLE_MS)
-    return () => window.clearTimeout(timer)
-  }, [isAuthenticated, ready, record, wallet])
+  useRecordPoints(Boolean(wallet) && isAuthenticated && ready, figures, wallet ? recordedPoint(wallet) : null, async (point) => {
+    if (!wallet) return
+    await record({ wallet, ...point.figures })
+    markRecorded(wallet, point)
+  })
 
   const [nowMs] = useState(() => Date.now())
   const history = useMemo(() => snapshotHistory(rows ?? [], borrow.borrowed, nowMs, label), [borrow.borrowed, label, nowMs, rows])
   return { history, pending: borrow.loading || (Boolean(wallet) && isAuthenticated && rows === undefined) }
 }
 
-function recordedDay(wallet: string): number | null {
+function recordedPoint(wallet: string): FigurePoint | null {
   try {
-    const value = Number(window.localStorage.getItem(RECORDED_KEY(wallet)))
-    return Number.isFinite(value) && value > 0 ? value : null
+    const parsed = JSON.parse(window.localStorage.getItem(RECORDED_KEY(wallet)) ?? "null") as FigurePoint | null
+    const figures = parsed && typeof parsed.at === "number" ? finiteFigures(parsed.figures) : null
+    return figures && parsed ? { at: parsed.at, figures } : null
   } catch {
     return null
   }
 }
 
-function markRecorded(wallet: string, day: number) {
+function markRecorded(wallet: string, point: FigurePoint) {
   try {
-    window.localStorage.setItem(RECORDED_KEY(wallet), String(day))
+    window.localStorage.setItem(RECORDED_KEY(wallet), JSON.stringify(point))
   } catch {
-    // Storage blocked: the server keeps one row a day whatever is sent.
+    // Storage blocked: the server merges a resend within seconds.
   }
 }
 
