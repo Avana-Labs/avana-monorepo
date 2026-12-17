@@ -217,6 +217,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
         <HighlightCarousel
           ref={carouselRef}
           syncKey="loop-featured"
+          wholeCards
           gapClassName="gap-3"
           durationSeconds={featuredCarouselSeconds(markets.length)}
           renderSequence={(interactive) =>
