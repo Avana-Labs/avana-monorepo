@@ -135,8 +135,10 @@ contract LPVaultCreditHandler is Test {
         PM.accrue(uint256(key), fee0, fee1);
         bytes32[] memory one = new bytes32[](1);
         one[0] = key;
+        // Read before the prank: a prank applies to the next call, and the read would consume it.
+        address account = VAULT.getPosition(key).account;
         vm.prank(ADAPTER);
-        VAULT.collectFees(VAULT.getPosition(key).account, one, address(0xFEE));
+        VAULT.collectFees(account, one, address(0xFEE));
         ++calls;
     }
 
@@ -164,6 +166,22 @@ contract LPVaultCreditInvariantTest is LPVaultTestBase {
         vm.prank(user);
         pm.setApprovalForAll(address(vault), true);
         targetContract(address(handler));
+    }
+
+    /// @notice The campaign is not vacuous: a fixed sequence lands every handler action once on each market.
+    function test_handlerLandsEveryAction() public {
+        for (uint256 m; m < 2; ++m) {
+            handler.pledge(m, m, -1000, 2000, 1e18);
+            assertEq(handler.keyCount(), m + 1, "pledge landed");
+            uint256 before = handler.calls();
+            handler.addLiquidity(m, 1e18);
+            handler.removeLiquidity(m, 1e17);
+            handler.unwind(m, 1e17);
+            handler.accrueAndCollect(m, 5, 7);
+            handler.release(m);
+            assertEq(handler.calls() - before, 5, "every action landed");
+        }
+        assertEq(handler.overRemoved(), 0);
     }
 
     /// @notice An unwind never removes more credit than asked, and removes it all when asked for at least all of it.
