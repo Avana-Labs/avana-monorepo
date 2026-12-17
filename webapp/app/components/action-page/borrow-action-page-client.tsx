@@ -1865,7 +1865,21 @@ export function BorrowActionPageClient({
       ) : null}
 
       {stage === "success" && successUi ? (
-        <ActionSuccessStage success={successUi} closeHref={closeHref} networkCost={BORROW_NETWORK_COST[kind]} />
+        <ActionSuccessStage
+          success={successUi}
+          closeHref={closeHref}
+          networkCost={BORROW_NETWORK_COST[kind]}
+          // On Home the close link is the page itself, so "Done" did nothing: it returns to the tab's form instead.
+          onSecondary={
+            embedded
+              ? () => {
+                  setSuccessUi(null)
+                  setAmount("")
+                  setStage("configure")
+                }
+              : undefined
+          }
+        />
       ) : null}
 
       {isConfigureVisibleStage(stage) ? (

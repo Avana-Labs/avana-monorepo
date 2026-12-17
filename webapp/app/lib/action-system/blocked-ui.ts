@@ -17,7 +17,7 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   if (r.includes("start a new cooldown") || r.includes("complete cooldown before"))
     return { label: "Wait for cooldown" }
   if (r.includes("coverage scope is inactive")) return { label: "Coverage inactive" }
-  if (r.includes("no rewards to claim")) return { label: "Nothing to claim" }
+  if (r.includes("no rewards")) return { label: "Nothing to claim" }
   if (r.includes("no fees")) return { label: "No fees yet" }
   if (r.includes("select fees")) return { label: "Select fees" }
 

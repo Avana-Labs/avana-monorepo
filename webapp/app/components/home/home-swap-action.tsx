@@ -489,7 +489,7 @@ export function HomeSwapAction() {
       ) : null}
 
       {stage === "success" && successUi ? (
-        <ActionSuccessStage success={successUi} onSecondary={resetSwap} secondaryLabel="Swap again" />
+        <ActionSuccessStage success={successUi} onSecondary={resetSwap} secondaryLabel="Swap again" networkCost="swap" />
       ) : null}
 
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (

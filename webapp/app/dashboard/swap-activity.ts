@@ -40,6 +40,9 @@ export function mapSwapTransactionHistoryToActivityRows(transactions: SwapTransa
           ? transaction.provider
           : (transaction.failureReason ?? transaction.status.replaceAll("_", " ")),
       txHash,
+      // The row is named by the token sold ("Swap ETH"), as the Sandbox engine's copy of the same swap names it; the
+      // label's last word (the token bought) named it until a reload swapped in the engine's row.
+      marketId: inputSymbol.toLowerCase(),
     }
   })
 }

@@ -528,7 +528,7 @@ export function SwapPageClient({
       ) : null}
 
       {stage === "success" && successUi ? (
-        <ActionSuccessStage success={successUi} closeHref={returnHref} onSecondary={resetSwap} />
+        <ActionSuccessStage success={successUi} closeHref={returnHref} onSecondary={resetSwap} networkCost="swap" />
       ) : null}
 
       {stage === "review" && previewUi ? (

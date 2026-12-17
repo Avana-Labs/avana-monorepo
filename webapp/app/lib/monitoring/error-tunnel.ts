@@ -9,19 +9,25 @@ export const MAX_ENVELOPE_BYTES = 1024 * 1024
 
 const UPSTREAM_TIMEOUT_MS = 10_000
 
-type Ingest = { host: string; projectId: string; envelopeUrl: string }
+type Ingest = { host: string; projectId: string; envelopeUrl: string; publicKey: string }
 
 /** The DSN's host and project id, or null when the DSN is missing or malformed. */
 export function parseDsn(
   dsn: string | undefined,
-): { protocol: string; host: string; path: string; projectId: string } | null {
+): { protocol: string; host: string; path: string; projectId: string; publicKey: string } | null {
   if (!dsn) return null
   try {
     const url = new URL(dsn)
     const segments = url.pathname.split("/").filter(Boolean)
     const projectId = segments.pop()
     if (!url.host || !projectId || !url.username) return null
-    return { protocol: url.protocol, host: url.host, path: segments.map((s) => `/${s}`).join(""), projectId }
+    return {
+      protocol: url.protocol,
+      host: url.host,
+      path: segments.map((s) => `/${s}`).join(""),
+      projectId,
+      publicKey: decodeURIComponent(url.username),
+    }
   } catch {
     return null
   }
@@ -34,6 +40,7 @@ export function ingestFor(dsn: string | undefined): Ingest | null {
   return {
     host: parsed.host,
     projectId: parsed.projectId,
+    publicKey: parsed.publicKey,
     envelopeUrl: `https://${parsed.host}${parsed.path}/api/${parsed.projectId}/envelope/`,
   }
 }
@@ -93,7 +100,11 @@ export async function forwardEnvelope(request: Request, dsn: string | undefined)
   try {
     const upstream = await fetch(ingest.envelopeUrl, {
       method: "POST",
-      headers: { "content-type": "application/x-sentry-envelope" },
+      // Better Stack answers 401 to an envelope without this header, though the envelope names the DSN.
+      headers: {
+        "content-type": "application/x-sentry-envelope",
+        "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${ingest.publicKey}, sentry_client=avana-tunnel/1.0`,
+      },
       body: body as BodyInit,
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
