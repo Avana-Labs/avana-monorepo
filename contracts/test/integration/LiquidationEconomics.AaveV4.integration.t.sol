@@ -230,6 +230,31 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         assertLt(sandwich, int256(honestValue), "a sandwich pays less than an honest liquidation");
     }
 
+    /// @notice Bug hunted: with the pool's price anywhere away from the oracle's, a liquidation pays tokens worth less
+    /// than the units Aave seized (the liquidator repaid debt for collateral it did not get), or takes more of the
+    /// borrower's credit than at the fair price. At every pool tick the payout is worth at least the seized units at
+    /// Aave's prices, and the seizure, the repayment and the credit unwound are those of the fair-price liquidation.
+    function testFuzz_poolAwayFromOracle_payoutCoversTheSeizedUnits(
+        int24 tick
+    ) public {
+        tick = int24(bound(tick, -30_000, 30_000));
+        (, address account) = _unhealthyBig(0.909375e8);
+        uint256 snap = vm.snapshotState();
+        ILiquidationModule.LiquidationResult memory fair = _liquidateAs(liquidator, account, 1e23);
+        vm.revertToState(snap);
+
+        _swapTo(pool, ClTickMath.getSqrtPriceAtTick(tick));
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        assertEq(r.seized, fair.seized, "seized");
+        assertEq(r.debtRepaid, fair.debtRepaid, "repaid");
+        assertEq(r.creditUnwound, fair.creditUnwound, "credit unwound");
+        uint256 paid = _usd(r.amount0 + r.fee0, r.amount1 + r.fee1);
+        uint256 worth = Math.mulDiv(r.seized, _unitValue(), 1e18);
+        assertGe(paid + 1e6, worth, "the payout is worth the seized units at every pool price");
+        _assertModuleEmpty();
+        _assertCustody(account);
+    }
+
     /// @notice Bug hunted: a liquidator quotes a liquidation, the pool moves before it lands, and the call pays less
     /// than quoted, or fails half way leaving debt repaid but collateral not paid out. The quote's minimums make the
     /// whole call revert, and nothing moved: debt, supply, credit, the NFT's liquidity and the liquidator's funds.
