@@ -12,10 +12,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 // Static, like every other action page: a lazy stage showed the small loading card between steps (flicker).
-import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
-import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -54,6 +51,12 @@ import {
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 
+
+const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
+
+const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
+
+const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("./swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),

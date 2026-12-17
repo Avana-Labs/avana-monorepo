@@ -37,11 +37,14 @@ import {
 } from "@/app/lib/swap-system/swap-labels"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
-import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
-import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
-import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 
+
+const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
+
+const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
+
+const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
