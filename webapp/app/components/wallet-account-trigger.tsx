@@ -34,6 +34,11 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
   // Uniswap's account button: the wallet's USD total next to its avatar once it is known, the address until then.
   const totalText = total !== undefined && showDollarAmounts ? formatChartValue("usd", total) : null
   const text = totalText ?? label ?? truncateAddress(address)
+  // S40: at phone widths the full total is cut off, so it shows compact ("$766.6K") there.
+  const compactText =
+    totalText !== null && total !== undefined
+      ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(total)
+      : null
   return (
     <button
       ref={ref}
@@ -48,7 +53,16 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         className="size-5 shrink-0 rounded-full ring-1 ring-border"
         style={{ background: walletGradient(address) }}
       />
-      <span className={cn("min-w-0 truncate", (totalText !== null || label === undefined) && "font-data tabular-nums")}>{text}</span>
+      <span className={cn("min-w-0 truncate", (totalText !== null || label === undefined) && "font-data tabular-nums")}>
+        {compactText ? (
+          <>
+            <span className="sm:hidden">{compactText}</span>
+            <span className="max-sm:hidden">{text}</span>
+          </>
+        ) : (
+          text
+        )}
+      </span>
       <ChevronDown
         aria-hidden
         data-account-chevron=""
