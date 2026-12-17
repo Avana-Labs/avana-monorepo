@@ -1010,8 +1010,17 @@ export function LoopActionPageClient({
   // Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
+  // No pledged LP in this pool at all (#73): the next step is to pledge some, then come back to this loop.
+  const pledgeBand = unpledgedBand ?? market?.bands[0]
   const nextStep: ActionNextStep | null = overBudget
-    ? { reason: t("Insufficient balance") }
+    ? openBudgetUsd <= 0.005 && market && pledgeBand
+      ? {
+          action: {
+            label: t("Pledge LP"),
+            href: actionPagePath("borrow", "supply", { market: pledgeBand.slug, return: pledgeReturnHref }),
+          },
+        }
+      : { reason: t("Insufficient balance") }
     : openingNew || position != null || !session.positionsLoaded
       ? null
       : isExitKind
