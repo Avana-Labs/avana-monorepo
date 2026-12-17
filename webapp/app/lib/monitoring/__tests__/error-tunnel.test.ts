@@ -30,6 +30,8 @@ describe("error tunnel", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe("https://s123.eu-nbg-2.betterstackdata.com/api/4567/envelope/")
     expect(new TextDecoder().decode(init.body as Uint8Array)).toBe(body)
+    // Better Stack refuses (401) an envelope without the DSN's key in the auth header.
+    expect((init.headers as Record<string, string>)["x-sentry-auth"]).toContain("sentry_key=publickey")
   })
 
   it("refuses an envelope naming another host or project", async () => {

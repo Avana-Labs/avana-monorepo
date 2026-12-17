@@ -154,10 +154,13 @@ export function mapLendWithdrawPreviewToActionUi(
   const beforeEarned = preview.before.totalEarnedUsd
   const afterEarned = preview.after.totalEarnedUsd
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
+  // A base that already holds the accrued interest (the Sandbox engine accrues to now) ticks on from now; counting
+  // from the supply time again doubled it ("Accrued earnings $41.65 -> $20.79" on a full withdraw).
+  const anchorMs = beforeEarned > 0 ? Date.now() : options.accrualSinceMs
   const liveUsd =
-    options.liveAccrual && options.accrualSinceMs != null
+    options.liveAccrual && anchorMs != null
       ? {
-          anchorMs: options.accrualSinceMs,
+          anchorMs,
           before: {
             baseUsd: beforeEarned,
             ratePerYearUsd: beforeSupplied * beforeApy,

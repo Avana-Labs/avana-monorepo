@@ -89,7 +89,8 @@ function toneClassName(tone: ActionMetricTone) {
 
 function TokenSymbolRow({ symbols }: { symbols: string[] }) {
   return (
-    <div className="flex items-center gap-1.5" data-testid="borrowable-asset-icons">
+    // Wraps onto a second line instead of running past the card (six assets were cut off in the pledge receipt).
+    <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="borrowable-asset-icons">
       {symbols.map((symbol) => (
         <ActionTokenIcon key={symbol} symbol={symbol} />
       ))}
@@ -190,7 +191,7 @@ export function ActionMetricRow({
           <span>{t(label)}</span>
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
         </div>
-        <div className="max-[360px]:w-full">
+        <div className="min-w-0 max-[360px]:w-full">
           <MetricValue
             label={label}
             value={value}

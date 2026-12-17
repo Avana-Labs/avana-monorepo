@@ -51,7 +51,10 @@ export function ActionSuccessStage({
   }, [chainId, hash])
   // A simulated receipt's time is when it showed; its block follows from that time, so later receipts sit in later blocks.
   const [simulatedAt] = useState(() => Date.now())
-  const simulated = isSimulatedHash(hash) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
+  // Every Sandbox receipt is simulated, a swap's too, though its hash looks mined (it had no Block or date rows).
+  const sandbox = useNetworkMode() === "sandbox"
+  const simulated =
+    hash && (sandbox || isSimulatedHash(hash)) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
   const metadata = simulated ?? (confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null)
 
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
@@ -68,7 +71,6 @@ export function ActionSuccessStage({
   // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no
   // page there and renders as plain text.
   // Sandbox never links out, even for a swap whose simulated hash looks mined.
-  const sandbox = useNetworkMode() === "sandbox"
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const hashHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null

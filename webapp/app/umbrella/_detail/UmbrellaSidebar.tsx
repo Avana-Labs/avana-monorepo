@@ -22,7 +22,7 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatTokenAmount } from "@/app/lib/format"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
-import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
+import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
@@ -74,6 +74,16 @@ const UMBRELLA_NETWORK_COST: Readonly<Record<UmbrellaActionKind, NetworkCostActi
   claim: "umbrella-claim",
   cooldown: "umbrella-cooldown",
   unstake: "umbrella-unstake",
+}
+
+/** The tab whose Network cost a transaction's receipt repeats. */
+const RECEIPT_KIND: Readonly<Record<UmbrellaAction, UmbrellaActionKind>> = {
+  stake: "stake",
+  stakeSupply: "stake",
+  cooldown: "cooldown",
+  unstake: "unstake",
+  withdrawSupply: "unstake",
+  claim: "claim",
 }
 
 /**
@@ -428,6 +438,10 @@ export function UmbrellaSidebar({
                 rateLabel: "",
                 rateValue: "",
                 marketValue: preview.marketValue,
+                // The receipt repeats Review's fee row: 10 bps of the amount moved, none for a cooldown.
+                platformFeeUsd:
+                  (assetAmount(currentTransaction.amount, decimals) * price * frontendFeeBps(UMBRELLA_FEE_ACTIONS[currentTransaction.action] ?? "")) /
+                  10_000 || undefined,
               }
             : undefined,
           metrics: umbrellaReceiptMetrics({
@@ -443,6 +457,7 @@ export function UmbrellaSidebar({
           primaryCtaHref: "/umbrella",
         }}
         onPrimary={reset}
+        networkCost={UMBRELLA_NETWORK_COST[RECEIPT_KIND[currentTransaction.action]]}
       />
     ) : review ? (
       <ActionReviewStage

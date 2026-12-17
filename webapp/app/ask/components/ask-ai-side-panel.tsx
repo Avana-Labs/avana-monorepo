@@ -120,7 +120,8 @@ export function suggestedPrompts({
   const prompts: string[] = []
   const topDebt = [...debts].sort((a, b) => b.usd - a.usd)[0]
   const topSupply = [...supplies].sort((a, b) => b.usd - a.usd)[0]
-  if (topDebt) prompts.push(`Repay 100 ${topDebt.symbol}`)
+  // A question, not a fixed "Repay 100 WBTC": a set amount can be far above the debt or the wallet.
+  if (topDebt) prompts.push(`How do I repay my ${topDebt.symbol} debt?`)
   if (topDebt && healthFactor != null && Number.isFinite(healthFactor)) prompts.push("Raise my health factor")
   if (topSupply) prompts.push(`What am I earning on ${topSupply.symbol}?`)
   if (!topDebt && !topSupply) prompts.push("Supply 100 GHO", "Where can I earn the most?")
@@ -135,7 +136,7 @@ export function useHasAvanaSession() {
 }
 
 /** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
-/** The token a suggestion acts on ("Repay 100 USDC" → USDC), for its icon. */
+/** The token a suggestion acts on ("How do I repay my USDC debt?" → USDC), for its icon. */
 function promptSymbol(prompt: string) {
   return (
     prompt.match(/\b([A-Z][A-Za-z0-9]{1,6})\b(?=\s*(?:in|\?|$))/)?.[1] ?? prompt.match(/\b([A-Z]{2,6})\b/)?.[1] ?? null
