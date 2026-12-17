@@ -248,6 +248,11 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     moveTrackTo(Math.round(xRef.current / step) * step)
   }, [moveTrackTo])
 
+  // Whole cards: once the cards take their fitted width, rest on a card edge (the old offset would cut both ends).
+  useLayoutEffect(() => {
+    if (wholeCards && fitWidth) snapToCard()
+  }, [fitWidth, snapToCard, wholeCards])
+
   const setHover = (next: boolean) => {
     setHovered(next)
     onHoverChange?.(next)
