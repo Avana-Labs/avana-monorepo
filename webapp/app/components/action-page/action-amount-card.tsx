@@ -206,14 +206,33 @@ export function ActionAmountCard({
   // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
   const isLpPair = assetLabel.includes("/")
   const displayAssetLabel = isAssetPlaceholder ? t("Select token") : isLpPair ? "LP" : assetLabel
-  const useDialogPicker = assetPickerVariant === "dialog" && Boolean(pickerTokens && pickerTokens.length > 1)
+  // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
+  // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
+  const optionTokens: HomeBorrowToken[] | undefined =
+    assetPickerVariant === "menu" &&
+    assetOptions &&
+    assetOptions.every((option) => !option.borrowSymbol && !option.symbol.includes("/"))
+      ? assetOptions.map((option) => ({
+          id: option.id,
+          name: option.label,
+          symbol: option.symbol,
+          subtitle: option.sublabel ?? "",
+          borrowApr: 0,
+          visual: { symbol: option.symbol, shortLabel: option.symbol.slice(0, 2), bgClassName: "bg-muted", textClassName: "text-foreground" },
+        }))
+      : undefined
+  const dialogTokens = assetPickerVariant === "dialog" ? pickerTokens : optionTokens
+  const useDialogPicker = Boolean(
+    dialogTokens &&
+      (dialogTokens.length > 1 || (dialogTokens.length === 1 && dialogTokens[0]!.id !== selectedAssetId)),
+  )
   const switchable = Boolean(
     !hideAssetSelector &&
     onAssetSelect &&
     (!readOnly || allowAssetSwitchWhenReadOnly) &&
     // A lone option is still a switch when it isn't the asset already shown.
     (useDialogPicker
-      ? pickerTokens!.length > 1
+      ? true
       : assetOptions &&
         (assetOptions.length > 1 || (assetOptions.length === 1 && assetOptions[0]!.id !== selectedAssetId))),
   )
@@ -508,12 +527,12 @@ export function ActionAmountCard({
   )
 
   const assetPickerDialog =
-    useDialogPicker && switchable && pickerTokens && (dialogOpen || pickerMounted) ? (
+    useDialogPicker && switchable && dialogTokens && (dialogOpen || pickerMounted) ? (
       <TokenPickerDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         selectedTokenId={selectedAssetId ?? null}
-        tokens={pickerTokens}
+        tokens={dialogTokens}
         onSelect={(tokenId) => {
           onAssetSelect!(tokenId)
           setDialogOpen(false)
