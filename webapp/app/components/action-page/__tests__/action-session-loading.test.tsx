@@ -53,7 +53,7 @@ describe("ActionSessionLoading", () => {
     )
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
-    expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
+    expect(panel.querySelector(".h-9.rounded-full")).not.toBeNull()
     expect(screen.queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
   })
 
@@ -62,7 +62,7 @@ describe("ActionSessionLoading", () => {
     render(<ActionSessionLoading />)
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
-    expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
+    expect(panel.querySelector(".h-9.rounded-full")).not.toBeNull()
   })
 
   // State 5: a failed read is the card's own state: no status line, the button says Try again.

@@ -12,13 +12,11 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
-import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+// Static, like every other action page: a lazy stage showed the small loading card between steps (flicker).
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import {
   NATIVE_GAS_RESERVE_ETH,
@@ -53,15 +51,12 @@ import {
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 
-const ActionReviewStage = dynamic(
-  () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
-  { loading: ActionSessionLoading },
-)
 
-const ActionSuccessStage = dynamic(
-  () => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage),
-  { loading: ActionSessionLoading },
-)
+const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
+
+const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
+
+const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("./swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
@@ -247,7 +242,7 @@ export function SwapPageClient({
     // Max slippage can change in the header's Settings while the review is open: that drops the reviewed quote, so
     // the form comes back and quotes again, and a minimum the user did not review is never signed.
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
-  }, [gasCostLabel, amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
+  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -495,7 +490,7 @@ export function SwapPageClient({
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
+    actionLabel: t("Review"),
     onReview: () => {
       if (previewUi) setStage("review")
     },
@@ -582,7 +577,7 @@ export function SwapPageClient({
                 setAmount(maxFillAmount(maxText, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
               }}
               aside={
-                !guest && inputBalance && walletBalanceAmount > 0 ? (
+                !guest && inputBalance && walletBalanceAmount > 0 && !(Number(amount) > 0) ? (
                   <PercentChips
                     onPercent={(fraction) => {
                       keepSellAsset()
@@ -619,16 +614,17 @@ export function SwapPageClient({
                     : exact(0)
               }
               aside={
-                <QuickPickIcons
-                  items={quickPickAssets(swappableAssets, inputAssetId)}
-                  onPick={(assetId) => setOutputAssetId(assetId)}
-                />
+                // Only until something is picked: the shortcuts are for an empty Buy side, never a second time.
+                outputAssetId ? null : (
+                  <QuickPickIcons
+                    items={quickPickAssets(swappableAssets, inputAssetId)}
+                    onPick={(assetId) => setOutputAssetId(assetId)}
+                  />
+                )
               }
               tone="inset"
             />
           </div>
-          {/* Once the quote is in: its rate and network cost on one line, the rest one click away (C23). */}
-          {previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
           {outcome ? (
             <div
               className={`rounded-radius-xl border p-4 text-[14px] ${
@@ -646,6 +642,8 @@ export function SwapPageClient({
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
             sticky={!embedded}
           />
+          {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
+          {previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
         </div>
       ) : null}
 
@@ -720,7 +718,7 @@ function SwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-[14px] font-medium max-[360px]:self-end ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[14px] font-medium max-[360px]:self-end ${
             asset
               ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
               : "border-transparent bg-brand text-white hover:bg-brand/90"

@@ -13,7 +13,6 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -36,25 +35,16 @@ import {
   swapRestrictionLabel,
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
-import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 
-const ActionReviewStage = dynamic(
-  () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
-  { loading: ActionSessionLoading },
-)
 
-const ActionSuccessStage = dynamic(
-  () => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage),
-  { loading: ActionSessionLoading },
-)
+const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
 
-const ActionProcessingStage = dynamic(
-  () => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage),
-  { loading: ActionSessionLoading },
-)
+const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
+
+const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
@@ -222,7 +212,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
-  }, [gasCostLabel, amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
+  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -462,7 +452,7 @@ export function HomeSwapAction() {
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
-    actionLabel: actionVerbLabel(t("Swap"), inputAsset ? formatTokenAmount(Number(amount) || 0, inputAsset.symbol) : null),
+    actionLabel: t("Review"),
     onReview: () => {
       if (previewUi) {
         setReviewPreviewUi(previewUi)
@@ -553,7 +543,7 @@ export function HomeSwapAction() {
                   : undefined
               }
               aside={
-                !guest && inputBalance && inputBalance.amount > 0 ? (
+                !guest && inputBalance && inputBalance.amount > 0 && !(Number(amount) > 0) ? (
                   <PercentChips
                     onPercent={(fraction) =>
                       setAmount(fractionAmount(inputBalance.amount, fraction, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
@@ -588,10 +578,12 @@ export function HomeSwapAction() {
                 }
                 readOnly
                 aside={
-                  <QuickPickIcons
-                    items={quickPickAssets(swappableAssets, inputAssetId)}
-                    onPick={(assetId) => setOutputAssetId(assetId)}
-                  />
+                  outputAssetId ? null : (
+                    <QuickPickIcons
+                      items={quickPickAssets(swappableAssets, inputAssetId)}
+                      onPick={(assetId) => setOutputAssetId(assetId)}
+                    />
+                  )
                 }
                 tone="inset"
               />
@@ -600,10 +592,6 @@ export function HomeSwapAction() {
               ) : null}
             </div>
           </div>
-
-          {/* Once the server quote is in (not the local estimate shown first): its rate and network cost on one line,
-              the rest one click away, as on /swap and the Swap tabs (C23). */}
-          {quoteReviewable && previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
 
           {outcome ? (
             <div className="rounded-radius-xl border border-danger/30 bg-danger/10 p-4 text-[14px] text-foreground">
@@ -616,6 +604,9 @@ export function HomeSwapAction() {
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
             className="mt-1"
           />
+
+          {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
+          {quoteReviewable && previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
         </>
       ) : null}
 
@@ -699,7 +690,7 @@ function HomeSwapAssetField({
         <button
           type="button"
           onClick={onOpenAssetPicker}
-          className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-[14px] font-medium leading-5 max-[360px]:self-end ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 text-[14px] font-medium leading-5 max-[360px]:self-end ${
             asset
               ? "border-border bg-surface-raised text-foreground hover:bg-surface-hover"
               : "border-transparent bg-brand text-white hover:bg-brand/90"
