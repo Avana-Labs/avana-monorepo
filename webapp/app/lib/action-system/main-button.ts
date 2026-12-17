@@ -101,7 +101,7 @@ export function mainButtonState(o: {
   if (o.access) return asStep(o.access)
   if (o.wrongNetwork) return asStep(o.wrongNetwork)
   if (o.working) return { kind: "working", ...(typeof o.working === "string" ? { label: o.working } : {}) }
-  if (o.step) return asStep(o.step, true)
+  if (o.step) return asStep(o.step, Boolean(o.needsAmount))
   if (o.retry) return { kind: "retry", onClick: o.retry }
   if (o.reason) return { kind: "blocked", reason: o.reason }
   if (o.needsAmount) return { kind: "input" }
