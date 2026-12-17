@@ -254,9 +254,11 @@ export function BorrowActionPageClient({
     adoptedLinkedMarketRef.current = true
     // The linked market wins over the largest-account default that may have filled first (Remove for WBTC/WETH opened
     // WBTC/USDC, 14 Dec 2026). This runs once, before the user can pick, so it never overrides a choice.
+    // The form leaves the picker even when the pool was already set (the Remove link's hold below sets it first, and a
+    // reloaded link sat on the picker, #60).
+    setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
     if (marketId === initialMarketId) return
     setMarketId(initialMarketId)
-    setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
   }, [embedded, hasInvalidInitialMarket, initialAssetId, initialMarketId, kind, marketId])
   const [amount, setAmount] = useState(initialAmount)
   // The input stays bound to `amount` for instant typing feedback, but the expensive
@@ -859,17 +861,23 @@ export function BorrowActionPageClient({
   const defaultMarketId = picker?.defaultId ?? null
   // keepsMarket's rule: Remove stays on a linked pool the wallet pledged in even while debt blocks it (#60).
   const marketHeld = Boolean(marketId && picker && keepsMarket(marketId))
+  const linkedPoolSettledRef = useRef(false)
   useEffect(() => {
     if (!picker || !borrowAccounts.loaded || isHomeZeroState || lockedToPage) return
     // A Remove or Collect link holds its pool until the positions have loaded, and keeps it while the wallet has pledged
     // there: on a direct load the pool lists fill in steps, and an early read without the linked pool moved DAI/USDC to
     // the largest account for good (#60, 17 Dec run).
-    if ((kind === "remove" || kind === "claim") && initialMarketId) {
+    if ((kind === "remove" || kind === "claim") && initialMarketId && !linkedPoolSettledRef.current) {
       const pledgedThere =
         borrowAccounts.supplies.some((supply) => supply.pool.id === initialMarketId) ||
         session.collateralPools.some((pool) => pool.id === initialMarketId)
       if (pledgedThere || !session.positionsLoaded) {
         if (marketId !== initialMarketId) setMarketId(initialMarketId)
+        if (pledgedThere && session.positionsLoaded) {
+          // Settled once: a pool the user picks afterwards is theirs.
+          linkedPoolSettledRef.current = true
+          setStage((current) => (current === "select" ? "configure" : current))
+        }
         return
       }
     }
