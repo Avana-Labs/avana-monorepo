@@ -301,22 +301,6 @@ contract AaveAdapterLoopAuthorizationTest is AaveAdapterTestBase {
         adapter.addForLoop(alice, key, DEBT_RESERVE, 1, 1);
     }
 
-    /// @notice The authorization ends with the call that opened it.
-    /// @dev Each call below is its own top-level call, which does not share transient storage with the one before, so
-    /// this alone does not show that the adapter clears it: `test_authorization_cannotBeReusedLaterInTheSameTransaction`
-    /// does.
-    function test_authorization_isClearedWhenTheCallReturns() public {
-        executor.set(LoopExecutorStub.Action.Repay, 1e16, address(0));
-        _deleverage();
-        vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.NoLoopAuthorization.selector, address(executor)));
-        executor.act(alice, key, DEBT_RESERVE);
-
-        _loop();
-        executor.set(LoopExecutorStub.Action.Borrow, 1e16, address(0));
-        vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.NoLoopAuthorization.selector, address(executor)));
-        executor.act(alice, key, DEBT_RESERVE);
-    }
-
     /// @notice Attack: a contract wallet runs a loop call and, later in the same transaction, the executor calls back
     /// again with the authorization the finished call opened. Each kind of call must leave nothing open behind it: no
     /// second repayment, no removal of liquidity, no release of the NFT, no borrow.
