@@ -55,6 +55,11 @@ contract LiquidationModuleHandler is Test {
     uint256 public feeOverShare;
     /// @notice Liquidations whose reported proceeds or fees disagree with the recipient balances.
     uint256 public payoutMismatches;
+    /// @notice Liquidations of an account below health 1 that reverted for any reason but a repayment too small to
+    /// seize one unit: an unhealthy account nobody can liquidate.
+    uint256 public refused;
+    /// @notice The revert data of the last refused liquidation.
+    bytes public lastRefusal;
 
     constructor(
         Env memory e
@@ -180,6 +185,10 @@ contract LiquidationModuleHandler is Test {
             _record(account, marketId, b, r);
         } catch (bytes memory reason) {
             _countBacking(reason);
+            if (reason.length < 4 || bytes4(reason) != ILiquidationModule.NothingSeized.selector) {
+                ++refused;
+                lastRefusal = reason;
+            }
         }
     }
 
