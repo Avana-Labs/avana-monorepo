@@ -108,6 +108,8 @@ export type ActionSuccessUi = {
   receiptHash: string | null
   receiptChainId?: number
   metrics: ActionMetricRow[]
+  /** A swap's receipt: the amount and what it received only, no extra rows, barcode or second card (S7, S46). */
+  compactReceipt?: boolean
   primaryCtaLabel: string
   primaryCtaHref: string
   /** Omitted for a single-button confirmation. */

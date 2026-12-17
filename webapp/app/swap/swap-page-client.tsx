@@ -8,6 +8,11 @@ import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-set
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
+// Review, pending and receipt are imported, not loaded on demand: a late chunk blanked the card between steps and
+// swallowed the first click on Swap (S8, #5, #11).
+import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
@@ -50,13 +55,11 @@ import {
 } from "@/app/lib/swap-system/swap-labels"
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 
 
-const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
 
-const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
 
-const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
 
 const SwapAssetPickerDialog = dynamic(() =>
   import("./swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
@@ -108,6 +111,9 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
+  // Josue: no ETH sells on Sepolia (its WETH cannot be wrapped); Sandbox keeps ETH.
+  const noEthSells = useNetworkMode() === "ethereum-sepolia"
+  const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
   // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
   // repeats the Buy token and settles on the wallet's tokens once its balances load.
@@ -127,7 +133,8 @@ export function SwapPageClient({
         : DEFAULT_SELL_ASSET_ID,
     [canonicalPriceFor, outputAssetId, swap.walletBalances],
   )
-  const inputAssetId = pickedInputAssetId ?? defaultInputAssetId
+  const chosenInputAssetId = pickedInputAssetId ?? defaultInputAssetId
+  const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === chosenInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : chosenInputAssetId
   // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
   const [amount, setAmount] = useState(() => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
   // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
@@ -402,6 +409,8 @@ export function SwapPageClient({
         receiptHash: result.receipt.hash,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        compactReceipt: true,
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
@@ -657,7 +666,7 @@ export function SwapPageClient({
             }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
-          assets={swappableAssets}
+          assets={pickerSide === "input" ? sellableAssets : swappableAssets}
           balances={swap.walletBalances}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}

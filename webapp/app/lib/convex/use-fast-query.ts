@@ -36,8 +36,10 @@ function fetchEdge(url: string): Promise<unknown> {
 export function useFastQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: FunctionArgs<Query> | "skip",
+  { persist = false }: { persist?: boolean } = {},
 ): FunctionReturnType<Query> | undefined {
   const live = useQuery(query, args as never) as FunctionReturnType<Query> | undefined
+  const kept = useDeviceCopy(persist && args !== "skip" ? `${getFunctionName(query)}:${args === "skip" ? "" : JSON.stringify(args)}` : null, args === "skip" ? undefined : live)
   const sandbox = useIsSandbox()
   const name = getFunctionName(query)
   const url = args === "skip" || sandbox || !EDGE_QUERIES.has(name) ? null : edgeQueryUrl(name, args as Record<string, unknown>)
@@ -59,7 +61,40 @@ export function useFastQuery<Query extends FunctionReference<"query">>(
     }
   }, [url, live])
 
+  if (live === undefined && kept !== undefined) return kept as FunctionReturnType<Query>
   if (live !== undefined || !url) return live
   if (edgeAnswers.has(url)) return edgeAnswers.get(url) as FunctionReturnType<Query>
   return edge?.url === url ? (edge.value as FunctionReturnType<Query>) : undefined
+}
+
+const DEVICE_PREFIX = "avana:q:"
+/** A device copy older than this is not painted. */
+const DEVICE_COPY_MAX_AGE_MS = 24 * 60 * 60_000
+
+/**
+ * A wallet read's last live answer kept on this device (Sepolia #1): the page paints it at once, in well under 35 ms,
+ * and Convex's live answer replaces it as soon as it arrives. Only the reading wallet's own answers are kept, on its own
+ * device; nothing is sent anywhere.
+ */
+function useDeviceCopy(key: string | null, live: unknown): unknown {
+  const [copy] = useState<{ key: string; value: unknown } | null>(() => {
+    if (!key || typeof window === "undefined") return null
+    try {
+      const raw = window.localStorage.getItem(DEVICE_PREFIX + key)
+      if (!raw) return null
+      const body = JSON.parse(raw) as { value: unknown; at: number }
+      return Date.now() - body.at > DEVICE_COPY_MAX_AGE_MS ? null : { key, value: body.value }
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    if (!key || live === undefined) return
+    try {
+      window.localStorage.setItem(DEVICE_PREFIX + key, JSON.stringify({ value: live, at: Date.now() }))
+    } catch {
+      // A full or blocked storage only loses the head start.
+    }
+  }, [key, live])
+  return copy?.key === key ? copy.value : undefined
 }

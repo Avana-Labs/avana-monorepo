@@ -38,14 +38,15 @@ import {
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+
+
+
 
 
 const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
-
 const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
-
 const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
-
 const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
 )
@@ -67,8 +68,12 @@ export function HomeSwapAction() {
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   // Sell starts on ETH as a neutral base (guests see a 0 amount; connected wallets see their
   // ETH balance). Buy still starts empty so the user picks the destination.
-  const [inputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
   const [outputAssetId, setOutputAssetId] = useState("")
+  const [pickedInputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
+  // Josue: no ETH sells on Sepolia; Sandbox keeps ETH.
+  const noEthSells = useNetworkMode() === "ethereum-sepolia"
+  const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
+  const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === pickedInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : pickedInputAssetId
   const [amount, setAmount] = useState("")
   // Max slippage comes from Settings in the header: the value set there, or Auto.
   const appSettings = useAppSettings()
@@ -354,6 +359,8 @@ export function HomeSwapAction() {
         receiptHash: transaction.swapTransactionHash ?? null,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        compactReceipt: true,
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
@@ -620,7 +627,7 @@ export function HomeSwapAction() {
             }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
-          assets={swappableAssets}
+          assets={pickerSide === "input" ? sellableAssets : swappableAssets}
           balances={swap?.walletBalances ?? []}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}

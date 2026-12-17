@@ -66,8 +66,6 @@ export type UniswapSwapConfig = {
   token(assetId: string): UniswapToken | null
   /** Avana's front-end fee on a swap now, or null for none. */
   fee(): OutputFee | null
-  /** #4: the keeper that fills ETH sells when the chain's WETH cannot be wrapped; null for none. */
-  ethFillKeeper?: Address | null
 }
 
 /** A route through the pools: a v4 path from the input currency, or a v3 path of tokens and fees. */
@@ -93,8 +91,6 @@ export type UniswapOrderQuote = {
    * wraps the amount first, in the same batch, and sells WETH (16 Dec live check: ETH → USDC read "Pair unavailable").
    */
   wrap?: boolean
-  /** #4: ETH sold to the keeper, which pays the token from its stock (eth-fill.ts); one plain transaction. */
-  keeperFill?: boolean
 }
 
 export type UniswapSwapProvider = SwapQuoteProvider & {
@@ -314,24 +310,16 @@ export function createUniswapSwapProvider(
       let wrap = false
       // No pool trades native ETH itself: sell the chain's WETH, wrapped in the same batch.
       const weth = sell.isNative ? config.token("weth") : null
-      let keeperFill = false
-      if (!best && weth && !weth.isNative && !same(weth.address, buy.address)) {
-        const viaWeth = await bestRoute(weth)
-        if (viaWeth && (await canWrap(reads, weth.address))) {
-          best = viaWeth
+      if (!best && weth && !weth.isNative && !same(weth.address, buy.address) && (await canWrap(reads, weth.address))) {
+        best = await bestRoute(weth)
+        if (best) {
           soldToken = weth
           wrap = true
-        } else if (viaWeth && config.ethFillKeeper) {
-          // #4: the test WETH has no deposit(); the keeper fills the sell from its stock at this route's price.
-          best = viaWeth
-          soldToken = weth
-          keeperFill = true
         }
       }
       if (!best) return emptyQuote(request, now, "unsupported")
 
-      // The keeper pays the route's price with no front-end fee taken on chain.
-      const fee = keeperFill ? null : config.fee()
+      const fee = config.fee()
       const feeBps = fee?.bips ?? 0
       const minAmountOut = lessBps(best.amountOut, request.slippageBps)
       const order: UniswapOrderQuote = {
@@ -339,7 +327,6 @@ export function createUniswapSwapProvider(
         sell: soldToken,
         buy,
         ...(wrap ? { wrap: true } : {}),
-        ...(keeperFill ? { keeperFill: true } : {}),
         amountIn,
         amountOut: best.amountOut,
         minAmountOut,

@@ -10,7 +10,7 @@ import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
-import type { GrantRowId, GrantRowStatus, GrantRows } from "@/app/lib/onboarding/grant-progress"
+import { withConfirmedLines, type GrantRowId, type GrantRowStatus, type GrantRows } from "@/app/lib/onboarding/grant-progress"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
 import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
 import { cn } from "@/lib/utils"
@@ -286,7 +286,7 @@ export function TestnetWelcome({
   busy = false,
   failure = null,
   onSignIn,
-  progress = null,
+  progress: rawProgress = null,
   complete = false,
   noFaucet = false,
 }: {
@@ -309,9 +309,10 @@ export function TestnetWelcome({
   const networkMode = networkModeFor(network ?? "ethereum-sepolia")
   const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
-  const screen = complete ? "complete" : (busy || progress) && !failure && !noFaucet ? "entering" : "welcome"
-  const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
+  const screen = complete ? "complete" : (busy || rawProgress) && !failure && !noFaucet ? "entering" : "welcome"
   const liveLines = useGrantLines()
+  const progress = rawProgress ? withConfirmedLines(rawProgress, liveLines) : rawProgress
+  const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
   const activeLine = liveLines.find((entry) => entry.phase === "sending" || entry.phase === "sent")
 
   if (screen === "complete") {

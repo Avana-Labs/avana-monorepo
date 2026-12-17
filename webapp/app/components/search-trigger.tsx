@@ -13,7 +13,7 @@ import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
  * input that searches by itself. No hover change: the darker border and text it took on hover read as a dark flash.
  */
 export const HEADER_SEARCH_FIELD_CLASS =
-  "hidden h-9 w-[240px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-2 ps-3.5 text-[13px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
+  "hidden h-8 w-[180px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[14px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
 
 // The single source of truth for the header search trigger's markup. Both the
 // real SearchCommand and the pre-hydration placeholder (search-command is a

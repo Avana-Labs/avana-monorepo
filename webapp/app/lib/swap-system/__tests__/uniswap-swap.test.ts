@@ -297,7 +297,7 @@ describe("sending a Uniswap swap", () => {
     expect(args[2]).toBe(1_900n)
   })
 
-  it("sends a batching wallet's Permit2 approval, the router's Permit2 allowance and the swap as one batch", async () => {
+  it("sends a batching wallet's input to the router and the swap as one batch, with no Permit2", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
     const quote = await provider.quote(request)
     const { chain, wallet, sent } = sending(99_800_000_000_000_000_000n)
@@ -321,13 +321,10 @@ describe("sending a Uniswap swap", () => {
     expect(sent).toEqual([])
     expect(wallet.signTypedData).not.toHaveBeenCalled()
     const calls = sendCalls.mock.calls[0]![0]
-    expect(calls.map((c) => c.to)).toEqual([USDC, PERMIT2, UR])
-    expect(decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[0]!.data }).args).toEqual([PERMIT2, 100_000_000n])
-    expect(
-      decodeFunctionData({ abi: parseAbi(["function approve(address,address,uint160,uint48)"]), data: calls[1]!.data }).args,
-    ).toEqual([USDC, UR, 100_000_000n, 1_900])
-    // No PERMIT2_PERMIT command: the router uses the allowance set in the batch.
-    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: calls[2]!.data }).args[0]).toBe("0x10")
+    // The input goes straight to the router in the batch: no Permit2 approvals for MetaMask to flag (#6).
+    expect(calls.map((c) => c.to)).toEqual([USDC, UR])
+    expect(decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: calls[0]!.data }).args).toEqual([UR, 100_000_000n])
+    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: calls[1]!.data }).args[0]).toBe("0x10")
   })
 
   it("pays a native ETH input as the call's value, with no approval or signature", async () => {
@@ -382,56 +379,5 @@ describe("sending a Uniswap swap", () => {
     expect(wallet.signTypedData).not.toHaveBeenCalled()
     expect(sent).toHaveLength(1)
     expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: sent[0]!.data }).args[0]).toBe("0x10")
-  })
-})
-
-// #4 (Josue: "Build keeper fill"): with a test WETH that has no deposit(), ETH is sold to the keeper in one transaction.
-describe("ETH sell filled by the keeper", () => {
-  const KEEPER: Address = "0x00000000000000000000000000000000000000ee"
-  const WETH: Address = "0x00000000000000000000000000000000000000e9"
-  const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
-  const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]
-
-  it("quotes through the keeper, sends one plain transaction with the order, and confirms when the token lands", async () => {
-    const provider = createUniswapSwapProvider(
-      config({ pools, token: (id) => tokens[id] ?? null, ethFillKeeper: KEEPER }),
-      quoters({ v4: null, v3: 1_500_000n }, false),
-      () => 1_000,
-    )
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })
-    expect(quote.status).toBe("valid")
-    expect(provider.orderQuote(quote.id)!.keeperFill).toBe(true)
-
-    let balance = 0n
-    const { chain, wallet, sent } = sending(0n)
-    chain.readContract.mockImplementation(async () => balance)
-    chain.waitForReceipt.mockImplementation(async () => {
-      balance = 1_490_000n
-      return { status: "success" as const, logs: [] }
-    })
-    const record = await sendUniswapSwap(
-      {
-        chainId: SEPOLIA,
-        chain,
-        wallet: async () => wallet,
-        provider,
-        config: { universalRouter: UR, permit2: PERMIT2, ethFillKeeper: KEEPER },
-        keeperFillPollMs: 1,
-        keeperFillWaitMs: 10,
-        recordIntent: vi.fn(async () => undefined),
-      },
-      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
-      WALLET,
-    )
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ to: KEEPER, value: 1_000_000_000_000_000n })
-    expect(sent[0]!.data.startsWith("0x6176666c")).toBe(true)
-    expect(record.status).toBe("confirmed")
-    expect(record.outputAmount).toBeCloseTo(1.49, 6)
-  })
-
-  it("stays unsupported without a keeper", async () => {
-    const provider = createUniswapSwapProvider(config({ pools, token: (id) => tokens[id] ?? null }), quoters({ v4: null, v3: 1_500_000n }, false), () => 1_000)
-    expect((await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })).status).toBe("unsupported")
   })
 })
