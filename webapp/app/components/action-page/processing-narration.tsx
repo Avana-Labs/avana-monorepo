@@ -231,7 +231,7 @@ function LiveChainNarration() {
 
 function TimedNarration({ verb }: { verb: string }) {
   const { t } = useTranslation()
-  const lines = useMemo(() => [WALLET_LINE, ...processingNarrationScript(verb).slice(1, -1), CHAIN_LINE], [verb])
+  const lines = useMemo(() => [...processingNarrationScript(verb).slice(0, -1), CHAIN_LINE], [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)
 
