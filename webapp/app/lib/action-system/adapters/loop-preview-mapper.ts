@@ -502,7 +502,7 @@ export function mapLoopClosePreviewToActionUi(
       { id: "repay", label: t("Repay all debt") },
       { id: "return", label: t("Return the NFT and the rest to your wallet") },
     ],
-    amountLabel: fill(t("Full close {symbol}"), { symbol: options.collateralSymbol }),
+    amountLabel: options.collateralSymbol,
     amountValue: t("Full close"),
     amountUsd: minimumReceivedUsd,
     amountUsdLabel: formatActionUsd(minimumReceivedUsd, { exact: true }),

@@ -372,7 +372,7 @@ describe("loop preview mappers", () => {
       t: identity,
     })
 
-    expect(ui.amountLabel).toBe("Full close USDC / USDT")
+    expect(ui.amountLabel).toBe("USDC / USDT")
     expect(ui.rateLabel).toBe("Final withdrawal")
     expect(ui.rateValue).toBe("$9,990.00")
     expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
