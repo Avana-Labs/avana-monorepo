@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 // Static, like every other action page: a lazy stage showed the small loading card between steps (flicker).
-import { SwapFlipButton, SwapStyleField } from "@/app/components/action-page/swap-style-field"
+import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -611,18 +611,6 @@ export function SwapPageClient({
                 ) : null
               }
               tone="raised"
-            />
-
-            <SwapFlipButton
-              label={t("Switch tokens")}
-              disabled={!outputAssetId}
-              onFlip={() => {
-                // Uniswap's flip: the tokens trade places and the quoted Buy amount becomes the Sell amount.
-                setPickedInputAssetId(outputAssetId)
-                setOutputAssetId(inputAssetId)
-                // Eight significant digits (1390.6546, 0.000714), never a 12-figure tail.
-                if (quote) setAmount(String(Number(quote.estimatedOutputAmount.toPrecision(8))))
-              }}
             />
 
             <SwapAssetField

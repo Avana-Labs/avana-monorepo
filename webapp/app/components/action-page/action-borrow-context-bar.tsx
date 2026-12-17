@@ -87,7 +87,7 @@ export function ActionBorrowContextBar({
   return (
     <>
       {variant === "inset" ? (
-        <SwapStyleFieldStack showConnector={!workspace}>
+        <SwapStyleFieldStack>
           {poolField}
           {amountField}
         </SwapStyleFieldStack>
