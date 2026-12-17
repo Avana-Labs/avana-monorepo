@@ -1064,11 +1064,13 @@ export function BorrowActionPageClient({
           claimUsd: claimPreview.effectiveClaimUsd,
           marketLabel,
           tokenTotals: claimPreview.tokenTotals,
-          blockedReason: claimPreview.hasSelection
-            ? null
-            : collateralPoolOptions.length === 0
-              ? "No fees yet"
-              : "Select fees",
+          // Nothing earned reads "No fees yet" (#59); "Select fees" only when fees exist but none is picked.
+          blockedReason:
+            claimPreview.hasSelection && claimPreview.effectiveClaimUsd > 0
+              ? null
+              : claimPreview.hasSelection || positions.length === 0
+                ? "No fees yet"
+                : "Select fees",
         }),
       )
     }

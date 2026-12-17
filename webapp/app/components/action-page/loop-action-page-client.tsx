@@ -499,7 +499,13 @@ export function LoopActionPageClient({
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
   // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
-  const primaryVerb = reducing ? t("Reduce leverage") : descriptor.primaryVerb
+  // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
+  const leverageChange = kind === "loop" && position != null && !openingNew && !adding
+  const primaryVerb = reducing
+    ? t("Reduce leverage")
+    : leverageChange
+      ? t("Increase leverage")
+      : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
@@ -923,6 +929,9 @@ export function LoopActionPageClient({
   // Deleverage's debt card is its input: the debt to repay, with Max for all of it. Without a position (still loading,
   // or none) it stays the same card, read-only, so the tab does not change shape when the position arrives.
   const repaying = kind === "deleverage" && position != null
+  // Loop on an open position starts neutral: Debt empty and the ruler at its start until the user moves it or types.
+  // The position's leverage still shows, read-only, under the card.
+  const loopNeutral = kind === "loop" && position != null && !openingNew && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
       debtSymbol={market.debt.symbol}
@@ -937,6 +946,7 @@ export function LoopActionPageClient({
             : undefined
       }
       currentDebt={kind !== "loop" || !quote?.allowed}
+      empty={loopNeutral}
       footer={debtFooter}
       repay={
         kind === "deleverage"
@@ -970,8 +980,9 @@ export function LoopActionPageClient({
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
-  const rulerValue =
-    parsePositiveActionAmount(leverage) != null
+  const rulerValue = loopNeutral
+    ? String(leverageMin)
+    : parsePositiveActionAmount(leverage) != null
       ? leverage
       : kind === "deleverage"
         ? String(effectiveLeverageMax)
@@ -1129,7 +1140,14 @@ export function LoopActionPageClient({
           }
           // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one. A blocked
           // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
-          preview={requested && previewUi && (quoteCurrent || previewUi.allowed) ? previewUi : null}
+          preview={
+            requested && previewUi && (quoteCurrent || previewUi.allowed)
+              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone (#77).
+                leverageChange
+                ? { ...previewUi, amountLabel: "" }
+                : previewUi
+              : null
+          }
           previewOutdated={!quoteCurrent}
           // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
           // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.

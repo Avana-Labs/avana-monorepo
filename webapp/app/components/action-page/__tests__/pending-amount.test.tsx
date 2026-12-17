@@ -47,7 +47,8 @@ describe("the waiting form's amount", () => {
     render(<Action ready={false} />)
     fireEvent.change(amountInput(), { target: { value: "1234.5" } })
     expect(amountInput().value).toBe("1,234.5")
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposit")
+    // Blank and grey until the real form names it.
+    expect(screen.getByTestId("action-footer-primary").textContent?.trim()).toBe("")
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
   })
 

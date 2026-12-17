@@ -42,7 +42,7 @@ describe("ActionAmountCard", () => {
     expect(container.querySelector('[aria-haspopup="listbox"]')).toBeNull()
   })
 
-  it("opens a switcher and changes asset when options are provided", () => {
+  it("opens the Swap-style token dialog and changes asset when options are provided (#20)", async () => {
     const onAssetSelect = vi.fn()
     render(
       <ActionAmountCard
@@ -58,14 +58,14 @@ describe("ActionAmountCard", () => {
     )
 
     const trigger = screen.getByRole("button", { name: /change asset/i })
-    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox")
+    // A dialog, not an inline dropdown.
+    expect(trigger.getAttribute("aria-haspopup")).toBeNull()
     fireEvent.click(trigger)
 
-    expect(screen.getByRole("listbox")).toBeTruthy()
-    fireEvent.click(screen.getByRole("option", { name: /USD Coin/i }))
-    expect(onAssetSelect).toHaveBeenCalledWith("usdc")
-    // Menu closes after selection.
+    const dialog = await screen.findByRole("dialog", { name: "Select a token" })
     expect(screen.queryByRole("listbox")).toBeNull()
+    fireEvent.click(within(dialog).getByRole("button", { name: /USD Coin/i }))
+    expect(onAssetSelect).toHaveBeenCalledWith("usdc")
   })
 
   it("renders a fixed unit pill when a unit label is provided", () => {
@@ -127,7 +127,7 @@ describe("ActionAmountCard", () => {
     expect(sublabel.className).not.toContain("shrink-0")
   })
 
-  it("offers a lone option that differs from the shown asset", () => {
+  it("offers a lone option that differs from the shown asset", async () => {
     const onAssetSelect = vi.fn()
     render(
       <ActionAmountCard
@@ -138,7 +138,8 @@ describe("ActionAmountCard", () => {
       />,
     )
     fireEvent.click(screen.getByRole("button", { name: /change asset/i }))
-    fireEvent.click(screen.getByRole("option", { name: /WETH \/ USDC/ }))
+    const dialog = await screen.findByRole("dialog", { name: "Select a token" })
+    fireEvent.click(within(dialog).getByRole("button", { name: /WETH \/ USDC/ }))
     expect(onAssetSelect).toHaveBeenCalledWith("other")
   })
 

@@ -451,8 +451,10 @@ export function LendActionPageClient({
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       const payload = preview.intent.payload
       const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
-      setSuccessUi(
-        mapBorrowSuccessToActionUi({
+      setSuccessUi({
+        // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
+        compactReceipt: true,
+        ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           // The amount that was executed (the reviewed intent), in the app's token format.
           description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
@@ -477,7 +479,7 @@ export function LendActionPageClient({
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
         }),
-      )
+      })
       setStage("success")
     })
   }, [

@@ -97,3 +97,25 @@ export function SwapStyleFieldStack({
     </div>
   )
 }
+
+/**
+ * Uniswap's flip between Sell and Buy: the connector's arrow as a real button that swaps the two tokens.
+ * It overlaps both fields, as the decorative connector does.
+ */
+export function SwapFlipButton({ onFlip, label, disabled = false }: { onFlip: () => void; label: string; disabled?: boolean }) {
+  return (
+    <div className="relative z-10 -my-4 flex justify-center">
+      <button
+        type="button"
+        onClick={onFlip}
+        disabled={disabled}
+        aria-label={label}
+        title={label}
+        data-testid="swap-flip"
+        className="flex size-9 items-center justify-center rounded-radius-md border-4 border-background bg-field-bottom text-foreground transition-transform duration-200 hover:rotate-180 disabled:pointer-events-none disabled:opacity-60"
+      >
+        <ArrowDown className="size-4" />
+      </button>
+    </div>
+  )
+}

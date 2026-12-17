@@ -11,7 +11,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "r
 import dynamic from "next/dynamic"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
+import { SwapFlipButton, SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -570,6 +570,16 @@ export function HomeSwapAction() {
                 ) : null
               }
               tone="raised"
+            />
+            <SwapFlipButton
+              label={t("Switch tokens")}
+              disabled={!outputAssetId}
+              onFlip={() => {
+                // Uniswap's flip: the tokens trade places and the quoted Buy amount becomes the Sell amount.
+                setInputAssetId(outputAssetId)
+                setOutputAssetId(inputAssetId)
+                if (outputAmount !== null) setAmount(String(Number(outputAmount.toFixed(8))))
+              }}
             />
             <div>
               <HomeSwapAssetField

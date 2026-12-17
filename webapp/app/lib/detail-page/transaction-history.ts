@@ -102,9 +102,14 @@ export function mergeTransactionRows(
     if (seen.has(row.id)) continue
     seen.add(row.id)
     merged.push(row)
-    if (merged.length >= limit) break
   }
-  return merged
+  // Newest first across every source: a session row from 10 days ago sat above one from an hour ago (#40). A row
+  // without a readable time keeps its place after the dated ones (the sort is stable).
+  const time = (row: DetailTransactionRow) => {
+    const ms = Date.parse(row.at)
+    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY
+  }
+  return merged.sort((a, b) => time(b) - time(a) || 0).slice(0, limit)
 }
 
 export function mapBorrowTxRow(row: TxHistoryRow): DetailTransactionRow {

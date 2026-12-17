@@ -32,6 +32,27 @@ describe("transaction-history helpers", () => {
     expect(merged[0]?.amountLabel).toBe("$1")
   })
 
+  it("mergeTransactionRows lists every source newest first (#40)", () => {
+    const row = (id: string, at: string) => ({ id, at, kind: "supply", amountLabel: "$1", txHashShort: "0x" })
+    const merged = mergeTransactionRows(
+      [row("old-session", "2026-12-06T10:00:00Z")],
+      [row("hour-ago", "2026-12-16T09:00:00Z"), row("day-ago", "2026-12-15T10:00:00Z")],
+      [row("seed", "2026-12-16T09:30:00Z")],
+    )
+    expect(merged.map((r) => r.id)).toEqual(["seed", "hour-ago", "day-ago", "old-session"])
+  })
+
+  it("mergeTransactionRows keeps the newest rows when it trims to the limit", () => {
+    const row = (id: string, at: string) => ({ id, at, kind: "supply", amountLabel: "$1", txHashShort: "0x" })
+    const merged = mergeTransactionRows(
+      [row("old", "2026-12-01T00:00:00Z")],
+      [row("new", "2026-12-16T00:00:00Z")],
+      [],
+      1,
+    )
+    expect(merged.map((r) => r.id)).toEqual(["new"])
+  })
+
   it("mapLendSessionRows separates USD and token amounts", () => {
     const rows = mapLendSessionRows(
       [
