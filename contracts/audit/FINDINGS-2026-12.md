@@ -55,9 +55,11 @@ harmless; the test named is the evidence.
 |---|---|---|
 | `LiquidationModule.invariant` | Passed even if no liquidation ever landed; any revert of `liquidate` other than a backing revert was swallowed | Added `test_handlerLandsALiquidation` and `invariant_unhealthyAccountsCanBeLiquidated` |
 | `certora/specs/LPVaultV3.spec` `creditWithinFloorCredit` | Assumes `creditSuperadditive`, one of the 14 `FloorCreditMath` rules with no recorded proof; no Foundry test covered it | Added `testFuzz_creditSuperadditiveInLiquidity`. The Certora rule still needs a run. |
-| Certora, all specs | No rule mentions the re-mint entitlement (`_settleRemintEntitlement`, `consumeRemintEntitlement`) | Covered only by `invariant_entitlementsWithinUnsuppliedCredit` on mocks. A rule is still to write. |
-| `LPVault.Credit.invariant`, `LoopHook.invariant` | No reach test: a campaign whose calls all return early would pass | Open |
-| `LiquidationModule.invariant` | Runs on a mock position manager and a mock Spoke; a pool price away from the oracle price is exercised only by the integration tests | Open |
+| Certora, all specs | No rule mentioned the re-mint entitlement (`_settleRemintEntitlement`, `consumeRemintEntitlement`) | Wrote `certora/specs/LiquidationRemint.spec` and its conf (3 rules, passes the methods check, not yet run). The entitlement a liquidation creates and the market-wide sum stay with `invariant_entitlementsWithinUnsuppliedCredit`: the sum is private. |
+| `LPVault.Credit.invariant` | The `accrueAndCollect` action never landed: its `vm.prank` was consumed by an argument read, so every fee collection reverted unauthorized and the campaign swallowed it | Fixed the handler; added `test_handlerLandsEveryAction`. The six invariants hold with fee collection landing. |
+| `LoopHook.invariant` | Both actions swallow every revert; no reach test | Added `test_handlerLandsALoopAndAnUnwind` |
+| `LiquidationModule.invariant` | Runs on a mock position manager and a mock Spoke; a pool price away from the oracle price was exercised by one integration test | Added `testFuzz_poolAwayFromOracle_payoutCoversTheSeizedUnits` (real v3 pool, pinned Aave V4, 1,000 ticks) and `test_partialLiquidationThenSync_restoresSupplyToCreditOnce` |
+| `AvanaUmbrella` unit tests | `ZeroAmount` had no test at all; `NothingScheduled` was tested at one of its four sites | Added `test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts`, `test_cancelledEscrowWithdrawalCannotBeExecuted` |
 | Certora confs with no recorded proof | `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`; `PlatformFlow.loopCallbacksKeepSupplyBacked` at `loop_iter` 3 | Open, WSL runs |
 
 ## Gas
@@ -78,6 +80,22 @@ A first pledge of 728,000 gas splits into: `LPVault.pledge` 247,570 (of which th
 `supply` 129,899, vault-token `mint` 52,624, `setUsingAsCollateral` 32,324, `addValidProxy` 31,725,
 `setUserPositionManager` 29,935, `positionInfo` 27,890, vault-token `approve` 24,780, `routeOf` 22,546. Of a first
 borrow's 348,374, Aave's own `borrow` is 250,702.
+
+Through the router and on Uniswap v4 (execution gas read from traces, before the 21,000 base and calldata):
+
+| Call | Gas |
+|---|---|
+| `AvanaBorrowRouter.pledge` (v3, NFT permit and fee in the call) | 793,142 |
+| `AvanaBorrowRouter.borrow` | 407,299 |
+| `AvanaBorrowRouter.repay` | 370,379 |
+| `AvanaBorrowRouter.withdrawCollateral` (whole NFT) | 566,744 |
+| `UniswapV4Integration.pledge` (vault step alone; v3 is 247,570) | 227,338 |
+| `AaveAdapter.loop`, two routed steps on v4 | 1,961,093 |
+| Cold partial unwind, v4 | 326,710 |
+
+No single pledge reaches the 2.4M of the to-do list. A v4 pledge costs about the same as a v3 one. A pledge followed
+by a two-step loop is about 2.75M, and a wallet's gas limit for a pledge sits well above the gas it uses; either would
+explain the figure.
 
 Possible savings, none applied:
 
