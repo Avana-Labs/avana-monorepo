@@ -157,7 +157,7 @@ const EMPTY_PILL = " "
  * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
  * replaces the shell finds it there (T3).
  */
-export function SidebarShellPanel({ children, actionLabel }: { children: ReactNode; actionLabel: string }) {
+export function SidebarShellPanel({ children }: { children: ReactNode; actionLabel: string }) {
   useEffect(() => {
     preloadProductSessionRuntime()
   }, [])
@@ -170,7 +170,7 @@ export function SidebarShellPanel({ children, actionLabel }: { children: ReactNo
         <div className="mx-auto flex w-full flex-1 flex-col max-w-none gap-4 px-0 pb-0">
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             {children}
-            <SidebarShellButton label={actionLabel} />
+            <SidebarShellButton />
           </div>
         </div>
       </div>
@@ -215,11 +215,11 @@ export function SidebarShellAmountCard({
  * ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
-function SidebarShellButton({ label }: { label: string }) {
+function SidebarShellButton() {
   const accessLabel = transactAccessCtaLabel(useTransactAccess())
   return (
     <div className="mt-1" style={{ pointerEvents: "none" }} aria-disabled="true">
-      <ActionMainButton state={accessLabel ? { kind: "step", label: accessLabel } : { kind: "blocked", reason: label }} />
+      <ActionMainButton state={accessLabel ? { kind: "step", label: accessLabel } : { kind: "blocked", reason: "" }} />
     </div>
   )
 }

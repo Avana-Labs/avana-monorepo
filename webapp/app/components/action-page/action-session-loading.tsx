@@ -121,19 +121,19 @@ export function ActionSessionLoading() {
 
 /**
  * The form before its data, with the action's amount label (falls back to the surrounding action's, then "Amount") and
- * its button: `actionLabel`, else the surrounding action's verb (ActionLoadingVerbContext), else the label. The card comes first (the spoken line
+ * its button blank and grey until the form knows its label. The card comes first (the spoken line
  * is last, since `space-y-3` put a 12px margin above any box after it), as in the loaded panel and the detail pages'
  * loading shell, and every box is the loaded form's, so nothing moves when the values come in (T3).
  */
-export function ActionLoadingPanel({ label, actionLabel }: { label?: string; actionLabel?: string }) {
+export function ActionLoadingPanel({ label }: { label?: string; actionLabel?: string }) {
   const { t } = useTranslation()
   const contextLabel = useContext(ActionLoadingLabelContext)
-  const contextVerb = useContext(ActionLoadingVerbContext)
   const cardLabel = label ?? contextLabel ?? "Amount"
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-3" data-testid="action-session-loading">
       <WaitingAmountCard label={cardLabel} />
-      <ActionMainButton state={{ kind: "blocked", reason: actionLabel ?? contextVerb ?? contextLabel ?? label ?? "Continue" }} framed />
+      {/* Blank until the form knows its real label or reason, so the button never reads one word then another. */}
+      <ActionMainButton state={{ kind: "blocked", reason: "" }} framed />
       <span className="sr-only">{t("Loading wallet position")}</span>
     </div>
   )

@@ -38,6 +38,7 @@ import {
   LoopSidebarShell,
   PoolSidebarShell,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
+import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detail-page/learn-links"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
@@ -399,6 +400,25 @@ function ShellHeroIcons({
   return paired ? <HeroAvatarPair>{avatars}</HeroAvatarPair> : <>{avatars}</>
 }
 
+/**
+ * The page's three links before its data: a token page's are always CoinGecko, X and News; a Loop's are Uniswap, X
+ * and DeFiLlama; a Borrow pool's follow its venue when a row or visit named it. Only then are the slots left empty.
+ * The shell is inert, so the links can't be followed yet.
+ */
+function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null): LearnLink[] | null {
+  if (product === "lend" || product === "asset") {
+    return tokenLearnLinks({ symbol: hero?.icons[0]?.label ?? hero?.subtitle ?? "", name: hero?.title })
+  }
+  const venue = product === "loop" ? "Uniswap v4" : hero?.identity?.venueLabel
+  if (!venue) return null
+  return poolLearnLinks({
+    venue,
+    chainLabel: hero?.identity?.chainLabel ?? "",
+    realNetwork: false,
+    symbols: hero?.icons.map((icon) => icon.label) ?? [],
+  })
+}
+
 /** The Loop debt token from the market's slug ("eth-usdt--usdt" borrows USDT). */
 function loopDebtSymbol(pathname: string): string | undefined {
   const slug = decodeURIComponent(pathname.split("/").filter(Boolean).at(-1) ?? "")
@@ -430,7 +450,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
   // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
-  const links = <HeroLinks links={null} />
+  const links = <HeroLinks links={shellLearnLinks(product, hero)} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>
@@ -517,7 +537,14 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               />
             </HeroChartCard>
           </HeroSection>
-          <DetailAboutPlaceholder statistics={spec.statistics} />
+          <DetailAboutPlaceholder
+            statistics={spec.statistics}
+            title={
+              hero
+                ? t("About {name}").replace("{name}", spec.twoPartTitle ? hero.title.split(" · ")[0]! : hero.title)
+                : undefined
+            }
+          />
         </DetailPageFrame>
       </MorphHandoff>
     </div>
