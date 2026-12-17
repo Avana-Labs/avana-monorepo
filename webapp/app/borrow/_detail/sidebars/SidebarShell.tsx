@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
@@ -63,8 +64,13 @@ export const POOL_TAB_ITEMS = [
   { id: "claim", label: "Collect" },
 ] as const
 
-/** The pool's tab row before the wallet's positions load: the same four tabs. */
-export const POOL_START_TAB_ITEMS = POOL_TAB_ITEMS
+/**
+ * The pool's tabs for the page's mode. Sandbox pledges have no Uniswap NFT to add to, so Sandbox has no Increase tab
+ * (S13). The loading shell and the loaded sidebar both call this, so the row never jumps from four tabs to three.
+ */
+export function poolTabItems(sandbox: boolean) {
+  return sandbox ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase") : POOL_TAB_ITEMS
+}
 
 /**
  * The detail page's selected sidebar tab, shared by every copy of its sidebar (A13): a guest's sidebar draws a copy
@@ -271,10 +277,11 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
 
 /** The Borrow pool sidebar in the loading shell: Pledge selected, its card with bars. `pair` is the pool's tokens. */
 export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
+  const sandbox = useIsSandbox()
   return (
     <div className={SIDEBAR_CLASS}>
       <DetailRailFrame
-        items={POOL_START_TAB_ITEMS}
+        items={poolTabItems(sandbox)}
         tab="pledge"
         onTabChange={noop}
         ariaLabel="Pool actions"
