@@ -159,6 +159,24 @@ contract LoopHookStableDecayIntegrationTest is LoopHookTestBase {
         assertEq(fee, StableFeeCalculation.toFeeE6(target));
     }
 
+    /// @notice Bug hunted: a swap in the block of a fee-config reset reads the reset's block as "blocks elapsed" and
+    /// underflows, or decays a fee that has had no block to decay. It pays the far boundary fee, undecayed.
+    function test_stable_swapInTheBlockOfAConfigResetPaysTheUndecayedFarBoundaryFee() public {
+        _openOutside();
+        vm.roll(vm.getBlockNumber() + 5);
+        hook.setStableFeeConfig(_integrationKey(pool), _stableConfig());
+        (, StableFeeState memory reset) = hook.stableFee(_poolId(pool));
+        assertEq(reset.blockNumber, vm.getBlockNumber(), "the reset stamps its block");
+        assertEq(reset.sqrtAmmPriceX96, 0, "no price recorded");
+
+        uint24 fee = _beforeSwapFee(pool, true);
+        (uint160 price,) = _slot0V4(pool);
+        (uint256 far,) = _farAndTarget(price);
+        (, StableFeeState memory st) = hook.stableFee(_poolId(pool));
+        assertEq(st.decayingFeeE12, far, "far boundary fee, no decay");
+        assertEq(fee, StableFeeCalculation.toFeeE6(far));
+    }
+
     /// @notice A price that jumps across the reference starts again from the far boundary of its new side, and the
     /// directions swap: the trade that now moves away pays nothing.
     function test_stable_priceAcrossTheReferenceRestartsFromTheFarBoundary() public {
