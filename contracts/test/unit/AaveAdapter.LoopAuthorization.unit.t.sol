@@ -103,6 +103,33 @@ contract LoopExecutorStub {
     }
 }
 
+/// @dev A contract wallet that makes several calls in one transaction, so transient state set by one is still there
+/// for the next unless its owner cleared it.
+contract BatchWallet {
+    function batch(
+        address[] calldata targets,
+        bytes[] calldata data
+    ) external {
+        for (uint256 i; i < targets.length; ++i) {
+            (bool ok, bytes memory ret) = targets[i].call(data[i]);
+            if (!ok) {
+                assembly ("memory-safe") {
+                    revert(add(ret, 0x20), mload(ret))
+                }
+            }
+        }
+    }
+
+    function onERC721Received(
+        address,
+        address,
+        uint256,
+        bytes calldata
+    ) external pure returns (bytes4) {
+        return this.onERC721Received.selector;
+    }
+}
+
 /// @notice What each kind of loop call lets the hook's executor do on the wallet's account, and for how long: a loop
 /// borrows, a deleverage repays and removes part of the NFT, only a close releases it, and nothing is open once the
 /// call returns. Also the router's wallet suffix on `multicall`.
@@ -285,6 +312,75 @@ contract AaveAdapterLoopAuthorizationTest is AaveAdapterTestBase {
         executor.set(LoopExecutorStub.Action.Borrow, 1e16, address(0));
         vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.NoLoopAuthorization.selector, address(executor)));
         executor.act(alice, key, DEBT_RESERVE);
+    }
+
+    /// @notice Attack: a contract wallet runs a loop call and, later in the same transaction, the executor calls back
+    /// again with the authorization the finished call opened. Each kind of call must leave nothing open behind it: no
+    /// second repayment, no removal of liquidity, no release of the NFT, no borrow.
+    /// @dev The calls go through one `batch` call: a test's separate calls do not share transient storage, so a check
+    /// made from the test contract after the call returns passes whether or not the adapter clears the authorization.
+    function test_authorization_cannotBeReusedLaterInTheSameTransaction() public {
+        BatchWallet wallet = new BatchWallet();
+        bytes32 k = _mint(address(wallet), FULL_LOWER, FULL_UPPER, 1e18);
+        _one(wallet, address(pm), abi.encodeCall(pm.setApprovalForAll, (address(vault), true)));
+        _one(wallet, address(adapter), abi.encodeCall(adapter.pledge, (k)));
+        _one(wallet, address(adapter), abi.encodeCall(adapter.borrow, (FULL, DEBT_RESERVE, 1e17, address(wallet))));
+        address account = adapter.accountOf(address(wallet), FULL);
+        ILoopExecutor.Step[] memory noSteps = new ILoopExecutor.Step[](0);
+        bytes memory deleverage = abi.encodeCall(adapter.deleverage, (k, address(hook), FULL, DEBT_RESERVE, noUnwind));
+        bytes memory close = abi.encodeCall(adapter.close, (k, address(hook), FULL, DEBT_RESERVE, noUnwind));
+        bytes memory loop = abi.encodeCall(adapter.loop, (k, address(hook), FULL, DEBT_RESERVE, noSteps, noLimits));
+        bytes memory act = abi.encodeCall(executor.act, (address(wallet), k, DEBT_RESERVE));
+        bytes memory refused = abi.encodeWithSelector(IAaveAdapter.NoLoopAuthorization.selector, address(executor));
+
+        // The batch itself works: a deleverage alone lands, and its executor repays inside the call.
+        executor.set(LoopExecutorStub.Action.Repay, 1e16, address(0));
+        _one(wallet, address(adapter), deleverage);
+        assertEq(spoke.debt(account, DEBT_RESERVE), 1e17 - 1e16, "repaid inside the call");
+
+        // After a deleverage: a second repayment, then a removal of liquidity.
+        vm.expectRevert(refused);
+        _then(wallet, deleverage, LoopExecutorStub.Action.Repay, 1e16, act);
+        vm.expectRevert(refused);
+        _then(wallet, deleverage, LoopExecutorStub.Action.WithdrawPart, 1e17, act);
+        // After a close: the release of the NFT.
+        vm.expectRevert(refused);
+        _then(wallet, close, LoopExecutorStub.Action.Release, 0, act);
+        // After a loop: a borrow.
+        executor.set(LoopExecutorStub.Action.None, 0, address(0));
+        vm.expectRevert(refused);
+        _then(wallet, loop, LoopExecutorStub.Action.Borrow, 1e16, act);
+
+        assertEq(spoke.debt(account, DEBT_RESERVE), 1e17 - 1e16, "debt unchanged");
+        assertEq(vault.getPosition(k).account, account, "still pledged");
+        assertEq(vault.getPosition(k).liquidity, 1e18, "liquidity untouched");
+    }
+
+    function _one(
+        BatchWallet wallet,
+        address target,
+        bytes memory data
+    ) internal {
+        address[] memory targets = new address[](1);
+        bytes[] memory calls = new bytes[](1);
+        (targets[0], calls[0]) = (target, data);
+        wallet.batch(targets, calls);
+    }
+
+    /// @dev One transaction of the wallet: the loop call, then the executor is told what to try and calls back.
+    function _then(
+        BatchWallet wallet,
+        bytes memory loopCall,
+        LoopExecutorStub.Action action,
+        uint256 amount,
+        bytes memory act
+    ) internal {
+        address[] memory targets = new address[](3);
+        bytes[] memory calls = new bytes[](3);
+        (targets[0], calls[0]) = (address(adapter), loopCall);
+        (targets[1], calls[1]) = (address(executor), abi.encodeCall(executor.set, (action, amount, address(0))));
+        (targets[2], calls[2]) = (address(executor), act);
+        wallet.batch(targets, calls);
     }
 
     /// @notice An open call covers the wallet that made it and the reserve it named, nobody else's account.
