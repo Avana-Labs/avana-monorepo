@@ -163,6 +163,5 @@ on both sides:
 | 277 | 2 | `CannotSlash` |
 | 320 | 1 | `InvalidReservationWindow` |
 
-`LoopHook.sol` keeps 7 branches at zero and needs no entry at 86%: 488 (both), 505, 516 and 555 are run and asserted
-by `LoopHook.FeeDecay.integration.t.sol` and not recorded; 528 (both) is a ternary whose `: 0` side, a swap in the
-block of a fee-config reset, has no test.
+`LoopHook.sol` keeps 7 branches at zero and needs no entry at 86%: 488 (both), 505, 516, 528 (both) and 555 are run
+and asserted by `LoopHook.FeeDecay.integration.t.sol` and not recorded.
