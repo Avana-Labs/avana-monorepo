@@ -25,8 +25,10 @@ export interface SupplyPrice {
 }
 
 /** The wallet an action record belongs to, by the field its event names; null for kinds the quests do not use. */
-function actor(r: ExportRecord): string | null {
+function actor(r: ExportRecord, wallet: string): string | null {
   const a = r.args as Record<string, unknown>;
+  // A Spoke borrow or repay names the account proxy; the history holds only the wallet's own proxies, so it is the wallet's.
+  if (r.kind === "AaveSpoke.Borrow" || r.kind === "AaveSpoke.Repay") return typeof a.user === "string" ? wallet : null;
   const v = r.kind === "AaveSpoke.Supply" ? a.user : r.kind === "AaveAdapter.Repaid" ? a.borrower : a.wallet;
   return typeof v === "string" ? v.toLowerCase() : null;
 }
@@ -51,7 +53,7 @@ export function addRecords(
     const block = BigInt(r.blockNumber);
     firstBlock = min(firstBlock, block);
     const questId = QUEST_OF_LOG[r.kind];
-    if (!questId || actor(r) !== w) continue;
+    if (!questId || actor(r, w) !== w) continue;
     questBlocks[questId] = min(questBlocks[questId] ?? null, block);
     if (r.kind !== "AaveSpoke.Supply") continue;
     const a = r.args as Record<string, unknown>;

@@ -63,21 +63,21 @@ describe("recording the history", () => {
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs())).toBe(true)
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ quests: [{ questId: "first-repay", atMs: 1 }] }))).toBe(false)
     expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ sinceMs: 1_000_000, source: "onchain" })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 50, completedQuests: ["first-borrow"] })
+    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
   })
 
   test("a quest a live log already awarded is not awarded again", async () => {
     const t = convexTest(schema, modules)
     await t.run((ctx) => awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 5_000))
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs())
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 50 })
+    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75 })
   })
 
   test("a truncated walk dates nothing and ignores an unknown quest, but still awards what it saw", async () => {
     const t = convexTest(schema, modules)
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ truncated: true, quests: [{ questId: "first-borrow", atMs: 9 }, { questId: "nope", atMs: 9 }] }))
     expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toBeNull()
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 50, completedQuests: ["first-borrow"] })
+    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
   })
 
   test("the supply total rises to the history's and never counts the live supply twice", async () => {

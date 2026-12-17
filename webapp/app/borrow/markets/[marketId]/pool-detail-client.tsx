@@ -75,10 +75,10 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
-  const sandbox = useIsSandbox()
   const band = usePoolBand(detail, bandSlugs)
+  const sandbox = useIsSandbox()
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
-  const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
+  const canIncrease = Boolean(!sandbox && authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   const keyStatistics = React.useMemo(() => poolKeyStatistics(detail, about), [about, detail])

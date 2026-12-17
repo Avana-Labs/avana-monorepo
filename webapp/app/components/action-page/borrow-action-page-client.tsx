@@ -1429,10 +1429,19 @@ export function BorrowActionPageClient({
   // On a chain a pledge moves the whole LP position (one NFT), so the amount is that position's value, filled in and
   // not typed: typing 1,000 of a $1,980 position pledged all $1,980 (B1j, 15 Dec Sepolia run).
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
+  // Sandbox pledges any part, but the form opens filled with the LP the wallet holds there, not empty (S23): once per
+  // market, so a typed amount is never overwritten.
+  const prefilledPledgeMarketRef = useRef("")
   useEffect(() => {
-    if (!wholePositionPledge || pledgeAvailableUsd6 <= 0n) return
-    setAmount(pledgeFillAmount(pledgeAvailableUsd6))
-  }, [pledgeAvailableUsd6, wholePositionPledge])
+    if (kind !== "supply" || pledgeAvailableUsd6 <= 0n) return
+    if (wholePositionPledge) {
+      setAmount(pledgeFillAmount(pledgeAvailableUsd6))
+      return
+    }
+    if (prefilledPledgeMarketRef.current === marketId) return
+    prefilledPledgeMarketRef.current = marketId
+    if (!initialAmount) setAmount((current) => current || pledgeFillAmount(pledgeAvailableUsd6))
+  }, [initialAmount, kind, marketId, pledgeAvailableUsd6, wholePositionPledge])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
     // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).

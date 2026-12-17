@@ -8,6 +8,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { query } from "../_generated/server";
+import { QUEST_RULES_SINCE_MS } from "./backfillStore.ts";
 import { activeRedemptions, pointBalance, redemptionRules, type RedemptionRules } from "../lib/redemption.ts";
 
 export interface RewardsSummary {
@@ -40,7 +41,7 @@ export const summary = query({
       redemptionRules(ctx),
       activeRedemptions(ctx, w, now),
     ]);
-    const historyChecked = deployments.every((d) => backfills.some((b) => b.chainId === d.chainId));
+    const historyChecked = deployments.every((d) => backfills.some((b) => b.chainId === d.chainId && b.doneAt >= QUEST_RULES_SINCE_MS));
     return {
       earnedPoints: balance.earned,
       tenurePoints: balance.tenure,

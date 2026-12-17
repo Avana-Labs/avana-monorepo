@@ -755,7 +755,9 @@ async function assertBorrowCollateralConserved(
     const exceeds =
       next.tokens !== undefined && ownedTokens !== undefined
         ? next.tokens > ownedTokens * (1 + 1e-9) + 1e-12
-        : next.usd > ownedUsd + 0.02
+        : // The stored USD is frozen at claim while the pledge is valued live, so Max at a slightly higher LP price
+          // failed (S14). Allow 1% of drift; LP tokens stay the exact check whenever rows carry them.
+          next.usd > ownedUsd * 1.01 + 0.02
     if (exceeds) {
       throw codedError("INSUFFICIENT_COLLATERAL_BALANCE: pledged collateral exceeds this wallet's pool balance.")
     }

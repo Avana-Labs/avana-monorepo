@@ -163,6 +163,9 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       } finally {
         sending.current = false
         void refresh()
+        // A load-balanced RPC can answer the first read from a node a block behind the receipt, leaving the old
+        // wallet balance on screen: read again once the next blocks are in.
+        for (const delay of [4_000, 12_000]) setTimeout(() => void refresh(), delay)
       }
     },
     [account, refresh, walletGate],

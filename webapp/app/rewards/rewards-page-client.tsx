@@ -342,6 +342,11 @@ export function RewardsPageClient() {
     },
     [t, rewards, wallet],
   )
+  // The card shows a connected wallet as Earned, so credit it too: a wallet that never signed in had no record of it.
+  const connectRecorded = rewards?.completedQuests.has("connect-wallet") ?? true
+  useEffect(() => {
+    if (wallet && !connectRecorded) void recordClientQuest("connect-wallet")
+  }, [wallet, connectRecorded])
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
   const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
   // Redeeming is its own action page, like every other action; it comes back here.

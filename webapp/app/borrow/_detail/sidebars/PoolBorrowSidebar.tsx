@@ -1,5 +1,6 @@
 "use client"
 
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import * as React from "react"
 import dynamic from "next/dynamic"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
@@ -150,7 +151,12 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   // Increase picks its pledged NFT by value on its own card.
   const showPicker =
     tab !== "increase" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
-  const tabs: readonly { id: SidebarTab; label: string }[] = POOL_TAB_ITEMS
+  // Increase adds tokens to a pledged Uniswap NFT on chain; Sandbox pledges have no NFT, so it showed "Pledge LP" with
+  // an LP pledged (S13). Sandbox adds collateral through Pledge.
+  const sandbox = useIsSandbox()
+  const tabs: readonly { id: SidebarTab; label: string }[] = sandbox
+    ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase")
+    : POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(
@@ -197,7 +203,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
           )
         ) : null}
-        {tab === "increase" ? (
+        {tab === "increase" && !sandbox ? (
           <PledgedLiquidityIncrease
             key={`${authedWallet ?? "guest"}:${detail.id}`}
             wallet={authedWallet ?? ""}

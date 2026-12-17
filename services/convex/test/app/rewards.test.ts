@@ -40,10 +40,10 @@ describe("quest points", () => {
       await awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 0);
     });
     const [events, totals] = await t.run(async (ctx) => [await ctx.db.query("rewardEvents").collect(), await ctx.db.query("rewardTotals").collect()] as const);
-    expect(events.map((e) => [e.key, e.points]).sort()).toEqual([["quest:first-lend-deposit", 40], ["quest:first-repay", 30]]);
+    expect(events.map((e) => [e.key, e.points]).sort()).toEqual([["quest:connect-wallet", 25], ["quest:first-lend-deposit", 40], ["quest:first-repay", 30]]);
     expect(totals).toHaveLength(1);
-    expect(totals[0]).toMatchObject({ wallet: WALLET.toLowerCase(), questPoints: 70, feePoints: 0 });
-    expect([...totals[0]!.questIds].sort()).toEqual(["first-lend-deposit", "first-repay"]);
+    expect(totals[0]).toMatchObject({ wallet: WALLET.toLowerCase(), questPoints: 95, feePoints: 0 });
+    expect([...totals[0]!.questIds].sort()).toEqual(["connect-wallet", "first-lend-deposit", "first-repay"]);
   });
 
   test("awarding the same key twice, or no points, changes nothing", async () => {
@@ -73,11 +73,11 @@ describe("rewards summary", () => {
       await awardPoints(ctx, { wallet: WALLET, kind: "fee", key: "fee:1:0xaa", points: 7, at: 2 });
     });
     expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET.toLowerCase() })).toMatchObject({
-      earnedPoints: 200 + 50 + 7,
+      earnedPoints: 200 + 75 + 7,
       tenurePoints: 200,
-      questPoints: 50,
+      questPoints: 75,
       feePoints: 7,
-      completedQuests: ["first-borrow"],
+      completedQuests: ["connect-wallet", "first-borrow"],
       historyChecked: true,
     });
   });
@@ -97,8 +97,8 @@ describe("intent and volume quests", () => {
       await awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 4_000);
     });
     const totals = await t.run((ctx) => ctx.db.query("rewardTotals").collect());
-    expect(totals[0]).toMatchObject({ questPoints: 80 });
-    expect([...totals[0]!.questIds].sort()).toEqual(["first-borrow", "first-repay"]);
+    expect(totals[0]).toMatchObject({ questPoints: 105 });
+    expect([...totals[0]!.questIds].sort()).toEqual(["connect-wallet", "first-borrow", "first-repay"]);
   });
 
   test("values a supply at the Hub asset's price, and 0 for another log, an unknown asset or a bad amount", async () => {
