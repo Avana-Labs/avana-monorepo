@@ -255,6 +255,34 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         _assertCustody(account);
     }
 
+    /// @notice Bug hunted: on the real Aave V4, the units a liquidation burned beyond the credit it unwound are lost to
+    /// the borrower, or `syncSupply` mints more than the account's credit, mints twice, or mints for another account.
+    /// After a partial liquidation one sync brings the supply back to exactly the credit left and raises the health
+    /// factor; a second sync and a sync of an untouched account mint nothing; the market stays backed.
+    function test_partialLiquidationThenSync_restoresSupplyToCreditOnce() public {
+        (bytes32 other,) = _mintFull(bob, BIG);
+        _pledge(bob, other);
+        (, address account) = _unhealthyBig(0.909375e8);
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        uint256 credit = vault.accountCredit(account, MARKET);
+        uint256 supplied = spoke.getUserSuppliedAssets(vtReserveId, account);
+        assertGt(supplied, 0, "a partial liquidation");
+        assertEq(module.remintEntitlement(account, MARKET), r.seized - r.creditUnwound, "entitled to the gap");
+        assertEq(credit - supplied, r.seized - r.creditUnwound, "the gap is the credit without supply");
+
+        uint256 hf = _hf(account);
+        vm.prank(liquidator);
+        uint256 minted = adapter.syncSupply(carol, MARKET);
+        assertEq(minted, credit - supplied, "the whole gap, to anyone's call");
+        assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), credit, "supply is the credit again");
+        assertGt(_hf(account), hf, "the borrower's health rose");
+        assertEq(module.remintEntitlement(account, MARKET), 0, "entitlement spent");
+        assertEq(adapter.syncSupply(carol, MARKET), 0, "no second mint");
+        assertEq(adapter.syncSupply(bob, MARKET), 0, "nothing for an account that was not liquidated");
+        assertLe(vt.totalSupply(), vault.getMarket(MARKET).totalCredit, "backed");
+        _assertCustody(account);
+    }
+
     /// @notice Bug hunted: a liquidator quotes a liquidation, the pool moves before it lands, and the call pays less
     /// than quoted, or fails half way leaving debt repaid but collateral not paid out. The quote's minimums make the
     /// whole call revert, and nothing moved: debt, supply, credit, the NFT's liquidity and the liquidator's funds.
