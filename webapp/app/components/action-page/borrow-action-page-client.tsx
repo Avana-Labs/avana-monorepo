@@ -1488,7 +1488,18 @@ export function BorrowActionPageClient({
             )
             if (pledged.receipt.status !== "success") return pledged
             const { pledgeLpUsd6: _pledged, ...borrowAction } = preview.intent.payload as Extract<BorrowAction, { type: "borrow" }>
-            return session.executeTransaction(session.createIntent(borrowAction))
+            try {
+              return await session.executeTransaction(session.createIntent(borrowAction))
+            } catch (error) {
+              // The pledge is saved; a borrow that could not be saved says so on screen, never only in the console.
+              setPledgeLp(null)
+              setOutcome({
+                tone: "error",
+                title: "Borrow not saved",
+                message: "Your LP is pledged, but the borrow could not be saved. Try the borrow again.",
+              })
+              throw error
+            }
           }
           return session.executeTransaction(preview.intent)
         },
