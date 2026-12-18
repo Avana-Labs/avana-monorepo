@@ -380,4 +380,58 @@ describe("sending a Uniswap swap", () => {
     expect(sent).toHaveLength(1)
     expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: sent[0]!.data }).args[0]).toBe("0x10")
   })
+
+  // Check 112: a wallet without batches gets the same wait and simulation as a batching one.
+  it("waits for the wallet's pending transactions, then simulates, before a direct swap is sent", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 3_000_000_000n, v3: null }))
+    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
+    const { chain, wallet, sent } = sending(0n)
+    const order: string[] = []
+    const settlePending = vi.fn(async () => void order.push("settled"))
+    chain.call.mockImplementation(async () => {
+      order.push("simulated")
+      return { ok: true as const, data: "0x" as Hex }
+    })
+    wallet.sendTransaction.mockImplementation(async (call) => {
+      order.push("sent")
+      sent.push(call)
+      return `0x${"03".repeat(32)}` as Hex
+    })
+    const deps: UniswapExecutionDeps = {
+      chainId: SEPOLIA,
+      chain: { ...chain, settlePending },
+      wallet: async () => wallet,
+      provider,
+      config: { universalRouter: UR, permit2: PERMIT2 },
+      deadlineSeconds: 900,
+      recordIntent: vi.fn(async () => undefined),
+    }
+    const record = await sendUniswapSwap(deps, { ...quote, expiresAt: Number.MAX_SAFE_INTEGER }, WALLET)
+    expect(record.status).toBe("confirmed")
+    expect(settlePending).toHaveBeenCalledWith(WALLET)
+    expect(order).toEqual(["settled", "simulated", "sent"])
+  })
+
+  it("sends nothing when the direct swap would revert on the chain's new state", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 3_000_000_000n, v3: null }))
+    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
+    const { chain, wallet, sent } = sending(0n)
+    chain.call.mockImplementation(async () => ({ ok: false as const, error: new Error("V4TooLittleReceived") }) as never)
+    const record = await sendUniswapSwap(
+      {
+        chainId: SEPOLIA,
+        chain,
+        wallet: async () => wallet,
+        provider,
+        config: { universalRouter: UR, permit2: PERMIT2 },
+        deadlineSeconds: 900,
+        recordIntent: vi.fn(async () => undefined),
+      },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record.status).toBe("failed")
+    expect(sent).toEqual([])
+    expect(wallet.sendTransaction).not.toHaveBeenCalled()
+  })
 })
