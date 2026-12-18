@@ -37,7 +37,7 @@ function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
 }
 
-/** The pool's own actions, for the Borrow chip's menu (#23): Pledge, Remove and Collect on this market. */
+/** The pool's own actions, for the Borrow chip's menu (#23): Pledge, Remove and Collect on this market (Repay leads when there is debt). */
 function poolMenuHrefs(marketId: string) {
   return {
     pledge: actionPagePath("borrow", "supply", { market: marketId, return: RETURN_HREF }),
@@ -206,6 +206,8 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
       primary
       menuLabel={t("Quick actions")}
       menu={[
+        // Repay first on a pool with debt (#34): the one action people come back for.
+        ...(debt ? [{ label: t("Repay"), href: repayHref(debt) }] : []),
         { label: t("Pledge"), href: menuHrefs.pledge },
         { label: t("Remove"), href: menuHrefs.remove },
         { label: t("Collect"), href: menuHrefs.collect },
