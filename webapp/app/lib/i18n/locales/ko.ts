@@ -1906,6 +1906,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "안정형 수수료(StablePair)",
   "Volatile fee (VolatilePair)": "변동형 수수료(VolatilePair)",
   "Full range": "전체 범위",
+  "Custom range": "사용자 지정 범위",
   "Custom ±{pct}%": "사용자 지정 ±{pct}%",
   "Custom −{low}% / +{high}%": "사용자 지정 −{low}% / +{high}%",
   "Rejected by the chain": "체인에서 거부됨",

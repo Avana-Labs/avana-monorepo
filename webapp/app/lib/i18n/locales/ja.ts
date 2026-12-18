@@ -1970,6 +1970,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "安定型手数料（StablePair）",
   "Volatile fee (VolatilePair)": "変動型手数料（VolatilePair）",
   "Full range": "全範囲",
+  "Custom range": "カスタム範囲",
   "Custom ±{pct}%": "カスタム ±{pct}%",
   "Custom −{low}% / +{high}%": "カスタム −{low}% / +{high}%",
   "Rejected by the chain": "チェーンに拒否されました",

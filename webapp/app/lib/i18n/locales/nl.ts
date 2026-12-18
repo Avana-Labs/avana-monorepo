@@ -1950,6 +1950,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Stabiele vergoeding (StablePair)",
   "Volatile fee (VolatilePair)": "Volatiele vergoeding (VolatilePair)",
   "Full range": "Volledig bereik",
+  "Custom range": "Aangepast bereik",
   "Custom ±{pct}%": "Aangepast ±{pct}%",
   "Custom −{low}% / +{high}%": "Aangepast −{low}% / +{high}%",
   "Rejected by the chain": "Afgewezen door de chain",

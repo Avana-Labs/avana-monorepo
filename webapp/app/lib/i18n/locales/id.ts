@@ -1945,6 +1945,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Biaya stabil (StablePair)",
   "Volatile fee (VolatilePair)": "Biaya volatil (VolatilePair)",
   "Full range": "Rentang penuh",
+  "Custom range": "Rentang kustom",
   "Custom ±{pct}%": "Kustom ±{pct}%",
   "Custom −{low}% / +{high}%": "Kustom −{low}% / +{high}%",
   "Rejected by the chain": "Ditolak oleh chain",

@@ -1956,6 +1956,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "稳定费率（StablePair）",
   "Volatile fee (VolatilePair)": "波动费率（VolatilePair）",
   "Full range": "全区间",
+  "Custom range": "自定义区间",
   "Custom ±{pct}%": "自定义 ±{pct}%",
   "Custom −{low}% / +{high}%": "自定义 −{low}% / +{high}%",
   "Rejected by the chain": "被链上拒绝",

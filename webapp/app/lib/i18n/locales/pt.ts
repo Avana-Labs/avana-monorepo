@@ -1999,6 +1999,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Taxa estável (StablePair)",
   "Volatile fee (VolatilePair)": "Taxa volátil (VolatilePair)",
   "Full range": "Faixa completa",
+  "Custom range": "Faixa personalizada",
   "Custom ±{pct}%": "Personalizada ±{pct}%",
   "Custom −{low}% / +{high}%": "Personalizada −{low}% / +{high}%",
   "Rejected by the chain": "Rejeitado pela chain",

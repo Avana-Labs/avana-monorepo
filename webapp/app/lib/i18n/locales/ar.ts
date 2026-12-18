@@ -1911,6 +1911,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "رسوم مستقرة (StablePair)",
   "Volatile fee (VolatilePair)": "رسوم متقلبة (VolatilePair)",
   "Full range": "النطاق الكامل",
+  "Custom range": "نطاق مخصص",
   "Custom ±{pct}%": "مخصص ±{pct}%",
   "Custom −{low}% / +{high}%": "مخصص −{low}% / +{high}%",
   "Rejected by the chain": "رفضته السلسلة",

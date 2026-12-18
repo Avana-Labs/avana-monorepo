@@ -297,9 +297,9 @@ describe("Portfolio 2 WalletTab", () => {
     // The band markets are read once the wallet holds an LP.
     expect(state.queryArgs).toContainEqual({})
     const row = rowWith("WETH / USDC")
-    // The range alone: the venue would repeat what the pool already says.
-    expect(within(row).getByText("Full range")).toBeTruthy()
-    expect(within(row).queryByText(/Uniswap V3/)).toBeNull()
+    // The venue and the range in plain words, so same-pair rows read apart.
+    expect(within(row).getByText(/Full range/)).toBeTruthy()
+    expect(within(row).getByText(/Uniswap/)).toBeTruthy()
     expect(within(row).getByText("75%")).toBeTruthy()
     expect(within(row).getByText("0.35%")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
@@ -341,7 +341,7 @@ describe("Portfolio 2 WalletTab", () => {
     const row = rowWith("WETH / USDC")
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    expect(within(row).getByText("Full range").className).toContain("text-[13px]")
+    expect(within(row).getByText(/Full range/).className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")
     expect(pledge.closest("td")?.className).toContain("max-xl:hidden")
@@ -355,7 +355,7 @@ describe("Portfolio 2 WalletTab", () => {
     state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200, poolTick: 300 })]
     renderTab()
     const row = rowWith("WETH / USDC")
-    expect(row.textContent).toContain("Custom ±0.5%")
+    expect(row.textContent).toContain("Custom range")
     expect(within(row).getByText("Out of range")).toBeTruthy()
     cleanup()
 

@@ -1950,6 +1950,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Стабильная комиссия (StablePair)",
   "Volatile fee (VolatilePair)": "Волатильная комиссия (VolatilePair)",
   "Full range": "Полный диапазон",
+  "Custom range": "Свой диапазон",
   "Custom ±{pct}%": "Свой ±{pct}%",
   "Custom −{low}% / +{high}%": "Свой −{low}% / +{high}%",
   "Rejected by the chain": "Отклонено сетью",

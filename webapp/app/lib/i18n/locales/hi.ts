@@ -1935,6 +1935,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "स्थिर शुल्क (StablePair)",
   "Volatile fee (VolatilePair)": "अस्थिर शुल्क (VolatilePair)",
   "Full range": "पूर्ण रेंज",
+  "Custom range": "कस्टम रेंज",
   "Custom ±{pct}%": "कस्टम ±{pct}%",
   "Custom −{low}% / +{high}%": "कस्टम −{low}% / +{high}%",
   "Rejected by the chain": "चेन ने अस्वीकार किया",

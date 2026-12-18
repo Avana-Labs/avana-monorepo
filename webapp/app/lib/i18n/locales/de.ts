@@ -2003,6 +2003,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Stabile Gebühr (StablePair)",
   "Volatile fee (VolatilePair)": "Volatile Gebühr (VolatilePair)",
   "Full range": "Gesamter Bereich",
+  "Custom range": "Benutzerdefinierter Bereich",
   "Custom ±{pct}%": "Benutzerdefiniert ±{pct} %",
   "Custom −{low}% / +{high}%": "Benutzerdefiniert −{low} % / +{high} %",
   "Rejected by the chain": "Von der Chain abgelehnt",

@@ -1943,6 +1943,7 @@ const dict: TranslationDictionary = {
   "Stable fee (StablePair)": "Sabit ücret (StablePair)",
   "Volatile fee (VolatilePair)": "Değişken ücret (VolatilePair)",
   "Full range": "Tam aralık",
+  "Custom range": "Özel aralık",
   "Custom ±{pct}%": "Özel ±%{pct}",
   "Custom −{low}% / +{high}%": "Özel −%{low} / +%{high}",
   "Rejected by the chain": "Zincir tarafından reddedildi",
