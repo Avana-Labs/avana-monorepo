@@ -147,7 +147,13 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         uint256 txs;
     }
 
-    StepGas[] private _gas;
+    StepGas[] internal _gas;
+
+    /// @dev Pools the config lists: 2 by default, 1 for the first piece of a deployment made in pieces.
+    uint256 internal _listedPools = 2;
+
+    /// @dev The test signs each written operation as the Safe or the DAO, as on mainnet, instead of the scripts.
+    bool internal _signFromFiles;
 
     function setUp() public {
         // `AVANA_DEPLOY_TEST_RPC=http://127.0.0.1:8545` runs the same flow on a fork of a local anvil node.
@@ -159,10 +165,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         _deployWorld();
         _aaveDeploymentDone();
         vm.etch(permit2, hex"00");
-        string memory root = string.concat(vm.projectRoot(), "/", DIR);
-        if (vm.exists(root)) vm.removeDir(root, true);
-        vm.createDir(root, true);
-        vm.writeFile(string.concat(root, "/config.json"), _config());
+        _freshOutputs();
         vm.setEnv("AVANA_NETWORK", NETWORK);
         vm.setEnv("AVANA_CONFIG", string.concat(DIR, "/config.json"));
         vm.setEnv("AVANA_DEPLOYER", vm.toString(deployer));
@@ -170,6 +173,27 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     }
 
     function test_deployScriptsListEveryPoolAsTwoActiveMarkets() public {
+        _flow();
+    }
+
+    /// @dev Every step in order, in a call of its own: the memory a pass uses is released when it returns.
+    function runSteps() external {
+        require(msg.sender == address(this));
+        _runSteps();
+    }
+
+    /// @dev An empty output directory holding the config.
+    function _freshOutputs() internal {
+        string memory root = string.concat(vm.projectRoot(), "/", DIR);
+        if (vm.exists(root)) vm.removeDir(root, true);
+        vm.createDir(root, true);
+        vm.writeFile(string.concat(root, "/config.json"), _config());
+    }
+
+    /// @dev Every step once, on a config naming both pools. The files deriving from this one run another flow: the
+    /// scripts read their step from the process environment, so each flow is a file run in a forge process of its own
+    /// (`script/test-shard.sh`, `OWN_PROCESS`).
+    function _flow() internal virtual {
         _runSteps();
         string memory avana = vm.readFile(_out("avana"));
         IAccessManagerOps manager = IAccessManagerOps(vm.parseJsonAddress(avana, ".accessManager"));
@@ -219,19 +243,44 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         _logGas();
     }
 
+    /// @dev Signs the written operation `name` as the account its file names: the DAO sends an operation on the
+    /// manager's own functions at once (`directCalldata`), the Safe schedules any other (`scheduleCalldata`).
+    function _signWritten(
+        string memory name
+    ) internal {
+        if (!_signFromFiles) return;
+        string memory json = vm.readFile(_out(string.concat("operation-", name)));
+        assertEq(vm.parseJsonUint(json, ".chainId"), block.chainid, "the file names this chain");
+        address scheduler = vm.parseJsonAddress(json, ".scheduler");
+        bool direct = vm.keyExistsJson(json, ".directCalldata");
+        assertEq(scheduler, direct ? address(executor) : governanceMultisig, "the file names its signer");
+        vm.prank(scheduler);
+        (bool ok,) = vm.parseJsonAddress(json, ".accessManager")
+            .call(vm.parseJsonBytes(json, direct ? ".directCalldata" : ".scheduleCalldata"));
+        assertTrue(ok, string.concat(name, ": the AccessManager takes the written calldata"));
+    }
+
+    function _writeConfig() internal {
+        vm.writeFile(string.concat(vm.projectRoot(), "/", DIR, "/config.json"), _config());
+    }
+
     // ─── Steps ───
 
-    function _runSteps() private {
+    function _runSteps() internal {
         _run("00-factories", "00_Factories.s.sol:Factories");
         _run("03-avana", "03_DeployAvana.s.sol:DeployAvana");
         _governed("setup", "listing-setup");
         _governed("markets", "listing-markets");
         vm.setEnv("AVANA_LISTING_STEP", "vault-tokens");
         _run("09-vault-tokens", "09_ListMarkets.s.sol:ListMarkets");
+        _signWritten("vault-token-roles");
         _run("10-aave-markets-aip", "10_AaveListingPayload.s.sol:AaveListingPayload");
         _governed("activate", "listing-activate");
-        vm.deal(keeper, 0);
-        vm.deal(topUpWallet, TOP_UP_FUNDS);
+        // The keeper starts empty on the first pass only: a later pass finds it at its target.
+        if (topUpWallet.balance == 0) {
+            vm.deal(keeper, 0);
+            vm.deal(topUpWallet, TOP_UP_FUNDS);
+        }
         _run("11-fund-keepers", "11_FundKeepers.s.sol:FundKeepers");
     }
 
@@ -239,9 +288,10 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _governed(
         string memory step,
         string memory operation
-    ) private {
+    ) internal {
         vm.setEnv("AVANA_LISTING_STEP", step);
         _run(string.concat("09-listing-", step), "09_ListMarkets.s.sol:ListMarkets");
+        _signWritten(operation);
         vm.warp(block.timestamp + NORMAL_DELAY + 1);
         vm.roll(block.number + 1);
         vm.setEnv("AVANA_OPERATIONS", operation);
@@ -255,8 +305,9 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _run(
         string memory step,
         string memory artifact
-    ) private {
-        address at = makeAddr(artifact);
+    ) internal {
+        // A new address each run: a script run starts with empty storage, also when the step runs again.
+        address at = makeAddr(string.concat(artifact, "#", vm.toString(_gas.length)));
         vm.etch(at, vm.getDeployedCode(artifact));
         // On a fork a contract placed during the test reaches the cheatcodes only once allowed.
         vm.allowCheatcodes(at);
@@ -273,7 +324,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _broadcasts(
         VmSafe.AccountAccess[] memory acc,
         address script
-    ) private view returns (uint256 txs, uint256 intrinsic) {
+    ) internal view returns (uint256 txs, uint256 intrinsic) {
         uint64 top = type(uint64).max - 1;
         for (uint256 i = 0; i < acc.length; ++i) {
             if (acc[i].account == script && acc[i].accessor == address(this)) {
@@ -295,7 +346,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         }
     }
 
-    function _logGas() private view {
+    function _logGas() internal view {
         uint256 total;
         uint256 txs;
         for (uint256 i = 0; i < _gas.length; ++i) {
@@ -310,7 +361,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     function _out(
         string memory file
-    ) private view returns (string memory) {
+    ) internal view returns (string memory) {
         return string.concat(vm.projectRoot(), "/", DIR, "/", file, ".json");
     }
 
@@ -319,7 +370,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _checkAccess(
         IAccessManagerOps manager,
         IRiskModule rm
-    ) private view {
+    ) internal view {
         (bool deployerAdmin,) = manager.hasRole(AvanaRoles.ADMIN_ROLE, deployer);
         assertFalse(deployerAdmin, "the deployer renounced the admin role");
         (bool daoAdmin,) = manager.hasRole(AvanaRoles.ADMIN_ROLE, address(executor));
@@ -345,7 +396,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     function _checkDebtReserve(
         IRiskModule rm
-    ) private view {
+    ) internal view {
         uint256 debtReserve = IAaveV4Spoke(aave.cdpSpoke).getReserveId(aave.hub, ghoAssetId);
         assertEq(rm.getDebtReserve(aave.cdpSpoke, debtReserve).hub, aave.hub, "GHO is a registered debt reserve");
         assertTrue(IAaveV4Spoke(aave.cdpSpoke).getReserveConfig(debtReserve).borrowable, "GHO borrowable");
@@ -359,7 +410,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         address module,
         address pool,
         uint16 ltv
-    ) private view {
+    ) internal view {
         bytes32 id = bytes32(uint256(uint160(pool)));
         IRiskModule.PoolMarkets memory pm = rm.marketsOf(id);
         IRiskModule.Market memory full = rm.getMarket(pm.fullRange);
@@ -387,7 +438,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     function _reserveBonus(
         uint256 reserveId
-    ) private view returns (uint32) {
+    ) internal view returns (uint32) {
         IAaveV4Spoke s = IAaveV4Spoke(aave.cdpSpoke);
         return s.getDynamicReserveConfig(reserveId, s.getReserve(reserveId).dynamicConfigKey).maxLiquidationBonus;
     }
@@ -397,7 +448,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         IAccessManagerOps manager,
         address adapter,
         address module
-    ) private view {
+    ) internal view {
         assertTrue(m.active, "market active");
         assertEq(IVaultToken(m.vaultToken).liquidationModule(), module, "vault token names the module");
         assertEq(IVaultToken(m.vaultToken).hub(), aave.hub, "vault token names the Hub");
@@ -418,7 +469,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     /// @dev Real Uniswap v3: USDC/USDT and DAI/USDC at 0.01%, both at $1, and the NonfungiblePositionManager; a price
     /// Spoke listing the three tokens at $1.
-    function _deployWorld() private {
+    function _deployWorld() internal {
         _deployFactory();
         usdc = new ClTestToken("USDC", 6);
         usdt = new ClTestToken("USDT", 6);
@@ -454,14 +505,14 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _pool(
         ClTestToken a,
         ClTestToken b
-    ) private returns (IClPool) {
+    ) internal returns (IClPool) {
         (ClTestToken t0, ClTestToken t1) = address(a) < address(b) ? (a, b) : (b, a);
         return _createPool(t0, t1, 100, 1e8, 1e8, 1, 1e18);
     }
 
     /// @dev What `06-aave-deployment-aip` leaves: GHO on the Hub, supplied through the Lend Spoke and drawn by the CDP
     /// Spoke (its reserve not borrowable yet), the CDP Spoke's liquidation configuration and a credit line.
-    function _aaveDeploymentDone() private {
+    function _aaveDeploymentDone() internal {
         IAaveV4Hub hub = IAaveV4Hub(aave.hub);
         uint40 maxCap = hub.MAX_ALLOWED_SPOKE_CAP();
         uint24 maxRp = hub.MAX_RISK_PREMIUM_THRESHOLD();
@@ -511,7 +562,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     // ─── Config ───
 
-    function _config() private returns (string memory) {
+    function _config() internal returns (string memory) {
         return string.concat(
             string.concat(
                 '{"network":"',
@@ -547,7 +598,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     function _keeperTopUp(
         address wallet
-    ) private pure returns (string memory) {
+    ) internal pure returns (string memory) {
         return string.concat(
             '{"wallet":',
             _q(wallet),
@@ -561,11 +612,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     function _q(
         address a
-    ) private pure returns (string memory) {
+    ) internal pure returns (string memory) {
         return string.concat('"', vm.toString(a), '"');
     }
 
-    function _governance() private view returns (string memory) {
+    function _governance() internal view returns (string memory) {
         return string.concat(
             '{"governanceSafe":',
             _q(governanceMultisig),
@@ -581,11 +632,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         );
     }
 
-    function _aaveLocal() private view returns (string memory) {
+    function _aaveLocal() internal view returns (string memory) {
         return string.concat('{"aaveDao":', _q(address(executor)), ',"payloadsController":', _q(controller), "}");
     }
 
-    function _aave() private returns (string memory) {
+    function _aave() internal returns (string memory) {
         return string.concat(
             '{"accessManager":',
             _q(aave.accessManager),
@@ -611,7 +662,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         );
     }
 
-    function _parameters() private view returns (string memory) {
+    function _parameters() internal view returns (string memory) {
         return string.concat(
             '{"timelockNormalDelay":',
             vm.toString(NORMAL_DELAY),
@@ -621,7 +672,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         );
     }
 
-    function _integration() private view returns (string memory) {
+    function _integration() internal view returns (string memory) {
         return string.concat(
             '{"integrationId":1,"kind":"uniswap-v3","positionManagers":[',
             _q(nfpm),
@@ -631,7 +682,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         );
     }
 
-    function _aavePayload() private view returns (string memory) {
+    function _aavePayload() internal view returns (string memory) {
         return string.concat(
             '{"tokenMinter":',
             _q(tokenMinter),
@@ -642,7 +693,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         );
     }
 
-    function _listing() private view returns (string memory) {
+    function _listing() internal view returns (string memory) {
         string memory spokes = string.concat(
             '{"spokes":[{"label":"cdpStable","hub":"stable","integrationId":1,"tier":1,"spoke":',
             _q(aave.cdpSpoke),
@@ -662,8 +713,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             _token("DAI", address(dai), 8500),
             '],"markets":[',
             _market("uni-USDC-USDT-100", "USDC-USDT-100"),
-            ",",
-            _market("uni-DAI-USDC-100", "DAI-USDC-100"),
+            _listedPools == 2 ? string.concat(",", _market("uni-DAI-USDC-100", "DAI-USDC-100")) : "",
             '],"pools":{"USDC-USDT-100":',
             _q(address(stablePool)),
             ',"DAI-USDC-100":',
@@ -676,7 +726,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         string memory symbol,
         address token,
         uint256 ltv
-    ) private view returns (string memory) {
+    ) internal view returns (string memory) {
         return string.concat(
             '{"symbol":"',
             symbol,
@@ -693,7 +743,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _market(
         string memory name,
         string memory pool
-    ) private pure returns (string memory) {
+    ) internal pure returns (string memory) {
         return string.concat(
             '{"name":"', name, '","integrationId":1,"spoke":"cdpStable","pool":"', pool, '","marketUsdCap":5000000}'
         );

@@ -76,7 +76,7 @@ tag=${tag:-unit-$units}
 
 # Files that set the deploy scripts' process-wide env vars (AVANA_NETWORK, AVANA_CONFIG, ...) to values of their own.
 # Each runs in a forge invocation of its own, so no other file changes those variables while its scripts read them.
-OWN_PROCESS='DeployLoopHook\.integration\.t\.sol'  # file names, as an extended regex
+OWN_PROCESS='(DeployLoopHook|DeployInPieces|DeployWrittenOperations)\.integration\.t\.sol'  # file names, as an extended regex
 
 # Whole files run in one forge invocation; each file of OWN_PROCESS and each segment runs on its own. Every invocation
 # runs even after one fails, and the shard fails if any failed.
