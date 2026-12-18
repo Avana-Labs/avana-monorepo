@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {AActions} from "../../script/deploy/lib/AavePayloads.sol";
+import {AActions, AReserveListing, ASpokeToAssetsAddition} from "../../script/deploy/lib/AavePayloads.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {ForkConstants} from "../utils/fixtures/ForkConstants.sol";
 import {Test} from "forge-std/Test.sol";
@@ -43,6 +43,9 @@ contract AavePayloadPiecesForkTest is Test {
     address internal protocolGuardian = makeAddr("aaveProtocolGuardian");
 
     bool internal _withNewAsset;
+    /// @dev The Lend Spoke is a new one instead of Aave's Main Spoke.
+    bool internal _newLend;
+    address internal lendNew = makeAddr("avanaLend");
     uint256 internal _runs;
 
     function setUp() public {
@@ -64,12 +67,117 @@ contract AavePayloadPiecesForkTest is Test {
         _spokePieceWithoutTheHubAsset_stops();
         _hubAssetsPiece_listsOnlyWhatTheHubLacks();
         _noPieces_writesEverythingAsBefore();
+        _sameFilesAsBeforeTheRewrite();
+        _piecesTogetherEqualTheSingleRun();
+    }
+
+    /// @notice With no piece variable the step writes byte for byte the files step 06 wrote at d9ae27cd (before it
+    /// parsed its config once), on three configs: the Lend Spoke already on USDC, a new Lend Spoke, and a debt asset the
+    /// Hub lacks with a new Lend Spoke.
+    function _sameFilesAsBeforeTheRewrite() private {
+        string[2] memory files = ["aip-AvanaDeployment", "aip-AvanaFlashBorrowers"];
+        for (uint256 k; k < 3; ++k) {
+            _withNewAsset = k == 2;
+            _newLend = k != 0;
+            _fresh();
+            _avanaRecord();
+            _setPieces("", "", "", "");
+            _before().run();
+            string[2] memory was;
+            for (uint256 i; i < 2; ++i) {
+                was[i] = vm.readFile(_out(files[i]));
+                vm.removeFile(_out(files[i]));
+            }
+            _script().run();
+            for (uint256 i; i < 2; ++i) {
+                assertEq(
+                    vm.readFile(_out(files[i])), was[i], string.concat(files[i], " differs, config ", vm.toString(k))
+                );
+            }
+        }
+    }
+
+    /// @notice On a new Lend Spoke and a Hub asset to add, the pieces run one by one (Hub assets, Lend Spoke, CDP
+    /// Spokes, Guardian) write together exactly the actions of the single run, in the same order.
+    function _piecesTogetherEqualTheSingleRun() private {
+        _withNewAsset = true;
+        _newLend = true;
+        _fresh();
+        _avanaRecord();
+        AActions memory all = _piece("", "", "", "all");
+        // The asset the Hub lacks goes first; the Spoke pieces after it then find it in the same AIP.
+        AActions memory assets = _piece("hub-assets", "", "", "p1");
+        AActions memory lend = _piece("hub-assets,lend-spokes", "", "", "p2");
+        AActions memory cdp = _piece("hub-assets,cdp-spokes", "", "", "p3");
+        AActions memory guardian = _piece("guardian", "", "", "p4");
+        assertEq(abi.encode(assets.assetListings), abi.encode(all.assetListings), "Hub assets");
+        assertEq(abi.encode(lend.assetListings), abi.encode(all.assetListings), "same asset with the Lend piece");
+        assertEq(
+            abi.encode(_concat(lend.spokeToAssetsAdditions, cdp.spokeToAssetsAdditions)),
+            abi.encode(all.spokeToAssetsAdditions),
+            "Spokes on assets"
+        );
+        assertEq(
+            abi.encode(_concat(lend.reserveListings, cdp.reserveListings)), abi.encode(all.reserveListings), "reserves"
+        );
+        assertEq(abi.encode(cdp.liquidationConfigUpdates), abi.encode(all.liquidationConfigUpdates), "liquidation");
+        assertEq(abi.encode(guardian.roleUpdates), abi.encode(all.roleUpdates), "role label");
+        assertEq(abi.encode(guardian.roleMemberships), abi.encode(all.roleMemberships), "role holders");
+        assertEq(
+            abi.encode(guardian.targetFunctionRoleUpdates), abi.encode(all.targetFunctionRoleUpdates), "role targets"
+        );
+        assertEq(all.spokeConfigUpdates.length + all.reserveConfigUpdates.length + all.postCalls.length, 0);
+        assertEq(all.assetConfigUpdates.length, 0, "nothing the pieces leave out");
+        _runStep("flash-borrowers", "", "", "p5");
+        assertFalse(vm.exists(_out("aip-AvanaDeployment-p5")), "the flash piece proposes nothing else");
+        AActions memory flash =
+            abi.decode(vm.parseJsonBytes(vm.readFile(_out("aip-AvanaFlashBorrowers-p5")), ".actions"), (AActions));
+        AActions memory allFlash =
+            abi.decode(vm.parseJsonBytes(vm.readFile(_out("aip-AvanaFlashBorrowers-all")), ".actions"), (AActions));
+        assertEq(abi.encode(flash), abi.encode(allFlash), "flash borrowers");
+    }
+
+    function _avanaRecord() private {
+        vm.writeFile(_out("avana"), string.concat('{"flashBorrowers":[', _q(makeAddr("flashLiquidator")), "]}"));
+    }
+
+    function _before() private returns (IPayloadStep s) {
+        s = IPayloadStep(makeAddr(string.concat("payloadBefore#", vm.toString(_runs++))));
+        vm.etch(address(s), vm.getDeployedCode("AaveDeploymentPayloadBefore.sol:AaveDeploymentPayloadBefore"));
+        vm.allowCheatcodes(address(s));
+    }
+
+    function _concat(
+        ASpokeToAssetsAddition[] memory a,
+        ASpokeToAssetsAddition[] memory b
+    ) private pure returns (ASpokeToAssetsAddition[] memory c) {
+        c = new ASpokeToAssetsAddition[](a.length + b.length);
+        for (uint256 i; i < a.length; ++i) {
+            c[i] = a[i];
+        }
+        for (uint256 i; i < b.length; ++i) {
+            c[a.length + i] = b[i];
+        }
+    }
+
+    function _concat(
+        AReserveListing[] memory a,
+        AReserveListing[] memory b
+    ) private pure returns (AReserveListing[] memory c) {
+        c = new AReserveListing[](a.length + b.length);
+        for (uint256 i; i < a.length; ++i) {
+            c[i] = a[i];
+        }
+        for (uint256 i; i < b.length; ++i) {
+            c[a.length + i] = b[i];
+        }
     }
 
     /// @notice With no piece variable the step writes the whole deployment, as the Sepolia path runs it: both CDP
     /// Spokes, the Guardian role, and an AvanaFlashBorrowers AIP only when a FlashLiquidator lacks the role.
     function _noPieces_writesEverythingAsBefore() private {
         _withNewAsset = false;
+        _newLend = false;
         _fresh();
         vm.writeFile(_out("avana"), string.concat('{"flashBorrowers":[', _q(makeAddr("flashLiquidator")), "]}"));
         _runStep("", "", "", "");
@@ -236,7 +344,7 @@ contract AavePayloadPiecesForkTest is Test {
             string.concat(',"spokeConfigurator":', _q(SPOKE_CONFIGURATOR), ',"treasurySpoke":', _q(TREASURY_SPOKE)),
             string.concat(',"hubs":[{"label":"core","tier":3,"hub":', _q(CORE_HUB), '}],"irStrategies":{"core":'),
             string.concat(_q(CORE_IR_STRATEGY), '},"spokes":{"main":', _q(MAIN_SPOKE), ',"avanaCdpA":', _q(cdpA)),
-            string.concat(',"avanaCdpB":', _q(cdpB), "}}")
+            string.concat(',"avanaCdpB":', _q(cdpB), ',"avanaLend":', _q(lendNew), "}}")
         );
         string memory usdc = string.concat(
             '{"symbol":"USDC","token":',
@@ -259,7 +367,9 @@ contract AavePayloadPiecesForkTest is Test {
         string memory payload = string.concat(
             '{"guardianRole":502,"flashAcl":"',
             vm.toString(AAVE_V3_ACL_MANAGER),
-            '","hubs":[{"label":"core","lendSpoke":"main","cdpSpokes":["avanaCdpA","avanaCdpB"]}],',
+            '","hubs":[{"label":"core","lendSpoke":"',
+            _newLend ? "avanaLend" : "main",
+            '","cdpSpokes":["avanaCdpA","avanaCdpB"]}],',
             '"debtAssets":[',
             usdc,
             extra,
