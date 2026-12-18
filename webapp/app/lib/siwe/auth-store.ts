@@ -2,6 +2,7 @@
 
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 import { isJwtExpired } from "./token-expiry"
+import { SIWE_PARKED_COOKIE } from "./parked"
 
 /** Public client state. The bearer credential is deliberately not part of it. */
 export type SiweSession = { wallet: string }
@@ -101,6 +102,7 @@ export function setSiweToken(jwt: string, wallet: string) {
 
 export function setSiweSession(wallet: string) {
   const session = { wallet: wallet.toLowerCase() }
+  unpark()
   applySession(session)
   broadcastSession(session)
 }
@@ -108,6 +110,7 @@ export function setSiweSession(wallet: string) {
 export function clearSiweToken() {
   accessToken = null
   refreshPromise = null
+  unpark()
   applySession(null)
   broadcastSession(null)
 }
@@ -115,30 +118,75 @@ export function clearSiweToken() {
 /**
  * A disconnect keeps the sign-in (#40): the page forgets the wallet, but the HttpOnly session stays until it expires,
  * so reconnecting the same address does not ask for a signature again. `resumeSiweSession` restores it on reconnect.
+ * The parked cookie tells the server not to paint that wallet on the next page load while it is disconnected.
  */
 const PARKED_KEY = "avana.siwe.parked"
+/** The parked mark lives as long as the longest sign-in session can. */
+const PARKED_MAX_AGE_S = 30 * 24 * 60 * 60
+
+function writeParkedCookie(wallet: string | null) {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : ""
+    document.cookie = wallet
+      ? `${SIWE_PARKED_COOKIE}=${wallet}; Path=/; Max-Age=${PARKED_MAX_AGE_S}; SameSite=Lax${secure}`
+      : `${SIWE_PARKED_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
+  } catch {
+    // Cookies blocked: the next page load may paint the parked wallet until it reconnects.
+  }
+}
+
+function unpark() {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.removeItem(PARKED_KEY)
+  } catch {
+    // Storage blocked.
+  }
+  writeParkedCookie(null)
+}
+
+/** The wallet a disconnect parked, lower-case, or null. */
+export function parkedSiweWallet(): string | null {
+  try {
+    return window.localStorage.getItem(PARKED_KEY)?.toLowerCase() || null
+  } catch {
+    return null
+  }
+}
 
 export function parkSiweSession(): void {
+  const wallet = current?.wallet ?? parkedSiweWallet()
   try {
-    if (current?.wallet) window.localStorage.setItem(PARKED_KEY, current.wallet)
+    if (wallet) window.localStorage.setItem(PARKED_KEY, wallet)
   } catch {
     // Storage blocked: the next connect signs in again.
   }
+  if (wallet) writeParkedCookie(wallet)
   accessToken = null
   refreshPromise = null
   applySession(null)
   broadcastSession(null)
 }
 
-/** The parked session, if the server still holds one: its wallet, read through a fresh access token. */
-export async function resumeSiweSession(): Promise<SiweSession | null> {
+/**
+ * The parked session, restored only for the wallet connected now (`connectedWallet`): its wallet, read through a fresh
+ * access token. With no wallet connected, or another one, the session stays parked and nothing is signed in.
+ */
+export async function resumeSiweSession(connectedWallet: string | undefined): Promise<SiweSession | null> {
+  const parked = parkedSiweWallet()
+  if (!parked || !connectedWallet || connectedWallet.toLowerCase() !== parked) return null
   try {
-    if (!window.localStorage.getItem(PARKED_KEY)) return null
-    window.localStorage.removeItem(PARKED_KEY)
     const response = await fetch("/api/siwe/token", { method: "POST", cache: "no-store" })
-    if (!response.ok) return null
+    if (!response.ok) {
+      unpark()
+      return null
+    }
     const { token, wallet } = (await response.json()) as { token?: string; wallet?: string }
-    if (!token || !wallet) return null
+    if (!token || !wallet || wallet.toLowerCase() !== parked) {
+      unpark()
+      return null
+    }
+    unpark()
     setSiweToken(token, wallet)
     return { wallet: wallet.toLowerCase() }
   } catch {

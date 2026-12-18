@@ -42,6 +42,7 @@ vi.mock("@/app/components/wallet-control-connected", () => ({ ConnectedWalletCon
 vi.mock("@/app/components/wrong-network-banner-inner", () => ({ WrongNetworkBannerInner: () => null }))
 // SIWE against a stub backend that reports the wallet signed in. A sign-out or a new signature lands on these spies.
 vi.mock("@/app/lib/siwe/connectkit-siwe", () => ({
+  setConnectedWalletReader: () => undefined,
   siweConfig: {
     getNonce: async () => "nonce",
     createMessage: wallet.createMessage,
