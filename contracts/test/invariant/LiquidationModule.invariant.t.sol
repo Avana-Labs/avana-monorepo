@@ -86,6 +86,27 @@ contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
         }
     }
 
+    /// @notice An account below health 1 can always be liquidated: no liquidation the handler sent to an unhealthy
+    /// account reverted, except a repayment too small to seize one unit.
+    function invariant_unhealthyAccountsCanBeLiquidated() public view {
+        assertEq(handler.refused(), 0, string(abi.encodePacked("refused: ", vm.toString(handler.lastRefusal()))));
+    }
+
+    /// @notice The campaign is not vacuous: a fixed sequence lands a pledge, a borrow, a shock and a liquidation, and a
+    /// supply sync after it, on both markets.
+    function test_handlerLandsALiquidation() public {
+        for (uint256 i; i < 2; ++i) {
+            bool custom = i == 1;
+            handler.pledge(0, custom, 1e21, 50, 0);
+            handler.borrow(0, custom, 10_000);
+            handler.shock(custom, 3000);
+            handler.liquidate(0, custom, 5000, false);
+            assertEq(handler.liquidations(), i + 1, "no liquidation landed");
+            handler.sync(0, custom);
+        }
+        assertEq(handler.refused() + handler.backingReverts() + handler.healthDrops() + handler.leaked(), 0);
+    }
+
     /// @notice Each issued vault token stays backed, including after a rounded unwind.
     function invariant_supplyBackedByCredit() public view {
         assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);

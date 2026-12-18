@@ -1,6 +1,176 @@
 {
   "floor": 80,
-  "unreachable": {},
+  "unreachable": {
+    "src/AaveAdapter.sol": [
+      {
+        "function": "_contextSuffixLength",
+        "branch": "line 473, the `: 0` side of `msg.sender == ROUTER ? 20 : 0`",
+        "reason": "OpenZeppelin Multicall asks for the suffix length only when msg.sender != _msgSender(), which holds only when the caller is ROUTER.",
+        "tests": "test_multicall_fromTheRouterActsForTheSuffixedWallet, test_multicall_ignoresASuffixFromAnyoneButTheRouter"
+      }
+    ],
+    "src/LiquidationModule.sol": [
+      {
+        "function": "_trySend",
+        "branch": "line 599, `if (to == address(0)) return false`",
+        "reason": "_trySend is called only from _payout with the fee recipient; with no recipient the fee units are zero, so both fee amounts are zero and it returns at `amount == 0` first.",
+        "tests": "test_noRecipientReservesNothing, test_deficitLiquidation_noFeeRecipient_liquidatorGetsOnlySeizedValue"
+      }
+    ]
+  },
+  "unrecorded": {
+    "src/umbrella/AvanaUmbrella.sol": [
+      {
+        "line": 77,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_setDeficitOffsetNotSetup",
+          "test_offsetIncreaseMustFitTheEscrow"
+        ]
+      },
+      {
+        "line": 78,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_setDeficitOffsetSpokeNotCovered",
+          "test_offsetIncreaseMustFitTheEscrow"
+        ]
+      },
+      {
+        "line": 85,
+        "branches": 1,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetIncreaseMustFitTheEscrow"
+        ]
+      },
+      {
+        "line": 90,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_setDeficitOffsetLowerThanActualDeficit",
+          "test_offsetReductionWaitsForTheNoticeAndCanBeCancelled"
+        ]
+      },
+      {
+        "line": 108,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts",
+          "test_offsetReductionWaitsForTheNoticeAndCanBeCancelled"
+        ]
+      },
+      {
+        "line": 120,
+        "branches": 1,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts",
+          "test_escrowWithdrawalWaitsAndKeepsOffsetsFunded"
+        ]
+      },
+      {
+        "line": 134,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts",
+          "test_cancelledEscrowWithdrawalCannotBeExecuted"
+        ]
+      },
+      {
+        "line": 146,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts",
+          "test_escrowWithdrawalWaitsAndKeepsOffsetsFunded"
+        ]
+      },
+      {
+        "line": 147,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_escrowWithdrawalWaitsAndKeepsOffsetsFunded"
+        ]
+      },
+      {
+        "line": 216,
+        "branches": 1,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_coverSpokeDeficitForConfiguredSpoke"
+        ]
+      },
+      {
+        "line": 234,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts",
+          "test_cancelledEscrowWithdrawalCannotBeExecuted"
+        ]
+      },
+      {
+        "line": 248,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetReductionWaitsForTheNoticeAndCanBeCancelled",
+          "test_reductionNeverFallsBelowTheOpenDeficit"
+        ]
+      },
+      {
+        "line": 249,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_offsetReductionWaitsForTheNoticeAndCanBeCancelled",
+          "test_reductionNeverFallsBelowTheOpenDeficit"
+        ]
+      },
+      {
+        "line": 267,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_escrowNeverCoversARemovedSpokesOffset",
+          "test_coverDeficitOffsetFromEscrowIsPermissionless"
+        ]
+      },
+      {
+        "line": 277,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_slashNoDeficit",
+          "test_slashOfHubAssetStakeSettlesInTheSameCall"
+        ]
+      },
+      {
+        "line": 320,
+        "branches": 1,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_reservationWindow_isGovernedAndBounded"
+        ]
+      },
+      {
+        "line": 513,
+        "branches": 2,
+        "reason": "Run by the tests named; forge does not record this branch in a via-IR build (the coverage profile builds this file with via-IR, it does not compile otherwise).",
+        "tests": [
+          "test_coverDeficitOffsetZeroDeficit",
+          "test_coverDeficitOffset"
+        ]
+      }
+    ]
+  },
   "files": {
     "src/AaveAdapter.sol": 100,
     "src/libraries/ClTickMath.sol": 100,
@@ -27,7 +197,16 @@
     "src/routers/AvanaRouterBase.sol": 90,
     "src/routers/AvanaBorrowRouter.sol": 90,
     "src/routers/AvanaActionRouter.sol": 90,
-    "src/hooks/LoopHook.sol": 80,
-    "src/hooks/LoopExecutor.sol": 80
+    "src/hooks/LoopHook.sol": 86,
+    "src/hooks/LoopExecutor.sol": 100,
+    "src/libraries/AaveAdapterLogic.sol": 100,
+    "src/umbrella/AvanaUmbrella.sol": 100,
+    "src/umbrella/UmbrellaBase.sol": 100,
+    "src/umbrella/UmbrellaConfigurationV4.sol": 100,
+    "src/umbrella/UmbrellaStkManager.sol": 100,
+    "src/umbrella/libraries/AvanaUmbrellaLogic.sol": 100,
+    "src/umbrella/libraries/UmbrellaConfigLogic.sol": 100,
+    "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol": 100,
+    "src/umbrella/libraries/UmbrellaMath.sol": 100
   }
 }

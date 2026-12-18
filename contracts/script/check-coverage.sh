@@ -8,7 +8,8 @@
 # Fails when a test fails, when a src/ file with branches is below its minimum or has no minimum, when a minimum is below
 # the config's floor (80 % branch coverage for every file; a minimum may be higher, never lower), or when the config
 # lists a file that has no branch in the report. A branch that cannot be reached leaves a file's denominator only
-# through the config's `unreachable` list, with its function, branch, reason and tests. Reports in
+# through the config's `unreachable` list, with its function, branch, reason and tests, or its `unrecorded` list (run
+# by tests, not recorded by forge in a via-IR build), with its line, branch count, reason and tests. Reports in
 # out-security/coverage/ (lcov.info, summary.txt, run.log).
 #
 # Tests whose assertions hold only for the optimized build are skipped here: the exact-gas assertions

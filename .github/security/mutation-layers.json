@@ -27,7 +27,11 @@
       {"src": "src", "files": ["LiquidationModule"], "tests": "test/{unit,fuzz,invariant}/LiquidationModule*"},
       {"src": "src/libraries", "files": ["LiquidationMath"], "tests": "test/{unit,fuzz,invariant}/LiquidationModule*"}
     ],
-    "2.6": []
+    "2.6": [
+      {"src": "src/hooks", "files": ["LoopExecutor"], "tests": "test/{unit,integration}/Loop*"},
+      {"src": "src/hooks", "files": ["LoopHook"], "tests": "test/integration/LoopHook*"},
+      {"src": "src/umbrella/libraries", "files": ["AvanaUmbrellaLogic"], "tests": "test/umbrella/AvanaUmbrella*"}
+    ]
   },
   "gambit": {
     "seed": 20261111,

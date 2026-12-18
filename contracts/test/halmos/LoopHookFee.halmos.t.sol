@@ -112,18 +112,63 @@ contract LoopHookFeeHalmosTest is Test {
 
     // ─── Library: StablePair ───
 
-    /// @notice `toFeeE6` rounds up, never exceeds MAX_FEE_E6, is zero only for a zero fee and never falls as the fee
-    /// rises.
-    function check_toFeeE6BoundedAndMonotone(
-        uint64 a,
-        uint64 b
+    /// @notice `toFeeE6` never exceeds MAX_FEE_E6 and is zero only for a zero fee.
+    /// @dev `toFeeE6` is split in four checks so that no solver query holds more than one division, and none a
+    /// division over a wide input: bounds (this one), the exact ceiling below 2^40 (which is above the clamp,
+    /// MAX_FEE_E6 * 1e6 < 2^40), the clamp from 2^40 up, and monotonicity from the ceiling alone.
+    function check_toFeeE6Bounded(
+        uint64 a
+    ) public pure {
+        uint256 fee = StableFeeCalculation.toFeeE6(a);
+        assert(fee <= MAX_FEE_E6);
+        assert((fee == 0) == (a == 0));
+    }
+
+    /// @notice Below 2^40, `toFeeE6` is exactly the ceiling of `feeE12 / 1e6`, clamped at MAX_FEE_E6.
+    /// @dev Bitwuzla: the query sets a division against a product, which Yices does not settle in the budget.
+    /// @custom:halmos --solver bitwuzla
+    function check_toFeeE6IsTheClampedCeilingBelowTwoPow40(
+        uint40 a
+    ) public pure {
+        assert(_isClampedCeiling(a, StableFeeCalculation.toFeeE6(a)));
+    }
+
+    /// @notice From 2^40 up, `toFeeE6` is the clamp.
+    function check_toFeeE6IsTheClampFromTwoPow40(
+        uint64 a
+    ) public pure {
+        vm.assume(a >= 1 << 40);
+        assert(StableFeeCalculation.toFeeE6(a) == MAX_FEE_E6);
+    }
+
+    /// @notice `toFeeE6` never falls as the fee rises. Below 2^40 any two values that are the clamped ceilings of
+    /// `a <= b` are ordered (this check, no division); from 2^40 up the larger one is the clamp, which bounds the
+    /// other (the two checks above).
+    /// @dev Bitwuzla: Yices does not settle the two products in the budget.
+    /// @custom:halmos --solver bitwuzla
+    function check_toFeeE6MonotoneFromTheCeiling(
+        uint40 a,
+        uint40 b,
+        uint24 feeA,
+        uint24 feeB
     ) public pure {
         vm.assume(a <= b);
-        uint24 feeA = StableFeeCalculation.toFeeE6(a);
-        uint24 feeB = StableFeeCalculation.toFeeE6(b);
+        vm.assume(_isClampedCeiling(a, feeA) && _isClampedCeiling(b, feeB));
         assert(feeA <= feeB);
-        assert(feeB <= MAX_FEE_E6);
-        assert((feeA == 0) == (a == 0));
+    }
+
+    /// @dev `fee` is `min(ceil(x / 1e6), MAX_FEE_E6)`.
+    function _isClampedCeiling(
+        uint256 x,
+        uint256 fee
+    ) private pure returns (bool) {
+        if (fee > MAX_FEE_E6) return false;
+        if (fee == MAX_FEE_E6) return x > (MAX_FEE_E6 - 1) * 1e6;
+        // Unchecked: `fee < MAX_FEE_E6`, so no product overflows, and a checked product would put a division by the
+        // symbolic `fee` in the query.
+        unchecked {
+            return fee * 1e6 >= x && (fee == 0 || (fee - 1) * 1e6 < x);
+        }
     }
 
     /// @notice The decaying fee stays between the target and the start fee and never rises with the blocks passed,

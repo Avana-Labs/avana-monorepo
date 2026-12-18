@@ -178,4 +178,17 @@ contract LoopHookInvariantTest is LoopHookTestBase {
         assertLe(hook.quoteFee(_poolId(pool), true), 999_998);
         assertLe(hook.quoteFee(_poolId(pool), false), 999_998);
     }
+
+    /// @notice The campaign is not vacuous: a loop and a deleverage land from the set-up state, also after a swap and a
+    /// few blocks. Both handler actions swallow every revert, so without this a campaign of refused calls would pass.
+    function test_handlerLandsALoopAndAnUnwind() public {
+        handler.loop(100e18, 5000, 2);
+        assertEq(handler.loops(), 1, "no loop landed");
+        handler.swapPool(true, 10e18);
+        handler.roll(3);
+        handler.deleverage(50e18, 40e18, true);
+        assertEq(handler.unwinds(), 1, "no unwind landed");
+        handler.loop(50e18, 4000, 1);
+        assertEq(handler.loops(), 2, "no second loop landed");
+    }
 }

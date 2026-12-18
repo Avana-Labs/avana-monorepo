@@ -170,6 +170,31 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         emit log_named_uint("gas: liquidation through 16 positions (with checks)", used);
     }
 
+    /// @notice Bug hunted: an account of `MAX_POSITIONS` equal positions falls so far that one liquidation empties it,
+    /// unwinds every position and settles a deficit, and that transaction does not fit under the per-transaction gas
+    /// cap of EIP-7825 (2^24), so the worst account could only be liquidated in parts.
+    function test_maxEqualPositions_emptyingLiquidationFitsTheTransactionGasCap() public {
+        uint256 n = vault.MAX_POSITIONS();
+        for (uint256 i; i < n; ++i) {
+            (bytes32 key,) = _mintFull(carol, BIG / n);
+            _pledge(carol, key);
+        }
+        _borrow(carol, 15_000e18);
+        _setPrices(0.5e8);
+        address account = adapter.accountOf(carol, MARKET);
+        assertLt(_hf(account), 1e18, "liquidatable");
+
+        uint256 gasBefore = gasleft();
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        uint256 used = gasBefore - gasleft();
+        assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), 0, "emptied");
+        assertGt(_deficit(), 0, "a deficit was reported");
+        assertEq(vault.accountCredit(account, MARKET), 0, "every position unwound to no credit");
+        assertEq(r.creditUnwound, r.seized, "all the credit, which is the supply Aave seized");
+        assertLt(used, 2 ** 24, "the emptying liquidation of a full account fits in one transaction");
+        emit log_named_uint("gas: emptying liquidation, 16 equal positions, deficit settled", used);
+    }
+
     // ─── Case 3: the pool moves between quote and execution ───
 
     /// @notice Bug hunted: a liquidator moves the pool before liquidating, to make a healthy account liquidatable, to
@@ -203,6 +228,59 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         int256 swapPnl = int256(_usd(t0.balanceOf(address(actor)), t1.balanceOf(address(actor)))) - int256(_usd(a0, a1));
         int256 sandwich = int256(_usd(r.amount0, r.amount1)) + swapPnl;
         assertLt(sandwich, int256(honestValue), "a sandwich pays less than an honest liquidation");
+    }
+
+    /// @notice Bug hunted: with the pool's price anywhere away from the oracle's, a liquidation pays tokens worth less
+    /// than the units Aave seized (the liquidator repaid debt for collateral it did not get), or takes more of the
+    /// borrower's credit than at the fair price. At every pool tick the payout is worth at least the seized units at
+    /// Aave's prices, and the seizure, the repayment and the credit unwound are those of the fair-price liquidation.
+    function testFuzz_poolAwayFromOracle_payoutCoversTheSeizedUnits(
+        int24 tick
+    ) public {
+        tick = int24(bound(tick, -30_000, 30_000));
+        (, address account) = _unhealthyBig(0.909375e8);
+        uint256 snap = vm.snapshotState();
+        ILiquidationModule.LiquidationResult memory fair = _liquidateAs(liquidator, account, 1e23);
+        vm.revertToState(snap);
+
+        _swapTo(pool, ClTickMath.getSqrtPriceAtTick(tick));
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        assertEq(r.seized, fair.seized, "seized");
+        assertEq(r.debtRepaid, fair.debtRepaid, "repaid");
+        assertEq(r.creditUnwound, fair.creditUnwound, "credit unwound");
+        uint256 paid = _usd(r.amount0 + r.fee0, r.amount1 + r.fee1);
+        uint256 worth = Math.mulDiv(r.seized, _unitValue(), 1e18);
+        assertGe(paid + 1e6, worth, "the payout is worth the seized units at every pool price");
+        _assertModuleEmpty();
+        _assertCustody(account);
+    }
+
+    /// @notice Bug hunted: on the real Aave V4, the units a liquidation burned beyond the credit it unwound are lost to
+    /// the borrower, or `syncSupply` mints more than the account's credit, mints twice, or mints for another account.
+    /// After a partial liquidation one sync brings the supply back to exactly the credit left and raises the health
+    /// factor; a second sync and a sync of an untouched account mint nothing; the market stays backed.
+    function test_partialLiquidationThenSync_restoresSupplyToCreditOnce() public {
+        (bytes32 other,) = _mintFull(bob, BIG);
+        _pledge(bob, other);
+        (, address account) = _unhealthyBig(0.909375e8);
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        uint256 credit = vault.accountCredit(account, MARKET);
+        uint256 supplied = spoke.getUserSuppliedAssets(vtReserveId, account);
+        assertGt(supplied, 0, "a partial liquidation");
+        assertEq(module.remintEntitlement(account, MARKET), r.seized - r.creditUnwound, "entitled to the gap");
+        assertEq(credit - supplied, r.seized - r.creditUnwound, "the gap is the credit without supply");
+
+        uint256 hf = _hf(account);
+        vm.prank(liquidator);
+        uint256 minted = adapter.syncSupply(carol, MARKET);
+        assertEq(minted, credit - supplied, "the whole gap, to anyone's call");
+        assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), credit, "supply is the credit again");
+        assertGt(_hf(account), hf, "the borrower's health rose");
+        assertEq(module.remintEntitlement(account, MARKET), 0, "entitlement spent");
+        assertEq(adapter.syncSupply(carol, MARKET), 0, "no second mint");
+        assertEq(adapter.syncSupply(bob, MARKET), 0, "nothing for an account that was not liquidated");
+        assertLe(vt.totalSupply(), vault.getMarket(MARKET).totalCredit, "backed");
+        _assertCustody(account);
     }
 
     /// @notice Bug hunted: a liquidator quotes a liquidation, the pool moves before it lands, and the call pays less

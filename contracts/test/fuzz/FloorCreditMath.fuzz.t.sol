@@ -270,6 +270,25 @@ contract FloorCreditMathFuzzTest is Test {
         assertLe(c.credit, FloorCreditMath.credit(c.a, c.b, c.bandA, c.bandB, more), "monotone in liquidity");
     }
 
+    /// @notice Splitting liquidity over two positions on the same ticks never earns more credit than one position:
+    /// `credit(L1) + credit(L2) <= credit(L1 + L2)`. The top-up rule of `certora/specs/LPVaultV3.spec`
+    /// (`creditWithinFloorCredit`) takes this as given. Bug hunted: a wallet that splits a position, or tops one up in
+    /// many small steps, collects more vault tokens than the whole position's floor credit.
+    function testFuzz_creditSuperadditiveInLiquidity(
+        int256 bandLowerSeed,
+        int256 bandUpperSeed,
+        int256 lowerSeed,
+        int256 upperSeed,
+        uint256 liquiditySeed,
+        uint256 splitSeed
+    ) public pure {
+        Case memory c = _case(bandLowerSeed, bandUpperSeed, lowerSeed, upperSeed, liquiditySeed, 0);
+        uint128 part = uint128(_bound(splitSeed, 0, c.liquidity));
+        uint256 split = uint256(FloorCreditMath.credit(c.a, c.b, c.bandA, c.bandB, part))
+            + FloorCreditMath.credit(c.a, c.b, c.bandA, c.bandB, c.liquidity - part);
+        assertLe(split, c.credit, "superadditive in liquidity");
+    }
+
     // ---------------------------------------------------------------- band shape
 
     /// @notice A band spanning nearly the whole tick domain credits a position of moderate width (prices within

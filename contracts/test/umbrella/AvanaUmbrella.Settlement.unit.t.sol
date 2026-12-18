@@ -65,6 +65,23 @@ contract AvanaUmbrellaSettlementTest is UmbrellaSpokeBaseTest {
         assertEq(underlying6Decimals.balanceOf(collector), 0, "no fee configured");
     }
 
+    /// @notice Bug hunted: slashed funds whose Hub shares are worth nothing are counted as settling the deficit. The
+    /// stake is still slashed and its funds stay in the Hub for the Umbrella; the deficit stays pending in full.
+    function test_slashWhoseSharesAreWorthNothingLeavesTheDeficitPending() public {
+        _cover(address(assetStake), 0);
+        _fillStake(address(assetStake), 10_000 * 1e6);
+        hub.addSpokeDeficit(ASSET_6_DECIMALS, spokeA, 1000 * 1e6);
+        vm.mockCall(address(hub), abi.encodeWithSelector(hub.previewRemoveByShares.selector), abi.encode(uint256(0)));
+
+        uint256 slashed = umbrella.slash(address(hub), ASSET_6_DECIMALS, spokeA);
+        vm.clearMockedCalls();
+
+        assertEq(slashed, 1000 * 1e6, "slashed for the whole deficit");
+        assertEq(assetStake.totalAssets(), 9000 * 1e6, "stake slashed");
+        assertEq(umbrella.getPendingDeficit(address(hub), ASSET_6_DECIMALS, spokeA), 1000 * 1e6, "all pending");
+        assertEq(hub.getSpokeDeficit(ASSET_6_DECIMALS, spokeA), 1000 * 1e6, "deficit not eliminated");
+    }
+
     function test_slashFeeGoesToTheSlashedFundsRecipient() public {
         _cover(address(assetStake), 1000); // 10%
         _fillStake(address(assetStake), 10_000 * 1e6);
@@ -338,6 +355,44 @@ contract AvanaUmbrellaSettlementTest is UmbrellaSpokeBaseTest {
         vm.warp(block.timestamp + umbrella.COVERAGE_NOTICE());
         vm.expectRevert(abi.encodeWithSelector(IAvanaUmbrella.NothingScheduled.selector));
         umbrella.executeDeficitOffsetReduction(address(hub), ASSET_6_DECIMALS, spokeA);
+    }
+
+    /// @notice Bug hunted: an offset schedule that was never made (or a zero amount, or no recipient) passes its guard,
+    /// so a manager executes a withdrawal of a stale or empty record, or the escrow counts a funding of nothing.
+    function test_offsetSchedules_refuseWhatWasNeverScheduledAndZeroAmounts() public {
+        _cover(address(assetStake), 0);
+        address treasury = vm.addr(0x9000);
+        vm.startPrank(defaultAdmin);
+        vm.expectRevert(IAvanaUmbrella.NothingScheduled.selector);
+        umbrella.cancelDeficitOffsetReduction(address(hub), ASSET_6_DECIMALS, spokeA);
+        vm.expectRevert(IAvanaUmbrella.NothingScheduled.selector);
+        umbrella.cancelOffsetWithdrawal(address(hub), ASSET_6_DECIMALS);
+        vm.expectRevert(IAvanaUmbrella.NothingScheduled.selector);
+        umbrella.executeOffsetWithdrawal(address(hub), ASSET_6_DECIMALS);
+        vm.expectRevert(IAvanaUmbrella.ZeroAmount.selector);
+        umbrella.requestOffsetWithdrawal(address(hub), ASSET_6_DECIMALS, 0, treasury);
+        vm.expectRevert(IAvanaUmbrella.ZeroAmount.selector);
+        umbrella.requestOffsetWithdrawal(address(hub), ASSET_6_DECIMALS, 1, address(0));
+        vm.stopPrank();
+        vm.expectRevert(IAvanaUmbrella.ZeroAmount.selector);
+        umbrella.fundDeficitOffset(address(hub), ASSET_6_DECIMALS, 0);
+    }
+
+    /// @notice Bug hunted: a cancelled escrow withdrawal can still be executed once its notice would have ended.
+    function test_cancelledEscrowWithdrawalCannotBeExecuted() public {
+        _cover(address(assetStake), 0);
+        _fundEscrow(address(hub), ASSET_6_DECIMALS, 1000 * 1e6);
+        address treasury = vm.addr(0x9000);
+        vm.startPrank(defaultAdmin);
+        umbrella.requestOffsetWithdrawal(address(hub), ASSET_6_DECIMALS, 500 * 1e6, treasury);
+        umbrella.cancelOffsetWithdrawal(address(hub), ASSET_6_DECIMALS);
+        vm.warp(block.timestamp + umbrella.COVERAGE_NOTICE());
+        vm.expectRevert(IAvanaUmbrella.NothingScheduled.selector);
+        umbrella.executeOffsetWithdrawal(address(hub), ASSET_6_DECIMALS);
+        // The whole escrow still backs an offset.
+        umbrella.setDeficitOffset(address(hub), ASSET_6_DECIMALS, spokeA, 1000 * 1e6);
+        vm.stopPrank();
+        assertEq(umbrella.getDeficitOffset(address(hub), ASSET_6_DECIMALS, spokeA), 1000 * 1e6);
     }
 
     function test_reductionNeverFallsBelowTheOpenDeficit() public {
