@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
+import { isAddress } from "viem"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
@@ -81,9 +82,17 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   // One number only on a chain (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella
   // parts are all in, and this device's last full figures until then. The Sandbox's figures are its own, at once.
   const mode = useNetworkMode()
-  const scope = walletId && mode && mode !== "sandbox" ? `${mode}:${walletId}` : null
+  const scope = figuresScope(mode, walletId)
   const settled = summary.ready && umbrella.loaded && !loops.loading
   const steady = useSteadyFigures(scope, figures, settled)
 
   return { summary, lend, borrow, loops, wallet, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
+}
+
+/**
+ * Where the hero keeps its last full figures: a wallet on a network. None in the Sandbox, and none for a guest
+ * ("guest-wallet", no address): it has nothing to wait for, so its $0 figures show at once, never the loading frame.
+ */
+export function figuresScope(mode: string | null | undefined, walletId: string | null | undefined): string | null {
+  return walletId && isAddress(walletId) && mode && mode !== "sandbox" ? `${mode}:${walletId}` : null
 }

@@ -78,7 +78,8 @@ function useBorrowHistoryWithConvex(wallet: string | null | undefined, label: (t
     const series = Object.values(results).map((entry) => (entry instanceof Error ? null : entry))
     return {
       borrowed: sumAccountSeries(series, label),
-      loading: pointers === undefined || series.some((entry) => entry === undefined),
+      // No address (a guest): the query is skipped and has no debt to load, so it is never "loading".
+      loading: Boolean(wallet && isAddress(wallet)) && (pointers === undefined || series.some((entry) => entry === undefined)),
     }
   }, [label, pointers, results])
 }

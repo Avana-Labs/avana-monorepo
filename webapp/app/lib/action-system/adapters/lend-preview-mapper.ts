@@ -1,5 +1,6 @@
 import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { compactFigure } from "@/app/lib/action-system/compact-before-after"
 import {
   formatActionApproxUsd,
   formatActionAmount,
@@ -14,6 +15,11 @@ import {
 /** A Supplied figure in its token and in dollars ("1,250.5 USDC ($1.25K)"), as Loop's Debt row reads. */
 function suppliedLabel(amount: number | undefined, usd: number, symbol: string): string {
   return amount != null && Number.isFinite(amount) ? `${formatActionAmount(amount, symbol, 4)} (${formatActionUsd(usd)})` : formatActionUsd(usd)
+}
+
+/** Withdraw's "Remaining supply": the token amount in compact form, or dollars when the amount is unknown. */
+function remainingSupplyLabel(amount: number | undefined, usd: number, symbol: string): string {
+  return amount != null && Number.isFinite(amount) ? `${compactFigure(amount)} ${symbol}` : `$${compactFigure(usd)}`
 }
 
 /** The Supplied row: the position before → after, in its token and in dollars. */
@@ -209,7 +215,8 @@ export function mapLendWithdrawPreviewToActionUi(
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
       rateLabel: "Remaining supply",
-      rateValue: suppliedLabel(preview.after.suppliedAmount, afterSupplied, options.symbol),
+      // One short piece on the receipt, as the review's rows read it ("25.94K GHO"): no "($…)" that wraps at 375 px.
+      rateValue: remainingSupplyLabel(preview.after.suppliedAmount, afterSupplied, options.symbol),
       amountUsd: Math.max(0, beforeSupplied - afterSupplied),
       maxAmount: maxWithdrawable,
     }),
