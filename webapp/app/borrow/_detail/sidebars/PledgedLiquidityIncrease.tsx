@@ -16,6 +16,7 @@ import { buildPull } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -332,12 +333,10 @@ export function PledgedLiquidityIncrease({
       setStage("success")
       requestBorrowPositionsRefresh()
     } catch (error) {
-      // A cancel in the wallet just gives the button back (B7).
-      if (isUserRejection(error)) setStage("review")
-      else {
-        setStage((current) => (current === "submitted" ? "review" : current))
-        setFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
-      }
+      // Every failure reads the same: the review again, and the failure notice under its buttons.
+      if (isUserRejection(error)) reportWalletCancelled(true)
+      else reportActionFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      setStage("review")
     } finally {
       setBusy(false)
       pending.current = false

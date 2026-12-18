@@ -62,22 +62,30 @@ function publish(next: readonly WalletStepEvent[]) {
   for (const listener of listeners) listener()
 }
 
-/** Whether the last send was cancelled in the wallet: the review then says so in one short line (B1z6). */
-let cancelled = false
-const cancelListeners = new Set<() => void>()
-export function reportWalletCancelled(value: boolean) {
-  if (cancelled === value) return
-  cancelled = value
-  for (const listener of [...cancelListeners]) listener()
+/**
+ * Why the last send failed, in English: a cancel in the wallet, a revert, or the error. The review shows it in the one
+ * failure notice under its buttons ("Something went wrong" and this reason), on every surface. Null when nothing failed.
+ */
+export const CANCELLED_REASON = "Transaction was cancelled"
+let failure: string | null = null
+const failureListeners = new Set<() => void>()
+export function reportActionFailure(reason: string | null) {
+  if (failure === reason) return
+  failure = reason
+  for (const listener of [...failureListeners]) listener()
 }
-export function walletCancelled(): boolean {
-  return cancelled
+export function actionFailure(): string | null {
+  return failure
 }
-export function subscribeWalletCancelled(listener: () => void): () => void {
-  cancelListeners.add(listener)
+export function subscribeActionFailure(listener: () => void): () => void {
+  failureListeners.add(listener)
   return () => {
-    cancelListeners.delete(listener)
+    failureListeners.delete(listener)
   }
+}
+/** A cancel in the wallet is a failure like any other; `false` clears the notice. */
+export function reportWalletCancelled(value: boolean) {
+  reportActionFailure(value ? CANCELLED_REASON : null)
 }
 
 /*

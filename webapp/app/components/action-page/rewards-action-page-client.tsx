@@ -22,6 +22,7 @@ import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
+import { reportActionFailure } from "@/app/lib/routers/wallet-steps"
 import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
 
 const DAY_MS = 86_400_000
@@ -141,8 +142,8 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       )
       setStage("success")
     } catch {
-      setOutcome({ tone: "error", title: "Something went wrong", message: "Could not redeem. Try again." })
-      setStage("error")
+      reportActionFailure("Could not redeem. Try again.")
+      setStage("review")
     } finally {
       setIsPending(false)
     }

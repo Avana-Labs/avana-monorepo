@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 import { useActionSubmit } from "../use-action-submit"
+import { actionFailure } from "@/app/lib/routers/wallet-steps"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
@@ -34,23 +35,20 @@ describe("useActionSubmit", () => {
     expect(result.current.stage).toBe("review")
   })
 
-  it("turns a failure into the plain-language banner and the error stage, ready to retry", async () => {
+  it("turns a failure into the review's failure notice with the plain-language reason, ready to retry", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     const { result } = renderHook(() => useSubmitFlow())
     await act(() => result.current.submit(async () => Promise.reject("not an Error")))
-    expect(result.current.stage).toBe("error")
+    expect(result.current.stage).toBe("review")
     expect(result.current.isPending).toBe(false)
-    expect(result.current.outcome).toEqual({
-      tone: "error",
-      title: "Something went wrong",
-      message: "Transaction was cancelled",
-    })
+    expect(result.current.outcome).toBeNull()
+    expect(actionFailure()).toBe("Transaction was cancelled")
 
-    // The same button retries from the error stage.
+    // The same button retries from the review, and the notice leaves.
     const retry = vi.fn(async () => {})
     await act(() => result.current.submit(retry))
     expect(retry).toHaveBeenCalledTimes(1)
-    expect(result.current.outcome).toBeNull()
+    expect(actionFailure()).toBeNull()
     error.mockRestore()
   })
 

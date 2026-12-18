@@ -25,7 +25,7 @@ import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
-import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { CANCELLED_REASON, resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
@@ -532,9 +532,13 @@ export function UmbrellaSidebar({
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
         outcome={
-          // A cancel in the wallet just gives the button back (B7).
-          currentTransaction?.error && !isWalletCancel(currentTransaction.error)
-            ? { tone: "error", title: "Transaction failed", message: currentTransaction.error }
+          // The one failure notice: a cancel in the wallet reads like any other failure.
+          currentTransaction?.error
+            ? {
+                tone: "error",
+                title: "Something went wrong",
+                message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
+              }
             : null
         }
       />

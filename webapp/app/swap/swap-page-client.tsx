@@ -58,6 +58,7 @@ import {
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
 
 
@@ -432,14 +433,11 @@ export function SwapPageClient({
       })
       setStage("success")
     } catch (error) {
-      // A rejection in the wallet goes quietly back to the form with the amounts kept, as Uniswap does (#41).
+      // Every failure reads the same: the review again with the amounts kept, and the failure notice under its buttons.
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) {
-        setStage("configure")
-        return
-      }
-      setOutcome({ tone: "error", message: error instanceof Error ? error.message : t("Swap failed.") })
-      setStage("error")
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
+      else reportActionFailure(error instanceof Error ? error.message : t("Swap failed."))
+      setStage("review")
     } finally {
       setIsPending(false)
     }

@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
 const preview: ActionPreviewUi = {
   allowed: true,
@@ -142,6 +143,31 @@ describe("action stage flow UI", () => {
   })
 
   // #18, #32 (Josue 12-15): no "Note" box on a review, whatever the warning says.
+  it("shows every failure as one notice under the review's buttons, a cancel in the wallet too", () => {
+    const { unmount } = render(
+      <ActionReviewStage title="Review deposit" preview={preview} primaryLabel="Deposit" onPrimary={() => undefined} onSecondary={() => undefined} />,
+    )
+    expect(screen.queryByTestId("action-failure-notice")).toBeNull()
+
+    act(() => reportWalletCancelled(true))
+    const notice = screen.getByTestId("action-failure-notice")
+    expect(notice.textContent).toBe("Something went wrongTransaction was cancelled")
+    // Under the buttons, and the amounts stay.
+    const button = screen.getByRole("button", { name: "Deposit" })
+    expect(button.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId("action-review-cancelled")).toBeNull()
+
+    act(() => reportActionFailure("Transaction reverted"))
+    expect(screen.getByTestId("action-failure-notice").textContent).toBe("Something went wrongTransaction reverted")
+
+    // Leaving the review clears the notice.
+    unmount()
+    render(
+      <ActionReviewStage title="Review deposit" preview={preview} primaryLabel="Deposit" onPrimary={() => undefined} onSecondary={() => undefined} />,
+    )
+    expect(screen.queryByTestId("action-failure-notice")).toBeNull()
+  })
+
   it("shows no Note box on review", () => {
     const note = "Cooldown applies to your full staking balance. Stake remains slashable during cooldown."
     render(

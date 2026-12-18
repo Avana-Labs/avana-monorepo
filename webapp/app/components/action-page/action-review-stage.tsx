@@ -1,7 +1,7 @@
 "use client"
 
 import { type ReactNode, useEffect, useSyncExternalStore } from "react"
-import { reportWalletCancelled, subscribeWalletCancelled, walletCancelled } from "@/app/lib/routers/wallet-steps"
+import { actionFailure, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
@@ -68,9 +68,9 @@ export function ActionReviewStage({
   contextCard?: ReactNode
 }) {
   const { t } = useTranslation()
-  const cancelledInWallet = useSyncExternalStore(subscribeWalletCancelled, walletCancelled, () => false)
-  // The note belongs to this review only: leaving it clears it.
-  useEffect(() => () => reportWalletCancelled(false), [])
+  const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
+  // The notice belongs to this review only: leaving it clears it.
+  useEffect(() => () => reportActionFailure(null), [])
   const networkCostLabel = useNetworkCostLabel(networkCost)
   // A preview that carries its own network cost (a swap quote's) keeps it.
   const summaryPreview =
@@ -160,12 +160,6 @@ export function ActionReviewStage({
         </label>
       ) : null}
 
-      {cancelledInWallet ? (
-        <p className="text-center text-[13px] text-muted-foreground" data-testid="action-review-cancelled">
-          {t("Cancelled in wallet")}
-        </p>
-      ) : null}
-
       <ActionFooter
         primaryLabel={primaryLabel}
         secondaryLabel={secondaryLabel}
@@ -180,6 +174,13 @@ export function ActionReviewStage({
         primaryPending={primaryPending}
         sticky
       />
+
+      {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}
+      {failure ? (
+        <div role="alert" data-testid="action-failure-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
+          <ActionOutcomeBanner tone="error" title="Something went wrong" message={failure} />
+        </div>
+      ) : null}
     </div>
   )
 }
