@@ -118,7 +118,7 @@ contract DeployLiveAaveForkTest is DeployScriptsIntegrationTest {
         );
         assertEq(m.ltvBps, 8400, "LTV: the lower of WBTC's and WETH's collateral factors on the Main Spoke");
         _use(avana, rm, m);
-        _stablePoolIsRefused();
+        _stablePoolTakesWethFactor(rm);
         // A rerun with everything on chain proposes nothing.
         _withStablePool = false;
         _writeConfig();
@@ -266,23 +266,20 @@ contract DeployLiveAaveForkTest is DeployScriptsIntegrationTest {
     }
 
     /// @dev Adding the USDC/WETH pool: Aave lists USDC on the Main Spoke for borrowing only (collateral factor 0), so
-    /// the LTV rule gives 0 and step 09 stops before it writes an operation the RiskModule would refuse.
-    function _stablePoolIsRefused() private {
+    /// the market takes WETH's collateral factor there.
+    function _stablePoolTakesWethFactor(
+        IRiskModule rm
+    ) private {
         _withStablePool = true;
         _writeConfig();
-        vm.setEnv("AVANA_LISTING_STEP", "markets");
-        try this.runListing() {
-            revert("09 listed a market at LTV 0");
-        } catch Error(string memory reason) {
-            assertEq(
-                reason, "uni-USDC-WETH-500: a token has collateral factor 0 on the reference Spoke, so the LTV is 0"
-            );
-        }
-    }
-
-    function runListing() external {
-        require(msg.sender == address(this));
-        _run("09-listing-markets (USDC pool)", "09_ListMarkets.s.sol:ListMarkets");
+        _safeStep("markets", "listing-markets");
+        IAaveV4Spoke spoke = IAaveV4Spoke(MAIN_SPOKE);
+        uint256 wethReserve = spoke.getReserveId(CORE_HUB, IAaveV4Hub(CORE_HUB).getAssetId(WETH));
+        uint16 wethFactor =
+            spoke.getDynamicReserveConfig(wethReserve, spoke.getReserve(wethReserve).dynamicConfigKey).collateralFactor;
+        assertGt(wethFactor, 0, "WETH counts as collateral on the Main Spoke");
+        IRiskModule.Market memory m = rm.getMarket(rm.marketsOf(bytes32(uint256(uint160(USDC_WETH_500)))).fullRange);
+        assertEq(m.ltvBps, wethFactor, "LTV: WETH's collateral factor, USDC being borrow-only on the Main Spoke");
     }
 
     // ─── Config: every Aave address literal, nothing of Aave deployed ───

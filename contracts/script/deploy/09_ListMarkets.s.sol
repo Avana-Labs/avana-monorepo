@@ -36,8 +36,9 @@ import {console2} from "forge-std/console2.sol";
 ///   reserve of `listing.debtReserves`, the fee (`parameters.globals`) and the keepers.
 /// - `markets`: the operation `listing-markets`: `listPool` for each pool not listed yet, with each token's reserve on
 ///   the Spoke's reference Spoke (the one reserve of that underlying there), at the listing tick of Aave's prices now and
-///   the LTV of the lower of the two tokens' collateral factors on the reference Spoke (a market's `eModeLtvBps`
-///   overrides it for a correlated pair). A hookless Uniswap v4 pool is registered on its LPVault first; a hooked one
+///   the LTV of the lower of the two tokens' collateral factors on the reference Spoke (the other token's when Aave
+///   lists one for borrowing only, the market's `ltvBps` when it lists both so; a market's `eModeLtvBps` overrides it
+///   for a correlated pair). A hookless Uniswap v4 pool is registered on its LPVault first; a hooked one
 ///   is registered by `04_DeployLoopHook`'s governance operation before.
 /// - `vault-tokens`: each listed market's VaultToken (decimals the RiskModule chose at listing) and LPOracle (the price
 ///   Spoke and reserves the market recorded), deployed by 03's deployer, and the operation `vault-token-roles` the DAO
@@ -199,12 +200,8 @@ contract ListMarkets is AccessOperations, CoreRecord {
             lp.reserveId1 = _priceReserve(referenceSpoke, p.token1);
             lp.listingTick = _listingTick(referenceSpoke, lp.reserveId0, lp.reserveId1, p.token0, p.token1);
             lp.ltvBps = _ltv(i, p, referenceSpoke, lp.reserveId0, lp.reserveId1);
-            // A token Aave lists for borrowing only has collateral factor 0: `listPool` would refuse the market when
-            // the operation executes, days after it was scheduled.
-            require(
-                lp.ltvBps != 0,
-                string.concat(p.name, ": a token has collateral factor 0 on the reference Spoke, so the LTV is 0")
-            );
+            // `listPool` refuses LTV 0 when the operation executes, days after it was scheduled: stop here instead.
+            require(lp.ltvBps != 0, string.concat(p.name, ": the LTV is 0"));
             _add(op, address(rm), abi.encodeCall(IRiskModule.listPool, (lp)), string.concat("listPool ", p.name));
             console2.log(string.concat(p.name, ": listing tick"), int256(lp.listingTick));
             console2.log(string.concat(p.name, ": LTV bps"), uint256(lp.ltvBps));
@@ -213,7 +210,8 @@ contract ListMarkets is AccessOperations, CoreRecord {
     }
 
     /// @notice The lower of the two tokens' collateral factors on the reference Spoke (each reserve's current dynamic
-    /// config), or the market's `eModeLtvBps` (correlated pairs).
+    /// config), the other token's when one is 0, the market's `ltvBps` when both are, or the market's `eModeLtvBps`
+    /// (correlated pairs).
     function _ltv(
         uint256 i,
         Pool memory p,
@@ -231,7 +229,18 @@ contract ListMarkets is AccessOperations, CoreRecord {
         }
         uint16 a = _collateralFactor(IAaveV4Spoke(referenceSpoke), reserveId0);
         uint16 b = _collateralFactor(IAaveV4Spoke(referenceSpoke), reserveId1);
-        return a < b ? a : b;
+        if (a != 0 && b != 0) return a < b ? a : b;
+        // Aave lists stablecoins, and each single-purpose Spoke's borrowed token, for borrowing only (collateral factor
+        // 0): a pool with one such token takes the other token's factor, a pool of two the market's `ltvBps`.
+        if (a != 0 || b != 0) return a != 0 ? a : b;
+        k = string.concat(".listing.markets[", vm.toString(i), "].ltvBps");
+        require(
+            vm.keyExistsJson(cfg, k),
+            string.concat(
+                p.name, ": both tokens have collateral factor 0 on the reference Spoke; set the market's ltvBps"
+            )
+        );
+        return uint16(vm.parseJsonUint(cfg, k));
     }
 
     function _collateralFactor(
