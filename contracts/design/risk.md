@@ -97,6 +97,8 @@ The full comparison of one to nine markets is in the [credit record](vault.md#al
 
 **The rule.** At each band edge, a position holds only one token. If the price leaves the position's range on the way to an edge, it already holds only one token. So an LP can become entirely its weaker token, and it must not borrow more than that token could on its own.
 
+**Borrow-only tokens.** Aave V4 lists stablecoins, and the borrowed token of each single-purpose Spoke, for borrowing only: collateral factor 0, a choice of what the Spoke lends rather than a measure of price risk. Read literally, the rule then gives 0 to every pool holding one (12 of 14 Ethereum Spokes in the December 2026 fork run, USDC/WETH on the Main Spoke included), which `listPool` refuses. A pool with one such token takes the other token's factor: the stable side carries less price risk than the other token, so the LP still never borrows more than the riskier token would alone. A pool of two such tokens (USDC/USDT) takes a factor the DAO sets for it at listing (`ltvBps` in the listing config), and step 09 stops with the pool's name when none is set.
+
 | Base ETH/USDC, $10,000 Stable ±0.3% position after ETH rises past its range (now ≈ $10,007 of USDC) | LTV | Borrowing power on that credit |
 |---|---|---|
 | **Lower of the two (chosen)** | 75% | the same as USDC on its own |
