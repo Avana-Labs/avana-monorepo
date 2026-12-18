@@ -19,6 +19,7 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -127,6 +128,8 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
   const undeployed = useNetworkModeUndeployed()
+  // Signed out: $0 figures and no dashes.
+  const guest = useTransactAccess() === "guest"
   if (loops.loading && !undeployed)
     return (
       <ListTabLoading
@@ -147,13 +150,13 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
         <TabStat label={t("Equity")} value={m(summary(totals.equityUsd))} />
         <TabStat
           label={t("Net APR")}
-          value={totals.netApyPct != null ? formatApy(totals.netApyPct) : "—"}
+          value={totals.netApyPct != null ? formatApy(totals.netApyPct) : guest ? formatApy(0) : "—"}
           tone={totals.netApyPct != null ? "positive" : undefined}
         />
         <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
         <TabStat
           label={t("Lowest health factor")}
-          value={totals.lowestHealthFactor == null ? "—" : formatHealthFactor(totals.lowestHealthFactor)}
+          value={totals.lowestHealthFactor == null ? (guest ? t("None") : "—") : formatHealthFactor(totals.lowestHealthFactor)}
         />
       </div>
 
