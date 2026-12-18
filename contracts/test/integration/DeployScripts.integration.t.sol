@@ -155,7 +155,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     /// @dev The test signs each written operation as the Safe or the DAO, as on mainnet, instead of the scripts.
     bool internal _signFromFiles;
 
-    function setUp() public {
+    function setUp() public virtual {
         // `AVANA_DEPLOY_TEST_RPC=http://127.0.0.1:8545` runs the same flow on a fork of a local anvil node.
         string memory rpc = vm.envOr("AVANA_DEPLOY_TEST_RPC", string(""));
         if (bytes(rpc).length != 0) vm.createSelectFork(rpc);
@@ -562,7 +562,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
 
     // ─── Config ───
 
-    function _config() internal returns (string memory) {
+    function _config() internal virtual returns (string memory) {
         return string.concat(
             string.concat(
                 '{"network":"',

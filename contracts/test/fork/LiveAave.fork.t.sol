@@ -12,7 +12,7 @@ import {IUniswapV4PoolManager, UniswapV4PoolKey} from "../../src/dependencies/un
 import {LoopExecutor} from "../../src/hooks/LoopExecutor.sol";
 import {LoopHook} from "../../src/hooks/LoopHook.sol";
 import {UniswapV4Integration} from "../../src/integrations/UniswapV4Integration.sol";
-import {UniswapV2RealPoolForkTest, UniswapV3RealPoolForkTest, UniswapV4RealPoolForkTest} from "./RealPools.fork.t.sol";
+import {UniswapV2RealPoolForkTest, UniswapV4RealPoolForkTest} from "./RealPools.fork.t.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 
 interface IForkV4Initialize {
@@ -25,13 +25,8 @@ interface IForkV4Initialize {
 /// @notice The real-pool suite with nothing of Aave deployed: Avana's contracts go onto Aave's own Core Hub and Main
 /// Spoke as they stand on mainnet at the pin. Aave's executor lists each VaultToken on the Core Hub and as a Main Spoke
 /// reserve priced by its LPOracle, and enables the AaveAdapter as a position manager, through Aave's configurators.
-/// The debt is the Main Spoke's own USDC reserve, drawn from the Core Hub's own liquidity.
-contract UniswapV3LiveAaveForkTest is UniswapV3RealPoolForkTest {
-    function _deployAaveWithMainnetFeeds() internal override {
-        _useLiveAave();
-    }
-}
-
+/// The debt is the Main Spoke's own USDC reserve, drawn from the Core Hub's own liquidity. The Uniswap v3 suite runs
+/// with the wallet actions in `LiveAaveActions.fork.t.sol`.
 contract UniswapV4LiveAaveForkTest is UniswapV4RealPoolForkTest {
     function _deployAaveWithMainnetFeeds() internal override {
         _useLiveAave();

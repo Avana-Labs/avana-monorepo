@@ -266,7 +266,7 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
         rm.registerSpoke(aave.cdpSpoke, aave.hub, IRiskModule.SpokeKind.Volatile, aave.lendSpoke);
         rm.addKeeper(keeper);
         rm.setFee(FEE_SHARE_BPS, feeRecipient);
-        rm.setDebtReserve(aave.cdpSpoke, debtReserveId);
+        if (debtReserveId != type(uint256).max) rm.setDebtReserve(aave.cdpSpoke, debtReserveId);
         vm.prank(aaveDao);
         IForkSpokeConfigurator(aave.spokeConfigurator).updatePositionManager(aave.cdpSpoke, address(adapter), true);
     }
@@ -287,7 +287,7 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
                 spoke: aave.cdpSpoke,
                 tickSpacing: spacing_,
                 listingTick: tick,
-                ltvBps: LTV_BPS,
+                ltvBps: _ltv(),
                 width: IRiskModule.Width(0, 0),
                 reserveId0: r0,
                 reserveId1: r1
@@ -359,9 +359,12 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
                 assetId,
                 address(m.oracle),
                 ForkReserveConfig(0, false, false, false, false),
-                ForkDynamicConfig(LTV_BPS, bonus, 0)
+                ForkDynamicConfig(_ltv(), bonus, 0)
             );
         vm.stopPrank();
+        if (refusal != bytes32(0)) {
+            vm.expectRevert(abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, id, refusal));
+        }
         rm.activateMarket(id, address(m.vt), address(m.oracle));
     }
 
@@ -373,8 +376,14 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
     }
 
     function _lpBonus() internal view returns (uint32) {
-        (uint32 a, uint32 b) = (_tokenBonus(lendUsdc), _tokenBonus(lendWeth));
+        (address t0, address t1) = _poolTokens();
+        (uint32 a, uint32 b) = (_tokenBonus(_lendReserve(t0)), _tokenBonus(_lendReserve(t1)));
         return a > b ? a : b;
+    }
+
+    /// @dev The LTV every market of the suite is listed with.
+    function _ltv() internal view virtual returns (uint16) {
+        return LTV_BPS;
     }
 
     // ─── Aave's own deployment ───
@@ -390,6 +399,8 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
     address internal constant LIVE_CORE_IR_STRATEGY = 0xAD88791B0F81D1FA242f637eB05bee0cbc53fe2f;
 
     bool internal liveAave;
+    /// @dev When set, the reason `activateMarket` must refuse the market with.
+    bytes32 internal refusal;
 
     /// @dev Aave's own Core Hub and Main Spoke as they stand on mainnet at the pin, nothing of Aave deployed: the Main
     /// Spoke is both the Spoke that takes the LP reserves and the LPOracle's reference Spoke, and its USDC reserve is
@@ -415,6 +426,12 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
         lendWeth = spoke.getReserveId(LIVE_CORE_HUB, hubView.getAssetId(WETH));
         debtReserveId = lendUsdc;
 
+        _checkExecutor();
+    }
+
+    /// @dev Aave's executor administers Aave's AccessManager and already holds the configurator roles the listing
+    /// calls take: nothing is granted here.
+    function _checkExecutor() internal view {
         AccessManager live = AccessManager(LIVE_AUTHORITY);
         (bool isAdmin,) = live.hasRole(0, LIVE_EXECUTOR);
         assertTrue(isAdmin, "Aave's executor administers its AccessManager");
@@ -424,12 +441,11 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
             IForkSpokeConfigurator.addReserve.selector,
             IForkSpokeConfigurator.updatePositionManager.selector
         ];
-        vm.startPrank(LIVE_EXECUTOR);
         for (uint256 i; i < sels.length; ++i) {
             address target = i < 2 ? LIVE_HUB_CONFIGURATOR : LIVE_SPOKE_CONFIGURATOR;
-            live.grantRole(live.getTargetFunctionRole(target, sels[i]), LIVE_EXECUTOR, 0);
+            (bool allowed, uint32 delay) = live.canCall(LIVE_EXECUTOR, target, sels[i]);
+            assertTrue(allowed && delay == 0, "the executor makes the listing calls at once");
         }
-        vm.stopPrank();
     }
 
     // ─── The AMM's part ───
@@ -464,7 +480,7 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
 
     function _lendReserve(
         address token
-    ) internal view returns (uint256) {
+    ) internal view virtual returns (uint256) {
         return token == USDC ? lendUsdc : lendWeth;
     }
 
@@ -562,7 +578,7 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
         Mkt memory m,
         uint256 credit
     ) internal view returns (uint256) {
-        return _oracleValue(m, credit) * LTV_BPS / 10_000 * 1e6 / _chainlink(USDC);
+        return _oracleValue(m, credit) * _ltv() / 10_000 * 1e6 / _chainlink(USDC);
     }
 
     function _borrow(
