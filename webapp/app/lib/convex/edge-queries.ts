@@ -35,7 +35,12 @@ export const EDGE_STALE_SECONDS = 300
 export function edgeQueryUrl(name: string, args: Record<string, unknown>): string {
   const base = process.env.NEXT_PUBLIC_EDGE_BLOB_BASE?.trim().replace(/\/+$/, "")
   if (base) return `${base}/${edgeSnapshotPath(name, args)}`
-  return `/api/q?f=${encodeURIComponent(name)}&a=${encodeURIComponent(JSON.stringify(args))}`
+  return `/api/q?f=${encodeURIComponent(name)}&a=${encodeURIComponent(stableArgs(args))}`
+}
+
+/** Args JSON with sorted keys, so one read has one edge cache key whatever order the caller built them in. */
+function stableArgs(args: Record<string, unknown>): string {
+  return JSON.stringify(Object.fromEntries(Object.keys(args).sort().map((k) => [k, args[k]])))
 }
 
 /** Same as services/convex/convex/lib/edgeSnapshotPath.ts: keep the two in step. */

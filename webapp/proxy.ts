@@ -26,9 +26,9 @@ export const config = {
     // Run on document requests; skip static assets and image optimization (they need no CSP and
     // stay cacheable). Also skip Next's prefetch requests.
     {
-      // Skip the error-report tunnel (`/monitoring`, app/monitoring/route.ts): a POST of SDK envelopes needs no CSP.
+      // Skip `/api/*`: JSON needs no CSP, and skipping lets an edge cache HIT answer at the edge. Skip the error-report tunnel (`/monitoring`, app/monitoring/route.ts): a POST of SDK envelopes needs no CSP.
       source:
-        "/((?!_next/static|_next/image|monitoring|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|txt|xml)$).*)",
+        "/((?!api/|_next/static|_next/image|monitoring|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|txt|xml)$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
