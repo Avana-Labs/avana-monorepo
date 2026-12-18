@@ -42,6 +42,8 @@ export type LendMarket = {
   liquidityIndex: number
   lastAccrualTimestamp: number
   priceUpdatedAt: number
+  /** Preview (M34): the supply APY (and a zero utilization) is the market's preview (`lib/preview-series`). */
+  preview?: boolean
 }
 
 export type LendPositionStatus = "active" | "closed"

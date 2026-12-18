@@ -41,6 +41,9 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * lib/detail-page/collateral-bands-server.ts, borrow/components/collateral-pools-table.tsx, borrow/borrow-page-hero.tsx,
  * borrow/markets/[marketId]/page.tsx and pool-detail-client.tsx, lib/borrow-detail/pool-key-stats.ts and types.ts,
  * borrow/_detail/pool-sections/KeyStatisticsPanel.tsx,
+ * lib/data/providers/lend/source.ts, lib/lend-system/read-model.ts and model/types.ts, lend/components/lend-asset-spokes.tsx,
+ * lib/lend-detail/convex-detail.ts and detail-base.ts, lend/markets/[marketId]/market-detail-client.tsx,
+ * borrow/_detail/pool-sections/QuickStatsGrid.tsx,
  * components/preview-figure.tsx, loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
  * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
  */
@@ -319,6 +322,42 @@ export function hotMarketPreviewSlugs(
 export function lendPreviewSupplyApy(symbol: string, marketId: string): number | null {
   const borrowApy = sandboxTokenBorrowApy(symbol)
   return borrowApy == null ? null : borrowApy * (previewUtilizationPct(marketId) / 100) * 0.9
+}
+
+type LendPreviewMarket = {
+  marketId: string
+  asset: { symbol: string }
+  supplyApy: number
+  rewardsApy: number
+  totalApy: number
+  utilization: number
+  preview?: boolean
+}
+
+/**
+ * A chain's Lend market (the Earn list, its page and the Deposit card) while nobody borrows its token: its preview
+ * supply APY, as Hot markets shows it, and a preview utilization when its own is zero. Deposits and liquidity stay
+ * real, and a market already earning, or with no configured rate, is returned as it is. Chain only.
+ */
+export function withLendMarketPreview<T extends LendPreviewMarket>(market: T): T {
+  if (market.supplyApy > 0) return market
+  const supplyApy = lendPreviewSupplyApy(market.asset.symbol, market.marketId)
+  if (supplyApy == null || !(supplyApy > 0)) return market
+  return {
+    ...market,
+    supplyApy,
+    totalApy: supplyApy + market.rewardsApy,
+    utilization: market.utilization > 0 ? market.utilization : previewUtilizationPct(market.marketId) / 100,
+    preview: true,
+  }
+}
+
+/** A Lend state's markets, each read through `withLendMarketPreview`; the state itself is not changed. */
+export function withLendMarketsPreview<S extends { markets: Record<string, LendPreviewMarket> }>(state: S): S {
+  return {
+    ...state,
+    markets: Object.fromEntries(Object.entries(state.markets).map(([id, market]) => [id, withLendMarketPreview(market)])),
+  }
 }
 
 function hotMarketPreviewPct(

@@ -7,6 +7,7 @@ import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { QuickStatsProduct } from "@/app/lib/detail-page/live-quick-stats"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PreviewMark } from "./KeyStatisticsPanel"
 import { formatTokenPrice } from "@/app/lib/prices/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { humanPairRate } from "@/app/lib/borrow-detail/formatters"
@@ -22,6 +23,8 @@ type QuickStatLike = {
   progressPct?: number
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
+  /** Preview (M34): the value is the market's preview figure; the label says so. */
+  preview?: boolean
 }
 
 type Props = {
@@ -72,7 +75,9 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
         return (
           <article key={stat.id} className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="text-[13px] font-normal leading-snug text-muted-foreground">{t(stat.label)}</span>
+              <span className="text-[13px] font-normal leading-snug text-muted-foreground">
+                {t(stat.label)} <PreviewMark preview={stat.preview} />
+              </span>
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">

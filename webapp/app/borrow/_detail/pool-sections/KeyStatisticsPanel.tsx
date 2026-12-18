@@ -28,7 +28,7 @@ export type KeyStat = {
 }
 
 /** Preview (M34): the small muted "Preview" after a figure's label. */
-function PreviewMark({ preview }: { preview?: boolean }) {
+export function PreviewMark({ preview }: { preview?: boolean }) {
   const { t } = useTranslation()
   return preview ? <span data-preview-label="">· {t("Preview")}</span> : null
 }

@@ -8,6 +8,8 @@ import { buildLendPageData, withFeaturedSparklines } from "@/app/lib/lend-system
 import { mergeConvexLendSnapshots } from "@/app/lib/lend-system/market-hydration"
 import { fetchLendMarketSnapshots, fetchLendSparklines } from "@/app/lib/lend-system/market-hydration-server"
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
+import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { withLendMarketsPreview } from "@/app/lib/preview-series"
 import type { LendPageData } from "./types"
 
 export type LendPageSource = {
@@ -21,7 +23,8 @@ const source = createMarketPageSource({
   fetchSnapshots: fetchLendMarketSnapshots,
   mergeSnapshots: mergeConvexLendSnapshots,
   readPageData: async (state, walletId) => {
-    const page = buildLendPageData(walletId, state)
+    // Preview (M34): a chain's market nobody borrows from yet shows its preview supply APY and utilization.
+    const page = buildLendPageData(walletId, (await isSandboxRequest()) ? state : withLendMarketsPreview(state))
     return withFeaturedSparklines(page, await fetchLendSparklines(page.featuredSequence))
   },
 })
