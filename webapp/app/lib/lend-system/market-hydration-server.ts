@@ -1,5 +1,5 @@
 import "server-only"
-import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
+import { publicConvexClient as convexClient, isNoDeploymentError, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { api } from "@/convex/_generated/api"
 import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
@@ -57,42 +57,47 @@ export async function fetchLendMarketSnapshots(): Promise<LendConvexSnapshot[]> 
   const client = convexClient()
   if (!client) return []
   try {
-    const [rows, priceSnapshot] = await Promise.all([
-      client.query(api.markets.listLendMarketSnapshots, {}),
-      client.query(api.prices.getPriceSnapshot, {}),
-    ])
-    const priceBySymbol = new Map(
-      priceSnapshot.prices
-        .filter((row) => isUsableConvexPrice(row, Date.now(), priceSnapshot.status.invalidAfterMs))
-        .map((row) => [row.symbol.trim().toLowerCase(), row] as const),
-    )
-    return rows.map((row) => {
-      const price = priceBySymbol.get(row.symbol.trim().toLowerCase())
-      return {
-        slug: row.slug,
-        scope: row.scope,
-        name: row.name,
-        symbol: row.symbol,
-        // Without these the list groups every row under "Other Assets" and drops the Hub and chain.
-        ...(row.category ? { category: row.category } : {}),
-        ...(row.hubId ? { hubId: row.hubId } : {}),
-        ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
-        ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
-        reserveFactorPct: row.reserveFactorPct,
-        rewardsApyPct: row.rewardsApyPct,
-        assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd,
-        priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
-        suppliedUsd: row.suppliedUsd,
-        borrowedUsd: row.borrowedUsd,
-        availableUsd: row.availableUsd,
-        utilizationPct: row.utilizationPct,
-        supplyApyPct: row.supplyApyPct,
-      }
-    })
+    return await readLendMarketSnapshots(client)
   } catch (error) {
     reportServerFetchFailure("fetchLendMarketSnapshots", error)
     return []
   }
+}
+
+/** The same snapshots through a given reader; throws when unreachable, so a cache never keeps a failed read. */
+export async function readLendMarketSnapshots(client: PublicReadClient): Promise<LendConvexSnapshot[]> {
+  const [rows, priceSnapshot] = await Promise.all([
+    client.query(api.markets.listLendMarketSnapshots, {}),
+    client.query(api.prices.getPriceSnapshot, {}),
+  ])
+  const priceBySymbol = new Map(
+    priceSnapshot.prices
+      .filter((row) => isUsableConvexPrice(row, Date.now(), priceSnapshot.status.invalidAfterMs))
+      .map((row) => [row.symbol.trim().toLowerCase(), row] as const),
+  )
+  return rows.map((row) => {
+    const price = priceBySymbol.get(row.symbol.trim().toLowerCase())
+    return {
+      slug: row.slug,
+      scope: row.scope,
+      name: row.name,
+      symbol: row.symbol,
+      // Without these the list groups every row under "Other Assets" and drops the Hub and chain.
+      ...(row.category ? { category: row.category } : {}),
+      ...(row.hubId ? { hubId: row.hubId } : {}),
+      ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
+      ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
+      reserveFactorPct: row.reserveFactorPct,
+      rewardsApyPct: row.rewardsApyPct,
+      assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd,
+      priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
+      suppliedUsd: row.suppliedUsd,
+      borrowedUsd: row.borrowedUsd,
+      availableUsd: row.availableUsd,
+      utilizationPct: row.utilizationPct,
+      supplyApyPct: row.supplyApyPct,
+    }
+  })
 }
 
 /** Each Lend market's supply APY (percent) for the last 24 hours, hourly, by slug. Empty when unreachable. */
@@ -100,12 +105,21 @@ export async function fetchLendSparklines(slugs: readonly string[]): Promise<Rec
   const client = convexClient()
   if (!client || slugs.length === 0) return {}
   try {
-    const rows = await client.query(api.markets.getLendSparklines, { slugs: [...slugs] })
-    return Object.fromEntries(rows.map(({ slug, points, timestamps }) => [slug, { points, timestamps }]))
+    return await readLendSparklines(client, slugs)
   } catch (error) {
     reportServerFetchFailure("fetchLendSparklines", error)
     return {}
   }
+}
+
+/** The same sparklines through a given reader; throws when unreachable, so a cache never keeps a failed read. */
+export async function readLendSparklines(
+  client: PublicReadClient,
+  slugs: readonly string[],
+): Promise<Record<string, { points: number[]; timestamps?: number[] }>> {
+  if (slugs.length === 0) return {}
+  const rows = await client.query(api.markets.getLendSparklines, { slugs: [...slugs] })
+  return Object.fromEntries(rows.map(({ slug, points, timestamps }) => [slug, { points, timestamps }]))
 }
 
 /** Latest-day reference snapshot for one lend market (slug-scoped). */
