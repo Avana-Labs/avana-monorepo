@@ -15,6 +15,11 @@ export const QUEST_POINTS: Readonly<Record<string, number>> = {
   "first-repay": 30,
   "supply-500-lend": 100,
   "pledge-uniswap-v3-position": 60,
+  // Swap, Loop and Umbrella: with these every quest a wallet can do alone adds up to the 1,000 points one redemption
+  // step costs (`DEFAULT_REDEMPTION.pointsPerStep`), so a new wallet can redeem without inviting anyone.
+  "first-swap": 125,
+  "stake-umbrella": 200,
+  "first-loop": 300,
 };
 
 /** The quest a recorded on-chain log completes: a Lend supply, a borrow, a repay or a pledge by the wallet. */
@@ -40,6 +45,9 @@ export const QUEST_OF_INTENT_KIND: Readonly<Record<string, string>> = {
   repayWithCollateral: "first-repay",
   pledge: "pledge-uniswap-v3-position",
   addCollateral: "pledge-uniswap-v3-position",
+  swap: "first-swap",
+  loop: "first-loop",
+  stake: "stake-umbrella",
 };
 
 /** Lend supply that completes the volume quest, in USD. */
@@ -77,6 +85,8 @@ export async function awardPoints(
     questIds,
     updatedAt: Date.now(),
   };
+  // Quest and fee points together: what the leaderboard ranks by (`rewardTotals.by_points`).
+  Object.assign(next, { points: next.questPoints + next.feePoints });
   if (totals) await ctx.db.patch(totals._id, next);
   else await ctx.db.insert("rewardTotals", { wallet, ...next });
   await checkRewardsReady(ctx, wallet, Date.now());

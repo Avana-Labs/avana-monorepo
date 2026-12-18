@@ -2623,6 +2623,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Rechercher par nom, symbole ou pool",
   "No {pair} LP": "Aucun LP {pair}",
   "How does Umbrella staking work?": "Comment fonctionne le staking Umbrella ?",
+  "Wallets ranked by points.": "Portefeuilles classés par points.",
+  "Connect a wallet to see your rank.": "Connectez un portefeuille pour voir votre rang.",
+  "Points earned": "Points gagnés",
+  "Quests done": "Quêtes terminées",
 }
 
 export default dict

@@ -1019,8 +1019,12 @@ export default defineSchema({
     /** Points spent on redemptions so far. */
     redeemedPoints: v.optional(v.number()),
     questIds: v.array(v.string()),
+    /** Quest and fee points together, kept with every award: the leaderboard's order (absent on rows from before it). */
+    points: v.optional(v.number()),
     updatedAt: v.number(),
-  }).index("by_wallet", ["wallet"]),
+  })
+    .index("by_wallet", ["wallet"])
+    .index("by_points", ["points"]),
 
   /** Per invite-code owner, the wallets it invited and how many of them are active (lib/referrals.ts): the leaderboard. */
   referralTotals: defineTable({

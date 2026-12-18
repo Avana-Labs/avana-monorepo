@@ -2574,6 +2574,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "按名称、符号或池搜索",
   "No {pair} LP": "无 {pair} LP",
   "How does Umbrella staking work?": "Umbrella 质押如何运作？",
+  "Wallets ranked by points.": "按积分排名的钱包。",
+  "Connect a wallet to see your rank.": "连接钱包以查看您的排名。",
+  "Points earned": "已获积分",
+  "Quests done": "已完成任务",
 }
 
 export default dict

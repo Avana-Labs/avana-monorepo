@@ -7,7 +7,8 @@
 
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { query } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation, query } from "../_generated/server";
 import { QUEST_RULES_SINCE_MS } from "./backfillStore.ts";
 import { activeRedemptions, pointBalance, redemptionRules, type RedemptionRules } from "../lib/redemption.ts";
 
@@ -115,5 +116,74 @@ export const history = query({
     const carried = before && before.at === nextAt ? [...skip] : [];
     const continueCursor = JSON.stringify({ at: nextAt, skip: [...carried, ...page.filter((x) => x.row.at === nextAt).map((x) => x.id)] });
     return { page: page.map((x) => x.row), isDone, continueCursor };
+  },
+});
+
+/** Rows the points leaderboard lists. */
+const BOARD_SIZE = 100;
+/** Rows read to place a wallet below the listed ones; past that its rank reads as this many or lower. */
+const BOARD_RANK_SCAN = 1_000;
+
+export interface PointsBoardRow {
+  readonly rank: number;
+  readonly wallet: string;
+  /** Quest and fee points together. */
+  readonly points: number;
+  /** Quests completed. */
+  readonly quests: number;
+  /** Wallets it invited. */
+  readonly invited: number;
+}
+
+/**
+ * The points leaderboard: every wallet with quest or fee points, the top 100 by those points, ties sharing a rank.
+ * `me` is the given wallet's own place, always there when a wallet is given (0 points ranks after every listed
+ * wallet), so the board never reads empty to a connected wallet. Public like `summary`: every source is chain
+ * activity or the wallet's own first visit.
+ */
+export const leaderboard = query({
+  args: { wallet: v.optional(v.string()) },
+  handler: async (ctx, { wallet }): Promise<{ rows: PointsBoardRow[]; me: Omit<PointsBoardRow, "wallet"> | null }> => {
+    if (wallet !== undefined && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
+    const pointsOf = (r: { points?: number; questPoints: number; feePoints: number }) => r.points ?? r.questPoints + r.feePoints;
+    // Rows from before `points` was kept sort last in the index: read past the listed size and order by the sum.
+    const read = await ctx.db.query("rewardTotals").withIndex("by_points").order("desc").take(BOARD_SIZE * 2);
+    const top = read.filter((r) => pointsOf(r) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || (a.wallet < b.wallet ? -1 : 1)).slice(0, BOARD_SIZE);
+    const invitedOf = async (owner: string) =>
+      (await ctx.db.query("referralTotals").withIndex("by_owner", (q) => q.eq("owner", owner)).unique())?.invited ?? 0;
+    const rows = await Promise.all(
+      top.map(async (r) => ({
+        rank: top.findIndex((x) => pointsOf(x) === pointsOf(r)) + 1,
+        wallet: r.wallet,
+        points: pointsOf(r),
+        quests: r.questIds.length,
+        invited: await invitedOf(r.wallet),
+      })),
+    );
+    if (!wallet) return { rows, me: null };
+    const w = wallet.toLowerCase();
+    const listed = rows.find((r) => r.wallet === w);
+    if (listed) return { rows, me: { rank: listed.rank, points: listed.points, quests: listed.quests, invited: listed.invited } };
+    const mine = await ctx.db.query("rewardTotals").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique();
+    const points = mine ? pointsOf(mine) : 0;
+    const ahead = await ctx.db.query("rewardTotals").withIndex("by_points", (q) => q.gt("points", points)).take(BOARD_RANK_SCAN);
+    return { rows, me: { rank: Math.max(ahead.length, rows.filter((r) => r.points > points).length) + 1, points, quests: mine?.questIds.length ?? 0, invited: await invitedOf(w) } };
+  },
+});
+
+/**
+ * One-off: fills `rewardTotals.points` on the rows from before it was kept, a page at a time (run once after the field
+ * was added; every later award keeps it in step).
+ */
+export const backfillPoints = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }): Promise<{ rows: number; done: boolean }> => {
+    const page = await ctx.db.query("rewardTotals").paginate({ numItems: 200, cursor: cursor ?? null });
+    for (const row of page.page) {
+      const points = row.questPoints + row.feePoints;
+      if (row.points !== points) await ctx.db.patch(row._id, { points });
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.wallet.rewards.backfillPoints, { cursor: page.continueCursor });
+    return { rows: page.page.length, done: page.isDone };
   },
 });

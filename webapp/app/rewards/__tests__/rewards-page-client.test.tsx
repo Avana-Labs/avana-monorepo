@@ -50,7 +50,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   }),
 }))
 
-import { RewardsPageClient } from "@/app/rewards/rewards-page-client"
+import { PointsLeaderboardPanel, RewardsPageClient } from "@/app/rewards/rewards-page-client"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import { questsByTab } from "@/app/lib/data/rewards/quests"
@@ -175,7 +175,9 @@ describe("Rewards in Sandbox", () => {
     renderPage("history")
     expect(screen.queryByText(/Connect a wallet/)).toBeNull()
     expect(screen.getByText("Fees paid")).toBeInTheDocument()
-    expect(screen.getByText("Quest")).toBeInTheDocument()
+    // A quest row names its quest, not just "Quest".
+    expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
+    expect(screen.queryByText("Quest")).toBeNull()
     expect(screen.getByText("+41")).toBeInTheDocument()
   })
 
@@ -196,6 +198,27 @@ describe("Rewards in Sandbox", () => {
     renderPage("leaderboard")
     expect(screen.getByText("#2", { selector: "span" })).toBeInTheDocument()
     expect(screen.getByText("(You)")).toBeInTheDocument()
+  })
+})
+
+describe("Rewards leaderboard on a chain", () => {
+  const OTHER = "0x00000000000000000000000000000000000000a1"
+  const board = (me: object | null) => ({
+    "wallet/rewards:leaderboard": { rows: [{ rank: 1, wallet: OTHER, points: 325, quests: 2, invited: 1 }], me },
+  })
+
+  it("ranks every wallet by points and pins the connected wallet's own row on top, never an empty board", () => {
+    state.sandbox = false
+    state.reads = { ...state.reads, ...board({ rank: 2, points: 0, quests: 0, invited: 0 }) }
+    render(<PointsLeaderboardPanel wallet="0x00000000000000000000000000000000000000B2" />)
+    const rows = within(screen.getByTestId("points-leaderboard")).getAllByRole("row").slice(1)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveAttribute("data-mine", "true")
+    expect(rows[0]).toHaveTextContent("#2")
+    expect(rows[0]).toHaveTextContent("(You)")
+    expect(rows[1]).toHaveTextContent("#1")
+    expect(rows[1]).toHaveTextContent("325")
+    expect(screen.queryByText(/No referrals yet/)).toBeNull()
   })
 })
 

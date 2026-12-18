@@ -2566,6 +2566,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Ad, sembol veya havuz ara",
   "No {pair} LP": "{pair} LP yok",
   "How does Umbrella staking work?": "Umbrella staking nasıl çalışır?",
+  "Wallets ranked by points.": "Puana göre sıralanan cüzdanlar.",
+  "Connect a wallet to see your rank.": "Sıranı görmek için bir cüzdan bağla.",
+  "Points earned": "Kazanılan puan",
+  "Quests done": "Tamamlanan görevler",
 }
 
 export default dict

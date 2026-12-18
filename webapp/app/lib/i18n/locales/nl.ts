@@ -2573,6 +2573,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Zoek op naam, symbool of pool",
   "No {pair} LP": "Geen {pair}-LP",
   "How does Umbrella staking work?": "Hoe werkt staken in Umbrella?",
+  "Wallets ranked by points.": "Wallets gerangschikt op punten.",
+  "Connect a wallet to see your rank.": "Verbind een wallet om je rang te zien.",
+  "Points earned": "Verdiende punten",
+  "Quests done": "Voltooide opdrachten",
 }
 
 export default dict

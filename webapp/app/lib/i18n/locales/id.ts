@@ -2568,6 +2568,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Cari nama, simbol, atau pool",
   "No {pair} LP": "Tidak ada LP {pair}",
   "How does Umbrella staking work?": "Bagaimana staking Umbrella bekerja?",
+  "Wallets ranked by points.": "Dompet diurutkan menurut poin.",
+  "Connect a wallet to see your rank.": "Hubungkan dompet untuk melihat peringkat Anda.",
+  "Points earned": "Poin diperoleh",
+  "Quests done": "Misi selesai",
 }
 
 export default dict

@@ -2592,6 +2592,10 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "名前、シンボル、プールで検索",
   "No {pair} LP": "{pair} LPなし",
   "How does Umbrella staking work?": "Umbrella のステーキングの仕組みは？",
+  "Wallets ranked by points.": "ポイント順のウォレット。",
+  "Connect a wallet to see your rank.": "ウォレットを接続して順位を確認。",
+  "Points earned": "獲得ポイント",
+  "Quests done": "完了クエスト",
 }
 
 export default dict
