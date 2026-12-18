@@ -119,9 +119,13 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   const venue = pool.feeTier ?? ""
-  const premium = Number.isFinite(pool.riskPremiumBps)
-    ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
-    : `${t("Premium")}: —`
+  // A zero premium is not captioned ("Premium: 0.00%" says nothing): the row keeps its fee tier alone, or no caption.
+  const premium =
+    pool.riskPremiumBps === 0
+      ? ""
+      : Number.isFinite(pool.riskPremiumBps)
+        ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
+        : `${t("Premium")}: —`
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />
   )
@@ -154,7 +158,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           </span>
         </MorphPart>
       }
-      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} /> : premium}
+      caption={venue && premium ? <HoverFlip front={venue} back={premium} touch={venue} /> : venue || premium}
       // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />

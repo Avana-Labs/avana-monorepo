@@ -104,6 +104,20 @@ describe("Collateral table on phones", () => {
     expect(real.table.querySelector("[data-preview-label]")).toBeNull()
   })
 
+  it("captions no zero premium: a Loop-type row without a fee tier has no caption, a premium still shows", () => {
+    const zero = { ...pool, feeTier: undefined, riskPremiumBps: 0 } as unknown as BorrowPoolRow
+    const zeroGroups = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [zero] }] }] as unknown as DexGroup[]
+    expect(renderTable(vi.fn(), zeroGroups).table.textContent).not.toContain("Premium")
+    cleanup()
+    const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
+    const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
+    expect(tiered).toContain("0.30%")
+    expect(tiered).not.toContain("Premium")
+    cleanup()
+    const paid = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, riskPremiumBps: 20 }] }] }]
+    expect(renderTable(vi.fn(), paid as unknown as DexGroup[]).table.textContent).toContain("Premium: 0.20%")
+  })
+
   it("hides Total Pledged, Max LTV, Utilization and the action below the width each fits from; # stays", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
