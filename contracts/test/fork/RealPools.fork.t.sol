@@ -314,8 +314,13 @@ abstract contract RealPoolForkBase is MainnetStackFixture {
         _borrow(wallet, m, amount);
         assertEq(IERC20(USDC).balanceOf(wallet) - before, amount);
 
+        // On a Hub whose debt index has moved, Aave rounds the debt up: the wallet owes a unit or two over the draw.
+        uint256 debt = spoke.getUserTotalDebt(debtReserveId, account);
+        assertGe(debt, amount);
+        assertLe(debt - amount, 2, "debt is the draw, rounded up");
+        deal(USDC, wallet, IERC20(USDC).balanceOf(wallet) + debt - amount);
         vm.startPrank(wallet);
-        IERC20(USDC).forceApprove(address(adapter), amount);
+        IERC20(USDC).forceApprove(address(adapter), debt);
         adapter.repay(m.id, debtReserveId, type(uint256).max, wallet);
         assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "debt repaid");
         adapter.withdraw(key, type(uint128).max, 0, 0, wallet);
@@ -444,7 +449,7 @@ abstract contract RealPoolForkBase is MainnetStackFixture {
         uint256 feeUsd = _usd(r.fee0, r.fee1);
         assertGe(paidUsd, repaidUsd, "the liquidator is paid at least the debt it repaid");
         // With the pool at the fair price the payout is the seized units' worth: at most Aave's maximum bonus.
-        if (atFairPrice) assertLe(paidUsd + feeUsd, repaidUsd * (MAX_BONUS + 30) / 10_000, "and at most the bonus");
+        if (atFairPrice) assertLe(paidUsd + feeUsd, repaidUsd * (_lpBonus() + 30) / 10_000, "and at most the bonus");
         // The receiver holds the payout, and the unspent debt asset Aave did not take.
         uint256 refund = debt - r.debtRepaid;
         assertEq(IERC20(token0).balanceOf(liquidator), r.amount0 + (token0 == USDC ? refund : 0), "token0 paid");
@@ -692,7 +697,7 @@ contract UniswapV4RealPoolForkTest is RealPoolForkBase {
     bytes32 internal poolId;
     UniswapV4PoolActor internal actor;
 
-    function setUp() public {
+    function setUp() public virtual {
         _forkMainnet();
         _deployAaveWithMainnetFeeds();
         am = new AccessManager(address(this));

@@ -178,7 +178,7 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
 
     /// @dev Aave V4 with USDC and WETH on the Lend Spoke at Chainlink's prices, USDC borrowable on the CDP Spoke, one
     /// liquidation config on both Spokes and a USDC credit line supplied.
-    function _deployAaveWithMainnetFeeds() internal {
+    function _deployAaveWithMainnetFeeds() internal virtual {
         _deployAaveV4();
         spoke = IAaveV4Spoke(aave.cdpSpoke);
         IAaveV4Hub hubView = IAaveV4Hub(aave.hub);
@@ -336,6 +336,8 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
         );
         IAaveV4Hub hubView = IAaveV4Hub(aave.hub);
         bytes memory irData = abi.encode(ForkInterestRateData(9000, 0, 400, 6000));
+        // An LP reserve copies the higher max liquidation bonus of its two tokens on the reference Spoke.
+        uint32 bonus = _lpBonus();
         vm.startPrank(aaveDao);
         uint256 assetId = IForkHubConfigurator(aave.hubConfigurator)
             .addAssetWithDecimals(
@@ -357,10 +359,77 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
                 assetId,
                 address(m.oracle),
                 ForkReserveConfig(0, false, false, false, false),
-                ForkDynamicConfig(LTV_BPS, MAX_BONUS, 0)
+                ForkDynamicConfig(LTV_BPS, bonus, 0)
             );
         vm.stopPrank();
         rm.activateMarket(id, address(m.vt), address(m.oracle));
+    }
+
+    function _tokenBonus(
+        uint256 reserveId
+    ) internal view returns (uint32) {
+        IAaveV4Spoke ref = IAaveV4Spoke(aave.lendSpoke);
+        return ref.getDynamicReserveConfig(reserveId, ref.getReserve(reserveId).dynamicConfigKey).maxLiquidationBonus;
+    }
+
+    function _lpBonus() internal view returns (uint32) {
+        (uint32 a, uint32 b) = (_tokenBonus(lendUsdc), _tokenBonus(lendWeth));
+        return a > b ? a : b;
+    }
+
+    // ─── Aave's own deployment ───
+
+    address internal constant LIVE_AUTHORITY = 0x08aE3BE30958cDd1847ec58fFfd4C451a87fDF01;
+    address internal constant LIVE_EXECUTOR = 0x5300A1a15135EA4dc7aD5a167152C01EFc9b192A;
+    address internal constant LIVE_CORE_HUB = 0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9;
+    address internal constant LIVE_MAIN_SPOKE = 0x94e7A5dCbE816e498b89aB752661904E2F56c485;
+    address internal constant LIVE_MAIN_SPOKE_ORACLE = 0x99B2B6CEa9C3D2fd8F4d90f86741C44B212a6127;
+    address internal constant LIVE_HUB_CONFIGURATOR = 0x1F0753480bB03EaA00863224602267B7E0525C3d;
+    address internal constant LIVE_SPOKE_CONFIGURATOR = 0x9BFFf48BFb5A7AE70c348d4d4cb97E8DEFa5389a;
+    address internal constant LIVE_TREASURY_SPOKE = 0xB9B0b8616f6Bf6841972a52058132BE08d723155;
+    address internal constant LIVE_CORE_IR_STRATEGY = 0xAD88791B0F81D1FA242f637eB05bee0cbc53fe2f;
+
+    bool internal liveAave;
+
+    /// @dev Aave's own Core Hub and Main Spoke as they stand on mainnet at the pin, nothing of Aave deployed: the Main
+    /// Spoke is both the Spoke that takes the LP reserves and the LPOracle's reference Spoke, and its USDC reserve is
+    /// the debt. Aave governance is its executor, the AccessManager's admin, holding the configurator roles an AIP runs
+    /// with.
+    function _useLiveAave() internal {
+        liveAave = true;
+        aaveDao = LIVE_EXECUTOR;
+        aave.accessManager = LIVE_AUTHORITY;
+        aave.hub = LIVE_CORE_HUB;
+        aave.cdpSpoke = LIVE_MAIN_SPOKE;
+        aave.lendSpoke = LIVE_MAIN_SPOKE;
+        aave.cdpOracle = LIVE_MAIN_SPOKE_ORACLE;
+        aave.lendOracle = LIVE_MAIN_SPOKE_ORACLE;
+        aave.hubConfigurator = LIVE_HUB_CONFIGURATOR;
+        aave.spokeConfigurator = LIVE_SPOKE_CONFIGURATOR;
+        aave.treasurySpoke = LIVE_TREASURY_SPOKE;
+        aave.irStrategy = LIVE_CORE_IR_STRATEGY;
+        spoke = IAaveV4Spoke(LIVE_MAIN_SPOKE);
+        IAaveV4Hub hubView = IAaveV4Hub(LIVE_CORE_HUB);
+        usdcAssetId = hubView.getAssetId(USDC);
+        lendUsdc = spoke.getReserveId(LIVE_CORE_HUB, usdcAssetId);
+        lendWeth = spoke.getReserveId(LIVE_CORE_HUB, hubView.getAssetId(WETH));
+        debtReserveId = lendUsdc;
+
+        AccessManager live = AccessManager(LIVE_AUTHORITY);
+        (bool isAdmin,) = live.hasRole(0, LIVE_EXECUTOR);
+        assertTrue(isAdmin, "Aave's executor administers its AccessManager");
+        bytes4[4] memory sels = [
+            IForkHubConfigurator.addAssetWithDecimals.selector,
+            IForkHubConfigurator.addSpoke.selector,
+            IForkSpokeConfigurator.addReserve.selector,
+            IForkSpokeConfigurator.updatePositionManager.selector
+        ];
+        vm.startPrank(LIVE_EXECUTOR);
+        for (uint256 i; i < sels.length; ++i) {
+            address target = i < 2 ? LIVE_HUB_CONFIGURATOR : LIVE_SPOKE_CONFIGURATOR;
+            live.grantRole(live.getTargetFunctionRole(target, sels[i]), LIVE_EXECUTOR, 0);
+        }
+        vm.stopPrank();
     }
 
     // ─── The AMM's part ───
@@ -401,7 +470,9 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
 
     function _feed(
         address token
-    ) internal pure returns (address) {
+    ) internal view virtual returns (address) {
+        // On Aave's own Spoke the price source is whatever Aave listed the reserve with.
+        if (liveAave) return IAaveV4Oracle(aave.lendOracle).getReserveSource(_lendReserve(token));
         return token == USDC ? FEED_USDC : FEED_ETH;
     }
 
@@ -466,8 +537,9 @@ abstract contract MainnetStackFixture is AaveV4Fixture {
     function _moveEthPrice(
         int256 bps
     ) internal {
-        int256 p = IForkChainlinkFeed(FEED_ETH).latestAnswer();
-        vm.mockCall(FEED_ETH, abi.encodeWithSignature("latestAnswer()"), abi.encode(p * (10_000 + bps) / 10_000));
+        address feed = _feed(WETH);
+        int256 p = IForkChainlinkFeed(feed).latestAnswer();
+        vm.mockCall(feed, abi.encodeWithSignature("latestAnswer()"), abi.encode(p * (10_000 + bps) / 10_000));
     }
 
     function _pledge(
