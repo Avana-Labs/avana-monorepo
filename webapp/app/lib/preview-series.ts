@@ -1,7 +1,13 @@
 import { SANDBOX_POOL_FEE_APR, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
 import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
-import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopMarketToRow, loopQuoteBand } from "@/app/lib/loop-system/read-model"
+import {
+  LOOP_BAND_FEE_MULTIPLIER,
+  loopHeadline,
+  loopMarketToRow,
+  loopNetApy,
+  loopQuoteBand,
+} from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopNetApySeries, LoopPageData } from "@/app/lib/loop-system/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
@@ -19,6 +25,11 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * Borrow pool and Loop market of that pair read; an unlisted pair takes the mean of the listed pairs of its kind). A
  * Loop's band earns it times `LOOP_BAND_FEE_MULTIPLIER`, and its Net APY is `loopHeadline` with the market's own borrow
  * APY, collateral factor and target leverage.
+ *
+ * Cap (Josue's coordinator, 17 Dec): a preview Net APY never reads above `PREVIEW_NET_APY_CAP` (25%). The configured
+ * rates at the full target leverage gave about 96% on USDT/WETH, which nobody believes. So a preview is quoted at a
+ * lower leverage, the highest one that keeps its Net APY within the market's cap (`loopPreviewQuote`); a band whose fee
+ * APR alone passes the cap is quoted at 1x with its fee APR cut to the cap. Real figures are never capped.
  *
  * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
  * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-card.tsx,
@@ -130,18 +141,46 @@ export function loopPreviewBorrowApy(market: Pick<LoopMarket, "debt">): number |
   return market.debt.borrowApy > 0 ? null : sandboxTokenBorrowApy(market.debt.symbol)
 }
 
+/** No preview Net APY reads above this (0..1). See the note at the top of the file. */
+export const PREVIEW_NET_APY_CAP = 0.25
+
+/** How far below the cap a market's own cap may sit (0..1), so capped markets do not all read one figure. */
+const PREVIEW_NET_APY_CAP_SPREAD = 0.06
+
+/** A market's own preview cap (0..1), 19% to 25%: the same figure for the same market on every render. */
+export function previewNetApyCap(marketId: string): number {
+  return PREVIEW_NET_APY_CAP - ((seedOf(marketId) % 600) / 600) * PREVIEW_NET_APY_CAP_SPREAD
+}
+
+type PreviewQuoteMarket = Pick<
+  LoopMarket,
+  "id" | "token0" | "token1" | "category" | "debt" | "collateralFactor" | "maxLeverage"
+>
+
 /**
- * A Loop market's Net APY (0..1) at its configured rates: the band's configured fee APR, and its own borrow APY (the
- * debt token's configured one while the chain's is zero).
+ * A Loop market's preview quote (rates 0..1): the band's configured fee APR, its borrow APY (the debt token's
+ * configured one while the chain's is zero), and the leverage the preview is quoted at. That leverage is the market's
+ * target, lowered until the Net APY fits the market's cap; at 1x the fee APR itself is cut to the cap.
  */
-export function loopPreviewNetApy(
-  market: Pick<LoopMarket, "token0" | "token1" | "category" | "debt" | "collateralFactor" | "maxLeverage">,
-): number | null {
+export function loopPreviewQuote(
+  market: PreviewQuoteMarket,
+): { feeApr: number; borrowApy: number; leverage: number; netApy: number } | null {
   const bandApr = loopPreviewBandFeeApr(market)
   if (bandApr == null) return null
   const borrowApy = loopPreviewBorrowApy(market) ?? market.debt.borrowApy
-  const { netApy } = loopHeadline(bandApr, borrowApy, market.collateralFactor, market.category, market.maxLeverage)
-  return Number.isFinite(netApy) ? netApy : null
+  const { targetLeverage } = loopHeadline(bandApr, borrowApy, market.collateralFactor, market.category, market.maxLeverage)
+  const cap = previewNetApyCap(market.id)
+  const feeApr = Math.min(bandApr, cap)
+  // Net APY = fee × L − borrow × (L − 1) grows with L only while fees beat the borrow cost; there the cap sets L.
+  const capLeverage = feeApr > borrowApy ? (cap - borrowApy) / (feeApr - borrowApy) : Number.POSITIVE_INFINITY
+  const leverage = Math.max(1, Math.min(targetLeverage, capLeverage))
+  const netApy = loopNetApy(feeApr, borrowApy, leverage)
+  return Number.isFinite(netApy) ? { feeApr, borrowApy, leverage, netApy } : null
+}
+
+/** A Loop market's preview Net APY (0..1), within its cap. */
+export function loopPreviewNetApy(market: PreviewQuoteMarket): number | null {
+  return loopPreviewQuote(market)?.netApy ?? null
 }
 
 /** FNV-1a of the market id: the same line for the same market on every render, server and client alike. */
@@ -212,7 +251,8 @@ export async function withLoopPreview(
   const rows = markets.map((market) => {
     const row = loopMarketToRow(market)
     if (!previewPct.has(market.id)) return row
-    const bandApr = loopPreviewBandFeeApr(market)
+    // The fee APR the preview is quoted at (cut to the cap where the band's own passes it), so the row adds up.
+    const bandApr = loopPreviewQuote(market)?.feeApr ?? null
     const borrowApy = loopPreviewBorrowApy(market)
     return {
       ...row,

@@ -159,15 +159,19 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
-  if (walletId && effectiveBalances === undefined && !undeployed)
+  if (walletId && effectiveBalances === undefined && !undeployed) {
+    // The placeholder draws the stats the loaded tab will: no P/L slot where the wallet has no cost basis (a chain
+    // wallet with no recorded claim basis), so the row does not lose a figure when the balances land.
+    const expectsPnl = sandbox || (claimBasis != null && Object.keys(claimBasis).length > 0)
     return (
       <ListTabLoading
-        stats={["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]}
+        stats={["Wallet balance", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
         heading="Tokens"
         columns={tokenColumns(t)}
         onRetry={refreshWalletBalances}
       />
     )
+  }
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const figures = walletTabFigures(tokens, pools)

@@ -107,14 +107,14 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
   )
 }
 
-/** The Earn and Wallet tabs: four figures, then their first table under its heading, with three rows. */
+/** The Earn and Wallet tabs: their figures (the ones the loaded tab shows), then their first table, with three rows. */
 export function ListTabLoading({
   stats,
   heading,
   columns,
   onRetry,
 }: {
-  stats: readonly [string, string, string, string]
+  stats: readonly string[]
   heading: string
   /** The first table's value columns, as the tab draws them. */
   columns: readonly AccountTableColumn[]

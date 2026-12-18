@@ -146,6 +146,27 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
   })
 
+  // The placeholder holds the stats the loaded tab will show (coordinator, 17 Dec): no P/L slot without a cost basis.
+  it("draws its placeholder with the stats the loaded tab shows", () => {
+    state.balances = undefined
+    state.basis = undefined
+    const none = renderTab()
+    expect(screen.queryByText("Unrealized P/L")).toBeNull()
+    for (const label of ["Wallet balance", "Fee discount", "Member since"]) {
+      expect(screen.getByText(label)).toBeTruthy()
+    }
+    none.unmount()
+    state.basis = { usdc: 0.5 }
+    const withBasis = renderTab()
+    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
+    withBasis.unmount()
+    // The Sandbox records a basis for every token, so its placeholder keeps the slot.
+    state.basis = undefined
+    state.sandbox = true
+    renderTab()
+    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
+  })
+
   it("shows its stats in one row without the overview heading, and no P/L stat without a cost basis", () => {
     state.balances = [usdc, weth, lp()]
     state.onboarding = { sinceMs: 1_700_000_000_000, discountBps: 2 }

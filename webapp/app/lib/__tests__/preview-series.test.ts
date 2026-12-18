@@ -10,13 +10,17 @@ import {
   loopPreviewBorrowApy,
   loopPreviewBandFeeApr,
   loopPreviewNetApy,
+  loopPreviewQuote,
   PREVIEW_HISTORY_DAYS,
+  PREVIEW_NET_APY_CAP,
+  previewNetApyCap,
   previewSeries,
   readPreviewSpans,
   withHotMarketsPreview,
   withLoopPreview,
 } from "@/app/lib/preview-series"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
+import { SANDBOX_POOL_FEE_APR } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 
 const DAY = 86_400
 const NOW = 400 * DAY
@@ -128,11 +132,49 @@ describe("preview figures from the configured rates", () => {
     expect(stablePeer!).toBeLessThan(0.05)
   })
 
-  it("quotes a Loop's Net APY at its band's configured fee APR, its borrow APY and its target leverage", () => {
+  it("quotes a Loop's Net APY at its band's configured fee APR and its borrow APY, at a leverage that fits the cap", () => {
     const loop = market("usdc-usdt--gho", "usdc-usdt")
-    const expected = loopHeadline(0.042 * LOOP_BAND_FEE_MULTIPLIER.stable, 0.03, 0.9, "stable", 10).netApy
-    expect(loopPreviewNetApy(loop)).toBeCloseTo(expected, 12)
-    expect(expected).toBeGreaterThan(0.084)
+    const fee = 0.042 * LOOP_BAND_FEE_MULTIPLIER.stable
+    const headline = loopHeadline(fee, 0.03, 0.9, "stable", 10)
+    // The full target leverage would read about 33%: the preview lowers the leverage to the market's cap.
+    expect(headline.netApy).toBeGreaterThan(PREVIEW_NET_APY_CAP)
+    const quote = loopPreviewQuote(loop)!
+    expect(quote.feeApr).toBeCloseTo(fee, 12)
+    expect(quote.leverage).toBeGreaterThan(1)
+    expect(quote.leverage).toBeLessThan(headline.targetLeverage)
+    expect(quote.netApy).toBeCloseTo(previewNetApyCap(loop.id), 12)
+    expect(loopPreviewNetApy(loop)).toBe(quote.netApy)
+    // A market under the cap keeps its target leverage.
+    const low = market("usdc-usdt--gho", "usdc-usdt", { collateralFactor: 0.5, maxLeverage: 2 })
+    const lowHeadline = loopHeadline(fee, 0.03, 0.5, "stable", 2)
+    expect(loopPreviewQuote(low)!.leverage).toBe(lowHeadline.targetLeverage)
+    expect(loopPreviewNetApy(low)).toBeCloseTo(lowHeadline.netApy, 12)
+  })
+
+  // Coordinator's decision, 17 Dec: USDT/WETH read about 96% at the full target leverage.
+  it("keeps every preview Net APY within 25%, each market at its own cap, with a fee APR that adds up", () => {
+    const pairs = Object.keys(SANDBOX_POOL_FEE_APR).map((key) => key.split("/") as [string, string])
+    const shown = new Set<string>()
+    for (const [a, b] of pairs) {
+      for (const category of ["stable", "smart", "blue-chip"] as const) {
+        const loop = market(`${a}-${b}--usdt-${category}`, "x", {
+          category,
+          token0: { ...market("x", "x").token0, symbol: a },
+          token1: { ...market("x", "x").token1, symbol: b },
+          debt: { ...market("x", "x").debt, symbol: "USDT", borrowApy: 0 },
+        })
+        const quote = loopPreviewQuote(loop)!
+        expect(quote.netApy).toBeLessThanOrEqual(PREVIEW_NET_APY_CAP + 1e-12)
+        expect(quote.leverage).toBeGreaterThanOrEqual(1)
+        // Fees beat the borrow cost here, so the Net APY is never below the fee APR the row shows.
+        if (quote.feeApr > quote.borrowApy) expect(quote.netApy).toBeGreaterThanOrEqual(quote.feeApr - 1e-12)
+        shown.add((quote.netApy * 100).toFixed(2))
+      }
+    }
+    // Capped markets do not all read one figure.
+    expect(shown.size).toBeGreaterThan(10)
+    expect(previewNetApyCap("a")).toBeGreaterThanOrEqual(0.19)
+    expect(previewNetApyCap("a")).toBeLessThanOrEqual(PREVIEW_NET_APY_CAP)
   })
 
   it("draws the Sandbox's Featured shape the market id picks, ending at the figure, the same on every call", () => {
