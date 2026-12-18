@@ -350,7 +350,8 @@ export function SwapPageClient({
 
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
-    if (networkGuard.isWrongNetwork) return
+    // On another chain the same click asks the wallet to switch first; a rejected switch just stops, like a cancel.
+    if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
@@ -481,13 +482,7 @@ export function SwapPageClient({
   // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
-    wrongNetwork: networkGuard.isWrongNetwork
-      ? {
-          label: t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName),
-          onClick: () => void networkGuard.switchToTarget(),
-          pending: networkGuard.isSwitching,
-        }
-      : null,
+    wrongNetwork: null,
     working: isPending,
     swapsAvailable: swap.swapsAvailable,
     hasInput: Boolean(inputAsset),

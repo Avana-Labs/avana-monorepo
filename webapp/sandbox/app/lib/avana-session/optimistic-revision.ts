@@ -24,16 +24,23 @@ export function positionRevisionKey(product: string, marketSlug: string | null |
   return marketSlug ? `${product}:${marketSlug}` : null
 }
 
-/** Rebuild the revision map from an applied hydration snapshot (the authoritative full set). */
+/**
+ * Rebuild the revision map from an applied hydration snapshot (the authoritative full set). A revision this tab wrote
+ * itself (seeded from its own receipt) is never lowered or dropped by a snapshot that predates that write: two writes
+ * in one click (Home Borrow's pledge, then its borrow) had the second sent with no expectedRevision (REVISION_REQUIRED)
+ * when a snapshot from before the pledge landed between them. Server revisions only grow, so the higher one is current.
+ */
 export function captureHydratedRevisions(
   map: Map<string, number>,
   positions: readonly PositionRevisionSummary[],
 ): void {
+  const own = new Map(map)
   map.clear()
   for (const position of positions) {
     const key = positionRevisionKey(position.product, position.marketSlug)
-    if (key) map.set(key, position.revision ?? 0)
+    if (key) map.set(key, Math.max(position.revision ?? 0, own.get(key) ?? -1))
   }
+  for (const [key, revision] of own) if (!map.has(key)) map.set(key, revision)
 }
 
 /** Attach expectedRevision to a recordTransaction arg set from the tracked map (if known). */

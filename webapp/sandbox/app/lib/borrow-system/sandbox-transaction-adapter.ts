@@ -88,6 +88,18 @@ function normalizeBorrowAction(state: BorrowSystemState, action: BorrowAction): 
   }
 }
 
+/**
+ * Home Borrow with a wallet LP: the borrow simulated on the state after the pledge, read from before the pledge, so the
+ * review's before -> after rows cover both.
+ */
+function pledgeThenBorrow(state: BorrowSystemState, action: Extract<BorrowAction, { type: "borrow" }>, pledgeUsd6: bigint) {
+  const pledge = { type: "supplyCollateral" as const, walletId: action.walletId, marketId: action.marketId, amountUsd6: pledgeUsd6 }
+  const deposit = simulateDeposit(state, pledge)
+  if (!deposit.allowed) return deposit
+  const borrow = simulateBorrow(applyBorrowAction(state, pledge), action)
+  return { ...borrow, before: deposit.before }
+}
+
 function toPreview(
   state: BorrowSystemState,
   action: BorrowAction,
@@ -101,7 +113,9 @@ function toPreview(
   const simulation =
     action.type === "supplyCollateral"
       ? simulateDeposit(preparedState, action)
-      : action.type === "borrow"
+      : action.type === "borrow" && action.pledgeLpUsd6
+        ? pledgeThenBorrow(preparedState, action, action.pledgeLpUsd6)
+        : action.type === "borrow"
         ? simulateBorrow(preparedState, action)
         : action.type === "repay"
           ? simulateRepay(state, action)

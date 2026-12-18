@@ -40,13 +40,21 @@ function accountHealthFactor(state: BorrowSystemState, walletId: string, marketI
  * health factor of 1.10 within the borrowing power), from the same market-scoped metrics the borrow preview reads, so
  * Portfolio and the form show one number. The asset's market liquidity is the form's own extra cap.
  */
-export function availableToBorrowUsd(state: BorrowSystemState, walletId: string, marketId: string): number {
+export function availableToBorrowUsd(
+  state: BorrowSystemState,
+  walletId: string,
+  marketId: string,
+  /** A wallet LP the borrow's batch pledges first (Home Borrow): its value counts as collateral. */
+  pledgeUsd6 = 0n,
+): number {
   if (!state.accounts[walletId] || !state.markets[marketId]) return 0
   const metrics = calculateMarketCreditMetrics(state, walletId, marketId)
+  const { collateralFactorWad, liquidationThresholdWad } = state.markets[marketId]!.riskConfig
+  const wad = 10n ** 18n
   return borrowLimits({
-    liquidationValueUsd: fixedToNumber(metrics.liquidationValueUsd6, 6),
+    liquidationValueUsd: fixedToNumber(metrics.liquidationValueUsd6 + (pledgeUsd6 * liquidationThresholdWad) / wad, 6),
     debtUsd: fixedToNumber(metrics.totalBorrowedUsd6, 6),
-    borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6, 6),
+    borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6 + (pledgeUsd6 * collateralFactorWad) / wad, 6),
     liquidityUsd: null,
   }).safeUsd
 }

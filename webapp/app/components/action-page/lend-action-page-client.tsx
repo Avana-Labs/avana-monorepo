@@ -63,7 +63,7 @@ export function lendSuccessMetrics(
 ) {
   if (kind !== "withdraw") return metrics
   const received = amount - (amount * Math.max(0, feeBps)) / 10_000
-  return metrics.map((metric) => {
+  const rows = metrics.map((metric) => {
     if (metric.id === "withdrawable-balance") {
       return { ...metric, label: "Wallet received", value: formatActionAmount(received, symbol, 4) }
     }
@@ -84,6 +84,13 @@ export function lendSuccessMetrics(
     }
     return metric
   })
+  // What this deposit earned up to the withdrawal (the Deposit review's "Lifetime earnings"), frozen at submit time,
+  // right after the amount and before "Remaining supply".
+  const earnings = rows.find((row) => row.id === "earnings")
+  if (!earnings?.before) return rows
+  const earned = { id: "earned", label: "Earned", value: earnings.before }
+  const at = rows.findIndex((row) => row.id === "supplied-remaining")
+  return at < 0 ? [...rows, earned] : [...rows.slice(0, at), earned, ...rows.slice(at)]
 }
 
 export function LendActionPageClient({
@@ -405,7 +412,7 @@ export function LendActionPageClient({
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!market || !previewUi?.allowed) return
-    if (blockWrongNetwork(networkGuardRef.current)) return
+    if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
       const parsed = parsePositiveActionAmount(amount)
@@ -465,27 +472,29 @@ export function LendActionPageClient({
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       const payload = preview.intent.payload
       const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
+      const successMetrics = lendSuccessMetrics(
+        executionPreviewUi.metrics,
+        kind,
+        executedAmount,
+        market.asset.symbol,
+        Date.now(),
+        frontendFeeBps(feeActionForKind(kind) ?? ""),
+      ).map((row) =>
+        // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
+        // "Lifetime earnings" so the two read the same.
+        row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
+      )
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
         compactReceipt: true,
+        receiptRows: successMetrics.filter((row) => row.id === "earned"),
         ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           // The amount that was executed (the reviewed intent), in the app's token format.
           description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: lendSuccessMetrics(
-            executionPreviewUi.metrics,
-            kind,
-            executedAmount,
-            market.asset.symbol,
-            Date.now(),
-            frontendFeeBps(feeActionForKind(kind) ?? ""),
-          ).map((row) =>
-            // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
-            // "Lifetime earnings" so the two read the same.
-            row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
-          ),
+          metrics: successMetrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,

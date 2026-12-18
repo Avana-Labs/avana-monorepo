@@ -271,7 +271,6 @@ export function UmbrellaSidebar({
         : null
   const allowed =
     access === "ready" &&
-    !network.isWrongNetwork &&
     !!session.account &&
     !!position &&
     !blockedReason &&
@@ -398,6 +397,8 @@ export function UmbrellaSidebar({
 
   async function submit() {
     if (!allowed) return
+    // On another chain the same click asks the wallet to switch first; a rejected switch stops like a cancel.
+    if (network.isWrongNetwork && !(await network.switchToTarget())) return
     resetWalletStepProgress()
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
     if (tab === "claim") setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
@@ -479,7 +480,7 @@ export function UmbrellaSidebar({
         onPrimary={() => void submit()}
         onSecondary={() => setReview(false)}
         // A wallet that moved to another chain after opening the review can't sign here.
-        blockedReason={network.blockedReason ?? blockedReason}
+        blockedReason={blockedReason}
         primaryPending={session.busy}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
         // A claim's review has no amount card: the rewards it takes lead the summary.

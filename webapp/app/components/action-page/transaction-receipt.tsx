@@ -65,6 +65,8 @@ export type TransactionReceiptData = {
   metrics?: ActionMetricRow[]
   /** One small swap receipt: the amount and rate rows only, no fee, market, cost, block, date or barcode (S46). */
   compact?: boolean
+  /** Result rows the small receipt keeps, right after the amount (Withdraw's "Earned"). */
+  receiptRows?: Array<{ id: string; label: string; value: string }>
   /** Play the reveal animation on mount (default true). */
   animate?: boolean
 }
@@ -226,6 +228,9 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.amountLabel ? (
               <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
             ) : null}
+            {data.compact
+              ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
+              : null}
             {/* An amount already in dollars needs no separate Value row. */}
             {!data.compact && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
               <ActionInfoRow label="Value" value={exact(data.amountUsd)} />

@@ -225,7 +225,7 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).not.toHaveTextContent("Loading")
   })
 
-  it("asks a wallet on another chain to switch from the first screen, and keeps the button after a rejection", async () => {
+  it("keeps its own button for a wallet on another chain: no switch step", () => {
     const switchToTargetChain = vi.fn(async () => false)
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]), {
       wrap: (node) => (
@@ -244,13 +244,10 @@ describe("Umbrella action card states", () => {
         </WrongNetworkStateProvider>
       ),
     })
-    // C29: the button names the network, so no "Wrong network" line repeats it.
+    // No wrong-network step: the button keeps its own label, never "Switch to …".
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
-    expect(mainButton()).toHaveTextContent("Switch to Sepolia")
-    fireEvent.click(mainButton())
-    expect(switchToTargetChain).toHaveBeenCalledTimes(1)
-    await Promise.resolve()
-    expect(mainButton()).toHaveTextContent("Switch to Sepolia")
+    expect(mainButton()).not.toHaveTextContent("Switch to")
+    expect(switchToTargetChain).not.toHaveBeenCalled()
   })
 
   // The window's capture (2 Dec 2026): a guest saw "Can't load market data right now." where "Enter the testnet" goes.
@@ -271,7 +268,7 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
   })
 
-  it("never sends a Stake from Review once the wallet is on another chain", () => {
+  it("never sends a Stake when the wallet rejects the switch to the app's chain", async () => {
     const value = session([entry()])
     const network = (isWrongNetwork: boolean) => ({
       isWrongNetwork,
@@ -295,8 +292,8 @@ describe("Umbrella action card states", () => {
     const confirm = screen.getByRole("button", { name: "Stake" })
     expect(confirm).toBeEnabled()
     rerender(tree(true))
-    expect(screen.getByRole("button", { name: "Stake" })).toBeDisabled()
     fireEvent.click(screen.getByRole("button", { name: "Stake" }))
+    await Promise.resolve()
     expect(value.act).not.toHaveBeenCalled()
   })
 })

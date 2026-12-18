@@ -58,7 +58,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const siwe = useSIWE()
   const isSignedIn = Boolean(siwe?.isSignedIn)
   const signingIn = Boolean(siwe?.isLoading)
-  const { isWrongNetwork, targetChainName, isSwitching, switchToTargetChain } = useWrongNetwork()
+  const { isWrongNetwork } = useWrongNetwork()
   const { consumeAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
@@ -124,7 +124,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     void Promise.resolve(siwe.signIn()).catch(() => undefined)
   }, [accountStatus, accountAddress, isSignedIn, signingIn, isWrongNetwork, siwe])
 
-  const { base, cta, pill } = walletButtonClasses(size)
+  const { cta, pill } = walletButtonClasses(size)
 
   // The Connect a wallet panel (H15): the header's panel on desktop, a full-screen sheet on phones.
   const [panelOpen, setPanelOpen] = useState(false)
@@ -174,25 +174,6 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
                 {t(WALLET_CTA_LABEL[size])}
               </Button>
             </ConnectWalletPanel>
-          )
-        }
-        if (isWrongNetwork) {
-          // Block the sign-in gate (and thus every authed action) until the wallet is
-          // on the target chain. The switch prompt replaces the normal wallet states.
-          const switchLabel = t("Switch to {chain}").replace("{chain}", targetChainName)
-          return (
-            <button
-              type="button"
-              onClick={() => void switchToTargetChain()}
-              disabled={isSwitching}
-              className={cn(
-                base,
-                "border border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 disabled:opacity-70 dark:text-amber-200",
-              )}
-              aria-label={switchLabel}
-            >
-              {isSwitching ? t("Switching…") : t("Wrong network")}
-            </button>
           )
         }
         if (!isSignedIn && signingIn) {

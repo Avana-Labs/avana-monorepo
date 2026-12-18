@@ -116,6 +116,7 @@ export function ActionSuccessStage({
     // Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card. Only an action that
     // asks for the long form (compactReceipt: false) gets it; the transaction page keeps the full record.
     compact: success.compactReceipt ?? true,
+    receiptRows: success.receiptRows,
     metrics:
       (success.compactReceipt ?? true) ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,

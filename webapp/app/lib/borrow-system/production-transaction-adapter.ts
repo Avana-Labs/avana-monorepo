@@ -58,6 +58,11 @@ export class ProductionTransactionAdapter implements TransactionAdapter {
   createIntent(action: BorrowAction): TransactionIntent {
     const positionKey =
       action.type === "supplyCollateral" ? (action.positionKey ?? this.source.pledgePositionKey?.(action)) : undefined
+    // A borrow that pledges a wallet LP in the same batch: the LP the Pledge itself would pick for that value.
+    const pledgePositionKey =
+      action.type === "borrow" && action.pledgeLpUsd6
+        ? this.source.pledgePositionKey?.({ type: "supplyCollateral", walletId: action.walletId, marketId: action.marketId, amountUsd6: action.pledgeLpUsd6 })
+        : undefined
     return {
       id: this.generateId("intent"),
       actionType: actionType(action),
@@ -67,6 +72,7 @@ export class ProductionTransactionAdapter implements TransactionAdapter {
       positionId: "positionId" in action ? action.positionId : undefined,
       debtPositionId: "debtPositionId" in action ? action.debtPositionId : undefined,
       ...(positionKey ? { positionKey } : {}),
+      ...(pledgePositionKey ? { pledgePositionKey } : {}),
       amountUsd6: actionAmount(action),
       requestedAt: this.now(),
       simulated: false,

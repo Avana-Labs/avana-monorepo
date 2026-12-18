@@ -18,7 +18,12 @@ export function isWalletCancel(error: unknown): boolean {
 export type ActionOutcome = { tone: "error" | "success"; title: string; message: string }
 
 /** Where a network gate stands: whether the wallet is on a chain the app cannot use, and why. */
-export type ActionNetworkGuard = { isWrongNetwork: boolean; blockedReason?: string | null }
+export type ActionNetworkGuard = {
+  isWrongNetwork: boolean
+  blockedReason?: string | null
+  /** Asks the wallet to switch to the app's chain; true once it has. */
+  switchToTarget?: () => Promise<boolean>
+}
 
 /**
  * The submit state every product's action page shares (Lend, Borrow, Loop): the success screen, the outcome banner,
@@ -72,14 +77,14 @@ export function useActionSubmit<Stage extends string>({
     [fallbackMessage, setStage, t],
   )
 
-  /** True, with the banner set, when the wallet is on a network the app does not support: never submit then. */
-  const blockWrongNetwork = useCallback((guard: ActionNetworkGuard) => {
+  /**
+   * On another chain the same click first asks the wallet to switch, then the action runs as usual. True (stop) only
+   * when the wallet did not switch: a rejected switch reads as a cancel in the wallet, like a rejected transaction.
+   */
+  const blockWrongNetwork = useCallback(async (guard: ActionNetworkGuard): Promise<boolean> => {
     if (!guard.isWrongNetwork) return false
-    setOutcome({
-      tone: "error",
-      title: "Wrong network",
-      message: guard.blockedReason ?? "Switch networks to continue.",
-    })
+    if (guard.switchToTarget && (await guard.switchToTarget())) return false
+    reportWalletCancelled(true)
     return true
   }, [])
 

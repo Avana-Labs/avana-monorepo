@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from "vitest"
 import { REAL_ASSET_CHAIN_IDS, type Rpc } from "../chain"
 import { failedLines, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type Minter } from "../grant"
-import type { LpManifest } from "../lp-mint"
+import { lpCandidates, type LpManifest } from "../lp-mint"
 
 /** A grant against a mocked chain: the RPC answers the faucet's reads, the minter records its sends. */
 
@@ -258,5 +258,19 @@ describe("re-running failed lines and refilling gas", () => {
     const high = minter()
     expect(await topUpGas(options(chain({ balance: 2n * 10n ** 16n }), high.m), WALLET, "0.01", "0.05")).toBeNull()
     expect(high.sent).toEqual([])
+  })
+})
+
+describe("lpCandidates", () => {
+  it("prefers a different pair per venue: Uniswap v3 takes USDC/WETH over USDC/USDT", async () => {
+    const withWeth: LpManifest = {
+      ...manifest,
+      markets: [
+        ...manifest.markets,
+        { marketId: "2", name: "WETH/USDC", integrationId: 1, kind: "full-range", pool: pad(POOL), tokens: [TOKENS.WETH, TOKENS.USDC], bandLower: -887_200, bandUpper: 887_200 },
+      ],
+    }
+    const ranked = await lpCandidates(chain(), withWeth)
+    expect(ranked["uniswap-v3"]!.map((c) => c.market.name)).toEqual(["WETH/USDC", "USDC/USDT"])
   })
 })

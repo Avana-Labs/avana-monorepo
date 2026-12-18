@@ -319,7 +319,8 @@ export function HomeSwapAction() {
     }
     // Safety parity with /swap: never submit on the wrong network, and require an
     // explicit acknowledgement for a high price-impact swap. (#24)
-    if (networkGuard.isWrongNetwork) return
+    // On another chain the same click asks the wallet to switch first; a rejected switch just stops, like a cancel.
+    if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
@@ -408,7 +409,8 @@ export function HomeSwapAction() {
   ])
 
   const resetSwap = useCallback(() => {
-    setInputAssetId("")
+    // Back to a fresh Home: Sell on the default token (ETH), never empty.
+    setInputAssetId(DEFAULT_SELL_ASSET_ID)
     setOutputAssetId("")
     setAmount("")
     setQuoted(null)
@@ -438,13 +440,7 @@ export function HomeSwapAction() {
   // prefilled it asks for the Buy token first: a wallet without ETH sees "Select token" before "Insufficient ETH".
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
-    wrongNetwork: networkGuard.isWrongNetwork
-      ? {
-          label: t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName),
-          onClick: () => void networkGuard.switchToTarget(),
-          pending: networkGuard.isSwitching,
-        }
-      : null,
+    wrongNetwork: null,
     working: isPending,
     swapsAvailable: swap?.swapsAvailable !== false,
     hasInput: Boolean(inputAssetId),

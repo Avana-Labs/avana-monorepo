@@ -22,6 +22,7 @@ import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -127,6 +128,8 @@ function useListedBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
  */
 export function WalletTab({ walletId, balances }: { walletId: string; balances?: UserAssetBalance[] }) {
   const { t, language } = useTranslation()
+  // Signed out: no dash, the figure reads None.
+  const guest = useTransactAccess() === "guest"
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { summary } = useCurrency()
   const borrowSession = useBorrowSessionContextOptional()
@@ -205,7 +208,7 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
           label={t("Fee discount")}
           value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : t("None")}
         />
-        <TabStat label={t("Member since")} value={memberSince ?? DASH} />
+        <TabStat label={t("Member since")} value={memberSince ?? (guest ? t("None") : DASH)} />
       </div>
 
       <section>

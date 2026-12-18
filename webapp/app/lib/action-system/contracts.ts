@@ -114,6 +114,8 @@ export type ActionSuccessUi = {
   metrics: ActionMetricRow[]
   /** A swap's receipt: the amount and what it received only, no extra rows, barcode or second card (S7, S46). */
   compactReceipt?: boolean
+  /** Result rows the small receipt keeps, after the amount (Withdraw's "Earned"). */
+  receiptRows?: Array<{ id: string; label: string; value: string }>
   primaryCtaLabel: string
   primaryCtaHref: string
   /** Omitted for a single-button confirmation. */

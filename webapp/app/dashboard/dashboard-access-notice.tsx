@@ -30,19 +30,22 @@ export function DashboardAccessNotice() {
     )
   }
   if (access === "guest") {
+    // Signed out, the Portfolio keeps its own layout at $0 with one Connect button over it, as Aave's dashboard does:
+    // no sentence beside it, and none repeated in the cards.
     return (
-      <Notice text={t("Connect a wallet to see your balances and positions.")}>
+      <div className="mb-8 flex">
         <button
           type="button"
           className={BUTTON}
+          data-testid="portfolio-connect"
           onClick={() => {
             markEnterTestnetIntent()
             getStarted()
           }}
         >
-          {t("Enter the testnet")}
+          {t("Connect wallet")}
         </button>
-      </Notice>
+      </div>
     )
   }
   if (access === "needs-onboarding") {

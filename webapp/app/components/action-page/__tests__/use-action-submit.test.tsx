@@ -52,14 +52,17 @@ describe("useActionSubmit", () => {
     error.mockRestore()
   })
 
-  it("blocks a submit on a network the app does not support, with the reason", () => {
+  it("switches the wallet first on another chain, and stops only when the switch is rejected", async () => {
     const { result } = renderHook(() => useSubmitFlow())
+    expect(await result.current.blockWrongNetwork({ isWrongNetwork: false })).toBe(false)
+    const ok = vi.fn(async () => true)
+    expect(await result.current.blockWrongNetwork({ isWrongNetwork: true, switchToTarget: ok })).toBe(false)
+    expect(ok).toHaveBeenCalledTimes(1)
     let blocked = false
-    act(() => {
-      blocked = result.current.blockWrongNetwork({ isWrongNetwork: true, blockedReason: "Switch to Ethereum." })
+    await act(async () => {
+      blocked = await result.current.blockWrongNetwork({ isWrongNetwork: true, switchToTarget: async () => false })
     })
     expect(blocked).toBe(true)
-    expect(result.current.outcome).toEqual({ tone: "error", title: "Wrong network", message: "Switch to Ethereum." })
-    expect(result.current.blockWrongNetwork({ isWrongNetwork: false })).toBe(false)
+    expect(result.current.outcome).toBeNull()
   })
 })
