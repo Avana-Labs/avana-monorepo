@@ -14,7 +14,7 @@ Created: 2026-11-04 · Updated: 2026-11-30
 | Pricing | Each token at Aave V4's own price, `AaveOracle.getReservePrice` on the CDP Spoke's reference Spoke (a live Aave V4 Spoke that already lists both tokens), read live. Avana adds no price source, staleness check or sequencer check of its own, as in Aave V4. |
 | Lending | Public from day one, beside the Aave DAO's bootstrap supply. Lenders earn the Hub supply rate, set by Aave V4's standard utilization curve. |
 | Borrowing | At launch, users can pledge eligible LP collateral and borrow the stable debt assets Aave approves, within Aave's draw caps, borrower health requirements and available Hub liquidity. Avana imposes no backstop funding requirement on borrowing. |
-| Collateral factor | A DAO parameter. Avana proposes the lower of the two tokens' collateral factors on the reference Spoke, or the E-Mode-style Spoke's factor for correlated pairs. |
+| Collateral factor | A DAO parameter. Avana proposes the lower of the two tokens' collateral factors on the reference Spoke; when Aave lists one token for borrowing only (collateral factor 0), the other token's; when it lists both so, a factor set per pool; or the E-Mode-style Spoke's factor for correlated pairs. |
 | Liquidation | Aave's standard `liquidationCall` with Aave V4's dynamic bonus, settings copied from the reference Spoke. Only the seized share of the position is unwound, and the liquidator is paid in the two pool tokens. Avana swaps nothing. |
 | Fee split | Avana Labs earns the frontend fee, 10 bps by default on eligible actions with a 25 bps ceiling without a new ARFC. For enabled coverage, the full 20% share of the liquidation bonus goes to the Avana Deficits Offset. Avana Labs takes no share of borrower interest. |
 | Loss coverage | Borrowing starts without a funding or Umbrella requirement. Governance can enable protection later for selected borrowing Spokes and Hub debt assets. The Avana Deficits Offset, escrowed in the Umbrella and built up from liquidation fees, takes the first loss; Avana Umbrella stakers can be slashed for eligible deficits above it. Both are settled in the liquidation that records the deficit. |
@@ -94,7 +94,7 @@ An LP position is two tokens held together, so its price and risk rules come fro
 | Taken from the reference Spoke | Used by Avana for |
 |---|---|
 | Each token's price, from that Spoke's own `AaveOracle` | The LPOracle's price of the LP position, read live |
-| Each token's collateral factor | The proposed LP collateral factor: the lower of the two |
+| Each token's collateral factor | The proposed LP collateral factor: the lower of the two, or the other token's when one is borrow-only |
 | Each token's max liquidation bonus | The vault-token reserve's max bonus: the higher of the two |
 | Target health factor, health factor for the max bonus, bonus factor | The CDP Spoke's liquidation settings |
 
@@ -186,7 +186,7 @@ Without Avana's former $1 stablecoin cap, a stablecoin above $1 is priced as Aav
 
 `Borrowing Capacity = Floor Credit × LPOracle Price × LP Collateral Factor`
 
-The LP collateral factor is a DAO parameter. Avana proposes the lower of the two tokens' collateral factors on the reference Spoke, because at a band edge an LP holds only one token and must not borrow more than that token could; correlated pairs use an E-Mode-style Spoke and its factor. The position's shape is already priced by the floor credit, so no second haircut is added. The listing records the LTV, and activation requires the Aave reserve's collateral factor to equal it; the lower-of-two rule itself is a listing convention, not an on-chain check.
+The LP collateral factor is a DAO parameter. Avana proposes the lower of the two tokens' collateral factors on the reference Spoke, because at a band edge an LP holds only one token and must not borrow more than that token could; correlated pairs use an E-Mode-style Spoke and its factor. Aave lists stablecoins, and the borrowed token of each single-purpose Spoke, for borrowing only (collateral factor 0): a choice of what the Spoke lends, not a measure of the token's price risk. A pool holding one such token takes the other token's factor (USDC/WETH on the Ethereum Main Spoke takes WETH's), which never lends more than the riskier token would on its own; a pool of two such tokens (USDC/USDT) takes a factor the DAO sets for that pool at listing, as for any new collateral. The position's shape is already priced by the floor credit, so no second haircut is added. The listing records the LTV, and activation requires the Aave reserve's collateral factor to equal it; the lower-of-two rule itself is a listing convention, not an on-chain check.
 
 Aave requires a health factor of at least 1.00 after borrowing. Its reserve permissions, draw caps and Hub liquidity also apply. The app recommends borrowing to a health factor of 1.10.
 

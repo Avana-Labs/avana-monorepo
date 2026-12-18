@@ -133,13 +133,13 @@ over-borrow, repay and NFT back, crash, liquidation) per Spoke, on each Hub the 
 | Kelp | Core | rsETH/WETH | 0 | pledge and return pass; Aave has frozen the Spoke's reserves, so no borrow |
 | Ethena Correlated, PAXG Gold, PAXG Paxos | Plus, Global Dollar | none | n/a | priced from the Main Spoke: refused (`liquidationConfig`) |
 
-**Open: the LTV rule gives 0 on 12 of 14 Spokes.** Step 09 sets a market's LTV to the lower of its two tokens'
+**Fixed: the LTV rule gave 0 on 12 of 14 Spokes.** Step 09 set a market's LTV to the lower of its two tokens'
 collateral factors on the reference Spoke. Aave lists stablecoins, and the borrowed token of each single-purpose Spoke,
-for borrowing only: collateral factor 0. Every pool holding such a token gets LTV 0, which `RiskModule.listPool`
-refuses (`InvalidLtv`). That includes USDC/WETH on the Main Spoke. The contracts accept any LTV they are given; only
-the script's rule has no answer. Step 09 now stops with the market's name instead of writing an operation that would
-revert five days later (`93f67a3e`). How the LTV of such a pool is set is a decision for Avana Labs; no contract
-changes with it.
+for borrowing only: collateral factor 0, so every pool holding such a token got LTV 0, which `RiskModule.listPool`
+refuses (`InvalidLtv`), USDC/WETH on the Main Spoke included. Avana Labs' decision: a pool with one such token takes
+the other token's collateral factor; a pool of two takes the market's `ltvBps` from the config, and step 09 stops
+with the market's name when it is missing. `DeployLiveAave` now lists USDC/WETH on the Main Spoke at WETH's factor.
+No contract changes.
 
 Other things the run showed:
 
