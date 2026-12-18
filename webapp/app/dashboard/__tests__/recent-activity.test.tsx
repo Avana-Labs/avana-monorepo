@@ -6,6 +6,8 @@ import {
   inferActivityTokenSymbol,
   inferActivityTokenSymbols,
   RecentActivity,
+  formatRowAmount,
+  usdFromTokenAmountLabel,
 } from "@/app/dashboard/recent-activity"
 import { intentLabel } from "@/app/lib/activity/intent-rows"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -474,5 +476,29 @@ describe("Activity labels of a claim", () => {
     )
     expect(titles).toHaveLength(2)
     for (const title of titles) expect(title).toMatch(/^Claim /)
+  })
+})
+
+// Check 104 (Sepolia, 17 Dec): new rows read "10 USDC" beside older rows in $. Every row reads USD.
+describe("Activity amounts, one unit", () => {
+  const priceFor = (symbol: string) => ({ USDC: 1, GHO: 0.9997, WETH: 3000 })[symbol]
+  const row = (over: Record<string, unknown>) =>
+    ({ id: "a", at: 1, product: "lend", kind: "supply", status: "confirmed", primaryLabel: "", secondaryLabel: "", txHash: "", ...over }) as never
+
+  it("values a token-only row at today's price", () => {
+    expect(usdFromTokenAmountLabel("10 USDC", priceFor)).toBe(formatRowAmount(row({ amountUsd: 10 })))
+    expect(formatRowAmount(row({ tokenAmountLabel: "1,000.5 GHO" }), priceFor)).toBe(
+      formatRowAmount(row({ amountUsd: 1000.5 * 0.9997 })),
+    )
+    expect(formatRowAmount(row({ tokenAmountLabel: "0.000001 USDC" }), priceFor)).toMatch(/^</)
+  })
+
+  it("keeps the token amount for a token with no price, and the row's own USD value when it has one", () => {
+    expect(formatRowAmount(row({ tokenAmountLabel: "5 XYZ" }), priceFor)).toBe("5 XYZ")
+    expect(formatRowAmount(row({ tokenAmountLabel: "5 USDC" }))).toBe("5 USDC")
+    expect(formatRowAmount(row({ amountUsd: 299.95, tokenAmountLabel: "2 WETH" }), priceFor)).toBe(
+      formatRowAmount(row({ amountUsd: 299.95 })),
+    )
+    expect(formatRowAmount(row({}), priceFor)).toBe("—")
   })
 })
