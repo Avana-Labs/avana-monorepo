@@ -18,6 +18,44 @@ harmless; the test named is the evidence.
 | I-3 | Info | `RiskModule.sol` | A market cannot be deactivated in the RiskModule; stopping one relies on Aave's freeze and collateral factor. | `test_freezeAndCfZero_blockNewCollateralAndBorrows_keepExitsOpen` | By design. |
 | I-4 | Info | `FloorCreditMath.sol:63` | Credit rounds down twice per side. For a band whose token0 amount per unit is below one raw unit, one pledge can lose more than one credit unit to rounding. The loss is always the user's, never the protocol's. | `testFuzz_creditSuperadditiveInLiquidity`, `testFuzz_creditRoundsDown` | Safe direction. |
 | I-5 | Info | `UmbrellaBase.sol:30`, `UmbrellaStkManager.sol:84` | `COVERAGE_NOTICE` is a constant 22 days, chosen to exceed the stake token's 20-day cooldown plus 2-day unstake window (set in `12_DeployUmbrella.s.sol`). Nothing ties the two: the admin can raise a stake token's cooldown above the notice, and a staker could then no longer exit before new coverage starts. Lowering the cooldown, as the to-do list considers for the testnet, keeps the notice longer than the exit and is safe on this point. | Read of the code; no test | Governance setting. Keep cooldown plus window at or below 22 days. |
+| I-6 | Info | `UmbrellaBase.sol:30`, `UmbrellaConfigurationV4.sol:402` | The 20-day cooldown and 2-day unstake window are Aave's own Umbrella values, so they are kept. `COVERAGE_NOTICE` (22 days) equals their sum; it is not longer, as the comment on line 29 says. A staker who does not want a newly covered Spoke therefore has `COVERAGE_NOTICE - cooldown`, 2 days, to start the cooldown: started later, it ends after the Spoke can be slashed. The unstake window adds nothing to that margin. Within it every staker is out whole; a slash for an older Spoke in between neither resets nor blocks a cooldown; a missed window is reopened by a new cooldown. | `AvanaUmbrella.StakerExit.unit.t.sol` (7 tests, one fuzzed over any durations within the notice) | By design. Announce a new coverage when it is scheduled, since stakers have 2 days to react. |
+| I-7 | Info | `script/deploy/lib/DeploymentOutput.sol` (deploy script, not contract source) | Running `03-avana` again on a longer config, the way a deployment in pieces does, rewrote `deployedAtBlock` in `avana.json` with the block of the rerun. Nothing in the repository reads the field (the manifest takes each contract's block from the chain), so no effect was found. | `DeployInPieces.integration.t.sol` (failed on it) | Fixed in `8f5338da`: a rerun keeps the first block. |
+
+## Mainnet fork: real pools, real prices
+
+`test/fork/RealPools.fork.t.sol` runs the same 15 tests on three live Ethereum pools at the pinned block (26,475,175):
+Uniswap v3 USDC/WETH 0.05%, Uniswap v4 ETH/USDC 0.05% (native ETH, no hook) and the Uniswap v2 USDC/WETH pair. Aave V4
+is the pinned release deployed on the fork, priced by Chainlink's own USDC/USD and ETH/USD feeds; the RiskModule,
+LiquidationModule, AaveAdapter, vault tokens and LPOracles are the real contracts. 45 tests pass. No finding.
+
+| Question | What the test does | Result |
+|---|---|---|
+| Is a real LP priced right? | A $100,000 full-range position: the LPOracle's value against what the position withdraws from the pool, both at Chainlink's prices | v3 99,928.06 against 99,928.10; v4 99,935.22 against 99,935.25; v2 100,033.36 against 100,033.38. Never above, within 0.0001% |
+| Other ranges | A position on the exact custom band, one around the price, one wholly above and one wholly below it | Each valued at or below what it withdraws |
+| Flash loan, sandwich, spot move | The pool is pushed 30% up and 30% down, with a position pledged before the move and another pledged into it, and again around a liquidation | Aave's collateral value does not move; the position pledged into the moved pool is credited less than it cost and stays covered once the price is back; the liquidator is still paid at least the debt |
+| Donations | A stranger gives tokens and liquidity to the pledged position, the pool and the vault | No credit, no collateral |
+| Uncollected fees | A pledged position earns swap fees | They are its owner's and never count as collateral |
+| Borrowing | Borrow 99.9% of the LTV of the oracle value, then 0.2% more | Aave pays out real USDC at a health factor of 1.001, and refuses the rest |
+| Any wallet | A fresh wallet, and a position that already existed on mainnet (pledged by its real owner) | Pledge, borrow, repay, NFT back |
+| Liquidation | Full range and custom band after a 15% ETH fall; the borrower repays dust in front; the pool is pushed either way around it; an 80% fall | Paid at least the debt and at most the bonus; not stopped by the dust repay; after the 80% fall the account is emptied, the deficit is reported to the Hub and the NFT is not locked |
+| The loop, end to end | `LoopHook.fork.t.sol`, new test on the canonical PoolManager and Universal Router | Debt, health factor and collateral are what Aave holds; equity never rises; the loss is the swap's cost; nothing stays on the path |
+
+Not covered here: a hooked v4 pool on the fork (the hooked-pool suite runs on the local build), and no further Certora
+run was made. The LPOracle rules that timed out locally still need a long run on a larger machine.
+
+Fork tests on mainnet state: the usual test names (`alice`, `bob`, `carol`) are published keys that carry delegated
+code on mainnet, which forwards any ETH they receive. The fixture clears the code on its accounts.
+
+## Deployment in pieces
+
+Mainnet deploys Avana's contracts only, onto Aave's Hubs and Spokes, a piece at a time. The scripts already act only on
+what a config adds, so a piece is a config: the same file, longer each time.
+
+| Question | Test | Result |
+|---|---|---|
+| One Spoke and one pool first, a second pool later | `DeployInPieces.integration.t.sol` | The second run deploys no core again, sends nothing for `00`, `03` and the listing setup, keeps the first pool's vault tokens and LPOracles, and `markets.json` holds both pieces. A third run with nothing new sends no transaction in any step |
+| Nothing scheduled by the scripts, as on mainnet | `DeployWrittenOperations.integration.t.sol` | The Safe and the DAO sign the calldata of each written operation file; the markets are listed and activated |
+| Does parsing the config cost time? | 1,000 `vm.parseJson*` reads of the 72 KB local config | 0.57 ms a read. Not changed |
 
 ## Scenarios tried, with the test that refuses each
 
