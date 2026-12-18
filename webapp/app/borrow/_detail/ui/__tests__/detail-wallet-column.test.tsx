@@ -53,7 +53,7 @@ function renderSection(access: TransactAccess, balances: Record<string, number>)
 
 // D7: Assets You Can Borrow shows the connected wallet's balance of each asset, in the Activity History's look.
 describe("a detail table's Wallet balance column", () => {
-  it("shows the amount, then its USD value muted, on one line, and a muted dash for an asset the wallet holds none of", () => {
+  it("shows the amount, then its USD value muted, on one line, and a zero amount for an asset the wallet holds none of", () => {
     renderSection("ready", { "chain-1-core-usdc": 1250 })
     const table = screen.getByRole("table")
     expect(within(table).getByRole("columnheader", { name: "Wallet balance" })).toBeInTheDocument()
@@ -68,7 +68,9 @@ describe("a detail table's Wallet balance column", () => {
     )
     expect(classesOf(usd)).toEqual(expect.arrayContaining(["text-[14px]", "whitespace-nowrap", "text-muted-foreground"]))
     const ghoRow = within(table).getAllByText("GHO")[0]!.closest("tr")!
-    expect(classesOf(within(ghoRow).getByText("—"))).toContain("text-muted-foreground")
+    expect(within(ghoRow).getByText("0 GHO")).toBeInTheDocument()
+    expect(classesOf(within(ghoRow).getByText("$0.00"))).toContain("text-muted-foreground")
+    expect(within(ghoRow).queryByText("—")).not.toBeInTheDocument()
   })
 
   it("hides the column when no wallet is connected", () => {
