@@ -117,9 +117,15 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
     quote.allowed ? quote.after.collateralValueUsd : quote.before.collateralValueUsd,
     { exact: true },
   )
-  const debtLabel = (usd: number) => {
+  const debtTokens = (usd: number) => {
     const amount = loopDebtTokenAmount(usd, market.debt.priceUsd, market.debt.symbol)
-    return amount == null ? formatActionUsd(usd, { exact: true }) : `${groupDecimalInput(amount)} ${market.debt.symbol}`
+    return amount == null ? null : `${groupDecimalInput(amount)} ${market.debt.symbol}`
+  }
+  const debtLabel = (usd: number) => debtTokens(usd) ?? formatActionUsd(usd, { exact: true })
+  // The one Debt row: the debt the action leaves reads in its token and in dollars ("60,014.95 GHO ($60.0K)").
+  const debtWithUsd = (usd: number) => {
+    const tokens = debtTokens(usd)
+    return tokens == null ? formatActionUsd(usd, { exact: true }) : `${tokens} (${formatActionUsd(usd)})`
   }
   const leverage =
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
@@ -127,8 +133,8 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
       : (quote.intent.targetLeverage ?? 1)
   // Every row reads before → after, as the collateral does (pro.aave.com's position preview, 17 Dec); a figure the loop
   // leaves as it was reads once (MetricValue).
-  const debtBefore = debtLabel(quote.before.debtValueUsd)
-  const debtAfter = debtLabel(debtUsd)
+  const debtAfter = debtWithUsd(debtUsd)
+  const debtBefore = debtLabel(quote.before.debtValueUsd) === debtLabel(debtUsd) ? debtAfter : debtLabel(quote.before.debtValueUsd)
   const leverageBefore =
     Number.isFinite(quote.before.leverage) && quote.before.leverage >= 1 ? `${quote.before.leverage.toFixed(2)}x` : "1.00x"
   const leverageAfter = `${leverage.toFixed(2)}x`
@@ -149,6 +155,17 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
     { id: "review-equity", label: "Net equity", value: equityAfter, before: equityBefore, after: equityAfter },
   ]
 }
+
+/** Summary rows a review's lead rows already state (the collateral, the debt, the leverage, the net equity). */
+const LEAD_ROW_RESTATED_METRICS = new Set([
+  "position-debt",
+  "debt",
+  "leverage",
+  "position-leverage",
+  "net-equity",
+  "position-exposure",
+  "exposure",
+])
 
 /** Reviewed rows the receipt's on-chain rows replace. */
 const RECEIPT_REPLACED_METRICS = new Set(["hf", "liquidity-added"])
@@ -480,7 +497,9 @@ export function LoopActionPageClient({
       })
     }
     const mapped = mapQuote(quote, target)
-    if (!mapped || kind !== "loop") return mapped
+    if (!mapped) return mapped
+    // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator, 17 Dec).
+    if (kind !== "loop") return { ...mapped, leadRows: loopReviewLeadRows(quote, market) }
     // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
     const headed =
       adding && quote.intent.actionType === "loop"
@@ -1143,7 +1162,13 @@ export function LoopActionPageClient({
               : "Collateral"
           }
           hideHeader
-          preview={previewUi}
+          // One Debt row: the lead row reads the debt in its token and in dollars, so the older dollar-only debt
+          // row and the second leverage and net equity rows are left out of the review (the same fact twice, 17 Dec).
+          preview={
+            previewUi.leadRows
+              ? { ...previewUi, metrics: previewUi.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)) }
+              : previewUi
+          }
           leadRows={previewUi.leadRows}
           primaryLabel={primaryVerb}
           onPrimary={() => void handlePrimary()}
