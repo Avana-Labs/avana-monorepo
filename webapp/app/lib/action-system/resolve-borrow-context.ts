@@ -1,6 +1,6 @@
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { networkLabel } from "@/app/lib/chains"
-import { currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
+import { calculateMarketCreditMetrics, currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
@@ -291,15 +291,23 @@ export function removeSelectItemsForWallet(session: BorrowContextSession, wallet
 export function borrowSelectItemsForMarket(
   session: BorrowContextSession,
   marketId: string | undefined,
-  _walletId: string,
+  walletId: string,
 ) {
   const assets = marketId ? session.getBorrowableAssetsForMarket(marketId) : session.borrowableAssets
+  // What this position can still borrow (#33): the market's liquidity alone read as the wallet's limit ("$10.0M" on
+  // a position good for $1,620). With an account on the market, each row shows the smaller of the two.
+  const positionRoomUsd =
+    marketId && session.state.accounts[walletId] && session.state.markets[marketId]
+      ? Number(calculateMarketCreditMetrics(session.state, walletId, marketId).availableCreditUsd6) / 1e6
+      : null
   return assets.map((asset) => {
     // Show the asset's OWN available liquidity — a genuinely per-asset figure.
     // The account's borrowing power is a single global cap (identical across every
     // asset) and is surfaced separately in the configure step, so pinning it here
     // made every row read the same "$X available".
-    const liquidityUsd = assetAvailableUsd(session.state, asset.id)
+    const marketLiquidityUsd = assetAvailableUsd(session.state, asset.id)
+    const liquidityUsd =
+      positionRoomUsd == null ? marketLiquidityUsd : Math.min(positionRoomUsd, marketLiquidityUsd ?? Number.POSITIVE_INFINITY)
     // The same asset is borrowable in several spokes (USD Coin appeared twice for guests), so
     // name the spoke. "liquidity" because "available" read as the wallet's own borrow limit.
     const spokeId = session.state.assets[asset.id]?.spokeId ?? asset.id.split(":")[0]
