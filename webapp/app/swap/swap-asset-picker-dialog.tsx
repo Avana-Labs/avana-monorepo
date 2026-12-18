@@ -55,7 +55,7 @@ export function SwapAssetPickerDialog({
     .filter((asset) => valueOf(asset).amount > 0)
     .sort((a, b) => (searching ? 0 : valueOf(b).usd - valueOf(a).usd))
   const others = filteredAssets.filter((asset) => valueOf(asset).amount <= 0)
-  const quickPicks = quickPickAssets(assets, excludedAssetId)
+  const quickPicks = quickPickAssets(assets, excludedAssetId, 5)
 
   const choose = (assetId: string) => {
     onSelect(assetId)
@@ -139,17 +139,18 @@ export function SwapAssetPickerDialog({
 
         <div role="listbox" aria-label={t("Tokens")} className="h-[min(500px,calc(100dvh-220px))] overflow-y-auto px-2 pb-2 pt-3">
           {!query && quickPicks.length > 0 ? (
-            <div className="flex flex-wrap gap-2 px-2 pb-3">
+            // Josue (17 Dec): five bare token icons, bigger, no symbol text and no gray card behind them.
+            <div className="flex flex-wrap gap-3 px-3 pb-3">
               {quickPicks.map((asset) => (
                 <button
                   key={asset.id}
                   type="button"
                   onClick={() => choose(asset.id)}
                   aria-label={t("Pick {symbol}").replace("{symbol}", asset.symbol)}
-                  className="flex w-[68px] flex-col items-center gap-1 rounded-radius-lg bg-field-bottom py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-hover"
+                  title={asset.symbol}
+                  className="rounded-full transition-transform hover:scale-110"
                 >
-                  <SwapAssetIcon asset={asset} className="size-6" />
-                  {asset.symbol}
+                  <SwapAssetIcon asset={asset} className="size-10" />
                 </button>
               ))}
             </div>
