@@ -100,7 +100,7 @@ describe("Umbrella summaries", () => {
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
     const { closed, all } = summaryRows()
     expect(closed).toContain("Reward APR")
-    expectAll(all, ["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
+    expectAll(all, ["Avana Platform Fee", "Covered reserve", ...RISK])
   })
 
   it.each<UmbrellaActionKind>(["cooldown", "unstake"])("%s: the cooldown's state, Reward APR and the fees", (tab) => {
@@ -112,20 +112,21 @@ describe("Umbrella summaries", () => {
     )
     if (tab === "unstake") fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
     const { all } = summaryRows()
-    expectAll(all, ["Reward APR", "Cooldown status", "Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
+    expectAll(all, ["Reward APR", "Cooldown status", "Avana Platform Fee", "Covered reserve", ...RISK])
   })
 
   it("Claim: the claim total and the fees", () => {
     renderTab("claim", { rewards: [{ token: GHO, amount: units(2), decimals: 18, symbol: "GHO" }] })
     const { closed, all } = summaryRows()
     expect(closed).toContain("Claim total")
-    expectAll(all, ["Avana Platform Fee", "Network cost", "Covered reserve", ...RISK])
+    expectAll(all, ["Avana Platform Fee", "Covered reserve", ...RISK])
   })
 
-  it("states the network cost, a dash when it cannot be read", () => {
+  // 17 Dec: the row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").
+  it("leaves the network cost out while it cannot be read", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
     fireEvent.click(screen.getByTestId("action-details-toggle"))
-    expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("—")
+    expect(screen.queryByTestId("metric-network-cost")).toBeNull()
   })
 })

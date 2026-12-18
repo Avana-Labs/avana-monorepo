@@ -79,12 +79,17 @@ export function increaseSummaryRows(
   const symbol = (index: number) => symbols?.[index] ?? ""
   return [
     { id: "summary-fee", label: "Avana Platform Fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
-    {
-      id: "summary-network-cost",
-      label: "Network cost",
-      value: networkCostLabel ?? NETWORK_COST_UNAVAILABLE,
-      tooltip: ACTION_INFO_TOOLTIPS.networkCost,
-    },
+    // The row waits for its estimate: no bare "—" before it (17 Dec).
+    ...(networkCostLabel !== undefined && networkCostLabel !== NETWORK_COST_UNAVAILABLE
+      ? [
+          {
+            id: "summary-network-cost",
+            label: "Network cost",
+            value: networkCostLabel,
+            tooltip: ACTION_INFO_TOOLTIPS.networkCost,
+          },
+        ]
+      : []),
     {
       id: "increase-minimum",
       label: "Minimum received",

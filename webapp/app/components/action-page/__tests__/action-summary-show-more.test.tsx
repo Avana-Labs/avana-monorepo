@@ -327,7 +327,7 @@ const swapPreview: ActionPreviewUi = {
     { id: "max-slippage", label: "Max slippage", value: "Auto · 0.5%", priority: "detail" },
   ],
   platformFeeLabel: "$3.00",
-  networkCostLabel: "—",
+  networkCostLabel: "$0.42",
   risk: null,
   blockedReason: null,
   validationErrors: [],
@@ -342,12 +342,23 @@ describe("Swap review summary", () => {
     })
   })
 
-  it("keeps the Network cost row with a dash when the quote states no cost", () => {
+  // 17 Dec: the row showed a bare "—" until its estimate arrived. It now waits for the estimate.
+  it("leaves the Network cost row out until a cost is known, then shows it", () => {
+    const open = () => {
+      // Under "Show more" since B1y.
+      const toggle = screen.queryByTestId("action-summary-more-toggle")
+      if (toggle) fireEvent.click(toggle)
+    }
+    const waiting = render(
+      <ActionReviewStage title="Review swap" preview={{ ...swapPreview, networkCostLabel: "—" }} primaryLabel="Swap" />,
+    )
+    open()
+    expect(screen.queryByTestId("metric-network-cost")).toBeNull()
+    expect(actionSummaryRows({ ...swapPreview, networkCostLabel: "—" }).map((row) => row.id)).not.toContain("summary-network-cost")
+    waiting.unmount()
     render(<ActionReviewStage title="Review swap" preview={swapPreview} primaryLabel="Swap" />)
-    // Under "Show more" since B1y.
-    const toggle = screen.queryByTestId("action-summary-more-toggle")
-    if (toggle) fireEvent.click(toggle)
-    expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("—")
+    open()
+    expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("$0.42")
   })
 })
 

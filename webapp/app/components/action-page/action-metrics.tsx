@@ -16,6 +16,7 @@ import { AnimatedTextValue } from "@/app/components/action-page/action-live-valu
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import {
@@ -409,7 +410,9 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
-  if (preview.networkCostLabel !== undefined) {
+  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
+  // where no estimate ever comes.
+  if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
       id: "summary-network-cost",
       label: "Network cost",
@@ -483,7 +486,7 @@ export function actionSummaryRows(
       priority: "detail",
     })
   }
-  if (showFee && preview.networkCostLabel) {
+  if (showFee && preview.networkCostLabel && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
       id: "summary-network-cost",
       label: "Network cost",
