@@ -33,7 +33,8 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
+import { lendPreviewApy } from "@/app/lib/preview-series"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { lendDepositSelectItems, lendWithdrawSelectItems } from "@/app/lib/action-system/resolve-lend-context"
@@ -114,6 +115,8 @@ export function LendActionPageClient({
   const { walletId } = useAvanaIdentity()
   useWarmActionWallet(!embedded)
   const session = useLendSessionContext()
+  // Preview (M34): a chain market nobody borrows from shows its preview Deposit APY; the session's own state stays real.
+  const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
     () => (kind === "deposit" ? lendDepositSelectItems(session, walletId) : []),
@@ -314,6 +317,7 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
+              previewApy: lendPreviewApy(market, isSandbox),
               assetPriceUsd,
             }),
           )
@@ -338,7 +342,7 @@ export function LendActionPageClient({
     return () => {
       cancelled = true
     }
-  }, [accrualSinceMs, deferredAmount, assetPriceUsd, kind, market, marketId, position, session, walletId])
+  }, [accrualSinceMs, deferredAmount, assetPriceUsd, isSandbox, kind, market, marketId, position, session, walletId])
 
   useLayoutEffect(() => {
     // Editing inputs after a failed submit clears the stale error banner and returns to
@@ -433,6 +437,7 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
+              previewApy: lendPreviewApy(market, isSandbox),
               assetPriceUsd,
             })
           : mapLendWithdrawPreviewToActionUi(preview, {
@@ -498,6 +503,7 @@ export function LendActionPageClient({
     exact,
     submit,
     blockWrongNetwork,
+    isSandbox,
     kind,
     market,
     position,

@@ -43,6 +43,8 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * borrow/_detail/pool-sections/KeyStatisticsPanel.tsx,
  * lib/data/providers/lend/source.ts, lib/lend-system/read-model.ts and model/types.ts, lend/components/lend-asset-spokes.tsx,
  * lib/lend-detail/convex-detail.ts and detail-base.ts, lend/markets/[marketId]/market-detail-client.tsx,
+ * components/action-page/lend-action-page-client.tsx, action-metrics.tsx, action-success-stage.tsx and
+ * transaction-receipt.tsx, lib/action-system/contracts.ts and adapters/lend-preview-mapper.ts and borrow-preview-mapper.ts,
  * borrow/_detail/pool-sections/QuickStatsGrid.tsx,
  * components/preview-figure.tsx, loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
  * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
@@ -350,6 +352,16 @@ export function withLendMarketPreview<T extends LendPreviewMarket>(market: T): T
     utilization: market.utilization > 0 ? market.utilization : previewUtilizationPct(market.marketId) / 100,
     preview: true,
   }
+}
+
+/**
+ * The Deposit card's rate (Ask AI and the Lend action page): the market's preview total APY, a fraction, while the
+ * market is in its preview; undefined in the Sandbox and for a market already earning, which keep the real figure.
+ */
+export function lendPreviewApy(market: LendPreviewMarket, sandbox: boolean): number | undefined {
+  if (sandbox) return undefined
+  const shown = withLendMarketPreview(market)
+  return shown === market ? undefined : shown.totalApy
 }
 
 /** A Lend state's markets, each read through `withLendMarketPreview`; the state itself is not changed. */

@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { PreviewMark } from "@/app/components/preview-figure"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
@@ -27,11 +28,7 @@ export type KeyStat = {
   preview?: boolean
 }
 
-/** Preview (M34): the small muted "Preview" after a figure's label. */
-export function PreviewMark({ preview }: { preview?: boolean }) {
-  const { t } = useTranslation()
-  return preview ? <span data-preview-label="">· {t("Preview")}</span> : null
-}
+export { PreviewMark }
 
 export type KeyStatGroup = { id: string; label: ReactNode; rows: readonly KeyStat[] }
 

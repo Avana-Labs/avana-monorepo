@@ -20,3 +20,9 @@ export function PreviewFigure({ preview, children }: { preview?: boolean; childr
     </span>
   )
 }
+
+/** Preview (M34): the small muted "Preview" after a figure's label. */
+export function PreviewMark({ preview }: { preview?: boolean }) {
+  const { t } = useTranslation()
+  return preview ? <span data-preview-label="">· {t("Preview")}</span> : null
+}

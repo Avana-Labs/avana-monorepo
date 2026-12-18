@@ -555,7 +555,7 @@ export function mapBorrowSuccessToActionUi(options: {
   primaryCtaLabel?: string
   preview?: Pick<
     ActionPreviewUi,
-    "quoteId" | "amountLabel" | "amountUsd" | "rateLabel" | "rateValue" | "marketValue"
+    "quoteId" | "amountLabel" | "amountUsd" | "rateLabel" | "rateValue" | "ratePreview" | "marketValue"
   > | null
   verb?: string
   /** Q-409 action of the receipt's fee row; none (no fee) for claim. */
@@ -579,6 +579,7 @@ export function mapBorrowSuccessToActionUi(options: {
           amountLabel: options.preview.amountLabel,
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
+          ...(options.preview.ratePreview ? { ratePreview: true } : {}), // Preview (M34)
           marketValue: options.preview.marketValue,
           platformFeeUsd:
             options.feeIncluded === false ? 0 : frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),

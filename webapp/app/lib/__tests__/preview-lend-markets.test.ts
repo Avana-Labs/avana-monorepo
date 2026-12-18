@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest"
 import { emptyLendSystemState, mergeConvexLendSnapshots } from "@/app/lib/lend-system/market-hydration"
 import { withLendPreviewSupplyApy } from "@/app/lib/lend-detail/detail-base"
 import { buildLendPageData } from "@/app/lib/lend-system/read-model"
-import { lendPreviewSupplyApy, previewUtilizationPct, withLendMarketPreview, withLendMarketsPreview } from "../preview-series"
+import {
+  lendPreviewApy,
+  lendPreviewSupplyApy,
+  previewUtilizationPct,
+  withLendMarketPreview,
+  withLendMarketsPreview,
+} from "../preview-series"
 
 const snap = (slug: string, symbol: string, supplyApyPct: number, utilizationPct: number) => ({
   slug,
@@ -44,6 +50,14 @@ describe("Lend markets preview", () => {
     expect(shown.markets.usdc).toBe(state.markets.usdc)
     expect(state.markets.usdt!.supplyApy).toBe(0)
     expect(state.markets.usdt!.preview).toBeUndefined()
+  })
+
+  it("gives the Deposit card the preview total APY on a chain, and nothing in the Sandbox or for an earning market", () => {
+    const state = stateOf(snap("usdt", "USDT", 0, 0), snap("usdc", "USDC", 4.2, 61))
+    const usdt = state.markets.usdt!
+    expect(lendPreviewApy(usdt, false)).toBeCloseTo(lendPreviewSupplyApy("USDT", "usdt")! + usdt.rewardsApy, 12)
+    expect(lendPreviewApy(usdt, true)).toBeUndefined()
+    expect(lendPreviewApy(state.markets.usdc!, false)).toBeUndefined()
   })
 
   it("leaves a market without a configured rate as it is", () => {
