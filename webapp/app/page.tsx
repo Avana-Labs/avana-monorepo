@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { HomePageClient } from "@/app/components/home-page-client"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { PageTransition } from "@/app/components/page-transition"
-import { IconPreload } from "@/app/components/icon-preload"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Trade",
@@ -16,7 +15,6 @@ export const metadata: Metadata = buildSeoMetadata({
 export default function HomePage() {
   return (
     <PageTransition>
-      <IconPreload page="home" />
       <HomePageClient />
     </PageTransition>
   )
