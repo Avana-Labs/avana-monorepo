@@ -97,8 +97,17 @@ export interface LpPlan {
   readonly detail: string
 }
 
-/** The pair both positions prefer: the Stable USDC/USDT pair, whose Loop debt is GHO. */
-const PREFERRED_PAIR = "USDC/USDT"
+/**
+ * The pair each line prefers, a different one per venue so the grant shows three pools: Loop the Stable USDC/USDT pair
+ * (its Loop debt is GHO), hookless Uniswap v4 USDC/DAI, Uniswap v3 USDC/WETH. Each has a listed Sepolia market; a chain
+ * without it falls back to another listed pair of that venue.
+ */
+export const PREFERRED_PAIRS: Readonly<Record<string, string>> = {
+  Loop: "USDC/USDT",
+  "uniswap-v4": "DAI/USDC",
+  "uniswap-v3": "USDC/WETH",
+  slipstream: "USDC/USDT",
+}
 
 const ERC20 = parseAbi(["function approve(address spender, uint256 amount) returns (bool)"])
 const POOL = parseAbi(["function fee() view returns (uint24)", "function tickSpacing() view returns (int24)", "function factory() view returns (address)"])
@@ -156,8 +165,8 @@ export function v4Liquidity(sqrtP: bigint, lower: number, upper: number, a0: big
 
 /**
  * The listed markets each line of the chain can mint, best first (lpRoles). Loop: a Uniswap v4 market on a LoopHook
- * pool, the USDC/USDT pair first, its Custom range market first. Each venue: a market of that integration kind
- * (hookless for Uniswap v4), the USDC/USDT pair first, its Full range market first. An empty list means none is listed.
+ * pool, its preferred pair (PREFERRED_PAIRS) first, its Custom range market first. Each venue: a market of that
+ * integration kind (hookless for Uniswap v4), its preferred pair first, its Full range market first. An empty list means none is listed.
  */
 export async function lpCandidates(rpc: Rpc, m: LpManifest): Promise<Record<LpRole, LpCandidate[]>> {
   const roles = lpRoles(m)
@@ -167,7 +176,7 @@ export async function lpCandidates(rpc: Rpc, m: LpManifest): Promise<Record<LpRo
     if (!integration) continue
     const lpVault = getAddress(integration.lpVault)
     const pair = market.tokens.map((t) => symbolOf(m.external, t) ?? t).sort().join("/")
-    const score = (kindFirst: string) => (pair === PREFERRED_PAIR ? 0 : 100) + (market.kind === kindFirst ? 0 : 1)
+    const score = (role: string, kindFirst: string) => (pair === PREFERRED_PAIRS[role] ? 0 : 100) + (market.kind === kindFirst ? 0 : 1)
     let key: PoolKey | undefined
     if (integration.kind === "uniswap-v4") {
       const registered = await read<PoolKey>(rpc, lpVault, V4_VAULT, "poolKey", [market.pool]).catch(() => null)
@@ -175,12 +184,12 @@ export async function lpCandidates(rpc: Rpc, m: LpManifest): Promise<Record<LpRo
       key = registered
       if (BigInt(key.hooks) !== 0n) {
         const loopHook = await read<Address>(rpc, key.hooks, LOOP_HOOK, "EXECUTOR").then(() => true, () => false)
-        if (loopHook) ranked.Loop!.push({ c: { role: "Loop", market, venue: integration.kind, lpVault, key }, score: score("custom-range") })
+        if (loopHook) ranked.Loop!.push({ c: { role: "Loop", market, venue: integration.kind, lpVault, key }, score: score("Loop", "custom-range") })
         continue
       }
     }
     const list = integration.kind === "Loop" ? undefined : ranked[integration.kind]
-    list?.push({ c: { role: integration.kind, market, venue: integration.kind, lpVault, ...(key ? { key } : {}) }, score: score("full-range") })
+    list?.push({ c: { role: integration.kind, market, venue: integration.kind, lpVault, ...(key ? { key } : {}) }, score: score(integration.kind, "full-range") })
   }
   const order = (list: { c: LpCandidate; score: number }[]) =>
     [...list].sort((a, b) => a.score - b.score || a.c.market.name.localeCompare(b.c.market.name)).map((x) => x.c)
