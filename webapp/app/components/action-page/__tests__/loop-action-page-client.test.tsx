@@ -32,7 +32,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
-import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+import { LoopActionPageClient, loopReviewLeadRows } from "@/app/components/action-page/loop-action-page-client"
 import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
@@ -477,6 +477,15 @@ describe("Loop Review states the debt and the leverage", () => {
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
+    // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
+    expect(debt).toHaveTextContent("5,000 GHO→6,666.67 GHO")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00x")
+    const rows = loopReviewLeadRows(quoteFor(first.intent, levered), market)
+    expect(rows.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
+    expect(rows[1]).toMatchObject({ before: "5,000 GHO", after: "6,666.67 GHO" })
+    expect(rows[2]).toMatchObject({ before: "2.00x", after: "3.00x" })
+    expect(rows[3]!.before).toContain("5,000")
+    expect(rows[3]!.after).toContain("3,333.33")
     const healthFactor = within(review).getByTestId("action-health-factor-card")
     expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

@@ -108,7 +108,7 @@ type LoopReviewUi = ActionPreviewUi & { leadRows?: ActionMetricRow[] }
  * What Loop's form shows under the collateral, as Review rows above the health factor (M18): the debt the loop leaves,
  * in its token as the Debt field reads it, and the leverage the quote runs at. Review showed the Collateral alone.
  */
-function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
+export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
   const debtUsd = quote.allowed ? quote.after.debtValueUsd : quote.before.debtValueUsd
   // The collateral the loop leaves beside its debt and leverage: Review kept the collateral as it stood, $40,201.50,
   // while the leverage went to 3.8x (SQ4).
@@ -117,11 +117,25 @@ function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): 
     quote.allowed ? quote.after.collateralValueUsd : quote.before.collateralValueUsd,
     { exact: true },
   )
-  const debtAmount = loopDebtTokenAmount(debtUsd, market.debt.priceUsd, market.debt.symbol)
+  const debtLabel = (usd: number) => {
+    const amount = loopDebtTokenAmount(usd, market.debt.priceUsd, market.debt.symbol)
+    return amount == null ? formatActionUsd(usd, { exact: true }) : `${groupDecimalInput(amount)} ${market.debt.symbol}`
+  }
   const leverage =
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
       ? quote.after.leverage
       : (quote.intent.targetLeverage ?? 1)
+  // Every row reads before → after, as the collateral does (pro.aave.com's position preview, 17 Dec); a figure the loop
+  // leaves as it was reads once (MetricValue).
+  const debtBefore = debtLabel(quote.before.debtValueUsd)
+  const debtAfter = debtLabel(debtUsd)
+  const leverageBefore =
+    Number.isFinite(quote.before.leverage) && quote.before.leverage >= 1 ? `${quote.before.leverage.toFixed(2)}x` : "1.00x"
+  const leverageAfter = `${leverage.toFixed(2)}x`
+  const equity = (collateralUsd: number, owedUsd: number) =>
+    formatActionUsd(Math.max(0, collateralUsd - owedUsd), { exact: true })
+  const equityBefore = equity(quote.before.collateralValueUsd, quote.before.debtValueUsd)
+  const equityAfter = quote.allowed ? equity(quote.after.collateralValueUsd, quote.after.debtValueUsd) : equityBefore
   return [
     {
       id: "review-collateral",
@@ -130,15 +144,9 @@ function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): 
       before: collateralBefore,
       after: collateralAfter,
     },
-    {
-      id: "review-debt",
-      label: "Debt",
-      value:
-        debtAmount == null
-          ? formatActionUsd(debtUsd, { exact: true })
-          : `${groupDecimalInput(debtAmount)} ${market.debt.symbol}`,
-    },
-    { id: "review-leverage", label: "Leverage", value: `${leverage.toFixed(2)}x` },
+    { id: "review-debt", label: "Debt", value: debtAfter, before: debtBefore, after: debtAfter },
+    { id: "review-leverage", label: "Leverage", value: leverageAfter, before: leverageBefore, after: leverageAfter },
+    { id: "review-equity", label: "Net equity", value: equityAfter, before: equityBefore, after: equityAfter },
   ]
 }
 
