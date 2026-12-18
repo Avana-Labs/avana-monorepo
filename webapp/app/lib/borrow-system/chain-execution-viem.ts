@@ -4,6 +4,10 @@ import { supportsAtomicBatch } from "@/app/lib/routers/atomic-batch"
 import type { AtomicBatch, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
 import { chainProgress, reportChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
 
+/** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
+const PENDING_SETTLE_MS = 45_000
+const PENDING_POLL_MS = 2_000
+
 /** A router call's chain over a viem public client: reads, `eth_call` simulation and receipts. */
 export function viemRouterChain(client: PublicClient): RouterChain {
   return {
@@ -29,6 +33,21 @@ export function viemRouterChain(client: PublicClient): RouterChain {
       } catch {
         // No `eth_simulateV1` on this node.
         return null
+      }
+    },
+    async settlePending(account) {
+      const until = Date.now() + PENDING_SETTLE_MS
+      try {
+        while (Date.now() < until) {
+          const [mined, sent] = await Promise.all([
+            client.getTransactionCount({ address: account, blockTag: "latest" }),
+            client.getTransactionCount({ address: account, blockTag: "pending" }),
+          ])
+          if (sent <= mined) return
+          await new Promise((resolve) => setTimeout(resolve, PENDING_POLL_MS))
+        }
+      } catch {
+        // A node that cannot count pending transactions: the simulation runs on the latest state, as before.
       }
     },
     async estimateGas({ account, to, data, value }) {

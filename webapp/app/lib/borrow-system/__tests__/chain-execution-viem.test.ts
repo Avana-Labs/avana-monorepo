@@ -19,7 +19,7 @@ vi.mock("wagmi/actions", () => ({
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 
-import { connectedBorrowWallet, pendingHashOf } from "../chain-execution-viem"
+import { connectedBorrowWallet, pendingHashOf, viemRouterChain } from "../chain-execution-viem"
 
 const address = "0x0000000000000000000000000000000000000001"
 
@@ -112,5 +112,36 @@ describe("pendingHashOf", () => {
     expect(await pendingHashOf(block([{ from: "0x00000000000000000000000000000000000000bb", hash: "0x01" }]), mine)).toBeNull()
     expect(await pendingHashOf({ getBlock: vi.fn(async () => Promise.reject(new Error("no pending"))) } as never, mine)).toBeNull()
     expect(await pendingHashOf(null, mine)).toBeNull()
+  })
+})
+
+// A send waits for the wallet's own pending transactions, so its simulation runs on the state they leave (check 112).
+describe("viemRouterChain settlePending", () => {
+  const account = "0x00000000000000000000000000000000000000AA" as const
+
+  it("returns at once when nothing of the wallet's is pending", async () => {
+    const getTransactionCount = vi.fn(async () => 30)
+    await viemRouterChain({ getTransactionCount } as never).settlePending!(account)
+    expect(getTransactionCount).toHaveBeenCalledTimes(2)
+  })
+
+  it("waits until the pending transaction is mined", async () => {
+    vi.useFakeTimers()
+    let mined = 30
+    const getTransactionCount = vi.fn(async ({ blockTag }: { blockTag: string }) => (blockTag === "pending" ? 31 : mined))
+    let done = false
+    const settled = viemRouterChain({ getTransactionCount } as never).settlePending!(account).then(() => (done = true))
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(done).toBe(false)
+    mined = 31
+    await vi.advanceTimersByTimeAsync(2_000)
+    await settled
+    expect(done).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it("does not block a send on a node that cannot count pending transactions", async () => {
+    const getTransactionCount = vi.fn(async () => Promise.reject(new Error("unsupported")))
+    await expect(viemRouterChain({ getTransactionCount } as never).settlePending!(account)).resolves.toBeUndefined()
   })
 })
