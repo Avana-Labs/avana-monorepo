@@ -197,6 +197,22 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
     ? `${block.debts.length > 1 ? `${debt.debtAssetSymbol} +${block.debts.length - 1}` : debt.debtAssetSymbol} · ${formatApy(debt.borrowApr)} APR`
     : undefined
 
+  const menuHrefs = poolMenuHrefs(block.accountId)
+  const borrowWithMenu = (
+    <AccountAction
+      href={borrowMoreHref(block.accountId)}
+      icon="borrow"
+      label={t("Borrow")}
+      primary
+      menuLabel={t("Quick actions")}
+      menu={[
+        { label: t("Pledge"), href: menuHrefs.pledge },
+        { label: t("Remove"), href: menuHrefs.remove },
+        { label: t("Collect"), href: menuHrefs.collect },
+      ]}
+    />
+  )
+
   return (
     <AccountTableRow
       index={index}
@@ -237,23 +253,12 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
           }
         />,
       ]}
-      action={
-        <AccountAction
-          href={borrowMoreHref(block.accountId)}
-          icon="borrow"
-          label={t("Borrow")}
-          primary
-          menuLabel={t("Quick actions")}
-          menu={[
-            { label: t("Pledge"), href: poolMenuHrefs(block.accountId).pledge },
-            { label: t("Remove"), href: poolMenuHrefs(block.accountId).remove },
-            { label: t("Collect"), href: poolMenuHrefs(block.accountId).collect },
-          ]}
-        />
-      }
+      action={borrowWithMenu}
       actions={
         <>
-          <AccountAction href={borrowMoreHref(block.accountId)} icon="borrow" label={t("Borrow")} primary />
+          {/* The row's own button and its Quick actions menu: below xl this panel is the only way to Pledge, Remove or
+              Collect (375 Portfolio had no Remove, 17 Dec run). */}
+          {borrowWithMenu}
           {debt ? <AccountAction href={repayHref(debt)} icon="repay" label={t("Repay")} /> : null}
         </>
       }

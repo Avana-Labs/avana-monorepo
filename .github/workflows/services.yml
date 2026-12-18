@@ -281,6 +281,10 @@ jobs:
         if: matrix.part == 'build'
         run: npm run perf:bundle-budget
 
+      - name: Every chunk a page names is in the build (home and Ask AI preloaded 404s on prod)
+        if: matrix.part == 'build'
+        run: node scripts/check-chunk-references.mjs
+
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check
     # (an empty list) is skipped by design.

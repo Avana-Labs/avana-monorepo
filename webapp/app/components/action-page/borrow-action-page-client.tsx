@@ -483,12 +483,19 @@ export function BorrowActionPageClient({
       if (kind === "claim") {
         setClaimPositionId("")
       }
+      // Pledge, Remove and Collect: the address names the pool now shown, as Borrow's does (it kept the first pool
+      // after a switch, 17 Dec run), so a reload or a shared link opens this pool.
+      if ((kind === "supply" || kind === "remove" || kind === "claim") && !embedded && typeof window !== "undefined") {
+        const url = actionPagePath("borrow", kind, { market: poolId, ...actionReturnParams() })
+        window.history.replaceState(window.history.state, "", url)
+      }
     },
     [
       activeMarketId,
       assetId,
       chooseAsset,
       debtPositions,
+      embedded,
       initialAmount,
       kind,
       replaceBorrowUrl,
@@ -517,8 +524,14 @@ export function BorrowActionPageClient({
     if (kind === "supply") return supplySelectItemsForWallet(session, walletId)
     if (kind === "remove") return removeSelectItemsForWallet(session, walletId)
     const listedMarketId = pickerOpenedBeforeWallet ? undefined : selectMarketId || undefined
-    return borrowSelectItemsForMarket(session, listedMarketId, walletId)
-  }, [kind, pickerOpenedBeforeWallet, selectMarketId, session, walletId])
+    const items = borrowSelectItemsForMarket(session, listedMarketId, walletId)
+    // The full list keeps its rows, but a link that names a pool puts that pool's assets first: the order comes from
+    // the link and the catalog, so nothing moves when the wallet lands (v2 GHO led for a v3 pool's link, 17 Dec run).
+    const linkedMarketId = !initialAssetId && resolvedInitialMarket ? resolvedInitialMarket : undefined
+    if (listedMarketId || !linkedMarketId) return items
+    const linkedIds = new Set(session.getBorrowableAssetsForMarket(linkedMarketId).map((asset) => asset.id))
+    return [...items.filter((item) => linkedIds.has(item.id)), ...items.filter((item) => !linkedIds.has(item.id))]
+  }, [initialAssetId, kind, pickerOpenedBeforeWallet, resolvedInitialMarket, selectMarketId, session, walletId])
 
   const borrowAssetOptions = useMemo(() => {
     if (kind !== "borrow") return undefined

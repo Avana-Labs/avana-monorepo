@@ -500,7 +500,9 @@ export function LoopActionPageClient({
   // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
   // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
-  const leverageChange = kind === "loop" && position != null && !openingNew && !adding
+  // A Sandbox loop on an open position with no amount added is a leverage change too: it read "Loop $1,300.38", the
+  // position's whole collateral (17 Dec run).
+  const leverageChange = kind === "loop" && position != null && !openingNew && (!adding || addUsd == null)
   const primaryVerb = reducing
     ? t("Reduce leverage")
     : leverageChange
