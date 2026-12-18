@@ -865,6 +865,30 @@ export function LoopActionPageClient({
   const pledgeReturnHref =
     embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
+  const effectiveLeverageMax =
+    kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
+  const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
+  // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
+  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
+  // ruler waits for collateral to loop: a new loop shows it once an amount is typed (C32, Josue 7 Dec 2026: a ruler
+  // before any amount looked like a glitch), an open one at once.
+  const showRuler =
+    kind === "loop"
+      ? position != null
+      : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
+  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
+  const detailPath = usePathname() ?? ""
+  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
+  useEffect(() => {
+    if (!neutralShape) return
+    rememberLoopShellShape(detailPath, {
+      adding,
+      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
+    })
+  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
+  // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
+  // only (React #310 on the Loop page, 17 Dec).
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
       <ActionPageShell
@@ -885,9 +909,6 @@ export function LoopActionPageClient({
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
-  const effectiveLeverageMax =
-    kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
-  const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
   // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
   // figure under it and as a "Position" balance read three times (C21).
   const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
@@ -972,25 +993,6 @@ export function LoopActionPageClient({
           { exact: true },
         )}`
       : undefined
-  // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
-  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
-  // ruler waits for collateral to loop: a new loop shows it once an amount is typed (C32, Josue 7 Dec 2026: a ruler
-  // before any amount looked like a glitch), an open one at once.
-  const showRuler =
-    kind === "loop"
-      ? position != null
-      : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
-  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
-  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
-  const detailPath = usePathname() ?? ""
-  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
-  useEffect(() => {
-    if (!neutralShape) return
-    rememberLoopShellShape(detailPath, {
-      adding,
-      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
-    })
-  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   const rulerValue = loopNeutral

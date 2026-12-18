@@ -121,9 +121,28 @@ export function chainBorrowRefs(wallet: string): ChainBorrowRefs | null {
   return latest && latest.wallet.toLowerCase() === wallet.toLowerCase() ? latest : null
 }
 
-/** Set by the wallet balances reader with the wallet's LP NFTs that a market accepts. */
+const lpListeners = new Set<() => void>()
+const lpIds = (lps: readonly PledgeableLp[] | undefined) => (lps ?? []).map((lp) => `${lp.chainId}:${lp.marketId}:${lp.positionKey}`).join("|")
+
+/** Set by the wallet balances reader with the wallet's LP NFTs that a market accepts; null while they load. */
 export function setPledgeableLps(wallet: string, lps: readonly PledgeableLp[] | null) {
+  const before = latestLps
   latestLps = lps ? { wallet, lps } : null
+  // Loop lists these NFTs as positions it can loop: it re-reads when they arrive or change.
+  const same = Boolean(before) === Boolean(latestLps) && before?.wallet === latestLps?.wallet && lpIds(before?.lps) === lpIds(latestLps?.lps)
+  if (!same) for (const listener of lpListeners) listener()
+}
+
+/** Whether the wallet's LP NFTs have been read (an empty list counts): before that, "no LP" is not known. */
+export function pledgeableLpsLoaded(wallet: string): boolean {
+  return Boolean(latestLps && latestLps.wallet.toLowerCase() === wallet.toLowerCase())
+}
+
+export function onPledgeableLpsChange(listener: () => void) {
+  lpListeners.add(listener)
+  return () => {
+    lpListeners.delete(listener)
+  }
 }
 
 /** The LP NFTs of `wallet` that a market accepts; empty before they load (or for another wallet). */
