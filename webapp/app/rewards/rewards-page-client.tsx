@@ -459,9 +459,19 @@ export function RewardsPageClient() {
   const pinOptions = useMemo(
     () =>
       dialog === "pin-pool"
-        ? Object.values(avana.borrow.state.markets).map((market) => ({ id: market.id, label: market.display.name }))
+        ? Object.values(avana.borrow.state.markets).map((market) => ({
+            id: market.id,
+            label: market.display.name,
+            symbols: market.display.visuals?.map((visual) => visual.symbol),
+            // Same-pair pools read apart: the venue, the fee tier and the Spoke ("Uniswap v4 · 0.01% · Loop").
+            detail: [market.display.venue, market.display.feeTier, market.spokeName].filter(Boolean).join(" · "),
+          }))
         : dialog === "pin-lend"
-          ? Object.values(avana.lend.state.markets).map((market) => ({ id: market.marketId, label: market.asset.symbol }))
+          ? Object.values(avana.lend.state.markets).map((market) => ({
+              id: market.marketId,
+              label: market.asset.symbol,
+              symbols: [market.asset.symbol],
+            }))
           : [],
     [dialog, avana.borrow.state.markets, avana.lend.state.markets],
   )

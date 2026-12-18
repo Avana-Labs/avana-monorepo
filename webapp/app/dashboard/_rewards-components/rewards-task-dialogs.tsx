@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { TokenIcon } from "@/app/components/token-icon"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   Dialog,
@@ -69,7 +70,8 @@ export function RewardsPinMarketDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  markets: ReadonlyArray<{ id: string; label: string }>
+  /** `symbols` draw the row's token icons (a pool's two); `detail` tells same-pair pools apart (venue, fee tier). */
+  markets: ReadonlyArray<{ id: string; label: string; symbols?: readonly string[]; detail?: string }>
   onPin: (marketId: string) => Promise<void>
 }) {
   const { t } = useTranslation()
@@ -85,11 +87,13 @@ export function RewardsPinMarketDialog({
         {markets.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("No markets to pin yet.")}</p>
         ) : (
-          <div className="grid max-h-80 gap-2 overflow-y-auto">
+          <div className="grid max-h-80 gap-1 overflow-y-auto">
             {markets.map((market) => (
-              <Button
+              // The pool picker's row: the pair's icons, its name, then what tells it from its namesakes.
+              <button
                 key={market.id}
-                variant="outline"
+                type="button"
+                data-testid="pin-market-row"
                 disabled={loadingId != null}
                 onClick={() => {
                   setLoadingId(market.id)
@@ -98,9 +102,22 @@ export function RewardsPinMarketDialog({
                     onOpenChange(false)
                   })
                 }}
+                className="flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover disabled:opacity-50"
               >
-                {market.label}
-              </Button>
+                {market.symbols?.length ? (
+                  <span className="flex shrink-0 -space-x-2" aria-hidden>
+                    {market.symbols.slice(0, 2).map((symbol) => (
+                      <TokenIcon key={symbol} symbol={symbol} size="md" className="rounded-full" />
+                    ))}
+                  </span>
+                ) : null}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-medium leading-5 text-foreground">{market.label}</span>
+                  {market.detail ? (
+                    <span className="truncate text-[13px] leading-5 text-muted-foreground">{market.detail}</span>
+                  ) : null}
+                </span>
+              </button>
             ))}
           </div>
         )}
