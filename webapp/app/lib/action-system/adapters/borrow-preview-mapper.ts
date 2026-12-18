@@ -449,6 +449,9 @@ export function mapBorrowRemovePreviewToActionUi(
     marketLabel: string
     positionApyPct: number
     creditScopeLabel?: string
+    /** The LP's pair name and first token, so the button, pending view and receipt show the pair icon and the amount. */
+    poolLabel?: string
+    collateralSymbol?: string
   },
 ): ActionPreviewUi {
   const beforeCollateral = fixedToNumber(preview.before.collateralValueUsd6, 6)
@@ -465,11 +468,12 @@ export function mapBorrowRemovePreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed: preview.allowed,
-    amountLabel: `${options.percent}%`,
+    // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
+    amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
-    amountUnitLabel: "%",
-    assetLabel: "%",
-    assetSymbol: "%",
+    amountUnitLabel: "USD",
+    assetLabel: options.poolLabel ?? "LP",
+    assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
     amountUsdLabel: formatActionUsd(removeUsd, { exact: true }),
     rateLabel: "Position APY",

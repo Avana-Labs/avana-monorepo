@@ -1100,6 +1100,8 @@ export function BorrowActionPageClient({
               marketLabel,
               positionApyPct: pool?.pairApr ?? 0,
               creditScopeLabel: creditScopeLabel ?? undefined,
+              poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
+              collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
             }),
           )
         })
@@ -1418,6 +1420,8 @@ export function BorrowActionPageClient({
           removeUsd: removeModel.removeUsd,
           marketLabel,
           positionApyPct: session.collateralPools.find((entry) => entry.id === marketId)?.pairApr ?? 0,
+          poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
+          collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
       }
@@ -1652,7 +1656,6 @@ export function BorrowActionPageClient({
           step={1}
           label="Remove"
           valueSuffix="%"
-          subvalue={previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined}
           variant="field"
         />
       ) : (
@@ -1718,7 +1721,7 @@ export function BorrowActionPageClient({
       : 0
   const borrowNextStep: ActionNextStep | null =
     // No pool picked yet on the Trade tabs: the button names the first step, never "Enter amount".
-    !activePool && (kind === "borrow" || kind === "claim" || kind === "remove")
+    !activePool && (kind === "borrow" || kind === "claim" || kind === "remove" || kind === "repay")
       ? { reason: t("Select a pool"), action: null }
       : actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
@@ -2076,9 +2079,6 @@ export function BorrowActionPageClient({
           multiplierStep={kind === "remove" ? 1 : undefined}
           multiplierLabel={kind === "remove" ? "Percentage to remove" : undefined}
           multiplierValueSuffix={kind === "remove" ? "%" : undefined}
-          multiplierSubvalue={
-            kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
-          }
           showBalance={showActionMax}
           balanceLabel={
             repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHint ? "Available to borrow" : undefined
