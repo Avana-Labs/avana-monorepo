@@ -243,6 +243,40 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     // A pledge or a collateral withdrawal in a batch pays its fee as a plain ERC-20 transfer to the fee recipient, in
     // the same `wallet_sendCalls` batch: no allowance for the router, which wallets flag as an unnecessary permission.
     const feeRecipient = refs.feeRecipients?.find((r) => r.chainId === plan.chainId)?.recipient
+    if (plan.pledge) {
+      // Home Borrow with a wallet LP: the pledge goes first, in the wallet's batch with the borrow (one confirmation),
+      // as Loop sends an unpledged NFT; a wallet without batches sends it as its own transaction first.
+      const pledgeFee = plainFeeTransfer(plan.pledge, wallet.batch ? feeRecipient : undefined)
+      if (pledgeFee) wallet.batch!.queued.push(pledgeFee.transfer)
+      const pledgeCall = pledgeFee ? pledgeFee.call : plan.pledge
+      if (pledgeCall.kind !== "pledge") throw new CurrentActionError("Select an eligible LP position.")
+      const pledgeNft = await lpVaultNftPermit({
+        chain,
+        wallet,
+        router: routers.borrowRouter,
+        npm: pledgeCall.npm,
+        tokenId: pledgeCall.tokenId,
+        lpVault: pledgeCall.lpVault,
+        deadline,
+        onApproval: record("approve"),
+      })
+      const pledgePull = await buildPull({
+        chain,
+        wallet,
+        spender: routers.borrowRouter,
+        permit2: routers.permit2,
+        legs: borrowRouterLegs(pledgeCall),
+        deadline,
+        ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
+        onApproval: record("approve"),
+      })
+      const pledgeTx = { to: routers.borrowRouter, data: encodeBorrowRouterCall(plan.adapter as Address, pledgeCall, pledgePull, pledgeNft) }
+      if (wallet.batch) wallet.batch.queued.push(pledgeTx)
+      else {
+        const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
+        if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
+      }
+    }
     const plainFee = plainFeeTransfer(plan.call, wallet.batch ? feeRecipient : undefined)
     if (plainFee) wallet.batch!.queued.push(plainFee.transfer)
     const call = plainFee ? plainFee.call : plan.call

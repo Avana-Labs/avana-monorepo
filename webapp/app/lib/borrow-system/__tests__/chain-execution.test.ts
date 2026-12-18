@@ -250,6 +250,19 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ poolSlug: "weth-usdc-30" }), WALLET)
   })
 
+  it("pledges a wallet LP and borrows on it in one action: the pledge first, then the borrow", async () => {
+    const { deps, sent } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const r = await executeBorrowOnChain(
+      deps,
+      intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }),
+    )
+    expect(r.result.status).toBe("success")
+    const calls = sent
+      .filter((c) => c.to === BORROW_ROUTER)
+      .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
+    expect(calls).toEqual(["pledge", "borrow"])
+  })
+
   it("skips the NFT permit when the LPVault is already approved", async () => {
     const { deps, sent, signed } = harness({ nftApproved: true, routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))

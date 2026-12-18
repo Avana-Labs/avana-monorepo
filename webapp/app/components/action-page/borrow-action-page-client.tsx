@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation"
 import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import { isAddress } from "viem"
 import { parseFixed, currentDebtValueUsd6, usd6ToNumber, wadToPercent } from "@/app/lib/borrow-system/model"
+import type { BorrowAction } from "@/app/lib/borrow-system/model"
+import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import {
   buildClaimBorrowAction,
   buildHomeClaimPreview,
@@ -99,6 +101,22 @@ const BORROW_NETWORK_COST: Readonly<Record<"borrow" | "repay" | "supply" | "remo
   supply: "borrow-pledge",
   remove: "borrow-remove",
   claim: "borrow-claim",
+}
+
+/** What a borrow can take: with a pledge in the same batch, the capacity after it less the debt already owed. */
+function maxBorrowAfterPledge(preview: TransactionPreview, pledging: boolean): number {
+  if (!pledging) return usd6ToNumber(preview.before.availableBorrowCapacityUsd6)
+  const room = preview.after.borrowCapacityUsd6 - preview.before.totalBorrowedUsd6
+  return usd6ToNumber(room > 0n ? room : 0n)
+}
+
+/** The review's first row for a borrow that pledges a wallet LP in the same batch: "Pledge LP $1,000". */
+function withPledgeRow(ui: ActionPreviewUi, pledgeUsd6: bigint | undefined): ActionPreviewUi {
+  if (!pledgeUsd6) return ui
+  return {
+    ...ui,
+    metrics: [{ id: "pledge-lp", label: "Pledge LP", value: formatActionUsd(usd6ToNumber(pledgeUsd6), { exact: true }) }, ...ui.metrics],
+  }
 }
 
 export function BorrowActionPageClient({
@@ -241,6 +259,9 @@ export function BorrowActionPageClient({
     setAssetId(id)
   }, [])
   // Without a linked market, the picker's default (the wallet's largest account) fills it once the accounts load.
+  // Home Borrow with an LP still in the wallet (picked under "In your wallet"): the borrow's batch pledges it first,
+  // so the wallet confirms both at once and the page stays on Home.
+  const [pledgeLp, setPledgeLp] = useState<{ marketId: string; usd6: bigint } | null>(null)
   const [marketId, setMarketId] = useState(
     isHomeZeroState
       ? ""
@@ -362,6 +383,12 @@ export function BorrowActionPageClient({
       ? ""
       : (marketId && keepsMarket(marketId) ? marketId : "") || (isHomeZeroState ? "" : fallbackMarketId)
   const selectMarketId = activeMarketId
+  /** The wallet LP the borrow's batch pledges first, on Home, when one was picked for this market. */
+  const pledgeFor = useCallback(
+    (market: string): { pledgeLpUsd6?: bigint } =>
+      kind === "borrow" && pledgeLp && pledgeLp.marketId === market ? { pledgeLpUsd6: pledgeLp.usd6 } : {},
+    [kind, pledgeLp],
+  )
   const resolvedBorrowAssetId = useMemo(
     () => (kind === "borrow" && assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""),
     [activeMarketId, assetId, kind, session.state],
@@ -458,6 +485,7 @@ export function BorrowActionPageClient({
       }
 
       setMarketId(poolId)
+      setPledgeLp(null)
       setAmount("")
       setPercent(kind === "remove" ? initialAmount : "25")
       if (kind === "borrow") {
@@ -946,6 +974,7 @@ export function BorrowActionPageClient({
             marketId: activeMarketId,
             assetId: resolvedAssetId,
             amountUsd6: parseFixed(usdValue.toFixed(6), 6),
+            ...pledgeFor(activeMarketId),
           }),
         )
         .then((preview) => {
@@ -959,9 +988,9 @@ export function BorrowActionPageClient({
             : undefined
           // Max borrow respects the collateral factor: pre-borrow available credit
           // is the safe cap the credit engine will allow.
-          const maxBorrowUsd = usd6ToNumber(preview.before.availableBorrowCapacityUsd6)
+          const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
           setPreviewUi(
-            mapBorrowTransactionPreviewToActionUi(preview, {
+            withPledgeRow(mapBorrowTransactionPreviewToActionUi(preview, {
               symbol: token?.symbol ?? "Asset",
               amountUsd: usdValue,
               priceUsd,
@@ -973,7 +1002,7 @@ export function BorrowActionPageClient({
               maxBorrowUsd,
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
-            }),
+            }), pledgeFor(activeMarketId).pledgeLpUsd6),
           )
         })
         .catch(() => {
@@ -1147,6 +1176,7 @@ export function BorrowActionPageClient({
     return undefined
   }, [
     activeMarketId,
+    pledgeFor,
     deferredAmount,
     removePositionId,
     assetId,
@@ -1312,6 +1342,7 @@ export function BorrowActionPageClient({
           marketId: activeMarketId,
           assetId: resolvedBorrowAssetId,
           amountUsd6: parseFixed((safeAmount * borrowPriceUsd).toFixed(6), 6),
+          ...pledgeFor(activeMarketId),
         })
       } else if (kind === "supply") {
         intent = session.createIntent({
@@ -1364,9 +1395,9 @@ export function BorrowActionPageClient({
           .getBorrowableAssetsForMarket(activeMarketId)
           .find((entry) => entry.id === resolvedBorrowAssetId)
         const borrowMarket = session.state.markets[activeMarketId]
-        const maxBorrowUsd = usd6ToNumber(preview.before.availableBorrowCapacityUsd6)
+        const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
         const priceUsd = usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
-        executionPreviewUi = mapBorrowTransactionPreviewToActionUi(preview, {
+        executionPreviewUi = withPledgeRow(mapBorrowTransactionPreviewToActionUi(preview, {
           symbol: token?.symbol ?? "Asset",
           amountUsd: priceUsd > 0 ? safeAmount * priceUsd : safeAmount,
           priceUsd,
@@ -1380,7 +1411,7 @@ export function BorrowActionPageClient({
           maxBorrowUsd,
           availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
-        })
+        }), pledgeFor(activeMarketId).pledgeLpUsd6)
       } else if (kind === "supply") {
         const supplyMarket = session.state.markets[marketId]
         const collateralFactorPct = supplyMarket ? wadToPercent(supplyMarket.riskConfig.collateralFactorWad) : 0
@@ -1446,7 +1477,19 @@ export function BorrowActionPageClient({
         needsAllowance: false,
         onStage: setStage,
         timeoutMs: 0,
-        execute: async () => session.executeTransaction(preview.intent),
+        execute: async () => {
+          // The Sandbox has no wallet batch: it records the pledge, then the borrow, as two simulated actions.
+          const pledgeUsd6 = pledgeFor(activeMarketId).pledgeLpUsd6
+          if (kind === "borrow" && pledgeUsd6 && preview.intent.simulated) {
+            const pledged = await session.executeTransaction(
+              session.createIntent({ type: "supplyCollateral", walletId, marketId: activeMarketId, amountUsd6: pledgeUsd6 }),
+            )
+            if (pledged.receipt.status !== "success") return pledged
+            const { pledgeLpUsd6: _pledged, ...borrowAction } = preview.intent.payload as Extract<BorrowAction, { type: "borrow" }>
+            return session.executeTransaction(session.createIntent(borrowAction))
+          }
+          return session.executeTransaction(preview.intent)
+        },
       })
 
       if (result.receipt.status !== "success")
@@ -1463,11 +1506,15 @@ export function BorrowActionPageClient({
           : {}),
       }
 
+      const pledgedUsd6 = kind === "borrow" ? pledgeFor(activeMarketId).pledgeLpUsd6 : undefined
+      if (pledgedUsd6) setPledgeLp(null)
       setSuccessUi(
         mapBorrowSuccessToActionUi({
-          title: `${descriptor.primaryVerb} successful`,
+          title: pledgedUsd6 ? "Pledge and borrow successful" : `${descriptor.primaryVerb} successful`,
           // Always exact so tiny pledge amounts never render as a truncated "$0." fragment.
-          description: `${formatActionUsd(executedAmountUsd, { exact: true })} processed.`,
+          description: pledgedUsd6
+            ? `Pledged ${formatActionUsd(usd6ToNumber(pledgedUsd6), { exact: true })} LP and borrowed ${formatActionUsd(executedAmountUsd, { exact: true })}.`
+            : `${formatActionUsd(executedAmountUsd, { exact: true })} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
@@ -1485,6 +1532,7 @@ export function BorrowActionPageClient({
     })
   }, [
     activeMarketId,
+    pledgeFor,
     amount,
     claimPositionId,
     closeHref,
@@ -1632,6 +1680,13 @@ export function BorrowActionPageClient({
   })
   // LP chosen under "In your wallet": Pledge on that market, on this panel's own tab when it has one.
   const pledgeFromPicker = (market: string) => {
+    // Home Borrow: stay on Home, and pledge the LP in the borrow's own batch.
+    const lpUsd6 = session.state.accounts[walletId]?.walletLpBalancesUsd6[market] ?? 0n
+    if (isHomeLayout && kind === "borrow" && lpUsd6 > 0n) {
+      handlePoolChange(market)
+      setPledgeLp({ marketId: market, usd6: lpUsd6 })
+      return
+    }
     const next = pledgeStep(market)
     if (next.onSelect) next.onSelect()
     else if (next.href) router.push(next.href)
@@ -1639,6 +1694,7 @@ export function BorrowActionPageClient({
   // No collateral behind this borrow: the market picked holds none, or the wallet has no account at all.
   const borrowWithoutCollateral =
     kind === "borrow" &&
+    !pledgeFor(activeMarketId).pledgeLpUsd6 &&
     isAddress(walletId) &&
     session.positionsLoaded &&
     (activePool != null

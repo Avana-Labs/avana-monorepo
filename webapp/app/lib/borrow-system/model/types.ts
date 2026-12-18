@@ -209,6 +209,8 @@ export type BorrowAction =
       assetId: string
       amountUsd6: bigint
       at?: number
+      /** Home Borrow with a wallet LP: the same batch pledges this much of the market's LP first. */
+      pledgeLpUsd6?: bigint
     }
   | {
       type: "repay"

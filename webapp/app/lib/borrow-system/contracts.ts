@@ -31,6 +31,8 @@ export type TransactionIntent = {
   positionId?: string
   /** A pledge's LP NFT (bytes32 position key), when one covers the amount: what the preview and the send both use. */
   positionKey?: `0x${string}`
+  /** A borrow whose batch first pledges this wallet LP NFT (Home Borrow with an unpledged LP): one confirmation. */
+  pledgePositionKey?: `0x${string}`
   debtPositionId?: string
   amountUsd6: bigint
   requestedAt: number

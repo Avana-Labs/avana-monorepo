@@ -91,6 +91,23 @@ describe("sandbox transaction adapter", () => {
     )
   })
 
+  it("previews a borrow that pledges a wallet LP first, from before the pledge to after both", async () => {
+    const harness = createHarness()
+    const intent = harness.adapter.createIntent({
+      type: "borrow",
+      walletId: "wallet-1",
+      marketId: EXAMPLE_UNI_MARKET_ID,
+      assetId: EXAMPLE_UNI_USDC_ASSET_ID,
+      amountUsd6: parseFixed("300", 6),
+      pledgeLpUsd6: parseFixed("1000", 6),
+    })
+    const preview = await harness.adapter.previewTransaction(intent)
+    expect(preview.allowed).toBe(true)
+    expect(preview.after.collateralValueUsd6).toBeGreaterThan(preview.before.collateralValueUsd6)
+    expect(preview.after.totalBorrowedUsd6).toBeGreaterThan(preview.before.totalBorrowedUsd6)
+    expect(harness.getState()).toBe(harness.seed)
+  })
+
   it("normalizes short borrow asset ids to the selected market spoke", async () => {
     const harness = createHarness()
     const intent = harness.adapter.createIntent({

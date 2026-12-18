@@ -146,7 +146,22 @@ export function lpValueFee(rules: FeeRules, action: "pledge" | "withdrawCollater
   return { fee, feeReserveId: BigInt(reserve.reserveId), feeToken: reserve.asset as Address, feeCap }
 }
 
-export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionIntent, refs: ChainBorrowRefs) {
+/** One Borrow action, planned: its router call and the account before and after it. */
+export type CurrentBorrowPlan = {
+  market: ChainMarketRef
+  chainId: number
+  spoke: string
+  adapter: Address
+  call: BorrowRouterCall
+  feeAction: FeeAction
+  before: TransactionMetricsSnapshot
+  after: TransactionMetricsSnapshot
+  received: readonly [bigint, bigint] | null
+  /** The pledge the same batch sends ahead of a borrow (Home Borrow with a wallet LP). */
+  pledge: Extract<BorrowRouterCall, { kind: "pledge" }> | null
+}
+
+export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionIntent, refs: ChainBorrowRefs): Promise<CurrentBorrowPlan> {
   if (!isAddress(intent.walletId)) throw new CurrentActionError("Connect a wallet to continue.")
   const wallet = intent.walletId
   const rules = deps.rules ?? frontendFeeRules()
@@ -206,6 +221,8 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   let after = before
   let feeAction: FeeAction
   let call: BorrowRouterCall
+  /** The pledge the same batch sends ahead of a borrow (Home Borrow with a wallet LP); null otherwise. */
+  let pledged: CurrentBorrowPlan | null = null
   /** What a removed LP pays out, in pool-token order. */
   let received: readonly [bigint, bigint] | null = null
   const reserves = refs.debtReserves.filter(
@@ -266,7 +283,13 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
     }
     case "borrow":
     case "repay": {
-      if (!account) throw new CurrentActionError("Pledge collateral in this market first.")
+      // Home Borrow with an LP still in the wallet: the same batch pledges it first, so the borrow is planned on the
+      // collateral after that pledge (the Pledge's own plan, reused).
+      if (intent.actionType === "borrow" && intent.pledgePositionKey) {
+        const { pledgePositionKey, ...rest } = intent
+        pledged = await planCurrentBorrowAction(deps, { ...rest, actionType: "deposit", positionKey: pledgePositionKey, amountUsd6: 1n }, refs)
+      }
+      if (!account && !pledged) throw new CurrentActionError("Pledge collateral in this market first.")
       const reserve = reserves.find((r) => r.assetSlug === (debt?.assetId ?? intent.assetId))
       if (!reserve) throw new CurrentActionError("Choose a debt asset for this market.")
       const reserveId = BigInt(reserve.reserveId)
@@ -277,15 +300,18 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         frontendFeeAmount(action, units, reserve.decimals, rules, BigInt(reserve.priceUsd8 ?? "0"))
       if (intent.actionType === "borrow") {
         if (amount <= 0n) throw new CurrentActionError("Enter a larger amount.")
+        const collateralUsd6 = pledged ? pledged.after.collateralValueUsd6 : collateralBefore
+        const room = pledged ? metrics(collateralUsd6, debtBefore) : before
         const liquidity = state.assets[reserve.assetSlug]?.snapshot.availableLiquidityUsd6
-        if (liquidity !== undefined && liquidity < before.availableBorrowCapacityUsd6)
-          before.availableBorrowCapacityUsd6 = liquidity
-        if (intent.amountUsd6 > before.availableBorrowCapacityUsd6)
-          throw new CurrentActionError("Exceeds available borrowing power.", before)
-        after = metrics(collateralBefore, debtBefore + valueOf(amount, reserve))
+        if (liquidity !== undefined && liquidity < room.availableBorrowCapacityUsd6)
+          room.availableBorrowCapacityUsd6 = liquidity
+        if (intent.amountUsd6 > room.availableBorrowCapacityUsd6)
+          throw new CurrentActionError("Exceeds available borrowing power.", room)
+        after = metrics(collateralUsd6, debtBefore + valueOf(amount, reserve))
         feeAction = "borrow"
         call = { kind: "borrow", marketId, reserveId, amount, fee: feeOn("borrow", amount) }
       } else {
+        if (!account) throw new CurrentActionError("Pledge collateral in this market first.")
         const owed = await readDebt(chain, account, reserve.reserveId)
         // An amount within 5 bps of the debt is a full repay (#25): the "Outstanding debt" figure was read a moment ago
         // and interest has grown since, so repaying it exactly left dust (health 59.2M, "Repay debt first" on Remove).
@@ -412,6 +438,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
     before,
     after,
     received,
+    pledge: pledged?.call.kind === "pledge" ? pledged.call : null,
   }
 }
 
