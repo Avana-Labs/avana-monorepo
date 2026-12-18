@@ -409,7 +409,8 @@ export function HomeSwapAction() {
   ])
 
   const resetSwap = useCallback(() => {
-    setInputAssetId("")
+    // Back to a fresh Home: Sell on the default token (ETH), never empty.
+    setInputAssetId(DEFAULT_SELL_ASSET_ID)
     setOutputAssetId("")
     setAmount("")
     setQuoted(null)
