@@ -11,6 +11,7 @@ import {
   type NetworkModeId,
 } from "@/app/lib/network-mode/modes"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 import { networkIconSrc } from "./chrome-triggers"
 
@@ -109,6 +110,8 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             title={tab.label}
             onClick={() => {
               if (active || network.switching) return
+              // A request still on the wallet's screen stays there: the network notice says so (check 113).
+              leaveOpenWalletRequest()
               network.select(tab.id)
             }}
             className={cn(TAB_CLASS, TAB_WIDTH[variant], "tap-area-y relative")}

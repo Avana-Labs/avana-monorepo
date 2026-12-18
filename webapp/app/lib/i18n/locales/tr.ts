@@ -2570,6 +2570,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "Sıranı görmek için bir cüzdan bağla.",
   "Points earned": "Kazanılan puan",
   "Quests done": "Tamamlanan görevler",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "Cüzdanınızda hâlâ bekleyen bir işlem var. Orada onaylayın veya reddedin.",
 }
 
 export default dict

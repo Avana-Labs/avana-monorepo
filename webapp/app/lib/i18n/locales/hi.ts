@@ -2562,6 +2562,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "अपनी रैंक देखने के लिए वॉलेट कनेक्ट करें।",
   "Points earned": "अर्जित अंक",
   "Quests done": "पूरे किए क्वेस्ट",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "आपके वॉलेट में एक लेन-देन अभी भी प्रतीक्षा कर रहा है। उसे वहीं स्वीकार या अस्वीकार करें।",
 }
 
 export default dict

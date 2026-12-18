@@ -2533,6 +2533,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "지갑을 연결해 순위를 확인하세요.",
   "Points earned": "획득 포인트",
   "Quests done": "완료한 퀘스트",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "지갑에서 거래가 아직 대기 중입니다. 지갑에서 승인하거나 거부하세요.",
 }
 
 export default dict

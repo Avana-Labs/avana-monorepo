@@ -2596,6 +2596,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "ウォレットを接続して順位を確認。",
   "Points earned": "獲得ポイント",
   "Quests done": "完了クエスト",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "ウォレットで取引がまだ待機中です。ウォレットで承認または拒否してください。",
 }
 
 export default dict

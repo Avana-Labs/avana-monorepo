@@ -80,6 +80,61 @@ export function subscribeWalletCancelled(listener: () => void): () => void {
   }
 }
 
+/*
+ * The requests the wallet has not answered yet (a transaction or a signature on its screen). Switching the network or
+ * logging out leaves such a request open in the wallet, where it can still be confirmed: `leaveOpenWalletRequest`
+ * marks that, and the network notice then says so until the wallet answers or the notice is dismissed (checks 113, 114).
+ */
+const openRequests = new Set<symbol>()
+let leftOpen = false
+const leftOpenListeners = new Set<() => void>()
+function setLeftOpen(value: boolean) {
+  if (leftOpen === value) return
+  leftOpen = value
+  for (const listener of [...leftOpenListeners]) listener()
+}
+
+/** Follows one wallet request from the prompt to the wallet's answer. */
+export async function trackWalletRequest<T>(request: Promise<T>): Promise<T> {
+  const id = Symbol("wallet-request")
+  openRequests.add(id)
+  try {
+    return await request
+  } finally {
+    openRequests.delete(id)
+    if (openRequests.size === 0) setLeftOpen(false)
+  }
+}
+
+export function walletRequestOpen(): boolean {
+  return openRequests.size > 0
+}
+
+/**
+ * Called when the user switches the network or logs out. With a request open in the wallet it raises the warning;
+ * `forget` (a log out) also stops following the requests, which a disconnected wallet never answers.
+ */
+export function leaveOpenWalletRequest({ forget = false }: { forget?: boolean } = {}) {
+  if (openRequests.size === 0) return
+  if (forget) openRequests.clear()
+  setLeftOpen(true)
+}
+
+export function dismissLeftOpenWalletRequest() {
+  setLeftOpen(false)
+}
+
+export function walletRequestLeftOpen(): boolean {
+  return leftOpen
+}
+
+export function subscribeWalletRequestLeftOpen(listener: () => void): () => void {
+  leftOpenListeners.add(listener)
+  return () => {
+    leftOpenListeners.delete(listener)
+  }
+}
+
 export function resetWalletStepProgress() {
   reportWalletCancelled(false)
   if (events.length > 0) publish([])

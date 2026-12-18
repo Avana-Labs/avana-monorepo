@@ -2538,6 +2538,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "اربط محفظة لرؤية ترتيبك.",
   "Points earned": "النقاط المكتسبة",
   "Quests done": "المهام المنجزة",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "ما زالت هناك معاملة تنتظر في محفظتك. أكّدها أو ارفضها هناك.",
 }
 
 export default dict

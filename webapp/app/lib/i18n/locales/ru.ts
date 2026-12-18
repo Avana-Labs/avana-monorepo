@@ -2577,6 +2577,7 @@ const dict: TranslationDictionary = {
   "Connect a wallet to see your rank.": "Подключите кошелёк, чтобы увидеть своё место.",
   "Points earned": "Заработано баллов",
   "Quests done": "Выполнено заданий",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "В вашем кошельке всё ещё ожидает транзакция. Подтвердите или отклоните её там.",
 }
 
 export default dict
