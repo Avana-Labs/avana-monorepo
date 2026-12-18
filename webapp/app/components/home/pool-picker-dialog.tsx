@@ -52,7 +52,9 @@ export function PoolPickerDialog({
       ? t("Select debt position")
       : mode === "remove"
         ? t("Select collateral position")
-        : t("Choose collateral")
+        : mode === "claim"
+          ? t("Collect fees")
+          : t("Choose collateral")
   const emptyLabel =
     mode === "repay"
       ? t(STATUS_LINES.pickerNoDebt)
@@ -69,13 +71,17 @@ export function PoolPickerDialog({
   // Rows with the same pair ("USDC / USDT" three times: a v3 and two v4 LPs) say which is which (#43).
   const nameCounts = new Map<string, number>()
   for (const row of rows) nameCounts.set(row.pool.name, (nameCounts.get(row.pool.name) ?? 0) + 1)
+  const venuesByName = new Map<string, Set<string>>()
+  for (const row of rows) venuesByName.set(row.pool.name, (venuesByName.get(row.pool.name) ?? new Set()).add(row.pool.venue))
   const tellApart = (pool: HomeCollateralPool) => {
     if ((nameCounts.get(pool.name) ?? 0) < 2) return ""
-    // The fee tier tells same-pair pools apart in words people know ("0.30%"); an internal id only as a last resort.
+    // Words people know: the venue ("Uniswap v4 Loop") when same-pair rows sit on different venues, then the fee tier
+    // ("0.30%"); never an internal market id ("#et-1-1").
+    const parts: string[] = []
+    if ((venuesByName.get(pool.name)?.size ?? 0) > 1 && pool.venue) parts.push(pool.venue)
     const fee = pool.category?.match(/\d+(?:\.\d+)?%/)?.[0]
-    if (fee) return ` · ${fee}`
-    const tail = pool.id.split(/[:/]/).filter(Boolean).slice(-1)[0] ?? pool.id
-    return ` · #${tail.length > 10 ? tail.slice(-6) : tail}`
+    if (fee) parts.push(fee)
+    return parts.length > 0 ? ` · ${parts.join(" · ")}` : ""
   }
 
   const renderRow = (row: CollateralPickerRow) => {
