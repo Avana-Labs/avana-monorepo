@@ -4,9 +4,7 @@ import { useMemo } from "react"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
-import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
+import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { weakestAccount } from "./borrow-groups"
 import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
 import type { PortfolioFigures } from "./portfolio-hero"
@@ -26,20 +24,10 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const borrow = usePortfolioBorrow()
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
-  const priceFor = useCanonicalPriceFor()
-  // Sandbox: the Umbrella stake tokens the Wallet tab lists with the other tokens count in Net value too (#105: it left
-  // out their value, so Net value was short of the tabs' sum by exactly the stake).
-  const sandboxUmbrella = (
-    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
-  )?.umbrella
-  const stakeUsd = useMemo(
-    () =>
-      sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor).reduce(
-        (sum, row) => (row.priceUnavailable || !(row.valueUsd > 0) ? sum : sum + row.valueUsd),
-        0,
-      ),
-    [priceFor, sandboxUmbrella],
-  )
+  // The wallet's Umbrella stakes count in Net value, in Sandbox and on a chain (#105: Net value was short of the tabs'
+  // sum by exactly the stake; 17 Dec: the Sepolia headline left out a 100 GHO stake).
+  const umbrella = useUmbrellaStakes()
+  const stakeUsd = umbrella.totalUsd
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
@@ -88,5 +76,5 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, stakeUsd, summary])
 
-  return { summary, lend, borrow, loops, wallet, figures }
+  return { summary, lend, borrow, loops, wallet, umbrella, figures }
 }

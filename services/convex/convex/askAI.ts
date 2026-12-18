@@ -490,10 +490,15 @@ export const enqueueTurn = mutation({
     model: v.optional(askAiModelValidator),
     /** False runs the turn without the Aave tools; absent uses the wallet's saved choice (default true). */
     aaveData: v.optional(v.boolean()),
-    /** Sent from Sandbox only: the tab's simulated positions, which Ask AI cannot read anywhere else. */
+    /**
+     * The asker's positions as their own tab shows them: the Sandbox tab's simulated ones, or (source "wallet") a
+     * connected wallet's live read, the same one the Portfolio and the side panel show.
+     */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
+    memory: v.optional(v.boolean()),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, memory }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
     const text = prompt.trim()
@@ -561,6 +566,7 @@ export const enqueueTurn = mutation({
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
       ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
+      ...(memory ? { memory: true } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -624,6 +630,7 @@ export const claimQueuedTurn = internalMutation({
       wallet: turn.wallet,
       ...(turn.model ? { model: turn.model } : {}),
       ...(turn.aaveData === false ? { aaveData: false } : {}),
+      ...(turn.memory ? { memory: true } : {}),
     }
   },
 })
@@ -1017,8 +1024,9 @@ function cleanThreadTitle(value: string) {
 }
 
 /**
- * Memory off (B1z15, 15 Dec 2026): the chat is not kept. Deletes the thread row, its messages (the agent component),
- * its rich parts and its finished turns. Usage rows stay, as the quota is counted from them.
+ * Deletes one chat when its owner asks for it: the thread row, its messages (the agent component), its rich parts and
+ * its finished turns. Usage rows stay, as the quota is counted from them. The app never calls this by itself: chats
+ * are kept whatever the Memory switch says (17 Dec 2026).
  */
 export const forget = mutation({
   args: { threadId: v.string() },

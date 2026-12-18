@@ -53,6 +53,38 @@ export function viemBorrowChain(chainId: number): RouterChain | null {
   return client ? viemRouterChain(client) : null
 }
 
+/**
+ * The hash of `account`'s transaction waiting in the next block, or null. A batch (`wallet_sendCalls`) answers with
+ * an id, and the wallet gives its hash only once it is mined, so the pending view looks for it on the chain instead.
+ */
+export async function pendingHashOf(client: Pick<PublicClient, "getBlock"> | null, account: string): Promise<`0x${string}` | null> {
+  if (!client) return null
+  try {
+    const block = await client.getBlock({ blockTag: "pending", includeTransactions: true })
+    const mine = block.transactions.findLast((tx) => typeof tx !== "string" && tx.from.toLowerCase() === account.toLowerCase())
+    return mine && typeof mine !== "string" ? mine.hash : null
+  } catch {
+    return null
+  }
+}
+
+/** When the pending view looks for a sent batch's hash (ms after the wallet answered). */
+const PENDING_HASH_LOOKS_MS = [1_500, 6_000]
+
+/** Shows a sent batch's hash on the pending view as soon as the chain lists it; a no-op once the hash is known. */
+function showPendingHash(chainId: number, account: string) {
+  const sentAt = chainProgress().sentAt
+  for (const after of PENDING_HASH_LOOKS_MS)
+    setTimeout(() => {
+      const now = chainProgress()
+      if (now.hash || now.sentAt !== sentAt) return
+      void pendingHashOf(chainPublicClient(chainId), account).then((hash) => {
+        const then = chainProgress()
+        if (hash && !then.hash && then.sentAt === sentAt) reportChainProgress({ hash, chainId })
+      })
+    }, after)
+}
+
 /** How long a sent batch is followed before giving up (Sepolia blocks are 12 s). */
 const BATCH_TIMEOUT_MS = 300_000
 
@@ -68,6 +100,7 @@ function viemAtomicBatch(client: WalletClient<Transport, Chain, Account>): Atomi
         calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
       })
       reportChainProgress({ sentAt: Date.now(), chainId: client.chain.id })
+      showPendingHash(client.chain.id, client.account.address)
       return id
     },
     async waitForCalls(id) {

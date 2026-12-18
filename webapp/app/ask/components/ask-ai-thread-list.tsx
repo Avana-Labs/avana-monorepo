@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { QuotaBanner } from "@/components/elements/quota-banner"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
+import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -54,6 +55,12 @@ export function AskAIThreadList({
   // Search and Check-ins open the header Search's pop-up (Josue, 16 Dec), not an inline box.
   const [searchOpen, setSearchOpen] = useState(false)
   const [checkinsOpen, setCheckinsOpen] = useState(false)
+  // A click made on the loading view's row, before this list existed, opens its pop-up now.
+  useEffect(() => {
+    const early = takeAskAIEarlyClick()
+    if (early === "search") setSearchOpen(true)
+    if (early === "checkins") setCheckinsOpen(true)
+  }, [])
   const shownThreads = threads
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")

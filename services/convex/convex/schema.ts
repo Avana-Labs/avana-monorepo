@@ -1341,8 +1341,10 @@ export default defineSchema({
     model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
     /** False when the wallet turned Aave data off: the turn runs without the Aave tools. */
     aaveData: v.optional(v.boolean()),
-    /** In Sandbox, what the asker's tab shows of their simulated positions; the wallet tools answer from it. */
+    /** What the asker's tab shows of their positions (Sandbox, or a connected wallet's live read); the wallet tools answer from it. */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /** True when the asker's Memory switch was on: the answer may draw on their earlier chats. */
+    memory: v.optional(v.boolean()),
     /** Why a failed turn failed, when the reason is a server setting the asker should hear about (no model key). */
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     status: v.union(

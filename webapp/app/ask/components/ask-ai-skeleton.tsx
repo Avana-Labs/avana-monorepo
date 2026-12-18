@@ -4,10 +4,21 @@ import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 
-const SKELETON_NAV_ROW = "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-normal text-foreground"
+const SKELETON_NAV_ROW = "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-normal text-foreground"
+
+// A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a
+// click made before the page is ready is never lost (17 Dec: "the first click did nothing").
+type EarlyClick = "search" | "checkins"
+let earlyClick: EarlyClick | null = null
+export function takeAskAIEarlyClick(): EarlyClick | null {
+  const taken = earlyClick
+  earlyClick = null
+  return taken
+}
 
 export function AskAIHeaderTitleSkeleton() {
   return <Skeleton data-testid="ask-ai-header-skeleton" className="mx-auto h-5 w-24 rounded-full" />
@@ -36,13 +47,24 @@ export function AskAIThreadSkeleton() {
 // Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an
 // old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
 const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
+/** Set on this device while it has chats: a new tab then opens on the chat skeleton, not on a welcome it leaves. */
+export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
 
 // The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
 // AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
 export function AskAILoadingBody() {
   const [resuming, setResuming] = useState(false)
+  // Nobody is known here yet, so the greeting is the neutral one: never "Welcome back" to a first-time visitor.
+  const [greeting, setGreeting] = useState("")
   useEffect(() => {
-    setResuming(Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)))
+    let hasChats = false
+    try {
+      hasChats = Boolean(window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+    } catch {
+      // Storage can be blocked (private mode): the page then opens on the welcome.
+    }
+    setResuming(Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)) || hasChats)
+    setGreeting(formatAskAIGreeting(null, new Date(), { guest: true }))
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
@@ -54,14 +76,14 @@ export function AskAILoadingBody() {
           </span>
           New chat
         </div>
-        <div className={SKELETON_NAV_ROW}>
+        <button type="button" tabIndex={-1} onClick={() => (earlyClick = "search")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-search">
           <Search className="size-4 shrink-0" />
           Search
-        </div>
-        <div className={SKELETON_NAV_ROW}>
+        </button>
+        <button type="button" tabIndex={-1} onClick={() => (earlyClick = "checkins")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-checkins">
           <CalendarClock className="size-4 shrink-0" />
           Check-ins
-        </div>
+        </button>
         <div className="mt-4 space-y-2.5 px-2.5">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-4 w-40" />
@@ -85,7 +107,7 @@ export function AskAILoadingBody() {
               <AskAIThreadSkeleton />
             ) : (
               <div data-testid="ask-ai-loading-welcome" className="mb-6 flex flex-col items-center px-4 text-center">
-                <h1 className="text-[24px] font-normal leading-[30px] tracking-[-0.02em]">Welcome back!</h1>
+                <h1 className="min-h-[30px] text-[24px] font-normal leading-[30px] tracking-[-0.02em]">{greeting}</h1>
               </div>
             )}
             <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>

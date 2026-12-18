@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/components/action-page/action-page-client", () => ({
-  ActionPageClient: () => <button data-testid="action-footer-primary" onClick={() => submitted()}>Repay GHO</button>,
+  ActionPageClient: () => <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted()}>Repay GHO</button>,
 }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 const submitted = vi.fn()

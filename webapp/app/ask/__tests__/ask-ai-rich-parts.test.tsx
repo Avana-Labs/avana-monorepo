@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 // Rich parts now come from the separate `messageParts` query, not embedded in
@@ -135,6 +135,54 @@ describe("AskAIPageClient rich parts", () => {
     expect(screen.getByText("$300,152.89")).toBeInTheDocument()
   })
 
+  // 17 Dec Sepolia run: "Analyze my positions" answered in plain text; the wallet's own positions are a card now.
+  it("lists the wallet's positions with their token icons for the Positions chip", () => {
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [
+        { id: "u1", role: "user", text: "Analyze my positions", _creationTime: 1, status: "success" },
+        { id: "a1", role: "assistant", text: "One pledge, health factor 27.01.", _creationTime: 2, status: "success" },
+      ],
+    })
+    partsMock.mockReturnValue([
+      {
+        messageId: "a1",
+        parts: {
+          financialResults: [
+            {
+              kind: "portfolio",
+              dataProvenance: "connected_wallet",
+              payload: {
+                totals: { netValueUsd: 1650.02, totalDebtUsd: 49.98 },
+                lowestHealthFactor: 27.01,
+                lend: [{ symbol: "GHO", valueUsd: 3, state: "supplied" }],
+                borrow: [
+                  { symbol: "USDC / USDT", valueUsd: 1500, state: "collateral", venue: "Uniswap v3" },
+                  { symbol: "GHO", valueUsd: 49.98, state: "debt" },
+                ],
+                umbrella: [{ symbol: "GHO", valueUsd: 100, state: "staked" }],
+                liquid: [],
+                loops: [],
+              },
+            },
+          ],
+        },
+      },
+    ])
+    render(<AskAIPageClient />)
+    const card = screen.getByRole("region", { name: "Your Avana portfolio" })
+    expect(within(card).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Position", "Type", "Value"])
+    expect(within(card).getByText("Collateral · Uniswap v3")).toBeInTheDocument()
+    expect(within(card).getByText("$1,500.00")).toBeInTheDocument()
+    expect(within(card).getByText("-$49.98")).toBeInTheDocument()
+    expect(within(card).getByText("Umbrella")).toBeInTheDocument()
+    expect(within(card).getByText("27.01")).toBeInTheDocument()
+    // Every row leads with its token icon(s).
+    expect(card.querySelectorAll("tbody tr").length).toBe(4)
+    for (const row of card.querySelectorAll("tbody tr")) expect(row.querySelector("img, svg, [data-token-icon]")).not.toBeNull()
+  })
+
   it("renders a compact price chart without a redundant one-row market table", () => {
     messagesMock.mockReturnValue({
       status: "Exhausted",
@@ -211,7 +259,7 @@ describe("AskAIPageClient rich parts", () => {
     render(<AskAIPageClient />)
     expect(screen.getByRole("columnheader", { name: "Market" })).toBeInTheDocument()
     expect(screen.getByText("7.56% supply")).toBeInTheDocument()
-    expect(screen.getByText("$101,011,986.00")).toBeInTheDocument()
+    expect(screen.getByText("$101M")).toBeInTheDocument()
     // The lone token-price row is dropped once a richer market row exists.
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
   })
@@ -321,7 +369,8 @@ it("reloads a persisted Aave APY chart and keeps same-symbol reserves on differe
   ])
   render(<AskAIPageClient />)
   expect(screen.getByRole("img", { name: "Aave USDC supply APY: 4.00%" })).toBeInTheDocument()
-  expect(screen.getByText("USDC · Aave v3 Ethereum")).toBeInTheDocument()
-  expect(screen.getByText("USDC · Aave v3 Arbitrum")).toBeInTheDocument()
-  expect(screen.getAllByText("Aave (cached)")).toHaveLength(2)
+  // One row per reserve: the venue column tells the two USDC rows apart, each marked as reference data.
+  expect(screen.getByText("Aave v3 Ethereum")).toBeInTheDocument()
+  expect(screen.getByText("Aave v3 Arbitrum")).toBeInTheDocument()
+  expect(screen.getAllByText("Reference")).toHaveLength(2)
 })

@@ -154,6 +154,12 @@ function useWalletSigned(): boolean {
   return log.some((event) => event.kind === "transaction" && event.phase === "done")
 }
 
+/** Whether the wallet has answered for the action in flight: its button then stops asking for the wallet. */
+export function useActionSigned(): boolean {
+  const signed = useWalletSigned()
+  return Boolean(useChainProgress().sentAt) || signed
+}
+
 function useSecondsSince(since: number | undefined, running: boolean): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {

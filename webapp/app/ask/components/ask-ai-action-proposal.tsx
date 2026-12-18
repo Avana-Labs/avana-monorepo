@@ -13,7 +13,12 @@ import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
-import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CANCEL_EVENT, ASK_AI_VOICE_CONFIRM_EVENT } from "./ask-ai-voice"
+import {
+  ASK_AI_PENDING_PROPOSAL,
+  ASK_AI_PROPOSAL_PENDING_EVENT,
+  ASK_AI_VOICE_CANCEL_EVENT,
+  ASK_AI_VOICE_CONFIRM_EVENT,
+} from "./ask-ai-voice"
 
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
 export type AskAIProposal =
@@ -86,11 +91,39 @@ export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
   return [title, proposal.amount, symbol].filter(Boolean).join(" ")
 }
 
-/** Opens the action's own wallet prompt: the card's main button, once the card has rendered. */
-function pressPrimary(root: HTMLElement | null, tries = 20) {
-  const button = root?.querySelector<HTMLButtonElement>('[data-testid="action-footer-primary"]')
-  if (button && !button.disabled) button.click()
-  else if (tries > 0) setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]"), tries - 1), 250)
+const SENT = '[data-testid="action-processing-stage"], [data-testid="action-success-stage"]'
+
+/**
+ * A spoken or typed "yes" runs the card to its ONE wallet prompt: it presses the form's main button (form → review)
+ * and then the review's (review → wallet), each once, as soon as it is ready. Only this card's own buttons, and only a
+ * real action button (`ready`, or `warning` for an action with a stated risk): never a link, a "Get gas" step or a
+ * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
+ * Returns a function that stops it.
+ */
+export function confirmThroughCard(scope: () => Element | null, { tries = 80, everyMs = 250 } = {}) {
+  let pressedForm = false
+  let pressedReview = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tick = () => {
+    const root = scope()
+    if (root?.querySelector(SENT)) return
+    const review = root?.querySelector('[data-testid="action-review-stage"]')
+    const button = root?.querySelector<HTMLButtonElement>('button[data-testid="action-footer-primary"]')
+    const look = button?.dataset.look
+    const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || look === "warning")
+    if (ready && review && !pressedReview) {
+      pressedReview = true
+      button!.click()
+      return
+    }
+    if (ready && !review && !pressedForm) {
+      pressedForm = true
+      button!.click()
+    }
+    if (--tries > 0) timer = setTimeout(tick, everyMs)
+  }
+  tick()
+  return () => clearTimeout(timer)
 }
 
 /**
@@ -98,7 +131,14 @@ function pressPrimary(root: HTMLElement | null, tries = 20) {
  * there and confirms in their wallet: one prompt through the card's own batch flow, simulated in Sandbox. The latest
  * proposal also answers a spoken "yes" or "confirm".
  */
-export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
+export function AskAIActionProposal({
+  proposal,
+  live = true,
+}: {
+  proposal: AskAIProposal
+  /** False for a card in an older answer (not the thread's latest, or from an earlier visit): "yes" never runs it. */
+  live?: boolean
+}) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
   // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
@@ -120,6 +160,19 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
     observer.observe(root, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [inline, inlineOpen, dialogOpen, done])
+  // The inline card grows as it moves form → review → receipt: bring its bottom (the buttons) back above the composer.
+  useEffect(() => {
+    const box = inlineRef.current
+    if (!inline || !inlineOpen || !box || typeof ResizeObserver === "undefined") return
+    let last = box.offsetHeight
+    const observer = new ResizeObserver(() => {
+      const height = box.offsetHeight
+      if (height > last && typeof box.scrollIntoView === "function") box.scrollIntoView({ block: "end", behavior: "smooth" })
+      last = height
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [inline, inlineOpen])
   const setOpen = (open: boolean) => (inline ? setInlineOpen(open) : setDialogOpen(open))
   const anchorRef = useRef<HTMLSpanElement>(null)
   // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
@@ -129,19 +182,25 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
   const [answered, setAnswered] = useState(false)
   const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
-    if (answered || linkOnly) return
+    // A finished card (its receipt shows) has had its answer: "ok thanks" after it is a message, not a second run.
+    if (answered || linkOnly || !live || done) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
       return cards[cards.length - 1] === anchorRef.current
     }
-    if (isNewest()) w[ASK_AI_PENDING_PROPOSAL] = true
+    if (isNewest()) {
+      w[ASK_AI_PENDING_PROPOSAL] = true
+      window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT))
+    }
     const onConfirm = () => {
       if (!isNewest()) return
       setAnswered(true)
       delete w[ASK_AI_PENDING_PROPOSAL]
       setOpen(true)
-      setTimeout(() => pressPrimary(document.querySelector("[data-ask-ai-proposal-dialog]")), 300)
+      // This card only: inline it is this card's own box (an older card's receipt is never touched); on phones the
+      // one open sheet.
+      confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")))
     }
     const onCancel = () => {
       if (!isNewest()) return
@@ -158,7 +217,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [answered, proposal])
+  }, [answered, proposal, inline, live, done])
 
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
@@ -181,7 +240,7 @@ export function AskAIActionProposal({ proposal }: { proposal: AskAIProposal }) {
         {inlineOpen ? (
           <div
             ref={inlineRef}
-            className="w-full max-w-[480px] rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+            className="w-full max-w-[480px] scroll-mb-56 rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
             data-ask-ai-proposal-dialog=""
             data-testid="ask-ai-proposal-inline"
           >

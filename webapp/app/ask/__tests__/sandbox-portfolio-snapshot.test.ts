@@ -77,6 +77,7 @@ describe("buildSandboxSnapshot", () => {
     expect(snapshot.borrow).toEqual([
       {
         venue: "Uniswap v3",
+        marketId: "weth-usdc",
         pair: "WETH / USDC",
         collateralUsd: 8_000,
         debtUsd: 3_000,

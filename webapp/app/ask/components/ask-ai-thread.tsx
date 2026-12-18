@@ -4,7 +4,7 @@ export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { useSmoothText } from "@convex-dev/agent/react"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
-import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
+import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
@@ -149,7 +149,16 @@ function StreamingText({ text, streaming }: { text: string; streaming: boolean }
   return <AskAIMarkdown text={visible} />
 }
 
-function DirectAssistantPart({ part, streaming }: { part: ThreadMessage["content"][number]; streaming?: boolean }) {
+function DirectAssistantPart({
+  part,
+  streaming,
+  live,
+}: {
+  part: ThreadMessage["content"][number]
+  streaming?: boolean
+  /** The thread's latest answer, written a moment ago: only its action card answers a "yes". */
+  live?: boolean
+}) {
   if (part.type === "text") return <StreamingText text={part.text} streaming={Boolean(streaming)} />
   if (part.type !== "data") return null
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
@@ -159,7 +168,7 @@ function DirectAssistantPart({ part, streaming }: { part: ThreadMessage["content
     const data = part.data as { label: string; value: string; points: number[]; delta?: string }
     return <Chart {...data} visibleCount={data.points.length} variant="line" className="max-w-md" />
   }
-  if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} />
+  if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} live={live} />
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
   if (part.name === "retrieval") {
     const data = part.data as { query: string; chunks: RetrievalChunk[] }
@@ -182,15 +191,23 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
 }
 
+/** A card older than this no longer answers a "yes": the request it came from is stale. */
+const LIVE_CARD_MS = 15 * 60 * 1000
+
 function DirectAssistantMessage({
   message,
   threadId,
   onRetry,
+  latest = false,
 }: {
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
+  /** The last message in the thread. */
+  latest?: boolean
 }) {
+  const [mountedAt] = useState(() => Date.now())
+  const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
   const submitFeedback = useMutation(api.askAI.submitFeedback)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
@@ -221,7 +238,7 @@ function DirectAssistantMessage({
           // for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive />
         ) : (
-          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} streaming={message.status?.type === "running"} />)
+          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} streaming={message.status?.type === "running"} live={live} />)
         )}
         {failed ? (
           <ErrorState
@@ -324,7 +341,7 @@ export function QuotaNudge({ remaining }: { remaining: number }) {
   )
 }
 
-function Composer({
+export function Composer({
   usage,
   disabled = false,
   running,
@@ -342,15 +359,43 @@ function Composer({
   onCancel: () => void | Promise<void>
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const voice = useVoiceInput({ value, onChange })
+  // Hands-free (Josue, 17 Dec): a message that was spoken sends itself after a pause, and when its answer shows an
+  // action card the mic opens again by itself to hear "yes" or "no". Typing at any point takes over.
+  const sentByVoiceRef = useRef(false)
+  const blockedRef = useRef(false)
+  blockedRef.current = disabled || running
+  const voice = useVoiceInput({
+    value,
+    onChange,
+    onAutoSend: (text) => {
+      // Still answering, or out of chats: the words stay in the input for the user to send.
+      if (blockedRef.current || !text.trim()) return
+      sentByVoiceRef.current = true
+      onChange("")
+      void onSend(text.trim())
+    },
+  })
+  const voiceRef = useRef(voice)
+  voiceRef.current = voice
+  useEffect(() => {
+    const onPending = () => {
+      if (!sentByVoiceRef.current || voiceRef.current.recording || !voiceRef.current.supported) return
+      sentByVoiceRef.current = false
+      void voiceRef.current.start({ quiet: true })
+    }
+    window.addEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
+    return () => window.removeEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
+  }, [])
   // While dictating, keep the newest words in view as the input grows.
   useEffect(() => {
     const el = textareaRef.current
     if (voice.recording && el) el.scrollTop = el.scrollHeight
   }, [value, voice.recording])
   const submit = async () => {
-    const prompt = (voice.recording ? await voice.stop() : value).trim()
+    const spoken = voice.recording
+    const prompt = (spoken ? await voice.stop() : value).trim()
     if (!prompt || disabled || running) return
+    sentByVoiceRef.current = spoken
     onChange("")
     void onSend(prompt)
   }
@@ -375,7 +420,12 @@ function Composer({
           <textarea
             ref={textareaRef}
             value={value}
-            onChange={(event) => onChange(event.currentTarget.value)}
+            onChange={(event) => {
+              // Typing wins over dictation: the mic stops and the typed text stays (a typed "yes" was being
+              // replaced by the words still being heard).
+              if (voice.recording) voice.takeOver()
+              onChange(event.currentTarget.value)
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault()
@@ -542,6 +592,19 @@ export function AskAIThread({
     return () => cancelAnimationFrame(frame)
   }, [scrollSignature, runningPrompt, queue.length, scrollToLatest])
 
+  // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its
+  // buttons never end up under the composer.
+  const contentRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => {
+      if (stickToBottomRef.current) scrollToLatest(false)
+    })
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [scrollToLatest])
+
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
@@ -639,6 +702,7 @@ export function AskAIThread({
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
         >
           <div
+            ref={contentRef}
             className={`mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 pt-4 ${
               isEmpty && !loading ? "justify-center" : ""
             }`}
@@ -672,6 +736,7 @@ export function AskAIThread({
                         message={message}
                         threadId={threadId}
                         onRetry={onRetry}
+                        latest={message === messages.at(-1)}
                       />
                     ) : null,
                   )}

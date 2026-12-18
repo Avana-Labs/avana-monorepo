@@ -395,10 +395,20 @@ const NEWS_EVENT_PATTERN =
  * Topic scope (redirecting unrelated asks) belongs to the agent instructions, NOT here.
  */
 const CHECKIN_PATTERN =
-  /\b(alert|notify|remind|ping|warn) me\b|\bcheck[- ]?ins?\b|\bcheck in with me\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b/i
+  /\b(alert|notify|remind|ping|warn|tell|text|message) me\b.{0,12}\b(when|if|once|as soon as)\b|\b(alert|notify|remind|ping|warn) me\b|\blet me know (when|if|once)\b|\bcheck[- ]?ins?\b|\bcheck in with me\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b|\bset (up )?an? (alert|alarm|reminder|notification)\b/i
 const SWAP_ACTION_PATTERN = /^(please\s+)?(swap|trade|convert|exchange)\s+[\d.]/i
 const ACTION_PATTERN =
   /^(please\s+|i want to\s+|let'?s\s+|can you\s+)?(lend|supply|deposit|withdraw|borrow|repay|pledge|loop|stake|unstake|deleverage)\s+([\d.]+|all|my|some|max)\b/i
+/**
+ * "How do I repay my GHO debt?", "help me withdraw my USDC", "I want to close my loop": the user asks to act on a
+ * position they hold on Avana. Answered with the position read and the action's own card, never with instructions
+ * for another app.
+ */
+const ACTION_HELP_PATTERN =
+  /\b(how (?:do|can|would|should) i|help me|i (?:want|need|would like|'d like) to|let me|show me how to)\s+(?:\w+\s+){0,2}?(repay|pay (?:back|off|down)|withdraw|unstake|deleverage|close|unwind|remove|collect|claim)\b.{0,60}\b(my|the)\b/i
+/** Things Avana does not do: bridging, sending to an address, perps, NFTs, other networks. Answered in one step. */
+export const UNSUPPORTED_ACTION_PATTERN =
+  /\b(bridge|bridging|cross[- ]chain)\b|\b(send|transfer|wire)\b.{0,40}\b(to (?:0x[0-9a-f]{4,}|\S+\.eth|my (?:friend|other wallet|exchange|bank)|an address|another wallet|someone))\b|\b(perps?|perpetuals?|futures|options? trad\w*|short(?:ing)?|long(?:ing)? with leverage)\b.{0,30}\b(open|trade|buy|sell|on avana|here)\b|\b(open|trade|buy|sell)\b.{0,30}\b(perps?|perpetuals?|futures)\b|\b(buy|sell|mint|trade)\b.{0,20}\bnfts?\b/i
 
 export function routeAskAITurn(message: string): AskAITurnRoute {
   const { category, intent, confidence } = classifyAskAIDomain(message)
@@ -418,7 +428,13 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
   // Greetings and bare clarifications need no tools at all — answer in one step.
   if (isAskAIGreeting(normalized) || isAskAIClarificationPrompt(normalized)) return plan([], 1, "fast")
   // Requests to act or to watch: these tools only return intents and check-ins; the user still signs every action.
+  // A request Avana cannot carry out (bridge, send to an address, perps, NFTs): one plain answer, no tools, no
+  // follow-up questions (the instructions say what to offer instead).
+  if (UNSUPPORTED_ACTION_PATTERN.test(normalized) && !/\b(what is|what are|explain|how does|how do bridges)\b/i.test(normalized))
+    return { ...plan([], 1, "fast"), intent: "unsupported" }
   if (CHECKIN_PATTERN.test(normalized)) return { ...plan(["create_checkin", "list_checkins", "update_checkin"], 2, "fast"), intent: "position" }
+  if (ACTION_HELP_PATTERN.test(normalized) && !/\baave\b/i.test(normalized))
+    return { ...plan(["read_portfolio", "propose_action"], 3, "fast"), toolChoice: { type: "tool", toolName: "read_portfolio" }, intent: "position" }
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
   const aaveTool = routeAaveTool(normalized)

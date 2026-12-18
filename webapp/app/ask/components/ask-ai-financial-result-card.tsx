@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
@@ -12,7 +14,38 @@ export type AskAIFinancialResult = {
   metrics: Array<{ label: string; value: string; after?: string }>
   badges?: string[]
   columns?: string[]
-  rows?: Array<{ id: string; cells: string[] }>
+  /**
+   * `icons`: the row's token (one) or pair (two), drawn before its name as in the app's market lists. `href`: the
+   * market's page; the whole row opens it. `tag`: a small label after the name ("Preview", "Aave reference").
+   */
+  rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string }>
+}
+
+/** The column that holds a rate: shown in the brand colour, as the market lists do. */
+const RATE_COLUMN = /rate|apy|apr/i
+
+function RowName({ row }: { row: NonNullable<AskAIFinancialResult["rows"]>[number] }) {
+  const [first, second] = row.icons ?? []
+  const name = (
+    <span className="flex min-w-0 items-center gap-2.5">
+      {first && second ? (
+        <ActionTokenPairIcon collateralSymbol={first} borrowSymbol={second} size="sm" />
+      ) : first ? (
+        <ActionTokenIcon symbol={first} size="sm" />
+      ) : null}
+      <span className="min-w-0 truncate font-medium text-foreground">{row.cells[0]}</span>
+      {row.tag ? (
+        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
+      ) : null}
+    </span>
+  )
+  if (!row.href) return name
+  return (
+    // The link covers the whole row (the row is `relative`), so a click anywhere on it opens the market.
+    <Link href={row.href} className="after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
+      {name}
+    </Link>
+  )
 }
 
 export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialResult }) {
@@ -74,7 +107,12 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
       </dl>
       {result.columns?.length && result.rows?.length ? (
         <div className="mt-3 overflow-x-auto rounded-xl border border-border/50">
-          <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-left text-sm">
+          <table
+            className={cn(
+              "w-full border-separate border-spacing-0 text-left text-sm",
+              result.columns.length > 4 ? "min-w-[32rem]" : "min-w-[20rem]",
+            )}
+          >
             <thead>
               <tr className={TABLE_HEADER_ROW}>
                 {result.columns.map((column) => (
@@ -86,10 +124,20 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
             </thead>
             <tbody>
               {result.rows.map((row) => (
-                <tr key={row.id} className="[&>td]:border-t [&>td]:border-border/50">
+                <tr
+                  key={row.id}
+                  className={cn("[&>td]:border-t [&>td]:border-border/50", row.href && "relative transition-colors hover:bg-muted/50")}
+                  data-testid="ask-ai-result-row"
+                >
                   {row.cells.map((cell, index) => (
-                    <td key={`${row.id}-${index}`} className="px-3 py-2 tabular-nums text-foreground">
-                      {cell}
+                    <td
+                      key={`${row.id}-${index}`}
+                      className={cn(
+                        "px-3 py-2.5 tabular-nums text-foreground",
+                        index > 0 && RATE_COLUMN.test(result.columns?.[index] ?? "") && cell !== "—" && "font-medium text-brand",
+                      )}
+                    >
+                      {index === 0 ? <RowName row={row} /> : cell}
                     </td>
                   ))}
                 </tr>

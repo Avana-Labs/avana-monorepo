@@ -19,7 +19,7 @@ vi.mock("wagmi/actions", () => ({
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 
-import { connectedBorrowWallet } from "../chain-execution-viem"
+import { connectedBorrowWallet, pendingHashOf } from "../chain-execution-viem"
 
 const address = "0x0000000000000000000000000000000000000001"
 
@@ -91,5 +91,26 @@ describe("the wallet handoff after a page reload", () => {
     expect(await connectedBorrowWallet(31337)).toBeNull()
     expect(wallet.getWalletClient).toHaveBeenCalledWith({}, { chainId: 31337 })
     expect(wallet.reconnect).not.toHaveBeenCalled()
+  })
+})
+
+// A batch (wallet_sendCalls) has no hash until it is mined; the pending view finds it in the next block instead.
+describe("pendingHashOf", () => {
+  const mine = "0x00000000000000000000000000000000000000AA"
+  const block = (transactions: unknown[]) => ({ getBlock: vi.fn(async () => ({ transactions })) }) as never
+
+  it("returns the account's own transaction from the pending block", async () => {
+    const client = block([
+      { from: "0x00000000000000000000000000000000000000bb", hash: "0x01" },
+      { from: mine.toLowerCase(), hash: "0x02" },
+    ])
+    expect(await pendingHashOf(client, mine)).toBe("0x02")
+    expect((client as { getBlock: ReturnType<typeof vi.fn> }).getBlock).toHaveBeenCalledWith({ blockTag: "pending", includeTransactions: true })
+  })
+
+  it("is null when the block does not list it, the node refuses, or there is no client", async () => {
+    expect(await pendingHashOf(block([{ from: "0x00000000000000000000000000000000000000bb", hash: "0x01" }]), mine)).toBeNull()
+    expect(await pendingHashOf({ getBlock: vi.fn(async () => Promise.reject(new Error("no pending"))) } as never, mine)).toBeNull()
+    expect(await pendingHashOf(null, mine)).toBeNull()
   })
 })
