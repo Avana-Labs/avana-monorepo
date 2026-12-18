@@ -60,7 +60,17 @@ abstract contract DeploymentOutput is Script {
         vm.serializeAddress(o, "flashloanRepays", cols[4]);
         vm.serializeAddress(o, "flashLiquidators", liquidators);
         vm.serializeAddress(o, "flashBorrowers", liquidators);
-        string memory json = vm.serializeUint(o, "deployedAtBlock", block.number);
+        // A later run (a config with additions) keeps the block of the first: nothing of Avana's is older. A record
+        // left by another chain (a restarted local node) can name a later block and is not kept.
+        uint256 firstBlock = block.number;
+        if (vm.exists(path)) {
+            string memory previous = vm.readFile(path);
+            if (vm.keyExistsJson(previous, ".deployedAtBlock")) {
+                uint256 recorded = vm.parseJsonUint(previous, ".deployedAtBlock");
+                if (recorded < firstBlock) firstBlock = recorded;
+            }
+        }
+        string memory json = vm.serializeUint(o, "deployedAtBlock", firstBlock);
         vm.writeJson(json, path);
     }
 }
