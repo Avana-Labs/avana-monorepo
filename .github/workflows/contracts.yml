@@ -710,6 +710,16 @@ jobs:
         run: |
           why=()
           [ -n "$RPC_MAINNET" ] || why+=("the RPC_MAINNET secret is not set")
+          # Anything but a bare http(s) URL reaches Foundry as a local socket path ("sun_path" errors): say which.
+          rpc=$(printf '%s' "$RPC_MAINNET" | tr -d '\r\n' | sed -e "s/^[[:space:]\"']*//" -e "s/[[:space:]\"']*\$//")
+          case "$rpc" in
+            '') ;;
+            http://* | https://*)
+              [ "$rpc" = "$RPC_MAINNET" ] ||
+                why+=("the RPC_MAINNET secret has spaces, quotes or a line break around its URL")
+              ;;
+            *) why+=("the RPC_MAINNET secret is not a full http(s) URL") ;;
+          esac
           # Base is not deployed yet: without RPC_BASE its fork tests skip (vm.skip) and the Ethereum ones still run.
           if [ -z "$RPC_BASE" ]; then
             echo "::warning title=Base fork tests skipped::the RPC_BASE secret is not set"
