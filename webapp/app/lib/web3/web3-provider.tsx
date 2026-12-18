@@ -7,9 +7,11 @@ import { ConnectedWalletControl } from "@/app/components/wallet-control-connecte
 import { WrongNetworkBannerInner } from "@/app/components/wrong-network-banner-inner"
 import { useWalletSlots } from "@/app/lib/web3/wallet-slots"
 import { WagmiProvider, createConfig, http, useAccount, useDisconnect } from "wagmi"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query"
+import { getAccount } from "wagmi/actions"
 import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
-import { siweConfig } from "@/app/lib/siwe/connectkit-siwe"
+import { setConnectedWalletReader, siweConfig } from "@/app/lib/siwe/connectkit-siwe"
+import { parkedSiweWallet } from "@/app/lib/siwe/auth-store"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { APP_CHAINS } from "@/app/lib/web3/target-chain"
@@ -65,6 +67,9 @@ export const wagmiConfig = createConfig(
     multiInjectedProviderDiscovery: true,
   }),
 )
+
+// The sign-in kept after a disconnect is read back only for the wallet connected now (#40).
+setConnectedWalletReader(() => getAccount(wagmiConfig).address)
 
 /**
  * Keep the wallet overlay compositor-cheap. ConnectKit 1.9.x still animates the modal with
@@ -159,6 +164,21 @@ function WalletSlotPortals() {
   )
 }
 
+/**
+ * Reconnecting the wallet a disconnect parked (#40): ConnectKit reads its session again, which restores the kept sign-in
+ * without a new signature. ConnectKit reads it on its own only on load, after a sign-out and every 5 minutes.
+ */
+function ParkedSessionResumeBridge() {
+  const { address } = useAccount()
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (address && parkedSiweWallet() === address.toLowerCase()) {
+      void queryClient.invalidateQueries({ queryKey: ["ckSiweSession"] })
+    }
+  }, [address, queryClient])
+  return null
+}
+
 /** The whole wallet runtime, mounted once as a sibling of the app by `Web3ProviderBoundary`. */
 export function Web3Runtime() {
   return (
@@ -216,6 +236,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     <ThemedConnectKitProvider>
       <WalletGateBridge />
       <WalletDisconnectBridge />
+      {IS_DEV_SHORTCUT_MODE ? null : <ParkedSessionResumeBridge />}
       <WrongNetworkBridge>{children}</WrongNetworkBridge>
     </ThemedConnectKitProvider>
   )

@@ -12,6 +12,13 @@ import { getSiweSession, parkSiweSession, resumeSiweSession, setSiweSession } fr
  * SIWE endpoints establish an HttpOnly browser session. Convex access tokens are
  * minted on demand and retained only in memory.
  */
+/** Reads the wallet connected now (wagmi); set by the wallet runtime, which owns the wagmi config. */
+let readConnectedWallet: () => string | undefined = () => undefined
+
+export function setConnectedWalletReader(read: () => string | undefined): void {
+  readConnectedWallet = read
+}
+
 export const siweConfig: SIWEConfig = {
   getNonce: async () => {
     const res = await fetch("/api/siwe/nonce", { cache: "no-store" })
@@ -45,8 +52,10 @@ export const siweConfig: SIWEConfig = {
   // ConnectKit polls this to know whether the wallet is already signed in. The root
   // layout hydrates this non-secret wallet metadata from the HttpOnly session.
   getSession: async () => {
-    // After a disconnect the server session stays (#40): reconnecting reads it back instead of asking to sign again.
-    const session = getSiweSession() ?? (await resumeSiweSession())
+    // After a disconnect the server session stays (#40): reconnecting the same wallet reads it back instead of asking
+    // to sign again. ConnectKit also asks right after a disconnect and every 5 minutes, so it is read back only for the
+    // wallet connected now; with none connected the page stays signed out.
+    const session = getSiweSession() ?? (await resumeSiweSession(readConnectedWallet()))
     if (!session?.wallet) return null
     return { address: session.wallet as `0x${string}`, chainId: TARGET_CHAIN_ID }
   },

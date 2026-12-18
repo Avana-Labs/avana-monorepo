@@ -12,6 +12,7 @@ import { DisplayPreferencesProvider } from "./components/display-preferences"
 import { WalletGateProvider } from "./lib/web3/wallet-gate"
 import { SiweServerSessionProvider } from "./lib/siwe/use-siwe-auth"
 import { readActiveSiweSession } from "./lib/siwe/session-store"
+import { SIWE_PARKED_COOKIE, unparkedSession } from "./lib/siwe/parked"
 import { Web3ProviderBoundary } from "./lib/web3/web3-provider-boundary"
 import { PageLoadingBar } from "./components/page-loading-bar"
 import { ScrollResetOnNavigate } from "./components/scroll-reset-on-navigate"
@@ -129,7 +130,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const jar = await cookies()
   const sessionJwt = jar.get("avana_siwe")?.value
   const verified = await readActiveSiweSession(sessionJwt)
-  const serverSession = verified ? { wallet: verified.wallet } : null
+  // A wallet the browser disconnected keeps its sign-in for a quick reconnect (#40), but is not painted meanwhile.
+  const serverSession = unparkedSession(verified ? { wallet: verified.wallet } : null, jar.get(SIWE_PARKED_COOKIE)?.value)
   // The onboarding gate's "done" hint for this browser, trusted only when it names the verified
   // session wallet, so the product is server-rendered for returning users while a different/new
   // wallet still waits for Convex behind the skeleton.
