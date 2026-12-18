@@ -85,12 +85,25 @@ const healthFactor = (value: unknown): string | null =>
       : null
 
 /** $20.3M, $6.6K, $499.97: the short figures the app's market lists show. */
-const compactUsd = (value: unknown): string | null =>
-  typeof value !== "number" || !Number.isFinite(value)
-    ? null
-    : Math.abs(value) >= 10_000
-      ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value)
-      : formatActionUsd(value, { exact: true })
+/** Compact steps, largest first. Written out so every Node and browser prints the same text ($101M, $2.5B). */
+const COMPACT_STEPS = [
+  { divisor: 1e12, suffix: "T" },
+  { divisor: 1e9, suffix: "B" },
+  { divisor: 1e6, suffix: "M" },
+  { divisor: 1e3, suffix: "K" },
+] as const
+
+const compactUsd = (value: unknown): string | null => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null
+  const abs = Math.abs(value)
+  if (abs < 10_000) return formatActionUsd(value, { exact: true })
+  // 999,960 rounds to 1000.0K: read it as 1M, one step up.
+  let index = COMPACT_STEPS.findIndex((candidate) => abs >= candidate.divisor)
+  if (index > 0 && Number((abs / COMPACT_STEPS[index].divisor).toFixed(1)) >= 1000) index -= 1
+  const step = COMPACT_STEPS[index]
+  const digits = (abs / step.divisor).toFixed(1).replace(/\.0$/, "")
+  return `${value < 0 ? "-" : ""}$${digits}${step.suffix}`
+}
 
 /** A market label's tokens for its icons: "USDC / WETH" → ["USDC", "WETH"], "GHO" → ["GHO"]. */
 export function marketIcons(label: string): string[] {

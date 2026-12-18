@@ -71,13 +71,17 @@ describe("a page's wallet reads share one request", () => {
     expect(seen).toEqual({ posts: 33, calls: 33 })
   })
 
-  it("after: the app's read clients send the same reads as two POSTs holding four calls", async () => {
+  it("after: the app's read clients send the same 33 reads as a handful of POSTs", async () => {
     const seen = fakeRelay()
     await pageReads(
       createPublicClient({ chain: withMulticall(mainnet), transport: readTransport(URL), batch: { multicall: READ_MULTICALL_BATCH } }),
     )
-    // Measured: the ETH balance, the block number and the gas price share the first POST; the 30 balances follow one
-    // window later as a single Multicall3 eth_call.
-    expect(seen).toEqual({ posts: 2, calls: 4 })
+    // Locally: the ETH balance, the block number and the gas price share the first POST; the 30 balances follow one
+    // window later as a single Multicall3 eth_call (2 POSTs, 4 calls). The split depends on timing (CI measured 1 POST,
+    // a busy machine more), but each hook's ten reads always share one Multicall3 call and the other three share one
+    // POST, so the worst case is 4 POSTs holding 6 calls, against 33 unbatched.
+    expect(seen.posts).toBeGreaterThanOrEqual(1)
+    expect(seen.posts).toBeLessThanOrEqual(4)
+    expect(seen.calls).toBeLessThanOrEqual(6)
   })
 })
