@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-
+// The Swap "Select a token" picker's shape (Josue, 17 Dec): its 420 px width and tall list, on every Home pool picker.
 // Mirror the search-command popup exactly so the pickers share its look/feel.
 const PICKER_CONTENT_CLASS =
-  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[460px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
+  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
 const SECTION_LABEL_CLASS = "px-3 pb-1 pt-3 text-[14px] font-normal leading-5 text-muted-foreground"
 
@@ -157,7 +157,7 @@ export function PoolPickerDialog({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-1">
+        <div className="h-[min(560px,calc(100dvh-160px))] overflow-y-auto px-2 pb-2 pt-1">
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{emptyLabel}</p>
           ) : null}
