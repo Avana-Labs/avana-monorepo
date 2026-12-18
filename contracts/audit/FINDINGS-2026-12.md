@@ -67,7 +67,7 @@ token prices are the sources Aave listed USDC and WETH with. Aave's executor mak
 
 | Pool | Result |
 |---|---|
-| Uniswap v3 USDC/WETH 0.05% | 15 of 15 |
+| Uniswap v3 USDC/WETH 0.05% (`LiveAaveActions.fork.t.sol`) | 15 of 15 |
 | Uniswap v4 ETH/USDC 0.05%, no hook | 15 of 15 |
 | Uniswap v2 USDC/WETH | 15 of 15 |
 | Uniswap v4 ETH/USDC of Avana's LoopHook (new hook and pool on the canonical PoolManager, opened at Aave's price) | 15 of 15 |
@@ -80,9 +80,77 @@ No finding. Two things the run showed, both expected behaviour:
 - The Core Hub's debt index has moved, so Aave rounds a new debt up: a wallet owes one or two units over what it drew.
   A full repayment needs an allowance of the debt, not of the amount drawn.
 
-Not covered: the deploy scripts were not run against these addresses (there is no Ethereum config in this
-repository), and the calls went straight to the configurators, not through Aave's config engine or a governance vote.
-The other Hubs and Spokes were not tried.
+#### Every wallet action
+
+`test/fork/LiveAaveActions.fork.t.sol`, on the same Hub and Spoke. The Uniswap v3 suite of 15 runs here too.
+
+| Action | Where | Result |
+|---|---|---|
+| Pledge | v3 USDC/WETH | credit supplied to the Main Spoke |
+| Add liquidity | same position | new credit supplied |
+| Borrow | Main Spoke's USDC | paid from the Core Hub |
+| Repay | part, then all | debt down by the amount; zero after `max` |
+| Collect fees | after real swaps | paid to the owner, collateral unchanged |
+| Withdraw part | a tenth of the liquidity | tokens out, supply follows the credit |
+| Repay with collateral | `FlashloanRepay`, Aave V3 flash loan of 2,000 USDC | debt down, health factor not lower, helper keeps nothing |
+| Liquidation | ETH source -15% | debt repaid through the LiquidationModule |
+| Sync supply | after the liquidation | supply within the credit |
+| Withdraw all | after full repay | NFT back to the owner |
+| Loop | LoopHook USDC/WETH pool, Universal Router | 20,000 USDC drawn, liquidity added to the same NFT |
+| Deleverage | same NFT, Aave V3 flash loan of 5,000 USDC | debt down, health factor up |
+| Close | same NFT | no debt, NFT back, nothing left on the executor, hook or adapter |
+
+#### The deploy scripts
+
+`test/fork/DeployLiveAave.fork.t.sol` runs the scripts as they run for Ethereum (chain 1, release tag checked, nothing
+sent by the scripts) on a config that names every Aave address above and deploys nothing of Aave: `00-factories`,
+`03-avana`, `09` setup, markets, vault-tokens and activate, `10-aave-markets-aip`, `11-fund-keepers`. The test sends
+each written file's calldata as the account the file names: the governance Safe schedules, waits the 5 days the file
+states and executes; Aave's executor sends the manager-admin operation and the seven calls of `aip-AvanaMarkets.json`.
+The executor already holds the configurator roles these calls need, with no delay. A wallet then pledges a v3 WBTC/WETH
+position, borrows USDC and is liquidated. 1 of 1; 35 transactions, 75.9M gas, of which `03-avana` is 54.9M.
+
+Step 05 broadcasts as the scheduler, which a Safe cannot do; on mainnet the Safe sends the files' `executeCalldata`
+itself, as the test does.
+
+#### Every Hub and Spoke
+
+`test/fork/LiveAaveMatrix.fork.t.sol`: one life (list through Aave's executor, pledge, value check, borrow, refused
+over-borrow, repay and NFT back, crash, liquidation) per Spoke, on each Hub the Spoke borrows from. 18 of 18.
+
+| Spoke | Hub of the debt | Pool (Uniswap v3) | LTV by the rule | Result |
+|---|---|---|---|---|
+| Main | Core | WBTC/WETH | 8400 | pass |
+| Bluechip | Prime, Core | WBTC/WETH | 8450 | pass |
+| Ethena Ecosystem | Plus, Core | USDe/USDT, USDe/USDC | 0 | pass at an explicit LTV |
+| Forex | Core | EURC/USDC | 0 | pass at an explicit LTV |
+| Gold | Core | XAUt/USDT | 0 | pass at an explicit LTV |
+| Lombard BTC | Core | LBTC/WBTC | 0 | pass at an explicit LTV |
+| USDG Pendle | Global Dollar, Core | USDC/USDT | 0 | pass at an explicit LTV |
+| EtherFi | Core | weETH/WETH | 0 | pass at an explicit LTV |
+| Lido | Core | wstETH/WETH | 0 | pass at an explicit LTV |
+| USDG Maple | Global Dollar, Core | USDC/USDG | 0 | pass at an explicit LTV |
+| Kelp | Core | rsETH/WETH | 0 | pledge and return pass; Aave has frozen the Spoke's reserves, so no borrow |
+| Ethena Correlated, PAXG Gold, PAXG Paxos | Plus, Global Dollar | none | n/a | priced from the Main Spoke: refused (`liquidationConfig`) |
+
+**Open: the LTV rule gives 0 on 12 of 14 Spokes.** Step 09 sets a market's LTV to the lower of its two tokens'
+collateral factors on the reference Spoke. Aave lists stablecoins, and the borrowed token of each single-purpose Spoke,
+for borrowing only: collateral factor 0. Every pool holding such a token gets LTV 0, which `RiskModule.listPool`
+refuses (`InvalidLtv`). That includes USDC/WETH on the Main Spoke. The contracts accept any LTV they are given; only
+the script's rule has no answer. Step 09 now stops with the market's name instead of writing an operation that would
+revert five days later (`93f67a3e`). How the LTV of such a pool is set is a decision for Avana Labs; no contract
+changes with it.
+
+Other things the run showed:
+
+- Ethena Correlated, PAXG Gold and PAXG Paxos list no two tokens that share a Uniswap v3 pool, and a market there
+  priced from another Spoke is refused because the two Spokes' liquidation configs differ. No market fits them today.
+- Some reserves' draw caps are already full; a borrow there reverts in Aave whatever the collateral.
+- USDG is listed twice on USDG Pendle and USDG Maple (once per Hub). Step 09 expects exactly one reserve per
+  underlying on a Spoke and would stop on a USDG pool there.
+
+Not covered: Aave's config engine and a governance vote (the executor's calls were sent directly). Uniswap v2 and v4
+pools were tried on the Main Spoke only.
 
 Fork tests on mainnet state: the usual test names (`alice`, `bob`, `carol`) are published keys that carry delegated
 code on mainnet, which forwards any ETH they receive. The fixture clears the code on its accounts.
