@@ -496,7 +496,8 @@ export function SwapPageClient({
     hasBalance: Boolean(inputBalance),
     amountMissing: quoteAmount === null,
     restriction:
-      !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
+      // Never "Insufficient WBTC" while the balance is still being read (#47): the button waits for it.
+      swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
         ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
         : null,
     quoteState,

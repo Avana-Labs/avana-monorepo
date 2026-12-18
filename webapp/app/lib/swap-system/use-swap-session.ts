@@ -125,6 +125,8 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     const source = state.balances.length > 0 ? state.balances : (chainBalances ?? [])
     return source.filter((balance): balance is UserAssetBalance => balance.walletId === walletId)
   }, [chainBalances, state.balances, walletId])
+  // False until the wallet's balances are read: the form never says "Insufficient" for a balance it has not seen (#47).
+  const balancesLoaded = state.balances.length > 0 || chainBalances !== undefined
 
   const contracts = useSwapContracts()
   // Permit2 comes with the chain's routers until the swap contracts name it.
@@ -219,6 +221,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       swapsAvailable,
       state,
       walletBalances,
+      balancesLoaded,
       transactionHistory,
       getQuote,
       getIndicativeQuote,
@@ -233,6 +236,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       swapsAvailable,
       state,
       walletBalances,
+      balancesLoaded,
       transactionHistory,
       getQuote,
       getIndicativeQuote,
