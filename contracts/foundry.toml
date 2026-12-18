@@ -389,7 +389,7 @@ show_metrics = true
 # local runs do.
 match_path = "test/fork/**"
 no_match_path = "test/halmos/**"
-eth_rpc_url = "${RPC_MAINNET}"
+eth_rpc_url = "mainnet"
 # Fork RPC responses are cached under ~/.foundry/cache/rpc, keyed by block.
 no_storage_caching = false
 

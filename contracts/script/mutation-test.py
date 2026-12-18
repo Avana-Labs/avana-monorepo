@@ -43,6 +43,8 @@ from typing import Callable
 
 PROFILE = "mutation"
 OPTIMIZED_DIRS = {"FOUNDRY_OUT": "out-optimized", "FOUNDRY_CACHE_PATH": "cache-optimized"}
+# Files that only import a contract the tests deploy from its artifact (deployCode("RewardsController.sol:...")).
+ANCHORS = ("script/deploy/lib/UmbrellaRewardsArtifact.sol",)
 COMPILE_FAILED = re.compile(r"Compiler run failed|^Error(?: \(\d+\))?:", re.M)
 ERROR_AT = re.compile(r"-->\s+(\S+?\.sol):\d+", re.M)
 
@@ -77,12 +79,26 @@ def optimized_only_tests(tests: str, root: Path = Path(".")) -> list[str]:
     return found
 
 
+def build_anchors(env: dict[str, str], log: Path) -> None:
+    """Builds ANCHORS into the profile's build folder. A fixture deploys these by artifact name, and forge test builds
+    only src/ and the matched tests, so a fresh copy would lack them and every setUp would fail without a mutant. Once
+    built, later runs find them in the cache and skip them."""
+    anchors = [a for a in ANCHORS if Path(a).exists()]
+    if not anchors:
+        return
+    done = subprocess.run(["forge", "build", *anchors], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    with log.open("a", encoding="utf8") as f:
+        f.write(f"$ FOUNDRY_PROFILE={env['FOUNDRY_PROFILE']} forge build {' '.join(anchors)}\n")
+        f.write(done.stdout.decode("utf8", errors="replace") + "\n")
+
+
 def forge(args: list[str], log: Path, timeout: float | None, profile: str) -> tuple[int | None, str]:
     """`forge test -j 2 --fail-fast <args>` in the profile, in its own process group, its output appended to the log.
     Returns (exit code, output); the code is None when the run passed its timeout (the whole group is then stopped)."""
     env = dict(os.environ, FOUNDRY_PROFILE=profile)
     if profile == "default":
         env.update(OPTIMIZED_DIRS)
+    build_anchors(env, log)
     cmd = ["forge", "test", "-j", "2", "--fail-fast", *args]
     posix = os.name == "posix"
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, start_new_session=posix)
