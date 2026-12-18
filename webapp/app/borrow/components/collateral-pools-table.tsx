@@ -54,6 +54,7 @@ import {
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { PreviewFigure } from "@/app/components/preview-figure"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
@@ -245,7 +246,8 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             compact(pool.tvlUsd)
           )
         }
-        desktop={formatApy((pool.aprMin + pool.aprMax) / 2)}
+        // Preview (M34): a new chain's pool names its preview Fee APR.
+        desktop={<PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>}
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>

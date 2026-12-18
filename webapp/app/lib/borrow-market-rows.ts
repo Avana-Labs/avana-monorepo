@@ -88,6 +88,10 @@ export type BorrowPoolRow = {
   aprMax: number
   availableUsd: number
   capacityFilledPct?: number
+  /** Preview (M34): the Fee APR, its trend or the utilization is the pool's preview (`lib/preview-series`). */
+  preview?: boolean
+  /** Preview (M34): the Fee APR is the pair's configured one, shown with the "Preview" label. */
+  previewFeeApr?: boolean
   riskPremiumBps: number
   visuals: [BorrowAssetVisual, BorrowAssetVisual]
   /**

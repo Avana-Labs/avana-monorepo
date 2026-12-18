@@ -12,6 +12,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PreviewFigure } from "@/app/components/preview-figure"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
@@ -590,23 +591,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
 })
 
 /** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
-/**
- * A figure with the small muted "Preview" label under it while the market shows its preview numbers (M34: under 14
- * days of history). Josue, 17 Dec: the rows name their preview figures, as the Featured cards do.
- */
-function PreviewFigure({ preview, children }: { preview?: boolean; children: React.ReactNode }) {
-  const { t } = useTranslation()
-  if (!preview) return <>{children}</>
-  return (
-    <span className="inline-flex flex-col items-end leading-tight">
-      {children}
-      <span data-preview-label="" className="text-[11px] font-normal text-muted-foreground">
-        {t("Preview")}
-      </span>
-    </span>
-  )
-}
-
 function DebtPriceLine({ symbol }: { symbol: string }) {
   const priceFor = useCanonicalPriceFor()
   const { price: formatPrice } = useCurrency()

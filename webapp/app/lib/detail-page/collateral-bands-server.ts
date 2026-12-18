@@ -5,6 +5,7 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { bandFiguresFromRows, groupBorrowPoolRows, pairKeyOf } from "@/app/lib/borrow-system/pool-groups"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { PREVIEW_HISTORY_ARGS, withBorrowPoolsPreview } from "@/app/lib/preview-series"
 import {
   buildCollateralBands,
   type CollateralBand,
@@ -40,8 +41,15 @@ async function fetchLoopPoolKeys(): Promise<Set<string>> {
  * as they are when the band markets cannot be read. A LoopHook pool's row is marked.
  */
 export async function groupBorrowRowsByPool(rows: readonly BorrowPoolRow[]): Promise<BorrowPoolRow[]> {
-  const [docs, loopPools] = await Promise.all([fetchCollateralMarketDocs(), fetchLoopPoolKeys()])
-  const grouped = groupBorrowPoolRows(rows, docs)
+  const [docs, loopPools, sandbox] = await Promise.all([fetchCollateralMarketDocs(), fetchLoopPoolKeys(), isSandboxRequest()])
+  const client = publicConvexClient()
+  // Preview (M34): a chain's pool with under 14 days of history shows its preview Fee APR and utilization.
+  const grouped =
+    sandbox || !client
+      ? groupBorrowPoolRows(rows, docs)
+      : await withBorrowPoolsPreview(groupBorrowPoolRows(rows, docs), (slug) =>
+          client.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
+        )
   if (loopPools.size === 0) return grouped
   return grouped.map((row) => {
     const doc = docs.find((entry) => entry.slug === row.id)

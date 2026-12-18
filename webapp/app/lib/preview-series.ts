@@ -38,7 +38,8 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
  * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-model.ts,
  * components/hot-markets/hot-markets-card.tsx,
- * loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
+ * lib/detail-page/collateral-bands-server.ts, borrow/components/collateral-pools-table.tsx, borrow/borrow-page-hero.tsx,
+ * components/preview-figure.tsx, loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
  * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
  */
 
@@ -253,6 +254,47 @@ export async function withLoopPreview(
     }
   })
   return { ...page, markets, rows, featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
+}
+
+type BorrowPreviewRow = {
+  id: string
+  aprMin: number
+  aprMax: number
+  capacityFilledPct?: number
+  visuals: readonly [{ symbol: string }, { symbol: string }]
+  trendUp: boolean
+  trendValues?: number[]
+  preview?: boolean
+  previewFeeApr?: boolean
+}
+
+/**
+ * A chain's Borrow pool rows (the list and its Trending cards) with each pool under `PREVIEW_HISTORY_DAYS` of history
+ * read as a preview: a pool with no fees yet shows its pair's configured fee APR and the preview line ending at it,
+ * and one nobody has borrowed from shows a preview utilization. A figure the chain already has is kept, and so is the
+ * pool's Total Pledged, always. Never throws: an unknown span leaves the row as it was. Chain only.
+ */
+export async function withBorrowPoolsPreview<T extends BorrowPreviewRow>(
+  rows: readonly T[],
+  read: PreviewHistoryRead,
+): Promise<T[]> {
+  if (rows.length === 0) return [...rows]
+  const spans = await readPreviewSpans(rows.map((row) => row.id), read)
+  return rows.map((row) => {
+    if (!inPreview(spans.get(row.id))) return row
+    const apr = row.aprMin > 0 || row.aprMax > 0 ? null : configuredPoolFeeApr(row.visuals[0].symbol, row.visuals[1].symbol)
+    const idle = !((row.capacityFilledPct ?? 0) > 0)
+    if (apr == null && !idle) return row
+    const pct = (apr ?? 0) * 100
+    return {
+      ...row,
+      preview: true,
+      ...(apr != null
+        ? { aprMin: pct, aprMax: pct, previewFeeApr: true, trendValues: previewSeries(row.id, pct, 0).values, trendUp: true }
+        : {}),
+      ...(idle ? { capacityFilledPct: previewUtilizationPct(row.id) } : {}),
+    }
+  })
 }
 
 /** The Borrow slugs whose history decides the hot-market rows: a Loop's quoted band, a Borrow pool's own slug. */
