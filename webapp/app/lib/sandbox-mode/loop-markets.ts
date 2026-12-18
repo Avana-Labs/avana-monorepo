@@ -91,8 +91,9 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
   const category = sandboxLoopCategory(collateral, debtSymbol)
   // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
   // Shown figures stay believable (coordinator, 17 Dec: the list read up to 70.74%): the headline is quoted at the
-  // leverage that keeps its Net APY within the market's cap (19% to 25%). Display only: the market, its fee APR (the
-  // design record's, the same as its Borrow pool's), its limits and the Sandbox engine's own figures are untouched.
+  // leverage that keeps its Net APY within the market's cap (19% to 25%); a market whose fee APR alone passes the cap
+  // is quoted at 1x, its Net APY that fee APR. Display only: the market, its fee APR (the design record's, the same as
+  // its Borrow pool's), its limits and the Sandbox engine's own figures are untouched.
   const supplyApy = sandboxLoopBandFeeApr(record, row)
   const quote = loopCappedQuote(
     loopMarketSlug(record.id, debtSymbol),

@@ -26,21 +26,29 @@ describe("Sandbox pool fee APRs", () => {
     expect(loop("wbtc-usdt").swapFeeApr).toBeGreaterThan(0.2)
   })
 
-  it("keeps every Loop market's shown Net APY within 25%, each market still listed", () => {
+  it("keeps every Loop market's shown Net APY within 25% or at its fee APR, each market still listed", () => {
     const markets = sandboxLoopMarkets()
     expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
     for (const market of markets) {
-      expect(market.netApyAtMax, market.id).toBeLessThanOrEqual(0.25 + 1e-9)
+      // Leverage never lifts a Net APY above 25%; a fee APR that alone passes it is quoted at 1x.
+      expect(market.netApyAtMax, market.id).toBeLessThanOrEqual(Math.max(0.25, market.swapFeeApr) + 1e-9)
+      if (market.swapFeeApr > 0.25) expect(market.targetLeverage, market.id).toBe(1)
       expect(market.netApyAtMax, market.id).toBeGreaterThan(0)
       expect(market.targetLeverage, market.id).toBeGreaterThanOrEqual(1)
       expect(market.targetLeverage, market.id).toBeLessThanOrEqual(market.maxLeverage + 1e-9)
     }
-    // The two that read 70.74% and 69.24% before the cap.
-    expect(loop("eth-usdt").netApyAtMax).toBeLessThanOrEqual(0.25)
-    expect(loop("eth-gho").netApyAtMax).toBeLessThanOrEqual(0.25)
-    // A row quoted at 1x reads its Net APY as its Fee APR; the market keeps the design record's fee APR.
-    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe(loopMarketToRow(loop("eth-usdt")).apy)
-    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(0.348, 6)
+    // The two that read 70.74% and 69.24% before the cap: quoted at 1x, the Net APY is the fee APR.
+    expect(loop("eth-usdt").netApyAtMax).toBeCloseTo(0.348, 6)
+    expect(loop("eth-gho").targetLeverage).toBe(1)
+    // The four rows whose fee APR alone passes the cap read the Borrow pool page's Fee APR, and add up.
+    for (const slug of ["eth-usdt", "eth-gho", "cbbtc-usdt", "wbtc-usdt"]) {
+      const market = loop(slug)
+      const row = loopMarketToRow(market)
+      expect(row.swapFeeApr, slug).toBe(`${(market.swapFeeApr * 100).toFixed(2)}%`)
+      expect(row.apy, slug).toBe(row.swapFeeApr)
+      expect(row.partnerRewards, slug).toBe("1.00x")
+    }
+    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("34.80%")
     expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.40%")
     // Capped markets do not all read one figure.
     expect(new Set(markets.map((market) => market.netApyAtMax.toFixed(4))).size).toBeGreaterThan(3)

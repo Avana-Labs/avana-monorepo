@@ -152,7 +152,7 @@ describe("preview figures from the configured rates", () => {
   })
 
   // Coordinator's decision, 17 Dec: USDT/WETH read about 96% at the full target leverage.
-  it("keeps every preview Net APY within 25%, each market at its own cap, with a fee APR that adds up", () => {
+  it("keeps every preview Net APY within 25% or at its fee APR, each market at its own cap, with a fee APR that adds up", () => {
     const pairs = Object.keys(SANDBOX_POOL_FEE_APR).map((key) => key.split("/") as [string, string])
     const shown = new Set<string>()
     for (const [a, b] of pairs) {
@@ -164,7 +164,9 @@ describe("preview figures from the configured rates", () => {
           debt: { ...market("x", "x").debt, symbol: "USDT", borrowApy: 0 },
         })
         const quote = loopPreviewQuote(loop)!
-        expect(quote.netApy).toBeLessThanOrEqual(PREVIEW_NET_APY_CAP + 1e-12)
+        // A band whose fee APR alone passes the cap is quoted at 1x and reads that fee APR, never cut.
+        expect(quote.netApy).toBeLessThanOrEqual(Math.max(PREVIEW_NET_APY_CAP, quote.feeApr) + 1e-12)
+        if (quote.feeApr > PREVIEW_NET_APY_CAP) expect(quote.leverage).toBe(1)
         expect(quote.leverage).toBeGreaterThanOrEqual(1)
         // Fees beat the borrow cost here, so the Net APY is never below the fee APR the row shows.
         if (quote.feeApr > quote.borrowApy) expect(quote.netApy).toBeGreaterThanOrEqual(quote.feeApr - 1e-12)

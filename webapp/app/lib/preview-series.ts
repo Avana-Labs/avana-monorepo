@@ -29,10 +29,11 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * Loop's band earns it times `LOOP_BAND_FEE_MULTIPLIER`, and its Net APY is `loopHeadline` with the market's own borrow
  * APY, collateral factor and target leverage.
  *
- * Cap (Josue's coordinator, 17 Dec): a preview Net APY never reads above `PREVIEW_NET_APY_CAP` (25%). The configured
- * rates at the full target leverage gave about 96% on USDT/WETH, which nobody believes. So a preview is quoted at a
- * lower leverage, the highest one that keeps its Net APY within the market's cap (`loopPreviewQuote`); a band whose fee
- * APR alone passes the cap is quoted at 1x with its fee APR cut to the cap. Real figures are never capped.
+ * Cap (Josue's coordinator, 17 Dec): leverage never lifts a preview Net APY above `PREVIEW_NET_APY_CAP` (25%). The
+ * configured rates at the full target leverage gave about 96% on USDT/WETH, which nobody believes. So a preview is
+ * quoted at a lower leverage, the highest one that keeps its Net APY within the market's cap (`loopPreviewQuote`); a
+ * band whose fee APR alone passes the cap is quoted at 1x and reads that fee APR (one Fee APR everywhere, never cut).
+ * Real figures are never capped.
  *
  * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
  * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-card.tsx,
@@ -144,7 +145,7 @@ export function loopPreviewBorrowApy(market: Pick<LoopMarket, "debt">): number |
   return market.debt.borrowApy > 0 ? null : sandboxTokenBorrowApy(market.debt.symbol)
 }
 
-/** No preview Net APY reads above this (0..1). See the note at the top of the file. */
+/** Leverage lifts no preview Net APY above this (0..1). See the note at the top of the file. */
 export const PREVIEW_NET_APY_CAP = SHOWN_NET_APY_CAP
 
 /** A market's own preview cap (0..1), 19% to 25%: the same figure for the same market on every render. */
@@ -158,7 +159,7 @@ type PreviewQuoteMarket = Pick<
 /**
  * A Loop market's preview quote (rates 0..1): the band's configured fee APR, its borrow APY (the debt token's
  * configured one while the chain's is zero), and the leverage the preview is quoted at. That leverage is the market's
- * target, lowered until the Net APY fits the market's cap; at 1x the fee APR itself is cut to the cap.
+ * target, lowered until the Net APY fits the market's cap; a fee APR that alone passes the cap is quoted at 1x.
  */
 export function loopPreviewQuote(
   market: PreviewQuoteMarket,
@@ -171,7 +172,7 @@ export function loopPreviewQuote(
   return Number.isFinite(netApy) ? { feeApr, borrowApy, leverage, netApy } : null
 }
 
-/** A Loop market's preview Net APY (0..1), within its cap. */
+/** A Loop market's preview Net APY (0..1): within its cap, or its fee APR at 1x where that alone passes the cap. */
 export function loopPreviewNetApy(market: PreviewQuoteMarket): number | null {
   return loopPreviewQuote(market)?.netApy ?? null
 }
@@ -237,7 +238,7 @@ export async function withLoopPreview(
   const rows = markets.map((market) => {
     const row = loopMarketToRow(market)
     if (!previewPct.has(market.id)) return row
-    // The fee APR the preview is quoted at (cut to the cap where the band's own passes it), so the row adds up.
+    // The band's configured fee APR, the figure the preview is quoted at.
     const bandApr = loopPreviewQuote(market)?.feeApr ?? null
     const borrowApy = loopPreviewBorrowApy(market)
     return {
