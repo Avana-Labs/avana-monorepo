@@ -1521,13 +1521,19 @@ export function BorrowActionPageClient({
 
       const pledgedUsd6 = kind === "borrow" ? pledgeFor(activeMarketId).pledgeLpUsd6 : undefined
       if (pledgedUsd6) setPledgeLp(null)
-      setSuccessUi(
-        mapBorrowSuccessToActionUi({
-          title: pledgedUsd6 ? "Pledge and borrow successful" : `${descriptor.primaryVerb} successful`,
-          // Always exact so tiny pledge amounts never render as a truncated "$0." fragment.
-          description: pledgedUsd6
-            ? `Pledged ${formatActionUsd(usd6ToNumber(pledgedUsd6), { exact: true })} LP and borrowed ${formatActionUsd(executedAmountUsd, { exact: true })}.`
-            : `${formatActionUsd(executedAmountUsd, { exact: true })} processed.`,
+      setSuccessUi({
+        // A pledge in the same batch is its own row on the receipt, next to the amount borrowed, not a sentence (Josue,
+        // 18 Dec). Always exact so tiny pledge amounts never render as a truncated "$0." fragment.
+        ...(pledgedUsd6
+          ? {
+              receiptRows: [
+                { id: "pledged", label: "Pledge LP", value: formatActionUsd(usd6ToNumber(pledgedUsd6), { exact: true }) },
+              ],
+            }
+          : {}),
+        ...mapBorrowSuccessToActionUi({
+          title: `${descriptor.primaryVerb} successful`,
+          description: `${formatActionUsd(executedAmountUsd, { exact: true })} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
@@ -1540,7 +1546,7 @@ export function BorrowActionPageClient({
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
         }),
-      )
+      })
       setStage("success")
     })
   }, [
