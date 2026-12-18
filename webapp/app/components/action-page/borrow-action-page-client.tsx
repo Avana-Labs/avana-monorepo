@@ -627,12 +627,12 @@ export function BorrowActionPageClient({
     const priceUsd = usd6ToNumber(asset?.snapshot.priceUsd6 ?? 0n)
     if (!asset || priceUsd <= 0) return null
     const capUsd = Math.min(
-      availableToBorrowUsd(session.state, walletId, activeMarketId),
+      availableToBorrowUsd(session.state, walletId, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6),
       assetAvailableUsd(session.state, resolvedBorrowAssetId) ?? Number.POSITIVE_INFINITY,
     )
     const maxTokens = Math.max(0, capUsd) / priceUsd
     return { maxTokens, valueLabel: formatActionAmount(maxTokens, asset.symbol, 4) }
-  }, [kind, resolvedBorrowAssetId, activeMarketId, session.state, walletId])
+  }, [kind, resolvedBorrowAssetId, activeMarketId, pledgeFor, session.state, walletId])
 
   const claimAssetOptions = useMemo(() => {
     if (kind !== "claim") return undefined
@@ -1000,6 +1000,7 @@ export function BorrowActionPageClient({
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
               maxBorrowUsd,
+              pledging: Boolean(pledgeFor(activeMarketId).pledgeLpUsd6),
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }), pledgeFor(activeMarketId).pledgeLpUsd6),
@@ -1409,6 +1410,7 @@ export function BorrowActionPageClient({
             ? wadToPercent(borrowMarket.riskConfig.liquidationThresholdWad)
             : undefined,
           maxBorrowUsd,
+          pledging: Boolean(pledgeFor(activeMarketId).pledgeLpUsd6),
           availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
         }), pledgeFor(activeMarketId).pledgeLpUsd6)
@@ -1834,7 +1836,16 @@ export function BorrowActionPageClient({
   const collateralContextBar = showCollateralContextBar ? (
     <ActionBorrowContextBar
       kind={kind}
-      pool={activePool}
+      // A wallet LP the batch pledges first shows its own value, as the picker row did.
+      pool={
+        activePool && pledgeFor(activePool.id).pledgeLpUsd6
+          ? {
+              ...activePool,
+              collateralUsd: usd6ToNumber(pledgeFor(activePool.id).pledgeLpUsd6!),
+              ownCollateralUsd: usd6ToNumber(pledgeFor(activePool.id).pledgeLpUsd6!),
+            }
+          : activePool
+      }
       pools={collateralPoolOptions}
       debts={debts}
       rows={picker?.rows}

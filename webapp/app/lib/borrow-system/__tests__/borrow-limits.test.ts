@@ -151,6 +151,30 @@ describe("the borrow form's Max and the liquidation-risk checkbox", () => {
   })
 })
 
+// Sandbox, 18 Dec: Home Borrow with a WBTC/WETH LP still in the wallet read "Maximum safe borrow is $0.00" and asked
+// for the risk checkbox: the safe maximum was read before the pledge the same batch sends.
+describe("a borrow that pledges a wallet LP in the same batch", () => {
+  const pledging = (amountUsd: number) =>
+    ({
+      ...preview(amountUsd),
+      before: snapshot(0, 0.000001),
+      after: snapshot(amountUsd),
+    }) as TransactionPreview
+
+  it("counts the pledged LP in the safe maximum: no risk box for a safe amount", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(pledging(100), { ...options(100), pledging: true })
+    expect(ui.maxAmount).toBeCloseTo(SAFE, 2)
+    expect(ui.allowed).toBe(true)
+    expect(ui.riskAcknowledgement).toBeUndefined()
+    expect(ui.risk?.title).not.toBe("Above the maximum safe borrow")
+  })
+
+  it("read from before the pledge, the safe maximum is $0 (the bug)", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(pledging(100), options(100))
+    expect(ui.riskAcknowledgement).toBe(BORROW_RISK_ACKNOWLEDGEMENT)
+  })
+})
+
 describe("the chain preview's borrowing power", () => {
   const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
   const SPOKE = getAddress("0x00000000000000000000000000000000000000aa")

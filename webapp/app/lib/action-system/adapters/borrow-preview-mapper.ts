@@ -104,6 +104,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     creditScopeLabel?: string
     liquidationThresholdPct?: number
     maxBorrowUsd?: number
+    /** The same batch pledges a wallet LP first: the safe maximum counts its collateral (the account after it). */
+    pledging?: boolean
     /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
      * the smaller of this and the borrowing power. */
     availableLiquidityUsd?: number | null
@@ -131,7 +133,8 @@ export function mapBorrowTransactionPreviewToActionUi(
       ? Math.max(0, options.availableLiquidityUsd)
       : null
   const limits = borrowLimits({
-    liquidationValueUsd: liquidationValueUsd(preview.before, options.liquidationThresholdPct),
+    // Collateral alone sets the liquidation value, so with a pledge in the batch it is read after it.
+    liquidationValueUsd: liquidationValueUsd(options.pledging ? preview.after : preview.before, options.liquidationThresholdPct),
     debtUsd: debtBefore,
     borrowPowerUsd: borrowPowerCapUsd,
     liquidityUsd,
