@@ -59,6 +59,8 @@ export type TransactionResult = {
   timestamp: number
   explorerUrl?: string
   feeIncluded?: boolean
+  /** What a removed LP paid out, per pool token ("250.03 USDC + 249.94 USDT"), when the chain simulation gave it. */
+  receivedLabel?: string
   blockNumber?: number
   chainId?: number
   error?: string

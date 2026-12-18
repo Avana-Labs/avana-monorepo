@@ -16,6 +16,7 @@ import {
   CurrentActionError,
   encodeBorrowRouterCall,
   planCurrentBorrowAction,
+  receivedLabel,
   type BorrowRouterCall,
 } from "./current-actions"
 
@@ -123,7 +124,7 @@ function result(
   intent: TransactionIntent,
   status: "success" | "failed",
   hash: string,
-  extra: { chainId?: number; error?: string; executedUsd6?: bigint; feeIncluded?: boolean } = {},
+  extra: { chainId?: number; error?: string; executedUsd6?: bigint; feeIncluded?: boolean; receivedLabel?: string } = {},
 ): ActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType: TransactionActionType = intent.actionType
@@ -253,9 +254,11 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
     const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
     const lpAction = call.kind === "pledge" || call.kind === "withdrawCollateral"
+    const received = call.kind === "withdrawCollateral" ? receivedLabel(plan.market, plan.received) : null
     return result(deps, intent, "success", sent.hash, {
       chainId,
       feeIncluded: true,
+      ...(received ? { receivedLabel: received } : {}),
       ...(lpAction ? { executedUsd6: collateralChange < 0n ? -collateralChange : collateralChange } : {}),
     })
   } catch (error) {
