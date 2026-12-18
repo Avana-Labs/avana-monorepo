@@ -6,6 +6,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LendClient } from "./lend-client"
 import { PageTransition } from "@/app/components/page-transition"
+import { IconPreload } from "@/app/components/icon-preload"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Earn",
@@ -24,6 +25,7 @@ export default async function LendPage() {
   return (
     <PageTransition>
       <>
+        <IconPreload page="lend" />
         <SchemaMarkup
           data={buildWebPageSchema({
             name: "Earn",
