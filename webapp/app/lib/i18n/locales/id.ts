@@ -2063,6 +2063,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "Total dijaminkan",
   "Capacity Used": "Kapasitas terpakai",
   "No cap": "Tanpa batas",
+  "Unlimited": "Tanpa batas",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Nilai total token di pool Uniswap atau Aerodrome, dalam USD.",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "Biaya swap tahunan yang diperoleh posisi rentang penuh di pool ini selama 24 jam terakhir, dari swap pool yang terindeks.",
   "USD value of the LP collateral pledged in this market, across its bands.": "Nilai USD dari jaminan LP yang dijaminkan di pasar ini, di semua band-nya.",

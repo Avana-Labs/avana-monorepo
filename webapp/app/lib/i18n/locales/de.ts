@@ -2121,6 +2121,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "Gesamt verpfändet",
   "Capacity Used": "Genutzte Kapazität",
   "No cap": "Keine Obergrenze",
+  "Unlimited": "Unbegrenzt",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Gesamtwert der Token im Uniswap- oder Aerodrome-Pool, in USD.",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "Annualisierte Swap-Gebühren, die eine Full-Range-Position in diesem Pool in den letzten 24 Stunden verdient hat, aus den indexierten Swaps des Pools.",
   "USD value of the LP collateral pledged in this market, across its bands.": "USD-Wert der in diesem Markt verpfändeten LP-Sicherheiten über alle Bänder.",

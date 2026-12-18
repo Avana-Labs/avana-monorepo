@@ -2024,6 +2024,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "총 담보 예치액",
   "Capacity Used": "사용된 한도",
   "No cap": "한도 없음",
+  "Unlimited": "무제한",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Uniswap 또는 Aerodrome 풀에 있는 토큰의 총 가치(USD).",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "이 풀의 전체 범위 포지션이 지난 24시간 동안 얻은 스왑 수수료의 연환산 수익률로, 풀의 인덱싱된 스왑을 기준으로 합니다.",
   "USD value of the LP collateral pledged in this market, across its bands.": "이 마켓의 모든 밴드에 예치된 LP 담보의 USD 가치.",

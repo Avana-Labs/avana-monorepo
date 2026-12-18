@@ -2061,6 +2061,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "Toplam rehin",
   "Capacity Used": "Kullanılan kapasite",
   "No cap": "Limit yok",
+  "Unlimited": "Sınırsız",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Uniswap veya Aerodrome havuzundaki tokenların USD cinsinden toplam değeri.",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "Bu havuzdaki tam aralıklı bir pozisyonun son 24 saatte kazandığı yıllıklandırılmış swap ücretleri, havuzun indekslenmiş swaplarından.",
   "USD value of the LP collateral pledged in this market, across its bands.": "Bu pazarda tüm bantlarında rehin verilen LP teminatının USD değeri.",

@@ -2068,6 +2068,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "Totaal verpand",
   "Capacity Used": "Gebruikte capaciteit",
   "No cap": "Geen limiet",
+  "Unlimited": "Onbeperkt",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Totale waarde van de tokens in de Uniswap- of Aerodrome-pool, in USD.",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "Geannualiseerde swapfees die een full-range positie in deze pool de afgelopen 24 uur verdiende, op basis van de geïndexeerde swaps van de pool.",
   "USD value of the LP collateral pledged in this market, across its bands.": "USD-waarde van het LP-onderpand dat in deze markt is verpand, over alle banden.",

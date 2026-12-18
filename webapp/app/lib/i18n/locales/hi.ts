@@ -2053,6 +2053,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "कुल गिरवी",
   "Capacity Used": "उपयोग की गई क्षमता",
   "No cap": "कोई सीमा नहीं",
+  "Unlimited": "असीमित",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Uniswap या Aerodrome पूल में टोकन का कुल मूल्य, USD में।",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "इस पूल में फुल-रेंज पोज़िशन द्वारा पिछले 24 घंटों में कमाया गया वार्षिक स्वैप शुल्क, पूल के इंडेक्स किए गए स्वैप से।",
   "USD value of the LP collateral pledged in this market, across its bands.": "इस मार्केट में सभी बैंड में गिरवी रखे गए LP कोलैटरल का USD मूल्य।",

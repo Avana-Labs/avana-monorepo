@@ -2073,6 +2073,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "质押总额",
   "Capacity Used": "已用容量",
   "No cap": "无上限",
+  "Unlimited": "无限制",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Uniswap 或 Aerodrome 资金池中代币的总价值（美元）。",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "该资金池中全区间头寸在过去 24 小时内赚取的年化兑换手续费，基于资金池已索引的兑换数据。",
   "USD value of the LP collateral pledged in this market, across its bands.": "该市场所有区间内质押的 LP 抵押品的美元价值。",

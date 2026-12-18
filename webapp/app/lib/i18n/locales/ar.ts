@@ -2029,6 +2029,7 @@ const dict: TranslationDictionary = {
   "Total Pledged": "إجمالي المرهون",
   "Capacity Used": "السعة المستخدمة",
   "No cap": "بلا حد أقصى",
+  "Unlimited": "غير محدود",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "القيمة الإجمالية للرموز في مجمع Uniswap أو Aerodrome بالدولار الأمريكي.",
   "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "رسوم المبادلة السنوية التي حققها مركز بنطاق كامل في هذا المجمع خلال آخر 24 ساعة، من عمليات المبادلة المفهرسة للمجمع.",
   "USD value of the LP collateral pledged in this market, across its bands.": "القيمة بالدولار الأمريكي لضمانات LP المرهونة في هذا السوق عبر جميع نطاقاته.",
