@@ -17,6 +17,7 @@ import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
 import { PortfolioComboChart } from "./chart/portfolio-combo-chart"
+import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
 
@@ -95,7 +96,13 @@ export function PortfolioHero({
   const displayName = useDisplayName()
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
-  const greeting = useMemo(() => heroGreeting(guest ? null : displayName, greetingNow, t), [displayName, greetingNow, guest, t])
+  // The greeting follows the visitor's clock, which the server does not know (check 118: the server's "Good afternoon"
+  // against the browser's "Good evening" threw React #418 on every load). It is drawn once the page has hydrated.
+  const hydrated = useHydrated()
+  const greeting = useMemo(
+    () => (hydrated ? heroGreeting(guest ? null : displayName, greetingNow, t) : "\u00a0"),
+    [displayName, greetingNow, guest, hydrated, t],
+  )
   // Every line shows until a tab picks one; tapping that tab again shows them all.
   const [picked, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())

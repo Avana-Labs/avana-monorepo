@@ -17,23 +17,33 @@ export function sandboxUmbrellaStakeRows(
     const amount = position?.amount ?? 0
     if (!market || !(amount > 0)) return []
     const price = priceFor?.(market.symbol) ?? (market.priceUsd > 0 ? market.priceUsd : 1)
-    return [
-      {
-        id: `umbrella-stake:${marketId}`,
-        assetId: `stk${market.symbol.toLowerCase()}`,
-        // The row's icon is the staked asset's.
-        symbol: market.symbol,
-        name: `Umbrella stk${market.symbol}`,
-        amount,
-        valueUsd: amount * price,
-        unitPriceUsd: price,
-        sourceType: "protocol_locked",
-        sourceLabel: "Umbrella",
-        isLpToken: false,
-        isWalletHeld: true,
-        swappable: false,
-        restrictionReason: "ineligible_protocol_locked",
-      },
-    ]
+    return [umbrellaStakeWalletRow({ id: `umbrella-stake:${marketId}`, symbol: market.symbol, amount, valueUsd: amount * price })]
   })
+}
+
+/**
+ * One Umbrella stake as a wallet row, in Sandbox and on a chain alike (check 105: the Sepolia Portfolio had no row for
+ * a 100 GHO stake). The row's icon is the staked asset's; its action is Unstake, since a stake token cannot be swapped.
+ */
+export function umbrellaStakeWalletRow(stake: {
+  id: string
+  symbol: string
+  amount: number
+  valueUsd: number
+}): DashboardWalletBalanceRow {
+  return {
+    id: stake.id,
+    assetId: `stk${stake.symbol.toLowerCase()}`,
+    symbol: stake.symbol,
+    name: `Umbrella stk${stake.symbol}`,
+    amount: stake.amount,
+    valueUsd: stake.valueUsd,
+    unitPriceUsd: stake.amount > 0 ? stake.valueUsd / stake.amount : 0,
+    sourceType: "protocol_locked",
+    sourceLabel: "Umbrella",
+    isLpToken: false,
+    isWalletHeld: true,
+    swappable: false,
+    restrictionReason: "ineligible_protocol_locked",
+  }
 }

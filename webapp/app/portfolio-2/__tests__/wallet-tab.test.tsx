@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   queryArgs: [] as unknown[],
   sandbox: false,
   sandboxSessions: null as unknown,
+  chainStakes: null as null | import("@/app/lib/umbrella/use-umbrella-stakes").UmbrellaStakeRow[],
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -49,7 +50,17 @@ vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
   isSandboxPage: () => state.sandbox,
+  useIsSandbox: () => state.sandbox,
 }))
+vi.mock("@/app/lib/umbrella/use-umbrella-stakes", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/lib/umbrella/use-umbrella-stakes")>()
+  return {
+    ...actual,
+    // A chain wallet's stakes, when a test sets them; the Sandbox's come from the real hook.
+    useUmbrellaStakes: () =>
+      state.chainStakes ? { rows: state.chainStakes, totalUsd: 0, loaded: true } : actual.useUmbrellaStakes(),
+  }
+})
 vi.mock("@sandbox/app/lib/avana-session/avana-sessions-context", () => ({
   useOptionalAvanaSessions: () => state.sandboxSessions,
 }))
@@ -81,6 +92,7 @@ afterEach(() => {
   state.queryArgs = []
   state.sandbox = false
   state.sandboxSessions = null
+  state.chainStakes = null
 })
 
 function renderTab(node: ReactNode = <WalletTab walletId={WALLET} />) {
@@ -460,6 +472,20 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(statText("Unrealized P/L")).toContain("+$1,000")
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
+  })
+
+  // Check 105: a chain wallet's Umbrella stake has its own row, with Unstake.
+  it("lists a chain wallet's Umbrella stake with its other tokens", () => {
+    state.sandbox = false
+    state.balances = [usdc]
+    state.chainStakes = [
+      { id: "11155111:0xstake", symbol: "GHO", amount: 100, inCooldown: true, valueUsd: 99.97, priceUnavailable: false },
+    ]
+    renderTab()
+    const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
+    expect(stake?.textContent).toContain("$99.97")
+    expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
+    expect(within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" }).length).toBeGreaterThan(0)
   })
 
   // C5: a staked token cannot be swapped; its row links to Umbrella's Unstake instead.

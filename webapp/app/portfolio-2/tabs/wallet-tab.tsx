@@ -26,7 +26,7 @@ import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { umbrellaStakeWalletRow } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import {
   refreshWalletBalances,
@@ -44,8 +44,8 @@ import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
+import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
-import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, PairIcon, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import {
   AccountAction,
@@ -149,11 +149,14 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens, as on the current Portfolio.
-  const sandboxUmbrella = (
-    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
-  )?.umbrella
-  const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
+  // The wallet's Umbrella stake tokens sit with its other tokens, in Sandbox and on a chain (check 105). A token row
+  // the wallet read already lists under the stake's id is not repeated.
+  const stakes = useUmbrellaStakes()
+  const stakeRows = stakes.rows
+    .filter((stake) => stake.amount > 0)
+    .map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }))
+    .filter((stake) => !rows.some((row) => row.assetId.toLowerCase() === stake.assetId))
+  const tokens = [...rows.filter((row) => !row.isLpToken), ...stakeRows]
   // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
