@@ -228,6 +228,9 @@ function amountOf(log: IngestedLog): { units: bigint; token: "asset" | "collater
       return { units: BigInt(String(x.debtRepaid)), token: "asset" };
     case "AaveAdapter.LiquidityAdded":
       return { units: BigInt(String(x.credit)), token: "collateral" };
+    case "AaveAdapter.Withdrawn":
+      // The vault tokens burned are the collateral the removal took out, priced like a pledge.
+      return x.burned === undefined ? null : { units: BigInt(String(x.burned)), token: "collateral" };
     case "AaveAdapter.Pledged":
       // The floor credit pledged is the vault-token units supplied as collateral.
       return { units: BigInt(String(x.credit)), token: "collateral" };

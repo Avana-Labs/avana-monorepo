@@ -11,7 +11,7 @@ const snapshot = (collateralUsd6: bigint) => ({
 
 // AN-12 (F-059): on anvil a typed 1,000 read "Pledge 1,000 LP" while the whole $43,749.44 position was pledged.
 describe("Pledge review amount", () => {
-  it("shows the USD value actually pledged, in USD, not the typed figure as LP", () => {
+  it("shows the USD value actually pledged, under the LP pair's chip, not the typed figure as LP", () => {
     const preview = mapBorrowSupplyPreviewToActionUi(
       { intent: { id: "pledge" }, allowed: true, before: snapshot(0n), after: snapshot(43_749_440_000n), validationErrors: [], warnings: [] } as never,
       {
@@ -29,7 +29,8 @@ describe("Pledge review amount", () => {
       },
     )
     expect(Number(preview.amountValue?.replace(/,/g, ""))).toBeCloseTo(43_749.44, 2)
-    expect(preview.amountUnitLabel).toBe("USD")
+    expect(preview.amountUnitLabel).toBeUndefined()
+    expect(preview.assetLabel).toBe("USDC / USDT")
     expect(preview.amountUsd).toBeCloseTo(43_749.44, 2)
   })
 })

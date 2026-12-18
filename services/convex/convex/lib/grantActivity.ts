@@ -18,6 +18,9 @@ const TX = /^0x[0-9a-fA-F]{64}$/;
 function amountOf(s: GrantStep): { amount?: string; symbol: string } {
   const token = /^([\d.,]+) (\S+) \(/.exec(s.detail);
   if (token) return { amount: token[1], symbol: token[2]! };
+  // An LP step ("Uniswap v4 LP"): its pair from "up to 500 USDC + 500 USDT", so the row reads "USDC/USDT LP", never "ETH".
+  const lp = / LP$/.test(s.step) ? /up to [\d.,]+ (\S+) \+ [\d.,]+ (\S+)/.exec(s.detail) : null;
+  if (lp) return { symbol: `${lp[1]}/${lp[2]} LP` };
   const gas = /topped up to ([\d.]+) ETH/.exec(s.detail);
   if (gas) return { amount: gas[1], symbol: "ETH" };
   return { symbol: s.step.replace(/^\w/, (c) => c.toUpperCase()) };

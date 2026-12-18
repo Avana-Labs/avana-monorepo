@@ -207,7 +207,41 @@ export function decodeReceiptAction(input: {
     for (const event of feePaid) addAmount(fees, { token: event.args.token }, event.args.amount)
     return { ...routerAction(kind, functionName ?? "", wallet, logs), fees }
   }
-  return swapAction(tx, logs, input.viewer ?? null) ?? cooldownAction(tx, logs, trusted) ?? plain(tx.from)
+  return (
+    swapAction(tx, logs, input.viewer ?? null) ??
+    cooldownAction(tx, logs, trusted) ??
+    tokenSwapAction(tx, logs) ??
+    plain(tx.from)
+  )
+}
+
+/**
+ * A Uniswap swap (Sepolia's Universal Router, no Avana or CoW event): the sender paid one token and received another,
+ * with no NFT moved. Its receipt reads as a swap ("Swap 0.001 WBTC → 6.1667 LINK") instead of a bare transaction (#49).
+ */
+function tokenSwapAction(tx: ReceiptTx, logs: readonly ReceiptLog[]): DecodedAction | null {
+  const { erc20, nfts } = transfersOf(logs)
+  if (nfts.length > 0) return null
+  const sentOut = erc20.filter((transfer) => same(transfer.from, tx.from) && transfer.value > 0n)
+  const received = erc20.filter((transfer) => same(transfer.to, tx.from) && transfer.value > 0n)
+  const soldTokens = new Set(sentOut.map((transfer) => transfer.token.toLowerCase()))
+  const boughtTokens = new Set(received.map((transfer) => transfer.token.toLowerCase()))
+  if (soldTokens.size !== 1 || boughtTokens.size !== 1) return null
+  const sold = sentOut[0]!.token
+  const bought = received[0]!.token
+  if (same(sold, bought)) return null
+  const total = (list: readonly Erc20Transfer[]) => list.reduce((sum, transfer) => sum + transfer.value, 0n)
+  return {
+    kind: "swap",
+    wallet: tx.from,
+    amounts: [
+      { source: { token: sold }, amount: total(sentOut) },
+      { source: { token: bought }, amount: total(received) },
+    ],
+    market: { kind: "venue", name: "Uniswap Router" },
+    fees: [],
+    nft: null,
+  }
 }
 
 /** The amounts, market and NFT of a router call, from the events of the contracts it called. */

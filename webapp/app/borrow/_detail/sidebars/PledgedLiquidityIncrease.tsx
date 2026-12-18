@@ -2,7 +2,7 @@
 
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
@@ -184,7 +184,8 @@ export function PledgedLiquidityIncrease({
 
   const pair = symbols ? `${symbols[0]} / ${symbols[1]}` : ""
   const metrics: ActionMetricRow[] = [
-    { id: "collateral-after", label: "Collateral", value: exact(bandValueUsd + addedUsd), before: exact(bandValueUsd), after: exact(bandValueUsd + addedUsd) },
+    // Compact figures, so the one line under the button ("Collateral $12.4K · HF 1.85 · ⛽") is never cut off.
+    { id: "collateral-after", label: "Collateral", value: compact(bandValueUsd + addedUsd), before: compact(bandValueUsd), after: compact(bandValueUsd + addedUsd) },
     ...(hfBefore !== null && hfAfter !== null
       ? [{ id: "health-factor", label: "Health factor", value: hfAfter.toFixed(2), before: hfBefore.toFixed(2), after: hfAfter.toFixed(2) }]
       : []),
@@ -218,9 +219,60 @@ export function PledgedLiquidityIncrease({
         }
       : null
 
+  // The pool's ratio for this position (token1 per token0), read once by quoting an increase of the wallet's balances:
+  // typing one token fills the other, as Uniswap does. Null until read, or when the wallet holds too little to read it.
+  const [ratio, setRatio] = useState<number | null>(null)
+  const ratioProbe = position?.positionKey && market && decimals && symbols ? `${position.positionKey}:${market.poolSlug}` : null
+  const probeBalances = [balanceOf(0).exact, balanceOf(1).exact] as const
+  useEffect(() => {
+    setRatio(null)
+    if (!ratioProbe || !refs || !market || !decimals || market.tokens?.length !== 2 || !position?.positionKey) return
+    const adapter = adapterFor(refs, market)
+    const client = chainPublicClient(market.chainId)
+    const desired = [units(probeBalances[0], decimals[0]) ?? 0n, units(probeBalances[1], decimals[1]) ?? 0n] as const
+    if (!adapter || !client || desired[0] <= 0n || desired[1] <= 0n) return
+    let live = true
+    const [token0, token1] = market.tokens as readonly [Address, Address]
+    void client
+      .simulateCalls({
+        account: wallet as Address,
+        calls: [
+          ...([[token0, desired[0]], [token1, desired[1]]] as const).map(([token, amount]) => ({
+            to: token,
+            data: encodeFunctionData({ abi: approvalAbi, functionName: "approve", args: [adapter.lpVault as Address, amount] }),
+          })),
+          {
+            to: adapter.aaveAdapter as Address,
+            data: encodeAddLiquidity({ positionKey: position.positionKey, amount0Desired: desired[0], amount1Desired: desired[1], amount0Min: 0n, amount1Min: 0n }),
+          },
+        ],
+      })
+      .then((simulation) => {
+        const result = simulation.results.at(-1)
+        if (!live || result?.status !== "success" || !result.data) return
+        const [, , used0, used1] = decodeFunctionResult({ abi: aaveAdapterAbi, functionName: "addLiquidity", data: result.data })
+        const a0 = Number(formatUnits(used0, decimals[0]))
+        const a1 = Number(formatUnits(used1, decimals[1]))
+        if (a0 > 0 && a1 > 0) setRatio(a1 / a0)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+    // The probe reruns per position and balance only.
+  }, [ratioProbe, probeBalances[0], probeBalances[1]])
+
   const setAmount = (index: 0 | 1, value: string) => {
     setQuote(null)
     setFailure(null)
+    const typed = Number(value.replace(/,/g, ""))
+    if (ratio !== null && decimals && value.trim() !== "" && Number.isFinite(typed)) {
+      const other = index === 0 ? typed * ratio : typed / ratio
+      const otherDecimals = Math.min(decimals[index === 0 ? 1 : 0]!, 8)
+      const filled = typed > 0 ? other.toFixed(otherDecimals).replace(/\.?0+$/, "") : ""
+      setAmounts(index === 0 ? [value, filled] : [filled, value])
+      return
+    }
     setAmounts(index === 0 ? [value, amounts[1]] : [amounts[0], value])
   }
 
@@ -276,7 +328,7 @@ export function PledgedLiquidityIncrease({
       })
       setStage("review")
     } catch (error) {
-      setFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      setFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
     } finally {
       setBusy(false)
       pending.current = false
@@ -335,7 +387,7 @@ export function PledgedLiquidityIncrease({
     } catch (error) {
       // Every failure reads the same: the review again, and the failure notice under its buttons.
       if (isUserRejection(error)) reportWalletCancelled(true)
-      else reportActionFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      else reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
       setStage("review")
     } finally {
       setBusy(false)
@@ -490,4 +542,12 @@ export function PledgedLiquidityIncrease({
       ) : null}
     </div>
   )
+}
+
+/** The chain's own reason (viem's short message, e.g. the revert reason) before the generic line: never "check the network" for a revert. */
+function increaseFailure(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "shortMessage" in error && typeof error.shortMessage === "string" && error.shortMessage) {
+    return error.shortMessage
+  }
+  return error instanceof Error && error.message ? error.message : fallback
 }

@@ -22,7 +22,6 @@ import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -370,9 +369,10 @@ function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index:
     )
   }
 
-  // The range alone (Josue, 5 Dec): the venue repeated what the pool already says. The venue stands in only when the
-  // range is unknown, so the row is never without a caption.
-  const subtitle = facts.range ? translateLoopRangeLabel(t, facts.range) : venue
+  // The venue and the range in plain words (#40): two "USDC / USDT" rows read apart ("Uniswap v4 Loop · Custom range"),
+  // and an uneven band's "Custom −65.5% / +189.8%" was unreadable.
+  const rangeWords = facts.range ? (facts.range.kind === "full" ? t("Full range") : t("Custom range")) : null
+  const subtitle = [venue, rangeWords].filter(Boolean).join(" · ")
   const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (

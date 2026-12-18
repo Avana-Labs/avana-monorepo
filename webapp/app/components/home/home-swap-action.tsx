@@ -73,7 +73,7 @@ export function HomeSwapAction() {
   // ETH balance). Buy still starts empty so the user picks the destination.
   const [outputAssetId, setOutputAssetId] = useState("")
   const [pickedInputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
-  // Josue: no ETH sells on Sepolia; Sandbox keeps ETH.
+  // Josue: no ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
   const noEthSells = useNetworkMode() === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === pickedInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : pickedInputAssetId
@@ -626,7 +626,7 @@ export function HomeSwapAction() {
             }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
-          assets={pickerSide === "input" ? sellableAssets : swappableAssets}
+          assets={sellableAssets}
           balances={swap?.walletBalances ?? []}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}

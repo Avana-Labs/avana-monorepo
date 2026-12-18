@@ -8,13 +8,14 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-
+// The Swap "Select a token" picker's shape (Josue, 17 Dec): its 420 px width and tall list, on every Home pool picker.
 // Mirror the search-command popup exactly so the pickers share its look/feel.
 const PICKER_CONTENT_CLASS =
-  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[460px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
+  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
 const SECTION_LABEL_CLASS = "px-3 pb-1 pt-3 text-[14px] font-normal leading-5 text-muted-foreground"
 
@@ -52,7 +53,9 @@ export function PoolPickerDialog({
       ? t("Select debt position")
       : mode === "remove"
         ? t("Select collateral position")
-        : t("Choose collateral")
+        : mode === "claim"
+          ? t("Collect fees")
+          : t("Choose collateral")
   const emptyLabel =
     mode === "repay"
       ? t(STATUS_LINES.pickerNoDebt)
@@ -69,13 +72,13 @@ export function PoolPickerDialog({
   // Rows with the same pair ("USDC / USDT" three times: a v3 and two v4 LPs) say which is which (#43).
   const nameCounts = new Map<string, number>()
   for (const row of rows) nameCounts.set(row.pool.name, (nameCounts.get(row.pool.name) ?? 0) + 1)
-  const tellApart = (pool: HomeCollateralPool) => {
-    if ((nameCounts.get(pool.name) ?? 0) < 2) return ""
-    // The fee tier tells same-pair pools apart in words people know ("0.30%"); an internal id only as a last resort.
-    const fee = pool.category?.match(/\d+(?:\.\d+)?%/)?.[0]
-    if (fee) return ` · ${fee}`
-    const tail = pool.id.split(/[:/]/).filter(Boolean).slice(-1)[0] ?? pool.id
-    return ` · #${tail.length > 10 ? tail.slice(-6) : tail}`
+  // The second line names the venue once, then the fee tier when the same pair repeats ("0.30%"), else the Max LTV;
+  // never the venue twice or an internal market id ("#et-1-1").
+  const detailLine = (pool: HomeCollateralPool) => {
+    const fee = (nameCounts.get(pool.name) ?? 0) > 1 ? pool.category?.match(/\d+(?:\.\d+)?%/)?.[0] : undefined
+    const tail = fee ?? `${t("Max LTV")} ${pool.maxLtv}%`
+    const venue = heroVenueLabel(pool.venue)
+    return venue ? `${venue} · ${tail}` : tail
   }
 
   const renderRow = (row: CollateralPickerRow) => {
@@ -106,8 +109,7 @@ export function PoolPickerDialog({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[16px] font-medium leading-6 text-foreground">{pool.name}</span>
           <span className="truncate text-[13px] leading-5 text-muted-foreground">
-            {pool.venue}
-            {tellApart(pool)} · {t("Max LTV")} {pool.maxLtv}%
+            {detailLine(pool)}
           </span>
         </div>
         <div className="flex flex-col items-end">
@@ -151,7 +153,7 @@ export function PoolPickerDialog({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-1">
+        <div className="h-[min(560px,calc(100dvh-160px))] overflow-y-auto px-2 pb-2 pt-1">
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{emptyLabel}</p>
           ) : null}

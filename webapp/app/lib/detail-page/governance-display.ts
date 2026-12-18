@@ -24,6 +24,14 @@ export function isCapParameter(parameter: string): boolean {
   return /\b(cap|capacity)\b/i.test(parameter)
 }
 
+/** Aave V4's "no cap" value (type(uint40).max whole tokens), which Convex records as a plain number. */
+const MAX_SPOKE_CAP = "1099511627775"
+
+/** A cap at Aave V4's maximum: shown as "Unlimited", as the Deposit capacity row reads, never the raw 2^40 − 1. */
+export function isUnlimitedCap(parameter: string | undefined, value: string): boolean {
+  return !!parameter && isCapParameter(parameter) && value.trim().replace(/,/g, "").split(/\s/)[0] === MAX_SPOKE_CAP
+}
+
 /**
  * A plain number of four or more digits as an amount ("5000000" → "5,000,000", with " DAI" when `unit` is given);
  * any other value unchanged.

@@ -23,6 +23,7 @@ import {
   formatChangelogDate,
   formatPlainAmount,
   isCapParameter,
+  isUnlimitedCap,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
@@ -87,6 +88,7 @@ export function AboutNewsSection({
     if (money !== value) return money
     const status = reserveStatusKeys(value)
     if (status) return status.map((key) => t(key)).join(", ")
+    if (isUnlimitedCap(parameter, value)) return t("Unlimited")
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
     return amount !== value ? amount : t(value)
   }

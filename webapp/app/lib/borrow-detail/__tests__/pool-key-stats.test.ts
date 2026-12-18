@@ -87,3 +87,11 @@ describe("Borrow pool Key Statistics", () => {
     expect(real.some((s) => s.preview)).toBe(false)
   })
 })
+
+describe("poolPageKeyStatistics chart override", () => {
+  it("keeps Convex's Total Borrowed when the chart's last point is $0", async () => {
+    const { poolPageKeyStatistics } = await import("../pool-key-stats")
+    const stats = poolPageKeyStatistics([{ id: "totalBorrowed", label: "Total Borrowed", value: "$49.99" }], { borrowedUsd: 0 })
+    expect(stats[0]?.value).toBe("$49.99")
+  })
+})

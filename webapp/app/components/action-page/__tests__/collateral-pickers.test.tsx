@@ -92,7 +92,7 @@ function openPicker(title: string) {
 
 const PICKER_TITLES: Record<Kind, string> = {
   borrow: "Choose collateral",
-  claim: "Choose collateral",
+  claim: "Collect fees",
   remove: "Select collateral position",
   repay: "Select debt position",
 }

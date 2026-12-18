@@ -50,3 +50,13 @@ describe("formatChangelogDate", () => {
     )
   })
 })
+
+describe("isUnlimitedCap", () => {
+  it("reads Aave V4's max cap as unlimited, any other cap as a number", async () => {
+    const { isUnlimitedCap } = await import("../governance-display")
+    expect(isUnlimitedCap("Supply cap", "1099511627775")).toBe(true)
+    expect(isUnlimitedCap("Supply cap", "1,099,511,627,775 GHO")).toBe(true)
+    expect(isUnlimitedCap("Supply cap", "5000000")).toBe(false)
+    expect(isUnlimitedCap("Liquidation bonus", "1099511627775")).toBe(false)
+  })
+})

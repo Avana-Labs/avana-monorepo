@@ -407,9 +407,12 @@ export function useVoiceInput({
   return { supported, recording, error, wave, start, stop, cancel, takeOver }
 }
 
-/** A bar's height in px for a loudness of 0..1: 8 px for the quietest speech, up to the full 36 px bar. */
+/**
+ * A bar's height in px for a loudness of 0..1: 12 px for the quietest speech, up to the row's full 40 px. A square-root
+ * curve, so normal speech fills most of the row (Josue, 17 Dec: "these are too small").
+ */
 export function waveBarHeight(level: number) {
-  return Math.max(8, Math.min(36, Math.round(level * 36)))
+  return Math.max(12, Math.min(40, Math.round(12 + Math.sqrt(Math.max(0, level)) * 28)))
 }
 
 const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
@@ -452,7 +455,7 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   useEffect(() => {
     const el = boxRef.current
     if (!el || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 5))))
+    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 6))))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -476,8 +479,8 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         {voice.wave.slice(-fit).map((level, i) => (
           <span
             key={i}
-            className="w-[3px] shrink-0 rounded-full bg-current"
-            style={level < SILENCE ? { height: "4px", opacity: 0.4 } : { height: `${waveBarHeight(level)}px` }}
+            className="w-[4px] shrink-0 rounded-full bg-current"
+            style={level < SILENCE ? { height: "6px", opacity: 0.5 } : { height: `${waveBarHeight(level)}px` }}
           />
         ))}
       </div>

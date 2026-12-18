@@ -380,7 +380,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
     // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
     amountValue: formatActionInputAmount(pledgeUsd, 2),
-    amountUnitLabel: "USD",
+    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount (#32).
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
@@ -449,6 +449,9 @@ export function mapBorrowRemovePreviewToActionUi(
     marketLabel: string
     positionApyPct: number
     creditScopeLabel?: string
+    /** The LP's pair name and first token, so the button, pending view and receipt show the pair icon and the amount. */
+    poolLabel?: string
+    collateralSymbol?: string
   },
 ): ActionPreviewUi {
   const beforeCollateral = fixedToNumber(preview.before.collateralValueUsd6, 6)
@@ -465,11 +468,12 @@ export function mapBorrowRemovePreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed: preview.allowed,
-    amountLabel: `${options.percent}%`,
+    // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
+    amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
-    amountUnitLabel: "%",
-    assetLabel: "%",
-    assetSymbol: "%",
+    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount (#32).
+    assetLabel: options.poolLabel ?? "LP",
+    assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
     amountUsdLabel: formatActionUsd(removeUsd, { exact: true }),
     rateLabel: "Position APY",

@@ -48,6 +48,7 @@ import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/for
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
+import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
@@ -662,6 +663,10 @@ export function BorrowActionPageClient({
   // venue on mainnet. Sandbox shows the mainnet step; its simulated pools have no address, so the link opens the
   // venue's own pools page (C20).
   const lpSource = networkMode === "sandbox" ? "venue-pools" : isTestNetwork(networkMode) ? "faucet" : "venue"
+  // A test wallet that already holds tokens (#39: "Get test funds" to a wallet with $216K) is not sent to the faucet:
+  // the button says it holds no LP of this pool (the test chain's venue has no page to add liquidity on).
+  const walletTokens = useConvexProductWalletBalances(lpSource === "faucet" && lpMissing ? walletId : null)
+  const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
@@ -1100,6 +1105,8 @@ export function BorrowActionPageClient({
               marketLabel,
               positionApyPct: pool?.pairApr ?? 0,
               creditScopeLabel: creditScopeLabel ?? undefined,
+              poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
+              collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
             }),
           )
         })
@@ -1418,6 +1425,8 @@ export function BorrowActionPageClient({
           removeUsd: removeModel.removeUsd,
           marketLabel,
           positionApyPct: session.collateralPools.find((entry) => entry.id === marketId)?.pairApr ?? 0,
+          poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
+          collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
       }
@@ -1652,7 +1661,6 @@ export function BorrowActionPageClient({
           step={1}
           label="Remove"
           valueSuffix="%"
-          subvalue={previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined}
           variant="field"
         />
       ) : (
@@ -1718,7 +1726,7 @@ export function BorrowActionPageClient({
       : 0
   const borrowNextStep: ActionNextStep | null =
     // No pool picked yet on the Trade tabs: the button names the first step, never "Enter amount".
-    !activePool && (kind === "borrow" || kind === "claim" || kind === "remove")
+    !activePool && (kind === "borrow" || kind === "claim" || kind === "remove" || kind === "repay")
       ? { reason: t("Select a pool"), action: null }
       : actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
@@ -1727,11 +1735,14 @@ export function BorrowActionPageClient({
         { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {
+            ...(lpSource === "faucet" && walletFunded ? { reason: t(STATUS_LINES.noLp) } : {}),
             // Get LP that failed is worth running again: the button reads "Try again" and runs it.
             retry: lpMintState === "failed" && lpSource === "venue-pools" && getLp ? handleGetLp : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpMintState === "failed" && lpSource === "venue-pools" && getLp
+                ? null
+                : lpSource === "faucet" && walletFunded
                 ? null
                 : lpSource === "faucet"
                 ? testFundsStep(walletId, t("Get test funds"))
@@ -2077,9 +2088,6 @@ export function BorrowActionPageClient({
           multiplierStep={kind === "remove" ? 1 : undefined}
           multiplierLabel={kind === "remove" ? "Percentage to remove" : undefined}
           multiplierValueSuffix={kind === "remove" ? "%" : undefined}
-          multiplierSubvalue={
-            kind === "remove" && previewUi ? `Estimated removal · ${previewUi.amountUsdLabel}` : undefined
-          }
           showBalance={showActionMax}
           balanceLabel={
             repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHint ? "Available to borrow" : undefined
