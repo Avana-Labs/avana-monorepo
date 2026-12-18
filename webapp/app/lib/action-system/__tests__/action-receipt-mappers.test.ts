@@ -143,3 +143,14 @@ describe("lend APY rows", () => {
     expect(row?.before).toBeUndefined()
   })
 })
+
+describe("Withdraw's Remaining supply", () => {
+  // Josue, 18 Dec 2026: "25,944.62 GHO ($25,920)" wrapped on the phone receipt; it reads as the review's rows do.
+  it("is one short piece: the token amount compact, the symbol once, no dollars in brackets", () => {
+    const preview = lendPreview(0.0458, 0.0458)
+    preview.after = { ...preview.after, suppliedAmount: 25_944.62, suppliedValueUsd: 25_920 }
+    const result = mapLendWithdrawPreviewToActionUi(preview, { ...lendOptions, symbol: "GHO" })
+    expect(result.rateLabel).toBe("Remaining supply")
+    expect(result.rateValue).toBe("25.94K GHO")
+  })
+})
