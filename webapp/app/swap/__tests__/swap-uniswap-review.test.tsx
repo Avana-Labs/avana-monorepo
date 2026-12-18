@@ -84,7 +84,7 @@ describe("the Swap review on Ethereum Sepolia", () => {
     fireEvent.click(review)
 
     const stage = await screen.findByTestId("action-review-stage")
-    expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Uniswap")
+    expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Uniswap Router")
     expect(within(stage).queryByText("CoW Protocol")).toBeNull()
   })
 

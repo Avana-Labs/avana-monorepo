@@ -16,7 +16,8 @@ import { encodeV3Path, type OutputFee, type V4PathKey } from "./universal-router
  * output less the Settings slippage (A1), and Avana's front-end fee is a portion of the output taken by the router.
  */
 
-export const UNISWAP_PROVIDER_NAME = "Uniswap"
+/** What runs the swap: Uniswap's Universal Router on chain (not UniswapX), named so on the review (Josue, 17 Dec). */
+export const UNISWAP_PROVIDER_NAME = "Uniswap Router"
 /** Seconds a quote is shown before it is quoted again. */
 export const UNISWAP_QUOTE_DISPLAY_SECONDS = 60
 /** Ethereum Sepolia: swaps go through the Universal Router there, never CoW. */

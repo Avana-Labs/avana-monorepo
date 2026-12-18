@@ -135,7 +135,7 @@ describe("Uniswap quotes", () => {
     expect(reads.readContract).toHaveBeenCalledWith(
       expect.objectContaining({ address: V3_QUOTER, abi: QUOTER_V2_ABI, args: [expect.any(String), 100_000_000n] }),
     )
-    expect(quote).toMatchObject({ status: "valid", provider: "Uniswap", feeBps: 10, slippageBps: 50, route: ["USDC", "GHO"] })
+    expect(quote).toMatchObject({ status: "valid", provider: "Uniswap Router", feeBps: 10, slippageBps: 50, route: ["USDC", "GHO"] })
     // 99.9 GHO out, 0.1 % of it to the fee recipient; the minimum is 0.5 % under the output, less the fee.
     expect(quote.estimatedOutputAmount).toBeCloseTo(99.9 * 0.999, 9)
     expect(quote.minimumOutputAmount).toBeCloseTo(99.9 * 0.995 * 0.999, 9)
@@ -274,7 +274,7 @@ describe("sending a Uniswap swap", () => {
     }
     const record = await sendUniswapSwap(deps, { ...quote, expiresAt: Number.MAX_SAFE_INTEGER }, WALLET)
 
-    expect(record).toMatchObject({ status: "confirmed", provider: "Uniswap", approvalTransactionHash: expect.any(String) })
+    expect(record).toMatchObject({ status: "confirmed", provider: "Uniswap Router", approvalTransactionHash: expect.any(String) })
     expect(record.outputAmount).toBeCloseTo(99.8, 9)
     // First the one-time approval of Permit2, then the router call.
     expect(sent).toHaveLength(2)
