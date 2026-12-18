@@ -325,7 +325,7 @@ describe("ActionConfigureStage", () => {
   })
 
   // Spec decision 5: a wallet on another chain sees the switch first, on every card, from the first screen.
-  it("shows a wallet on another chain the switch first, and keeps the button after a rejected prompt", () => {
+  it("keeps the action's own label for a wallet on another chain: no switch step", () => {
     const switchToTargetChain = vi.fn(async () => false)
     render(
       <WrongNetworkStateProvider
@@ -350,13 +350,10 @@ describe("ActionConfigureStage", () => {
         />
       </WrongNetworkStateProvider>,
     )
-    // The button names the network, so no "Wrong network" line repeats it (C29).
+    // No wrong-network step: the button keeps the action's own label; the click switches inside the action.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-    const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Switch to Sepolia")
-    fireEvent.click(cta)
-    expect(switchToTargetChain).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Switch to Sepolia")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Swap for USDC")
+    expect(screen.queryByText(/Switch to/)).toBeNull()
   })
 
   it("links a full page's next step from its footer button", () => {

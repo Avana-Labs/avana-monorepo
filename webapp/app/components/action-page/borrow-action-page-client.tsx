@@ -1295,7 +1295,7 @@ export function BorrowActionPageClient({
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
     if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
-    if (blockWrongNetwork(networkGuardRef.current)) return
+    if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
       const safeAmount = parsePositiveActionAmount(amount) ?? 0

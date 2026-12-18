@@ -405,7 +405,7 @@ export function LendActionPageClient({
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!market || !previewUi?.allowed) return
-    if (blockWrongNetwork(networkGuardRef.current)) return
+    if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
       const parsed = parsePositiveActionAmount(amount)

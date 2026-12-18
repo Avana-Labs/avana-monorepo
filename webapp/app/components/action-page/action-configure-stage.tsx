@@ -18,7 +18,6 @@ import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-sy
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
-import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import {
   isConfigureVisibleStage,
   primaryCtaLabel,
@@ -366,11 +365,7 @@ export function ActionConfigureStage({
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // A wallet on another chain sees that first (spec section 3, state 2), on every card from the first screen: the
-  // button asks the wallet to switch, and stays if the prompt is rejected. "Switch to {chain}" says it all, so no
-  // status line repeats it (C29).
-  const network = useActionNetworkGuard()
-  const wrongNetwork = network.isWrongNetwork && !accessLabel
+  // A wallet on another chain keeps the action's own label: the click asks the wallet to switch, then runs.
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
   const nextAction = nextStep?.action ?? null
   // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
@@ -381,9 +376,7 @@ export function ActionConfigureStage({
   // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
   const buttonState = mainButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
-    wrongNetwork: wrongNetwork
-      ? { label: t("Switch to {chain}").replace("{chain}", network.targetShortName), onClick: () => void network.switchToTarget() }
-      : null,
+    wrongNetwork: null,
     working: isPending,
     step: nextAction ? { label: nextAction.label, onClick: nextAction.onSelect, href: nextAction.href, iconSrc: nextAction.iconSrc, pending: nextAction.pending } : null,
     retry: nextStep?.retry ?? null,
