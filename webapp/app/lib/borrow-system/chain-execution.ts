@@ -1,10 +1,10 @@
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
-import type { Address, Hex } from "viem"
+import { encodeFunctionData, isAddress, parseAbi, type Address, type Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { NO_NFT_PERMIT, lpVaultNftPermit, planLpVaultNftPermit } from "@/app/lib/routers/permits"
-import { buildPull, planPullSteps, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
+import { buildPull, planPullSteps, type RouterCall, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
 import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
@@ -193,6 +193,26 @@ export async function planBorrowWalletSteps(args: {
   return [...nft, ...pull, TRANSACTION_STEP]
 }
 
+const erc20Transfer = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
+
+/**
+ * A pledge's or a collateral withdrawal's fee as a plain `transfer` to `recipient`, and the router call with no fee
+ * left in it. Null when there is no fee, no recipient, or another action. Throws when the fee is above its cap (25 bps
+ * of the value moved), the ceiling the router would have enforced.
+ */
+export function plainFeeTransfer(call: BorrowRouterCall, recipient: string | undefined): { transfer: RouterCall; call: BorrowRouterCall } | null {
+  if (call.kind !== "pledge" && call.kind !== "withdrawCollateral") return null
+  if (call.fee === 0n || !recipient || !isAddress(recipient)) return null
+  if (call.feeCap === undefined || call.fee > call.feeCap) throw new CurrentActionError("The app fee is above its cap.")
+  return {
+    transfer: {
+      to: call.feeToken,
+      data: encodeFunctionData({ abi: erc20Transfer, functionName: "transfer", args: [recipient, call.fee] }),
+    },
+    call: { ...call, fee: 0n },
+  }
+}
+
 /**
  * Sends a pledge, a borrow, a repay, a collateral withdrawal or an LP fee claim as one call to the `AvanaBorrowRouter`,
  * the front-end fee inside it (contracts/design/routers.md): at most one signature (the fee's or the repay's token
@@ -220,7 +240,12 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] })
 
     const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
-    const call = plan.call
+    // A pledge or a collateral withdrawal in a batch pays its fee as a plain ERC-20 transfer to the fee recipient, in
+    // the same `wallet_sendCalls` batch: no allowance for the router, which wallets flag as an unnecessary permission.
+    const feeRecipient = refs.feeRecipients?.find((r) => r.chainId === plan.chainId)?.recipient
+    const plainFee = plainFeeTransfer(plan.call, wallet.batch ? feeRecipient : undefined)
+    if (plainFee) wallet.batch!.queued.push(plainFee.transfer)
+    const call = plainFee ? plainFee.call : plan.call
     const nft =
       call.kind === "pledge"
         ? await lpVaultNftPermit({

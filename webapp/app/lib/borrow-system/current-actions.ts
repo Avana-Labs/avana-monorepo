@@ -16,6 +16,8 @@ const wad = 1_000_000_000_000_000_000n
 const usdScale = 100_000_000_000_000_000_000n
 const ray = 1_000_000_000_000_000_000_000_000_000n
 const unit = (decimals: number) => BigInt(`1${"0".repeat(decimals)}`)
+/** The app fee's ceiling without a new ARFC (docs/governance/arfc-avana-lp-collateral.md). */
+export const FEE_CEILING_BPS = 25n
 const NO_GAS = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n, nativeUsd8: 0n } as const
 
 /**
@@ -25,7 +27,7 @@ const NO_GAS = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n,
  * repay in the debt token on the amount repaid; an LP fee claim in each claimed token, from what it collects.
  */
 export type BorrowRouterCall =
-  | { kind: "pledge"; positionKey: Hex; npm: Address; tokenId: bigint; lpVault: Address; feeReserveId: bigint; fee: bigint; feeToken: Address }
+  | { kind: "pledge"; positionKey: Hex; npm: Address; tokenId: bigint; lpVault: Address; feeReserveId: bigint; fee: bigint; feeToken: Address; feeCap?: bigint }
   | { kind: "borrow"; marketId: bigint; reserveId: bigint; amount: bigint; fee: bigint }
   | { kind: "repay"; marketId: bigint; reserveId: bigint; amount: bigint; fee: bigint; token: Address }
   | {
@@ -36,6 +38,8 @@ export type BorrowRouterCall =
       feeReserveId: bigint
       fee: bigint
       feeToken: Address
+      /** The most the fee may be: 25 bps of the value moved, in the fee token. */
+      feeCap?: bigint
     }
   | { kind: "collectFees"; marketId: bigint; positionKeys: readonly Hex[]; fees: readonly [bigint, bigint] }
 
@@ -134,7 +138,12 @@ export function lpValueFee(rules: FeeRules, action: "pledge" | "withdrawCollater
           gas: NO_GAS,
         }).feeAmount
       : 0n
-  return { fee, feeReserveId: BigInt(reserve.reserveId), feeToken: reserve.asset as Address }
+  // The ceiling the router enforces on chain (25 bps of the value moved), checked here too: a fee paid as a plain
+  // transfer in the same batch never reaches the router's check.
+  const feeCap = reserve.priceUsd8 && valueUsd6 > 0n
+    ? (valueUsd6 * 100n * FEE_CEILING_BPS * unit(reserve.decimals)) / (10_000n * BigInt(reserve.priceUsd8))
+    : 0n
+  return { fee, feeReserveId: BigInt(reserve.reserveId), feeToken: reserve.asset as Address, feeCap }
 }
 
 export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionIntent, refs: ChainBorrowRefs) {
