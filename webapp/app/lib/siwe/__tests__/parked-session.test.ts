@@ -7,7 +7,7 @@ import {
   resumeSiweSession,
   setSiweSession,
 } from "@/app/lib/siwe/auth-store"
-import { SIWE_PARKED_COOKIE, unparkedSession } from "@/app/lib/siwe/parked"
+import { SIWE_PARKED_COOKIE, shouldParkSignIn, unparkedSession } from "@/app/lib/siwe/parked"
 
 const WALLET = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
 const OTHER = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
@@ -82,5 +82,22 @@ describe("the server's session for a page load", () => {
     expect(unparkedSession({ wallet: WALLET }, OTHER)).toEqual({ wallet: WALLET })
     expect(unparkedSession({ wallet: WALLET }, undefined)).toEqual({ wallet: WALLET })
     expect(unparkedSession(null, WALLET)).toBeNull()
+  })
+})
+
+describe("a sign-in with no wallet behind it", () => {
+  it("is parked once wagmi finishes reconnecting or connecting and finds no wallet", () => {
+    expect(shouldParkSignIn("reconnecting", "disconnected", true)).toBe(true)
+    expect(shouldParkSignIn("connecting", "disconnected", true)).toBe(true)
+  })
+
+  it("is kept before wagmi has tried, while it connects, and once a wallet is connected", () => {
+    expect(shouldParkSignIn(undefined, "disconnected", true)).toBe(false)
+    expect(shouldParkSignIn("disconnected", "reconnecting", true)).toBe(false)
+    expect(shouldParkSignIn("reconnecting", "connected", true)).toBe(false)
+  })
+
+  it("does nothing when no one is signed in", () => {
+    expect(shouldParkSignIn("reconnecting", "disconnected", false)).toBe(false)
   })
 })

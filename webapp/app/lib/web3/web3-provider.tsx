@@ -11,7 +11,8 @@ import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/reac
 import { getAccount } from "wagmi/actions"
 import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
 import { setConnectedWalletReader, siweConfig } from "@/app/lib/siwe/connectkit-siwe"
-import { parkedSiweWallet } from "@/app/lib/siwe/auth-store"
+import { getSiweSession, parkSiweSession, parkedSiweWallet } from "@/app/lib/siwe/auth-store"
+import { shouldParkSignIn } from "@/app/lib/siwe/parked"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { APP_CHAINS } from "@/app/lib/web3/target-chain"
@@ -179,6 +180,21 @@ function ParkedSessionResumeBridge() {
   return null
 }
 
+/**
+ * A sign-in with no wallet behind it is parked (#40): the page paints a signed-in wallet from its session cookie before
+ * the wallet SDK loads, so when wagmi then finishes (re)connecting and finds no wallet, the page signs out at once
+ * instead of showing that wallet's figures to whoever uses the browser next. Reconnecting the same wallet resumes it.
+ */
+function NoWalletSignOutBridge() {
+  const { status } = useAccount()
+  const previous = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (shouldParkSignIn(previous.current, status, getSiweSession() != null)) parkSiweSession()
+    previous.current = status
+  }, [status])
+  return null
+}
+
 /** The whole wallet runtime, mounted once as a sibling of the app by `Web3ProviderBoundary`. */
 export function Web3Runtime() {
   return (
@@ -237,6 +253,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
       <WalletGateBridge />
       <WalletDisconnectBridge />
       {IS_DEV_SHORTCUT_MODE ? null : <ParkedSessionResumeBridge />}
+      {IS_DEV_SHORTCUT_MODE ? null : <NoWalletSignOutBridge />}
       <WrongNetworkBridge>{children}</WrongNetworkBridge>
     </ThemedConnectKitProvider>
   )
