@@ -423,3 +423,26 @@ describe("decodeReceiptAction: trust", () => {
     expect(decodeReceiptAction({ tx: borrowTx("borrow"), trusted: { routers: [] }, logs: [] }).kind).toBe("transaction")
   })
 })
+
+describe("decodeReceiptAction: Uniswap swap", () => {
+  const UNIVERSAL_ROUTER: Address = "0x8000000000000000000000000000000000000001"
+  const swapTx: ReceiptTx = { from: WALLET, to: UNIVERSAL_ROUTER, input: "0x3593564c" }
+
+  it("reads a token-for-token swap as a swap, sold then received", () => {
+    const action = decodeReceiptAction({
+      tx: swapTx,
+      trusted: TRUSTED,
+      logs: [transfer(USDC, WALLET, OTHER, 10_000_000n), transfer(GHO, OTHER, WALLET, 9_990_000_000_000_000_000n)],
+    })
+    expect(action.kind).toBe("swap")
+    expect(action.amounts).toEqual([
+      { source: { token: USDC }, amount: 10_000_000n },
+      { source: { token: GHO }, amount: 9_990_000_000_000_000_000n },
+    ])
+  })
+
+  it("leaves a plain transfer as a transaction", () => {
+    const action = decodeReceiptAction({ tx: swapTx, trusted: TRUSTED, logs: [transfer(USDC, WALLET, OTHER, 1n)] })
+    expect(action.kind).not.toBe("swap")
+  })
+})
