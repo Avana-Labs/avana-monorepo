@@ -44,7 +44,7 @@ describe("Loop Featured carousel", () => {
       (node) => !node.closest('[aria-hidden="true"]'),
     )
     expect(cards[0]!.getAttribute("data-preview")).toBe("true")
-    expect(cards[0]!.querySelector("[data-preview-label]")).toBeNull()
+    expect(cards[0]!.querySelector("[data-preview-label]")?.textContent).toContain("Preview")
     expect(cards[0]!.textContent).toContain("12.10%")
     expect(cards[1]!.getAttribute("data-preview")).toBeNull()
     expect(cards[1]!.querySelector("[data-preview-label]")).toBeNull()

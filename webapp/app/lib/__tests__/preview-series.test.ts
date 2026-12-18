@@ -182,6 +182,9 @@ describe("Loop page preview", () => {
       expect(Number.parseFloat(row.swapFeeApr ?? "0")).toBeGreaterThan(0)
       expect(row.capacityFilledPct).toBeGreaterThanOrEqual(35)
       expect(row.capacityFilledPct).toBeLessThan(75)
+      // The row names its preview figures (the table's "Preview" label reads these).
+      expect(row.preview).toBe(true)
+      expect(row.previewFeeApr).toBe(true)
     }
   })
 

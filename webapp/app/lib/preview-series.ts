@@ -202,7 +202,10 @@ export async function withLoopPreview(
     const bandApr = loopPreviewBandFeeApr(market)
     return {
       ...row,
-      ...(bandApr != null && !(market.swapFeeApr > 0) ? { swapFeeApr: `${(bandApr * 100).toFixed(2)}%` } : {}),
+      preview: true,
+      ...(bandApr != null && !(market.swapFeeApr > 0)
+        ? { swapFeeApr: `${(bandApr * 100).toFixed(2)}%`, previewFeeApr: true }
+        : {}),
       ...(!((market.utilizationPct ?? 0) > 0) ? { capacityFilledPct: previewUtilizationPct(market.id) } : {}),
     }
   })

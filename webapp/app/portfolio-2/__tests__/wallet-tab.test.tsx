@@ -146,18 +146,18 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
   })
 
-  it("shows four stats in one row without the overview heading, a dash where a figure is missing", () => {
+  it("shows its stats in one row without the overview heading, and no P/L stat without a cost basis", () => {
     state.balances = [usdc, weth, lp()]
     state.onboarding = { sinceMs: 1_700_000_000_000, discountBps: 2 }
     renderTab()
     expect(screen.queryByText("Wallet Overview")).toBeNull()
-    for (const label of ["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]) {
+    for (const label of ["Wallet balance", "Fee discount", "Member since"]) {
       expect(screen.getByText(label)).toBeTruthy()
     }
     // Tokens $300 + $4,000 and the unpledged LP's $700.
     expect(statText("Wallet balance")).toBe("Wallet balance$5,000")
-    // No cost basis recorded: the P/L counts from now, never a bare dash (Josue, 17 Dec).
-    expect(statText("Unrealized P/L")).toBe("Unrealized P/L$0.00")
+    // No cost basis recorded: the stat is hidden, never "$0.00" or a bare dash (Josue, 17 Dec).
+    expect(screen.queryByText("Unrealized P/L")).toBeNull()
     expect(screen.getByText("2 bps off")).toBeTruthy()
     expect(screen.getByText(formatMemberSince(1_700_000_000_000))).toBeTruthy()
   })

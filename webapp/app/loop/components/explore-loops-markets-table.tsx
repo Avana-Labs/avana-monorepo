@@ -539,22 +539,28 @@ const LoopTableRow = React.memo(function LoopTableRow({
             ) : phoneFigure === "borrowApy" ? (
               (row.borrowApy ?? "—")
             ) : phoneFigure === "feeApr" ? (
-              (row.swapFeeApr ?? "—")
+              <PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>
             ) : (
-              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              <PreviewFigure preview={row.preview}>
+                <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              </PreviewFigure>
             )
           }
           desktop={
-            <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-              {row.apy ?? "—"}
-            </span>
+            <PreviewFigure preview={row.preview}>
+              <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+                {row.apy ?? "—"}
+              </span>
+            </PreviewFigure>
           }
         />,
         "justify-end max-sm:px-2",
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
-    <td className="hidden p-0 text-right tabular-nums lg:table-cell">{cell(row.swapFeeApr ?? "—", "justify-end")}</td>
+    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
+      {cell(<PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>, "justify-end")}
+    </td>
     <td className="hidden p-0 xl:table-cell">
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>
@@ -582,6 +588,23 @@ const LoopTableRow = React.memo(function LoopTableRow({
 })
 
 /** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
+/**
+ * A figure with the small muted "Preview" label under it while the market shows its preview numbers (M34: under 14
+ * days of history). Josue, 17 Dec: the rows name their preview figures, as the Featured cards do.
+ */
+function PreviewFigure({ preview, children }: { preview?: boolean; children: React.ReactNode }) {
+  const { t } = useTranslation()
+  if (!preview) return <>{children}</>
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      {children}
+      <span data-preview-label="" className="text-[11px] font-normal text-muted-foreground">
+        {t("Preview")}
+      </span>
+    </span>
+  )
+}
+
 function DebtPriceLine({ symbol }: { symbol: string }) {
   const priceFor = useCanonicalPriceFor()
   const { price: formatPrice } = useCurrency()
