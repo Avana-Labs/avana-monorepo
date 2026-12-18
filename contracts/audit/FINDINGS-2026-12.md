@@ -18,6 +18,153 @@ harmless; the test named is the evidence.
 | I-3 | Info | `RiskModule.sol` | A market cannot be deactivated in the RiskModule; stopping one relies on Aave's freeze and collateral factor. | `test_freezeAndCfZero_blockNewCollateralAndBorrows_keepExitsOpen` | By design. |
 | I-4 | Info | `FloorCreditMath.sol:63` | Credit rounds down twice per side. For a band whose token0 amount per unit is below one raw unit, one pledge can lose more than one credit unit to rounding. The loss is always the user's, never the protocol's. | `testFuzz_creditSuperadditiveInLiquidity`, `testFuzz_creditRoundsDown` | Safe direction. |
 | I-5 | Info | `UmbrellaBase.sol:30`, `UmbrellaStkManager.sol:84` | `COVERAGE_NOTICE` is a constant 22 days, chosen to exceed the stake token's 20-day cooldown plus 2-day unstake window (set in `12_DeployUmbrella.s.sol`). Nothing ties the two: the admin can raise a stake token's cooldown above the notice, and a staker could then no longer exit before new coverage starts. Lowering the cooldown, as the to-do list considers for the testnet, keeps the notice longer than the exit and is safe on this point. | Read of the code; no test | Governance setting. Keep cooldown plus window at or below 22 days. |
+| I-6 | Info | `UmbrellaBase.sol:30`, `UmbrellaConfigurationV4.sol:402` | The 20-day cooldown and 2-day unstake window are Aave's own Umbrella values, so they are kept. `COVERAGE_NOTICE` (22 days) equals their sum; it is not longer, as the comment on line 29 says. A staker who does not want a newly covered Spoke therefore has `COVERAGE_NOTICE - cooldown`, 2 days, to start the cooldown: started later, it ends after the Spoke can be slashed. The unstake window adds nothing to that margin. Within it every staker is out whole; a slash for an older Spoke in between neither resets nor blocks a cooldown; a missed window is reopened by a new cooldown. | `AvanaUmbrella.StakerExit.unit.t.sol` (7 tests, one fuzzed over any durations within the notice) | By design. Announce a new coverage when it is scheduled, since stakers have 2 days to react. |
+| I-7 | Info | `script/deploy/lib/DeploymentOutput.sol` (deploy script, not contract source) | Running `03-avana` again on a longer config, the way a deployment in pieces does, rewrote `deployedAtBlock` in `avana.json` with the block of the rerun. Nothing in the repository reads the field (the manifest takes each contract's block from the chain), so no effect was found. | `DeployInPieces.integration.t.sol` (failed on it) | Fixed in `8f5338da`: a rerun keeps the first block. |
+
+## Mainnet fork: real pools, real prices
+
+`test/fork/RealPools.fork.t.sol` runs the same 15 tests on three live Ethereum pools at the pinned block (26,475,175):
+Uniswap v3 USDC/WETH 0.05%, Uniswap v4 ETH/USDC 0.05% (native ETH, no hook) and the Uniswap v2 USDC/WETH pair. Aave V4
+is the pinned release deployed on the fork, priced by Chainlink's own USDC/USD and ETH/USD feeds; the RiskModule,
+LiquidationModule, AaveAdapter, vault tokens and LPOracles are the real contracts. 45 tests pass. No finding.
+
+| Question | What the test does | Result |
+|---|---|---|
+| Is a real LP priced right? | A $100,000 full-range position: the LPOracle's value against what the position withdraws from the pool, both at Chainlink's prices | v3 99,928.06 against 99,928.10; v4 99,935.22 against 99,935.25; v2 100,033.36 against 100,033.38. Never above, within 0.0001% |
+| Other ranges | A position on the exact custom band, one around the price, one wholly above and one wholly below it | Each valued at or below what it withdraws |
+| Flash loan, sandwich, spot move | The pool is pushed 30% up and 30% down, with a position pledged before the move and another pledged into it, and again around a liquidation | Aave's collateral value does not move; the position pledged into the moved pool is credited less than it cost and stays covered once the price is back; the liquidator is still paid at least the debt |
+| Donations | A stranger gives tokens and liquidity to the pledged position, the pool and the vault | No credit, no collateral |
+| Uncollected fees | A pledged position earns swap fees | They are its owner's and never count as collateral |
+| Borrowing | Borrow 99.9% of the LTV of the oracle value, then 0.2% more | Aave pays out real USDC at a health factor of 1.001, and refuses the rest |
+| Any wallet | A fresh wallet, and a position that already existed on mainnet (pledged by its real owner) | Pledge, borrow, repay, NFT back |
+| Liquidation | Full range and custom band after a 15% ETH fall; the borrower repays dust in front; the pool is pushed either way around it; an 80% fall | Paid at least the debt and at most the bonus; not stopped by the dust repay; after the 80% fall the account is emptied, the deficit is reported to the Hub and the NFT is not locked |
+| The loop, end to end | `LoopHook.fork.t.sol`, new test on the canonical PoolManager and Universal Router | Debt, health factor and collateral are what Aave holds; equity never rises; the loss is the swap's cost; nothing stays on the path |
+
+No further Certora run was made. The LPOracle rules that timed out locally still need a long run on a larger machine.
+
+### On Aave's own Core Hub and Main Spoke
+
+`test/fork/LiveAave.fork.t.sol` runs the same 15 tests with nothing of Aave deployed. Aave V4 is live on Ethereum at
+the pinned block; the addresses are the ones in Aave's address book (`AaveV4Ethereum`), each read on the fork:
+
+| Contract | Address |
+|---|---|
+| Core Hub | `0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9` |
+| Main Spoke | `0x94e7A5dCbE816e498b89aB752661904E2F56c485` |
+| Main Spoke oracle | `0x99B2B6CEa9C3D2fd8F4d90f86741C44B212a6127` |
+| AccessManager | `0x08aE3BE30958cDd1847ec58fFfd4C451a87fDF01` |
+| Hub configurator | `0x1F0753480bB03EaA00863224602267B7E0525C3d` |
+| Spoke configurator | `0x9BFFf48BFb5A7AE70c348d4d4cb97E8DEFa5389a` |
+| Treasury Spoke | `0xB9B0b8616f6Bf6841972a52058132BE08d723155` |
+| Core Hub rate strategy | `0xAD88791B0F81D1FA242f637eB05bee0cbc53fe2f` |
+| Governance executor (AccessManager admin) | `0x5300A1a15135EA4dc7aD5a167152C01EFc9b192A` |
+
+Avana's contracts are deployed on the fork. The Main Spoke is both the Spoke that takes the LP reserves and the
+LPOracle's reference Spoke; the debt is the Main Spoke's own USDC reserve, drawn from the Core Hub's own liquidity; the
+token prices are the sources Aave listed USDC and WETH with. Aave's executor makes the four calls of step 10
+(`addAssetWithDecimals`, `addSpoke`, `addReserve`, `updatePositionManager`) on Aave's own configurators, and
+`RiskModule.activateMarket` accepts the result.
+
+| Pool | Result |
+|---|---|
+| Uniswap v3 USDC/WETH 0.05% (`LiveAaveActions.fork.t.sol`) | 15 of 15 |
+| Uniswap v4 ETH/USDC 0.05%, no hook | 15 of 15 |
+| Uniswap v2 USDC/WETH | 15 of 15 |
+| Uniswap v4 ETH/USDC of Avana's LoopHook (new hook and pool on the canonical PoolManager, opened at Aave's price) | 15 of 15 |
+
+No finding. Two things the run showed, both expected behaviour:
+
+- An LP reserve must carry the higher max liquidation bonus of its two tokens on the reference Spoke, or
+  `activateMarket` refuses it (`liquidationBonus`). Step 09 already reads that value from Aave; a hand-written AIP
+  must copy it.
+- The Core Hub's debt index has moved, so Aave rounds a new debt up: a wallet owes one or two units over what it drew.
+  A full repayment needs an allowance of the debt, not of the amount drawn.
+
+#### Every wallet action
+
+`test/fork/LiveAaveActions.fork.t.sol`, on the same Hub and Spoke. The Uniswap v3 suite of 15 runs here too.
+
+| Action | Where | Result |
+|---|---|---|
+| Pledge | v3 USDC/WETH | credit supplied to the Main Spoke |
+| Add liquidity | same position | new credit supplied |
+| Borrow | Main Spoke's USDC | paid from the Core Hub |
+| Repay | part, then all | debt down by the amount; zero after `max` |
+| Collect fees | after real swaps | paid to the owner, collateral unchanged |
+| Withdraw part | a tenth of the liquidity | tokens out, supply follows the credit |
+| Repay with collateral | `FlashloanRepay`, Aave V3 flash loan of 2,000 USDC | debt down, health factor not lower, helper keeps nothing |
+| Liquidation | ETH source -15% | debt repaid through the LiquidationModule |
+| Sync supply | after the liquidation | supply within the credit |
+| Withdraw all | after full repay | NFT back to the owner |
+| Loop | LoopHook USDC/WETH pool, Universal Router | 20,000 USDC drawn, liquidity added to the same NFT |
+| Deleverage | same NFT, Aave V3 flash loan of 5,000 USDC | debt down, health factor up |
+| Close | same NFT | no debt, NFT back, nothing left on the executor, hook or adapter |
+
+#### The deploy scripts
+
+`test/fork/DeployLiveAave.fork.t.sol` runs the scripts as they run for Ethereum (chain 1, release tag checked, nothing
+sent by the scripts) on a config that names every Aave address above and deploys nothing of Aave: `00-factories`,
+`03-avana`, `09` setup, markets, vault-tokens and activate, `10-aave-markets-aip`, `11-fund-keepers`. The test sends
+each written file's calldata as the account the file names: the governance Safe schedules, waits the 5 days the file
+states and executes; Aave's executor sends the manager-admin operation and the seven calls of `aip-AvanaMarkets.json`.
+The executor already holds the configurator roles these calls need, with no delay. A wallet then pledges a v3 WBTC/WETH
+position, borrows USDC and is liquidated. 1 of 1; 35 transactions, 75.9M gas, of which `03-avana` is 54.9M.
+
+Step 05 broadcasts as the scheduler, which a Safe cannot do; on mainnet the Safe sends the files' `executeCalldata`
+itself, as the test does.
+
+#### Every Hub and Spoke
+
+`test/fork/LiveAaveMatrix.fork.t.sol`: one life (list through Aave's executor, pledge, value check, borrow, refused
+over-borrow, repay and NFT back, crash, liquidation) per Spoke, on each Hub the Spoke borrows from. 18 of 18.
+
+| Spoke | Hub of the debt | Pool (Uniswap v3) | LTV by the rule | Result |
+|---|---|---|---|---|
+| Main | Core | WBTC/WETH | 8400 | pass |
+| Bluechip | Prime, Core | WBTC/WETH | 8450 | pass |
+| Ethena Ecosystem | Plus, Core | USDe/USDT, USDe/USDC | 0 | pass at an explicit LTV |
+| Forex | Core | EURC/USDC | 0 | pass at an explicit LTV |
+| Gold | Core | XAUt/USDT | 0 | pass at an explicit LTV |
+| Lombard BTC | Core | LBTC/WBTC | 0 | pass at an explicit LTV |
+| USDG Pendle | Global Dollar, Core | USDC/USDT | 0 | pass at an explicit LTV |
+| EtherFi | Core | weETH/WETH | 0 | pass at an explicit LTV |
+| Lido | Core | wstETH/WETH | 0 | pass at an explicit LTV |
+| USDG Maple | Global Dollar, Core | USDC/USDG | 0 | pass at an explicit LTV |
+| Kelp | Core | rsETH/WETH | 0 | pledge and return pass; Aave has frozen the Spoke's reserves, so no borrow |
+| Ethena Correlated, PAXG Gold, PAXG Paxos | Plus, Global Dollar | none | n/a | priced from the Main Spoke: refused (`liquidationConfig`) |
+
+**Open: the LTV rule gives 0 on 12 of 14 Spokes.** Step 09 sets a market's LTV to the lower of its two tokens'
+collateral factors on the reference Spoke. Aave lists stablecoins, and the borrowed token of each single-purpose Spoke,
+for borrowing only: collateral factor 0. Every pool holding such a token gets LTV 0, which `RiskModule.listPool`
+refuses (`InvalidLtv`). That includes USDC/WETH on the Main Spoke. The contracts accept any LTV they are given; only
+the script's rule has no answer. Step 09 now stops with the market's name instead of writing an operation that would
+revert five days later (`93f67a3e`). How the LTV of such a pool is set is a decision for Avana Labs; no contract
+changes with it.
+
+Other things the run showed:
+
+- Ethena Correlated, PAXG Gold and PAXG Paxos list no two tokens that share a Uniswap v3 pool, and a market there
+  priced from another Spoke is refused because the two Spokes' liquidation configs differ. No market fits them today.
+- Some reserves' draw caps are already full; a borrow there reverts in Aave whatever the collateral.
+- USDG is listed twice on USDG Pendle and USDG Maple (once per Hub). Step 09 expects exactly one reserve per
+  underlying on a Spoke and would stop on a USDG pool there.
+
+Not covered: Aave's config engine and a governance vote (the executor's calls were sent directly). Uniswap v2 and v4
+pools were tried on the Main Spoke only.
+
+Fork tests on mainnet state: the usual test names (`alice`, `bob`, `carol`) are published keys that carry delegated
+code on mainnet, which forwards any ETH they receive. The fixture clears the code on its accounts.
+
+## Deployment in pieces
+
+Mainnet deploys Avana's contracts only, onto Aave's Hubs and Spokes, a piece at a time. The scripts already act only on
+what a config adds, so a piece is a config: the same file, longer each time.
+
+| Question | Test | Result |
+|---|---|---|
+| One Spoke and one pool first, a second pool later | `DeployInPieces.integration.t.sol` | The second run deploys no core again, sends nothing for `00`, `03` and the listing setup, keeps the first pool's vault tokens and LPOracles, and `markets.json` holds both pieces. A third run with nothing new sends no transaction in any step |
+| Nothing scheduled by the scripts, as on mainnet | `DeployWrittenOperations.integration.t.sol` | The Safe and the DAO sign the calldata of each written operation file; the markets are listed and activated |
+| Does parsing the config cost time? | 1,000 `vm.parseJson*` reads of the 72 KB local config | 0.57 ms a read. Not changed |
 
 ## Scenarios tried, with the test that refuses each
 

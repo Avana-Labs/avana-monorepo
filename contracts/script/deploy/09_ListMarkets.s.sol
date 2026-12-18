@@ -199,6 +199,12 @@ contract ListMarkets is AccessOperations, CoreRecord {
             lp.reserveId1 = _priceReserve(referenceSpoke, p.token1);
             lp.listingTick = _listingTick(referenceSpoke, lp.reserveId0, lp.reserveId1, p.token0, p.token1);
             lp.ltvBps = _ltv(i, p, referenceSpoke, lp.reserveId0, lp.reserveId1);
+            // A token Aave lists for borrowing only has collateral factor 0: `listPool` would refuse the market when
+            // the operation executes, days after it was scheduled.
+            require(
+                lp.ltvBps != 0,
+                string.concat(p.name, ": a token has collateral factor 0 on the reference Spoke, so the LTV is 0")
+            );
             _add(op, address(rm), abi.encodeCall(IRiskModule.listPool, (lp)), string.concat("listPool ", p.name));
             console2.log(string.concat(p.name, ": listing tick"), int256(lp.listingTick));
             console2.log(string.concat(p.name, ": LTV bps"), uint256(lp.ltvBps));
