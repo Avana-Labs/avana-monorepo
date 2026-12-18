@@ -1,5 +1,6 @@
 "use client"
 
+import { compactBeforeAfter } from "@/app/lib/action-system/compact-before-after"
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
 import { ChevronDown, FuelStation, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
@@ -133,8 +134,12 @@ function MetricValue({
   const unchanged = Boolean(before && after && before === after && !liveUsd)
 
   if (before && after && !unchanged) {
+    // One line at any width: compact figures, a token's symbol once at the end (compactBeforeAfter).
+    if (!liveUsd) ({ before, after } = compactBeforeAfter(before, after))
     return (
-      <div className={cn("inline-flex items-center gap-1.5 font-medium tabular-nums", toneClassName(resolvedTone))}>
+      <div
+        className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-medium tabular-nums", toneClassName(resolvedTone))}
+      >
         <span className="text-muted-foreground">
           {liveUsd ? (
             <LiveInterestEarnedUsd

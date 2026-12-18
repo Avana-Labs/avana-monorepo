@@ -478,7 +478,8 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
     // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
-    expect(debt).toHaveTextContent("5,000 GHO→6,666.67 GHO ($")
+    // One line: the symbol once, no dollars (Josue, 18 Dec).
+    expect(debt).toHaveTextContent("5,000→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
     expect(within(review).queryByTestId("metric-position-debt")).toBeNull()
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00x")
