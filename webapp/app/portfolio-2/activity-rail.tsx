@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
@@ -55,9 +56,8 @@ function ActivityMenu({ walletId }: { walletId: string }) {
     !sandbox && explorerBase && WALLET_ADDRESS.test(walletId)
       ? `${explorerBase.replace(/\/+$/, "")}/address/${walletId}`
       : null
-  // UX29 (Josue, 5 Dec): hiding amounts is the header settings' job, so the menu holds the explorer link alone, and
-  // there is no menu where there is no explorer (Sandbox).
-  if (!explorerHref) return null
+  // UX29 (Josue, 5 Dec): hiding amounts is the header settings' job. Josue, 17 Dec ("this thing is useless"): the menu
+  // opens the full Activity page first; the explorer link follows where the network has an explorer.
 
   return (
     <DropdownMenu modal={false}>
@@ -68,11 +68,18 @@ function ActivityMenu({ walletId }: { walletId: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem asChild>
-          <a href={explorerHref} target="_blank" rel="noopener noreferrer">
-            <span className="flex-1">{t("View on explorer")}</span>
-            <ArrowUpRight aria-hidden className="text-muted-foreground" />
-          </a>
+          <Link href="/transactions">
+            <span className="flex-1">{t("View all")}</span>
+          </Link>
         </DropdownMenuItem>
+        {explorerHref ? (
+          <DropdownMenuItem asChild>
+            <a href={explorerHref} target="_blank" rel="noopener noreferrer">
+              <span className="flex-1">{t("View on explorer")}</span>
+              <ArrowUpRight aria-hidden className="text-muted-foreground" />
+            </a>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

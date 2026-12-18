@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { weakestAccount } from "./borrow-groups"
 import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
@@ -12,6 +13,7 @@ import { usePortfolioLendData } from "./tabs/earn-tab"
 import { usePortfolioLoops } from "./tabs/loop-tab"
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
+import { useSteadyFigures } from "./use-steady-figures"
 
 /**
  * The Portfolio's data and its hero figures (net value, supplied, borrowed, lowest health factor...), read once so the
@@ -76,5 +78,12 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, stakeUsd, summary])
 
-  return { summary, lend, borrow, loops, wallet, umbrella, figures }
+  // One number only on a chain (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella
+  // parts are all in, and this device's last full figures until then. The Sandbox's figures are its own, at once.
+  const mode = useNetworkMode()
+  const scope = walletId && mode && mode !== "sandbox" ? `${mode}:${walletId}` : null
+  const settled = summary.ready && umbrella.loaded && !loops.loading
+  const steady = useSteadyFigures(scope, figures, settled)
+
+  return { summary, lend, borrow, loops, wallet, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
 }

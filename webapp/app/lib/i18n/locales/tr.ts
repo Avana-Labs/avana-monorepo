@@ -2392,6 +2392,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} stake et",
   "Can't load": "Yüklenemedi",
   "Not found": "Bulunamadı",
+  "Activity filters": "Etkinlik filtreleri",
+  "Market not found": "Piyasa bulunamadı",
   "No response": "Yanıt yok",
   "Deposits paused": "Yatırımlar duraklatıldı",
   "Withdrawals paused": "Çekimler duraklatıldı",

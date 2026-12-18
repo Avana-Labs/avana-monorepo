@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HereMorph } from "@/app/components/morph"
 import { HERO_FIGURE_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
@@ -89,7 +90,8 @@ export function HeroBalanceDisplay({
   variant = "default",
   className,
   valueMorph = false,
-}: HeroBalanceDisplayProps & { valueMorph?: boolean }) {
+  valuePending = false,
+}: HeroBalanceDisplayProps & { valueMorph?: boolean; valuePending?: boolean }) {
   return (
     <div className={cn("space-y-1.5", className)}>
       {label ? (
@@ -115,7 +117,14 @@ export function HeroBalanceDisplay({
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",
           )}
         >
-          {hidden ? "••••••••" : value}
+          {valuePending ? (
+            // The figure is not complete yet: a gray pill, never a partial sum (Portfolio headline, 17 Dec).
+            <Skeleton data-testid="hero-balance-pending" className="inline-block h-[1em] w-28 align-middle" />
+          ) : hidden ? (
+            "••••••••"
+          ) : (
+            value
+          )}
         </span>
         </MaybeHereFigure>
         {valueSuffix}

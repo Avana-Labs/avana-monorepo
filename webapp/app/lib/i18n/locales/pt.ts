@@ -2448,6 +2448,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Fazer stake de {symbol}",
   "Can't load": "Falha ao carregar",
   "Not found": "Não encontrado",
+  "Activity filters": "Filtros de atividade",
+  "Market not found": "Mercado não encontrado",
   "No response": "Sem resposta",
   "Deposits paused": "Depósitos pausados",
   "Withdrawals paused": "Saques pausados",

@@ -845,7 +845,17 @@ export function LoopActionPageClient({
     return options.length > 1 ? options : undefined
   }, [openingNew, session.markets])
 
-  const shellTitle = kind === "loop" ? t("Loop") : kind === "deleverage" ? t("Deleverage") : t("Close position")
+  // A link to a market that does not list says so above the picker of the markets that do, instead of a silent picker.
+  const marketMissing =
+    !embedded && !initialPositionId && Boolean(initialMarketId) && session.marketsLoaded && !validInitialMarketId
+  const shellTitle =
+    marketMissing && stage === "select"
+      ? t("Market not found")
+      : kind === "loop"
+        ? t("Loop")
+        : kind === "deleverage"
+          ? t("Deleverage")
+          : t("Close position")
 
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()

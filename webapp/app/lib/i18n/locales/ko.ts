@@ -2355,6 +2355,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} 스테이크",
   "Can't load": "불러올 수 없음",
   "Not found": "찾을 수 없음",
+  "Activity filters": "활동 필터",
+  "Market not found": "마켓을 찾을 수 없음",
   "No response": "응답 없음",
   "Deposits paused": "예치 일시중지",
   "Withdrawals paused": "출금 일시중지",

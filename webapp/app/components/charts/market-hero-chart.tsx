@@ -104,6 +104,8 @@ type MarketHeroChartProps = {
    * 2026: one loading look).
    */
   loading?: boolean
+  /** The balance is not complete yet: it reads as a gray pill until it is. */
+  valuePending?: boolean
   /**
    * Draws the plot in place of the single-line HeroAreaChart (Portfolio's combined chart), for the active range. It
    * reports hover with `onScrub` so the balance still follows it.
@@ -146,6 +148,7 @@ export function MarketHeroChart({
   asideTitle,
   controlsOverChart = false,
   loading = false,
+  valuePending = false,
   renderPlot,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
@@ -221,6 +224,7 @@ export function MarketHeroChart({
       className={balanceClassName}
       valueSuffix={balanceSuffix}
       subtitle={balanceSubtitle}
+      valuePending={valuePending}
       valueMorph
     />
   )

@@ -184,17 +184,18 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
 
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
-      {/* Every stat shows, so the row keeps its four columns; one with no figure yet reads as a dash. */}
+      {/* Every stat shows, so the row keeps its four columns. A wallet with no recorded basis counts its P/L from now
+          ($0.00) and one with no discount reads "None": never a bare dash (Josue, 17 Dec). */}
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Wallet balance")} value={m(summary(figures.balanceUsd))} />
         <TabStat
           label={t("Unrealized P/L")}
-          value={walletPnl ? m(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`) : DASH}
+          value={m(walletPnl ? `${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}` : summary(0))}
           tone={pnlTone}
         />
         <TabStat
           label={t("Fee discount")}
-          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
+          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : t("None")}
         />
         <TabStat label={t("Member since")} value={memberSince ?? DASH} />
       </div>

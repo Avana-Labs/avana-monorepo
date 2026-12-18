@@ -2399,6 +2399,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Стейкать {symbol}",
   "Can't load": "Не удалось загрузить",
   "Not found": "Не найдено",
+  "Activity filters": "Фильтры активности",
+  "Market not found": "Рынок не найден",
   "No response": "Нет ответа",
   "Deposits paused": "Депозиты приостановлены",
   "Withdrawals paused": "Вывод приостановлен",

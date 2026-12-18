@@ -2419,6 +2419,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol}をステーク",
   "Can't load": "読み込めません",
   "Not found": "見つかりません",
+  "Activity filters": "アクティビティのフィルター",
+  "Market not found": "マーケットが見つかりません",
   "No response": "応答なし",
   "Deposits paused": "預け入れ停止中",
   "Withdrawals paused": "引き出し停止中",

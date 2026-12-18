@@ -156,8 +156,8 @@ describe("Portfolio 2 WalletTab", () => {
     }
     // Tokens $300 + $4,000 and the unpledged LP's $700.
     expect(statText("Wallet balance")).toBe("Wallet balance$5,000")
-    // No cost basis recorded: the P/L reads as a dash, never an invented $0.
-    expect(statText("Unrealized P/L")).toBe("Unrealized P/L—")
+    // No cost basis recorded: the P/L counts from now, never a bare dash (Josue, 17 Dec).
+    expect(statText("Unrealized P/L")).toBe("Unrealized P/L$0.00")
     expect(screen.getByText("2 bps off")).toBeTruthy()
     expect(screen.getByText(formatMemberSince(1_700_000_000_000))).toBeTruthy()
   })

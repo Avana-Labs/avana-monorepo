@@ -175,6 +175,16 @@ describe("Loop page preview", () => {
     }
   })
 
+  // Checks 71, 72 (17 Dec): a row read a preview Net APY beside "Fee APR 0.00%" and "Utilization 0%".
+  it("gives a preview row a Fee APR and a Utilization that agree with its Net APY", async () => {
+    const page = await withLoopPreview(buildLoopPageData([young, old], new Map(), NOW), read, NOW)
+    for (const row of page.rows) {
+      expect(Number.parseFloat(row.swapFeeApr ?? "0")).toBeGreaterThan(0)
+      expect(row.capacityFilledPct).toBeGreaterThanOrEqual(35)
+      expect(row.capacityFilledPct).toBeLessThan(75)
+    }
+  })
+
   it("leaves the page as it was once every market has 14 days, or when the history cannot be read", async () => {
     const base = buildLoopPageData([young, old], new Map(), NOW)
     expect(await withLoopPreview(base, async () => daySeries(PREVIEW_HISTORY_DAYS), NOW, "real")).toBe(base)

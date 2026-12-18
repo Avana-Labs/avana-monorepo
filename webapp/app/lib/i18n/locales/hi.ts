@@ -2384,6 +2384,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} स्टेक करें",
   "Can't load": "लोड नहीं हो सका",
   "Not found": "नहीं मिला",
+  "Activity filters": "गतिविधि फ़िल्टर",
+  "Market not found": "मार्केट नहीं मिला",
   "No response": "कोई जवाब नहीं",
   "Deposits paused": "जमा रुका हुआ",
   "Withdrawals paused": "निकासी रुकी हुई",

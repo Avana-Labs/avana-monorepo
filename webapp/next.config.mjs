@@ -119,10 +119,9 @@ const nextConfig = {
       { source: "/earn", destination: "/lend", permanent: false },
       { source: "/earn/:path*", destination: "/lend/:path*", permanent: false },
       { source: "/actions/borrow/withdraw", destination: "/actions/borrow/remove", permanent: false },
-      // S5: Activity lives on the Portfolio page; the usual guesses land there instead of a 404.
-      { source: "/transactions", destination: "/portfolio", permanent: false },
-      { source: "/activity", destination: "/portfolio", permanent: false },
-      { source: "/portfolio/activity", destination: "/portfolio", permanent: false },
+      // The full Activity page is /transactions (check 108); the usual guesses land there instead of a 404.
+      { source: "/activity", destination: "/transactions", permanent: false },
+      { source: "/portfolio/activity", destination: "/transactions", permanent: false },
     ]
   },
   async rewrites() {

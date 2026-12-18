@@ -48,6 +48,8 @@ export function rangeStart(range: ChartRangeOption, nowMs: number, histories: re
  * One line of the chart over the shown range: its recorded points in the range, ending on today's live value. A line
  * with nothing recorded yet (a new wallet on a chain, before its first daily snapshot) is drawn flat at today's value
  * from the range's start, so the chart always draws; without a live value either (no debt, no health factor), no line.
+ * A history that starts inside the range is drawn from the range's start at `before` (a balance is 0 before its first
+ * record), so a new wallet reads as a flat line then the step up, not five points in the last pixels (17 Dec).
  */
 export function rangeLine(
   history: readonly ChartPoint[],
@@ -56,10 +58,14 @@ export function rangeLine(
   start: number,
   nowMs: number,
   label: (time: number) => string,
+  before: number | null = null,
 ): ChartPoint[] {
   const live = today != null && Number.isFinite(today) ? [{ time: nowMs, value: today, label: label(nowMs) }] : []
   const recorded = pointsInRange(history, range, nowMs)
-  if (recorded.length > 0) return [...recorded, ...live]
+  if (recorded.length > 0) {
+    const lead = before != null && recorded[0]!.time > start ? [{ time: start, value: before, label: label(start) }] : []
+    return [...lead, ...recorded, ...live]
+  }
   return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
 }
 

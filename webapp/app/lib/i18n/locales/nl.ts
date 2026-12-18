@@ -2399,6 +2399,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} staken",
   "Can't load": "Laden mislukt",
   "Not found": "Niet gevonden",
+  "Activity filters": "Activiteitsfilters",
+  "Market not found": "Markt niet gevonden",
   "No response": "Geen reactie",
   "Deposits paused": "Stortingen gepauzeerd",
   "Withdrawals paused": "Opnames gepauzeerd",

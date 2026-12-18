@@ -2403,6 +2403,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "质押 {symbol}",
   "Can't load": "无法加载",
   "Not found": "未找到",
+  "Activity filters": "活动筛选",
+  "Market not found": "未找到市场",
   "No response": "无响应",
   "Deposits paused": "存款已暂停",
   "Withdrawals paused": "提款已暂停",

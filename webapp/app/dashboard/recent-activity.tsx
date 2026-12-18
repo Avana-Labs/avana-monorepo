@@ -326,7 +326,10 @@ export function RecentActivity({
   rowSize = "default",
   variant = "rail",
   pager = "numbered",
+  filter,
 }: {
+  /** Only the rows this keeps (the full Activity page's product filter); in-flight rows show unfiltered only. */
+  filter?: (row: PortfolioActivityRow) => boolean
   rows: PortfolioActivityRow[]
   walletId?: string | null
   /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
@@ -360,7 +363,10 @@ export function RecentActivity({
   const isLoadingMore = activity.isLoadingMore
   const hasMore = activity.hasMore
 
-  const sortedRows = React.useMemo(() => mergeActivityRows(activity.rows, seedRows), [activity.rows, seedRows])
+  const sortedRows = React.useMemo(() => {
+    const merged = mergeActivityRows(activity.rows, seedRows)
+    return filter ? merged.filter(filter) : merged
+  }, [activity.rows, filter, seedRows])
   // Indexed rows carry block times, so their ages run on the chain's clock; the session's rows carry the wall clock's.
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
@@ -384,11 +390,11 @@ export function RecentActivity({
   }, [intents, sortedRows, tokenHints])
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
-      ...intentRows.map((row) => ({ type: "intent" as const, row })),
+      ...(filter ? [] : intentRows).map((row) => ({ type: "intent" as const, row })),
       ...sortedRows.map((row) => ({ type: "activity" as const, row })),
     ]
     return items.sort((a, b) => new Date(b.row.at).getTime() - new Date(a.row.at).getTime())
-  }, [intentRows, sortedRows])
+  }, [filter, intentRows, sortedRows])
   const isPending = (txHash: string | undefined) => Boolean(txHash && pendingHashes.has(txHash.toLowerCase()))
   const pendingAnnouncement = feed
     .filter((item) => (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)))

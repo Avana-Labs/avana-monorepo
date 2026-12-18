@@ -110,13 +110,23 @@ export function configuredPoolFeeApr(a: string, b: string): number | null {
   return peers.length > 0 ? peers.reduce((sum, apr) => sum + apr, 0) / peers.length : null
 }
 
+/** A Loop band's configured fee APR (0..1): its pool's configured fee APR times the band's multiplier. */
+export function loopPreviewBandFeeApr(market: Pick<LoopMarket, "token0" | "token1" | "category">): number | null {
+  const poolApr = configuredPoolFeeApr(market.token0.symbol, market.token1.symbol)
+  return poolApr == null ? null : poolApr * LOOP_BAND_FEE_MULTIPLIER[market.category ?? "blue-chip"]
+}
+
+/** A market's preview utilization (percent, 35 to 74): the same figure for the same market on every render. */
+export function previewUtilizationPct(marketId: string): number {
+  return 35 + (seedOf(marketId) % 40)
+}
+
 /** A Loop market's Net APY (0..1) at its configured rates: the band's configured fee APR, its own borrow APY. */
 export function loopPreviewNetApy(
   market: Pick<LoopMarket, "token0" | "token1" | "category" | "debt" | "collateralFactor" | "maxLeverage">,
 ): number | null {
-  const poolApr = configuredPoolFeeApr(market.token0.symbol, market.token1.symbol)
-  if (poolApr == null) return null
-  const bandApr = poolApr * LOOP_BAND_FEE_MULTIPLIER[market.category ?? "blue-chip"]
+  const bandApr = loopPreviewBandFeeApr(market)
+  if (bandApr == null) return null
   const { netApy } = loopHeadline(bandApr, market.debt.borrowApy, market.collateralFactor, market.category, market.maxLeverage)
   return Number.isFinite(netApy) ? netApy : null
 }
@@ -184,7 +194,19 @@ export async function withLoopPreview(
     return pct === undefined ? card : { ...card, netApyPct: pct, series: previewSeries(card.marketId, pct, now), preview: true }
   })
   const averageMaxApy = markets.reduce((sum, market) => sum + market.netApyAtMax, 0) / markets.length
-  return { ...page, markets, rows: markets.map(loopMarketToRow), featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
+  // Preview (M34): the row's Fee APR and Utilization follow its preview Net APY, so a row never reads a preview Net
+  // APY beside "0.00%" fees and an empty ring (checks 71, 72). A figure the chain already has is kept.
+  const rows = markets.map((market) => {
+    const row = loopMarketToRow(market)
+    if (!previewPct.has(market.id)) return row
+    const bandApr = loopPreviewBandFeeApr(market)
+    return {
+      ...row,
+      ...(bandApr != null && !(market.swapFeeApr > 0) ? { swapFeeApr: `${(bandApr * 100).toFixed(2)}%` } : {}),
+      ...(!((market.utilizationPct ?? 0) > 0) ? { capacityFilledPct: previewUtilizationPct(market.id) } : {}),
+    }
+  })
+  return { ...page, markets, rows, featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
 }
 
 /** The Borrow slugs whose history decides the hot-market rows: a Loop's quoted band, a Borrow pool's own slug. */

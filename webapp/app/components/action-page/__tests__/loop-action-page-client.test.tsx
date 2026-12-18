@@ -234,6 +234,15 @@ describe("Loop action page", () => {
     }
   })
 
+  // A link to a market that does not list (…3-104--usdc, 17 Dec) names the problem above the markets that do.
+  it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/loop" />)
+    expect(screen.getByText("Market not found")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Search markets")).toBeInTheDocument()
+    expect(screen.queryByTestId("action-footer-primary")).toBeNull()
+  })
+
   // Loop must work by itself (Josue, 17 Dec): an LP still in the wallet is a position Loop can act on at once. The
   // loop pledges it in the same wallet confirmation, so the card never sends the user to a Pledge page.
   it("loops an LP still in the wallet from this page, with no Pledge detour", () => {

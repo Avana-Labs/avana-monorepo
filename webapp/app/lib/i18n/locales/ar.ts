@@ -2360,6 +2360,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "رهن {symbol}",
   "Can't load": "تعذّر التحميل",
   "Not found": "غير موجود",
+  "Activity filters": "عوامل تصفية النشاط",
+  "Market not found": "السوق غير موجود",
   "No response": "لا استجابة",
   "Deposits paused": "الإيداعات متوقفة",
   "Withdrawals paused": "السحوبات متوقفة",

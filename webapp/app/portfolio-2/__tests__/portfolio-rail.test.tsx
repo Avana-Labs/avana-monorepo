@@ -120,11 +120,14 @@ describe("Portfolio 2's rail", () => {
     expect(within(pager).getByRole("button", { name: "Next page" })).toBeDisabled()
   })
 
-  it("pages the Portfolio rail's Activity, with no View all", () => {
+  // Josue, 17 Dec: the "…" menu opens the full Activity page (check 108); the rail itself still pages six rows.
+  it("pages the Portfolio rail's Activity, with View all in its menu opening the full page", () => {
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
     expect(rail).not.toContain("maxRows")
-    expect(rail).not.toContain("View all")
+    expect(rail).toContain('<Link href="/transactions">')
+    const config = readFileSync(resolve(__dirname, "../../../next.config.mjs"), "utf8")
+    expect(config).not.toContain('{ source: "/transactions", destination: "/portfolio"')
   })
 
   // M4: a row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older

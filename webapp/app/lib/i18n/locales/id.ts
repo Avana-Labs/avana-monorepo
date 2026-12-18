@@ -2394,6 +2394,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Staking {symbol}",
   "Can't load": "Gagal memuat",
   "Not found": "Tidak ditemukan",
+  "Activity filters": "Filter aktivitas",
+  "Market not found": "Pasar tidak ditemukan",
   "No response": "Tidak ada respons",
   "Deposits paused": "Setoran dijeda",
   "Withdrawals paused": "Penarikan dijeda",
