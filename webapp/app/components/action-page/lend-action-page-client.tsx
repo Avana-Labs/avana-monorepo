@@ -63,7 +63,7 @@ export function lendSuccessMetrics(
 ) {
   if (kind !== "withdraw") return metrics
   const received = amount - (amount * Math.max(0, feeBps)) / 10_000
-  return metrics.map((metric) => {
+  const rows = metrics.map((metric) => {
     if (metric.id === "withdrawable-balance") {
       return { ...metric, label: "Wallet received", value: formatActionAmount(received, symbol, 4) }
     }
@@ -84,6 +84,13 @@ export function lendSuccessMetrics(
     }
     return metric
   })
+  // What this deposit earned up to the withdrawal (the Deposit review's "Lifetime earnings"), frozen at submit time,
+  // right after the amount and before "Remaining supply".
+  const earnings = rows.find((row) => row.id === "earnings")
+  if (!earnings?.before) return rows
+  const earned = { id: "earned", label: "Earned", value: earnings.before }
+  const at = rows.findIndex((row) => row.id === "supplied-remaining")
+  return at < 0 ? [...rows, earned] : [...rows.slice(0, at), earned, ...rows.slice(at)]
 }
 
 export function LendActionPageClient({

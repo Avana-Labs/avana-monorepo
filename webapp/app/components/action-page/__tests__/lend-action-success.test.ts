@@ -53,3 +53,19 @@ describe("lendSuccessMetrics accrued earnings", () => {
     expect(metric?.liveUsd).toBeUndefined()
   })
 })
+
+describe("lendSuccessMetrics Earned row", () => {
+  it("puts what the deposit earned before Remaining supply", () => {
+    const rows = lendSuccessMetrics(
+      [
+        { id: "supplied-remaining", label: "Remaining supply", value: "25,896.1 GHO" },
+        { id: "earnings", label: "Accrued earnings", value: "$20.81 → $20.73", before: "$20.81", after: "$20.73" },
+      ],
+      "withdraw",
+      100,
+      "GHO",
+    )
+    expect(rows.map((r) => r.id)).toEqual(["earned", "supplied-remaining", "earnings"])
+    expect(rows[0]).toEqual({ id: "earned", label: "Earned", value: "$20.81" })
+  })
+})
