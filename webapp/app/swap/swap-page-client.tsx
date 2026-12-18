@@ -114,7 +114,7 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  // Josue: no ETH sells on Sepolia (its WETH cannot be wrapped); Sandbox keeps ETH.
+  // Josue: no ETH on Sepolia, sell or buy (its WETH cannot be wrapped or unwrapped); Sandbox keeps ETH.
   const noEthSells = useNetworkMode() === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
@@ -629,7 +629,7 @@ export function SwapPageClient({
                 // Only until something is picked: the shortcuts are for an empty Buy side, never a second time.
                 outputAssetId ? null : (
                   <QuickPickIcons
-                    items={quickPickAssets(swappableAssets, inputAssetId)}
+                    items={quickPickAssets(sellableAssets, inputAssetId)}
                     onPick={(assetId) => setOutputAssetId(assetId)}
                   />
                 )
@@ -669,7 +669,7 @@ export function SwapPageClient({
             }
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
-          assets={pickerSide === "input" ? sellableAssets : swappableAssets}
+          assets={sellableAssets}
           balances={swap.walletBalances}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
