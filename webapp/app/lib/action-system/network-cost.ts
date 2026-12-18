@@ -65,6 +65,23 @@ const SANDBOX_SWAP_GAS_UNITS = 180_000
 
 const GAS_PRICE_REFRESH_MS = 60_000
 
+/** The tip a wallet adds when the node suggests ~0: MetaMask's 1.5 gwei default. */
+const WALLET_MIN_TIP_WEI = 1_500_000_000n
+
+/**
+ * What a wallet really pays per gas: the base fee plus its tip, never under its default 1.5 gwei tip. A Sepolia swap
+ * read "< $0.01" off a ~0 node tip while MetaMask paid 1.5 gwei on 785,692 gas, $1.71 (17 Dec).
+ */
+export function walletGasPrice(fees: { maxFeePerGas?: bigint; maxPriorityFeePerGas?: bigint; gasPrice?: bigint }): bigint | null {
+  if (fees.maxFeePerGas !== undefined) {
+    const tip = fees.maxPriorityFeePerGas ?? 0n
+    // viem sets maxFeePerGas to 1.2 × base fee + tip.
+    const base = ((fees.maxFeePerGas - tip) * 10n) / 12n
+    return base + (tip > WALLET_MIN_TIP_WEI ? tip : WALLET_MIN_TIP_WEI)
+  }
+  return fees.gasPrice ?? null
+}
+
 /** USD cost of `gasUnits` at `gasPriceWei`, with ETH at `ethUsd`. */
 export function networkCostUsd(gasUnits: number, gasPriceWei: bigint, ethUsd: number): number {
   return (gasUnits * Number(gasPriceWei) * ethUsd) / 1e18
@@ -132,7 +149,7 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
         .then(({ chainPublicClient }) => chainPublicClient(chainId)?.estimateFeesPerGas() ?? null)
         .then(
           (fees) => {
-            const price = fees?.maxFeePerGas ?? fees?.gasPrice ?? null
+            const price = fees ? walletGasPrice(fees) : null
             if (!cancelled) setGasPrice(price)
           },
           () => {
