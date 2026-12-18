@@ -197,7 +197,8 @@ export function UmbrellaPositions({
       </div>
       <div className={CARDS_VIEW_CLASS}>
         {!rows.length ? (
-          <div className="rounded-radius-lg border border-border bg-card px-4 py-6">{emptyContent}</div>
+          // A guest's phone shows no empty gray box: the hero's connect line above already says it.
+          emptyContent ? <div className="rounded-radius-lg border border-border bg-card px-4 py-6">{emptyContent}</div> : null
         ) : (
           rows.map((entry) => (
             <UmbrellaPositionCard
