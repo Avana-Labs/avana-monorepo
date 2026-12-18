@@ -4,7 +4,7 @@ import { sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
-import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline } from "@/app/lib/loop-system/read-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopCappedQuote, loopHeadline } from "@/app/lib/loop-system/read-model"
 import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
 
@@ -90,7 +90,16 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
   // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
+  // Shown figures stay believable (coordinator, 17 Dec: the list read up to 70.74%): the headline is quoted at the
+  // leverage that keeps its Net APY within the market's cap (19% to 25%). Display only: the market, its fee APR (the
+  // design record's, the same as its Borrow pool's), its limits and the Sandbox engine's own figures are untouched.
   const supplyApy = sandboxLoopBandFeeApr(record, row)
+  const quote = loopCappedQuote(
+    loopMarketSlug(record.id, debtSymbol),
+    supplyApy,
+    borrowApy,
+    loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage).targetLeverage,
+  )
   return {
     id: loopMarketSlug(record.id, debtSymbol),
     chainId: 1,
@@ -129,9 +138,8 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     maxLeverage,
     swapFeeApr: supplyApy,
     donations24hUsd: 0,
-    ...(({ targetLeverage, netApy }) => ({ netApyAtMax: netApy, targetLeverage }))(
-      loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage),
-    ),
+    netApyAtMax: quote.netApy,
+    targetLeverage: quote.leverage,
     tvlUsd,
     availableLiquidityUsd: available,
     ...(row?.utilizationPct != null ? { utilizationPct: row.utilizationPct } : {}),

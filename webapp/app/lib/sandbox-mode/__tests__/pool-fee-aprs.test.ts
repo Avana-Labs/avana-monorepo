@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { poolPairKey, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
 import { sandboxLoopMarkets } from "../loop-markets"
 
 /** Sandbox pool fee APRs: one 30-day figure per pair, read by the Loop markets and the Borrow pools alike. */
@@ -22,6 +24,26 @@ describe("Sandbox pool fee APRs", () => {
     expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(0.084, 6)
     expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(0.066, 6)
     expect(loop("wbtc-usdt").swapFeeApr).toBeGreaterThan(0.2)
+  })
+
+  it("keeps every Loop market's shown Net APY within 25%, each market still listed", () => {
+    const markets = sandboxLoopMarkets()
+    expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
+    for (const market of markets) {
+      expect(market.netApyAtMax, market.id).toBeLessThanOrEqual(0.25 + 1e-9)
+      expect(market.netApyAtMax, market.id).toBeGreaterThan(0)
+      expect(market.targetLeverage, market.id).toBeGreaterThanOrEqual(1)
+      expect(market.targetLeverage, market.id).toBeLessThanOrEqual(market.maxLeverage + 1e-9)
+    }
+    // The two that read 70.74% and 69.24% before the cap.
+    expect(loop("eth-usdt").netApyAtMax).toBeLessThanOrEqual(0.25)
+    expect(loop("eth-gho").netApyAtMax).toBeLessThanOrEqual(0.25)
+    // A row quoted at 1x reads its Net APY as its Fee APR; the market keeps the design record's fee APR.
+    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe(loopMarketToRow(loop("eth-usdt")).apy)
+    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(0.348, 6)
+    expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.40%")
+    // Capped markets do not all read one figure.
+    expect(new Set(markets.map((market) => market.netApyAtMax.toFixed(4))).size).toBeGreaterThan(3)
   })
 
   it("lists the Borrow pools of the same pair at the same fee APR", async () => {

@@ -3,10 +3,13 @@ import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borro
 import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
 import {
   LOOP_BAND_FEE_MULTIPLIER,
+  SHOWN_NET_APY_CAP,
+  loopCappedQuote,
   loopHeadline,
+  loopMarketSeed,
   loopMarketToRow,
-  loopNetApy,
   loopQuoteBand,
+  shownNetApyCap,
 } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopNetApySeries, LoopPageData } from "@/app/lib/loop-system/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
@@ -142,15 +145,10 @@ export function loopPreviewBorrowApy(market: Pick<LoopMarket, "debt">): number |
 }
 
 /** No preview Net APY reads above this (0..1). See the note at the top of the file. */
-export const PREVIEW_NET_APY_CAP = 0.25
-
-/** How far below the cap a market's own cap may sit (0..1), so capped markets do not all read one figure. */
-const PREVIEW_NET_APY_CAP_SPREAD = 0.06
+export const PREVIEW_NET_APY_CAP = SHOWN_NET_APY_CAP
 
 /** A market's own preview cap (0..1), 19% to 25%: the same figure for the same market on every render. */
-export function previewNetApyCap(marketId: string): number {
-  return PREVIEW_NET_APY_CAP - ((seedOf(marketId) % 600) / 600) * PREVIEW_NET_APY_CAP_SPREAD
-}
+export const previewNetApyCap = shownNetApyCap
 
 type PreviewQuoteMarket = Pick<
   LoopMarket,
@@ -169,12 +167,7 @@ export function loopPreviewQuote(
   if (bandApr == null) return null
   const borrowApy = loopPreviewBorrowApy(market) ?? market.debt.borrowApy
   const { targetLeverage } = loopHeadline(bandApr, borrowApy, market.collateralFactor, market.category, market.maxLeverage)
-  const cap = previewNetApyCap(market.id)
-  const feeApr = Math.min(bandApr, cap)
-  // Net APY = fee × L − borrow × (L − 1) grows with L only while fees beat the borrow cost; there the cap sets L.
-  const capLeverage = feeApr > borrowApy ? (cap - borrowApy) / (feeApr - borrowApy) : Number.POSITIVE_INFINITY
-  const leverage = Math.max(1, Math.min(targetLeverage, capLeverage))
-  const netApy = loopNetApy(feeApr, borrowApy, leverage)
+  const { feeApr, leverage, netApy } = loopCappedQuote(market.id, bandApr, borrowApy, targetLeverage)
   return Number.isFinite(netApy) ? { feeApr, borrowApy, leverage, netApy } : null
 }
 
@@ -183,15 +176,8 @@ export function loopPreviewNetApy(market: PreviewQuoteMarket): number | null {
   return loopPreviewQuote(market)?.netApy ?? null
 }
 
-/** FNV-1a of the market id: the same line for the same market on every render, server and client alike. */
-function seedOf(id: string): number {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash
-}
+/** The same line for the same market on every render, server and client alike. */
+const seedOf = loopMarketSeed
 
 /**
  * A market's preview line (percent, oldest first), ending at `endValue` at `now`: the Sandbox Featured reference line its
