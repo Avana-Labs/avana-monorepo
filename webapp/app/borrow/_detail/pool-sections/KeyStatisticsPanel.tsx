@@ -23,6 +23,14 @@ export type KeyStat = {
   tooltip?: string
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
+  /** Preview (M34): the value is the market's preview figure; the label says so. */
+  preview?: boolean
+}
+
+/** Preview (M34): the small muted "Preview" after a figure's label. */
+function PreviewMark({ preview }: { preview?: boolean }) {
+  const { t } = useTranslation()
+  return preview ? <span data-preview-label="">· {t("Preview")}</span> : null
 }
 
 export type KeyStatGroup = { id: string; label: ReactNode; rows: readonly KeyStat[] }
@@ -55,6 +63,7 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
           <article key={stat.id} className="min-w-0">
             <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
               {t(stat.label)}
+              <PreviewMark preview={stat.preview} />
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>{value}</div>
@@ -99,6 +108,7 @@ export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
                     )}
                   >
                     {t(stat.label)}
+                    <PreviewMark preview={stat.preview} />
                     {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
                   </dt>
                   <dd className={cn("text-right", LIST_TEXT_NUMERIC_CLASS)}>

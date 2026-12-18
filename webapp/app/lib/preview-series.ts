@@ -37,8 +37,10 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  *
  * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
  * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-model.ts,
- * components/hot-markets/hot-markets-card.tsx,
+ * components/hot-markets/hot-markets-card.tsx, portfolio-2/for-you.tsx,
  * lib/detail-page/collateral-bands-server.ts, borrow/components/collateral-pools-table.tsx, borrow/borrow-page-hero.tsx,
+ * borrow/markets/[marketId]/page.tsx and pool-detail-client.tsx, lib/borrow-detail/pool-key-stats.ts and types.ts,
+ * borrow/_detail/pool-sections/KeyStatisticsPanel.tsx,
  * components/preview-figure.tsx, loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
  * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
  */

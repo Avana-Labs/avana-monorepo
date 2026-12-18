@@ -239,7 +239,8 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           phoneFigure === "utilization" ? (
             <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
-            formatApy((pool.aprMin + pool.aprMax) / 2)
+            // Preview (M34): a new chain's pool names its preview Fee APR on a phone too.
+            <PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>
           ) : phoneFigure === "ltv" ? (
             formatLtvPct(pool.ltv)
           ) : (
