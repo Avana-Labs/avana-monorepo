@@ -276,7 +276,7 @@ export function PledgedLiquidityIncrease({
       })
       setStage("review")
     } catch (error) {
-      setFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      setFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
     } finally {
       setBusy(false)
       pending.current = false
@@ -335,7 +335,7 @@ export function PledgedLiquidityIncrease({
     } catch (error) {
       // Every failure reads the same: the review again, and the failure notice under its buttons.
       if (isUserRejection(error)) reportWalletCancelled(true)
-      else reportActionFailure(error instanceof Error && !("shortMessage" in error) ? error.message : t("The increase could not be completed. Check the network and try again."))
+      else reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
       setStage("review")
     } finally {
       setBusy(false)
@@ -489,4 +489,12 @@ export function PledgedLiquidityIncrease({
       ) : null}
     </div>
   )
+}
+
+/** The chain's own reason (viem's short message, e.g. the revert reason) before the generic line: never "check the network" for a revert. */
+function increaseFailure(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "shortMessage" in error && typeof error.shortMessage === "string" && error.shortMessage) {
+    return error.shortMessage
+  }
+  return error instanceof Error && error.message ? error.message : fallback
 }
