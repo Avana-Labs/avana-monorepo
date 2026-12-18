@@ -4,7 +4,7 @@ import Image from "next/image"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { getTokenIconMeta, type TokenIconMeta } from "@/app/lib/token-icons"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 import { TOKEN_ICON_TABLE_PX, type TokenIconTableSize } from "@/app/lib/token-icon-sizes"
 
@@ -71,7 +71,7 @@ export function TokenIcon({
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
           onError={() => setFailed(true)}
-          unoptimized
+          loader={iconPassThroughLoader}
         />
       ) : (
         fallbackLabel

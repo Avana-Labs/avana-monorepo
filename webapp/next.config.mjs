@@ -31,6 +31,9 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "1"
 
 // NOTE: Content-Security-Policy is set per-request in proxy.ts so it can carry a nonce and
 // drop `script-src 'unsafe-inline'` in production. The remaining static security headers stay here.
+export const IMMUTABLE_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
+export const IMMUTABLE_ICON_SOURCES = ["/asset-icons/:path*", "/stock-Icons/:path*"]
+
 const securityHeaders = [
   {
     key: "Strict-Transport-Security",
@@ -142,6 +145,9 @@ const nextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      // Token icons never change in place: a changed icon bumps LOCAL_ICON_VERSION (its `?v=` query),
+      // so browsers and the CDN keep them for a year without revalidating.
+      ...IMMUTABLE_ICON_SOURCES.map((source) => ({ source, headers: [IMMUTABLE_CACHE_HEADER] })),
     ]
   },
   distDir: process.env.AVANA_NEXT_DIST_DIR || ".next",

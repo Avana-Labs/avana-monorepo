@@ -55,7 +55,7 @@ const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => o
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
@@ -124,7 +124,7 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
           className="h-full w-full object-contain"
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
-          unoptimized
+          loader={iconPassThroughLoader}
         />
       </span>
     )

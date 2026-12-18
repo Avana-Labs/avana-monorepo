@@ -123,3 +123,14 @@ export function sizedLocalIconSrc(src: string, cssPx: number): string {
     LOCAL_ICON_VARIANT_WIDTHS[LOCAL_ICON_VARIANT_WIDTHS.length - 1]
   return `/${match[1]}/w${width}/${match[2]}.webp`
 }
+
+/** Bump when any icon file changes: icons are served immutable, so this query is their cache key. */
+export const LOCAL_ICON_VERSION = "1"
+
+/**
+ * next/image loader for icons that render as-is. Unlike `unoptimized`, a custom loader keeps Next from
+ * appending `?dpl=<deployment>` to local URLs, so a new deploy does not refetch every immutable icon.
+ */
+export function iconPassThroughLoader({ src }: { src: string }): string {
+  return src.startsWith("/") && !src.startsWith("//") ? `${src}?v=${LOCAL_ICON_VERSION}` : src
+}
