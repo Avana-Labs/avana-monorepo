@@ -165,16 +165,28 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(link.querySelector("[data-pending]")).not.toBeNull()
   })
 
-  it("adds nothing for final statuses", () => {
+  it("adds nothing for the final statuses an indexed row already says", () => {
     state.intents = [
       intent(H1, "approve", "confirmed"),
       intent(H2, "borrow", "indexed"),
-      intent(`0x${"3".repeat(64)}`, "repay", "failed"),
       intent(`0x${"4".repeat(64)}`, "repay", "dropped"),
     ]
     renderActivity()
     expect(screen.queryByTestId("activity-intent-row")).toBeNull()
     expect(screen.getByText("No recent activity.")).toBeInTheDocument()
+  })
+
+  it("shows a reverted transaction as a Failed row with its hash, and a confirmed Swap page swap after a reload", () => {
+    state.intents = [intent(H1, "swap", "failed"), intent(H2, "swap", "confirmed")]
+    renderActivity()
+    const [failed, swapped] = screen.getAllByTestId("activity-intent-row")
+    expect(failed).toHaveAttribute("data-status", "failed")
+    expect(failed).toHaveTextContent("Swap")
+    expect(failed).toHaveTextContent("Failed")
+    expect(failed).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
+    expect(swapped).toHaveAttribute("data-status", "confirmed")
+    expect(swapped).toHaveTextContent("Swap")
+    expect(swapped).not.toHaveTextContent("Failed")
   })
 
   it("reads no intents in Sandbox", () => {

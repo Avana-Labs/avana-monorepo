@@ -3,8 +3,9 @@ import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-row
 /**
  * The wallet's in-flight transactions in the Activity list (QA F-050: no separate Pending / Confirmed card). services/
  * convex follows each transaction the app sends (`intents.listForWallet`): "pending" while sent and not mined,
- * "included" once mined and until the indexer's finalized export carries it. Final statuses (indexed, confirmed, failed,
- * dropped) add nothing here: the indexed row, or the session's own failed row, already says it.
+ * "included" once mined and until the indexer's finalized export carries it. A reverted transaction ("failed") stays
+ * as a Failed row with its hash, whatever page sent it. The other final statuses (indexed, confirmed, dropped) add
+ * nothing here: the indexed row already says it.
  *
  * One transaction is one row. An in-flight transaction that a session or indexed row already shows marks that row
  * Pending while it is not mined; one no row shows yet (the page was reloaded right after the action, or an approval)
@@ -21,7 +22,7 @@ export type WalletIntent = {
   href?: string
 }
 
-export type InFlightStatus = "pending" | "included" | "confirmed"
+export type InFlightStatus = "pending" | "included" | "confirmed" | "failed"
 
 /** An in-flight transaction no Activity row shows yet. */
 export type IntentActivityRow = {
@@ -53,10 +54,10 @@ const ACTIVITY_KIND: Readonly<Record<string, string>> = {
 }
 
 /**
- * Umbrella actions are not in the indexer's export, so their intent is their only Activity row: it stays once the
- * transaction confirms.
+ * Umbrella actions and swaps are not in the indexer's export, so their intent is their only Activity row after a
+ * reload: it stays once the transaction confirms.
  */
-const UMBRELLA_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards"])
+const KEPT_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards", "swap"])
 
 const LABEL: Readonly<Record<string, string>> = {
   approve: "Approve",
@@ -89,7 +90,9 @@ export function intentLabel(kind: string): string {
 
 function inFlight(intent: WalletIntent): boolean {
   if (intent.status === "pending" || intent.status === "included") return true
-  return UMBRELLA_INTENTS.has(intent.kind) && (intent.status === "confirmed" || intent.status === "indexed")
+  // A reverted approval is not an action of its own: the action it was sent for says what failed.
+  if (intent.status === "failed") return intent.kind !== "approve"
+  return KEPT_INTENTS.has(intent.kind) && (intent.status === "confirmed" || intent.status === "indexed")
 }
 
 const lower = (hash: string) => hash.toLowerCase()

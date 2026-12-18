@@ -51,15 +51,33 @@ describe("in-flight intents in Activity (QA F-050)", () => {
     expect(intentRows).toEqual([])
   })
 
-  it("adds nothing for final statuses", () => {
+  it("adds nothing for the final statuses an indexed row already says", () => {
     const { intentRows, pendingHashes } = mergeInFlightIntents(
-      ["indexed", "confirmed", "failed", "dropped"].map((status, i) =>
-        intent(`0x${String(i + 4).repeat(64)}`, "borrow", status),
-      ),
+      ["indexed", "confirmed", "dropped"].map((status, i) => intent(`0x${String(i + 4).repeat(64)}`, "borrow", status)),
       [],
     )
     expect(intentRows).toEqual([])
     expect(pendingHashes.size).toBe(0)
+  })
+
+  it("keeps a reverted transaction as a Failed row with its hash, a reverted approval aside", () => {
+    const { intentRows, pendingHashes } = mergeInFlightIntents(
+      [intent(H1, "swap", "failed"), intent(H2, "approve", "failed")],
+      [],
+    )
+    expect(intentRows.map(({ txHash, status, label }) => ({ txHash, status, label }))).toEqual([
+      { txHash: H1, status: "failed", label: "Swap" },
+    ])
+    expect(pendingHashes.size).toBe(0)
+    // The session's own failed row for the same hash stays the only one.
+    expect(mergeInFlightIntents([intent(H1, "swap", "failed")], [{ txHash: H1, kind: "swap" }]).intentRows).toEqual([])
+  })
+
+  it("keeps a Swap page swap once confirmed: swaps are not indexed", () => {
+    const { intentRows } = mergeInFlightIntents([intent(H1, "swap", "confirmed"), intent(H2, "borrow", "confirmed")], [])
+    expect(intentRows.map(({ txHash, status, label }) => ({ txHash, status, label }))).toEqual([
+      { txHash: H1, status: "confirmed", label: "Swap" },
+    ])
   })
 
   it("keeps a row for an approval next to its action's row", () => {

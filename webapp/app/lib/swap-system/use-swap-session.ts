@@ -2,7 +2,9 @@
 
 import { useCallback, useMemo, useState } from "react"
 import type { Address } from "viem"
+import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useRouterAddresses } from "@/app/lib/routers/router-addresses"
@@ -184,6 +186,14 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       else if (cow?.execution) record = await sendSwap(cow.execution, quote, walletId)
       else throw new Error(TRANSACTIONS_UNAVAILABLE)
       setState((current) => ({ ...current, transactions: [record, ...current.transactions] }))
+      // After a reload the swap's Activity row is its followed transaction (swaps are not indexed): name its token.
+      if (record.swapTransactionHash) {
+        const symbol = SWAP_ASSETS.find((asset) => asset.id === record.inputAssetId)?.symbol ?? record.inputAssetId.toUpperCase()
+        rememberIntentToken(record.swapTransactionHash, {
+          symbol,
+          amountLabel: formatActivityTokenAmount(record.inputAmount, symbol),
+        })
+      }
       refreshWalletBalances()
       return record
     },

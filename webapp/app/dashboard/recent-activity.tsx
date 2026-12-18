@@ -250,7 +250,8 @@ const NO_INTENTS: readonly WalletIntent[] = []
 function useWalletIntents(walletId: string | null | undefined, sandbox: boolean): readonly WalletIntent[] {
   const { isAuthenticated } = useConvexAuth()
   const wallet = !sandbox && hasConvexClient && walletId && isAddress(walletId, { strict: false }) ? walletId : null
-  const intents = useQuery(api.intents.listForWallet, wallet && isAuthenticated ? { wallet } : "skip") as
+  // The newest 100 (the most `intents.listForWallet` returns): confirmed swaps and reverted transactions stay as rows.
+  const intents = useQuery(api.intents.listForWallet, wallet && isAuthenticated ? { wallet, limit: 100 } : "skip") as
     readonly WalletIntent[] | undefined
   return intents ?? NO_INTENTS
 }
@@ -258,6 +259,7 @@ function useWalletIntents(walletId: string | null | undefined, sandbox: boolean)
 type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
+const isHash = (value: string) => /^0x[0-9a-fA-F]{64}$/.test(value)
 
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
 function intentTitle(row: IntentActivityRow, label: string) {
@@ -450,12 +452,14 @@ export function RecentActivity({
   /** A row's figure: an in-flight transaction's amount from its receipt (else its short hash), else its amount. */
   const value = (item: FeedItem) =>
     item.type === "intent"
-      ? item.row.token?.amountLabel
+      ? item.row.token?.amountLabel && item.row.status !== "failed"
         ? showDollarAmounts
           ? (usdFromTokenAmountLabel(item.row.token.amountLabel, priceFor) ?? item.row.token.amountLabel)
           : MASK
         : shortHash(item.row.txHash)
-      : amount(item.row)
+      : item.row.status === "failed" && isHash(item.row.txHash)
+        ? shortHash(item.row.txHash)
+        : amount(item.row)
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
@@ -498,6 +502,8 @@ export function RecentActivity({
           <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
             {shownItems.map((item) => {
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
+              // A reverted transaction says so, with its hash as the row's figure.
+              const failed = item.row.status === "failed"
               const age = formatRelativeTime(
                 item.row.at,
                 item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
@@ -571,7 +577,9 @@ export function RecentActivity({
                         )}
                       >
                         {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
-                        <span className="truncate">{pending ? t("Pending") : panel ? value(item) : age}</span>
+                        <span className="truncate">
+                          {pending ? t("Pending") : failed ? `${t("Failed")} · ${age}` : panel ? value(item) : age}
+                        </span>
                       </div>
                     </div>
                     {panel ? (
@@ -657,7 +665,10 @@ export function RecentActivity({
                         {label}
                       </div>
                       <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">
-                        {[intent.status === "pending" ? t("Pending") : null, formatRelativeTime(intent.at)]
+                        {[
+                          intent.status === "pending" ? t("Pending") : intent.status === "failed" ? t("Failed") : null,
+                          formatRelativeTime(intent.at),
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </div>
@@ -730,7 +741,7 @@ export function RecentActivity({
                       {pending ? <PendingDot /> : null}
                       <span className="truncate">
                         {[
-                          pending ? t("Pending") : null,
+                          pending ? t("Pending") : row.status === "failed" ? t("Failed") : null,
                           t(kindLabel(row)),
                           // A sub-label repeating the kind read "Claim · Claim".
                           row.secondaryLabel && row.secondaryLabel.toLowerCase() !== kindLabel(row).toLowerCase()
