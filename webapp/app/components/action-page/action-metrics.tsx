@@ -453,6 +453,21 @@ export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
  * network cost. "Show more" under the fee opens the rest: the market first, then the product's detail rows (the
  * longer before → after rows) in its order. The health factor keeps its own bar above the card.
  */
+/**
+ * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
+ * fact the action changes, the health factor with its bar. `rest` is the summary without those rows and without the
+ * before → after facts the action leaves as they were.
+ */
+export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: ActionMetricRow[]; rest: ActionMetricRow[] } {
+  const lead: ActionMetricRow[] = []
+  const rest: ActionMetricRow[] = []
+  for (const row of metrics) {
+    if (!row.before || !row.after) rest.push(row)
+    else if (row.before !== row.after || row.liveUsd) lead.push({ ...row, priority: undefined })
+  }
+  return { lead, rest }
+}
+
 export function actionSummaryRows(
   preview: ActionPreviewUi,
   options: { showMetrics?: boolean; showFee?: boolean } = {},

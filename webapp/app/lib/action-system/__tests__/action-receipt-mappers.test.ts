@@ -125,8 +125,8 @@ describe("lend APY rows", () => {
   it("keeps the earnings rows of a first deposit under Show more, next to the Deposit APY row", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
-    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "rewards", "rewards-earned", "total-earned"])
-    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value"])
+    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "wallet-balance", "rewards", "rewards-earned", "total-earned"])
+    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value", "wallet-balance"])
   })
 
   // C22 (3 Dec 2026): Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.

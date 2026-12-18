@@ -589,6 +589,7 @@ export function LendActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
+          leadBeforeAfter
           hideHeader
           amountLabel={descriptor.primaryVerb}
           preview={previewUi}

@@ -441,6 +441,7 @@ export function PledgedLiquidityIncrease({
       {stage === "review" && quotedPreview ? (
         <ActionReviewStage
           title="Review increase"
+          leadBeforeAfter
           hideHeader
           preview={quotedPreview}
           amountLabel={symbols?.[1]}
