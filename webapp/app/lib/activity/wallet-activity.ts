@@ -134,7 +134,8 @@ function lendRow(row: WalletActivityRowLike, slug: string): PortfolioActivityRow
 
 /** A faucet grant (test gas, tokens or an LP sent to the wallet): no market page, no USD value. */
 function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
-  const symbol = row.tokenSymbol ?? "ETH"
+  // Never a made-up "ETH": an LP grant names its pair ("USDC/USDT LP"); a row without a symbol says what it was.
+  const symbol = row.tokenSymbol ?? row.tokenAmountLabel?.split(" ").slice(1).join(" ") ?? "Test funds"
   return {
     id: row.id,
     at: row.at,
