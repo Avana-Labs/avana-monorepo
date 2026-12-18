@@ -2403,6 +2403,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "质押 {symbol}",
   "Can't load": "无法加载",
   "Not found": "未找到",
+  "Activity filters": "活动筛选",
+  "Market not found": "未找到市场",
   "No response": "无响应",
   "Deposits paused": "存款已暂停",
   "Withdrawals paused": "提款已暂停",
@@ -2572,6 +2574,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "按名称、符号或池搜索",
   "No {pair} LP": "无 {pair} LP",
   "How does Umbrella staking work?": "Umbrella 质押如何运作？",
+  "Wallets ranked by points.": "按积分排名的钱包。",
+  "Connect a wallet to see your rank.": "连接钱包以查看您的排名。",
+  "Points earned": "已获积分",
+  "Quests done": "已完成任务",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "您的钱包中仍有一笔交易在等待。请在钱包中确认或拒绝。",
 }
 
 export default dict

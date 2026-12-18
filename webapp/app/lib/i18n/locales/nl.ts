@@ -2399,6 +2399,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} staken",
   "Can't load": "Laden mislukt",
   "Not found": "Niet gevonden",
+  "Activity filters": "Activiteitsfilters",
+  "Market not found": "Markt niet gevonden",
   "No response": "Geen reactie",
   "Deposits paused": "Stortingen gepauzeerd",
   "Withdrawals paused": "Opnames gepauzeerd",
@@ -2571,6 +2573,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Zoek op naam, symbool of pool",
   "No {pair} LP": "Geen {pair}-LP",
   "How does Umbrella staking work?": "Hoe werkt staken in Umbrella?",
+  "Wallets ranked by points.": "Wallets gerangschikt op punten.",
+  "Connect a wallet to see your rank.": "Verbind een wallet om je rang te zien.",
+  "Points earned": "Verdiende punten",
+  "Quests done": "Voltooide opdrachten",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "Er wacht nog een transactie in je wallet. Bevestig of weiger die daar.",
 }
 
 export default dict

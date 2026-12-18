@@ -42,6 +42,20 @@ describe("browser RPC relay", () => {
     expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/"])
   })
 
+  // Loop checks a pledge and its loop together with eth_simulateV1 (one wallet confirmation). The relay refused it,
+  // so the Loop page fell back to "Pledge first" (17 Dec Sepolia run).
+  it("relays eth_simulateV1, and asks the next node when the first does not know the method", async () => {
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async (url: string) =>
+      url.startsWith("https://free.test")
+        ? new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32601, message: "the method eth_simulateV1 does not exist/is not available" } }))
+        : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: [{ calls: [{ status: "0x1", returnData: "0x" }] }] })),
+    )
+    const res = await POST(call({ jsonrpc: "2.0", id: 9, method: "eth_simulateV1", params: [{ blockStateCalls: [{ calls: [] }] }, "latest"] }), ctx)
+    expect(await res.json()).toMatchObject({ id: 9, result: [{ calls: [{ status: "0x1" }] }] })
+    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key"])
+  })
+
   it("refuses sends and never shows the node URL", async () => {
     const { POST } = await import("../route")
     const res = await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_sendRawTransaction", params: ["0x"] }), ctx)

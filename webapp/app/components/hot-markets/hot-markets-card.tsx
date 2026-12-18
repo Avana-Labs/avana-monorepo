@@ -7,7 +7,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LIST_CAPTION_CLASS, RAIL_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { LIST_CAPTION_CLASS, RAIL_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HOT_MARKET_LIMIT, hotMarketCaption, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
@@ -81,6 +81,12 @@ function HotMarketsFrame({
         <h2 id="hot-markets-title" className={RAIL_TITLE_CLASS}>
           {t("Hot markets")}
         </h2>
+        {/* Preview (M34): one label for the section while a row shows its preview, so each row keeps to two lines. */}
+        {!loading && markets.some((market) => market.preview) ? (
+          <span className={cn(STAT_LABEL_CLASS, "whitespace-nowrap")} data-preview-label="">
+            {t("Preview")}
+          </span>
+        ) : null}
       </div>
       {loading ? (
         <ul className="divide-y divide-border" aria-hidden>
@@ -174,7 +180,8 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}
         </div>
-        {change != null ? (
+        {/* A change that rounds to 0.00% says nothing: the row shows its APY alone. */}
+        {change != null && Math.abs(change) >= 0.005 ? (
           <div className={cn("text-[12px] leading-4", up ? "text-success" : "text-danger")} data-hot-market-change="">
             {up ? "\u25B2" : "\u25BC"} {formatApy(Math.abs(change))}
           </div>

@@ -55,11 +55,12 @@ const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => o
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { AssetCell } from "@/app/components/asset-cell"
+import { PreviewFigure } from "@/app/components/preview-figure"
 import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
@@ -78,6 +79,8 @@ type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   availableLiquidityLabel?: string
   availableLiquiditySecondaryLabel?: string
   availableLiquiditySortValue?: number
+  /** Preview (M34): the APY is the market's preview figure. */
+  preview?: boolean
 }
 type AssetGroup = LendPageData["assetGroups"][number]
 const LEND_PAGE_SIZE = 12
@@ -121,7 +124,7 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
           className="h-full w-full object-contain"
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
-          unoptimized
+          loader={iconPassThroughLoader}
         />
       </span>
     )
@@ -220,14 +223,15 @@ function AssetRowView({
               size="sm"
             />
           ) : phoneFigure === "apy" ? (
-            (row.supplyApyLabel ?? row.apy)
+            <PreviewFigure preview={row.preview}>{row.supplyApyLabel ?? row.apy}</PreviewFigure>
           ) : phoneFigure === "available" ? (
             redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
           ) : (
             depositsUsd
           )
         }
-        desktop={row.supplyApyLabel ?? row.apy}
+        // Preview (M34): a new chain's market names its preview APY.
+        desktop={<PreviewFigure preview={row.preview}>{row.supplyApyLabel ?? row.apy}</PreviewFigure>}
       />
     </td>
 

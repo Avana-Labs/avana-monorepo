@@ -65,7 +65,12 @@ export function ActionSuccessStage({
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
   const tokenAmount = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord)
-  const pairMatch = receipt?.amountLabel.match(PAIR) ?? (tokenAmount ? null : receipt?.marketValue?.trim().match(PAIR))
+  // A removed LP's two payouts ("250.03 USDC + 249.94 USDT") show both tokens too.
+  const TWO_TOKENS = /([A-Za-z][A-Za-z0-9.-]*)\s\+\s\S+\s([A-Za-z][A-Za-z0-9.-]*)$/
+  const pairMatch =
+    receipt?.amountLabel.match(PAIR) ??
+    receipt?.amountLabel.match(TWO_TOKENS) ??
+    (tokenAmount ? null : receipt?.marketValue?.trim().match(PAIR))
   const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
   // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no
@@ -95,6 +100,7 @@ export function ActionSuccessStage({
     amountUsd: receipt?.amountUsd ?? null,
     rateLabel: receipt?.rateLabel ?? null,
     rateValue: receipt?.rateValue ?? null,
+    ratePreview: receipt?.ratePreview,
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,

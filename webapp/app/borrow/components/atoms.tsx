@@ -6,7 +6,7 @@ import { EnhancedGraph } from "@/app/components/enhanced-graph"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 type TokenBubbleSize = "xs" | "sm" | "md" | "table" | "lg" | "xl"
 
@@ -67,7 +67,7 @@ export function TokenBubble({
           fetchPriority={eager ? "high" : undefined}
           decoding="async"
           onError={() => setImgFailed(true)}
-          unoptimized
+          loader={iconPassThroughLoader}
         />
       ) : (
         visual.shortLabel

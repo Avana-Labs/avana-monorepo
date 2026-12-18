@@ -7,6 +7,7 @@ import { DetailSidebarSession } from "@/app/components/action-page/detail-sideba
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
+import { withLendPreviewSupplyApy } from "@/app/lib/lend-detail/detail-base"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { LendHero, LendHeroIdentity, LendHeroLinks, LendSidebar } from "@/app/lend/_detail"
 import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -74,7 +75,11 @@ export function LendMarketDetailClient({ detail }: Props) {
   // reserve factor and the collateral parameters belong to the Borrow side, so they are not shown here.
   const supplierDetail = React.useMemo(() => {
     const keep = new Set(["price", "available", "supplyApy"])
-    const stats = detail.quickStats.filter((stat) => keep.has(stat.id))
+    // Preview (M34): the Supply APY is the market's preview figure, labelled, as on the Earn list.
+    const stats = withLendPreviewSupplyApy(
+      detail.quickStats.filter((stat) => keep.has(stat.id)),
+      detail.row,
+    )
     const capacity = normalizeGovernanceParameters(detail.about)?.parameters.find((p) => p.id === "depositCapacity")
     if (capacity?.value && capacity.value !== "—") {
       stats.push({ id: "depositCapacity", label: "Deposit capacity", value: capacity.value })

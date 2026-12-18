@@ -24,6 +24,9 @@ const READ_METHODS = new Set([
   "eth_getTransactionCount",
   "eth_getTransactionReceipt",
   "eth_maxPriorityFeePerGas",
+  // A read: it runs calls against the head and sends nothing. Loop needs it to check a pledge and a loop together
+  // (one wallet confirmation), and Increase to check its batch.
+  "eth_simulateV1",
   "net_version",
 ])
 
@@ -71,7 +74,9 @@ function allowed(visitor: string, calls: number, now = Date.now()): boolean {
 function unusable(status: number, reply: Reply | null): boolean {
   if (status === 429 || status >= 500 || status === 401 || status === 403 || reply === null) return true
   const message = JSON.stringify(reply.error ?? "").slice(0, 300)
-  return /rate limit|too many requests|capacity|exceed|limit reached|pruned/i.test(message)
+  // A node that does not know a method (a free node without eth_simulateV1) hands over to the next one.
+  if ((reply.error as { code?: unknown } | undefined)?.code === -32601) return true
+  return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
 /** Asks each node in order until one gives a usable answer; the last node's answer otherwise. */

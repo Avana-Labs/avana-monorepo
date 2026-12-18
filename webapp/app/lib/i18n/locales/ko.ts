@@ -2355,6 +2355,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} 스테이크",
   "Can't load": "불러올 수 없음",
   "Not found": "찾을 수 없음",
+  "Activity filters": "활동 필터",
+  "Market not found": "마켓을 찾을 수 없음",
   "No response": "응답 없음",
   "Deposits paused": "예치 일시중지",
   "Withdrawals paused": "출금 일시중지",
@@ -2527,6 +2529,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "이름, 심볼 또는 풀로 검색",
   "No {pair} LP": "{pair} LP 없음",
   "How does Umbrella staking work?": "Umbrella 스테이킹은 어떻게 작동하나요?",
+  "Wallets ranked by points.": "포인트순 지갑 순위.",
+  "Connect a wallet to see your rank.": "지갑을 연결해 순위를 확인하세요.",
+  "Points earned": "획득 포인트",
+  "Quests done": "완료한 퀘스트",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "지갑에서 거래가 아직 대기 중입니다. 지갑에서 승인하거나 거부하세요.",
 }
 
 export default dict

@@ -2399,6 +2399,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Стейкать {symbol}",
   "Can't load": "Не удалось загрузить",
   "Not found": "Не найдено",
+  "Activity filters": "Фильтры активности",
+  "Market not found": "Рынок не найден",
   "No response": "Нет ответа",
   "Deposits paused": "Депозиты приостановлены",
   "Withdrawals paused": "Вывод приостановлен",
@@ -2571,6 +2573,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Поиск по названию, символу или пулу",
   "No {pair} LP": "Нет LP {pair}",
   "How does Umbrella staking work?": "Как работает стейкинг в Umbrella?",
+  "Wallets ranked by points.": "Кошельки по количеству баллов.",
+  "Connect a wallet to see your rank.": "Подключите кошелёк, чтобы увидеть своё место.",
+  "Points earned": "Заработано баллов",
+  "Quests done": "Выполнено заданий",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "В вашем кошельке всё ещё ожидает транзакция. Подтвердите или отклоните её там.",
 }
 
 export default dict

@@ -375,7 +375,19 @@ export function allTokenIconMetas(): readonly TokenIconMeta[] {
   return Object.values(TOKEN_MAP)
 }
 
+/**
+ * Reward points ("1,000 PTS" on the Redeem chip and receipt) are not a token: they show the Rewards cards' stacked
+ * coins, never a gray "PTS" circle. Kept out of `TOKEN_MAP`, so no token list offers it.
+ */
+const POINTS_ICON: TokenIconMeta = {
+  symbol: "PTS",
+  iconUrl: "/asset-rewards/7.png",
+  bgClass: "bg-transparent",
+  textClass: "text-foreground",
+}
+
 export function getTokenIconMeta(symbol: string): TokenIconMeta {
+  if (symbol.toUpperCase() === "PTS") return POINTS_ICON
   const mapped = TOKEN_MAP[symbol] ?? TOKEN_MAP[symbol.toUpperCase()]
   if (mapped) return mapped
 

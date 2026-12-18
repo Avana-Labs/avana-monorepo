@@ -41,6 +41,7 @@ import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/ac
 import { formatTokenAmount } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
 
 
@@ -380,14 +381,11 @@ export function HomeSwapAction() {
       })
       setStage("success")
     } catch (error) {
-      // A rejection in the wallet goes quietly back to the form with the amounts kept, as Uniswap does (#41).
+      // Every failure reads the same: the review again with the amounts kept, and the failure notice under its buttons.
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) {
-        setStage("configure")
-        return
-      }
-      setOutcome({ tone: "error", message: actionErrorMessage(error, t("Swap failed.")) })
-      setStage("error")
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
+      else reportActionFailure(actionErrorMessage(error, t("Swap failed.")))
+      setStage("review")
     } finally {
       setIsPending(false)
     }

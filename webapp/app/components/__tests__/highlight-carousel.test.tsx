@@ -58,6 +58,35 @@ describe("HighlightCarousel", () => {
     expect(track.style.transform).toBe("translate3d(-1px, 0, 0)")
   })
 
+  // Loop Featured (17 Dec): a drifting row showed its first card cut off on the left a few seconds after the page opened.
+  it("rests whole cards on a card edge, then moves one whole card on", () => {
+    const { container } = render(
+      <HighlightCarousel
+        wholeCards
+        durationSeconds={10}
+        renderSequence={() => (
+          <>
+            <div>One</div>
+            <div>Two</div>
+          </>
+        )}
+      />,
+    )
+    const track = (container.firstElementChild as HTMLDivElement).firstElementChild as HTMLDivElement
+    const x = () => Number(/translate3d\((-?[\d.]+)px/.exec(track.style.transform)?.[1] ?? "NaN")
+
+    // Two cards in a 380px sequence: one card is 190px. The rest is 10 s / 2 cards = 5 s, in frames of 50 ms at most.
+    let time = 1_000
+    runNextFrame(time)
+    for (let frame = 0; frame < 99; frame += 1) runNextFrame((time += 50))
+    expect(Math.abs(x())).toBe(0)
+    // The rest ends: the row eases one card to the left and stops on its edge.
+    for (let frame = 0; frame < 12; frame += 1) runNextFrame((time += 50))
+    expect(x()).toBe(-190)
+    for (let frame = 0; frame < 20; frame += 1) runNextFrame((time += 50))
+    expect(x()).toBe(-190)
+  })
+
   it("stops scheduling frames while hovered and resumes from the same position", () => {
     const { container } = render(<HighlightCarousel durationSeconds={38} renderSequence={() => <div>Market</div>} />)
     const viewport = container.firstElementChild as HTMLDivElement

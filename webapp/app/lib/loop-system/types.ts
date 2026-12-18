@@ -134,6 +134,10 @@ export type LoopMarketRow = {
   category?: LoopCategory | null
   /** The pool's swap-fee APR (donations excluded), formatted. */
   swapFeeApr?: string
+  /** Preview (M34): the row's Net APY is its preview figure; the other two say its Fee APR and Borrow APY are too. */
+  preview?: boolean
+  previewFeeApr?: boolean
+  previewBorrowApy?: boolean
   /** Pool pair label ("USDC / USDT"): the collateral is the pledged NFT of this pool. */
   protocol: string
   protocolName?: string

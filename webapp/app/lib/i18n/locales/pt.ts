@@ -2448,6 +2448,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Fazer stake de {symbol}",
   "Can't load": "Falha ao carregar",
   "Not found": "Não encontrado",
+  "Activity filters": "Filtros de atividade",
+  "Market not found": "Mercado não encontrado",
   "No response": "Sem resposta",
   "Deposits paused": "Depósitos pausados",
   "Withdrawals paused": "Saques pausados",
@@ -2619,6 +2621,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Busque por nome, símbolo ou pool",
   "No {pair} LP": "Sem LP {pair}",
   "How does Umbrella staking work?": "Como funciona o staking no Umbrella?",
+  "Wallets ranked by points.": "Carteiras ordenadas por pontos.",
+  "Connect a wallet to see your rank.": "Conecte uma carteira para ver sua posição.",
+  "Points earned": "Pontos ganhos",
+  "Quests done": "Missões feitas",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "Ainda há uma transação à espera na sua carteira. Confirme-a ou rejeite-a lá.",
 }
 
 export default dict

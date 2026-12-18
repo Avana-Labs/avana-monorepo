@@ -282,15 +282,10 @@ export async function sendUniswapSwap(
       hashes.swapTransactionHash = hash
       recordSent("swap")(hash)
     }
-    let receipt: { status: "success" | "reverted"; logs: readonly Log[] }
-    if (wallet.batch) {
-      // The approvals queued above and the swap: one atomic batch, one prompt.
-      receipt = await sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
-    } else {
-      const hash = await wallet.sendTransaction(call)
-      onSent(hash)
-      receipt = await deps.chain.waitForReceipt(hash)
-    }
+    // A batching wallet: the approvals queued above and the swap as one atomic batch, one prompt. Any other wallet: the
+    // swap alone. Either way the send waits for the wallet's pending transactions and simulates the swap right before
+    // the wallet is asked, so one that would revert on the new state is never sent (check 112).
+    const receipt = await sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
     if (receipt.status !== "success") throw new TransactionRevertedError()
     const received = receivedAmount(receipt.logs, order.buy, wallet.account)
     return record("confirmed", {

@@ -79,6 +79,8 @@ export function mapLendDepositPreviewToActionUi(
     balanceAmount: number
     rewardsApy: number
     assetPriceUsd?: number
+    /** Preview (M34): the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
+    previewApy?: number
   },
 ): ActionPreviewUi {
   // The engine preview already carries USD-valued snapshots. Do not reprice those
@@ -100,13 +102,14 @@ export function mapLendDepositPreviewToActionUi(
       balanceLabel: "Balance",
       balanceAmount: options.balanceAmount,
       rateLabel: "Deposit APY",
-      rateValue: formatActionRatioPercent(afterApy),
+      rateValue: formatActionRatioPercent(options.previewApy ?? afterApy),
       // A blocked preview (an amount over the balance) leaves the position unchanged; the typed amount still has a value.
       amountUsd:
         afterSupplied > beforeSupplied || preview.allowed
           ? Math.max(0, afterSupplied - beforeSupplied)
           : options.amount * (options.assetPriceUsd ?? 0),
     }),
+    ...(options.previewApy != null ? { ratePreview: true } : {}), // Preview (M34)
     // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (2 Dec 2026). Always shown
     // with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens under
     // "Show more", after the market. No separate APY row there: it repeated the Deposit APY (C22).

@@ -72,12 +72,13 @@ export function useDetailWalletBalances(): DetailWalletBalances {
 
 /**
  * A Wallet balance cell in the detail tables' look (lib/ui/detail-table.ts), on one line and right-aligned: the amount,
- * then its USD value muted, or a muted "—" when the wallet holds none. An LP's balance is read in USD only, so it shows
- * the USD value alone, as the figure.
+ * then its USD value muted (a token held at zero reads "0 DAI $0.00"). An LP's balance is read in USD only, so it shows
+ * the USD value alone, as the figure, or a muted "—" when there is none.
  */
 export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; symbol?: string; usd: number | undefined }) {
   const { exact } = useCurrency()
-  const held = amount !== undefined ? amount > 0 : (usd ?? 0) > 0
+  // A token the wallet holds none of reads "0 DAI $0.00" like its neighbours; only an empty LP, read in USD alone, is a dash.
+  const held = amount !== undefined || (usd ?? 0) > 0
   return (
     // On a phone the amount and its value stack, so the column stays narrow enough for the screen.
     <div className="flex items-center justify-end gap-2 max-sm:flex-col max-sm:items-end max-sm:gap-0">
@@ -88,7 +89,8 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
       ) : (
         <>
           <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol)}</span>
-          {usd !== undefined ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd)}</span> : null}
+          {/* Nothing held is worth $0.00 whatever the price, so a zero row needs no price to say so. */}
+          {usd !== undefined || amount === 0 ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd ?? 0)}</span> : null}
         </>
       )}
     </div>

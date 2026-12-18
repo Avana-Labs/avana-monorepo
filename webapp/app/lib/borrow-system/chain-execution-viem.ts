@@ -2,7 +2,11 @@ import type { Account, Chain, PublicClient, Transport, WalletClient } from "viem
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { supportsAtomicBatch } from "@/app/lib/routers/atomic-batch"
 import type { AtomicBatch, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
-import { chainProgress, reportChainProgress } from "@/app/lib/routers/wallet-steps"
+import { chainProgress, reportChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
+
+/** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
+const PENDING_SETTLE_MS = 45_000
+const PENDING_POLL_MS = 2_000
 
 /** A router call's chain over a viem public client: reads, `eth_call` simulation and receipts. */
 export function viemRouterChain(client: PublicClient): RouterChain {
@@ -31,6 +35,21 @@ export function viemRouterChain(client: PublicClient): RouterChain {
         return null
       }
     },
+    async settlePending(account) {
+      const until = Date.now() + PENDING_SETTLE_MS
+      try {
+        while (Date.now() < until) {
+          const [mined, sent] = await Promise.all([
+            client.getTransactionCount({ address: account, blockTag: "latest" }),
+            client.getTransactionCount({ address: account, blockTag: "pending" }),
+          ])
+          if (sent <= mined) return
+          await new Promise((resolve) => setTimeout(resolve, PENDING_POLL_MS))
+        }
+      } catch {
+        // A node that cannot count pending transactions: the simulation runs on the latest state, as before.
+      }
+    },
     async estimateGas({ account, to, data, value }) {
       try {
         return await client.estimateGas({ account, to, data, ...(value ? { value } : {}) })
@@ -53,6 +72,38 @@ export function viemBorrowChain(chainId: number): RouterChain | null {
   return client ? viemRouterChain(client) : null
 }
 
+/**
+ * The hash of `account`'s transaction waiting in the next block, or null. A batch (`wallet_sendCalls`) answers with
+ * an id, and the wallet gives its hash only once it is mined, so the pending view looks for it on the chain instead.
+ */
+export async function pendingHashOf(client: Pick<PublicClient, "getBlock"> | null, account: string): Promise<`0x${string}` | null> {
+  if (!client) return null
+  try {
+    const block = await client.getBlock({ blockTag: "pending", includeTransactions: true })
+    const mine = block.transactions.findLast((tx) => typeof tx !== "string" && tx.from.toLowerCase() === account.toLowerCase())
+    return mine && typeof mine !== "string" ? mine.hash : null
+  } catch {
+    return null
+  }
+}
+
+/** When the pending view looks for a sent batch's hash (ms after the wallet answered). */
+const PENDING_HASH_LOOKS_MS = [1_500, 6_000]
+
+/** Shows a sent batch's hash on the pending view as soon as the chain lists it; a no-op once the hash is known. */
+function showPendingHash(chainId: number, account: string) {
+  const sentAt = chainProgress().sentAt
+  for (const after of PENDING_HASH_LOOKS_MS)
+    setTimeout(() => {
+      const now = chainProgress()
+      if (now.hash || now.sentAt !== sentAt) return
+      void pendingHashOf(chainPublicClient(chainId), account).then((hash) => {
+        const then = chainProgress()
+        if (hash && !then.hash && then.sentAt === sentAt) reportChainProgress({ hash, chainId })
+      })
+    }, after)
+}
+
 /** How long a sent batch is followed before giving up (Sepolia blocks are 12 s). */
 const BATCH_TIMEOUT_MS = 300_000
 
@@ -61,13 +112,16 @@ function viemAtomicBatch(client: WalletClient<Transport, Chain, Account>): Atomi
   return {
     queued: [],
     async sendCalls(calls) {
-      const { id } = await client.sendCalls({
-        account: client.account,
-        chain: client.chain,
-        forceAtomic: true,
-        calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
-      })
+      const { id } = await trackWalletRequest(
+        client.sendCalls({
+          account: client.account,
+          chain: client.chain,
+          forceAtomic: true,
+          calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
+        }),
+      )
       reportChainProgress({ sentAt: Date.now(), chainId: client.chain.id })
+      showPendingHash(client.chain.id, client.account.address)
       return id
     },
     async waitForCalls(id) {
@@ -88,13 +142,15 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
     account: client.account.address,
     chainId,
     sendTransaction: async ({ to, data, value, gas }) => {
-      const hash = await client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) })
+      const hash = await trackWalletRequest(
+        client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) }),
+      )
       // The processing stage shows the hash and counts the seconds to its block (B1m).
       reportChainProgress({ hash, chainId })
       return hash
     },
     signTypedData: (request) =>
-      client.signTypedData({ account: client.account, ...request } as Parameters<typeof client.signTypedData>[0]),
+      trackWalletRequest(client.signTypedData({ account: client.account, ...request } as Parameters<typeof client.signTypedData>[0])),
     ...(atomic ? { batch: viemAtomicBatch(client) } : {}),
   }
 }

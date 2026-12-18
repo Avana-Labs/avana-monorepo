@@ -6,7 +6,9 @@ import { useTheme } from "@/app/components/theme-provider"
 import { ConnectedWalletControl } from "@/app/components/wallet-control-connected"
 import { WrongNetworkBannerInner } from "@/app/components/wrong-network-banner-inner"
 import { useWalletSlots } from "@/app/lib/web3/wallet-slots"
-import { WagmiProvider, createConfig, http, useAccount, useDisconnect } from "wagmi"
+import type { Chain } from "viem"
+import { WagmiProvider, createConfig, useAccount, useDisconnect } from "wagmi"
+import { READ_MULTICALL_BATCH, readTransport, withMulticall } from "@/app/lib/chain/public-client"
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query"
 import { getAccount } from "wagmi/actions"
 import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
@@ -45,6 +47,9 @@ const appOrigin = resolveAppOrigin()
  * fires on every navigation even for users who never pick Coinbase. The Aave Account
  * connector (which preloads an app.family.co iframe) is opt-in and left off.
  */
+/** The app's chains, each naming Multicall3 so the wallet's contract reads can share one call. */
+const WAGMI_CHAINS = APP_CHAINS.map(withMulticall) as [Chain, ...Chain[]]
+
 export const wagmiConfig = createConfig(
   getDefaultConfig({
     appName: "Avana",
@@ -54,8 +59,11 @@ export const wagmiConfig = createConfig(
     walletConnectProjectId,
     coinbaseWalletPreference: "smartWalletOnly",
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
-    chains: APP_CHAINS,
-    transports: Object.fromEntries(APP_CHAINS.map((chain) => [chain.id, http(chain.rpcUrls.default.http[0])])),
+    // SPEED (17 Dec): the wallet's reads (balances, allowances, positions) share one request per frame, as the
+    // app's own read client does (lib/chain/public-client): one Multicall3 call inside one JSON-RPC batch.
+    chains: WAGMI_CHAINS,
+    transports: Object.fromEntries(WAGMI_CHAINS.map((chain) => [chain.id, readTransport(chain.rpcUrls.default.http[0])])),
+    batch: { multicall: READ_MULTICALL_BATCH },
     // Hydrate wallet state on the client so static generation is preserved.
     ssr: true,
     // The @aave/account connector eagerly calls AaveAccountSdk.connect(), which throws

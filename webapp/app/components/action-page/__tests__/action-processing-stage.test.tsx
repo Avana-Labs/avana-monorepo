@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { reportChainProgress, resetChainProgress } from "@/app/lib/routers/wallet-steps"
 
 const preview: ActionPreviewUi = {
   allowed: true,
@@ -25,6 +26,8 @@ const preview: ActionPreviewUi = {
     { id: "borrow", label: "Loop 1: Borrow" },
   ],
 }
+
+afterEach(cleanup)
 
 describe("ActionProcessingStage", () => {
   it("renders pending hero with amount context", async () => {
@@ -57,6 +60,23 @@ describe("ActionProcessingStage", () => {
 
     expect(container.querySelector(".w-\\[72px\\]")?.children).toHaveLength(2)
     expect(within(container).queryByText("$1,")).toBeNull()
+  })
+
+  // 17 Dec Sepolia run: after signing, the button still read "Confirm in wallet" while the block was awaited, and
+  // a batch's pending line had no hash.
+  it("stops asking for the wallet once it has signed, and links the hash as soon as it is known", () => {
+    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/lend" />)
+    expect(screen.getByTestId("action-footer-primary").textContent).toContain("Confirm in wallet")
+
+    act(() => reportChainProgress({ sentAt: Date.now(), chainId: 11155111 }))
+    expect(screen.getByTestId("action-footer-primary").textContent).toContain("Depositing…")
+    expect(screen.queryByText("Confirm in wallet")).toBeNull()
+    expect(screen.getByText("Waiting for a block")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).toBeNull()
+
+    act(() => reportChainProgress({ hash: `0x${"ab".repeat(32)}`, chainId: 11155111 }))
+    expect(screen.getByRole("link").getAttribute("href")).toContain(`/tx/0x${"ab".repeat(32)}`)
+    act(() => resetChainProgress())
   })
 
   it("uses the correct verb inflection for remove flows", () => {

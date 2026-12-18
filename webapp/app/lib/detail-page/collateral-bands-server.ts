@@ -5,6 +5,7 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { bandFiguresFromRows, groupBorrowPoolRows, pairKeyOf } from "@/app/lib/borrow-system/pool-groups"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { PREVIEW_HISTORY_ARGS, withBorrowPoolsPreview } from "@/app/lib/preview-series"
 import {
   buildCollateralBands,
   type CollateralBand,
@@ -41,12 +42,22 @@ async function fetchLoopPoolKeys(): Promise<Set<string>> {
  */
 export async function groupBorrowRowsByPool(rows: readonly BorrowPoolRow[]): Promise<BorrowPoolRow[]> {
   const [docs, loopPools] = await Promise.all([fetchCollateralMarketDocs(), fetchLoopPoolKeys()])
-  const grouped = groupBorrowPoolRows(rows, docs)
+  const grouped = await previewBorrowPoolRows(groupBorrowPoolRows(rows, docs))
   if (loopPools.size === 0) return grouped
   return grouped.map((row) => {
     const doc = docs.find((entry) => entry.slug === row.id)
     return doc && loopPools.has(`${doc.chainId}:${doc.pool.toLowerCase()}`) ? { ...row, loopPool: true } : row
   })
+}
+
+/**
+ * Preview (M34): a chain's grouped pool rows, each pool under 14 days of history with its preview Fee APR and
+ * utilization (lib/preview-series); the rows as they are in the Sandbox. The list and the pool's own page read it.
+ */
+export async function previewBorrowPoolRows(grouped: BorrowPoolRow[]): Promise<BorrowPoolRow[]> {
+  const client = publicConvexClient()
+  if (!client || grouped.length === 0 || (await isSandboxRequest())) return grouped
+  return withBorrowPoolsPreview(grouped, (slug) => client.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }))
 }
 
 /** A pool's bands' fee tier as a number (0.05 for "0.05%"), for ordering; a pool without one goes last. */

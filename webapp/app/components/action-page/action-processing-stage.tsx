@@ -3,7 +3,7 @@
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { ActionCard } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
-import { ProcessingNarration } from "@/app/components/action-page/processing-narration"
+import { ProcessingNarration, useActionSigned } from "@/app/components/action-page/processing-narration"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { getProcessingTitle } from "@/app/lib/action-system/action-page-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -23,6 +23,7 @@ export function ActionProcessingStage({
 }) {
   const { t } = useTranslation()
   const sandbox = useNetworkMode() === "sandbox"
+  const signed = useActionSigned()
   void stage
   // The amount's last word names the token, unless it is not one: Remove's "25%" drew a grey "25%" circle (B1z2).
   const lastWord = preview?.amountLabel.split(" ").slice(-1)[0] ?? ""
@@ -61,7 +62,13 @@ export function ActionProcessingStage({
 
       {/* One pending screen for every action, the swap's (#14, #23): no second "Wallet steps" list, and the button
           says what is happening instead of "Keep running". The page's close button still leaves it running. */}
-      <ActionMainButton state={{ kind: "working", label: sandbox ? undefined : "Confirm in wallet" }} />
+      {/* Once the wallet has signed, the button says what is running ("Depositing…"), no longer "Confirm in wallet". */}
+      <ActionMainButton
+        state={{
+          kind: "working",
+          label: sandbox ? undefined : signed ? `${t(getProcessingTitle(verb, "").trim())}…` : "Confirm in wallet",
+        }}
+      />
     </div>
   )
 }

@@ -14,6 +14,7 @@ import {
   sandboxPortfolio,
   sandboxPositionRisk,
   sandboxSimulationUnavailable,
+  sandboxStress,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
@@ -169,7 +170,8 @@ export const simulateBorrowForTurn = internalQuery({
 })
 
 const stressPositionArgs = {
-  positionId: v.string(),
+  /** Optional: the stress runs on every position the wallet holds, so the user is never asked for an id. */
+  positionId: v.optional(v.string()),
   assetPriceChanges: v.array(v.object({ symbol: v.string(), change: v.number() })),
 }
 
@@ -177,7 +179,8 @@ export const stressPosition = query({ args: stressPositionArgs, handler: (ctx) =
 
 export const stressPositionForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...stressPositionArgs },
-  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxSimulationUnavailable),
+  handler: (ctx, { turnId, assetPriceChanges }) =>
+    walletReadForTurn(ctx, turnId, (snapshot) => sandboxStress(snapshot, assetPriceChanges)),
 })
 
 export async function readAskAIMarketSnapshots(

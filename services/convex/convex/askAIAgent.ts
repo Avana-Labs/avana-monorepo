@@ -14,6 +14,7 @@ import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
 import { applyAskAITurnPreferences, routeAskAITurn, toolChoiceForAskAIStep, type AskAIModelTier } from "./lib/askAI/domainGate"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
+import { shocksFromPrompt } from "./lib/askAI/sandboxSnapshot"
 import { api, components, internal } from "./_generated/api"
 import { internalAction } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
@@ -86,6 +87,8 @@ type PreparedTurn = {
   model?: "auto" | "fast" | "thorough"
   /** False when the wallet turned Aave data off for the turn. */
   aaveData?: boolean
+  /** True when the asker's Memory switch is on: earlier chats are searched for context. */
+  memory?: boolean
 }
 
 type PrefetchedTurnData = {
@@ -95,6 +98,29 @@ type PrefetchedTurnData = {
   modelContext: unknown
   dataProvenance?: DataProvenance
   sources?: AskAISource[]
+}
+
+/**
+ * Rates and pools from other protocols (the cached Aave and DeFi Llama rows) are mainnet figures from other networks.
+ * They stay in a market answer only when the question names that protocol; token prices always stay. So a question
+ * about the markets here is answered with Avana's own markets, never padded with Aave rows from Avalanche or Base.
+ */
+export function scopeMarketReference<T>(payload: T, prompt: string): T {
+  if (!payload || typeof payload !== "object") return payload
+  const record = payload as { providerData?: unknown }
+  if (!Array.isArray(record.providerData)) return payload
+  const text = prompt.toLowerCase()
+  const providerData = record.providerData.flatMap((entry) => {
+    const row = (entry ?? {}) as { kind?: unknown; source?: unknown; data?: unknown }
+    if (row.kind === "token_price") return [entry]
+    const data = (row.data ?? {}) as { project?: unknown; market?: unknown }
+    const names = [row.source, data.project, data.market]
+      .filter((name): name is string => typeof name === "string" && name.length > 2)
+      .map((name) => name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")[0]!)
+    if (!names.some((name) => name.length > 2 && new RegExp(`\\b${name}`).test(text))) return []
+    return [{ ...(entry as object), reference: "Another protocol's market on another network, for reference. Not an Avana market." }]
+  })
+  return { ...payload, providerData }
 }
 
 function compactMarketContext(payload: unknown) {
@@ -395,7 +421,7 @@ export const generateTurn = internalAction({
         (route.intent === "market" || route.intent === "pool" || route.intent === "comparison")
       ) {
         const searched = await ctx.runQuery(api.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
-        const payload = route.intent === "market" ? exactPricePayload(searched, turn.prompt) : searched
+        const payload = scopeMarketReference(route.intent === "market" ? exactPricePayload(searched, turn.prompt) : searched, turn.prompt)
         prefetched = {
           toolName: "search_markets",
           financialKind: route.intent === "pool" && !/\baave\b/i.test(turn.prompt) ? "pool" : "market",
@@ -470,6 +496,23 @@ export const generateTurn = internalAction({
             payload,
             modelContext: payload,
           }
+        } else {
+          // A scenario the question spells out ("What if ETH falls 20%?") runs here, on the wallet's own positions,
+          // so the turn answers in one model call and never asks for a position id.
+          const assetPriceChanges = shocksFromPrompt(turn.prompt)
+          if (assetPriceChanges.length > 0) {
+            const stressed = await ctx.runQuery(internal.askAITools.stressPositionForTurn, {
+              turnId: turn.turnId,
+              assetPriceChanges,
+            })
+            prefetched = {
+              toolName: "stress_position",
+              financialKind: "stress_position",
+              payload: stressed,
+              modelContext: stressed,
+              dataProvenance: undefined,
+            }
+          }
         }
       } else if (route.tools.includes("search_avana_knowledge")) {
         const payload = await searchAvanaKnowledge(turn.prompt)
@@ -520,6 +563,10 @@ export const generateTurn = internalAction({
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
             excludeToolMessages: true,
+            // Memory on: the asker's earlier chats are searched for messages about this question. Off: this chat only.
+            ...(turn.memory
+              ? { searchOtherThreads: true, searchOptions: { limit: 6, textSearch: true, messageRange: { before: 1, after: 1 } } }
+              : {}),
           },
           saveStreamDeltas: {
             chunking: "word",

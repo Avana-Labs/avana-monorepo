@@ -136,6 +136,27 @@ describe("Lend summaries", () => {
     })
   })
 
+  // Preview (M34): the Deposit card (Ask AI and the Lend action page) on a chain market nobody borrows from yet.
+  it("Deposit: a preview APY is the rate, named Preview in the summary; without one the real rate, no label", () => {
+    const options = { symbol: "USDT", amount: 1, marketLabel: "USDT", balanceAmount: 5, rewardsApy: 0 }
+    const real = mapLendDepositPreviewToActionUi(lendPreview(0, 1), options)
+    expect(real.rateValue).toBe("3.86%")
+    expect(real.ratePreview).toBeUndefined()
+    const preview = mapLendDepositPreviewToActionUi(lendPreview(0, 1), { ...options, previewApy: 0.0321 })
+    expect(preview.rateValue).toBe("3.21%")
+    expect(preview.ratePreview).toBe(true)
+    const rows = actionSummaryRows(withNetwork(preview))
+    expect(rows.find((row) => row.id === "summary-rate")).toMatchObject({ value: "3.21%", preview: true })
+    expect(rows.filter((row) => row.preview)).toHaveLength(1)
+    const shown = render(<ActionSummary rows={rows} />)
+    const rate = shown.getByTestId("metric-deposit-apy")
+    expect(rate.querySelector("[data-preview-label]")?.textContent).toBe("· Preview")
+    expect(shown.container.querySelectorAll("[data-preview-label]")).toHaveLength(1)
+    shown.unmount()
+    const plain = render(<ActionSummary rows={actionSummaryRows(withNetwork(real))} />)
+    expect(plain.container.querySelector("[data-preview-label]")).toBeNull()
+  })
+
   it("Withdraw: the supply left, its APY and the fees; the market and the earnings under Show more", () => {
     const preview = mapLendWithdrawPreviewToActionUi(lendPreview(3_000, 2_000, 12), {
       symbol: "ETH",
@@ -327,7 +348,7 @@ const swapPreview: ActionPreviewUi = {
     { id: "max-slippage", label: "Max slippage", value: "Auto · 0.5%", priority: "detail" },
   ],
   platformFeeLabel: "$3.00",
-  networkCostLabel: "—",
+  networkCostLabel: "$0.42",
   risk: null,
   blockedReason: null,
   validationErrors: [],
@@ -342,12 +363,23 @@ describe("Swap review summary", () => {
     })
   })
 
-  it("keeps the Network cost row with a dash when the quote states no cost", () => {
+  // 17 Dec: the row showed a bare "—" until its estimate arrived. It now waits for the estimate.
+  it("leaves the Network cost row out until a cost is known, then shows it", () => {
+    const open = () => {
+      // Under "Show more" since B1y.
+      const toggle = screen.queryByTestId("action-summary-more-toggle")
+      if (toggle) fireEvent.click(toggle)
+    }
+    const waiting = render(
+      <ActionReviewStage title="Review swap" preview={{ ...swapPreview, networkCostLabel: "—" }} primaryLabel="Swap" />,
+    )
+    open()
+    expect(screen.queryByTestId("metric-network-cost")).toBeNull()
+    expect(actionSummaryRows({ ...swapPreview, networkCostLabel: "—" }).map((row) => row.id)).not.toContain("summary-network-cost")
+    waiting.unmount()
     render(<ActionReviewStage title="Review swap" preview={swapPreview} primaryLabel="Swap" />)
-    // Under "Show more" since B1y.
-    const toggle = screen.queryByTestId("action-summary-more-toggle")
-    if (toggle) fireEvent.click(toggle)
-    expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("—")
+    open()
+    expect(screen.getByTestId("metric-network-cost")).toHaveTextContent("$0.42")
   })
 })
 

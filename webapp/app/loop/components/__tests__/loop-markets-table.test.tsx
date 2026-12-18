@@ -92,6 +92,19 @@ describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
     render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
 
+  // Josue, 17 Dec: a row showing preview figures (M34) says so under each of them; a market on its own history does not.
+  it("labels a preview row's Net APY and Fee APR with a small Preview label, and no other row", () => {
+    const { container } = renderTable([
+      row({ protocol: "AAA/BBB", href: "/loop/markets/a", apy: "30.00%", preview: true, previewFeeApr: true }),
+      row({ protocol: "CCC/DDD", href: "/loop/markets/b", apy: "10.00%" }),
+    ])
+    const [first, second] = [...container.querySelectorAll("tbody tr")]
+    const labels = [...first!.querySelectorAll("[data-preview-label]")]
+    expect(labels.length).toBeGreaterThanOrEqual(2)
+    for (const label of labels) expect(label.textContent).toBe("Preview")
+    expect(second!.querySelector("[data-preview-label]")).toBeNull()
+  })
+
   it("has no CF column, header or cell", () => {
     const { container } = renderTable([row()])
     // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu (C42) is left out too.

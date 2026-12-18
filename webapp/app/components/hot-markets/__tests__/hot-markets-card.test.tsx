@@ -164,7 +164,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     }
     render(<HotMarketsCard />)
     const card = screen.getByTestId("hot-markets")
-    expect(card.querySelector("[data-preview-label]")).toBeNull()
+    expect(card.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
     const rows = within(card).getAllByRole("link")
     expect(rows.map((row) => row.getAttribute("data-preview"))).toEqual(["true", null])
     expect(rows[0]?.querySelector("[data-hot-market-name]")?.textContent).toBe("WETH/USDC")
@@ -173,6 +173,13 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     state.result = { markets: [market("usdc", 5.22)], loading: false }
     render(<HotMarketsCard />)
     expect(screen.getByTestId("hot-markets").querySelector("[data-preview-label]")).toBeNull()
+  })
+
+  it("shows no change line for a change that rounds to 0.00%", () => {
+    state.result = { markets: [{ ...market("usdc", 5.22), changePct: 0 }, { ...market("gho", 4), changePct: 0.4 }], loading: false }
+    render(<HotMarketsCard />)
+    const rows = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    expect(rows.map((row) => row.querySelector("[data-hot-market-change]") !== null)).toEqual([false, true])
   })
 
   // P31: Portfolio's rail asks for large rows beside its compact chart, one step up each: the market tables' 72px rows

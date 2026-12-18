@@ -2419,6 +2419,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol}をステーク",
   "Can't load": "読み込めません",
   "Not found": "見つかりません",
+  "Activity filters": "アクティビティのフィルター",
+  "Market not found": "マーケットが見つかりません",
   "No response": "応答なし",
   "Deposits paused": "預け入れ停止中",
   "Withdrawals paused": "引き出し停止中",
@@ -2590,6 +2592,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "名前、シンボル、プールで検索",
   "No {pair} LP": "{pair} LPなし",
   "How does Umbrella staking work?": "Umbrella のステーキングの仕組みは？",
+  "Wallets ranked by points.": "ポイント順のウォレット。",
+  "Connect a wallet to see your rank.": "ウォレットを接続して順位を確認。",
+  "Points earned": "獲得ポイント",
+  "Quests done": "完了クエスト",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "ウォレットで取引がまだ待機中です。ウォレットで承認または拒否してください。",
 }
 
 export default dict

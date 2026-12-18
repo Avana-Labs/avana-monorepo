@@ -4,7 +4,7 @@ import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, 
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
-import { getAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
   AssistantRuntimeProvider,
@@ -30,7 +30,7 @@ import {
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
-import { AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
@@ -84,6 +84,47 @@ const healthFactor = (value: unknown): string | null =>
       ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
       : null
 
+/** $20.3M, $6.6K, $499.97: the short figures the app's market lists show. */
+/** Compact steps, largest first. Written out so every Node and browser prints the same text ($101M, $2.5B). */
+const COMPACT_STEPS = [
+  { divisor: 1e12, suffix: "T" },
+  { divisor: 1e9, suffix: "B" },
+  { divisor: 1e6, suffix: "M" },
+  { divisor: 1e3, suffix: "K" },
+] as const
+
+const compactUsd = (value: unknown): string | null => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null
+  const abs = Math.abs(value)
+  if (abs < 10_000) return formatActionUsd(value, { exact: true })
+  // 999,960 rounds to 1000.0K: read it as 1M, one step up.
+  let index = COMPACT_STEPS.findIndex((candidate) => abs >= candidate.divisor)
+  if (index > 0 && Number((abs / COMPACT_STEPS[index].divisor).toFixed(1)) >= 1000) index -= 1
+  const step = COMPACT_STEPS[index]
+  const digits = (abs / step.divisor).toFixed(1).replace(/\.0$/, "")
+  return `${value < 0 ? "-" : ""}$${digits}${step.suffix}`
+}
+
+/** A market label's tokens for its icons: "USDC / WETH" → ["USDC", "WETH"], "GHO" → ["GHO"]. */
+export function marketIcons(label: string): string[] {
+  return label
+    .split("·")[0]!
+    .split(/[/-]/)
+    .map((part) => part.trim().split(/\s+/)[0] ?? "")
+    .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
+    .slice(0, 2)
+}
+
+/** The market's own page, by the scope its row carries. */
+function marketHref(market: Record<string, unknown>): string | undefined {
+  const slug = typeof market.slug === "string" && /^[a-z0-9:_-]+$/i.test(market.slug) ? market.slug : null
+  if (!slug) return undefined
+  if (market.scope === "lend") return `/lend/markets/${slug}`
+  if (market.scope === "pool") return `/borrow/markets/${slug}`
+  if (market.scope === "asset") return `/borrow/assets/${slug}`
+  return undefined
+}
+
 const metricOf = (label: string, value: string | null, after?: string | null): AskAIMetric | null =>
   value == null ? null : after != null ? { label, value, after } : { label, value }
 
@@ -116,7 +157,7 @@ function toFinancialResultCard(payload: unknown): AskAIFinancialResult | null {
 
 // Reshape a verbatim financial tool result into the display card, per tool kind.
 // Returns null (card hidden) when the figures are absent — never invents them.
-function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFinancialResult | null {
+export function buildFinancialCard(kind: string | undefined, payload: unknown, question?: string): AskAIFinancialResult | null {
   if (kind?.startsWith("aave_")) return buildAaveCard(kind, payload)
   const shaped = toFinancialResultCard(payload)
   if (shaped) return shaped
@@ -135,7 +176,7 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
     cardKind: AskAIFinancialResult["kind"],
     title: string,
     columns: string[],
-    rows: Array<{ id: string; cells: string[] }>,
+    rows: NonNullable<AskAIFinancialResult["rows"]>,
     metrics: AskAIMetric[] = [],
   ): AskAIFinancialResult | null => (rows.length ? { kind: cardKind, title, asOf, metrics, columns, rows } : null)
   switch (kind) {
@@ -181,13 +222,38 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
+      // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
+      // Portfolio does (17 Dec: "Analyze my positions" answered in plain text only).
+      const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
+        (rows ?? []).flatMap((row) => {
+          const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
+          const value = typeof row.valueUsd === "number" ? row.valueUsd : typeof row.collateralUsd === "number" ? row.collateralUsd - Number(row.debtUsd ?? 0) : null
+          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value }] : []
+        })
+      const positions = [
+        ...named(rawLend, () => "Lend"),
+        ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
+        ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
+        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}x` : "Loop")),
+        ...named(rowsFor("umbrella"), () => "Umbrella"),
+        ...named(rawLiquid, () => "Wallet"),
+      ].map((row, index) => ({
+        id: `position-${index}`,
+        icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
+        cells: [row.label, row.type, usd(row.value) ?? ""],
+      }))
+      const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? p.lowestHealthFactor.toFixed(2) : null
+      const metrics = [
+        metricOf("Net value", usd(t.netValueUsd)),
+        ...(positions.length ? [metricOf("Borrowed", usd(t.totalDebtUsd)), metricOf("Health factor", health)] : []),
+      ].filter((metric): metric is AskAIMetric => metric !== null)
       return table(
         "portfolio",
         // Sandbox figures come from the tab's simulated positions (askAITools reads the turn's snapshot).
         p.simulated === true ? "Your Sandbox portfolio" : "Your Avana portfolio",
-        ["Product", "Value"],
-        productRows,
-        [metricOf("Net value", usd(t.netValueUsd))].filter((metric): metric is AskAIMetric => metric !== null),
+        positions.length ? ["Position", "Type", "Value"] : ["Product", "Value"],
+        positions.length ? positions : productRows,
+        metrics,
       )
     }
     case "engine_snapshot": {
@@ -241,6 +307,34 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
       ])
     }
     case "stress_position": {
+      // The wallet's own positions with the scenario applied (askAI sandboxStress): health factor before → after.
+      const stress = asObject(p.stress)
+      if (Array.isArray(stress.positions)) {
+        const shocks = (Array.isArray(stress.shocks) ? stress.shocks : []).map(asObject)
+        const scenario = shocks
+          .map((shock) => `${String(shock.symbol)} ${Number(shock.changePct) > 0 ? "+" : ""}${Number(shock.changePct)}%`)
+          .join(", ")
+        const positions = stress.positions.map(asObject)
+        const moved = positions.filter((row) => row.exposed === true)
+        const rows = (moved.length ? moved : positions).map((row, index) => ({
+          id: `stress-${index}`,
+          icons: marketIcons(String(row.where ?? "").split("·").pop() ?? ""),
+          cells: [
+            String(row.where ?? "Position"),
+            `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
+            `${compactUsd(row.collateralUsd) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd) ?? "$0.00"}`,
+            row.liquidated === true
+              ? "Liquidated"
+              : typeof row.liquidationFallPct === "number"
+                ? `${String(row.liquidationFallOf ?? "")} −${row.liquidationFallPct}%`
+                : "Safe",
+          ],
+        }))
+        return table("position_risk", scenario ? `Stress test · ${scenario}` : "Stress test", ["Position", "Health factor", "Collateral", "Liquidation at"], rows, [
+          metricOf("Lowest health factor", healthFactor(stress.lowestHealthFactorBefore ?? null), healthFactor(stress.lowestHealthFactorAfter ?? null)),
+          metricOf("Positions that move", `${moved.length} of ${positions.length}`),
+        ].filter((metric): metric is AskAIMetric => metric !== null))
+      }
       const s = asObject(p.simulation)
       const cur = asObject(s.current)
       const proj = asObject(s.projected)
@@ -255,11 +349,23 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
       ])
     }
     case "market": {
-      const providerData = Array.isArray(p.providerData) ? p.providerData : []
+      // Other protocols' cached rows (Aave on Avalanche, Base...) are mainnet figures from other networks: they join
+      // the card only when the question names that protocol, marked as reference (17 Dec: a Sepolia "Find markets"
+      // answer listed four mainnet Aave USDC markets). Token prices always stay.
+      const asked = (question ?? "").toLowerCase()
+      const providerData = (Array.isArray(p.providerData) ? p.providerData : []).filter((entry) => {
+        const result = asObject(entry)
+        // No question to go by (an old thread reloaded without its user turn): keep what was saved.
+        if (result.kind === "token_price" || !asked) return true
+        const data = asObject(result.data)
+        return [result.source, data.project, data.market]
+          .filter((name): name is string => typeof name === "string" && name.length > 2)
+          .some((name) => asked.includes(name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")[0]!))
+      })
       const markets = Array.isArray(p.markets) ? p.markets : []
       const pctApy = (value: unknown, suffix: string): string | null =>
         typeof value === "number" && Number.isFinite(value)
-          ? `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}% ${suffix}`
+          ? `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
           : null
       // Candidate rows come from BOTH the canonical Avana markets (which carry
       // supply/borrow APY + TVL) and the external provider snapshots/prices, so
@@ -267,8 +373,9 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
       // data lives in `markets`. Each row is scored so dedupe-by-symbol keeps the
       // most useful line: a rated market/pool beats an unrated one, which beats a
       // bare token-price row (price only, redundant with the chart).
-      type MarketRow = { symbol: string; score: number; isPrice: boolean; id: string; cells: string[] }
+      type MarketRow = NonNullable<AskAIFinancialResult["rows"]>[number] & { symbol: string; score: number; isPrice: boolean }
       const candidates: MarketRow[] = []
+      const NONE = "No data"
       const showRisk = providerData.some((entry) => {
         const data = asObject(asObject(entry).data)
         return [data.maxLtvPct, data.liquidationThresholdPct, data.supplyCap, data.borrowCap].some(
@@ -278,16 +385,16 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
       const riskCells = (data: Record<string, unknown>) =>
         showRisk
           ? [
-              pctApy(data.maxLtvPct, "") ?? "Unavailable",
-              pctApy(data.liquidationThresholdPct, "") ?? "Unavailable",
-              typeof data.supplyCap === "number" ? data.supplyCap.toLocaleString("en-US") : "Unavailable",
-              typeof data.borrowCap === "number" ? data.borrowCap.toLocaleString("en-US") : "Unavailable",
+              pctApy(data.maxLtvPct, "") ?? NONE,
+              pctApy(data.liquidationThresholdPct, "") ?? NONE,
+              typeof data.supplyCap === "number" ? data.supplyCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
+              typeof data.borrowCap === "number" ? data.borrowCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
               Array.isArray(data.eModes)
                 ? data.eModes
                     .map((mode) => String(asObject(mode).label ?? ""))
                     .filter(Boolean)
-                    .join(", ") || "Unavailable"
-                : "Unavailable",
+                    .join(", ") || NONE
+                : NONE,
             ]
           : []
       markets.forEach((entry, index) => {
@@ -297,13 +404,15 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
           pctApy(m.supplyApyPct, "supply") ??
           pctApy(m.borrowAprPct, "borrow") ??
           pctApy(m.apyPct, "APY") ??
-          "Unavailable"
+          NONE
         candidates.push({
-          symbol: label.toLowerCase(),
+          symbol: `${label.toLowerCase()}|${String(m.slug ?? index)}`,
           isPrice: false,
-          score: 2 + (rate === "Unavailable" ? 0 : 1),
+          score: 2 + (rate === NONE ? 0 : 1),
           id: `market-mkt-${index}`,
-          cells: [label, rate, usd(m.tvlUsd) ?? "Unavailable", String(m.venueLabel ?? "Avana"), ...riskCells(m)],
+          icons: marketIcons(label),
+          href: marketHref(m),
+          cells: [label, rate, compactUsd(m.tvlUsd) ?? NONE, String(m.venueLabel ?? m.hubLabel ?? "Avana"), ...riskCells(m)],
         })
       })
       providerData.forEach((entry, index) => {
@@ -312,18 +421,20 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
         const label = String(data.symbol ?? data.pool ?? data.name ?? result.key ?? "Market")
         const isPrice = result.kind === "token_price"
         const rate =
-          usd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? "Unavailable"
-        const size = usd(data.tvlUsd) ?? usd(data.sizeUsd) ?? usd(data.availableLiquidityUsd) ?? "Unavailable"
+          usd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? NONE
+        const size = compactUsd(data.tvlUsd) ?? compactUsd(data.sizeUsd) ?? compactUsd(data.availableLiquidityUsd) ?? NONE
         candidates.push({
           symbol: result.kind === "lending_market" ? String(result.key) : label.toLowerCase(),
           isPrice,
-          score: (isPrice ? 0 : 2) + (rate === "Unavailable" ? 0 : 1),
+          score: (isPrice ? 0 : 2) + (rate === NONE ? 0 : 1),
           id: `market-pd-${index}-${String(result.key ?? label)}`,
+          icons: marketIcons(label),
+          ...(isPrice ? {} : { tag: "Reference" }),
           cells: [
-            result.source === "aave" ? `${label} · ${String(data.market ?? "Aave")}` : label,
+            label,
             rate,
             size,
-            result.source === "aave" ? "Aave (cached)" : String(result.source ?? "Convex"),
+            result.source === "aave" ? String(data.market ?? "Aave").replace(/^AaveV(\d)/, "Aave v$1 ") : String(data.project ?? result.source ?? "Avana"),
             ...riskCells(data),
           ],
         })
@@ -345,12 +456,12 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
         "Market results",
         [
           "Market",
-          "Price or rate",
-          "TVL or size",
-          "Source",
-          ...(showRisk ? ["Max LTV", "Liq. threshold", "Supply cap (tokens)", "Borrow cap (tokens)", "eMode"] : []),
+          rows.every((row) => row.isPrice) ? "Price" : "Rate",
+          "TVL",
+          "Venue",
+          ...(showRisk ? ["Max LTV", "Liq. threshold", "Supply cap", "Borrow cap", "eMode"] : []),
         ],
-        rows.map((row) => ({ id: row.id, cells: row.cells })),
+        rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
       )
     }
     case "pool": {
@@ -362,13 +473,14 @@ function buildFinancialCard(kind: string | undefined, payload: unknown): AskAIFi
           id: `pool-${index}`,
           cells: [
             String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "Pool"),
-            usd(data.tvlUsd) ?? usd(data.liquidityUsd) ?? "Unavailable",
-            typeof data.apyPct === "number" ? `${data.apyPct.toFixed(2)}%` : "Unavailable",
-            String(result.source ?? "Convex"),
+            compactUsd(data.tvlUsd) ?? compactUsd(data.liquidityUsd) ?? "No data",
+            typeof data.apyPct === "number" ? `${data.apyPct.toFixed(2)}%` : "No data",
+            String(data.project ?? result.source ?? "Avana"),
           ],
+          icons: marketIcons(String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "")),
         }
       })
-      return table("pool", "Pool metrics", ["Pool", "TVL", "APY", "Source"], rows)
+      return table("pool", "Pool metrics", ["Pool", "TVL", "APY", "Venue"], rows)
     }
     default:
       return null
@@ -439,7 +551,7 @@ function persistedAssistantParts(
       if (proposal) parts.push({ type: "data", name: "action-proposal", data: proposal })
       continue
     }
-    const card = buildFinancialCard(entry.kind, entry.payload)
+    const card = buildFinancialCard(entry.kind, entry.payload, question)
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
   // Deterministic mode-run cards render only when the flag is on, so a stray persisted
@@ -589,6 +701,16 @@ export function AskAIPageClient({
     if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
     else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
   }, [activeThreadId])
+  // The loading view reads this on the next visit: with chats it opens on the chat skeleton, without on the welcome.
+  useEffect(() => {
+    if (threadPageStatus === "LoadingFirstPage") return
+    try {
+      if (threads.length > 0) window.localStorage.setItem(ASK_AI_HAS_CHATS_KEY, "1")
+      else window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
+    } catch {
+      // Storage can be blocked (private mode): the page then opens on the welcome.
+    }
+  }, [threadPageStatus, threads.length])
   // Remember the viewed thread on the wallet's profile (debounced), so every device reopens it.
   useEffect(() => {
     if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
@@ -636,23 +758,8 @@ export function AskAIPageClient({
     })
   }, [messageResults, richPartsByMessage])
 
-  // Memory off: a chat is deleted once you leave it, by switching chats, starting a new one or leaving Ask AI (B1z15).
-  const forgetThread = useMutation(api.askAI.forget)
-  const memoryOn = useAppSettings().askAiMemory
-  const leftThreadRef = useRef<string | null>(null)
-  useEffect(() => {
-    const previous = leftThreadRef.current
-    leftThreadRef.current = resolvedActiveThreadId
-    if (memoryOn || !previous || previous === resolvedActiveThreadId) return
-    void Promise.resolve(forgetThread({ threadId: previous })).catch(() => {})
-  }, [resolvedActiveThreadId, memoryOn, forgetThread])
-  useEffect(
-    () => () => {
-      const left = leftThreadRef.current
-      if (left && !getAppSettings().askAiMemory) void Promise.resolve(forgetThread({ threadId: left })).catch(() => {})
-    },
-    [forgetThread],
-  )
+  // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
+  // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
 
   const handleNewThread = useCallback(() => {
     setPendingTurn(null)
@@ -693,23 +800,46 @@ export function AskAIPageClient({
           setDraftThread(false)
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
-        const { askAiModel, askAiAaveData } = getAppSettings()
-        const turn = { threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData }
+        const { askAiModel, askAiAaveData, askAiMemory } = getAppSettings()
+        const base = { threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData }
+        // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
+        // field still takes every other turn.
+        const turn = askAiMemory ? { ...base, memory: true } : base
         const sandboxSnapshot = sandboxSnapshotRef.current
-        // A backend from before Sandbox snapshots rejects the field: ask again without it, as Ask AI did before.
-        const queued = sandboxSnapshot
-          ? await enqueueTurn({ ...turn, sandboxSnapshot }).catch((error: unknown) => {
-              // A deployment hides a validator's message behind "Server Error", so that one is retried too (the same
-              // clientRequestId keeps it one turn).
-              if (!/sandboxSnapshot|activity|Server Error/.test(String(error))) throw error
-              // A backend from before Sandbox Activity: keep the positions, drop the Activity rows.
-              const { activity: _activity, ...withoutActivity } = sandboxSnapshot
-              return enqueueTurn({ ...turn, sandboxSnapshot: withoutActivity }).catch((retryError: unknown) => {
-                if (!/sandboxSnapshot|Server Error/.test(String(retryError))) throw retryError
-                return enqueueTurn(turn)
-              })
-            })
-          : await enqueueTurn(turn)
+        // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
+        // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
+        // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
+        const attempts: Array<Parameters<typeof enqueueTurn>[0]> = []
+        if (sandboxSnapshot) {
+          attempts.push({ ...turn, sandboxSnapshot })
+          if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
+          const { source: _source, umbrella: _umbrella, ...older } = sandboxSnapshot
+          const olderRows = {
+            ...older,
+            borrow: older.borrow.map(({ marketId: _marketId, ...row }) => ({
+              ...row,
+              debts: row.debts.map(({ assetId: _assetId, ...debt }) => debt),
+            })),
+          }
+          // A wallet's real figures are never sent to a backend that would call them simulated Sandbox positions.
+          if (sandboxSnapshot.source !== "wallet") {
+            attempts.push({ ...base, sandboxSnapshot: olderRows })
+            const { activity: _activity, ...withoutActivity } = olderRows
+            attempts.push({ ...base, sandboxSnapshot: withoutActivity })
+          }
+        } else if (askAiMemory) attempts.push(turn)
+        attempts.push(base)
+        let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
+        for (const [index, args] of attempts.entries()) {
+          try {
+            queued = await enqueueTurn(args)
+            break
+          } catch (error) {
+            const older = /sandboxSnapshot|activity|memory|source|umbrella|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
+            if (!older || index === attempts.length - 1) throw error
+          }
+        }
+        if (!queued) throw new Error("Ask AI could not queue this message")
         trackEvent("ask_ai_question")
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
@@ -883,7 +1013,11 @@ export function AskAIPageClient({
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
      <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
-      {sandbox && hasSession ? <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} /> : null}
+      {/* The positions each question carries: the Sandbox tab's own, and on a chain the same live wallet read the
+          side panel and Portfolio show, so an answer never disagrees with the panel beside it (17 Dec). */}
+      {hasSession && (sandbox || siwe?.wallet) ? (
+        <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} source={sandbox ? "sandbox" : "wallet"} />
+      ) : null}
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           open={threadsOpen}

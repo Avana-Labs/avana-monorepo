@@ -32,7 +32,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
-import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+import { LoopActionPageClient, loopReviewLeadRows } from "@/app/components/action-page/loop-action-page-client"
 import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
@@ -213,6 +213,51 @@ describe("Loop action page", () => {
       expect(href.pathname).toBe("/actions/borrow/supply")
       expect(href.searchParams.get("market")).toBe(band.slug)
       expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
+    } finally {
+      state.borrowSession = null
+    }
+  })
+
+  // 17 Dec Sepolia run: the Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
+  // after the loading view's early return, so it ran only once the markets had arrived.
+  it("goes from its loading view to the form without changing its hooks", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.session = { ...sessionWith([]), markets: [], marketsLoaded: false, isHydrated: false, positionsLoaded: false }
+      const view = render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+      state.session = sessionWith([position])
+      expect(() => view.rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)).not.toThrow()
+      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
+      expect(errors.mock.calls.flat().join(" ")).not.toMatch(/hooks/i)
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  // A link to a market that does not list (…3-104--usdc, 17 Dec) names the problem above the markets that do.
+  it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/loop" />)
+    expect(screen.getByText("Market not found")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Search markets")).toBeInTheDocument()
+    expect(screen.queryByTestId("action-footer-primary")).toBeNull()
+  })
+
+  // Loop must work by itself (Josue, 17 Dec): an LP still in the wallet is a position Loop can act on at once. The
+  // loop pledges it in the same wallet confirmation, so the card never sends the user to a Pledge page.
+  it("loops an LP still in the wallet from this page, with no Pledge detour", () => {
+    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
+    const inWallet: LoopPosition = { ...position, debtValueUsd: 0, healthFactor: null, leverage: 1, debtReserveIds: [], liquidity: 0n, unpledged: true }
+    state.session = { ...sessionWith([inWallet]), markets: [{ ...market, bands: [band] }] }
+    state.borrowSession = {
+      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 10_000_000_000n } } } },
+    }
+    try {
+      render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
+      expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+      expect(screen.getByTestId("action-leverage-thumb")).toBeInTheDocument()
+      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
+      expect(screen.getByTestId("action-footer-primary").tagName).toBe("BUTTON")
     } finally {
       state.borrowSession = null
     }
@@ -432,6 +477,27 @@ describe("Loop Review states the debt and the leverage", () => {
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
+    // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
+    expect(debt).toHaveTextContent("5,000 GHO→6,666.67 GHO ($")
+    // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
+    expect(within(review).queryByTestId("metric-position-debt")).toBeNull()
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00x")
+    const rows = loopReviewLeadRows(quoteFor(first.intent, levered), market)
+    expect(rows.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
+    expect(rows[1]!.before).toBe("5,000 GHO")
+    expect(rows[1]!.after).toMatch(/^6,666\.67 GHO \(\$6[.,]\d+K?\)$/)
+    // Deleverage and Close reviews lead with the same rows: the debt and leverage fall, a close leaves no debt.
+    const down = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "deleverage", targetLeverage: 1.5 }, levered), market)
+    expect(down.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
+    expect(down[1]!.before).toBe("5,000 GHO")
+    expect(down[1]!.after).toMatch(/^3,333\.33 GHO \(\$/)
+    expect(down[2]).toMatchObject({ before: "2.00x", after: "1.50x" })
+    const closed = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "close", targetLeverage: 1 }, levered), market)
+    expect(closed[1]!.after).toMatch(/^0 GHO \(\$0/)
+    expect(closed[2]).toMatchObject({ before: "2.00x", after: "1.00x" })
+    expect(rows[2]).toMatchObject({ before: "2.00x", after: "3.00x" })
+    expect(rows[3]!.before).toContain("5,000")
+    expect(rows[3]!.after).toContain("3,333.33")
     const healthFactor = within(review).getByTestId("action-health-factor-card")
     expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

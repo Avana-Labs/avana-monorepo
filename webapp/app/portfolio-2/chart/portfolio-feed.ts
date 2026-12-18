@@ -30,7 +30,7 @@ export function portfolioChartFeed({
   const rangeData = {} as ChartRangeData
   for (const range of CHART_RANGE_OPTIONS) {
     const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
-    rangeData[range] = rangeLine(history, today, range, rangeStart(range, nowMs, [history]), nowMs, label)
+    rangeData[range] = rangeLine(history, today, range, rangeStart(range, nowMs, [history]), nowMs, label, 0)
   }
   return {
     // The chart works its headline out from the points; these are its resting fallbacks.

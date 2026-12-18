@@ -2394,6 +2394,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "Staking {symbol}",
   "Can't load": "Gagal memuat",
   "Not found": "Tidak ditemukan",
+  "Activity filters": "Filter aktivitas",
+  "Market not found": "Pasar tidak ditemukan",
   "No response": "Tidak ada respons",
   "Deposits paused": "Setoran dijeda",
   "Withdrawals paused": "Penarikan dijeda",
@@ -2566,6 +2568,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "Cari nama, simbol, atau pool",
   "No {pair} LP": "Tidak ada LP {pair}",
   "How does Umbrella staking work?": "Bagaimana staking Umbrella bekerja?",
+  "Wallets ranked by points.": "Dompet diurutkan menurut poin.",
+  "Connect a wallet to see your rank.": "Hubungkan dompet untuk melihat peringkat Anda.",
+  "Points earned": "Poin diperoleh",
+  "Quests done": "Misi selesai",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "Masih ada transaksi yang menunggu di dompet Anda. Konfirmasi atau tolak di sana.",
 }
 
 export default dict

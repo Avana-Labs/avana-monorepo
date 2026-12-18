@@ -8,7 +8,7 @@ vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 vi.mock("@/app/umbrella/umbrella-stake-card", () => ({
   umbrellaCardAvailable: () => available(),
   UmbrellaStakeCard: (p: { tab?: string; asset?: string; amount?: string }) => (
-    <button data-testid="action-footer-primary" onClick={() => submitted(p)}>
+    <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted(p)}>
       {`${p.tab}/${p.asset}/${p.amount}`}
     </button>
   ),

@@ -2360,6 +2360,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "رهن {symbol}",
   "Can't load": "تعذّر التحميل",
   "Not found": "غير موجود",
+  "Activity filters": "عوامل تصفية النشاط",
+  "Market not found": "السوق غير موجود",
   "No response": "لا استجابة",
   "Deposits paused": "الإيداعات متوقفة",
   "Withdrawals paused": "السحوبات متوقفة",
@@ -2532,6 +2534,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "ابحث بالاسم أو الرمز أو المجمع",
   "No {pair} LP": "لا يوجد LP لـ {pair}",
   "How does Umbrella staking work?": "كيف يعمل التخزين في Umbrella؟",
+  "Wallets ranked by points.": "المحافظ مرتبة حسب النقاط.",
+  "Connect a wallet to see your rank.": "اربط محفظة لرؤية ترتيبك.",
+  "Points earned": "النقاط المكتسبة",
+  "Quests done": "المهام المنجزة",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "ما زالت هناك معاملة تنتظر في محفظتك. أكّدها أو ارفضها هناك.",
 }
 
 export default dict

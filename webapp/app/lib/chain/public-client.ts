@@ -7,6 +7,21 @@ import { APP_CHAINS } from "@/app/lib/web3/target-chain"
  */
 export const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11" as const
 
+/**
+ * SPEED (17 Dec): one Portfolio load sent 33 to 178 POSTs to the RPC relay, each a 130 ms round trip. Reads made within
+ * this window now share one request: contract reads as one Multicall3 `eth_call`, everything else (balances, the block
+ * number, simulations) as one JSON-RPC batch, which the relay answers together. 16 ms is one frame: the reads every
+ * hook starts in the same render land in the same request.
+ */
+export const READ_BATCH_WAIT_MS = 16
+
+/** The Multicall3 batch every read client uses (viem's default is 1 KB of calldata, sent in the same tick only). */
+export const READ_MULTICALL_BATCH = { batchSize: 16_384, wait: READ_BATCH_WAIT_MS } as const
+
+/** A read transport that sends the window's requests as one POST (the relay takes up to 50 a batch). */
+export const readTransport = (url: string | undefined) =>
+  http(url, { batch: { wait: READ_BATCH_WAIT_MS, batchSize: 40 } })
+
 const clients = new Map<number, PublicClient>()
 
 /** How often a client checks for a new block: once per block time (Base 2 s, polled every 4 s; Ethereum 12 s). */
@@ -34,9 +49,9 @@ export function chainPublicClient(chainId: number): PublicClient | null {
   if (!chain || !url) return null
   const client = createPublicClient({
     chain: withMulticall(chain),
-    transport: http(url),
-    // Larger Multicall3 batches (viem's default is 1 KB of calldata) and one head check per block, not every 4 s.
-    batch: { multicall: { batchSize: 16_384 } },
+    transport: readTransport(url),
+    // One request per window of reads (see READ_BATCH_WAIT_MS) and one head check per block, not every 4 s.
+    batch: { multicall: READ_MULTICALL_BATCH },
     pollingInterval: blockPollMs(chainId),
   }) as PublicClient
   clients.set(chainId, client)

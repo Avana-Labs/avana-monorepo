@@ -172,6 +172,7 @@ describe("For you", () => {
     // The rate comes first in the card, after the decorative corner mark.
     expect(cardOf("loop")!.querySelector("a > :not([data-for-you-corner-mark])")).toBe(figure)
     expect(cardOf("loop")).toHaveTextContent("Net APY")
+    expect(cardOf("loop")!.querySelector("[data-preview-label]")?.textContent).toContain("Preview")
     expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
   })
 

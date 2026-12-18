@@ -91,7 +91,13 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
  */
 export function poolPageKeyStatistics(
   stats: readonly QuickStat[],
-  options: { pledgedUsd?: number | null; borrowedUsd?: number | null; borrowCapacity?: string | null } = {},
+  options: {
+    pledgedUsd?: number | null
+    borrowedUsd?: number | null
+    borrowCapacity?: string | null
+    /** Preview (M34): the pool's preview Fee APR (percent) while the list shows it; shown labelled. */
+    previewFeeAprPct?: number | null
+  } = {},
 ): QuickStat[] {
   const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
   const shown = stats
@@ -99,6 +105,8 @@ export function poolPageKeyStatistics(
     .map((stat) => {
       if (stat.id === "totalPledged" && finite(options.pledgedUsd)) return { ...stat, value: formatCompactUsd(options.pledgedUsd) }
       if (stat.id === "totalBorrowed" && finite(options.borrowedUsd)) return { ...stat, value: formatCompactUsd(options.borrowedUsd) }
+      if (stat.id === "feeApr24h" && finite(options.previewFeeAprPct))
+        return { ...stat, value: formatPct(options.previewFeeAprPct, 2), preview: true }
       return stat
     })
   const capacity = options.borrowCapacity?.trim()

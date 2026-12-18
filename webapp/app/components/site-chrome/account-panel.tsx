@@ -16,6 +16,7 @@ import { requestConnectAfterSwitch } from "@/app/lib/network-mode/try-testnet"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { activeChainKey } from "@/app/lib/web3/active-chain"
+import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { QUICK_ACTIONS } from "./header-actions"
@@ -223,6 +224,8 @@ function AccountPanelBody({
               className={iconButton}
               onClick={() => {
                 onClose()
+                // A request still on the wallet's screen is left there: the network notice says so (check 114).
+                if (!sandbox) leaveOpenWalletRequest({ forget: true })
                 logOut()
               }}
             >

@@ -31,6 +31,14 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
       category: "Setup",
       iconId: "target",
     },
+    {
+      id: "first-swap",
+      title: "Make your first swap",
+      description: "Swap one token for another.",
+      reward: "125 pts",
+      category: "Swap",
+      iconId: "repeat2",
+    },
   ],
   lend: [
     {
@@ -57,6 +65,14 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
       category: "Lend",
       iconId: "target",
     },
+    {
+      id: "stake-umbrella",
+      title: "Stake in Umbrella",
+      description: "Stake in Umbrella to back the protocol.",
+      reward: "200 pts",
+      category: "Umbrella",
+      iconId: "shieldCheck",
+    },
   ],
   borrow: [
     {
@@ -82,6 +98,14 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
       reward: "60 pts",
       category: "Borrow",
       iconId: "orbit",
+    },
+    {
+      id: "first-loop",
+      title: "Open your first loop",
+      description: "Loop an LP position from the Loop page.",
+      reward: "300 pts",
+      category: "Loop",
+      iconId: "layers3",
     },
   ],
   referrals: [
@@ -129,6 +153,14 @@ const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: 
   "first-borrow": { href: "/borrow", cta: "Borrow" },
   "first-repay": { href: "/borrow", cta: "Repay" },
   "pledge-uniswap-v3-position": { href: "/borrow", cta: "Pledge" },
+  "first-swap": { href: "/swap", cta: "Swap" },
+  "stake-umbrella": { href: "/umbrella", cta: "Stake" },
+  "first-loop": { href: "/loop", cta: "Loop" },
+}
+
+/** A quest's title by id ("Supply $500"): what a points history row is named after; undefined for an unknown id. */
+export function questTitle(questId: string): string | undefined {
+  return Object.values(QUESTS).flat().find((quest) => quest.id === questId)?.title
 }
 
 /** The page a real quest's button opens; undefined for a quest that opens a dialog or is not live yet. */

@@ -46,6 +46,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     fee: market.feeMode,
     asset: market.debt.symbol,
     borrowApy: pct(market.debt.borrowApy),
+    // The market's own fee APR, the figure its Borrow pool page shows: one Fee APR everywhere.
     swapFeeApr: pct(market.swapFeeApr),
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
     kind: "Loop",
@@ -232,4 +233,49 @@ export function loopHeadline(
   const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
   const target = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
   return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApr, target) }
+}
+
+/**
+ * No seeded or preview Net APY reads above this (0..1) by leverage: the Sandbox list and a new chain's preview figures.
+ * A market whose fee APR alone passes it is quoted at 1x and reads that fee APR.
+ */
+export const SHOWN_NET_APY_CAP = 0.25
+
+/** How far below the cap a market's own cap may sit (0..1), so capped markets do not all read one figure. */
+const SHOWN_NET_APY_CAP_SPREAD = 0.06
+
+/** FNV-1a of a market id: the same figure for the same market on every render, server and client alike. */
+export function loopMarketSeed(id: string): number {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/** A market's own cap (0..1), 19% to 25%. */
+export function shownNetApyCap(marketId: string): number {
+  return SHOWN_NET_APY_CAP - ((loopMarketSeed(marketId) % 600) / 600) * SHOWN_NET_APY_CAP_SPREAD
+}
+
+/**
+ * A seeded or preview quote kept within the market's cap (rates 0..1): the leverage is lowered from `targetLeverage`
+ * until the Net APY fits. The fee APR is never cut (it is the one its Borrow pool page shows): a fee APR that alone
+ * passes the cap is quoted at 1x, where the Net APY is that fee APR. Shown figures only: a real chain figure is never
+ * passed through here.
+ */
+export function loopCappedQuote(
+  marketId: string,
+  swapFeeApr: number,
+  borrowApr: number,
+  targetLeverage: number,
+): { feeApr: number; leverage: number; netApy: number } {
+  const cap = shownNetApyCap(marketId)
+  const feeApr = swapFeeApr
+  if (feeApr >= cap) return { feeApr, leverage: 1, netApy: feeApr }
+  // Net APY = fee × L − borrow × (L − 1) grows with L only while fees beat the borrow cost; there the cap sets L.
+  const capLeverage = feeApr > borrowApr ? (cap - borrowApr) / (feeApr - borrowApr) : Number.POSITIVE_INFINITY
+  const leverage = Math.max(1, Math.min(targetLeverage, capLeverage))
+  return { feeApr, leverage, netApy: loopNetApy(feeApr, borrowApr, leverage) }
 }

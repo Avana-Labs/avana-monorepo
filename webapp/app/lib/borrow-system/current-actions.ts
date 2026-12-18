@@ -6,7 +6,8 @@ import type { NftPermit } from "@/app/lib/routers/permits"
 import type { PullLeg, RouterPull } from "@/app/lib/routers/pull"
 import type { TransactionIntent, TransactionMetricsSnapshot } from "./contracts"
 import type { BorrowExecutionDeps } from "./chain-execution"
-import { adapterFor, type ChainBorrowRefs } from "./chain-refs"
+import { formatTokenAmount } from "@/app/lib/format"
+import { adapterFor, type ChainBorrowRefs, type ChainMarketRef } from "./chain-refs"
 import { readAccountData, readDebt, readPledgedPositions } from "./current-account"
 import type { ChainDebtReserveRef } from "./chain-positions"
 
@@ -196,6 +197,8 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   let after = before
   let feeAction: FeeAction
   let call: BorrowRouterCall
+  /** What a removed LP pays out, in pool-token order. */
+  let received: readonly [bigint, bigint] | null = null
   const reserves = refs.debtReserves.filter(
     (r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase(),
   )
@@ -314,6 +317,19 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       let creditRemoved = position.record.credit
       let amount0Min = 0n
       let amount1Min = 0n
+      if (liquidity === 0n) {
+        // The whole position: what it pays out is read for the receipt only (the call itself takes no minimums).
+        received = await chain
+          .readContract({
+            address: lpVault,
+            abi: lpVaultAbi,
+            functionName: "removeLiquidity",
+            account: to,
+            args: [position.key, position.record.liquidity, 0n, 0n, wallet],
+          })
+          .then((out) => [(out as readonly bigint[])[1] ?? 0n, (out as readonly bigint[])[2] ?? 0n] as const)
+          .catch(() => null)
+      }
       if (liquidity > 0n) {
         const [removed, amount0, amount1] = (await chain.readContract({
           address: lpVault,
@@ -324,6 +340,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         })) as readonly [bigint, bigint, bigint]
         if (amount0 === 0n && amount1 === 0n) throw new CurrentActionError("This withdrawal is too small.")
         creditRemoved = removed
+        received = [amount0, amount1]
         amount0Min = (amount0 * 99n) / 100n
         amount1Min = (amount1 * 99n) / 100n
       }
@@ -385,7 +402,22 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
     feeAction,
     before,
     after,
+    received,
   }
+}
+
+/** A removed LP's payout as the receipt reads it: "250.03 USDC + 249.94 USDT"; null when a token is unnamed. */
+export function receivedLabel(
+  market: Pick<ChainMarketRef, "tokenSymbols" | "tokenDecimals">,
+  received: readonly [bigint, bigint] | null,
+): string | null {
+  if (!received) return null
+  const parts = received.map((amount, i) => {
+    const symbol = market.tokenSymbols?.[i]
+    const decimals = market.tokenDecimals?.[i]
+    return symbol && decimals !== undefined ? `${formatTokenAmount(Number(amount) / 10 ** decimals)} ${symbol}` : null
+  })
+  return parts.every(Boolean) ? parts.join(" + ") : null
 }
 
 const sum = (values: readonly bigint[]) => values.reduce((total, value) => total + value, 0n)

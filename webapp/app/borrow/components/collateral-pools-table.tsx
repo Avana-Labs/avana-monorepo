@@ -54,6 +54,7 @@ import {
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { PreviewFigure } from "@/app/components/preview-figure"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
@@ -118,9 +119,13 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   const venue = pool.feeTier ?? ""
-  const premium = Number.isFinite(pool.riskPremiumBps)
-    ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
-    : `${t("Premium")}: —`
+  // A zero premium is not captioned ("Premium: 0.00%" says nothing): the row keeps its fee tier alone, or no caption.
+  const premium =
+    pool.riskPremiumBps === 0
+      ? ""
+      : Number.isFinite(pool.riskPremiumBps)
+        ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
+        : `${t("Premium")}: —`
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />
   )
@@ -153,7 +158,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           </span>
         </MorphPart>
       }
-      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} /> : premium}
+      caption={venue && premium ? <HoverFlip front={venue} back={premium} touch={venue} /> : venue || premium}
       // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
@@ -238,14 +243,16 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           phoneFigure === "utilization" ? (
             <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
-            formatApy((pool.aprMin + pool.aprMax) / 2)
+            // Preview (M34): a new chain's pool names its preview Fee APR on a phone too.
+            <PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>
           ) : phoneFigure === "ltv" ? (
             formatLtvPct(pool.ltv)
           ) : (
             compact(pool.tvlUsd)
           )
         }
-        desktop={formatApy((pool.aprMin + pool.aprMax) / 2)}
+        // Preview (M34): a new chain's pool names its preview Fee APR.
+        desktop={<PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>}
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>

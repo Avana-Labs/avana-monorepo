@@ -26,7 +26,7 @@ import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { umbrellaStakeWalletRow } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import {
   refreshWalletBalances,
@@ -44,8 +44,8 @@ import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
+import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
-import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, PairIcon, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import {
   AccountAction,
@@ -149,25 +149,32 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens, as on the current Portfolio.
-  const sandboxUmbrella = (
-    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
-  )?.umbrella
-  const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
+  // The wallet's Umbrella stake tokens sit with its other tokens, in Sandbox and on a chain (check 105). A token row
+  // the wallet read already lists under the stake's id is not repeated.
+  const stakes = useUmbrellaStakes()
+  const stakeRows = stakes.rows
+    .filter((stake) => stake.amount > 0)
+    .map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }))
+    .filter((stake) => !rows.some((row) => row.assetId.toLowerCase() === stake.assetId))
+  const tokens = [...rows.filter((row) => !row.isLpToken), ...stakeRows]
   // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
-  if (walletId && effectiveBalances === undefined && !undeployed)
+  if (walletId && effectiveBalances === undefined && !undeployed) {
+    // The placeholder draws the stats the loaded tab will: no P/L slot where the wallet has no cost basis (a chain
+    // wallet with no recorded claim basis), so the row does not lose a figure when the balances land.
+    const expectsPnl = sandbox || (claimBasis != null && Object.keys(claimBasis).length > 0)
     return (
       <ListTabLoading
-        stats={["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]}
+        stats={["Wallet balance", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
         heading="Tokens"
         columns={tokenColumns(t)}
         onRetry={refreshWalletBalances}
       />
     )
+  }
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const figures = walletTabFigures(tokens, pools)
@@ -184,17 +191,20 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
 
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
-      {/* Every stat shows, so the row keeps its four columns; one with no figure yet reads as a dash. */}
+      {/* A wallet with no recorded cost basis has no P/L to show: the stat is left out, never "$0.00" or a bare dash.
+          One with no discount reads "None" (Josue, 17 Dec). */}
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Wallet balance")} value={m(summary(figures.balanceUsd))} />
-        <TabStat
-          label={t("Unrealized P/L")}
-          value={walletPnl ? m(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`) : DASH}
-          tone={pnlTone}
-        />
+        {walletPnl ? (
+          <TabStat
+            label={t("Unrealized P/L")}
+            value={m(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`)}
+            tone={pnlTone}
+          />
+        ) : null}
         <TabStat
           label={t("Fee discount")}
-          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
+          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : t("None")}
         />
         <TabStat label={t("Member since")} value={memberSince ?? DASH} />
       </div>

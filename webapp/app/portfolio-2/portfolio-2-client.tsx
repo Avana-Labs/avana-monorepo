@@ -48,7 +48,7 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const { lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
+  const { lend, borrow, loops, wallet, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -91,7 +91,7 @@ export function Portfolio2Client() {
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}
         <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
-          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+          <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
           <ForYouSection />
 
           <section>

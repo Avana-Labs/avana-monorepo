@@ -70,7 +70,8 @@ describe("rewards quests", () => {
 
   it("gives every quest a button that opens a page or a dialog, and none Coming soon", () => {
     const cards = all([])
-    expect(cards).toHaveLength(12)
+    // Twelve, then the Swap, Loop and Umbrella quests.
+    expect(cards).toHaveLength(15)
     for (const q of cards) {
       expect(q.status, q.id).toBe("available")
       expect(Boolean(questHref(q.id)) !== Boolean(questDialog(q.id)), q.id).toBe(true)

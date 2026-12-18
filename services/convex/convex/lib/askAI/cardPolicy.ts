@@ -16,6 +16,8 @@ const BREAKDOWN = /\b(?:breakdown|break\s+(?:it\s+)?down|overview|table|itemi[sz
 const WHATS_IN =
   /\bwhat(?:'s|\s+is|\s+are)?\s+(?:in\s+my\s+(?:portfolio|wallet|account)|my\s+(?:positions|holdings))\b/i
 const WHAT_DO_I_HOLD = /\bwhat\s+do\s+i\s+(?:hold|own|have)\b/i
+// The "Positions" starter chip ("Analyze my positions") is a request to look at them, so it gets the table too.
+const ANALYZE = /\b(?:analy[sz]e|review|assess|go\s+(?:over|through))\b[^.?!]{0,30}\bmy\s+(?:positions?|portfolio|holdings?)\b/i
 const ALL_POSITIONS = /\ball\s+(?:of\s+)?my\s+(?:positions|holdings|assets|balances)\b/i
 
 export type PortfolioCardDecision = {
@@ -30,6 +32,7 @@ export function portfolioCardFor(question: string | undefined): PortfolioCardDec
     BREAKDOWN.test(text) ||
     WHATS_IN.test(text) ||
     WHAT_DO_I_HOLD.test(text) ||
+    ANALYZE.test(text) ||
     ALL_POSITIONS.test(text)
   return { show }
 }

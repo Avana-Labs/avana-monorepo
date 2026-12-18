@@ -76,7 +76,7 @@ const DUST_USD = 0.005
 
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
-  const { figures, lend, borrow, loops, wallet } = usePortfolioFigures(walletId)
+  const { figures, lend, borrow, loops, wallet, umbrella } = usePortfolioFigures(walletId)
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
@@ -117,6 +117,8 @@ export function usePositionSummary() {
       count: loopRows.length,
       usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
     },
+    // The wallet's Umbrella stakes (17 Dec: a 100 GHO stake had no row here).
+    { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
   ]
   return { walletId, figures, positions, debts, supplies, groups }
 }
@@ -163,7 +165,7 @@ function promptSymbol(prompt: string) {
 /**
  * Where Ask AI's answers come from: the sources its Convex agent really reads (services/convex/convex/askAIAgent.ts,
  * lib/askAI/providers/liveAdapters.ts, askAITools.ts, askAIRag.ts). Positions come from the Sandbox tab's own summary
- * in Sandbox and from the Avana indexer's on-chain rows elsewhere.
+ * in Sandbox and from the connected wallet's live read elsewhere: the same figures this panel and Portfolio show.
  */
 const SOURCES = [
   { name: "Aave MCP", note: "Markets, rates" },
@@ -189,7 +191,7 @@ function EnvironmentSection() {
   const usage = useAskAIContextUsage()
   const positionSource = useIsSandbox()
     ? { name: "Sandbox engine", note: "Your positions" }
-    : { name: "Avana indexer", note: "Your positions" }
+    : { name: "Wallet", note: "Your positions" }
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
   return (

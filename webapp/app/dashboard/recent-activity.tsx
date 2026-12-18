@@ -28,6 +28,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import {
   activityKindLabelKey,
@@ -160,17 +161,42 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
 /** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */
 const SMALLEST_SHOWN_USD = 0.01
 
+type PriceFor = (symbol: string) => number | undefined
+
+/** A USD magnitude as the feed prints it: a non-zero amount under a cent reads as a bound, never "$0". */
+function formatUsdMagnitude(magnitude: number) {
+  if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
+  return formatCompactUsd(magnitude)
+}
+
+/**
+ * A token amount label ("10 USDC", "1,000.5 GHO") at today's price, as the feed prints USD; null when the label has no
+ * amount or its token has no price. One unit for every row (check 104, 17 Dec: new rows read "10 USDC" beside older
+ * rows in $): a row the indexer has not valued yet is valued here.
+ */
+export function usdFromTokenAmountLabel(label: string | undefined, priceFor: PriceFor | undefined): string | null {
+  if (!label || !priceFor) return null
+  const [first, ...rest] = label.trim().split(/\s+/)
+  const amount = Number((first ?? "").replace(/,/g, ""))
+  const symbol = rest.join(" ")
+  if (!Number.isFinite(amount) || !symbol) return null
+  const price = priceFor(symbol)
+  if (price === undefined || !Number.isFinite(price) || price <= 0) return null
+  return formatUsdMagnitude(Math.abs(amount) * price)
+}
+
 /** The row's amount without a sign; its direction is the arrow beside it. */
-function formatRowAmount(row: PortfolioActivityRow) {
-  // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
-  if (row.amountUsd === undefined) return row.tokenAmountLabel ?? "—"
+export function formatRowAmount(row: PortfolioActivityRow, priceFor?: PriceFor) {
+  // A row with no USD value (not valued by the indexer yet, or older than its window) is valued at today's price; the
+  // token amount shows only when its token has no price.
+  if (row.amountUsd === undefined) {
+    return usdFromTokenAmountLabel(row.tokenAmountLabel, priceFor) ?? row.tokenAmountLabel ?? "—"
+  }
   const magnitude = Math.abs(row.amountUsd)
   // A redemption spends points, which the Redeem flow counts in PTS.
   if (row.kind === "redeem") return `${formatPointsValue(magnitude)} PTS`
   if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
-  // A non-zero amount worth less than a cent would round to "$0": it reads as a bound instead.
-  if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
-  return formatCompactUsd(magnitude)
+  return formatUsdMagnitude(magnitude)
 }
 
 function amountToneClass(row: PortfolioActivityRow) {
@@ -224,7 +250,8 @@ const NO_INTENTS: readonly WalletIntent[] = []
 function useWalletIntents(walletId: string | null | undefined, sandbox: boolean): readonly WalletIntent[] {
   const { isAuthenticated } = useConvexAuth()
   const wallet = !sandbox && hasConvexClient && walletId && isAddress(walletId, { strict: false }) ? walletId : null
-  const intents = useQuery(api.intents.listForWallet, wallet && isAuthenticated ? { wallet } : "skip") as
+  // The newest 100 (the most `intents.listForWallet` returns): confirmed swaps and reverted transactions stay as rows.
+  const intents = useQuery(api.intents.listForWallet, wallet && isAuthenticated ? { wallet, limit: 100 } : "skip") as
     readonly WalletIntent[] | undefined
   return intents ?? NO_INTENTS
 }
@@ -232,6 +259,7 @@ function useWalletIntents(walletId: string | null | undefined, sandbox: boolean)
 type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
+const isHash = (value: string) => /^0x[0-9a-fA-F]{64}$/.test(value)
 
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
 function intentTitle(row: IntentActivityRow, label: string) {
@@ -326,7 +354,10 @@ export function RecentActivity({
   rowSize = "default",
   variant = "rail",
   pager = "numbered",
+  filter,
 }: {
+  /** Only the rows this keeps (the full Activity page's product filter); in-flight rows show unfiltered only. */
+  filter?: (row: PortfolioActivityRow) => boolean
   rows: PortfolioActivityRow[]
   walletId?: string | null
   /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
@@ -360,7 +391,10 @@ export function RecentActivity({
   const isLoadingMore = activity.isLoadingMore
   const hasMore = activity.hasMore
 
-  const sortedRows = React.useMemo(() => mergeActivityRows(activity.rows, seedRows), [activity.rows, seedRows])
+  const sortedRows = React.useMemo(() => {
+    const merged = mergeActivityRows(activity.rows, seedRows)
+    return filter ? merged.filter(filter) : merged
+  }, [activity.rows, filter, seedRows])
   // Indexed rows carry block times, so their ages run on the chain's clock; the session's rows carry the wall clock's.
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
@@ -384,11 +418,11 @@ export function RecentActivity({
   }, [intents, sortedRows, tokenHints])
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
-      ...intentRows.map((row) => ({ type: "intent" as const, row })),
+      ...(filter ? [] : intentRows).map((row) => ({ type: "intent" as const, row })),
       ...sortedRows.map((row) => ({ type: "activity" as const, row })),
     ]
     return items.sort((a, b) => new Date(b.row.at).getTime() - new Date(a.row.at).getTime())
-  }, [intentRows, sortedRows])
+  }, [filter, intentRows, sortedRows])
   const isPending = (txHash: string | undefined) => Boolean(txHash && pendingHashes.has(txHash.toLowerCase()))
   const pendingAnnouncement = feed
     .filter((item) => (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)))
@@ -413,16 +447,19 @@ export function RecentActivity({
   }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
-  const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
+  const priceFor = useCanonicalPriceFor()
+  const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row, priceFor) : MASK)
   /** A row's figure: an in-flight transaction's amount from its receipt (else its short hash), else its amount. */
   const value = (item: FeedItem) =>
     item.type === "intent"
-      ? item.row.token?.amountLabel
+      ? item.row.token?.amountLabel && item.row.status !== "failed"
         ? showDollarAmounts
-          ? item.row.token.amountLabel
+          ? (usdFromTokenAmountLabel(item.row.token.amountLabel, priceFor) ?? item.row.token.amountLabel)
           : MASK
         : shortHash(item.row.txHash)
-      : amount(item.row)
+      : item.row.status === "failed" && isHash(item.row.txHash)
+        ? shortHash(item.row.txHash)
+        : amount(item.row)
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
@@ -465,6 +502,8 @@ export function RecentActivity({
           <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
             {shownItems.map((item) => {
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
+              // A reverted transaction says so, with its hash as the row's figure.
+              const failed = item.row.status === "failed"
               const age = formatRelativeTime(
                 item.row.at,
                 item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
@@ -538,7 +577,9 @@ export function RecentActivity({
                         )}
                       >
                         {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
-                        <span className="truncate">{pending ? t("Pending") : panel ? value(item) : age}</span>
+                        <span className="truncate">
+                          {pending ? t("Pending") : failed ? `${t("Failed")} · ${age}` : panel ? value(item) : age}
+                        </span>
                       </div>
                     </div>
                     {panel ? (
@@ -624,7 +665,10 @@ export function RecentActivity({
                         {label}
                       </div>
                       <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">
-                        {[intent.status === "pending" ? t("Pending") : null, formatRelativeTime(intent.at)]
+                        {[
+                          intent.status === "pending" ? t("Pending") : intent.status === "failed" ? t("Failed") : null,
+                          formatRelativeTime(intent.at),
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </div>
@@ -697,7 +741,7 @@ export function RecentActivity({
                       {pending ? <PendingDot /> : null}
                       <span className="truncate">
                         {[
-                          pending ? t("Pending") : null,
+                          pending ? t("Pending") : row.status === "failed" ? t("Failed") : null,
                           t(kindLabel(row)),
                           // A sub-label repeating the kind read "Claim · Claim".
                           row.secondaryLabel && row.secondaryLabel.toLowerCase() !== kindLabel(row).toLowerCase()

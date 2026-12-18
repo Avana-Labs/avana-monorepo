@@ -34,6 +34,19 @@ describe("rangeLine", () => {
     expect(timesAndValues(pointsInRange([point(NOW - 90 * DAY, 7)], "1W", NOW))).toEqual([[NOW - 7 * DAY, 7]])
   })
 
+  // Josue (17 Dec, "where is the chart?"): a wallet whose history starts today drew 5 points in the last 3 px of 1W.
+  it("draws a history that starts inside the range from the range's start, at 0 before its first record", () => {
+    const history = [point(NOW - DAY / 2, 4_000), point(NOW - DAY / 4, 218_000)]
+    expect(timesAndValues(rangeLine(history, 218_025, "1W", NOW - 7 * DAY, NOW, label, 0))).toEqual([
+      [NOW - 7 * DAY, 0],
+      [NOW - DAY / 2, 4_000],
+      [NOW - DAY / 4, 218_000],
+      [NOW, 218_025],
+    ])
+    // A health factor has no value before its first record: its line starts where it was first known.
+    expect(rangeLine(history, 2, "1W", NOW - 7 * DAY, NOW, label)[0]!.time).toBe(NOW - DAY / 2)
+  })
+
   it("starts All at the earliest recorded point of any line, a month back without any", () => {
     expect(rangeStart("All", NOW, [[point(NOW - 90 * DAY, 1)], [point(NOW - 200 * DAY, 2)]])).toBe(NOW - 200 * DAY)
     expect(rangeStart("All", NOW, [[], []])).toBe(NOW - 30 * DAY)

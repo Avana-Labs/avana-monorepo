@@ -2384,6 +2384,8 @@ const dict: TranslationDictionary = {
   "Stake {symbol}": "{symbol} स्टेक करें",
   "Can't load": "लोड नहीं हो सका",
   "Not found": "नहीं मिला",
+  "Activity filters": "गतिविधि फ़िल्टर",
+  "Market not found": "मार्केट नहीं मिला",
   "No response": "कोई जवाब नहीं",
   "Deposits paused": "जमा रुका हुआ",
   "Withdrawals paused": "निकासी रुकी हुई",
@@ -2556,6 +2558,11 @@ const dict: TranslationDictionary = {
   "Search by name, symbol, or pool": "नाम, प्रतीक या पूल से खोजें",
   "No {pair} LP": "{pair} LP नहीं",
   "How does Umbrella staking work?": "Umbrella स्टेकिंग कैसे काम करती है?",
+  "Wallets ranked by points.": "वॉलेट अंकों के अनुसार क्रमबद्ध।",
+  "Connect a wallet to see your rank.": "अपनी रैंक देखने के लिए वॉलेट कनेक्ट करें।",
+  "Points earned": "अर्जित अंक",
+  "Quests done": "पूरे किए क्वेस्ट",
+  "A transaction is still waiting in your wallet. Confirm or reject it there.": "आपके वॉलेट में एक लेन-देन अभी भी प्रतीक्षा कर रहा है। उसे वहीं स्वीकार या अस्वीकार करें।",
 }
 
 export default dict

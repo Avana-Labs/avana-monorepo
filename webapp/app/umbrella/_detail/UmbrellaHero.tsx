@@ -69,7 +69,9 @@ export function UmbrellaHero() {
     0,
   )
   const rateKnown = readable.every((entry) => !entry.position!.staked || entry.market!.rewardApr !== null)
-  const weightedApr =
+  // Nothing staked is a real zero ("0.00%"), as the dollar figures read "$0.00"; "—" only for a stake whose rate is
+  // not known.
+  const stakedApr =
     value > 0 && rateKnown
       ? readable.reduce(
           (sum, entry) =>
@@ -79,6 +81,7 @@ export function UmbrellaHero() {
           0,
         ) / value
       : null
+  const weightedApr = value > 0 ? stakedApr : 0
   const stats: Tile[] = [
     { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {

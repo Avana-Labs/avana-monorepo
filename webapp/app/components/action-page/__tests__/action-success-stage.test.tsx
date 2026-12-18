@@ -202,6 +202,28 @@ describe("ActionSuccessStage explorer link", () => {
     expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })
   })
 
+  it("names both tokens of a removed LP's payout, on the receipt and for its Activity row", async () => {
+    const removed = {
+      ...success(MINED, 11155111),
+      title: "Remove successful",
+      receiptContext: {
+        verb: "Remove",
+        amountLabel: "250.03 USDC + 249.94 USDT",
+        rateLabel: "",
+        rateValue: "",
+        marketValue: "USDC / USDT",
+      },
+    }
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage success={removed} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(await screen.findByText("250.03 USDC + 249.94 USDT")).toBeInTheDocument()
+    const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
+    expect(stored[MINED]).toMatchObject({ symbol: "USDC", pairSymbol: "USDT" })
+  })
+
   it("gives a simulated Sandbox hash no explorer link", async () => {
     render(
       <DisplayPreferencesProvider>

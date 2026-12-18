@@ -58,4 +58,20 @@ describe("KeyStatisticsPanel", () => {
     render(<KeyStatisticsPanel hero={[stat("a")]} />)
     expect(screen.queryByTestId("key-stats-card")).toBeNull()
   })
+
+  // Preview (M34): a preview figure's label says so, in the top row and in the card.
+  it("marks a preview figure Preview, and no other", () => {
+    render(
+      <KeyStatisticsPanel
+        hero={[{ ...stat("Fee APR (24h)", "8.00%"), preview: true }, stat("Total Pledged", "$1.0M")]}
+        groups={[{ id: "g", label: "Group", rows: [{ ...stat("Utilization", "40.00%"), preview: true }, stat("LTV", "80%")] }]}
+      />,
+    )
+    const marks = [...document.querySelectorAll("[data-preview-label]")]
+    expect(marks).toHaveLength(2)
+    expect(marks[0]?.textContent).toContain("Preview")
+    expect(marks[0]?.parentElement?.textContent).toContain("Fee APR (24h)")
+    expect(screen.getByTestId("key-stat-Utilization").querySelector("[data-preview-label]")).not.toBeNull()
+    expect(screen.getByTestId("key-stat-LTV").querySelector("[data-preview-label]")).toBeNull()
+  })
 })

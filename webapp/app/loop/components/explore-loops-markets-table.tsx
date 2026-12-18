@@ -12,6 +12,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PreviewFigure } from "@/app/components/preview-figure"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
@@ -537,24 +538,32 @@ const LoopTableRow = React.memo(function LoopTableRow({
             ) : phoneFigure === "leverage" ? (
               (row.partnerRewards ?? "—")
             ) : phoneFigure === "borrowApy" ? (
-              (row.borrowApy ?? "—")
+              <PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>
             ) : phoneFigure === "feeApr" ? (
-              (row.swapFeeApr ?? "—")
+              <PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>
             ) : (
-              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              <PreviewFigure preview={row.preview}>
+                <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              </PreviewFigure>
             )
           }
           desktop={
-            <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-              {row.apy ?? "—"}
-            </span>
+            <PreviewFigure preview={row.preview}>
+              <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+                {row.apy ?? "—"}
+              </span>
+            </PreviewFigure>
           }
         />,
         "justify-end max-sm:px-2",
       )}
     </td>
-    <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
-    <td className="hidden p-0 text-right tabular-nums lg:table-cell">{cell(row.swapFeeApr ?? "—", "justify-end")}</td>
+    <td className="hidden p-0 text-right tabular-nums md:table-cell">
+      {cell(<PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>, "justify-end")}
+    </td>
+    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
+      {cell(<PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>, "justify-end")}
+    </td>
     <td className="hidden p-0 xl:table-cell">
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>

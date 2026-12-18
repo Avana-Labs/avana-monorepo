@@ -1,4 +1,6 @@
 import "server-only"
+import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { withLendMarketPreview } from "@/app/lib/preview-series"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { requestCache as cache } from "@/app/lib/detail-page/request-cache"
 import { fetchLendDetailHydration } from "@/app/lib/lend-system/market-hydration-server"
@@ -125,13 +127,15 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   } = hydration ?? {}
   // The page exists only for a Hub asset services/convex reports.
   if (!snapshot) return null
-  const market = lendMarketFromSnapshot({ ...snapshot, scope: "lend" }, 1, Date.now())
+  const reported = lendMarketFromSnapshot({ ...snapshot, scope: "lend" }, 1, Date.now())
+  // Preview (M34): a chain's market nobody borrows from yet shows its preview supply APY, as the Earn list does.
+  const market = (await isSandboxRequest()) ? reported : withLendMarketPreview(reported)
   const detail = buildLendMarketDetail(market, {
     suppliedUsd: snapshot.suppliedUsd,
     borrowedUsd: snapshot.borrowedUsd,
     availableUsd: snapshot.availableUsd,
     utilizationPct: snapshot.utilizationPct,
-    supplyApyPct: snapshot.supplyApyPct,
+    supplyApyPct: market.preview ? market.supplyApy * 100 : snapshot.supplyApyPct,
     borrowAprPct: snapshot.borrowAprPct,
   })
 

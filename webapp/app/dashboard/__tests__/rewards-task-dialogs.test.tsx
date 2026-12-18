@@ -29,12 +29,18 @@ describe("rewards task dialogs", () => {
         open
         onOpenChange={onOpenChange}
         markets={[
-          { id: "usdc-usdt", label: "USDC / USDT" },
+          { id: "usdc-usdt", label: "USDC / USDT", symbols: ["USDC", "USDT"], detail: "Uniswap v3 · 0.01%" },
+          { id: "usdc-usdt-v4", label: "USDC / USDT", symbols: ["USDC", "USDT"], detail: "Uniswap v4 · 0.01% · Loop" },
           { id: "weth-usdc", label: "WETH / USDC" },
         ]}
         onPin={onPin}
       />,
     )
+    // Same-pair pools read apart by venue and fee, each with its pair's icons.
+    const rows = screen.getAllByTestId("pin-market-row")
+    expect(rows[0]).toHaveTextContent("Uniswap v3 · 0.01%")
+    expect(rows[1]).toHaveTextContent("Uniswap v4 · 0.01% · Loop")
+    expect(rows[0]!.querySelectorAll("img, svg, [data-token-icon]").length).toBeGreaterThan(0)
     fireEvent.click(screen.getByText("WETH / USDC"))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onPin).toHaveBeenCalledWith("weth-usdc")

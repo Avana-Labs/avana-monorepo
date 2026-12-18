@@ -424,6 +424,7 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
         <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">
           {view.label}
           {/* Preview (M34): the rate is the market's preview, as the Hot markets rail marks it. */}
+          {view.preview ? <span data-preview-label="">{` · ${t("Preview")}`}</span> : null}
         </div>
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
           <OfferIcon symbols={view.iconSymbols} />

@@ -8,6 +8,8 @@ import { fixtureHubAsset } from "@avana/services-common/fixtures";
 import { describe, expect, test } from "vitest";
 import { api } from "../../convex/_generated/api";
 import { addSupplyVolume, awardPoints, awardQuestForIntent, awardQuestForLog, QUEST_OF_INTENT_KIND, QUEST_OF_LOG, QUEST_POINTS, supplyUsdOfLog, tenurePoints } from "../../convex/lib/rewards";
+import { CLIENT_QUEST_POINTS } from "../../convex/lib/clientQuests";
+import { DEFAULT_REDEMPTION } from "../../convex/lib/redemptionRules";
 import { noteFirstSeen } from "../../convex/lib/membership";
 import schema from "../../convex/schema";
 
@@ -26,7 +28,49 @@ describe("tenure points", () => {
 describe("quest points", () => {
   test("every quest of a log or an intent has points, and the five action quests are the app's", () => {
     for (const questId of [...Object.values(QUEST_OF_LOG), ...Object.values(QUEST_OF_INTENT_KIND)]) expect(QUEST_POINTS[questId]).toBeGreaterThan(0);
-    expect(Object.keys(QUEST_POINTS).sort()).toEqual(["first-borrow", "first-lend-deposit", "first-repay", "pledge-uniswap-v3-position", "supply-500-lend"]);
+    expect(Object.keys(QUEST_POINTS).sort()).toEqual(["first-borrow", "first-lend-deposit", "first-loop", "first-repay", "first-swap", "pledge-uniswap-v3-position", "stake-umbrella", "supply-500-lend"]);
+  });
+
+  test("every quest a wallet can do alone adds up to one redemption step", () => {
+    const solo = ["connect-wallet", "review-risk-basics", "favorite-market", "favorite-lend-market", "share-referral-link"];
+    const total = Object.values(QUEST_POINTS).reduce((sum, p) => sum + p, 0) + solo.reduce((sum, id) => sum + CLIENT_QUEST_POINTS[id]!, 0);
+    expect(total).toBeGreaterThanOrEqual(DEFAULT_REDEMPTION.pointsPerStep);
+  });
+
+  test("a swap, a loop and an Umbrella stake each complete their quest", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      for (const kind of ["swap", "loop", "stake", "swap"]) await awardQuestForIntent(ctx, WALLET, kind, 1_000);
+    });
+    const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET });
+    expect([...summary.completedQuests].sort()).toEqual(["connect-wallet", "first-loop", "first-swap", "stake-umbrella"]);
+    expect(summary.questPoints).toBe(25 + 125 + 300 + 200);
+  });
+});
+
+describe("points leaderboard", () => {
+  const A = "0x00000000000000000000000000000000000000a1";
+  const B = "0x00000000000000000000000000000000000000b2";
+  const C = "0x00000000000000000000000000000000000000c3";
+
+  test("ranks every wallet by points and always places the asking wallet", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await awardQuestForIntent(ctx, A, "loop", 1_000);
+      await awardQuestForIntent(ctx, B, "swap", 1_000);
+      // A row from before `points` was kept still ranks by its sum.
+      await ctx.db.insert("rewardTotals", { wallet: C, questPoints: 200, feePoints: 30, questIds: ["x", "y"], updatedAt: 1 });
+    });
+    const board = await t.query(api.wallet.rewards.leaderboard, { wallet: B });
+    expect(board.rows.map((r) => [r.rank, r.wallet, r.points, r.quests])).toEqual([
+      [1, A, 325, 2],
+      [2, C, 230, 2],
+      [3, B, 150, 2],
+    ]);
+    expect(board.me).toEqual({ rank: 3, points: 150, quests: 2, invited: 0 });
+    // A wallet with no points yet is placed after every listed wallet: the board is never empty to it.
+    expect((await t.query(api.wallet.rewards.leaderboard, { wallet: WALLET })).me).toEqual({ rank: 4, points: 0, quests: 0, invited: 0 });
+    expect((await t.query(api.wallet.rewards.leaderboard, {})).me).toBeNull();
   });
 
   test("a log completes its quest once, whichever log of the quest comes again", async () => {
@@ -93,7 +137,7 @@ describe("intent and volume quests", () => {
     await t.run(async (ctx) => {
       await awardQuestForIntent(ctx, WALLET, "borrow", 1_000);
       await awardQuestForIntent(ctx, WALLET, "repayWithCollateral", 2_000);
-      await awardQuestForIntent(ctx, WALLET, "swap", 3_000);
+      await awardQuestForIntent(ctx, WALLET, "withdraw", 3_000);
       await awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 4_000);
     });
     const totals = await t.run((ctx) => ctx.db.query("rewardTotals").collect());

@@ -46,10 +46,10 @@ const groups = [
 
 const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-function renderTable(onViewMarket = vi.fn()) {
+function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups) {
   const view = render(
     <CollateralPoolsTable
-      groups={groups}
+      groups={shown}
       borrowAssetsBySpoke={{}}
       onViewMarket={onViewMarket}
       onUseAsCollateral={vi.fn()}
@@ -84,6 +84,38 @@ describe("Collateral table on phones", () => {
     expect(phone()?.textContent).toBe(formatLtvPct(78))
     pickFromMenu(menu, "Utilization")
     expect(phone()?.querySelector("[role=img]")?.getAttribute("aria-label")).toMatch(/^Utilization /)
+  })
+
+  // Preview (M34): a new chain's pool names its preview Fee APR on a phone as on desktop; a real one has no label.
+  it("labels a preview Fee APR Preview on a phone, and not a real one", () => {
+    const previewGroups = [
+      { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, previewFeeApr: true, preview: true }] }] },
+    ] as unknown as DexGroup[]
+    const { table, unmount } = renderTable(vi.fn(), previewGroups)
+    const cell = table.querySelectorAll("tbody tr:first-child td")[2]!
+    pickFromMenu(table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    const phone = cell.querySelector("[data-testid=phone-figure-value]")!
+    expect(phone.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
+    expect(cell.querySelectorAll("[data-preview-label]")).toHaveLength(2)
+    unmount()
+
+    const real = renderTable()
+    pickFromMenu(real.table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    expect(real.table.querySelector("[data-preview-label]")).toBeNull()
+  })
+
+  it("captions no zero premium: a Loop-type row without a fee tier has no caption, a premium still shows", () => {
+    const zero = { ...pool, feeTier: undefined, riskPremiumBps: 0 } as unknown as BorrowPoolRow
+    const zeroGroups = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [zero] }] }] as unknown as DexGroup[]
+    expect(renderTable(vi.fn(), zeroGroups).table.textContent).not.toContain("Premium")
+    cleanup()
+    const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
+    const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
+    expect(tiered).toContain("0.30%")
+    expect(tiered).not.toContain("Premium")
+    cleanup()
+    const paid = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, riskPremiumBps: 20 }] }] }]
+    expect(renderTable(vi.fn(), paid as unknown as DexGroup[]).table.textContent).toContain("Premium: 0.20%")
   })
 
   it("hides Total Pledged, Max LTV, Utilization and the action below the width each fits from; # stays", () => {

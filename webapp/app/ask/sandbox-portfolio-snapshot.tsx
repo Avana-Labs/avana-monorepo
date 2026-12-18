@@ -22,6 +22,10 @@ export type SandboxSnapshotInput = {
   loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
   /** The Portfolio's Activity rows (useSessionActivityRows), so Ask AI can read Sandbox Activity. */
   activity?: readonly PortfolioActivityRow[]
+  /** The wallet's Umbrella stakes. */
+  umbrella?: ReadonlyArray<{ symbol: string; amount: number; valueUsd: number; inCooldown: boolean }>
+  /** "wallet": a connected wallet's live positions on a chain (not simulated). Absent or "sandbox": the Sandbox tab's. */
+  source?: "sandbox" | "wallet"
   now: number
 }
 
@@ -40,6 +44,17 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   const { figures } = input
   return {
     asOf: input.now,
+    ...(input.source === "wallet" ? { source: "wallet" as const } : {}),
+    ...(input.umbrella?.length
+      ? {
+          umbrella: rows(input.umbrella.filter((row) => row.amount > 0)).map((row) => ({
+            symbol: label(row.symbol),
+            amount: money(row.amount),
+            valueUsd: money(row.valueUsd),
+            ...(row.inCooldown ? { inCooldown: true } : {}),
+          })),
+        }
+      : {}),
     ...(input.activity?.length ? { activity: rows([...input.activity].sort((a, b) => b.at.localeCompare(a.at))).map((row) => ({
       at: row.at,
       product: label(row.product),
@@ -75,6 +90,8 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
           .filter((block) => block.collateralUsd > 0 || block.borrowedUsd > 0)
           .map((block) => ({
             venue: label(group.venue),
+            // The account's market: what a Repay, Borrow or Remove card for this row is opened on.
+            marketId: label(block.accountId),
             pair: label(block.supply?.pool.name ?? block.debts[0]?.pool.name ?? group.venue),
             collateralUsd: money(block.collateralUsd),
             debtUsd: money(block.borrowedUsd),
@@ -85,6 +102,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
               .slice(0, SANDBOX_SNAPSHOT_LIMITS.debtsPerRow)
               .map((debt) => ({
                 symbol: label(debt.debtAssetSymbol),
+                ...(debt.debtAssetId ? { assetId: label(debt.debtAssetId) } : {}),
                 usd: money(debt.borrowedUsd),
                 aprPct: finite(debt.borrowApr),
               })),
@@ -122,20 +140,23 @@ class ActivityBoundary extends Component<{ children: ReactNode }, { failed: bool
 const NO_ACTIVITY: readonly PortfolioActivityRow[] = []
 
 /**
- * Mounted in Sandbox only: keeps `snapshotRef` on the Sandbox Portfolio's current figures, so the next question carries
- * them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
+ * Keeps `snapshotRef` on the Portfolio's current figures (the Sandbox tab's, or a connected wallet's live read), so
+ * the next question carries them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
  */
 export function SandboxPortfolioSnapshotSource({
   snapshotRef,
+  source = "sandbox",
 }: {
   snapshotRef: MutableRefObject<SandboxSnapshot | null>
+  /** "wallet" on a chain: the same live read the side panel and the Portfolio show. */
+  source?: "sandbox" | "wallet"
 }) {
   const { walletId } = useAvanaIdentity()
-  const { summary, lend, borrow, loops, wallet, figures } = usePortfolioFigures(walletId)
+  const { summary, lend, borrow, loops, wallet, umbrella, figures } = usePortfolioFigures(walletId)
   // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO
   // (14 Dec 2026). A funded wallet with no priced row yet is still loading.
   const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
-  const ready = summary.ready && lend.loaded && borrow.loaded && walletReady
+  const ready = summary.ready && lend.loaded && borrow.loaded && walletReady && umbrella.loaded
   // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
   const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
 
@@ -149,10 +170,12 @@ export function SandboxPortfolioSnapshotSource({
           groups: borrow.groups,
           loops: loops.rows,
           activity,
+          umbrella: umbrella.rows,
+          source,
           now: Date.now(),
         })
       : null
-  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, summary.walletBalanceUsd, wallet.holdings])
+  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, source, summary.walletBalanceUsd, umbrella.rows, wallet.holdings])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   return (

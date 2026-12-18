@@ -12,10 +12,12 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
+import { Skeleton } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
 import { PortfolioComboChart } from "./chart/portfolio-combo-chart"
+import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
 
@@ -79,9 +81,12 @@ export function PortfolioHero({
   figures,
   history,
   historyPending = false,
+  figuresPending = false,
 }: {
   figures: PortfolioFigures
   history: ComboSeries
+  /** Some part of the figures is still being read and this device has no copy: gray pills, never a partial sum. */
+  figuresPending?: boolean
   /** The history is still loading; the chart draws today's figures meanwhile and fills in once it arrives. */
   historyPending?: boolean
 }) {
@@ -91,7 +96,13 @@ export function PortfolioHero({
   const displayName = useDisplayName()
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
-  const greeting = useMemo(() => heroGreeting(guest ? null : displayName, greetingNow, t), [displayName, greetingNow, guest, t])
+  // The greeting follows the visitor's clock, which the server does not know (check 118: the server's "Good afternoon"
+  // against the browser's "Good evening" threw React #418 on every load). It is drawn once the page has hydrated.
+  const hydrated = useHydrated()
+  const greeting = useMemo(
+    () => (hydrated ? heroGreeting(guest ? null : displayName, greetingNow, t) : "\u00a0"),
+    [displayName, greetingNow, guest, hydrated, t],
+  )
   // Every line shows until a tab picks one; tapping that tab again shows them all.
   const [picked, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
@@ -125,7 +136,10 @@ export function PortfolioHero({
     const start = rangeStart(range, nowMs, ALL_LINES.map((id) => history[id]))
     const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
     const series = {} as ComboSeries
-    for (const id of ALL_LINES) series[id] = rangeLine(history[id], today[id], range, start, nowMs, label)
+    // A balance is 0 before its first record; a health factor has no value before it.
+    for (const id of ALL_LINES) {
+      series[id] = rangeLine(history[id], today[id], range, start, nowMs, label, id === "healthFactor" ? null : 0)
+    }
     return { series, domain: { min: start, max: nowMs } }
   }
   const shown: readonly ComboLineId[] = picked ? [picked] : ALL_LINES
@@ -141,14 +155,15 @@ export function PortfolioHero({
           defaultRange="1D"
           showEmptyRanges
           // C43: the detail pages' loading wave until the history is in, never a flat line at today's figure.
-          loading={historyPending}
+          loading={historyPending || figuresPending}
+          valuePending={figuresPending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.
           balanceVariant="stat"
           // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} />}
+          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} pending={figuresPending} />}
           // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
           // markets; the summary ends level with the metric tabs.
           // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
@@ -186,11 +201,13 @@ export function PortfolioHero({
 }
 
 /** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, pending = false }: { label: string; value: string; pending?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5">
       <dt className="truncate text-muted-foreground">{label}</dt>
-      <dd className="mb-0 shrink-0 text-foreground">{value}</dd>
+      <dd className="mb-0 shrink-0 text-foreground">
+        {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : value}
+      </dd>
     </div>
   )
 }
@@ -199,15 +216,23 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
  * UX13: the position under the balance, after Aave Pro's home: what is supplied, owed and still to borrow. UX23 (Josue,
  * 5 Dec): no health factor row here. Amounts mask with the page's hidden amounts.
  */
-function PortfolioHeroSummary({ figures, hidden }: { figures: PortfolioFigures; hidden: boolean }) {
+function PortfolioHeroSummary({
+  figures,
+  hidden,
+  pending = false,
+}: {
+  figures: PortfolioFigures
+  hidden: boolean
+  pending?: boolean
+}) {
   const { t } = useTranslation()
   const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
   return (
     <div className="mt-5" data-testid="portfolio2-hero-summary">
       <dl className="mb-0 space-y-2.5 border-t border-border pt-4">
-        <SummaryRow label={t("Supplied")} value={usd(figures.suppliedUsd)} />
-        <SummaryRow label={t("Borrowed")} value={usd(figures.borrowedUsd)} />
-        <SummaryRow label={t("Available to borrow")} value={usd(figures.availableToBorrowUsd)} />
+        <SummaryRow label={t("Supplied")} value={usd(figures.suppliedUsd)} pending={pending} />
+        <SummaryRow label={t("Borrowed")} value={usd(figures.borrowedUsd)} pending={pending} />
+        <SummaryRow label={t("Available to borrow")} value={usd(figures.availableToBorrowUsd)} pending={pending} />
       </dl>
     </div>
   )

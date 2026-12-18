@@ -116,9 +116,10 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
         ctx.runQuery(internal.askAITools.simulateBorrowForTurn, { turnId, ...input }),
     }),
     stress_position: createTool({
-      description: "Run Avana's deterministic read-only collateral stress engine.",
+      description:
+        "Stress test the user's own positions: apply token price changes (decimal returns, -0.2 is a 20% fall) and get each position's health factor before and after, and how far the token can fall before liquidation. Runs on every position; no position id is needed.",
       inputSchema: z.object({
-        positionId: z.string().min(1),
+        positionId: z.string().min(1).optional(),
         assetPriceChanges: z
           .array(z.object({ symbol: z.string().min(1).max(32), change: z.number().min(-0.95).max(1) }))
           .min(1)

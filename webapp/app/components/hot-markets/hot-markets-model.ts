@@ -85,7 +85,8 @@ export function rankHotMarkets(
       if (!wanted.has(market.product)) return false
       if (!market.active || market.depegged) return false
       if (!Number.isFinite(market.apyPct) || market.apyPct < 0) return false
-      return market.tvlUsd >= minTvlUsd
+      // Preview (M34): a new chain's market in its preview window is listed whatever its TVL (lib/preview-series).
+      return market.preview === true || market.tvlUsd >= minTvlUsd
     })
     .sort(byApy)
     .filter((market) => {

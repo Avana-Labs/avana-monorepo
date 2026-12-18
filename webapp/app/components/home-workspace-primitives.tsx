@@ -6,7 +6,7 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import type { HomeAssetVisual } from "@/app/lib/home-view-model"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 type TokenBubbleProps = {
   visual: HomeAssetVisual
@@ -41,7 +41,7 @@ export function TokenBubble({ visual, className }: TokenBubbleProps) {
           sizes={`${TOKEN_ICON_TABLE_PX}px`}
           className="h-full w-full object-contain"
           onError={() => setImgFailed(true)}
-          unoptimized
+          loader={iconPassThroughLoader}
         />
       ) : (
         visual.shortLabel

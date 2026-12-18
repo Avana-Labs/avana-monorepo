@@ -22,6 +22,7 @@ describe("portfolioCardFor", () => {
     "Portfolio overview",
     "What's in my portfolio?",
     "What do I hold?",
+    "Analyze my positions",
   ])("shows the table: %s", (question) => {
     expect(portfolioCardFor(question)).toEqual({ show: true })
   })

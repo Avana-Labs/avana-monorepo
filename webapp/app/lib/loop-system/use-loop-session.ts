@@ -5,7 +5,9 @@ import { isAddress } from "viem"
 import {
   chainBorrowRefs,
   pledgeableLps,
+  pledgeableLpsLoaded,
   onBorrowPositionsRefresh,
+  onPledgeableLpsChange,
   requestBorrowPositionsRefresh,
 } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopExecutionDeps, LoopLiveReads } from "./chain"
@@ -38,6 +40,8 @@ export type LoopSessionAdapter = {
 }
 
 let intentCounter = 0
+/** How long "no position" waits for the wallet's own LP NFTs before it is shown anyway. */
+const WALLET_LPS_WAIT_MS = 8_000
 
 /**
  * Loop state of one wallet: the Loop markets services/convex lists, the wallet's pledged NFTs in them (read from the
@@ -117,6 +121,9 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   }, [])
 
   useEffect(() => onBorrowPositionsRefresh(() => setRefreshTick((tick) => tick + 1)), [])
+  // The wallet's own LP NFTs arrive after the pledged ones: Loop lists them as positions it can loop at once, so it
+  // reads again when they land (17 Dec: the card said "No LP", then "Pledge LP" four seconds later).
+  useEffect(() => onPledgeableLpsChange(() => setRefreshTick((tick) => tick + 1)), [])
 
   useEffect(() => {
     setPositions([])
@@ -143,11 +150,16 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       const rows = await adapter.readPositions(walletId, markets, positionRefs).catch(() => null)
       if (cancelled || !rows) return
       setPositions(rows)
-      setPositionsLoaded(true)
+      // "No LP" is only known once the wallet's own NFTs are read too; until then the card keeps loading. The wait is
+      // bounded, so a page that never reads them still settles.
+      if (injected || rows.length > 0 || pledgeableLpsLoaded(walletId)) setPositionsLoaded(true)
+      else settle = setTimeout(() => !cancelled && setPositionsLoaded(true), WALLET_LPS_WAIT_MS)
     }
+    let settle: ReturnType<typeof setTimeout> | undefined
     void read()
     return () => {
       cancelled = true
+      clearTimeout(settle)
     }
   }, [adapter, injected, markets, positionRefs, refreshTick, walletId])
 

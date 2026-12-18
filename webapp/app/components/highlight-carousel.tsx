@@ -50,6 +50,11 @@ type HighlightCarouselProps = {
 }
 
 const WHOLE_CARD_MIN_PX = 340
+/**
+ * Whole cards rest on a card edge and move one card at a time: a row that drifted showed its first card cut off on the
+ * left a few seconds after the page opened (Loop Featured, 17 Dec). The rest keeps the drift's pace, within bounds.
+ */
+const WHOLE_CARD_REST_MS = { min: 4_000, max: 8_000 }
 
 export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCarouselProps>(function HighlightCarousel(
   {
@@ -166,6 +171,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 
     let frameId = 0
     let previousTime: number | null = null
+    let restedMs = 0
     const animate = (time: number) => {
       const track = trackRef.current
       const sequenceWidth = sequenceWidthRef.current
@@ -189,6 +195,24 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
         } else if (paused) {
           // The step has ended: the pause takes hold now.
           return
+        } else if (previousTime !== null && wholeCards) {
+          // Whole cards: stay on the card edge, then step one card on (the step above eases it and wraps the track).
+          restedMs += Math.min(time - previousTime, 50)
+          const sequence = sequenceRef.current
+          const cards = sequence?.children.length ?? 0
+          const restMs = Math.max(
+            WHOLE_CARD_REST_MS.min,
+            Math.min(WHOLE_CARD_REST_MS.max, (durationSeconds * 1000) / Math.max(1, cards)),
+          )
+          if (sequence && cards > 0 && restedMs >= restMs) {
+            restedMs = 0
+            const cardStep = sequenceWidth / cards
+            stepFromXRef.current = xRef.current
+            stepToXRef.current = (Math.round(xRef.current / cardStep) - 1) * cardStep
+            steppingRef.current = true
+            stepStartTimeRef.current = null
+          }
+          previousTime = time
         } else if (previousTime !== null) {
           const speed = sequenceWidth / durationSeconds
           // Clamp the frame delta. During load/hydration rAF frames get starved, so
@@ -217,7 +241,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
 
     frameId = requestAnimationFrame(animate)
     return () => cancelAnimationFrame(frameId)
-  }, [durationSeconds, paused, syncKey])
+  }, [durationSeconds, paused, syncKey, wholeCards])
 
   // Whole cards: the row is as wide as the cards that fit in the space, so no card is cut at either edge.
   useLayoutEffect(() => {

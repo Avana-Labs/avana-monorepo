@@ -75,6 +75,11 @@ export type RouterChain = RouterReads & {
    * node cannot simulate a batch.
    */
   simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown } | null>
+  /**
+   * Waits, for a bounded time, until `account` has no transaction of its own left to be mined. A call simulated while
+   * one is pending is simulated on the state before it, and can revert on the state after it (check 112).
+   */
+  settlePending?(account: Address): Promise<void>
   /** `eth_estimateGas` from `account`; null when the node cannot estimate. */
   estimateGas?(args: { account: Address } & RouterCall): Promise<bigint | null>
   waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>

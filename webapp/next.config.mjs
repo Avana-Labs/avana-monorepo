@@ -31,6 +31,9 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "1"
 
 // NOTE: Content-Security-Policy is set per-request in proxy.ts so it can carry a nonce and
 // drop `script-src 'unsafe-inline'` in production. The remaining static security headers stay here.
+export const IMMUTABLE_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
+export const IMMUTABLE_ICON_SOURCES = ["/asset-icons/:path*", "/stock-Icons/:path*"]
+
 const securityHeaders = [
   {
     key: "Strict-Transport-Security",
@@ -119,10 +122,9 @@ const nextConfig = {
       { source: "/earn", destination: "/lend", permanent: false },
       { source: "/earn/:path*", destination: "/lend/:path*", permanent: false },
       { source: "/actions/borrow/withdraw", destination: "/actions/borrow/remove", permanent: false },
-      // S5: Activity lives on the Portfolio page; the usual guesses land there instead of a 404.
-      { source: "/transactions", destination: "/portfolio", permanent: false },
-      { source: "/activity", destination: "/portfolio", permanent: false },
-      { source: "/portfolio/activity", destination: "/portfolio", permanent: false },
+      // The full Activity page is /transactions (check 108); the usual guesses land there instead of a 404.
+      { source: "/activity", destination: "/transactions", permanent: false },
+      { source: "/portfolio/activity", destination: "/transactions", permanent: false },
     ]
   },
   async rewrites() {
@@ -143,6 +145,9 @@ const nextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      // Token icons never change in place: a changed icon bumps LOCAL_ICON_VERSION (its `?v=` query),
+      // so browsers and the CDN keep them for a year without revalidating.
+      ...IMMUTABLE_ICON_SOURCES.map((source) => ({ source, headers: [IMMUTABLE_CACHE_HEADER] })),
     ]
   },
   distDir: process.env.AVANA_NEXT_DIST_DIR || ".next",

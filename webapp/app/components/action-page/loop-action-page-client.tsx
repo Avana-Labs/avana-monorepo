@@ -108,7 +108,7 @@ type LoopReviewUi = ActionPreviewUi & { leadRows?: ActionMetricRow[] }
  * What Loop's form shows under the collateral, as Review rows above the health factor (M18): the debt the loop leaves,
  * in its token as the Debt field reads it, and the leverage the quote runs at. Review showed the Collateral alone.
  */
-function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
+export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
   const debtUsd = quote.allowed ? quote.after.debtValueUsd : quote.before.debtValueUsd
   // The collateral the loop leaves beside its debt and leverage: Review kept the collateral as it stood, $40,201.50,
   // while the leverage went to 3.8x (SQ4).
@@ -117,11 +117,31 @@ function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): 
     quote.allowed ? quote.after.collateralValueUsd : quote.before.collateralValueUsd,
     { exact: true },
   )
-  const debtAmount = loopDebtTokenAmount(debtUsd, market.debt.priceUsd, market.debt.symbol)
+  const debtTokens = (usd: number) => {
+    const amount = loopDebtTokenAmount(usd, market.debt.priceUsd, market.debt.symbol)
+    return amount == null ? null : `${groupDecimalInput(amount)} ${market.debt.symbol}`
+  }
+  const debtLabel = (usd: number) => debtTokens(usd) ?? formatActionUsd(usd, { exact: true })
+  // The one Debt row: the debt the action leaves reads in its token and in dollars ("60,014.95 GHO ($60.0K)").
+  const debtWithUsd = (usd: number) => {
+    const tokens = debtTokens(usd)
+    return tokens == null ? formatActionUsd(usd, { exact: true }) : `${tokens} (${formatActionUsd(usd)})`
+  }
   const leverage =
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
       ? quote.after.leverage
       : (quote.intent.targetLeverage ?? 1)
+  // Every row reads before → after, as the collateral does (pro.aave.com's position preview, 17 Dec); a figure the loop
+  // leaves as it was reads once (MetricValue).
+  const debtAfter = debtWithUsd(debtUsd)
+  const debtBefore = debtLabel(quote.before.debtValueUsd) === debtLabel(debtUsd) ? debtAfter : debtLabel(quote.before.debtValueUsd)
+  const leverageBefore =
+    Number.isFinite(quote.before.leverage) && quote.before.leverage >= 1 ? `${quote.before.leverage.toFixed(2)}x` : "1.00x"
+  const leverageAfter = `${leverage.toFixed(2)}x`
+  const equity = (collateralUsd: number, owedUsd: number) =>
+    formatActionUsd(Math.max(0, collateralUsd - owedUsd), { exact: true })
+  const equityBefore = equity(quote.before.collateralValueUsd, quote.before.debtValueUsd)
+  const equityAfter = quote.allowed ? equity(quote.after.collateralValueUsd, quote.after.debtValueUsd) : equityBefore
   return [
     {
       id: "review-collateral",
@@ -130,17 +150,22 @@ function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): 
       before: collateralBefore,
       after: collateralAfter,
     },
-    {
-      id: "review-debt",
-      label: "Debt",
-      value:
-        debtAmount == null
-          ? formatActionUsd(debtUsd, { exact: true })
-          : `${groupDecimalInput(debtAmount)} ${market.debt.symbol}`,
-    },
-    { id: "review-leverage", label: "Leverage", value: `${leverage.toFixed(2)}x` },
+    { id: "review-debt", label: "Debt", value: debtAfter, before: debtBefore, after: debtAfter },
+    { id: "review-leverage", label: "Leverage", value: leverageAfter, before: leverageBefore, after: leverageAfter },
+    { id: "review-equity", label: "Net equity", value: equityAfter, before: equityBefore, after: equityAfter },
   ]
 }
+
+/** Summary rows a review's lead rows already state (the collateral, the debt, the leverage, the net equity). */
+const LEAD_ROW_RESTATED_METRICS = new Set([
+  "position-debt",
+  "debt",
+  "leverage",
+  "position-leverage",
+  "net-equity",
+  "position-exposure",
+  "exposure",
+])
 
 /** Reviewed rows the receipt's on-chain rows replace. */
 const RECEIPT_REPLACED_METRICS = new Set(["hf", "liquidity-added"])
@@ -472,7 +497,9 @@ export function LoopActionPageClient({
       })
     }
     const mapped = mapQuote(quote, target)
-    if (!mapped || kind !== "loop") return mapped
+    if (!mapped) return mapped
+    // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator, 17 Dec).
+    if (kind !== "loop") return { ...mapped, leadRows: loopReviewLeadRows(quote, market) }
     // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
     const headed =
       adding && quote.intent.actionType === "loop"
@@ -845,7 +872,17 @@ export function LoopActionPageClient({
     return options.length > 1 ? options : undefined
   }, [openingNew, session.markets])
 
-  const shellTitle = kind === "loop" ? t("Loop") : kind === "deleverage" ? t("Deleverage") : t("Close position")
+  // A link to a market that does not list says so above the picker of the markets that do, instead of a silent picker.
+  const marketMissing =
+    !embedded && !initialPositionId && Boolean(initialMarketId) && session.marketsLoaded && !validInitialMarketId
+  const shellTitle =
+    marketMissing && stage === "select"
+      ? t("Market not found")
+      : kind === "loop"
+        ? t("Loop")
+        : kind === "deleverage"
+          ? t("Deleverage")
+          : t("Close position")
 
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
@@ -865,6 +902,30 @@ export function LoopActionPageClient({
   const pledgeReturnHref =
     embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
+  const effectiveLeverageMax =
+    kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
+  const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
+  // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
+  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
+  // ruler waits for collateral to loop: a new loop shows it once an amount is typed (C32, Josue 7 Dec 2026: a ruler
+  // before any amount looked like a glitch), an open one at once.
+  const showRuler =
+    kind === "loop"
+      ? position != null
+      : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
+  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
+  const detailPath = usePathname() ?? ""
+  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
+  useEffect(() => {
+    if (!neutralShape) return
+    rememberLoopShellShape(detailPath, {
+      adding,
+      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
+    })
+  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
+  // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
+  // only (React #310 on the Loop page, 17 Dec).
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
       <ActionPageShell
@@ -885,9 +946,6 @@ export function LoopActionPageClient({
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
-  const effectiveLeverageMax =
-    kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
-  const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
   // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
   // figure under it and as a "Position" balance read three times (C21).
   const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
@@ -972,25 +1030,6 @@ export function LoopActionPageClient({
           { exact: true },
         )}`
       : undefined
-  // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
-  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
-  // ruler waits for collateral to loop: a new loop shows it once an amount is typed (C32, Josue 7 Dec 2026: a ruler
-  // before any amount looked like a glitch), an open one at once.
-  const showRuler =
-    kind === "loop"
-      ? position != null
-      : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
-  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
-  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
-  const detailPath = usePathname() ?? ""
-  const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
-  useEffect(() => {
-    if (!neutralShape) return
-    rememberLoopShellShape(detailPath, {
-      adding,
-      ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
-    })
-  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   const rulerValue = loopNeutral
@@ -1123,7 +1162,13 @@ export function LoopActionPageClient({
               : "Collateral"
           }
           hideHeader
-          preview={previewUi}
+          // One Debt row: the lead row reads the debt in its token and in dollars, so the older dollar-only debt
+          // row and the second leverage and net equity rows are left out of the review (the same fact twice, 17 Dec).
+          preview={
+            previewUi.leadRows
+              ? { ...previewUi, metrics: previewUi.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)) }
+              : previewUi
+          }
           leadRows={previewUi.leadRows}
           primaryLabel={primaryVerb}
           onPrimary={() => void handlePrimary()}

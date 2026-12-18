@@ -48,7 +48,32 @@ function normalizeAnswer(text: string) {
   return text.toLowerCase().replace(/[\s.!?,;:¡¿。！？、，“”"']+$/gu, "").replace(/^[\s¡¿"“]+/u, "").replace(/\s+/g, " ").trim()
 }
 
-/** "confirm", "cancel" or null for a spoken or typed reply, in the app language or English. */
+/** A go-ahead said inside a longer sentence ("go ahead and confirm this", "can you send it"). English, any app language. */
+const STRONG_YES = [
+  "confirm it", "confirm this", "confirm that", "confirm now", "confirm please", "go ahead", "do it", "send it", "run it", "approve it",
+  "execute it", "submit it", "go for it", "make it happen", "let's do it", "lets do it", "sign it",
+]
+const STRONG_NO = ["cancel it", "cancel that", "cancel this", "stop it", "never mind", "nevermind", "don't", "dont", "do not", "forget it", "drop it"]
+/** A bare verb answers the card only as the last word ("can you confirm"); "confirm my balance" is a request. */
+const CLOSING_YES = ["confirm", "proceed", "approve", "execute", "submit"]
+const CLOSING_NO = ["cancel", "stop", "abort"]
+/** Said first, these answer the card ("yes please", "no thanks"); later in a sentence they are just words. */
+const LEADING_YES = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "alright", "please do", "sounds good", "looks good"]
+const LEADING_NO = ["no", "nope", "nah"]
+/** A changed request or a question goes to the model, never to the card ("yes but make it 5", "should I confirm?"). */
+const NOT_AN_ANSWER = /\d|\?|\b(but|instead|change|what|how|why|should|which|when|where|who|is it|are you|explain|tell me|show me)\b/
+const MAX_ANSWER_WORDS = 16
+
+const words = (text: string) => ` ${text.replace(/[.!?,;:¡¿。！？、，“”"]+/gu, " ").replace(/\s+/g, " ").trim()} `
+const has = (spaced: string, phrase: string) => spaced.includes(` ${phrase} `)
+const leads = (spaced: string, phrase: string) => spaced.startsWith(` ${phrase} `)
+const closes = (spaced: string, phrase: string) => spaced.endsWith(` ${phrase} `)
+
+/**
+ * "confirm", "cancel" or null for a spoken or typed reply, in the app language or English. A whole short reply
+ * ("yes", "oui", "取消") always counts; so does a clear go-ahead inside a sentence ("go ahead and confirm this, we
+ * want to make sure it works"). A question or a changed request is null: it is a new message for the model.
+ */
 export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
   const said = normalizeAnswer(text)
   if (!said) return null
@@ -56,10 +81,23 @@ export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" |
   const lists = [YES_NO[base], YES_NO.en].filter(Boolean)
   if (lists.some((list) => list.yes.includes(said))) return "confirm"
   if (lists.some((list) => list.no.includes(said))) return "cancel"
+  if (NOT_AN_ANSWER.test(text.toLowerCase())) return null
+  const spaced = words(said)
+  if (spaced.trim().split(" ").length > MAX_ANSWER_WORDS) return null
+  const local = base === "en" ? undefined : YES_NO[base]
+  // A "no" anywhere wins over a "yes" ("no, don't confirm"; "do not send it").
+  if (STRONG_NO.some((phrase) => has(spaced, phrase)) || LEADING_NO.some((phrase) => leads(spaced, phrase)) || CLOSING_NO.some((phrase) => closes(spaced, phrase))) return "cancel"
+  if (local?.no.some((phrase) => leads(spaced, phrase) || (!said.includes(" ") && said.startsWith(phrase) && phrase.length > 1))) return "cancel"
+  if (STRONG_YES.some((phrase) => has(spaced, phrase)) || LEADING_YES.some((phrase) => leads(spaced, phrase)) || CLOSING_YES.some((phrase) => closes(spaced, phrase))) return "confirm"
+  if (local?.yes.some((phrase) => leads(spaced, phrase) || (!said.includes(" ") && said.startsWith(phrase) && phrase.length > 1))) return "confirm"
   return null
 }
 /** Fired when the user says or types "no" or "cancel" while an action card is pending: the card is dropped. */
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
+/** Fired when the newest answer's action card starts waiting for a yes or no (a voice turn then listens for it). */
+export const ASK_AI_PROPOSAL_PENDING_EVENT = "avana:ask-ai-proposal-pending"
+/** A pause this long after the last spoken words sends a dictated message by itself (hands-free). */
+export const AUTO_SEND_PAUSE_MS = 1800
 /** How many samples the scrolling waveform keeps; it scrolls right to left, newest on the right. */
 export const WAVE_SAMPLES = 160
 const SAMPLE_MS = 70
@@ -74,8 +112,12 @@ export function isVoiceConfirm(text: string): boolean {
  * prompt; Sandbox runs straight through), "no" or "cancel" drops it. Returns what it did, or null when no card is
  * pending or the text is a new question.
  */
+export function hasPendingProposal(): boolean {
+  return typeof window !== "undefined" && Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL])
+}
+
 export function answerPendingProposal(text: string): "confirm" | "cancel" | null {
-  if (typeof window === "undefined" || !(window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]) return null
+  if (!hasPendingProposal()) return null
   const answer = yesNoAnswer(text)
   if (answer) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
   return answer
@@ -164,11 +206,14 @@ export type VoiceInput = {
   recording: boolean
   error: VoiceError | null
   wave: number[]
-  start: () => Promise<void>
+  /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
+  start: (options?: { quiet?: boolean }) => Promise<void>
   /** Stops and keeps the words; resolves with the input's text once the last words are in. */
   stop: () => Promise<string>
   /** Stops and puts the input back the way it was before recording. */
   cancel: () => void
+  /** Stops listening and leaves the input alone: the user started typing, and typing wins over dictation. */
+  takeOver: () => void
 }
 
 /**
@@ -176,7 +221,16 @@ export type VoiceInput = {
  * recognition); where the browser has none, the recording is transcribed on the server when it stops. A spoken
  * "yes" while an action card shows confirms that card instead.
  */
-export function useVoiceInput({ value, onChange }: { value: string; onChange: (text: string) => void }): VoiceInput {
+export function useVoiceInput({
+  value,
+  onChange,
+  onAutoSend,
+}: {
+  value: string
+  onChange: (text: string) => void
+  /** Hands-free: called with the dictated message once the speaker pauses (only when the input was empty at the start). */
+  onAutoSend?: (text: string) => void
+}): VoiceInput {
   const [recording, setRecording] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
@@ -187,7 +241,9 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
   valueRef.current = value
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
-  const session = useRef<{ stop: () => Promise<string>; cancel: () => void } | null>(null)
+  const onAutoSendRef = useRef(onAutoSend)
+  onAutoSendRef.current = onAutoSend
+  const session = useRef<{ stop: () => Promise<string>; cancel: () => void; takeOver: () => void } | null>(null)
   const wave = useWave(stream)
 
   useEffect(() => {
@@ -195,8 +251,9 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
     return () => session.current?.cancel()
   }, [])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (options?: { quiet?: boolean }) => {
     if (session.current) return
+    const quiet = Boolean(options?.quiet)
     setError(null)
     let mic: MediaStream
     try {
@@ -240,30 +297,54 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
       recognition.continuous = true
       let spoken = ""
       let failed: VoiceError | null = null
+      let autoSend = false
+      let pause: ReturnType<typeof setTimeout> | undefined
       recognition.onresult = (event) => {
         if (cancelled) return
         spoken = transcriptOf(event.results)
+        clearTimeout(pause)
+        const settled = Boolean(event.results[event.results.length - 1]?.isFinal)
+        // A spoken yes or no to the pending card acts at once: no Stop, no Send.
+        if (settled && hasPendingProposal() && yesNoAnswer(spoken)) return recognition.stop()
         write(joinText(base, spoken))
+        // Hands-free: a message dictated into an empty input sends itself once the speaker pauses.
+        if (settled && !base.trim() && onAutoSendRef.current)
+          pause = setTimeout(() => {
+            autoSend = true
+            recognition.stop()
+          }, AUTO_SEND_PAUSE_MS)
       }
       recognition.onerror = (event) => {
         failed = voiceErrorOf(event?.error)
       }
       recognition.onend = () => {
+        clearTimeout(pause)
         release()
         if (cancelled) return done(base)
-        if (spoken) return done(finish(spoken))
-        setError(failed ?? "silent")
+        if (spoken) {
+          const text = finish(spoken)
+          done(text)
+          if (autoSend && text.trim()) onAutoSendRef.current?.(text)
+          return
+        }
+        if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
         done(valueRef.current)
       }
+      const halt = () => (recognition.abort ?? recognition.stop).call(recognition)
       session.current = {
         stop: () => {
+          clearTimeout(pause)
           recognition.stop()
           return ended
         },
         cancel: () => {
           cancelled = true
           write(base)
-          ;(recognition.abort ?? recognition.stop).call(recognition)
+          halt()
+        },
+        takeOver: () => {
+          cancelled = true
+          halt()
         },
       }
       try {
@@ -312,13 +393,23 @@ export function useVoiceInput({ value, onChange }: { value: string; onChange: (t
         write(base)
         halt()
       },
+      takeOver: () => {
+        cancelled = true
+        halt()
+      },
     }
     recorder.start()
   }, [])
 
   const stop = useCallback(() => session.current?.stop() ?? Promise.resolve(valueRef.current), [])
   const cancel = useCallback(() => session.current?.cancel(), [])
-  return { supported, recording, error, wave, start, stop, cancel }
+  const takeOver = useCallback(() => session.current?.takeOver(), [])
+  return { supported, recording, error, wave, start, stop, cancel, takeOver }
+}
+
+/** A bar's height in px for a loudness of 0..1: 8 px for the quietest speech, up to the full 36 px bar. */
+export function waveBarHeight(level: number) {
+  return Math.max(8, Math.min(36, Math.round(level * 36)))
 }
 
 const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
@@ -351,7 +442,7 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
 }
 
 /**
- * While recording, the composer's bottom row: cancel on the left, a thin waveform of dots and short bars filling
+ * While recording, the composer's bottom row: cancel on the left, a tall waveform of dots and bars filling
  * from the left, a small waveform mark, and the highlighted mic that stops. Send follows it.
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
@@ -380,13 +471,13 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         ref={boxRef}
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-8 min-w-0 flex-1 items-center justify-start gap-[3px] overflow-hidden px-1 text-foreground/70"
+        className="flex h-10 min-w-0 flex-1 items-center justify-start gap-[2px] overflow-hidden px-1 text-foreground"
       >
         {voice.wave.slice(-fit).map((level, i) => (
           <span
             key={i}
-            className="w-[2px] shrink-0 rounded-full bg-current"
-            style={level < SILENCE ? { height: "2px", opacity: 0.45 } : { height: `${Math.max(5, Math.round(level * 14))}px` }}
+            className="w-[3px] shrink-0 rounded-full bg-current"
+            style={level < SILENCE ? { height: "4px", opacity: 0.4 } : { height: `${waveBarHeight(level)}px` }}
           />
         ))}
       </div>

@@ -17,7 +17,7 @@ type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
-function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string) {
+function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string, previewLabel: string) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
   // rather than the pre-sliced 3-item explore lists. Extra cards are filled from
   // leftover pools so the desktop carousel has enough unique markets to scroll.
@@ -50,7 +50,8 @@ function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string) {
       // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
       // full, "Fee APR (24h)", the name and window the table and detail page use.
       value: `${formatLtvPct(pool.ltv)} LTV`,
-      delta: `${formatApy(averageApr(pool))} APR`,
+      // Preview (M34): a new chain's pool names its preview Fee APR.
+      delta: `${formatApy(averageApr(pool))} APR${pool.previewFeeApr ? ` · ${previewLabel}` : ""}`,
       deltaTitle: feeAprLabel,
       deltaClassName: "text-apy-positive",
     }))
@@ -99,7 +100,8 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
   const feeAprLabel = t("Fee APR (24h)")
-  const heroCards = useMemo(() => buildHeroCards(pageData, feeAprLabel), [feeAprLabel, pageData])
+  const previewLabel = t("Preview")
+  const heroCards = useMemo(() => buildHeroCards(pageData, feeAprLabel, previewLabel), [feeAprLabel, pageData, previewLabel])
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 
   return (

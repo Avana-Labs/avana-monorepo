@@ -7,14 +7,22 @@ import {
   historySpanDays,
   hotMarketPreviewSlugs,
   inPreview,
+  loopPreviewBorrowApy,
+  loopPreviewBandFeeApr,
   loopPreviewNetApy,
+  loopPreviewQuote,
   PREVIEW_HISTORY_DAYS,
+  PREVIEW_NET_APY_CAP,
+  previewNetApyCap,
   previewSeries,
   readPreviewSpans,
+  lendPreviewSupplyApy,
+  withHotMarketPreviewLines,
   withHotMarketsPreview,
   withLoopPreview,
 } from "@/app/lib/preview-series"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
+import { SANDBOX_POOL_FEE_APR } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 
 const DAY = 86_400
 const NOW = 400 * DAY
@@ -126,11 +134,51 @@ describe("preview figures from the configured rates", () => {
     expect(stablePeer!).toBeLessThan(0.05)
   })
 
-  it("quotes a Loop's Net APY at its band's configured fee APR, its borrow APY and its target leverage", () => {
+  it("quotes a Loop's Net APY at its band's configured fee APR and its borrow APY, at a leverage that fits the cap", () => {
     const loop = market("usdc-usdt--gho", "usdc-usdt")
-    const expected = loopHeadline(0.042 * LOOP_BAND_FEE_MULTIPLIER.stable, 0.03, 0.9, "stable", 10).netApy
-    expect(loopPreviewNetApy(loop)).toBeCloseTo(expected, 12)
-    expect(expected).toBeGreaterThan(0.084)
+    const fee = 0.042 * LOOP_BAND_FEE_MULTIPLIER.stable
+    const headline = loopHeadline(fee, 0.03, 0.9, "stable", 10)
+    // The full target leverage would read about 33%: the preview lowers the leverage to the market's cap.
+    expect(headline.netApy).toBeGreaterThan(PREVIEW_NET_APY_CAP)
+    const quote = loopPreviewQuote(loop)!
+    expect(quote.feeApr).toBeCloseTo(fee, 12)
+    expect(quote.leverage).toBeGreaterThan(1)
+    expect(quote.leverage).toBeLessThan(headline.targetLeverage)
+    expect(quote.netApy).toBeCloseTo(previewNetApyCap(loop.id), 12)
+    expect(loopPreviewNetApy(loop)).toBe(quote.netApy)
+    // A market under the cap keeps its target leverage.
+    const low = market("usdc-usdt--gho", "usdc-usdt", { collateralFactor: 0.5, maxLeverage: 2 })
+    const lowHeadline = loopHeadline(fee, 0.03, 0.5, "stable", 2)
+    expect(loopPreviewQuote(low)!.leverage).toBe(lowHeadline.targetLeverage)
+    expect(loopPreviewNetApy(low)).toBeCloseTo(lowHeadline.netApy, 12)
+  })
+
+  // Coordinator's decision, 17 Dec: USDT/WETH read about 96% at the full target leverage.
+  it("keeps every preview Net APY within 25% or at its fee APR, each market at its own cap, with a fee APR that adds up", () => {
+    const pairs = Object.keys(SANDBOX_POOL_FEE_APR).map((key) => key.split("/") as [string, string])
+    const shown = new Set<string>()
+    for (const [a, b] of pairs) {
+      for (const category of ["stable", "smart", "blue-chip"] as const) {
+        const loop = market(`${a}-${b}--usdt-${category}`, "x", {
+          category,
+          token0: { ...market("x", "x").token0, symbol: a },
+          token1: { ...market("x", "x").token1, symbol: b },
+          debt: { ...market("x", "x").debt, symbol: "USDT", borrowApy: 0 },
+        })
+        const quote = loopPreviewQuote(loop)!
+        // A band whose fee APR alone passes the cap is quoted at 1x and reads that fee APR, never cut.
+        expect(quote.netApy).toBeLessThanOrEqual(Math.max(PREVIEW_NET_APY_CAP, quote.feeApr) + 1e-12)
+        if (quote.feeApr > PREVIEW_NET_APY_CAP) expect(quote.leverage).toBe(1)
+        expect(quote.leverage).toBeGreaterThanOrEqual(1)
+        // Fees beat the borrow cost here, so the Net APY is never below the fee APR the row shows.
+        if (quote.feeApr > quote.borrowApy) expect(quote.netApy).toBeGreaterThanOrEqual(quote.feeApr - 1e-12)
+        shown.add((quote.netApy * 100).toFixed(2))
+      }
+    }
+    // Capped markets do not all read one figure.
+    expect(shown.size).toBeGreaterThan(10)
+    expect(previewNetApyCap("a")).toBeGreaterThanOrEqual(0.19)
+    expect(previewNetApyCap("a")).toBeLessThanOrEqual(PREVIEW_NET_APY_CAP)
   })
 
   it("draws the Sandbox's Featured shape the market id picks, ending at the figure, the same on every call", () => {
@@ -175,6 +223,35 @@ describe("Loop page preview", () => {
     }
   })
 
+  // Checks 71, 72 (17 Dec): a row read a preview Net APY beside "Fee APR 0.00%" and "Utilization 0%".
+  it("gives a preview row a Fee APR and a Utilization that agree with its Net APY", async () => {
+    const page = await withLoopPreview(buildLoopPageData([young, old], new Map(), NOW), read, NOW)
+    for (const row of page.rows) {
+      expect(Number.parseFloat(row.swapFeeApr ?? "0")).toBeGreaterThan(0)
+      expect(row.capacityFilledPct).toBeGreaterThanOrEqual(35)
+      expect(row.capacityFilledPct).toBeLessThan(75)
+      // The row names its preview figures (the table's "Preview" label reads these).
+      expect(row.preview).toBe(true)
+      expect(row.previewFeeApr).toBe(true)
+    }
+  })
+
+  // Sepolia, 17 Dec: USDT/WETH read a 106% preview Net APY because nobody had borrowed yet (borrow APY 0).
+  it("charges a preview market the debt token's configured borrow APY while the chain's is zero", async () => {
+    const idle = { ...young, debt: { ...young.debt, symbol: "USDT", borrowApy: 0 } }
+    expect(loopPreviewBorrowApy(idle)).toBe(0.048)
+    expect(loopPreviewBorrowApy(young)).toBeNull()
+    const free = loopHeadline(loopPreviewBandFeeApr(idle)!, 0, idle.collateralFactor, idle.category, idle.maxLeverage)
+    expect(loopPreviewNetApy(idle)!).toBeLessThan(free.netApy)
+    const page = await withLoopPreview(buildLoopPageData([idle], new Map(), NOW), read, NOW)
+    expect(page.rows[0]!.borrowApy).toBe("4.80%")
+    expect(page.rows[0]!.previewBorrowApy).toBe(true)
+    // A market that already has a borrow rate keeps it, unlabelled.
+    const kept = await withLoopPreview(buildLoopPageData([young], new Map(), NOW), read, NOW)
+    expect(kept.rows[0]!.borrowApy).toBe("3.00%")
+    expect(kept.rows[0]!.previewBorrowApy).toBeUndefined()
+  })
+
   it("leaves the page as it was once every market has 14 days, or when the history cannot be read", async () => {
     const base = buildLoopPageData([young, old], new Map(), NOW)
     expect(await withLoopPreview(base, async () => daySeries(PREVIEW_HISTORY_DAYS), NOW, "real")).toBe(base)
@@ -206,7 +283,7 @@ describe("Hot markets preview", () => {
     expect(hotMarketPreviewSlugs(rows, loops)).toEqual(["usdc-usdt", "weth-usdc"])
   })
 
-  it("gives young Loop and Borrow rows their preview line and APY, lists by the APY shown, and leaves Lend alone", () => {
+  it("gives young Loop and Borrow rows their preview line and APY, and leaves an earning Lend row alone", () => {
     const spans = new Map([
       ["usdc-usdt", 2],
       ["weth-usdc", 5],
@@ -220,13 +297,31 @@ describe("Hot markets preview", () => {
     expect(borrow.preview).toBe(true)
     expect(borrow.apyPct).toBeCloseTo(29.6, 9)
     expect(out.find((entry) => entry.product === "lend")).toEqual(rows[0])
-    const apys = out.map((entry) => entry.apyPct)
-    expect([...apys].sort((a, b) => b - a)).toEqual(apys)
   })
 
-  it("keeps real data for a market with 14 days of history, and changes nothing without spans (the Sandbox reads none)", () => {
-    const out = withHotMarketsPreview(rows, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))
-    expect(out).toEqual(rows)
-    expect(withHotMarketsPreview(rows, loops, new Map())).toEqual(rows)
+  it("keeps real data for a market with 14 days of history, and never lists a market that shows no rate", () => {
+    const earning = rows.map((entry) => ({ ...entry, apyPct: entry.apyPct || 3 }))
+    expect(withHotMarketsPreview(earning, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))).toEqual(earning)
+    // The Loop and Borrow rows read 0% and have their 14 days: they drop out, the Lend row stays.
+    expect(withHotMarketsPreview(rows, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))).toEqual([rows[0]])
+  })
+
+  it("gives a Lend market earning nothing its preview supply APY, or leaves it out without a configured rate", () => {
+    const out = withHotMarketsPreview([row("lend", "usdt", 0, ["USDT"]), row("lend", "zzz", 0, ["ZZZ"])], loops, new Map())
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: "usdt", preview: true })
+    expect(out[0]!.apyPct).toBeCloseTo(lendPreviewSupplyApy("USDT", "usdt")! * 100, 9)
+    expect(out[0]!.apyPct).toBeGreaterThan(0)
+  })
+
+  it("draws the preview line to a row's own rate while its history has not moved, and keeps a line that has", () => {
+    const level = row("umbrella", "gho", 9.58, ["GHO"])
+    const real = { ...row("lend", "usdc", 4, ["USDC"]), series: [3.2, 3.6, 4], changePct: 0.8 }
+    const [first, second] = withHotMarketPreviewLines([level, real])
+    expect(first).toMatchObject({ apyPct: 9.58, preview: true })
+    expect(first!.series!.length).toBeGreaterThan(2)
+    expect(first!.series!.at(-1)).toBeCloseTo(9.58, 9)
+    expect(first!.changePct).toBeCloseTo(first!.series!.at(-1)! - first!.series![0]!, 9)
+    expect(second).toEqual(real)
   })
 })

@@ -25,6 +25,31 @@ describe("sendRouterCall", () => {
     expect(sendTransaction).toHaveBeenCalledWith({ to: TO, data: "0x1234", gas: 250_000n })
   })
 
+  it("waits for the wallet's pending transactions, then simulates, then asks the wallet (check 112)", async () => {
+    const { chain, wallet, sendTransaction } = fixtures(null)
+    const order: string[] = []
+    let settle!: () => void
+    chain.settlePending = vi.fn(() => new Promise<void>((resolve) => (settle = () => (order.push("settled"), resolve()))))
+    vi.mocked(chain.call).mockImplementation(async () => (order.push("simulated"), { ok: true as const, data: "0x" as const }))
+    sendTransaction.mockImplementation(async () => (order.push("sent"), "0xabc" as const))
+
+    const sending = sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })
+    await Promise.resolve()
+    expect(order).toEqual([])
+    settle()
+    await sending
+    expect(chain.settlePending).toHaveBeenCalledWith(ACCOUNT)
+    expect(order).toEqual(["settled", "simulated", "sent"])
+  })
+
+  it("sends nothing when the call reverts on the state the pending transaction left", async () => {
+    const { chain, wallet, sendTransaction } = fixtures(null)
+    chain.settlePending = vi.fn(async () => undefined)
+    vi.mocked(chain.call).mockResolvedValue({ ok: false, error: new Error("V4TooLittleReceived") })
+    await expect(sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The chain rejected this action")
+    expect(sendTransaction).not.toHaveBeenCalled()
+  })
+
   it("leaves the gas to the wallet when the node cannot estimate", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })

@@ -16,6 +16,8 @@ import { AnimatedTextValue } from "@/app/components/action-page/action-live-valu
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PreviewMark } from "@/app/components/preview-figure"
+import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import {
@@ -48,11 +50,14 @@ export function ActionInfoRow({
   value,
   tooltip,
   className,
+  preview,
 }: {
   label: string
   value: ReactNode
   tooltip?: string
   className?: string
+  /** Preview (M34): the value is a preview figure; the label says so. */
+  preview?: boolean
 }) {
   const { t } = useTranslation()
   const tip = tooltip ? (ACTION_INFO_TOOLTIPS[tooltip] ?? tooltip) : undefined
@@ -65,6 +70,7 @@ export function ActionInfoRow({
     >
       <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
         <span>{t(label)}</span>
+        <PreviewMark preview={preview} />
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
       <div className="font-medium tabular-nums text-foreground max-[360px]:w-full">
@@ -181,6 +187,7 @@ export function ActionMetricRow({
   id,
   tokenSymbols,
   liveUsd,
+  preview,
 }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
@@ -189,6 +196,7 @@ export function ActionMetricRow({
       <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
         <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
           <span>{t(label)}</span>
+          <PreviewMark preview={preview} />
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
         </div>
         <div className="min-w-0 max-[360px]:w-full">
@@ -209,7 +217,7 @@ export function ActionMetricRow({
 }
 
 /** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
-function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
+function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd, preview }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
@@ -219,6 +227,7 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
     >
       <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
         <span>{t(label)}</span>
+        <PreviewMark preview={preview} />
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
       <div className="min-w-0 text-right max-[360px]:w-full max-[360px]:text-left">
@@ -409,7 +418,9 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
-  if (preview.networkCostLabel !== undefined) {
+  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
+  // where no estimate ever comes.
+  if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
       id: "summary-network-cost",
       label: "Network cost",
@@ -463,6 +474,7 @@ export function actionSummaryRows(
       id: "summary-rate",
       label: preview.rateLabel,
       value: preview.rateValue,
+      ...(preview.ratePreview ? { preview: true } : {}), // Preview (M34)
       tooltip:
         /rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue)
           ? ACTION_INFO_TOOLTIPS.fxRate
@@ -483,7 +495,7 @@ export function actionSummaryRows(
       priority: "detail",
     })
   }
-  if (showFee && preview.networkCostLabel) {
+  if (showFee && preview.networkCostLabel && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
       id: "summary-network-cost",
       label: "Network cost",
@@ -539,6 +551,7 @@ function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
           tokenSymbols={row.tokenSymbols}
           tooltip={row.tooltip}
           liveUsd={row.liveUsd}
+          preview={row.preview}
         />
       ))}
     </div>
@@ -644,7 +657,10 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
     parts.push(
       // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
       <span key="headline" className="truncate">
-        <span className="text-muted-foreground">{headline.label}</span> {headlineText}
+        <span className="text-muted-foreground">
+          {headline.label} <PreviewMark preview={headline.preview} />
+        </span>{" "}
+        {headlineText}
       </span>,
     )
   }

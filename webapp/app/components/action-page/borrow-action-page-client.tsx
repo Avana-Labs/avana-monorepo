@@ -1447,6 +1447,11 @@ export function BorrowActionPageClient({
         ...executionPreviewUi,
         amountUsd: executedAmountUsd,
         amountUsdLabel: formatActionUsd(executedAmountUsd, { exact: true }),
+        // A Remove receipt names what came back ("250.03 USDC + 249.94 USDT"), not the percentage; without the
+        // chain's figures it reads the dollars removed.
+        ...(kind === "remove"
+          ? { amountLabel: result.receipt.receivedLabel ?? formatActionUsd(executedAmountUsd, { exact: true }) }
+          : {}),
       }
 
       setSuccessUi(

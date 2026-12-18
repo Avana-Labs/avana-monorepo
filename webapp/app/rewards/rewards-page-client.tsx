@@ -5,7 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { usePaginatedQuery, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
-import { questDialog, questHref, questsByTab as buildQuestsByTab, type QuestDialog } from "@/app/lib/data/rewards/quests"
+import {
+  questDialog,
+  questHref,
+  questsByTab as buildQuestsByTab,
+  questTitle,
+  type QuestDialog,
+} from "@/app/lib/data/rewards/quests"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
@@ -199,6 +206,78 @@ function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
   )
 }
 
+type PointsBoardRow = { rank: number; wallet: string; points: number; quests: number; invited: number }
+
+/**
+ * A chain's leaderboard: every wallet with points, ranked by them (`wallet.rewards.leaderboard`), with the connected
+ * wallet's own place pinned on top, so the board is never empty to it. Sandbox keeps its seeded referral board below.
+ */
+export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
+  const { t } = useTranslation()
+  const board = useQuery(api.wallet.rewards.leaderboard, wallet ? { wallet } : {}) as
+    | { rows: PointsBoardRow[]; me: Omit<PointsBoardRow, "wallet"> | null }
+    | null
+    | undefined
+
+  if (board === undefined) return <p className={NOTE_CLASS}>{t("Loading…")}</p>
+  const listed = board?.rows ?? []
+  const me = wallet && board?.me ? { ...board.me, wallet: wallet.toLowerCase() } : null
+  // The connected wallet's row leads the table when it is not among the listed ones.
+  const rows = me && !listed.some((row) => row.wallet === me.wallet) ? [me, ...listed] : listed
+  const points = (value: number) => t("{points} pts").replace("{points}", formatPointsValue(value))
+
+  return (
+    <div className="space-y-4" data-testid="points-leaderboard">
+      <p className={NOTE_CLASS}>{t("Wallets ranked by points.")}</p>
+      {me ? (
+        <div
+          className={cn(
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            LIST_TEXT_CLASS,
+          )}
+        >
+          <span className="text-foreground">
+            {t("Your rank")}: <span className="tabular-nums">#{me.rank}</span>
+          </span>
+          <span className="tabular-nums text-muted-foreground">{points(me.points)}</span>
+        </div>
+      ) : null}
+      {rows.length === 0 ? (
+        <p className={NOTE_CLASS}>{t("Connect a wallet to see your rank.")}</p>
+      ) : (
+        <table className={cn("w-full", TABLE_CLASS)}>
+          <thead>
+            <tr className={TABLE_HEADER_ROW_CLASS}>
+              <th className="px-3 text-start">{t("Rank")}</th>
+              <th className="px-3 text-start">{t("Wallet")}</th>
+              <th className="px-3 text-end">{t("Points earned")}</th>
+              <th className="px-3 text-end">{t("Quests done")}</th>
+              <th className="px-3 text-end">{t("Invited")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const mine = me !== null && row.wallet === me.wallet
+              return (
+                <tr key={row.wallet} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
+                  <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
+                  <td className={cn(CELL_CLASS, "font-data")}>
+                    {truncateAddress(row.wallet)}
+                    {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
+                  </td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.quests}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
 function LeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
   const board = useQuery(api.wallet.referrals.leaderboard, wallet ? { wallet } : {}) as
@@ -263,6 +342,17 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
   )
 }
 
+/** Sandbox lists its seeded referrers; a chain ranks every wallet by points. */
+function Leaderboard({ wallet }: { wallet: string | null }) {
+  return useIsSandbox() ? <LeaderboardPanel wallet={wallet} /> : <PointsLeaderboardPanel wallet={wallet} />
+}
+
+/** A history row's name: the quest it was earned for ("Supply $500"), else its kind. */
+function historyLabel(row: HistoryRow, t: (key: string) => string): string {
+  const quest = row.kind === "quest" && row.key.startsWith("quest:") ? questTitle(row.key.slice("quest:".length)) : undefined
+  return t(quest ?? HISTORY_KIND_LABELS[row.kind] ?? HISTORY_KIND_LABELS.quest!)
+}
+
 function HistoryPanel({ wallet }: { wallet: string }) {
   const { t } = useTranslation()
   const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 25 })
@@ -286,7 +376,7 @@ function HistoryPanel({ wallet }: { wallet: string }) {
             <tr key={`${row.kind}:${row.key}:${row.at}`} className={BODY_ROW_CLASS}>
               <td className={cn(CELL_CLASS, "text-muted-foreground")}>{formatDate(row.at)}</td>
               <td className={cn(CELL_CLASS, "text-foreground")}>
-                {t(HISTORY_KIND_LABELS[row.kind] ?? HISTORY_KIND_LABELS.quest!)}
+                {historyLabel(row, t)}
                 {row.kind === "redemption" && row.bps
                   ? ` · ${t("{bps} bps off until {date}")
                       .replace("{bps}", String(row.bps))
@@ -369,9 +459,19 @@ export function RewardsPageClient() {
   const pinOptions = useMemo(
     () =>
       dialog === "pin-pool"
-        ? Object.values(avana.borrow.state.markets).map((market) => ({ id: market.id, label: market.display.name }))
+        ? Object.values(avana.borrow.state.markets).map((market) => ({
+            id: market.id,
+            label: market.display.name,
+            symbols: market.display.visuals?.map((visual) => visual.symbol),
+            // Same-pair pools read apart: the venue, the fee tier and the Spoke ("Uniswap v4 · 0.01% · Loop").
+            detail: [market.display.venue, market.display.feeTier, market.spokeName].filter(Boolean).join(" · "),
+          }))
         : dialog === "pin-lend"
-          ? Object.values(avana.lend.state.markets).map((market) => ({ id: market.marketId, label: market.asset.symbol }))
+          ? Object.values(avana.lend.state.markets).map((market) => ({
+              id: market.marketId,
+              label: market.asset.symbol,
+              symbols: [market.asset.symbol],
+            }))
           : [],
     [dialog, avana.borrow.state.markets, avana.lend.state.markets],
   )
@@ -464,7 +564,7 @@ export function RewardsPageClient() {
             ) : null}
             {tab === "leaderboard" ? (
               hasConvexClient ? (
-                <LeaderboardPanel wallet={wallet} />
+                <Leaderboard wallet={wallet} />
               ) : (
                 <p className={NOTE_CLASS}>{t("The leaderboard is not available on this network.")}</p>
               )

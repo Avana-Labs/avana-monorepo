@@ -257,6 +257,8 @@ export type QuickStat = {
   progressPct?: number
   /** The value is a copy key (e.g. "No cap") shown through t(). */
   translateValue?: boolean
+  /** Preview (M34): the value is the market's preview figure, shown with the "Preview" label. */
+  preview?: boolean
 }
 
 export type AboutCard = {

@@ -7,6 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import { TRY_TESTNET_NAME, useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
+import { dismissLeftOpenWalletRequest, subscribeWalletRequestLeftOpen, walletRequestLeftOpen } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
@@ -121,6 +122,32 @@ export function NetworkNotice({
 }
 
 /**
+ * "A transaction is still waiting in your wallet." A strip in the notice's place after a network switch or a log out
+ * that left a request on the wallet's screen, where it can still be confirmed (checks 113, 114). It leaves when the
+ * wallet answers, or with its close button.
+ */
+export function OpenWalletRequestNotice() {
+  const { t } = useTranslation()
+  return (
+    <div data-testid="open-wallet-request-notice" className="border-b border-border bg-warning/10 px-4 py-1.5 sm:px-6 dark:border-white/12">
+      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
+        <span role="alert" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+          {t("A transaction is still waiting in your wallet. Confirm or reject it there.")}
+        </span>
+        <button
+          type="button"
+          onClick={dismissLeftOpenWalletRequest}
+          aria-label={t("Dismiss")}
+          className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Where the notice sits: in the site chrome, right under the header. It shows on each page load and stays through a
  * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
  * under it never jumps while the new mode loads.
@@ -151,9 +178,12 @@ export function NetworkNoticeSlot({
   // mobile LCP 4.2–7.4 s).
   const [pageLoadMode] = useState(shown)
   const fade = pending !== null || shown !== pageLoadMode
-  if (!shown || (!visible && !pending)) return null
+  // One slot per page carries the wallet warning (the one that also opens the connect).
+  const leftOpen = useSyncExternalStore(subscribeWalletRequestLeftOpen, walletRequestLeftOpen, () => false)
+  const walletNotice = leftOpen && connectAfterSwitch ? <OpenWalletRequestNotice /> : null
+  if (!shown || (!visible && !pending)) return walletNotice
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
-  if (isAskAIPath(pathname)) return null
+  if (isAskAIPath(pathname)) return walletNotice
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
   // padding). Swap keeps its own layout, and Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
@@ -161,7 +191,9 @@ export function NetworkNoticeSlot({
   // the strip; there the gap is 16px, and the page's own 24px top padding makes 40px. From md every page keeps 64px.
   const listPage = /^\/(lend|borrow|loop)\/?$/.test(pathname)
   return (
-    <div
+    <>
+      {walletNotice}
+      <div
       key={shown}
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
@@ -169,6 +201,7 @@ export function NetworkNoticeSlot({
       data-testid="network-notice-slot"
     >
       <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
-    </div>
+      </div>
+    </>
   )
 }

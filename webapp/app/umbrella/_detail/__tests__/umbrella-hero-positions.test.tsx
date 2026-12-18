@@ -152,6 +152,39 @@ describe("Umbrella values", () => {
 })
 
 // AN-14: anvil showed $1,000 under the table's "In cooldown" while the summary counted it as Ready to unstake.
+describe("Umbrella weighted APR", () => {
+  const tree = (entries: UmbrellaEntry[]) => (
+    <TransactAccessContext.Provider value="ready">
+      <UmbrellaContext.Provider
+        value={{ account: WALLET, loaded: true, entries, busy: false } as unknown as UmbrellaSession}
+      >
+        <UmbrellaHero />
+      </UmbrellaContext.Provider>
+    </TransactAccessContext.Provider>
+  )
+
+  it("reads 0.00% with nothing staked, never a dash, and follows the stake once it lands, without a reload", () => {
+    // Nobody has staked yet: the reserve has no rate of its own either.
+    const view = render(tree([entry({ market: { ...market, rewardApr: null } })]))
+    const stats = () =>
+      within(screen.getByRole("region", { name: "Umbrella portfolio summary" })).getByTestId("umbrella-hero-stats")
+    expect(within(stats()).getByText("0.00%")).toBeInTheDocument()
+    expect(stats()).not.toHaveTextContent("—")
+    // The session's next read after the stake: the same mounted header shows the stake and its rate.
+    view.rerender(tree([entry({ position: { ...emptyPosition, staked: 10n ** 19n, shares: 10n ** 19n } })]))
+    expect(within(stats()).getByText("5.00%")).toBeInTheDocument()
+    expect(within(stats()).getByText("$10.00")).toBeInTheDocument()
+    expect(within(stats()).queryByText("0.00%")).toBeNull()
+  })
+
+  it("keeps the dash for a stake whose rate is not known", () => {
+    render(
+      tree([entry({ market: { ...market, rewardApr: null }, position: { ...emptyPosition, staked: 10n ** 19n } })]),
+    )
+    expect(within(screen.getByTestId("umbrella-hero-stats")).getByText("—")).toBeInTheDocument()
+  })
+})
+
 describe("Umbrella cooldown column", () => {
   const staked = 1_000n * 10n ** 18n
   const inCooldown = (chainTime: bigint) => ({

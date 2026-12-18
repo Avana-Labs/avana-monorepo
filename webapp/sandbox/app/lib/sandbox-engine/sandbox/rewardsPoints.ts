@@ -25,6 +25,9 @@ export const SANDBOX_QUEST_POINTS: Readonly<Record<string, number>> = {
   "first-borrow": 50,
   "first-repay": 30,
   "pledge-uniswap-v3-position": 60,
+  "first-swap": 125,
+  "stake-umbrella": 200,
+  "first-loop": 300,
   "invite-first-wallet": 40,
   "bring-3-active-users": 150,
 }
@@ -147,6 +150,9 @@ export function sandboxPointAwards(input: {
     if (tx.product === "borrow" && tx.kind === "deposit") complete("pledge-uniswap-v3-position", tx.at)
     if (tx.product === "borrow" && tx.kind === "borrow") complete("first-borrow", tx.at)
     if (tx.product === "borrow" && tx.kind === "repay") complete("first-repay", tx.at)
+    if (tx.product === "swap" && tx.kind === "swap") complete("first-swap", tx.at)
+    if (tx.product === "umbrella" && tx.kind === "stake") complete("stake-umbrella", tx.at)
+    if (tx.product === "multiply" && tx.kind === "multiply") complete("first-loop", tx.at)
 
     const action = FEE_ACTION_OF[`${tx.product}:${tx.kind}`]
     if (!action) continue

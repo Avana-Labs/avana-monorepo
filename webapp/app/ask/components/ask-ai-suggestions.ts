@@ -11,7 +11,7 @@ export type AskAISuggestion = {
 // labeled pills; the page-client derives the runtime `suggestions` adapter list
 // from the same array so the two never drift.
 export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
-  { icon: SunMedium, label: "Markets", prompt: "Find ETH/USDC markets" },
+  { icon: SunMedium, label: "Markets", prompt: "Find GHO markets" },
   { icon: Code2, label: "Positions", prompt: "Analyze my positions" },
   { icon: TrendingUp, label: "Borrow", prompt: "How much can I borrow?" },
   { icon: PieChart, label: "Risk", prompt: "What is my health factor?" },

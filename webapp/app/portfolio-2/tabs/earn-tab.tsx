@@ -105,7 +105,8 @@ export function EarnTab({
         <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
         <TabStat
           label={t("Interest earned")}
-          value={metrics.interestKnown === false ? "—" : m(exact(metrics.interestEarnedUsd))}
+          // Right after a deposit nothing has accrued yet: $0.00, never a dash (Josue, 17 Dec).
+          value={m(exact(metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd))}
         />
         <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} tone="positive" />
       </div>
@@ -136,7 +137,7 @@ export function EarnTab({
                   cells={[
                     <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
                     <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
-                    <AccountFigure key="earned" value={earned != null ? m(exact(earned)) : "—"} />,
+                    <AccountFigure key="earned" value={m(exact(earned ?? 0))} />,
                   ]}
                   action={<AccountAction href={href} icon="withdraw" label={t("Withdraw")} />}
                 />

@@ -33,13 +33,17 @@ type SendArgs = {
  * Sends one router call as the action's one wallet prompt. With setup calls queued on a batching wallet
  * (`RouterWallet.batch`), they and the call go out as one atomic `wallet_sendCalls` batch; a wallet that turns the
  * batch down as unsupported gets them one by one instead. Otherwise the call alone: simulated from the wallet first (a
- * refusal throws `RouterCallRejectedError` and nothing is sent), then sent, then followed to its receipt.
+ * refusal throws `RouterCallRejectedError` and nothing is sent), then sent, then followed to its receipt. Either way the
+ * simulation runs right before the wallet is asked, after the wallet's own pending transactions have landed.
  */
 export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
   const batch = args.wallet.batch
   // Drained here, so a queue never outlives its action.
   const queued = batch ? batch.queued.splice(0) : []
   const after = batch?.after ? batch.after.splice(0) : []
+  // Another transaction of this wallet still pending (a swap sent from a second tab) changes what this one lands on:
+  // wait for it, so the simulation right below runs on that state and a call that would revert is never sent.
+  await args.chain.settlePending?.(args.wallet.account)
   if (batch && queued.length + after.length > 0) return sendBatch(args, batch, queued, after)
   return sendSingle(args)
 }

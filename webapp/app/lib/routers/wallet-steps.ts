@@ -62,21 +62,84 @@ function publish(next: readonly WalletStepEvent[]) {
   for (const listener of listeners) listener()
 }
 
-/** Whether the last send was cancelled in the wallet: the review then says so in one short line (B1z6). */
-let cancelled = false
-const cancelListeners = new Set<() => void>()
-export function reportWalletCancelled(value: boolean) {
-  if (cancelled === value) return
-  cancelled = value
-  for (const listener of [...cancelListeners]) listener()
+/**
+ * Why the last send failed, in English: a cancel in the wallet, a revert, or the error. The review shows it in the one
+ * failure notice under its buttons ("Something went wrong" and this reason), on every surface. Null when nothing failed.
+ */
+export const CANCELLED_REASON = "Transaction was cancelled"
+let failure: string | null = null
+const failureListeners = new Set<() => void>()
+export function reportActionFailure(reason: string | null) {
+  if (failure === reason) return
+  failure = reason
+  for (const listener of [...failureListeners]) listener()
 }
-export function walletCancelled(): boolean {
-  return cancelled
+export function actionFailure(): string | null {
+  return failure
 }
-export function subscribeWalletCancelled(listener: () => void): () => void {
-  cancelListeners.add(listener)
+export function subscribeActionFailure(listener: () => void): () => void {
+  failureListeners.add(listener)
   return () => {
-    cancelListeners.delete(listener)
+    failureListeners.delete(listener)
+  }
+}
+/** A cancel in the wallet is a failure like any other; `false` clears the notice. */
+export function reportWalletCancelled(value: boolean) {
+  reportActionFailure(value ? CANCELLED_REASON : null)
+}
+
+/*
+ * The requests the wallet has not answered yet (a transaction or a signature on its screen). Switching the network or
+ * logging out leaves such a request open in the wallet, where it can still be confirmed: `leaveOpenWalletRequest`
+ * marks that, and the network notice then says so until the wallet answers or the notice is dismissed (checks 113, 114).
+ */
+const openRequests = new Set<symbol>()
+let leftOpen = false
+const leftOpenListeners = new Set<() => void>()
+function setLeftOpen(value: boolean) {
+  if (leftOpen === value) return
+  leftOpen = value
+  for (const listener of [...leftOpenListeners]) listener()
+}
+
+/** Follows one wallet request from the prompt to the wallet's answer. */
+export async function trackWalletRequest<T>(request: Promise<T>): Promise<T> {
+  const id = Symbol("wallet-request")
+  openRequests.add(id)
+  try {
+    return await request
+  } finally {
+    openRequests.delete(id)
+    if (openRequests.size === 0) setLeftOpen(false)
+  }
+}
+
+export function walletRequestOpen(): boolean {
+  return openRequests.size > 0
+}
+
+/**
+ * Called when the user switches the network or logs out. With a request open in the wallet it raises the warning;
+ * `forget` (a log out) also stops following the requests, which a disconnected wallet never answers.
+ */
+export function leaveOpenWalletRequest({ forget = false }: { forget?: boolean } = {}) {
+  if (openRequests.size === 0) return
+  if (forget) openRequests.clear()
+  setLeftOpen(true)
+}
+
+export function dismissLeftOpenWalletRequest() {
+  setLeftOpen(false)
+}
+
+export function walletRequestLeftOpen(): boolean {
+  return leftOpen
+}
+
+export function subscribeWalletRequestLeftOpen(listener: () => void): () => void {
+  leftOpenListeners.add(listener)
+  return () => {
+    leftOpenListeners.delete(listener)
   }
 }
 
