@@ -7,6 +7,8 @@ import {
   historySpanDays,
   hotMarketPreviewSlugs,
   inPreview,
+  loopPreviewBorrowApy,
+  loopPreviewBandFeeApr,
   loopPreviewNetApy,
   PREVIEW_HISTORY_DAYS,
   previewSeries,
@@ -186,6 +188,22 @@ describe("Loop page preview", () => {
       expect(row.preview).toBe(true)
       expect(row.previewFeeApr).toBe(true)
     }
+  })
+
+  // Sepolia, 17 Dec: USDT/WETH read a 106% preview Net APY because nobody had borrowed yet (borrow APY 0).
+  it("charges a preview market the debt token's configured borrow APY while the chain's is zero", async () => {
+    const idle = { ...young, debt: { ...young.debt, symbol: "USDT", borrowApy: 0 } }
+    expect(loopPreviewBorrowApy(idle)).toBe(0.048)
+    expect(loopPreviewBorrowApy(young)).toBeNull()
+    const free = loopHeadline(loopPreviewBandFeeApr(idle)!, 0, idle.collateralFactor, idle.category, idle.maxLeverage)
+    expect(loopPreviewNetApy(idle)!).toBeLessThan(free.netApy)
+    const page = await withLoopPreview(buildLoopPageData([idle], new Map(), NOW), read, NOW)
+    expect(page.rows[0]!.borrowApy).toBe("4.80%")
+    expect(page.rows[0]!.previewBorrowApy).toBe(true)
+    // A market that already has a borrow rate keeps it, unlabelled.
+    const kept = await withLoopPreview(buildLoopPageData([young], new Map(), NOW), read, NOW)
+    expect(kept.rows[0]!.borrowApy).toBe("3.00%")
+    expect(kept.rows[0]!.previewBorrowApy).toBeUndefined()
   })
 
   it("leaves the page as it was once every market has 14 days, or when the history cannot be read", async () => {

@@ -537,7 +537,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
             ) : phoneFigure === "leverage" ? (
               (row.partnerRewards ?? "—")
             ) : phoneFigure === "borrowApy" ? (
-              (row.borrowApy ?? "—")
+              <PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>
             ) : phoneFigure === "feeApr" ? (
               <PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>
             ) : (
@@ -557,7 +557,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "justify-end max-sm:px-2",
       )}
     </td>
-    <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
+    <td className="hidden p-0 text-right tabular-nums md:table-cell">
+      {cell(<PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>, "justify-end")}
+    </td>
     <td className="hidden p-0 text-right tabular-nums lg:table-cell">
       {cell(<PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>, "justify-end")}
     </td>

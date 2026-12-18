@@ -1,3 +1,4 @@
+import { SANDBOX_TOKEN_BORROW_APY } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
 import { formatCompactUsd } from "@sandbox/app/lib/borrow-sim"
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { calculateMaxLeverageApy } from "@sandbox/app/lib/multiply-engine/formulas"
@@ -43,24 +44,8 @@ export const MULTIPLY_TOKEN_SUPPLY_APYS: Partial<Record<keyof typeof MULTIPLY_TO
   CRV: "5.45%",
 }
 
-export const MULTIPLY_TOKEN_BORROW_APYS: Partial<Record<keyof typeof MULTIPLY_TOKEN_LOGOS, string>> = {
-  ETH: "4.00%",
-  stETH: "3.40%",
-  wstETH: "3.40%",
-  rETH: "3.50%",
-  cbETH: "3.60%",
-  USDC: "5.20%",
-  USDT: "4.80%",
-  DAI: "5.70%",
-  GHO: "3.90%",
-  crvUSD: "4.40%",
-  EURC: "4.10%",
-  WBTC: "3.70%",
-  cbBTC: "3.90%",
-  AAVE: "4.50%",
-  UNI: "4.20%",
-  CRV: "5.10%",
-}
+export const MULTIPLY_TOKEN_BORROW_APYS: Partial<Record<keyof typeof MULTIPLY_TOKEN_LOGOS, string>> =
+  SANDBOX_TOKEN_BORROW_APY
 
 export const MULTIPLY_TOKEN_AVAILABLE_USD: Partial<Record<keyof typeof MULTIPLY_TOKEN_LOGOS, number>> = {
   ETH: 5_000_000,

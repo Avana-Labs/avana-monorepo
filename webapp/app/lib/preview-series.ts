@@ -1,4 +1,5 @@
 import { SANDBOX_POOL_FEE_APR, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
+import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
 import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
 import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopMarketToRow, loopQuoteBand } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopNetApySeries, LoopPageData } from "@/app/lib/loop-system/types"
@@ -121,13 +122,25 @@ export function previewUtilizationPct(marketId: string): number {
   return 35 + (seedOf(marketId) % 40)
 }
 
-/** A Loop market's Net APY (0..1) at its configured rates: the band's configured fee APR, its own borrow APY. */
+/**
+ * A debt token's preview borrow APY (0..1) when the chain's own is still zero: nobody has borrowed on a new chain, and
+ * a Net APY with no borrow cost read 106% on USDT/WETH (17 Dec). Null when the market already has a rate, or no figure.
+ */
+export function loopPreviewBorrowApy(market: Pick<LoopMarket, "debt">): number | null {
+  return market.debt.borrowApy > 0 ? null : sandboxTokenBorrowApy(market.debt.symbol)
+}
+
+/**
+ * A Loop market's Net APY (0..1) at its configured rates: the band's configured fee APR, and its own borrow APY (the
+ * debt token's configured one while the chain's is zero).
+ */
 export function loopPreviewNetApy(
   market: Pick<LoopMarket, "token0" | "token1" | "category" | "debt" | "collateralFactor" | "maxLeverage">,
 ): number | null {
   const bandApr = loopPreviewBandFeeApr(market)
   if (bandApr == null) return null
-  const { netApy } = loopHeadline(bandApr, market.debt.borrowApy, market.collateralFactor, market.category, market.maxLeverage)
+  const borrowApy = loopPreviewBorrowApy(market) ?? market.debt.borrowApy
+  const { netApy } = loopHeadline(bandApr, borrowApy, market.collateralFactor, market.category, market.maxLeverage)
   return Number.isFinite(netApy) ? netApy : null
 }
 
@@ -200,9 +213,11 @@ export async function withLoopPreview(
     const row = loopMarketToRow(market)
     if (!previewPct.has(market.id)) return row
     const bandApr = loopPreviewBandFeeApr(market)
+    const borrowApy = loopPreviewBorrowApy(market)
     return {
       ...row,
       preview: true,
+      ...(borrowApy != null ? { borrowApy: `${(borrowApy * 100).toFixed(2)}%`, previewBorrowApy: true } : {}),
       ...(bandApr != null && !(market.swapFeeApr > 0)
         ? { swapFeeApr: `${(bandApr * 100).toFixed(2)}%`, previewFeeApr: true }
         : {}),
