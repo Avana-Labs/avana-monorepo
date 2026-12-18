@@ -174,7 +174,8 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}
         </div>
-        {change != null ? (
+        {/* A change that rounds to 0.00% says nothing: the row shows its APY alone. */}
+        {change != null && Math.abs(change) >= 0.005 ? (
           <div className={cn("text-[12px] leading-4", up ? "text-success" : "text-danger")} data-hot-market-change="">
             {up ? "\u25B2" : "\u25BC"} {formatApy(Math.abs(change))}
           </div>

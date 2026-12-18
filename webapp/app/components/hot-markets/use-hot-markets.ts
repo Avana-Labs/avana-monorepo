@@ -19,7 +19,13 @@ import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-mode
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { PREVIEW_HISTORY_ARGS, hotMarketPreviewSlugs, readPreviewSpans, withHotMarketsPreview } from "@/app/lib/preview-series"
+import {
+  PREVIEW_HISTORY_ARGS,
+  hotMarketPreviewSlugs,
+  readPreviewSpans,
+  withHotMarketPreviewLines,
+  withHotMarketsPreview,
+} from "@/app/lib/preview-series"
 import {
   lendSessionCandidate,
   loopCandidate,
@@ -172,6 +178,7 @@ export function useHotMarkets(
   limit = HOT_MARKET_LIMIT,
   minTvlUsd = HOT_MARKET_MIN_TVL_USD,
 ): HotMarketsState {
+  const sandbox = useNetworkMode() === "sandbox"
   const { candidates, loops, loading } = useHotMarketCandidates()
   // A caller's inline array is a new one on every render: rank on its contents.
   const productsKey = products.join(",")
@@ -179,41 +186,51 @@ export function useHotMarkets(
     () => ({ products: productsKey.split(",") as HotMarketProduct[], limit, minTvlUsd }),
     [limit, minTvlUsd, productsKey],
   )
-  const ranked = useMemo(() => rankHotMarkets(candidates, options), [candidates, options])
-  const series = useHotMarketSeries(ranked, loops)
-  const spans = usePreviewSpans(ranked, loops)
-  const markets = useMemo(
-    () =>
-      // Preview (M34): a chain's Loop and Borrow rows with under 14 days of history show their preview (lib/preview-series).
-      withHotMarketsPreview(
-        rankHotMarkets(
-          candidates.map((candidate) => {
-            const extra = series.get(`${candidate.product}:${candidate.id}`)
-            return extra ? { ...candidate, series: extra } : candidate
-          }),
-          options,
-        ),
-        loops,
-        spans,
-      ),
-    [candidates, loops, options, series, spans],
+  const wanted = useMemo(
+    () => candidates.filter((candidate) => options.products.includes(candidate.product)),
+    [candidates, options],
   )
-  return { markets, loading }
+  const spans = usePreviewSpans(wanted, loops)
+  // Preview (M34): on a chain, a Loop or Borrow market with under 14 days of history shows its preview and skips the
+  // TVL floor, a Lend market earning nothing yet shows its preview rate, and no 0% market is listed (lib/preview-series).
+  const shown = useMemo(
+    () => (sandbox ? wanted : withHotMarketsPreview(wanted, loops, spans.spans)),
+    [loops, sandbox, spans.spans, wanted],
+  )
+  const ranked = useMemo(() => rankHotMarkets(shown, options), [shown, options])
+  const series = useHotMarketSeries(ranked, loops)
+  const markets = useMemo(() => {
+    const rows = rankHotMarkets(
+      shown.map((candidate) => {
+        const extra = candidate.preview ? undefined : series.get(`${candidate.product}:${candidate.id}`)
+        return extra ? { ...candidate, series: extra } : candidate
+      }),
+      options,
+    )
+    // Preview (M34): a chain's row whose history has not moved yet draws the preview line to its own rate.
+    return sandbox ? rows : withHotMarketPreviewLines(rows)
+  }, [options, sandbox, series, shown])
+  return { markets, loading: loading || spans.loading }
 }
 
+type PreviewSpans = { spans: ReadonlyMap<string, number>; loading: boolean }
 const NO_SPANS: ReadonlyMap<string, number> = new Map()
+const NO_PREVIEW_SPANS: PreviewSpans = { spans: NO_SPANS, loading: false }
 
-/** Preview (M34): the history span of each shown Loop and Borrow market on a chain, read once (lib/preview-series). */
-function usePreviewSpans(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): ReadonlyMap<string, number> {
+/**
+ * Preview (M34): the history span of each Loop and Borrow market on a chain, read once (lib/preview-series). Read for
+ * every candidate, not the ranked rows: a market in its preview window is ranked by its preview.
+ */
+function usePreviewSpans(candidates: readonly HotMarketCandidate[], loops: readonly LoopMarket[]): PreviewSpans {
   // `hasConvexClient` is a build-time constant, so every render takes the same branch.
-  if (!hasConvexClient) return NO_SPANS
-  return usePreviewSpansWithConvex(ranked, loops)
+  if (!hasConvexClient) return NO_PREVIEW_SPANS
+  return usePreviewSpansWithConvex(candidates, loops)
 }
 
-function usePreviewSpansWithConvex(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): ReadonlyMap<string, number> {
+function usePreviewSpansWithConvex(candidates: readonly HotMarketCandidate[], loops: readonly LoopMarket[]): PreviewSpans {
   const sandbox = useNetworkMode() === "sandbox"
   const convex = useConvex()
-  const slugs = sandbox ? [] : [...new Set(hotMarketPreviewSlugs(ranked, loops))]
+  const slugs = sandbox ? [] : [...new Set(hotMarketPreviewSlugs(candidates, loops))]
   const spans = useReadOnce<ReadonlyMap<string, number>>(
     slugs.length
       ? () =>
@@ -224,7 +241,7 @@ function usePreviewSpansWithConvex(ranked: readonly HotMarket[], loops: readonly
     `spans:${slugs.join(",")}`,
     NO_SPANS,
   )
-  return spans ?? NO_SPANS
+  return { spans: spans ?? NO_SPANS, loading: slugs.length > 0 && spans === undefined }
 }
 
 const NO_SERIES = new Map<string, number[]>()

@@ -16,6 +16,8 @@ import {
   previewNetApyCap,
   previewSeries,
   readPreviewSpans,
+  lendPreviewSupplyApy,
+  withHotMarketPreviewLines,
   withHotMarketsPreview,
   withLoopPreview,
 } from "@/app/lib/preview-series"
@@ -281,7 +283,7 @@ describe("Hot markets preview", () => {
     expect(hotMarketPreviewSlugs(rows, loops)).toEqual(["usdc-usdt", "weth-usdc"])
   })
 
-  it("gives young Loop and Borrow rows their preview line and APY, lists by the APY shown, and leaves Lend alone", () => {
+  it("gives young Loop and Borrow rows their preview line and APY, and leaves an earning Lend row alone", () => {
     const spans = new Map([
       ["usdc-usdt", 2],
       ["weth-usdc", 5],
@@ -295,13 +297,31 @@ describe("Hot markets preview", () => {
     expect(borrow.preview).toBe(true)
     expect(borrow.apyPct).toBeCloseTo(29.6, 9)
     expect(out.find((entry) => entry.product === "lend")).toEqual(rows[0])
-    const apys = out.map((entry) => entry.apyPct)
-    expect([...apys].sort((a, b) => b - a)).toEqual(apys)
   })
 
-  it("keeps real data for a market with 14 days of history, and changes nothing without spans (the Sandbox reads none)", () => {
-    const out = withHotMarketsPreview(rows, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))
-    expect(out).toEqual(rows)
-    expect(withHotMarketsPreview(rows, loops, new Map())).toEqual(rows)
+  it("keeps real data for a market with 14 days of history, and never lists a market that shows no rate", () => {
+    const earning = rows.map((entry) => ({ ...entry, apyPct: entry.apyPct || 3 }))
+    expect(withHotMarketsPreview(earning, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))).toEqual(earning)
+    // The Loop and Borrow rows read 0% and have their 14 days: they drop out, the Lend row stays.
+    expect(withHotMarketsPreview(rows, loops, new Map([["usdc-usdt", 14], ["weth-usdc", 30]]))).toEqual([rows[0]])
+  })
+
+  it("gives a Lend market earning nothing its preview supply APY, or leaves it out without a configured rate", () => {
+    const out = withHotMarketsPreview([row("lend", "usdt", 0, ["USDT"]), row("lend", "zzz", 0, ["ZZZ"])], loops, new Map())
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: "usdt", preview: true })
+    expect(out[0]!.apyPct).toBeCloseTo(lendPreviewSupplyApy("USDT", "usdt")! * 100, 9)
+    expect(out[0]!.apyPct).toBeGreaterThan(0)
+  })
+
+  it("draws the preview line to a row's own rate while its history has not moved, and keeps a line that has", () => {
+    const level = row("umbrella", "gho", 9.58, ["GHO"])
+    const real = { ...row("lend", "usdc", 4, ["USDC"]), series: [3.2, 3.6, 4], changePct: 0.8 }
+    const [first, second] = withHotMarketPreviewLines([level, real])
+    expect(first).toMatchObject({ apyPct: 9.58, preview: true })
+    expect(first!.series!.length).toBeGreaterThan(2)
+    expect(first!.series!.at(-1)).toBeCloseTo(9.58, 9)
+    expect(first!.changePct).toBeCloseTo(first!.series!.at(-1)! - first!.series![0]!, 9)
+    expect(second).toEqual(real)
   })
 })

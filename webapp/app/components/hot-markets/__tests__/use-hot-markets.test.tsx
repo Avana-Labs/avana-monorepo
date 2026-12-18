@@ -154,7 +154,10 @@ describe("useHotMarkets on a chain", () => {
     // WETH/USDC's configured fee APR (the Sandbox pool table), not the pool's 14.2% of the last 24 h.
     expect(borrow?.apyPct).toBeCloseTo(29.6, 9)
     expect(borrow?.series?.at(-1)).toBeCloseTo(29.6, 9)
-    expect(markets.find((entry) => entry.product === "lend")?.preview).toBeUndefined()
+    // A Lend market keeps its own rate; with no move stored yet it draws the preview line to it.
+    const lend = markets.find((entry) => entry.product === "lend")
+    expect(lend?.preview).toBe(true)
+    expect(lend?.series?.at(-1)).toBeCloseTo(lend!.apyPct, 9)
     const apys = markets.map((entry) => entry.apyPct)
     expect([...apys].sort((a, b) => b - a)).toEqual(apys)
   })
@@ -164,7 +167,9 @@ describe("useHotMarkets on a chain", () => {
     const { result } = renderHook(() => useHotMarkets())
     await act(async () => {})
     await act(async () => {})
-    expect(result.current.markets.some((entry) => entry.preview)).toBe(false)
+    const kept = result.current.markets.filter((entry) => entry.product === "loop" || entry.product === "borrow")
+    expect(kept).toHaveLength(2)
+    expect(kept.some((entry) => entry.preview)).toBe(false)
     expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBe(14.2)
   })
 

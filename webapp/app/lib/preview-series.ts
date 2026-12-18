@@ -1,6 +1,6 @@
 import { SANDBOX_POOL_FEE_APR, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
-import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
+import type { HotMarket, HotMarketCandidate } from "@/app/components/hot-markets/hot-markets-model"
 import {
   LOOP_BAND_FEE_MULTIPLIER,
   SHOWN_NET_APY_CAP,
@@ -36,7 +36,8 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * Real figures are never capped.
  *
  * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
- * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-card.tsx,
+ * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-model.ts,
+ * components/hot-markets/hot-markets-card.tsx,
  * loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
  * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
  */
@@ -255,7 +256,10 @@ export async function withLoopPreview(
 }
 
 /** The Borrow slugs whose history decides the hot-market rows: a Loop's quoted band, a Borrow pool's own slug. */
-export function hotMarketPreviewSlugs(markets: readonly HotMarket[], loops: readonly LoopMarket[]): string[] {
+export function hotMarketPreviewSlugs(
+  markets: readonly Pick<HotMarketCandidate, "product" | "id">[],
+  loops: readonly LoopMarket[],
+): string[] {
   return markets.flatMap((market) => {
     if (market.product === "borrow") return [market.id]
     if (market.product !== "loop") return []
@@ -264,8 +268,17 @@ export function hotMarketPreviewSlugs(markets: readonly HotMarket[], loops: read
   })
 }
 
+/**
+ * A Lend market's preview supply APY (0..1) while nobody borrows its token on a new chain: the token's configured
+ * borrow APY at the market's preview utilization, less a 10% reserve share. Null without a configured rate.
+ */
+export function lendPreviewSupplyApy(symbol: string, marketId: string): number | null {
+  const borrowApy = sandboxTokenBorrowApy(symbol)
+  return borrowApy == null ? null : borrowApy * (previewUtilizationPct(marketId) / 100) * 0.9
+}
+
 function hotMarketPreviewPct(
-  market: HotMarket,
+  market: HotMarketCandidate,
   loops: readonly LoopMarket[],
   spans: ReadonlyMap<string, number>,
 ): number | null {
@@ -281,28 +294,46 @@ function hotMarketPreviewPct(
     const apr = a && b ? configuredPoolFeeApr(a, b) : null
     return apr == null ? null : apr * 100
   }
+  // A Lend market earning nothing yet: its preview supply APY. It reads its own rate from the first borrow on.
+  if (market.product === "lend" && !(market.apyPct > 0)) {
+    const apy = lendPreviewSupplyApy(market.iconSymbols?.[0] ?? market.name, market.id)
+    return apy == null ? null : apy * 100
+  }
   return null
 }
 
 /**
- * The hot-market rows with each Loop and Borrow market under `PREVIEW_HISTORY_DAYS` of history read as a preview: its
- * line is the preview line and its APY the line's last value, marked `preview`; the rows are then listed by the APY
- * they show. Lend and Umbrella rows are left as they are.
+ * A chain's hot-market candidates, before they are ranked. Each Loop and Borrow market under `PREVIEW_HISTORY_DAYS` of
+ * history reads as a preview: its line is the preview line and its APY the line's last value, marked `preview` (a
+ * preview skips the rail's TVL floor, `rankHotMarkets`). A Lend market earning nothing yet shows its preview supply
+ * APY the same way. A market that still shows no rate is left out: the rail never lists a 0% row. Chain only: the
+ * Sandbox never calls this.
  */
-export function withHotMarketsPreview(
-  markets: readonly HotMarket[],
+export function withHotMarketsPreview<T extends HotMarketCandidate>(
+  markets: readonly T[],
   loops: readonly LoopMarket[],
   spans: ReadonlyMap<string, number>,
-): HotMarket[] {
-  if (spans.size === 0) return [...markets]
-  let changed = false
-  const out = markets.map((market): HotMarket => {
+): T[] {
+  return markets.flatMap((market): T[] => {
     const pct = hotMarketPreviewPct(market, loops, spans)
-    if (pct == null) return market
-    changed = true
-    const { values } = previewSeries(market.id, pct, 0)
-    const changePct = (values.at(-1) ?? pct) - (values[0] ?? pct)
-    return { ...market, apyPct: pct, series: values, changePct, preview: true }
+    if (pct == null) return market.apyPct > 0 ? [market] : []
+    if (!(pct > 0)) return []
+    return [{ ...market, apyPct: pct, series: previewSeries(market.id, pct, 0).values, preview: true }]
   })
-  return changed ? out.sort((left, right) => right.apyPct - left.apyPct || right.tvlUsd - left.tvlUsd) : out
+}
+
+const moved = (series: readonly number[] | undefined) =>
+  series !== undefined && series.length >= 2 && series.some((value) => Math.abs(value - series[0]!) >= 0.005)
+
+/**
+ * A chain's ranked rows: a Lend market or an Umbrella stake whose stored history has not moved yet (a new chain, level
+ * at today's rate) draws the preview line ending at its own rate, marked `preview`, so it shows no level line beside
+ * a "0.00%" change. Its rate is its own. Loop and Borrow rows go by their history span instead. Chain only.
+ */
+export function withHotMarketPreviewLines(markets: readonly HotMarket[]): HotMarket[] {
+  return markets.map((market) => {
+    if (market.preview || (market.product !== "lend" && market.product !== "umbrella") || moved(market.series)) return market
+    const { values } = previewSeries(market.id, market.apyPct, 0)
+    return { ...market, series: values, changePct: (values.at(-1) ?? 0) - (values[0] ?? 0), preview: true }
+  })
 }

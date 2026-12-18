@@ -175,6 +175,13 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(screen.getByTestId("hot-markets").querySelector("[data-preview-label]")).toBeNull()
   })
 
+  it("shows no change line for a change that rounds to 0.00%", () => {
+    state.result = { markets: [{ ...market("usdc", 5.22), changePct: 0 }, { ...market("gho", 4), changePct: 0.4 }], loading: false }
+    render(<HotMarketsCard />)
+    const rows = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    expect(rows.map((row) => row.querySelector("[data-hot-market-change]") !== null)).toEqual([false, true])
+  })
+
   // P31: Portfolio's rail asks for large rows beside its compact chart, one step up each: the market tables' 72px rows
   // and 36px icons, a pair's icons overlapping by the same 16px. Without the prop the card keeps 64px rows, 32px icons.
   it("steps its rows and icons up one when asked for large rows, loading or loaded, and keeps them otherwise", () => {
