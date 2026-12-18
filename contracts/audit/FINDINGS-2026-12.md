@@ -40,8 +40,49 @@ LiquidationModule, AaveAdapter, vault tokens and LPOracles are the real contract
 | Liquidation | Full range and custom band after a 15% ETH fall; the borrower repays dust in front; the pool is pushed either way around it; an 80% fall | Paid at least the debt and at most the bonus; not stopped by the dust repay; after the 80% fall the account is emptied, the deficit is reported to the Hub and the NFT is not locked |
 | The loop, end to end | `LoopHook.fork.t.sol`, new test on the canonical PoolManager and Universal Router | Debt, health factor and collateral are what Aave holds; equity never rises; the loss is the swap's cost; nothing stays on the path |
 
-Not covered here: a hooked v4 pool on the fork (the hooked-pool suite runs on the local build), and no further Certora
-run was made. The LPOracle rules that timed out locally still need a long run on a larger machine.
+No further Certora run was made. The LPOracle rules that timed out locally still need a long run on a larger machine.
+
+### On Aave's own Core Hub and Main Spoke
+
+`test/fork/LiveAave.fork.t.sol` runs the same 15 tests with nothing of Aave deployed. Aave V4 is live on Ethereum at
+the pinned block; the addresses are the ones in Aave's address book (`AaveV4Ethereum`), each read on the fork:
+
+| Contract | Address |
+|---|---|
+| Core Hub | `0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9` |
+| Main Spoke | `0x94e7A5dCbE816e498b89aB752661904E2F56c485` |
+| Main Spoke oracle | `0x99B2B6CEa9C3D2fd8F4d90f86741C44B212a6127` |
+| AccessManager | `0x08aE3BE30958cDd1847ec58fFfd4C451a87fDF01` |
+| Hub configurator | `0x1F0753480bB03EaA00863224602267B7E0525C3d` |
+| Spoke configurator | `0x9BFFf48BFb5A7AE70c348d4d4cb97E8DEFa5389a` |
+| Treasury Spoke | `0xB9B0b8616f6Bf6841972a52058132BE08d723155` |
+| Core Hub rate strategy | `0xAD88791B0F81D1FA242f637eB05bee0cbc53fe2f` |
+| Governance executor (AccessManager admin) | `0x5300A1a15135EA4dc7aD5a167152C01EFc9b192A` |
+
+Avana's contracts are deployed on the fork. The Main Spoke is both the Spoke that takes the LP reserves and the
+LPOracle's reference Spoke; the debt is the Main Spoke's own USDC reserve, drawn from the Core Hub's own liquidity; the
+token prices are the sources Aave listed USDC and WETH with. Aave's executor makes the four calls of step 10
+(`addAssetWithDecimals`, `addSpoke`, `addReserve`, `updatePositionManager`) on Aave's own configurators, and
+`RiskModule.activateMarket` accepts the result.
+
+| Pool | Result |
+|---|---|
+| Uniswap v3 USDC/WETH 0.05% | 15 of 15 |
+| Uniswap v4 ETH/USDC 0.05%, no hook | 15 of 15 |
+| Uniswap v2 USDC/WETH | 15 of 15 |
+| Uniswap v4 ETH/USDC of Avana's LoopHook (new hook and pool on the canonical PoolManager, opened at Aave's price) | 15 of 15 |
+
+No finding. Two things the run showed, both expected behaviour:
+
+- An LP reserve must carry the higher max liquidation bonus of its two tokens on the reference Spoke, or
+  `activateMarket` refuses it (`liquidationBonus`). Step 09 already reads that value from Aave; a hand-written AIP
+  must copy it.
+- The Core Hub's debt index has moved, so Aave rounds a new debt up: a wallet owes one or two units over what it drew.
+  A full repayment needs an allowance of the debt, not of the amount drawn.
+
+Not covered: the deploy scripts were not run against these addresses (there is no Ethereum config in this
+repository), and the calls went straight to the configurators, not through Aave's config engine or a governance vote.
+The other Hubs and Spokes were not tried.
 
 Fork tests on mainnet state: the usual test names (`alice`, `bob`, `carol`) are published keys that carry delegated
 code on mainnet, which forwards any ETH they receive. The fixture clears the code on its accounts.
