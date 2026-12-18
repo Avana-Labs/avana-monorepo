@@ -472,27 +472,29 @@ export function LendActionPageClient({
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       const payload = preview.intent.payload
       const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
+      const successMetrics = lendSuccessMetrics(
+        executionPreviewUi.metrics,
+        kind,
+        executedAmount,
+        market.asset.symbol,
+        Date.now(),
+        frontendFeeBps(feeActionForKind(kind) ?? ""),
+      ).map((row) =>
+        // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
+        // "Lifetime earnings" so the two read the same.
+        row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
+      )
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
         compactReceipt: true,
+        receiptRows: successMetrics.filter((row) => row.id === "earned"),
         ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           // The amount that was executed (the reviewed intent), in the app's token format.
           description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: lendSuccessMetrics(
-            executionPreviewUi.metrics,
-            kind,
-            executedAmount,
-            market.asset.symbol,
-            Date.now(),
-            frontendFeeBps(feeActionForKind(kind) ?? ""),
-          ).map((row) =>
-            // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
-            // "Lifetime earnings" so the two read the same.
-            row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
-          ),
+          metrics: successMetrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,
