@@ -11,6 +11,7 @@ import {
   ActionSummary,
   actionSummaryRows,
   claimSummaryRows,
+  splitBeforeAfterRows,
 } from "@/app/components/action-page/action-metrics"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -33,7 +34,8 @@ export function ActionReviewStage({
   amountLabel,
   networkCost,
   buy,
-  leadRows,
+  leadRows: leadRowsProp,
+  leadBeforeAfter = false,
   contextCard,
 }: {
   title: string
@@ -61,6 +63,8 @@ export function ActionReviewStage({
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
   /** What the form showed under its amount card (Loop's Debt and Leverage), as rows above the health factor. */
   leadRows?: ActionMetricRow[]
+  /** Lend and Borrow: every fact the action changes leads as one before → after row, as Loop's review does. */
+  leadBeforeAfter?: boolean
   /**
    * The card between the title and the amount card (Borrow's collateral), at the configure screen's gap from it, so
    * Review reads title, collateral, amount, as Deposit and Loop read title, amount (M21).
@@ -73,8 +77,15 @@ export function ActionReviewStage({
   useEffect(() => () => reportActionFailure(null), [])
   const networkCostLabel = useNetworkCostLabel(networkCost)
   // A preview that carries its own network cost (a swap quote's) keeps it.
-  const summaryPreview =
+  const costed =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
+  const split = leadBeforeAfter && !leadRowsProp ? splitBeforeAfterRows(costed.metrics) : null
+  const leadRows = split ? split.lead : leadRowsProp
+  // A rate that only repeats a lead row's result (Withdraw's "Remaining supply") stays out, as on the form.
+  const rateInLead = split?.lead.some((row) => row.after?.trim() === costed.rateValue?.trim()) ?? false
+  const summaryPreview = split
+    ? { ...costed, metrics: split.rest, ...(rateInLead ? { rateLabel: "", rateValue: "" } : {}) }
+    : costed
   const amountDisplay = resolveActionAmountCardProps(preview)
   // A claim's total: Borrow's "Total fees" or Umbrella's "Claim total".
   const isClaimReview = preview.rateLabel === "Claim total" || preview.rateLabel === CLAIM_FEES_TOTAL_LABEL

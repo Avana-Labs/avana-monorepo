@@ -11,6 +11,24 @@ import {
 } from "@/app/lib/action-system/formatters"
 
 /** Moves rows behind the summary's "Show more" toggle. */
+/** A Supplied figure in its token and in dollars ("1,250.5 USDC ($1.25K)"), as Loop's Debt row reads. */
+function suppliedLabel(amount: number | undefined, usd: number, symbol: string): string {
+  return amount != null && Number.isFinite(amount) ? `${formatActionAmount(amount, symbol, 4)} (${formatActionUsd(usd)})` : formatActionUsd(usd)
+}
+
+/** The Supplied row: the position before → after, in its token and in dollars. */
+function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string): ActionMetricRow {
+  const before = suppliedLabel(preview.before.suppliedAmount, preview.before.suppliedValueUsd, symbol)
+  const after = suppliedLabel(preview.after.suppliedAmount, preview.after.suppliedValueUsd, symbol)
+  return {
+    id,
+    label: "Supplied",
+    value: formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd),
+    before,
+    after,
+  }
+}
+
 function details(rows: ActionMetricRow[]): ActionMetricRow[] {
   return rows.map((row) => ({ ...row, priority: "detail" as const }))
 }
@@ -114,13 +132,19 @@ export function mapLendDepositPreviewToActionUi(
     // with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens under
     // "Show more", after the market. No separate APY row there: it repeated the Deposit APY (C22).
     metrics: [
-      {
-        id: "supplied-value",
-        label: "Supplied value",
-        value: formatActionUsdBeforeAfter(beforeSupplied, afterSupplied),
-        before: formatActionUsd(beforeSupplied),
-        after: formatActionUsd(afterSupplied),
-      },
+      suppliedRow("supplied-value", preview, options.symbol),
+      // The wallet the deposit draws on, before → after (pro.aave.com's review, 18 Dec).
+      ...(preview.allowed && options.amount > 0
+        ? [
+            {
+              id: "wallet-balance",
+              label: "Wallet balance",
+              value: formatActionAmount(Math.max(0, options.balanceAmount - options.amount), options.symbol, 4),
+              before: formatActionAmount(options.balanceAmount, options.symbol, 4),
+              after: formatActionAmount(Math.max(0, options.balanceAmount - options.amount), options.symbol, 4),
+            },
+          ]
+        : []),
       ...details([
         { id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) },
         {
@@ -185,19 +209,13 @@ export function mapLendWithdrawPreviewToActionUi(
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
       rateLabel: "Remaining supply",
-      rateValue: formatActionUsd(afterSupplied),
+      rateValue: suppliedLabel(preview.after.suppliedAmount, afterSupplied, options.symbol),
       amountUsd: Math.max(0, beforeSupplied - afterSupplied),
       maxAmount: maxWithdrawable,
     }),
     // Primary: the position after and its APY (the amount has its own card). The rest sits behind "Details".
     metrics: [
-      {
-        id: "supplied-remaining",
-        label: "Supplied remaining",
-        value: formatActionUsdBeforeAfter(beforeSupplied, afterSupplied),
-        before: formatActionUsd(beforeSupplied),
-        after: formatActionUsd(afterSupplied),
-      },
+      suppliedRow("supplied-remaining", preview, options.symbol),
       // An unchanged APY reads once ("APY 4.58%"), not "4.58% -> 4.58%".
       formatActionRatioPercent(beforeApy) === formatActionRatioPercent(afterApy)
         ? { id: "apy-impact", label: "APY", value: formatActionRatioPercent(afterApy) }

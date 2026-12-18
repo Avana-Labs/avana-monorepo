@@ -1943,6 +1943,7 @@ export function BorrowActionPageClient({
       {stage === "review" && reviewPreviewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
+          leadBeforeAfter
           // The same card as on the configure screen: same name, same surface.
           amountLabel={kind === "remove" ? undefined : descriptor.primaryVerb}
           amountVariant={useWorkspaceFields ? "inset" : amountVariantUnderCollateral}
