@@ -11,3 +11,11 @@ export function unparkedSession(session: SiweSession | null, parkedWallet: strin
   if (!session || !parkedWallet) return session
   return parkedWallet.toLowerCase() === session.wallet.toLowerCase() ? null : session
 }
+
+/**
+ * Whether a sign-in has no wallet behind it: wagmi finished (re)connecting (`previous`) and found none (`status`), while
+ * the page is signed in from its session cookie.
+ */
+export function shouldParkSignIn(previous: string | undefined, status: string, signedIn: boolean): boolean {
+  return signedIn && status === "disconnected" && (previous === "connecting" || previous === "reconnecting")
+}
