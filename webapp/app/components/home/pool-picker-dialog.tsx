@@ -8,6 +8,7 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -71,17 +72,13 @@ export function PoolPickerDialog({
   // Rows with the same pair ("USDC / USDT" three times: a v3 and two v4 LPs) say which is which (#43).
   const nameCounts = new Map<string, number>()
   for (const row of rows) nameCounts.set(row.pool.name, (nameCounts.get(row.pool.name) ?? 0) + 1)
-  const venuesByName = new Map<string, Set<string>>()
-  for (const row of rows) venuesByName.set(row.pool.name, (venuesByName.get(row.pool.name) ?? new Set()).add(row.pool.venue))
-  const tellApart = (pool: HomeCollateralPool) => {
-    if ((nameCounts.get(pool.name) ?? 0) < 2) return ""
-    // Words people know: the venue ("Uniswap v4 Loop") when same-pair rows sit on different venues, then the fee tier
-    // ("0.30%"); never an internal market id ("#et-1-1").
-    const parts: string[] = []
-    if ((venuesByName.get(pool.name)?.size ?? 0) > 1 && pool.venue) parts.push(pool.venue)
-    const fee = pool.category?.match(/\d+(?:\.\d+)?%/)?.[0]
-    if (fee) parts.push(fee)
-    return parts.length > 0 ? ` · ${parts.join(" · ")}` : ""
+  // The second line names the venue once, then the fee tier when the same pair repeats ("0.30%"), else the Max LTV;
+  // never the venue twice or an internal market id ("#et-1-1").
+  const detailLine = (pool: HomeCollateralPool) => {
+    const fee = (nameCounts.get(pool.name) ?? 0) > 1 ? pool.category?.match(/\d+(?:\.\d+)?%/)?.[0] : undefined
+    const tail = fee ?? `${t("Max LTV")} ${pool.maxLtv}%`
+    const venue = heroVenueLabel(pool.venue)
+    return venue ? `${venue} · ${tail}` : tail
   }
 
   const renderRow = (row: CollateralPickerRow) => {
@@ -112,8 +109,7 @@ export function PoolPickerDialog({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[16px] font-medium leading-6 text-foreground">{pool.name}</span>
           <span className="truncate text-[13px] leading-5 text-muted-foreground">
-            {pool.venue}
-            {tellApart(pool)} · {t("Max LTV")} {pool.maxLtv}%
+            {detailLine(pool)}
           </span>
         </div>
         <div className="flex flex-col items-end">
