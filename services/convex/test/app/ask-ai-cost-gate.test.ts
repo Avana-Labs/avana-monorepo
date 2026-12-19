@@ -4,7 +4,7 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
@@ -162,6 +162,46 @@ describe("Ask AI atomic cost gate", () => {
         clientRequestId: "shared-gate-begin",
       }),
     ).rejects.toMatchObject({ data: { code: "ASK_AI_RATE_LIMITED" } })
+  })
+})
+
+describe("failed answers", () => {
+  test("a failed turn gives its daily message back", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:refund" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Hello",
+      clientRequestId: "refund",
+    })
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(1)
+    const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+    await t.mutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: claimed!.budgetReservationId! })
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(0)
+  })
+
+  test("a server without the model key fails the turn at once and keeps the quota", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "")
+    try {
+      const t = askAITest()
+      const owner = t.withIdentity({ subject: "ask-guest:no-key" })
+      const thread = await owner.mutation(api.askAI.create, {})
+      const turn = await owner.mutation(api.askAI.enqueueTurn, {
+        threadId: thread.threadId,
+        prompt: "Hello",
+        clientRequestId: "no-key",
+      })
+      await t.action(internal.askAIAgent.generateTurn, { turnId: turn.turnId })
+      const queue = await owner.query(api.askAI.turnQueue, { threadId: thread.threadId })
+      expect(queue.find((row) => String(row.id) === String(turn.turnId))).toMatchObject({
+        status: "failed",
+        failureCode: "ASK_AI_NOT_CONFIGURED",
+      })
+      expect((await owner.query(api.askAI.quota, {})).used).toBe(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 
