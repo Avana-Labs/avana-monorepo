@@ -6,7 +6,7 @@ import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
-import { TRY_TESTNET_NAME, useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
+import { tryTestnetName, useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
 import { dismissLeftOpenWalletRequest, subscribeWalletRequestLeftOpen, walletRequestLeftOpen } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 
@@ -104,7 +104,7 @@ export function NetworkNotice({
             className="tap-area-y relative inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
-            {t("Try the real testnet on {network}").replace("{network}", TRY_TESTNET_NAME)}
+            {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
             <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
           </button>
         ) : null}

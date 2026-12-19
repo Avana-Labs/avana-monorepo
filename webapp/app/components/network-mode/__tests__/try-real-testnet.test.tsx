@@ -89,17 +89,12 @@ describe("Sandbox notice: try the real testnet", () => {
   // M14: the notice points at Ethereum Sepolia in a build without the Sepolia deployment too. There the tab shows the
   // coming-soon panel of a mode with no deployment data (NS2), so no wallet connect opens over it; a developer build
   // on the local chain keeps Anvil for /onboarding.
-  it("points at Ethereum Sepolia in a build deployed on the local chain, which keeps Anvil for /onboarding", () => {
+  it("points at Anvil in a build deployed on the local chain, the chain /onboarding opens too", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    const view = render(<Chrome mode="sandbox" />)
-    expect(screen.getByTestId("network-notice-try-testnet")).toHaveTextContent("Try the real testnet on Sepolia")
+    render(<Chrome mode="sandbox" />)
+    expect(screen.getByTestId("network-notice-try-testnet")).toHaveTextContent("Try the real testnet on Anvil")
     fireEvent.click(screen.getByTestId("network-notice-try-testnet"))
-    expect(networkSwitchState()).toMatchObject({ target: "ethereum-sepolia", from: "sandbox" })
-
-    view.rerender(<Chrome mode="ethereum-sepolia" />)
-    act(() => finishNetworkSwitch())
-    expect(screen.getByRole("status")).toHaveTextContent("You're on Ethereum Sepolia. Testnet tokens have no real value.")
-    expect(getStarted).not.toHaveBeenCalled()
+    expect(networkSwitchState()).toMatchObject({ target: "anvil", from: "sandbox" })
     expect(testnetInviteMode()).toBe("anvil")
   })
 
