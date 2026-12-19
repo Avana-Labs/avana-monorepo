@@ -19,14 +19,15 @@ import {
   type WalletControlSize,
 } from "@/app/components/wallet-control-shared"
 import { Button } from "@/components/ui/button"
+import { setSiweSigning } from "@/app/lib/siwe/signing-state"
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
 
 /**
  * How long a sign-in signature may wait unanswered. A request the wallet drops (its account switched while it was
- * open) never settles, so without this the header stayed on "Signing in…" for good; after it the wallet disconnects
- * and Connect shows again.
+ * open) never settles, so without this the header stayed on "Signing in…" for good; after it the attempt ends and
+ * "Sign in" shows, with the wallet still connected so a retry needs no new Connect.
  */
 export const SIGN_IN_TIMEOUT_MS = 120_000
 
@@ -63,12 +64,10 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
 
-  // The latest SIWE and disconnect handles, for the timers below (their identities change between renders).
+  // The latest SIWE handle, for the timers below (its identity changes between renders).
   const siweRef = useRef(siwe)
-  const disconnectRef = useRef(disconnect)
   useEffect(() => {
     siweRef.current = siwe
-    disconnectRef.current = disconnect
   })
 
   // A signature asked of one account while the wallet switches to another never settles: drop it at once, so the
@@ -90,13 +89,19 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     }
   }, [accountAddress, signingIn, size])
 
-  // A signature left unanswered ends the attempt: the wallet disconnects and Connect shows again. Only the control on
-  // screen keeps the timer, so the header's two controls do not both disconnect.
+  // Buttons outside this tree say "Confirm in wallet" while the signature waits.
+  useEffect(() => {
+    if (!isOnScreen(size)) return
+    setSiweSigning(signingIn && !isSignedIn)
+    return () => setSiweSigning(false)
+  }, [signingIn, isSignedIn, size])
+
+  // A signature left unanswered ends the attempt: the wallet stays connected and "Sign in" shows again. Only the
+  // control on screen keeps the timer, so the header's two controls do not both reset.
   useEffect(() => {
     if (!signingIn || !isOnScreen(size)) return
     const timer = window.setTimeout(() => {
       siweRef.current?.reset?.()
-      disconnectRef.current()
     }, SIGN_IN_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
   }, [signingIn, size])

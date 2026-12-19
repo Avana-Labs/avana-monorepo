@@ -4,6 +4,7 @@ import { createContext, useContext, type MouseEvent } from "react"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { onboardingPath } from "@/app/lib/route-access"
 import { markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
+import { useSiweSigning } from "@/app/lib/siwe/signing-state"
 
 /**
  * Whether the viewer may submit a transaction. The onboarding gate provides it: guests browse open
@@ -41,7 +42,8 @@ export function transactAccessCtaLabel(access: TransactAccess, network: "testnet
 export function useTransactAccessCta() {
   const access = useTransactAccess()
   const getStarted = useGetStarted()
-  const label = transactAccessCtaLabel(access)
+  const signing = useSiweSigning()
+  const label = access === "guest" && signing ? "Confirm in wallet" : transactAccessCtaLabel(access)
   const onClick =
     access === "guest"
       ? (event?: MouseEvent) => {

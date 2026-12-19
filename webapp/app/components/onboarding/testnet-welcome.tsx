@@ -289,6 +289,7 @@ export function TestnetWelcome({
   progress: rawProgress = null,
   complete = false,
   noFaucet = false,
+  signing = false,
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
@@ -297,6 +298,8 @@ export function TestnetWelcome({
   /** The last click's failure: the intro returns and its button retries (or signs in again). */
   failure?: SetupFailure | null
   onSignIn?: () => void
+  /** A sign-in signature waits in the wallet: the button says so. */
+  signing?: boolean
   /** Each row's state after the click, from the wallet's balances; null before it. */
   progress?: GrantRows | null
   /** The setup finished and the funds are in: the done screen opens the app. */
@@ -406,13 +409,15 @@ export function TestnetWelcome({
           type="button"
           data-testid="onboarding-button"
           className={PRIMARY_CLASS}
-          disabled={noFaucet}
+          disabled={noFaucet || signing}
           title={failure ? t(failure.reason) : undefined}
           onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
         >
           {noFaucet
             ? t("No faucet here")
-            : failure
+            : signing
+              ? t("Confirm in wallet")
+              : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
               : t("Enter the testnet")}
         </button>
