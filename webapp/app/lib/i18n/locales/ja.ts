@@ -2599,6 +2599,9 @@ const dict: TranslationDictionary = {
   "Points earned": "獲得ポイント",
   "Quests done": "完了クエスト",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "ウォレットで取引がまだ待機中です。ウォレットで承認または拒否してください。",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "{venue} の {pair} 流動性は、{chain} の Avana で担保として差し入れられます。市場の最大 LTV まで Hub 資産を借り入れられ、その間もポジションはプールのスワップ手数料の取り分を得続けます。ポジションはすべての価格をカバーするため常に手数料を得ます。主なリスクは、ポジションの価値が清算しきい値を下回った場合の清算です。Avana の LP オラクルは両トークンのフィードから公正な価格でポジションを評価し、市場のバンド内に収めます。",
+  "LP token": "LP トークン",
 }
 
 export default dict

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ABOUT_TEMPLATES, aboutTemplateText } from "../about-description"
+import { ABOUT_TEMPLATES, aboutTemplateText, poolAboutKind } from "../about-description"
 
 const english = (key: string) => key
 
@@ -27,5 +27,13 @@ describe("About templates", () => {
       expect(text.length).toBeGreaterThan(380)
       expect(text.length).toBeLessThan(560)
     }
+  })
+
+  it("leaves the price-range risk out of a full-range venue", () => {
+    expect(poolAboutKind("Uniswap v2")).toBe("poolFullRange")
+    expect(poolAboutKind("Uniswap v3 · 0.05%")).toBe("pool")
+    const text = aboutTemplateText({ kind: "poolFullRange", pair: "WBTC / WETH", venue: "Uniswap v2", chain: "Ethereum" }, english)
+    expect(text).toMatch(/^WBTC \/ WETH liquidity on Uniswap v2/)
+    expect(text).not.toMatch(/outside its range/)
   })
 })

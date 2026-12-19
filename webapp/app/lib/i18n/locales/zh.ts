@@ -2581,6 +2581,9 @@ const dict: TranslationDictionary = {
   "Points earned": "已获积分",
   "Quests done": "已完成任务",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "您的钱包中仍有一笔交易在等待。请在钱包中确认或拒绝。",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "{venue} 上的 {pair} 流动性可以在 {chain} 上的 Avana 抵押为担保品。你可以据此借入 Hub 资产，最高至市场的最大 LTV，同时该头寸继续赚取其在池子兑换手续费中的份额。该头寸覆盖所有价格，因此始终赚取手续费；主要风险是清算，即头寸价值跌破清算阈值时。Avana 的 LP 预言机根据两个代币的喂价以公允价格为头寸估值，并保持在市场区间内。",
+  "LP token": "LP 代币",
 }
 
 export default dict
