@@ -152,8 +152,9 @@ export interface AaveTopology {
 }
 
 /**
- * Reads `aave.hubs`, `aave.lendSpokes` and `aave.borrowSpokes`. A manifest without a Hub or a Lend Spoke, or naming
- * one address twice, is refused: the services would otherwise show a chain with no Lend page or count one Hub twice.
+ * Reads `aave.hubs`, `aave.lendSpokes` and `aave.borrowSpokes`. A manifest without a Hub or a Lend Spoke, naming one
+ * address twice in a list, or a Hub as a Spoke, is refused: the services would otherwise show a chain with no Lend page
+ * or count one Hub twice. One Spoke may be both a Lend Spoke and a CDP Spoke: a market listed on Aave's Main Spoke.
  */
 export function aaveTopology(m: Pick<ServiceManifest, "chainId" | "aave">): AaveTopology {
   const lower = (a: string) => a.toLowerCase() as Address;
@@ -162,8 +163,9 @@ export function aaveTopology(m: Pick<ServiceManifest, "chainId" | "aave">): Aave
   const borrowSpokes = (m.aave.borrowSpokes ?? []).map((s) => ({ address: lower(s.address), startBlock: s.startBlock }));
   if (hubs.length === 0) throw new Error(`manifest of chain ${m.chainId} lists no Hub in aave.hubs`);
   if (lendSpokes.length === 0) throw new Error(`manifest of chain ${m.chainId} lists no Lend Spoke in aave.lendSpokes`);
-  const all = [...hubs, ...lendSpokes, ...borrowSpokes].map((x) => x.address);
-  const twice = all.find((a, i) => all.indexOf(a) !== i);
+  const repeated = (xs: readonly { address: Address }[]) => xs.map((x) => x.address).find((a, i, all) => all.indexOf(a) !== i);
+  const spokes = new Set([...lendSpokes, ...borrowSpokes].map((s) => s.address));
+  const twice = repeated(hubs) ?? repeated(lendSpokes) ?? repeated(borrowSpokes) ?? hubs.find((h) => spokes.has(h.address))?.address;
   if (twice) throw new Error(`manifest of chain ${m.chainId} names ${twice} twice among its Hubs and Spokes`);
   return { hubs, lendSpokes, borrowSpokes };
 }

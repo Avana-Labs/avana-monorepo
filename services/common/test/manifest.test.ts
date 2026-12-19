@@ -114,6 +114,17 @@ describe("aaveTopology", () => {
   it("refuses a manifest naming one address twice", () => {
     const twice = { ...aave, lendSpokes: [...aave.lendSpokes, { ...up(2), label: "Hub B again" }] };
     expect(() => aaveTopology({ chainId: 1, aave: twice } as never)).toThrow(/twice/);
+    const lendTwice = { ...aave, lendSpokes: [...aave.lendSpokes, { ...up(0x21), label: "Stable LP again" }] };
+    expect(() => aaveTopology({ chainId: 1, aave: lendTwice } as never)).toThrow(/twice/);
+    const cdpTwice = { ...aave, borrowSpokes: [...aave.borrowSpokes, { ...up(0x11), label: "again" }] };
+    expect(() => aaveTopology({ chainId: 1, aave: cdpTwice } as never)).toThrow(/twice/);
+  });
+
+  it("accepts one Spoke as both a Lend Spoke and a CDP Spoke (a market on Aave's Main Spoke)", () => {
+    const main = { ...aave, borrowSpokes: [...aave.borrowSpokes, { ...up(0x22), label: "Main Spoke market" }] };
+    const t = aaveTopology({ chainId: 1, aave: main } as never);
+    expect(t.lendSpokes.map((s) => s.address)).toContain(up(0x22).address);
+    expect(t.borrowSpokes.map((s) => s.address)).toContain(up(0x22).address);
   });
 });
 

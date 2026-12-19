@@ -61,7 +61,7 @@ export function perChain<T>(pick: (m: ServiceManifest) => T): Record<string, T> 
   return Object.fromEntries(activeChains.map((c) => [c.key, pick(manifests.get(c.id)!)]));
 }
 
-const earliest = (xs: readonly { address: `0x${string}`; startBlock: number }[]) => ({ address: xs.map((x) => x.address), startBlock: Math.min(...xs.map((x) => x.startBlock)) });
+const earliest = (xs: readonly { address: `0x${string}`; startBlock: number }[]) => ({ address: [...new Set(xs.map((x) => x.address))], startBlock: Math.min(...xs.map((x) => x.startBlock)) });
 
 /** Start block of a chain's Avana deployment: its AccessManager's receipt, before every core contract. */
 const avanaStart = (m: ServiceManifest) => m.avana.accessManager.startBlock;
