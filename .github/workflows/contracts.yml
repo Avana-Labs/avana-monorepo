@@ -777,7 +777,13 @@ jobs:
         run: |
           mkdir -p out-results
           # -vv keeps traces out of the results file; the failed tests run again with --rerun -vvv to print them.
-          forge test --json-file out-results/fork.json -vv || { forge test --rerun -vvv || true; exit 1; }
+          # AavePayloadPieces sets the deploy scripts' process-wide env vars, so it runs in a forge invocation of its own.
+          own=test/fork/AavePayloadPieces.fork.t.sol
+          rc=0
+          forge test --no-match-path "$own" --json-file out-results/fork.json -vv || { forge test --rerun -vvv || true; rc=1; }
+          forge test --match-path "$own" --json-file out-results/fork-own.json -vv \
+            || { forge test --match-path "$own" --rerun -vvv || true; rc=1; }
+          exit $rc
 
       - name: Hostile-component tests on the fork
         # The hostile-component suite of contracts/test/README.md section 6, run when test/hostile/ holds tests.

@@ -22,6 +22,7 @@
 #                                 the DAO's function roles, and approval, fee policy and registration (timelock)
 #   04-execute-loop-hook
 #   06-aave-deployment-aip        AAVE  debt assets, Lend and CDP Spokes, bootstrap supply, FLASH_BORROWER
+#                                       in pieces with AVANA_PAYLOAD_PARTS / _HUBS / _SPOKES / _PIECE (the script's header)
 #   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
 #   09-listing-markets            listPool: each pool as a Full range and a Custom range market (timelock)
