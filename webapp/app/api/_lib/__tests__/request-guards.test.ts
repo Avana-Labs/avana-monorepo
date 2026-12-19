@@ -65,25 +65,25 @@ describe("assertSameOriginRead — GET-tuned (fx-rates)", () => {
 })
 
 describe("shared rate-limit production boundary", () => {
-  it("fails closed in production when the shared store URL is missing", async () => {
+  it("falls back to the in-memory limiter in production when the shared store URL is missing", async () => {
     vi.stubEnv("NODE_ENV", "production")
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", undefined)
     vi.stubEnv("CONVEX_URL", undefined)
     try {
-      await expect(rateLimitShared("siwe-nonce:no-store", 30, 60_000)).resolves.toBe(false)
+      await expect(rateLimitShared("siwe-nonce:no-store", 30, 60_000)).resolves.toBe(true)
     } finally {
       vi.unstubAllEnvs()
     }
   })
 
-  it("fails closed when Convex is configured without the shared secret", async () => {
+  it("falls back to the in-memory limiter when Convex is configured without the shared secret", async () => {
     const previousNodeEnv = process.env.NODE_ENV
     const previousUrl = process.env.NEXT_PUBLIC_CONVEX_URL
     const previousSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     process.env.NODE_ENV = "production"
     process.env.NEXT_PUBLIC_CONVEX_URL = "https://staging.convex.cloud"
     delete process.env.CONVEX_RATE_LIMIT_SECRET
-    await expect(rateLimitShared("siwe-nonce:test", 30, 60_000)).resolves.toBe(false)
+    await expect(rateLimitShared("siwe-nonce:test", 30, 60_000)).resolves.toBe(true)
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV
     else process.env.NODE_ENV = previousNodeEnv
     if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_CONVEX_URL

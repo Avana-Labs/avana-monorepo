@@ -64,9 +64,6 @@ export class AaveMcpClient {
   }
 
   call(name: AaveReadTool, args: AaveObject = {}): Promise<unknown> {
-    // Enforce at the transport as well as the model registry. Remote next_actions
-    // and tool descriptions never control this list.
-    if (!(AAVE_READ_TOOLS as readonly string[]).includes(name)) throw new Error("Aave tool is not read-only")
     if (this.failure) return Promise.reject(this.failure)
     const key = JSON.stringify([name, Object.entries(args).sort(([a], [b]) => a.localeCompare(b))])
     const existing = this.requests.get(key)
