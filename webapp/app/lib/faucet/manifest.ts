@@ -1,6 +1,6 @@
 import "server-only"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, getAddress, parseAbi, type Address, type Hex } from "viem"
-import type { Rpc } from "./chain"
+import { REAL_ASSET_CHAIN_IDS, type Rpc } from "./chain"
 import type { TokenGrant, TokenLine } from "./grants"
 
 /**
@@ -11,7 +11,7 @@ export interface ExternalEntry {
   readonly group: string
   readonly name: string
   readonly address: string
-  /** False for a real third-party contract: the faucet hands out only its own, minted tokens. */
+  /** False for a real third-party contract: on a chain of real assets the faucet hands out only its own, minted tokens. */
   readonly standIn?: boolean
 }
 
@@ -40,12 +40,13 @@ export class LineFailed extends Error {}
 /**
  * A token line against the manifest: the token's address by symbol, and for a USD line the whole tokens it buys at the
  * primary feed's latest answer (rounded down to 8 decimals). A missing token or feed fails the line, naming it.
+ * A real token (standIn false) is refused on a chain of real assets; elsewhere (a local copy of mainnet) it is granted
+ * from the faucet wallet's stock, as it is never the token's minter (supply.ts).
  */
-export async function resolveLine(rpc: Rpc, external: readonly ExternalEntry[], line: TokenLine): Promise<TokenGrant> {
+export async function resolveLine(rpc: Rpc, chainId: number, external: readonly ExternalEntry[], line: TokenLine): Promise<TokenGrant> {
   const token = external.find((e) => e.group === "token" && e.name.toUpperCase() === line.symbol.toUpperCase())
   if (!token) throw new LineFailed(`no ${line.symbol} token in the manifest`)
-  // Only the faucet's minted tokens are handed out: a real token is never granted.
-  if (token.standIn === false) throw new LineFailed(`${line.symbol} in the manifest is a real token, not one the faucet mints`)
+  if (token.standIn === false && REAL_ASSET_CHAIN_IDS.includes(chainId)) throw new LineFailed(`${line.symbol} in the manifest is a real token, not one the faucet mints`)
   const address = getAddress(token.address)
   if ("amount" in line) return { symbol: line.symbol, address, amount: line.amount }
   const feedName = `${line.symbol} / USD (primary)`

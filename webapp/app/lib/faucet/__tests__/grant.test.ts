@@ -69,7 +69,7 @@ function chain(options: { chainId?: number; balance?: bigint; stock?: Stock } = 
       const { to, data } = (params as [{ to: Address; data: Hex }])[0]
       const at = to.toLowerCase()
       if (selector(data) === toFunctionSelector("MINTER()")) {
-        return encodeFunctionResult({ abi: ERC20, functionName: "MINTER", result: at === TOKENS.LINK.toLowerCase() || stocked(at) ? OTHER_MINTER : SIGNER })
+        return encodeFunctionResult({ abi: ERC20, functionName: "MINTER", result: at === TOKENS.LINK.toLowerCase() || at === TOKENS.AAVE.toLowerCase() || stocked(at) ? OTHER_MINTER : SIGNER })
       }
       if (selector(data) === toFunctionSelector("balanceOf(address)")) {
         const [holder] = decodeFunctionData({ abi: ERC20, data }).args as [Address]
@@ -138,7 +138,8 @@ describe("runGrant", () => {
     ])
     // LINK has another minter and the faucet wallet holds none of it.
     expect(steps.find((s) => s.step === "token LINK")?.detail).toMatch(/LINK: the faucet wallet's stock is 0, short of the 694\.4444 needed/)
-    expect(steps.find((s) => s.step === "token AAVE")?.detail).toMatch(/real token/)
+    // AAVE is a real token: off a chain of real assets it comes from the stock, of which the faucet wallet holds none.
+    expect(steps.find((s) => s.step === "token AAVE")?.detail).toMatch(/AAVE: the faucet wallet's stock is 0/)
     expect(steps.find((s) => s.step === "token WBTC")?.detail).toMatch(/no WBTC token in the manifest/)
     expect(steps.find((s) => s.step === "Loop LP")?.detail).toMatch(/no Loop market listed/)
 
