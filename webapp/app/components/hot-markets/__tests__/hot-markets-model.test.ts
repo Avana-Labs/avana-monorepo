@@ -88,6 +88,18 @@ describe("rankHotMarkets", () => {
     expect(ranked.map((entry) => entry.id)).toEqual(["pool", "stk-gho", "lend-usdc"])
   })
 
+  it("lists a pair once per product when two Hubs list it (WETH/USDT on two Spokes)", () => {
+    const ranked = rankHotMarkets(
+      [
+        market({ id: "core", product: "borrow", name: "WETH/USDT", apyPct: 34.8 }),
+        market({ id: "avana", product: "borrow", name: "WETH/USDT", apyPct: 34.8 }),
+        market({ id: "loop", product: "loop", name: "WETH/USDT", apyPct: 20 }),
+      ],
+      { limit: 6 },
+    )
+    expect(ranked.map((entry) => entry.id)).toEqual(["core", "loop"])
+  })
+
   it("ranks only the products asked for, capped at the limit", () => {
     expect(rankHotMarkets(candidates, { products: ["lend"] }).map((entry) => entry.id)).toEqual(["f", "g"])
     expect(rankHotMarkets(candidates, { limit: 1 })).toHaveLength(1)
