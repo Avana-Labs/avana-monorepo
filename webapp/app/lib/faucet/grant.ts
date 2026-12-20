@@ -262,19 +262,31 @@ export async function runGrant(
     report({ line: s.step.step, phase: "confirmed", txHash: s.hash })
   }
 
+  // Every position mint is sent before any is waited on, so ten LP lines take about one block, not ten in a row (the
+  // grant route has 300 s; one-by-one waits on Sepolia's 12 s blocks came close to it).
+  const minting: { name: string; plan: LpPlan; hash: Hex }[] = []
   for (const { name, plan, hashes } of prepared) {
     try {
       for (const hash of hashes) if (!(await minter.confirmed(hash))) throw new Error(`preparation transaction ${hash} reverted`)
       const hash = await minter.send({ to: plan.position.to, data: plan.position.data, nonce })
       report({ line: name, phase: "sent", txHash: hash })
       nonce++
-      if (!(await minter.confirmed(hash))) throw new Error(`position mint ${hash} reverted`)
-      lp.set(name, { step: name, detail: plan.detail, txHash: hash })
-      report({ line: name, phase: "confirmed", txHash: hash })
+      minting.push({ name, plan, hash })
     } catch (error) {
       failLine(name, error)
     }
   }
+  await Promise.all(
+    minting.map(async ({ name, plan, hash }) => {
+      try {
+        if (!(await minter.confirmed(hash))) throw new Error(`position mint ${hash} reverted`)
+        lp.set(name, { step: name, detail: plan.detail, txHash: hash })
+        report({ line: name, phase: "confirmed", txHash: hash })
+      } catch (error) {
+        failLine(name, error)
+      }
+    }),
+  )
   for (const { name } of lines) {
     const line = lp.get(name)
     if (line) done.push(line)
