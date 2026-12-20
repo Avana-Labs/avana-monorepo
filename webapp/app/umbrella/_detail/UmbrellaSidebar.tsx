@@ -420,7 +420,7 @@ export function UmbrellaSidebar({
       unstake: t("Unstake successful"),
       withdrawSupply: t("Withdraw successful"),
       cooldown: t("Cooldown started"),
-      claim: t("Rewards claimed"),
+      claim: t("Claim successful"),
     }
     return messages[action].replace("{amount}", tokenAmount(amount, decimals, market.symbol))
   }
