@@ -138,6 +138,9 @@ type Recognition = {
 
 export type VoiceError = "blocked" | "silent" | "failed"
 
+/** Set once the browser's speech service has failed; later taps use the recorder fallback. */
+let speechServiceDown = false
+
 function speechRecognition(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null
   const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
@@ -289,7 +292,7 @@ export function useVoiceInput({
     setStream(mic)
     setRecording(true)
 
-    const Speech = speechRecognition()
+    const Speech = speechServiceDown ? null : speechRecognition()
     if (Speech) {
       const recognition = new Speech()
       recognition.lang = speechLocale(document.documentElement.lang)
@@ -316,6 +319,9 @@ export function useVoiceInput({
       }
       recognition.onerror = (event) => {
         failed = voiceErrorOf(event?.error)
+        // The browser has the API but no working speech service (Brave, some Chromium builds, offline): the next
+        // tap records and transcribes on the server instead of failing the same way every time.
+        if (event?.error === "network" || event?.error === "service-not-allowed") speechServiceDown = true
       }
       recognition.onend = () => {
         clearTimeout(pause)
@@ -370,9 +376,10 @@ export function useVoiceInput({
       }
       try {
         const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
-        const text = "text" in result ? result.text.trim() : ""
-        if (text) return done(finish(text))
-        setError("silent")
+        // A server refusal (signed out, too long, not set up) is a failure, not silence.
+        if (!("text" in result)) setError("failed")
+        else if (result.text.trim()) return done(finish(result.text.trim()))
+        else setError("silent")
       } catch {
         setError("failed")
       }
