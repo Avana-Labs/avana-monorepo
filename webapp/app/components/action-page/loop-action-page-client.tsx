@@ -1184,13 +1184,9 @@ export function LoopActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
-          amountLabel={
-            adding && quote?.intent.actionType === "loop"
-              ? parseSandboxAdding(quote.intent.positionId)
-                ? "Add collateral"
-                : "Total collateral"
-              : "Collateral"
-          }
+          // A loop on a held position takes the preview's own title ("Add collateral" or "Debt added"); a fixed
+          // "Total collateral" here hid the debt-added lead (Sandbox S11).
+          amountLabel={adding && quote?.intent.actionType === "loop" ? undefined : "Collateral"}
           hideHeader
           // One Debt row: the lead row reads the debt in its token and in dollars, so the older dollar-only debt
           // row and the second leverage and net equity rows are left out of the review (the same fact twice, 17 Dec).
