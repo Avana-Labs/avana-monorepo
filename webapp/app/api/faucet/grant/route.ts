@@ -19,6 +19,7 @@ import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } fr
  *   POST { "chain", "gas": true }            "Get gas": a granted wallet below 0.01 ETH is topped back up to the chain's
  *                                            gas amount, once a day: { refilled, txHash? }; 409 before a grant, 429
  *                                            with retryAt while the day's refill is used
+ *   POST { "chain", "lp": "3-105" }         "Get LP": a granted wallet gets one LP of that market (integrationId-marketId)
  *   GET                                      the recorded grants
  *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
  *   GET  ?chains                            the chains this deployment's faucet serves
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
   }
   const text = await req.text().catch(() => "")
   if (text.length > MAX_BODY) return json({ error: "body too large" }, 413)
-  let body: { chain?: unknown; gas?: unknown } = {}
+  let body: { chain?: unknown; gas?: unknown; lp?: unknown } = {}
   try {
     body = ((text ? JSON.parse(text) : {}) ?? {}) as typeof body
   } catch {
@@ -66,6 +67,15 @@ export async function POST(req: Request) {
     const gas = await faucet.refillGas(chain, wallet)
     if (!gas.ok) return json({ error: gas.error, ...(gas.retryAt ? { retryAt: gas.retryAt } : {}) }, gas.status)
     return json(gas, gas.refilled ? 201 : 200)
+  }
+  if (typeof body.lp === "string") {
+    // "Get LP" for one market: a few an hour per wallet (each mints two test tokens and an LP).
+    if (!(await rateLimitShared(`faucet-lp-wallet:${wallet.toLowerCase()}`, 12, 60 * 60_000))) {
+      return json({ error: "too many LP requests: try again later" }, 429)
+    }
+    const lp = await faucet.grantLp(chain, wallet, body.lp)
+    if (!lp.ok) return json({ error: lp.error }, lp.status)
+    return json(lp, 201)
   }
   const answer = (result: Awaited<ReturnType<typeof faucet.grant>>) =>
     result.ok

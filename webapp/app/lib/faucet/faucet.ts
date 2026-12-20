@@ -1,7 +1,7 @@
 import "server-only"
 import { getAddress, isAddress, type Address } from "viem"
 import { CHAIN_KEYS, type ChainKey } from "@/app/lib/chains"
-import { failedLines, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantProgress, type GrantStep } from "./grant"
+import { failedLines, marketLpLine, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantProgress, type GrantStep } from "./grant"
 import { GAS_REFILL_BELOW_ETH, GAS_REFILL_EVERY_MS } from "./grants"
 
 /**
@@ -44,6 +44,10 @@ export type ReclaimResult =
 export type GasResult =
   | { readonly ok: true; readonly refilled: boolean; readonly txHash?: string }
   | { readonly ok: false; readonly status: 400 | 409 | 429 | 500 | 503; readonly error: string; readonly retryAt?: string }
+
+export type LpResult =
+  | { readonly ok: true; readonly txHash?: string }
+  | { readonly ok: false; readonly status: 400 | 409 | 500 | 503; readonly error: string }
 
 export type GrantOutcome =
   | { readonly status: "done"; readonly steps: readonly GrantStep[] }
@@ -273,6 +277,46 @@ export class Faucet {
       }
     }
     return { ...claim.record, steps }
+  }
+
+  /**
+   * "Get LP": mints the wallet one LP of one listed market (`ref` = `<integrationId>-<marketId>`), for a granted wallet
+   * whose grant covered other pools, so no Pledge or Loop card ends on "No LP yet". Recorded with the grant's lines.
+   */
+  async grantLp(chain: string, wallet: string, ref: string): Promise<LpResult> {
+    if (!(CHAIN_KEYS as readonly string[]).includes(chain)) return { ok: false, status: 400, error: `unknown chain ${chain}` }
+    if (!/^\d+-\d+$/.test(ref)) return { ok: false, status: 400, error: "unknown market" }
+    const key = chain as ChainKey
+    if (!isAddress(wallet)) return { ok: false, status: 400, error: "wallet is not an address" }
+    const options = this.options[key]
+    if (!options) return { ok: false, status: 400, error: `chain ${chain} is not configured` }
+    if (!this.store.reclaim || !this.store.refinish) return { ok: false, status: 503, error: "LP grants are off" }
+    const address = getAddress(wallet)
+    const claimId = this.claimId()
+    let claim: ReclaimResult
+    try {
+      claim = await this.reclaim(options, address, claimId, "lines")
+    } catch (error) {
+      this.log(`faucet: LP claim ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
+      return { ok: false, status: 503, error: "the grant store is unavailable" }
+    }
+    if (claim.state === "none") return { ok: false, status: 409, error: "enter the testnet first" }
+    if (claim.state !== "claimed") return { ok: false, status: 503, error: "the faucet is busy: try again shortly" }
+    const recorded = recordOf(key, claim.record).steps
+    const name = marketLpLine(ref)
+    let rerun: readonly GrantStep[]
+    try {
+      rerun = await runGrant(options, address, new Set([name]))
+    } catch (error) {
+      this.log(`faucet: LP ${ref} ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
+      rerun = error instanceof StepFailed ? error.done : []
+    }
+    await this.store.refinish(options.chainId, address, claimId, mergeSteps(recorded, rerun), false).catch((error: unknown) => {
+      this.log(`faucet: recording ${chain} ${address} LP failed: ${error instanceof Error ? error.message : String(error)}`)
+    })
+    const line = rerun.find((s) => s.step === name)
+    if (!line || line.failed) return { ok: false, status: 500, error: "the LP could not be minted: try again" }
+    return { ok: true, ...(line.txHash ? { txHash: line.txHash } : {}) }
   }
 
   /**

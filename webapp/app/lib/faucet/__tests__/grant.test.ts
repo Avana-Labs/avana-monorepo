@@ -275,3 +275,12 @@ describe("lpCandidates", () => {
     expect(ranked["uniswap-v3"]!.map((c) => c.market.name)).toEqual(["WETH/USDC", "USDC/USDT"])
   })
 })
+
+describe("marketLpRef", () => {
+  it("reads the market of a one-market LP line and nothing else", async () => {
+    const { marketLpLine, marketLpRef } = await import("../grant")
+    expect(marketLpRef(marketLpLine("3-105"))).toBe("3-105")
+    expect(marketLpRef("Loop LP")).toBeNull()
+    expect(marketLpRef("Market 3-105 LP; x")).toBeNull()
+  })
+})

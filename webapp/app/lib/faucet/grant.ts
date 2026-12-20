@@ -4,6 +4,14 @@ import { checkChain, tokenDecimals, type Rpc } from "./chain"
 import type { TokenLine } from "./grants"
 import { lpCandidates, lpRoles, planLp, roleName, type LpCandidate, type LpManifest, type LpPlan, type LpRole } from "./lp-mint"
 
+/** The step name of a one-market LP ("Get LP" on a market's Pledge or Loop card): `Market 3-105 LP`. */
+export const marketLpLine = (ref: string) => `Market ${ref} LP`
+
+/** The `<integrationId>-<marketId>` of a one-market LP step, or null. */
+export function marketLpRef(name: string): string | null {
+  return /^Market (\d+-\d+) LP$/.exec(name)?.[1] ?? null
+}
+
 /** Loop pools past the preferred one that a grant also mints an LP for. */
 export const EXTRA_LOOP_LINES = 6
 import { LineFailed, resolveLine } from "./manifest"
@@ -204,6 +212,16 @@ export async function runGrant(
       pools.add(pool)
       lines.push({ name: `Loop ${candidate.market.name} LP`, role, list: [candidate] })
     }
+  }
+  // "Get LP" on a market the grant did not cover: `Market <integrationId>-<marketId> LP`, minted by whichever line's
+  // candidates list that market (marketLpLine).
+  for (const name of only ?? []) {
+    const ref = marketLpRef(name)
+    if (!ref || !candidates) continue
+    const match = roles.flatMap((role) => (candidates[role] ?? []).map((c) => ({ role, c }))).find(
+      ({ c }) => `${c.market.integrationId}-${c.market.marketId}` === ref,
+    )
+    lines.push({ name, role: match?.role ?? "Loop", list: match ? [match.c] : [] })
   }
   for (const { name, role, list } of lines.filter((line) => wanted(line.name))) {
     report({ line: name, phase: "sending" })
