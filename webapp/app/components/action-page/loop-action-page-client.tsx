@@ -49,7 +49,7 @@ import {
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
-import { formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionAmount, formatActionHealthFactor, formatActionPercent, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
@@ -683,7 +683,19 @@ export function LoopActionPageClient({
         // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
         // Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
         // The row's label says which way the debt moved; its value (the receipt shows amountLabel) is that change.
-        preview: debtMovedUsd != null ? { ...reviewedUi, amountUsd: debtMovedUsd, amountLabel: formatActionUsd(debtMovedUsd) } : reviewedUi,
+        // Like Borrow's receipt: the amount in the debt token (its icon heads the receipt), then the borrow APR.
+        preview:
+          debtMovedUsd != null
+            ? {
+                ...reviewedUi,
+                amountUsd: debtMovedUsd,
+                amountLabel: debtPriceUsd
+                  ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
+                  : formatActionUsd(debtMovedUsd),
+                rateLabel: t("Borrow APR"),
+                rateValue: formatActionPercent(quote.rates.borrowApr * 100),
+              }
+            : reviewedUi,
         verb: kind === "close" ? "Close" : debtMovedUsd == null ? receiptVerb : debtAdded ? t("Debt added") : t("Debt repaid"),
         feeAction: null,
       })
@@ -703,6 +715,7 @@ export function LoopActionPageClient({
     })
   }, [
     receiptVerb,
+    debtPriceUsd,
     submit,
     kind,
     market,
