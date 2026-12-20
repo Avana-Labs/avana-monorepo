@@ -49,7 +49,7 @@ import {
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
-import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
@@ -170,40 +170,16 @@ const LEAD_ROW_RESTATED_METRICS = new Set([
 /** Reviewed rows the receipt's on-chain rows replace. */
 const RECEIPT_REPLACED_METRICS = new Set(["hf", "liquidity-added"])
 
-function receiptMetrics(
-  t: (key: string) => string,
-  result: LoopTransactionResult,
-  market: LoopMarket,
-  position: LoopPosition | null,
-): ActionSuccessUi["metrics"] {
+function receiptMetrics(t: (key: string) => string, result: LoopTransactionResult): ActionSuccessUi["metrics"] {
   const totals = result.totals
   if (!totals) return []
-  const units = totals.liquidityChange
-  const sign = units < 0n ? "−" : "+"
-  const magnitude = units < 0n ? -units : units
-  const usdPerLiquidity =
-    position && position.liquidity > 0n ? position.collateralValueUsd / Number(position.liquidity) : 0
-  const liquidityUsd = Number(magnitude) * usdPerLiquidity
   const healthFactor =
     totals.healthFactor >= 2n ** 255n || totals.finalDebt === 0n
       ? Number.POSITIVE_INFINITY
       : Number(totals.healthFactor) / 1e18
-  return [
-    {
-      id: "liquidity-change",
-      label: t("NFT liquidity change"),
-      value: `${sign}${magnitude.toLocaleString("en-US")}${liquidityUsd > 0 ? ` (${sign}${formatActionUsd(liquidityUsd)})` : ""}`,
-      tone: units < 0n ? "default" : "positive",
-      priority: "detail",
-    },
-    {
-      id: "final-debt",
-      label: t("Final debt"),
-      value: formatActionAmount(Number(totals.finalDebt) / 10 ** market.debt.decimals, market.debt.symbol, 6),
-      priority: "detail",
-    },
-    { id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor) },
-  ]
+  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT
+  // liquidity units or extra detail rows (Sepolia run S8 follow-up).
+  return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor) }]
 }
 
 export function LoopActionPageClient({
@@ -692,7 +668,7 @@ export function LoopActionPageClient({
         receiptHash: result.hash || null,
         receiptChainId: result.chainId,
         metrics: [
-          ...receiptMetrics(t, result, market, position),
+          ...receiptMetrics(t, result),
           // The on-chain rows replace the reviewed health factor and liquidity added; the receipt states the fee the
           // batch actually sent in its own row, so the reviewed "Costs" row becomes the execution cost alone.
           ...reviewedUi.metrics.flatMap((row) =>
