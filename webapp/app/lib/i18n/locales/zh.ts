@@ -1846,6 +1846,7 @@ const dict: TranslationDictionary = {
   "Close position": "平仓",
   "Collateral unwound": "已解除的抵押品",
   "Connect the selected wallet on this network.": "请在此网络上连接所选钱包。",
+  "Debt added": "新增债务",
   "Debt repaid": "已偿还债务",
   "Deleverage removes part of the NFT's liquidity, swaps it to {debt} and repays debt in one transaction. Close repays all of the debt and returns the NFT with its remaining liquidity to your wallet.": "Deleverage 会移除 NFT 的部分流动性，兑换为 {debt}，并在一笔交易中偿还债务。Close 会偿还全部债务，并将 NFT 连同剩余流动性返还到你的钱包。",
   "Donations (24h, one-off)": "捐赠（24 小时，一次性）",

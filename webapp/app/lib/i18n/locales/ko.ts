@@ -1796,6 +1796,7 @@ const dict: TranslationDictionary = {
   "Close position": "포지션 종료",
   "Collateral unwound": "해제된 담보",
   "Connect the selected wallet on this network.": "이 네트워크에서 선택한 지갑을 연결하세요.",
+  "Debt added": "추가된 부채",
   "Debt repaid": "상환한 부채",
   "Deleverage removes part of the NFT's liquidity, swaps it to {debt} and repays debt in one transaction. Close repays all of the debt and returns the NFT with its remaining liquidity to your wallet.": "Deleverage는 NFT 유동성의 일부를 빼서 {debt}(으)로 스왑하고 한 번의 트랜잭션으로 부채를 상환합니다. Close는 부채를 모두 상환하고 남은 유동성과 함께 NFT를 지갑으로 돌려줍니다.",
   "Donations (24h, one-off)": "기부(24시간, 일회성)",

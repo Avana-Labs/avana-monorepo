@@ -1893,6 +1893,7 @@ const dict: TranslationDictionary = {
   "Close position": "Position schließen",
   "Collateral unwound": "Aufgelöste Sicherheiten",
   "Connect the selected wallet on this network.": "Verbinden Sie die ausgewählte Wallet in diesem Netzwerk.",
+  "Debt added": "Hinzugefügte Schulden",
   "Debt repaid": "Zurückgezahlte Schulden",
   "Deleverage removes part of the NFT's liquidity, swaps it to {debt} and repays debt in one transaction. Close repays all of the debt and returns the NFT with its remaining liquidity to your wallet.": "Deleverage entfernt einen Teil der Liquidität des NFT, tauscht ihn in {debt} und zahlt Schulden in einer Transaktion zurück. Close zahlt alle Schulden zurück und gibt das NFT mit seiner verbleibenden Liquidität an Ihre Wallet zurück.",
   "Donations (24h, one-off)": "Spenden (24 h, einmalig)",

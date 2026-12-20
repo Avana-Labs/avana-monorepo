@@ -653,6 +653,9 @@ export function LoopActionPageClient({
         Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
           ? quote.after.leverage
           : (quote.intent.targetLeverage ?? 1)
+      const debtDeltaUsd = quote.after.debtValueUsd - quote.before.debtValueUsd
+      const debtMovedUsd = kind !== "close" && Number.isFinite(debtDeltaUsd) && debtDeltaUsd !== 0 ? Math.abs(debtDeltaUsd) : null
+      const debtAdded = debtDeltaUsd > 0
       const success = mapBorrowSuccessToActionUi({
         // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
         title: kind === "close" ? t("Position closed") : t(`${receiptVerb} successful`),
@@ -679,11 +682,9 @@ export function LoopActionPageClient({
         primaryCtaLabel: successDashboardCtaLabel("loop"),
         // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
         // Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
-        preview:
-          kind !== "close" && quote.after.debtValueUsd !== quote.before.debtValueUsd
-            ? { ...reviewedUi, amountUsd: Math.abs(quote.after.debtValueUsd - quote.before.debtValueUsd) }
-            : reviewedUi,
-        verb: kind === "close" ? "Close" : receiptVerb,
+        // The row's label says which way the debt moved; its value (the receipt shows amountLabel) is that change.
+        preview: debtMovedUsd != null ? { ...reviewedUi, amountUsd: debtMovedUsd, amountLabel: formatActionUsd(debtMovedUsd) } : reviewedUi,
+        verb: kind === "close" ? "Close" : debtMovedUsd == null ? receiptVerb : debtAdded ? t("Debt added") : t("Debt repaid"),
         feeAction: null,
       })
       // The receipt's fee row: what the batch actually sent (zero when the wallet sent the call alone).

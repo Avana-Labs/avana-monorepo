@@ -1825,6 +1825,7 @@ const dict: TranslationDictionary = {
   "Close position": "पोज़िशन बंद करें",
   "Collateral unwound": "खोला गया कोलैटरल",
   "Connect the selected wallet on this network.": "इस नेटवर्क पर चुना हुआ वॉलेट कनेक्ट करें।",
+  "Debt added": "जोड़ा गया ऋण",
   "Debt repaid": "चुकाया गया ऋण",
   "Deleverage removes part of the NFT's liquidity, swaps it to {debt} and repays debt in one transaction. Close repays all of the debt and returns the NFT with its remaining liquidity to your wallet.": "Deleverage NFT की लिक्विडिटी का एक हिस्सा निकालता है, उसे {debt} में स्वैप करता है और एक ही ट्रांज़ैक्शन में ऋण चुकाता है। Close पूरा ऋण चुकाता है और NFT को उसकी बची लिक्विडिटी के साथ आपके वॉलेट में लौटाता है।",
   "Donations (24h, one-off)": "दान (24 घंटे, एक बार)",
