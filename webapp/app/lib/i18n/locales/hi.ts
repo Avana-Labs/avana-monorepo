@@ -2565,6 +2565,9 @@ const dict: TranslationDictionary = {
   "Points earned": "अर्जित अंक",
   "Quests done": "पूरे किए क्वेस्ट",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "आपके वॉलेट में एक लेन-देन अभी भी प्रतीक्षा कर रहा है। उसे वहीं स्वीकार या अस्वीकार करें।",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "{venue} पर {pair} लिक्विडिटी को {chain} पर Avana में कोलैटरल के रूप में गिरवी रखा जा सकता है। आप इसके बदले बाज़ार के अधिकतम LTV तक Hub एसेट उधार लेते हैं, जबकि पोज़िशन पूल की स्वैप फ़ीस में अपना हिस्सा कमाती रहती है। पोज़िशन हर कीमत को कवर करती है, इसलिए हमेशा फ़ीस कमाती है; मुख्य जोखिम लिक्विडेशन है, अगर उसका मूल्य लिक्विडेशन सीमा से नीचे गिर जाए। Avana का LP ओरेकल दोनों टोकन फ़ीड से पोज़िशन का उचित मूल्य तय करता है, बाज़ार के बैंड के भीतर।",
+  "LP token": "LP टोकन",
 }
 
 export default dict

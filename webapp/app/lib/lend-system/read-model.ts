@@ -179,6 +179,18 @@ export function withFeaturedSparklines(
   return { ...page, featuredAssets }
 }
 
+const UNNAMED_TOKEN = /^0x[0-9a-f]{4}…$/i
+const AAVE_HUBS = new Set(["core", "prime", "plus"])
+
+/** A Hub's name for a row: Aave's Core/Prime/Plus Hubs say Aave, a listed name is kept, any other Hub is Avana's. */
+export function lendHubName(label: string): string {
+  const trimmed = label.trim()
+  const title = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+  if (AAVE_HUBS.has(trimmed.toLowerCase())) return `Aave ${title} Hub`
+  if (/hub$/i.test(trimmed)) return trimmed
+  return `Avana ${title} Hub`
+}
+
 /** Lend list groups by token family, with separate rows for independently priced Hub markets. */
 function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
   const groups: Record<MarketCategory, LendAssetGroup> = {
@@ -188,14 +200,25 @@ function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
     utility: { title: LEND_GROUP_TITLES.crypto, rows: [] },
     smart: { title: LEND_GROUP_TITLES.crypto, rows: [] },
   }
+  // A symbol listed on more than one Hub (Avana's and Aave's) names its Hub, so the two rows read apart.
+  const hubsBySymbol = new Map<string, Set<string>>()
   for (const market of markets) {
+    const key = market.asset.symbol.toUpperCase()
+    hubsBySymbol.set(key, (hubsBySymbol.get(key) ?? new Set()).add(market.hubId ?? ""))
+  }
+  for (const market of markets) {
+    // A token the listing has not named yet comes back as its short address ("0x1aba…"): it has no name or icon to show.
+    if (UNNAMED_TOKEN.test(market.asset.symbol)) continue
     const tvlUsd = suppliedUsdOf(market)
     const availableUsd = availableUsdOf(market)
     const category = market.category === "stable" ? "forex" : categorizeMarket(market.asset.symbol)
     const group = groups[category === "utility" ? "smart" : category]
     group.rows.push({
       symbol: market.asset.symbol,
-      name: displayName(market),
+      name:
+        (hubsBySymbol.get(market.asset.symbol.toUpperCase())?.size ?? 0) > 1 && market.hubLabel
+          ? `${displayName(market)} · ${lendHubName(market.hubLabel)}`
+          : displayName(market),
       chainId: market.chainId,
       apy: formatPercent(market.totalApy * 100),
       apyValue: market.totalApy * 100,

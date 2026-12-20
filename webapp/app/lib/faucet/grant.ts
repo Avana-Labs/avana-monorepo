@@ -151,7 +151,7 @@ export async function runGrant(
     report({ line: name, phase: "sending" })
     let token
     try {
-      token = await resolveLine(rpc, manifest.external, line)
+      token = await resolveLine(rpc, chainId, manifest.external, line)
     } catch (error) {
       if (!(error instanceof LineFailed)) throw new StepFailed(name, done, error)
       done.push({ step: name, detail: error.message, failed: true })

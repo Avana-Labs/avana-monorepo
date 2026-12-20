@@ -359,6 +359,17 @@ export const generateTurn = internalAction({
           usage: observedUsage,
         })
     }
+    // Without the model key the stream aborts inside the agent before this action's catch runs, which left the
+    // turn "running" until the 90 s timeout. Fail it at once with the not-configured code instead.
+    if (!process.env.OPENAI_API_KEY) {
+      await settleBudget(false)
+      await ctx.runMutation(internal.askAI.failTurn, {
+        turnId: turn.turnId,
+        budgetReservationId: turn.budgetReservationId,
+        failureCode: "ASK_AI_NOT_CONFIGURED",
+      })
+      return null
+    }
     const aaveTool = route.tools.find(isAaveModelTool)
     const turnTools = {
       web_search: ASK_AI_TOOLS.web_search,

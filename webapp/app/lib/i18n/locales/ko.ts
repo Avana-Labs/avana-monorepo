@@ -2536,6 +2536,9 @@ const dict: TranslationDictionary = {
   "Points earned": "획득 포인트",
   "Quests done": "완료한 퀘스트",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "지갑에서 거래가 아직 대기 중입니다. 지갑에서 승인하거나 거부하세요.",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "{venue}의 {pair} 유동성은 {chain}의 Avana에서 담보로 맡길 수 있습니다. 시장의 최대 LTV까지 Hub 자산을 빌리는 동안에도 포지션은 풀의 스왑 수수료 몫을 계속 얻습니다. 포지션이 모든 가격을 포괄하므로 항상 수수료를 얻으며, 주요 위험은 포지션 가치가 청산 기준 아래로 떨어질 때의 청산입니다. Avana의 LP 오라클은 두 토큰 피드로 포지션을 공정한 가격에 평가하며 시장 밴드 안에서 유지합니다.",
+  "LP token": "LP 토큰",
 }
 
 export default dict

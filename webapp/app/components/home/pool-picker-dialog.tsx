@@ -153,7 +153,13 @@ export function PoolPickerDialog({
           </button>
         </div>
 
-        <div className="h-[min(560px,calc(100dvh-160px))] overflow-y-auto px-2 pb-2 pt-1">
+        <div
+          // An empty list fits its one line instead of a tall blank panel.
+          className={cn(
+            rows.length === 0 ? "max-h-[min(560px,calc(100dvh-160px))]" : "h-[min(560px,calc(100dvh-160px))]",
+            "overflow-y-auto px-2 pb-2 pt-1",
+          )}
+        >
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{emptyLabel}</p>
           ) : null}

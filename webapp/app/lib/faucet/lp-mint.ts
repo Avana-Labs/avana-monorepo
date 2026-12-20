@@ -214,7 +214,7 @@ export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Ad
     const symbol = symbolOf(m.external, address)
     if (!symbol) throw new Error(`${name}: pool token ${address} is not in the manifest`)
     const decimals = await tokenDecimals(rpc, getAddress(address))
-    const line = await resolveLine(rpc, m.external, { symbol, usd: LP_USD_EACH })
+    const line = await resolveLine(rpc, m.chainId, m.external, { symbol, usd: LP_USD_EACH })
     tokens.push({ address: getAddress(address), symbol, decimals, amount: parseUnits(line.amount, decimals) })
   }
   const [t0, t1] = tokens as [(typeof tokens)[number], (typeof tokens)[number]]

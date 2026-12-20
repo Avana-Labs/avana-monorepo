@@ -2628,6 +2628,9 @@ const dict: TranslationDictionary = {
   "Points earned": "Pontos ganhos",
   "Quests done": "Missões feitas",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "Ainda há uma transação à espera na sua carteira. Confirme-a ou rejeite-a lá.",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "A liquidez de {pair} na {venue} pode ser empenhada como garantia na Avana em {chain}. Você toma emprestados ativos do Hub contra ela até o LTV máximo do mercado, enquanto a posição continua ganhando sua parte das taxas de swap do pool. A posição cobre todos os preços, então sempre ganha taxas; o principal risco é a liquidação, se o valor dela cair abaixo do limite de liquidação. O oráculo LP da Avana avalia a posição a um preço justo pelos feeds dos dois tokens, dentro da banda do mercado.",
+  "LP token": "Token LP",
 }
 
 export default dict

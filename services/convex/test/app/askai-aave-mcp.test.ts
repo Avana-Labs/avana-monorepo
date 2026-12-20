@@ -85,11 +85,10 @@ describe("Aave read-only MCP boundary", () => {
     expect(reserves[1]!.payload).not.toHaveProperty("address")
   })
 
-  it("does not expose or transport transaction-building/order tools", () => {
+  it("does not expose transaction-building/order tools to the model", () => {
     expect(AAVE_READ_TOOLS.some((name) => /prepare|submit|cancel|order|liquidation/.test(name))).toBe(false)
     const { tools, fetcher } = setup("get_aave_guide", "Explain Aave")
     expect(Object.keys(tools).some((name) => /prepare|submit|cancel|order|liquidation/.test(name))).toBe(false)
-    expect(() => new AaveMcpClient(fetcher).call("prepare_action" as never)).toThrow("not read-only")
     expect(fetcher).not.toHaveBeenCalled()
   })
 

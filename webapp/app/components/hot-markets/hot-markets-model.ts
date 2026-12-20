@@ -91,7 +91,7 @@ export function rankHotMarkets(
     .sort(byApy)
     .filter((market) => {
       const name = market.name.trim().toUpperCase()
-      const key = name.includes("/") ? `${market.product}:${market.id}` : `token:${name}`
+      const key = name.includes("/") ? `${market.product}:${name}` : `token:${name}`
       if (seen.has(key)) return false
       seen.add(key)
       return true

@@ -175,7 +175,8 @@ export async function loadDeployment(chain: Chain, manifestPath: string, stakeTo
   // Every Spoke's reserves: the Lend reserves to act on, and every listed token's oracle price.
   const lendReserves: LendReserve[] = [];
   const lendSpokes = new Set(manifest.aave.lendSpokes.map((s) => s.address.toLowerCase()));
-  for (const spoke of [...manifest.aave.lendSpokes, ...manifest.aave.borrowSpokes].map((s) => s.address)) {
+  const spokes = new Map([...manifest.aave.lendSpokes, ...manifest.aave.borrowSpokes].map((s) => [s.address.toLowerCase(), s.address]));
+  for (const spoke of spokes.values()) {
     const [oracle, count] = await Promise.all([chain.read<Address>(spoke, SPOKE, "ORACLE"), chain.read<bigint>(spoke, SPOKE, "getReserveCount")]);
     for (let id = 0n; id < count; id++) {
       const r = await chain.read<{ underlying: Address }>(spoke, SPOKE, "getReserve", [id]);

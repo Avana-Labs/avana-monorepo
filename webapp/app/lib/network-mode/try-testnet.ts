@@ -4,29 +4,29 @@ import { useCallback, useEffect, useSyncExternalStore } from "react"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { markGetStartedIntent, useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { isNetworkModeConnected, useNetworkMode, useNetworkSwitch } from "./client"
-import { availableNetworkModes, defaultChainMode, type NetworkModeId } from "./modes"
+import { defaultChainMode, networkModeFor, type NetworkModeId } from "./modes"
 import { useSwitchNetworkMode } from "./use-switch-network-mode"
 
 /**
- * From Sandbox to the real testnet: the Sandbox notice's action switches the tab to Ethereum Sepolia and, once the
+ * From Sandbox to the real testnet: the Sandbox notice's action switches the tab to the build's chain mode and, once the
  * switch has landed, opens the wallet's connect and sign-in, which leads into the testnet's one onboarding page.
  * Visitors switch themselves: nothing prompts them on a timer (2 Dec 2026).
  */
 
-/** The real testnet the Sandbox notice opens, Ethereum Sepolia (M14). */
-const TRY_TESTNET_MODE: NetworkModeId = "ethereum-sepolia"
-
-/** The notice's name for it: "Try the real testnet on Sepolia", the header switch's short name. Untranslated. */
-export const TRY_TESTNET_NAME = "Sepolia"
-
 /**
- * The chain mode the Sandbox notice switches to: Ethereum Sepolia, in every build. A build without the Sepolia
- * deployment (a developer build on the local chain) shows the read-only empty states of a chain mode with no
- * deployment there (`useNetworkModeUndeployed`), while its header switch and /onboarding keep the build's deployed
- * chain mode (Anvil). Null when the build does not list it, since a tab could not stay on an unlisted mode.
+ * The chain mode the Sandbox notice switches to: this build's deployed chain mode (`defaultChainMode`), so Vercel's
+ * build offers Ethereum Sepolia and a developer build on the local chain offers Anvil. Null when the build deploys none.
  */
 export function tryTestnetMode(): NetworkModeId | null {
-  return availableNetworkModes().some((mode) => mode.id === TRY_TESTNET_MODE) ? TRY_TESTNET_MODE : null
+  return defaultChainMode()
+}
+
+/** The notice's name for it ("Try the real testnet on Sepolia" / "on Anvil"), the header switch's short name. */
+export function tryTestnetName(): string | null {
+  const mode = tryTestnetMode()
+  if (!mode) return null
+  const entry = networkModeFor(mode)
+  return entry.shortLabel ?? entry.label
 }
 
 /**
@@ -79,7 +79,7 @@ export function useConnectAfterSwitch(enabled = true) {
 }
 
 /**
- * Switch to Ethereum Sepolia and open the wallet's connect when it has landed; null when this build does not list it.
+ * Switch to the build's chain mode and open the wallet's connect when it has landed; null when this build deploys none.
  * A wallet already signed in skips the connect: the signed-in gate opens the onboarding page when this wallet has not
  * entered the testnet yet (the Get Started intent), and keeps the page otherwise.
  */

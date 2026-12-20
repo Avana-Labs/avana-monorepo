@@ -2541,6 +2541,9 @@ const dict: TranslationDictionary = {
   "Points earned": "النقاط المكتسبة",
   "Quests done": "المهام المنجزة",
   "A transaction is still waiting in your wallet. Confirm or reject it there.": "ما زالت هناك معاملة تنتظر في محفظتك. أكّدها أو ارفضها هناك.",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "يمكن رهن سيولة {pair} على {venue} كضمان على Avana على {chain}. تقترض أصول Hub مقابلها حتى الحد الأقصى لنسبة LTV في السوق، بينما يواصل المركز كسب حصته من رسوم التداول في المجمع. يغطي المركز كل الأسعار، لذا يكسب الرسوم دائمًا؛ والخطر الرئيسي هو التصفية إذا انخفضت قيمة المركز دون حد التصفية. يقيّم أوراكل LP من Avana المركز بسعر عادل من موجزي سعر الرمزين، ضمن نطاق السوق.",
+  "LP token": "رمز LP",
 }
 
 export default dict

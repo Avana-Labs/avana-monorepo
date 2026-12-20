@@ -296,10 +296,13 @@ function AboutLinkChips({
   token,
   others,
   links,
+  lpToken = false,
 }: {
   token: AboutStat | undefined
   others: readonly AboutStat[]
   links?: AboutTokenLinks
+  /** A pool market's token is its LP wrapper: its chip is named so. */
+  lpToken?: boolean
 }) {
   const { t } = useTranslation()
   const mode = useNetworkMode()
@@ -315,6 +318,7 @@ function AboutLinkChips({
       <AddressChip
         key="token"
         address={address}
+        label={lpToken ? t("LP token") : undefined}
         iconSrc={chainIconSrc(explorerHref, mode, address)}
         help={ABOUT_CONTRACT_ADDRESS_HELP[TOKEN_ROW_LABEL]}
         testId="about-address-chip"
@@ -443,7 +447,7 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
 
       {showLinks ? (
         <div className={plain ? undefined : "px-4 pb-3"}>
-          <AboutLinkChips token={tokenStat} others={visibleStats} links={links} />
+          <AboutLinkChips token={tokenStat} others={visibleStats} links={links} lpToken={template?.kind === "pool" || template?.kind === "poolFullRange"} />
         </div>
       ) : null}
 

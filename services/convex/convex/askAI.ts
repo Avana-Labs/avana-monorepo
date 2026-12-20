@@ -918,9 +918,17 @@ export const failTurn = internalMutation({
       ...(failureCode ? { failureCode } : {}),
     })
     await discardStrayAssistantMessage(ctx, turn.threadId)
+    await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
 })
+
+// A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
+async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
+  const current = await askAIRateLimiter.getValue(ctx, "perSubjectDaily", { key: ownerSubject })
+  if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
+  await askAIRateLimiter.limit(ctx, "perSubjectDaily", { key: ownerSubject, count: -1 })
+}
 
 const FEEDBACK_CATEGORIES = [
   "Helpful",

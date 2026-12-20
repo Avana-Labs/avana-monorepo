@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { lendMarketFromSnapshot } from "../market-hydration"
 import type { LendSystemState } from "../model/types"
-import { buildLendPageData } from "../read-model"
+import { buildLendPageData, lendHubName } from "../read-model"
 
-const snap = (slug: string, hubLabel: string, suppliedUsd: number, availableUsd: number) => ({
+const snap = (slug: string, hubLabel: string, suppliedUsd: number, availableUsd: number, symbol = "GHO") => ({
   slug,
   scope: "lend",
-  symbol: "GHO",
+  symbol,
   hubId: `hub-${slug}`,
   hubLabel,
   category: "stable",
@@ -47,5 +47,28 @@ describe("the Lend list with one asset on two Hubs", () => {
       availableLiquiditySortValue: 6_000_000,
       utilizationValue: expect.closeTo(1 / 3, 6),
     })
+  })
+
+  it("names each row's Hub and leaves out tokens the listing has not named", () => {
+    const avana = lendMarketFromSnapshot(snap("gho-ethereum", "ethereum", 2, 1), 1, 0)
+    const aave = lendMarketFromSnapshot(snap("gho-core", "core", 2, 1), 2, 0)
+    const unnamed = lendMarketFromSnapshot(snap("core-1abaea", "core", 2, 1, "0x1aba…"), 3, 0)
+    const state: LendSystemState = {
+      now: 0,
+      markets: { [avana.marketId]: avana, [aave.marketId]: aave, [unnamed.marketId]: unnamed },
+      positions: {},
+      walletBalances: {},
+      transactions: [],
+    }
+    const rows = buildLendPageData("guest", state).assetGroups.flatMap((group) => group.rows)
+    expect(rows.map((row) => row.name).sort()).toEqual([
+      expect.stringMatching(/· Aave Core Hub$/),
+      expect.stringMatching(/· Avana Ethereum Hub$/),
+    ])
+  })
+
+  it("keeps a listed Hub name", () => {
+    expect(lendHubName("Avana Ethereum Hub")).toBe("Avana Ethereum Hub")
+    expect(lendHubName("prime")).toBe("Aave Prime Hub")
   })
 })

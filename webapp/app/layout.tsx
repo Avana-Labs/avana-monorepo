@@ -122,14 +122,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Awaited here rather than behind a Suspense boundary: streaming the page body after the shell
   // turns notFound()/redirect() into soft 200s. The seed's 250ms cold-cache cap bounds the wait.
   // The tab's network mode (session cookie kept by the head bootstrap); null with the rollout flag off.
-  const networkMode = await readNetworkMode()
-  const initialTokenPrices = await loadServerTokenPrices()
-  // Per-request CSP nonce (set by middleware) for the inline theme-bootstrap script below.
-  const nonce = (await headers()).get("x-nonce") ?? undefined
   // Hydrate signed-in state only from a live browser session; only wallet metadata goes to the client.
   const jar = await cookies()
   const sessionJwt = jar.get("avana_siwe")?.value
-  const verified = await readActiveSiweSession(sessionJwt)
+  // At the same time, not one after the other: a signed-in visitor's session check is a Convex round trip that used
+  // to start only once the prices were in. The per-request CSP nonce (set by middleware) is for the inline scripts.
+  const [networkMode, initialTokenPrices, verified, requestHeaders] = await Promise.all([
+    readNetworkMode(),
+    loadServerTokenPrices(),
+    readActiveSiweSession(sessionJwt),
+    headers(),
+  ])
+  const nonce = requestHeaders.get("x-nonce") ?? undefined
   // A wallet the browser disconnected keeps its sign-in for a quick reconnect (#40), but is not painted meanwhile.
   const serverSession = unparkedSession(verified ? { wallet: verified.wallet } : null, jar.get(SIWE_PARKED_COOKIE)?.value)
   // The onboarding gate's "done" hint for this browser, trusted only when it names the verified

@@ -104,7 +104,7 @@ describe("wallet auto sign-in", () => {
     expect(state.disconnect).not.toHaveBeenCalled()
   })
 
-  it("disconnects once when a signature is left unanswered", async () => {
+  it("ends an unanswered signature but keeps the wallet connected", async () => {
     vi.useFakeTimers()
     const { SIGN_IN_TIMEOUT_MS } = await import("../wallet-control-connected")
     Object.assign(state, { status: "connected", address: "0xAbC", isLoading: true })
@@ -112,11 +112,11 @@ describe("wallet auto sign-in", () => {
     act(() => {
       vi.advanceTimersByTime(SIGN_IN_TIMEOUT_MS - 1)
     })
-    expect(state.disconnect).not.toHaveBeenCalled()
+    expect(state.reset).not.toHaveBeenCalled()
     act(() => {
       vi.advanceTimersByTime(1)
     })
     expect(state.reset).toHaveBeenCalledTimes(1)
-    expect(state.disconnect).toHaveBeenCalledTimes(1)
+    expect(state.disconnect).not.toHaveBeenCalled()
   })
 })
