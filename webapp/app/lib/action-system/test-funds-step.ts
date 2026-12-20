@@ -1,5 +1,6 @@
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { chainKey } from "@/app/lib/chains"
+import { refreshWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
 import { fundTestnetWallet, TESTNET_GRANT_URL } from "@/app/lib/onboarding/testnet-funding"
 
@@ -27,5 +28,7 @@ export async function grantMarketLp(wallet: string, market: { chainId: number; i
     body: JSON.stringify({ chain, lp: `${market.integrationId}-${market.marketId}` }),
   })
   if (!res.ok) throw new Error(`faucet answered ${res.status}`)
+  // The wallet's LP NFTs are read again now (the Pledge picker and Loop card read them), and its Borrow accounts.
+  refreshWalletBalances()
   refreshBorrowAccountsAfterFunding(wallet)
 }
