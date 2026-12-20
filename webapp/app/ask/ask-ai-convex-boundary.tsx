@@ -12,7 +12,8 @@ import {
   type AskAIGuestToken,
 } from "@/app/lib/ask-ai/guest-auth-store"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { currentNetworkMode, useNetworkMode } from "@/app/lib/network-mode/client"
+import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
@@ -30,6 +31,13 @@ type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 const askAIConvexClient = convexUrl && /^https?:\/\//.test(convexUrl) ? new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS) : null
+
+/** The client Ask AI's calls go to, as the boundary below picks it: the page's on a deployed chain with a wallet session, else Ask's own. */
+export function askAIBackendClient(): ConvexReactClient | null {
+  const mode = currentNetworkMode()
+  const pageClientServesAsk = mode !== null && mode !== "sandbox" && isNetworkModeDeployed(mode)
+  return pageClientServesAsk && getSiweSession() ? getSiweConvexClient() : askAIConvexClient
+}
 
 function useAskAIAuth() {
   const guest = useAskAIGuestToken()

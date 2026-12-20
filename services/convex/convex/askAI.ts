@@ -59,6 +59,19 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
   guestMintPerIp: { kind: "fixed window", rate: 30, period: 60 * 60 * 1_000 },
   threadCreatePerSubject: { kind: "fixed window", rate: 30, period: 60 * 60 * 1_000 },
   threadCreateGlobal: { kind: "fixed window", rate: 5_000, period: 60 * 60 * 1_000 },
+  // Voice transcription (the mic fallback where the browser has no speech recognition), per signed-in or guest session.
+  voicePerSubjectDaily: { kind: "fixed window", rate: 60, period: 24 * 60 * 60 * 1_000, start: 0 },
+  voiceGlobalDaily: { kind: "fixed window", rate: 20_000, period: 24 * 60 * 60 * 1_000 },
+})
+
+/** Takes one voice transcription from the session's daily allowance; false once it is used up. */
+export const takeVoiceQuota = internalMutation({
+  args: { subject: v.string() },
+  handler: async (ctx, { subject }) => {
+    const own = await askAIRateLimiter.limit(ctx, "voicePerSubjectDaily", { key: subject })
+    if (!own.ok) return false
+    return (await askAIRateLimiter.limit(ctx, "voiceGlobalDaily", {})).ok
+  },
 })
 
 // User-facing throws MUST be ConvexError: the friendly message then survives Convex's

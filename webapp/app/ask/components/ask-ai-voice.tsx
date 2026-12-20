@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AudioLines, Mic, MicOff, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
-import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
+import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { cn } from "@/lib/utils"
@@ -369,7 +369,9 @@ export function useVoiceInput({
       release()
       if (cancelled) return done(base)
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" })
-      const client = getSiweConvexClient()
+      // Ask AI's own backend connection: in Sandbox the page client is the tab's simulated engine, which has no
+      // transcription, so the recording fallback always failed there.
+      const client = askAIBackendClient()
       if (!client) {
         setError("failed")
         return done(valueRef.current)
@@ -377,7 +379,7 @@ export function useVoiceInput({
       try {
         const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
         // A server refusal (signed out, too long, not set up) is a failure, not silence.
-        if (!("text" in result)) setError("failed")
+        if (!result || !("text" in result)) setError("failed")
         else if (result.text.trim()) return done(finish(result.text.trim()))
         else setError("silent")
       } catch {
