@@ -206,7 +206,7 @@ export const corpusHealth = internalQuery({
 
 export const searchAvanaKnowledgeTool = createTool({
   description:
-    "Search the authoritative Avana whitepaper, developer documentation, and FAQ. Use before answering how Avana works, protocol architecture, LP collateral, valuation, borrowing, liquidation, governance, safety, or legal questions.",
+    "Search the authoritative Avana whitepaper, developer documentation, and FAQ. Use before answering how Avana works, protocol architecture, LP collateral, valuation, borrowing, liquidation, governance, safety, or legal questions. The documents are in English: always write the query in English key terms (fees, Loop, Umbrella, swap), whatever language the user writes in.",
   inputSchema: z.object({ query: z.string().min(2).max(500) }),
   execute: (_ctx, { query }) => searchAvanaKnowledge(query),
 })
