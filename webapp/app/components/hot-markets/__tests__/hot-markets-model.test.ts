@@ -141,7 +141,9 @@ describe("hotMarketCaption", () => {
     expect(hotMarketCaption({ product: "borrow", priceUsd: 5, tvlUsd: 2e6 })).toEqual({ kind: "deposits", usd: 2e6 })
     expect(hotMarketCaption({ product: "loop", tvlUsd: 3e6 })).toEqual({ kind: "deposits", usd: 3e6 })
     expect(hotMarketCaption({ product: "lend", priceUsd: 0, tvlUsd: 1e6 })).toEqual({ kind: "deposits", usd: 1e6 })
-    expect(hotMarketCaption({ product: "loop", tvlUsd: 0 })).toBeNull()
+    expect(hotMarketCaption({ product: "loop", tvlUsd: 0 })).toEqual({ kind: "product", product: "loop" })
+    expect(hotMarketCaption({ product: "borrow", tvlUsd: 0 })).toEqual({ kind: "product", product: "borrow" })
+    expect(hotMarketCaption({ product: "lend", tvlUsd: 0 })).toBeNull()
   })
 })
 

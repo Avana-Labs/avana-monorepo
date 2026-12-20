@@ -162,7 +162,10 @@ export function umbrellaStakeUsd(staked: bigint, decimals: number, priceUsd8: bi
 }
 
 /** The muted line under a row's name (P34b): the token's price, or the market's deposits where a price means nothing. */
-export type HotMarketCaption = { kind: "price" | "deposits"; usd: number } | { kind: "stake" }
+export type HotMarketCaption =
+  | { kind: "price" | "deposits"; usd: number }
+  | { kind: "stake" }
+  | { kind: "product"; product: "loop" | "borrow" }
 
 /**
  * A Lend market shows its token's price; an Umbrella stake says its rate is the staking reward, so "GHO 9.59%" never
@@ -178,6 +181,8 @@ export function hotMarketCaption(
     return { kind: "price", usd: market.priceUsd }
   }
   if (Number.isFinite(market.tvlUsd) && market.tvlUsd > 0) return { kind: "deposits", usd: market.tvlUsd }
+  // No deposits yet: a Loop and a Borrow pool of one pair still read apart (two bare "USDT/WETH" rows, Sepolia run S5).
+  if (market.product === "loop" || market.product === "borrow") return { kind: "product", product: market.product }
   return null
 }
 
