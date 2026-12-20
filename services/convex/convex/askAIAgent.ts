@@ -91,6 +91,10 @@ type PreparedTurn = {
   memory?: boolean
 }
 
+/** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
+const PROTOCOL_EXPLAIN_PATTERN =
+  /\b(who can|how long|cooldown|what do i get|how does|how do(?:es)? \w+(?: \w+)? work|fees?|umbrella|liquidat(?:e|es|ed|or|ors))\b/i
+
 type PrefetchedTurnData = {
   toolName: FinancialToolName | AaveModelTool | "search_avana_knowledge"
   financialKind?: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]
@@ -536,6 +540,18 @@ export const generateTurn = internalAction({
               : payload,
           sources: payload.sources as AskAISource[],
         }
+      }
+      // A position question that also asks how Avana works ("who can liquidate my position", "how long is my
+      // Umbrella cooldown") answered from the position read alone, with tools off, said it had no verified details.
+      // The matching docs ride along with the read.
+      if (prefetched && prefetched.toolName !== "search_avana_knowledge" && PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt)) {
+        const docs = await searchAvanaKnowledge(turn.prompt, 3)
+        if (docs.status === "available")
+          prefetched = {
+            ...prefetched,
+            modelContext: { data: prefetched.modelContext, avanaDocs: docs.text.slice(0, 4_000) },
+            sources: [...(prefetched.sources ?? []), ...(docs.sources as AskAISource[])],
+          }
       }
       const result = await turnAgent.streamText<typeof turnTools>(
         ctx,
