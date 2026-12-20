@@ -77,6 +77,7 @@ const DUST_USD = 0.005
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
   const { figures, lend, borrow, loops, wallet, umbrella } = usePortfolioFigures(walletId)
+  const sandbox = useIsSandbox()
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
       block.debts
@@ -95,7 +96,7 @@ export function usePositionSummary() {
       group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId),
     ),
   )
-  for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt).debts.entries())
+  for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt, !sandbox).debts.entries())
     if (debt.usd >= DUST_USD) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
   const supplies: PositionRow[] = (lend.data?.investments ?? [])
     .filter((item) => item.suppliedUsd >= DUST_USD)

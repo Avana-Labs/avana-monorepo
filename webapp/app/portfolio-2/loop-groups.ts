@@ -85,7 +85,10 @@ export type LoopDebt = { symbol: string; usd: number; aprPct: number }
 export function loopsOutsideBorrow(
   rows: readonly Pick<DashboardLoopRow, "position" | "market">[],
   borrowAccountsWithDebt: ReadonlySet<string>,
+  /** A chain mode: every loop sits in a Borrow account, so none is outside (Sepolia counted a $1,346 loop debt twice). */
+  chainBacked = false,
 ): { debtUsd: number; collateralUsd: number; debts: LoopDebt[] } {
+  if (chainBacked) return { debtUsd: 0, collateralUsd: 0, debts: [] }
   const debts = new Map<string, LoopDebt>()
   let collateralUsd = 0
   for (const { position, market } of rows) {

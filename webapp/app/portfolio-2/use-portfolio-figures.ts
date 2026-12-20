@@ -5,7 +5,7 @@ import { isAddress } from "viem"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { weakestAccount } from "./borrow-groups"
 import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
@@ -34,12 +34,13 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
+  const sandbox = useIsSandbox()
   const loopsOutside = useMemo(() => {
     const accountsWithDebt = new Set(
       borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)),
     )
-    return loopsOutsideBorrow(loops.rows, accountsWithDebt)
-  }, [borrow.groups, loops.rows])
+    return loopsOutsideBorrow(loops.rows, accountsWithDebt, !sandbox)
+  }, [borrow.groups, loops.rows, sandbox])
 
   const figures = useMemo<PortfolioFigures>(() => {
     const debts = [
