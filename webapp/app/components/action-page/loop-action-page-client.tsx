@@ -535,6 +535,8 @@ export function LoopActionPageClient({
     : leverageChange
       ? t("Increase leverage")
       : descriptor.primaryVerb
+  // Receipts use the short one-word verb: Loop, or Deleverage when the ruler reduced it.
+  const receiptVerb = kind === "loop" ? (reducing ? "Deleverage" : "Loop") : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
@@ -676,7 +678,8 @@ export function LoopActionPageClient({
           ? quote.after.leverage
           : (quote.intent.targetLeverage ?? 1)
       const success = mapBorrowSuccessToActionUi({
-        title: kind === "close" ? t("Position closed") : t(`${primaryVerb} successful`),
+        // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
+        title: kind === "close" ? t("Position closed") : t(`${receiptVerb} successful`),
         description:
           kind === "close"
             ? t("Your {symbol} position was fully unwound and collateral withdrawn.").replace(
@@ -699,11 +702,12 @@ export function LoopActionPageClient({
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
         // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
+        // Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
         preview:
-          kind === "loop" && quote.allowed && quote.after.debtValueUsd > quote.before.debtValueUsd
-            ? { ...reviewedUi, amountUsd: quote.after.debtValueUsd - quote.before.debtValueUsd }
+          kind !== "close" && quote.after.debtValueUsd !== quote.before.debtValueUsd
+            ? { ...reviewedUi, amountUsd: Math.abs(quote.after.debtValueUsd - quote.before.debtValueUsd) }
             : reviewedUi,
-        verb: kind === "close" ? "Close" : primaryVerb,
+        verb: kind === "close" ? "Close" : receiptVerb,
         feeAction: null,
       })
       // The receipt's fee row: what the batch actually sent (zero when the wallet sent the call alone).
@@ -721,7 +725,7 @@ export function LoopActionPageClient({
       setStage("success")
     })
   }, [
-    primaryVerb,
+    receiptVerb,
     submit,
     kind,
     market,
