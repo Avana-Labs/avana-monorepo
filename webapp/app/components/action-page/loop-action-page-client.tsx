@@ -481,13 +481,19 @@ export function LoopActionPageClient({
     // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator, 17 Dec).
     if (kind !== "loop") return { ...mapped, leadRows: loopReviewLeadRows(quote, market) }
     // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
+    // On chain the loop of a pledged position also leads with the debt it adds, not the collateral (Sepolia run).
     const headed =
-      adding && quote.intent.actionType === "loop"
-        ? withLoopExistingPositionAmount(mapped, quote, parseSandboxAdding(quote.intent.positionId)?.amountUsd ?? null, t)
+      quote.intent.actionType === "loop" && (adding || !sandbox)
+        ? withLoopExistingPositionAmount(
+            mapped,
+            quote,
+            adding ? (parseSandboxAdding(quote.intent.positionId)?.amountUsd ?? null) : null,
+            t,
+          )
         : mapped
     // The rows travel with the review, so a review kept while its expired quote refreshes keeps them too.
     return { ...headed, leadRows: loopReviewLeadRows(quote, market) }
-  }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, t])
+  }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
   const previewUi = useMemo<LoopReviewUi | null>(
