@@ -414,10 +414,11 @@ export function UmbrellaSidebar({
 
   const confirmedTitle = ({ action, amount }: UmbrellaTransaction) => {
     const messages = {
-      stake: t("Staked {amount}"),
-      stakeSupply: t("Staked {amount}"),
-      unstake: t("Unstaked {amount}"),
-      withdrawSupply: t("Withdrew {amount}"),
+      // "<Verb> successful", as every other receipt reads (Swap, Deposit, Borrow, Loop).
+      stake: t("Stake successful"),
+      stakeSupply: t("Stake successful"),
+      unstake: t("Unstake successful"),
+      withdrawSupply: t("Withdraw successful"),
       cooldown: t("Cooldown started"),
       claim: t("Rewards claimed"),
     }
