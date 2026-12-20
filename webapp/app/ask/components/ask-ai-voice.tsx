@@ -185,6 +185,8 @@ function useWave(stream: MediaStream | null): number[] {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
+    // Safari (iOS) opens a context created outside the tap's gesture suspended, so the bars stayed flat.
+    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined)
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 512
     ctx.createMediaStreamSource(stream).connect(analyser)
