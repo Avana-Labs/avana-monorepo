@@ -14,7 +14,7 @@ describe("Ask AI Agent configuration", () => {
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("web search only for genuinely recent public events")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("deterministic tools")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("search_avana_knowledge")
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Redirect only clearly unrelated requests")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Never write the poem, story, or other off-topic content")
   })
 
   test("only proposes actions for the wallet to confirm and does not promise forecasts", () => {
