@@ -33,9 +33,9 @@ export const LP_USD_EACH = 1_000
 /** One LP line: "Loop", or an integration kind ("uniswap-v3", "uniswap-v4", "slipstream") for that venue's position. */
 export type LpRole = string
 
-const VENUE_NAMES: Readonly<Record<string, string>> = { "uniswap-v3": "Uniswap v3", "uniswap-v4": "Uniswap v4", slipstream: "Slipstream" }
+const VENUE_NAMES: Readonly<Record<string, string>> = { "uniswap-v3": "Uniswap v3", "uniswap-v4": "Uniswap v4", slipstream: "Slipstream", "uniswap-v2": "Uniswap v2" }
 /** The venues a grant mints a position on, in grant order, when the manifest lists them. */
-const MINTED_VENUES: readonly string[] = ["uniswap-v3", "uniswap-v4", "slipstream"]
+const MINTED_VENUES: readonly string[] = ["uniswap-v3", "uniswap-v4", "slipstream", "uniswap-v2"]
 
 /** The step name and market label of a line: "Loop LP", "Uniswap v3 LP"… */
 export const roleName = (role: LpRole) => (role === "Loop" ? "Loop" : (VENUE_NAMES[role] ?? role))
@@ -118,6 +118,15 @@ const SLIP_NPM = parseAbi([
   "function mint((address token0, address token1, int24 tickSpacing, int24 tickLower, int24 tickUpper, uint256 amount0Desired, uint256 amount1Desired, uint256 amount0Min, uint256 amount1Min, address recipient, uint256 deadline, uint160 sqrtPriceX96)) payable returns (uint256 tokenId, uint128 liquidity, uint256 amount0, uint256 amount1)",
 ])
 const V4_VAULT = parseAbi(["function poolKey(bytes32 poolId) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks))"])
+const V2_PAIR = parseAbi([
+  "function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)",
+  "function totalSupply() view returns (uint256)",
+  "function token0() view returns (address)",
+  "function mint(address to) returns (uint256 liquidity)",
+  "function transfer(address to, uint256 amount) returns (bool)",
+])
+const V2_VAULT = parseAbi(["function POSITIONS() view returns (address)"])
+const V2_WRAPPER = parseAbi(["function wrap(address pair, uint256 amount, address to) returns (uint256 tokenId)"])
 const LOOP_HOOK = parseAbi(["function EXECUTOR() view returns (address)"])
 const STATE_VIEW = parseAbi(["function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)"])
 const PERMIT2 = parseAbi(["function approve(address token, address spender, uint160 amount, uint48 expiration)"])
@@ -144,6 +153,18 @@ function externalOf(external: readonly ExternalEntry[], group: string, name: str
 }
 
 const Q96 = 2n ** 96n
+
+/** ⌊√n⌋ of a bigint (Newton). */
+function sqrtBig(n: bigint): bigint {
+  if (n < 2n) return n
+  let x = n
+  let y = (x + 1n) / 2n
+  while (y < x) {
+    x = y
+    y = (x + n / x) / 2n
+  }
+  return x
+}
 
 /** √(1.0001^tick) in Q64.96, in floating point (relative error near 1e-15; callers keep a margin). */
 function sqrtAtTick(tick: number): bigint {
@@ -283,6 +304,30 @@ export async function planLp(rpc: Rpc, m: LpManifest, c: LpCandidate, signer: Ad
     const unlockData = encodeAbiParameters([{ type: "bytes" }, { type: "bytes[]" }], [encodePacked(["uint8", "uint8"], [MINT_POSITION, SETTLE_PAIR]), [mintParams, pair]])
     position = { to: posm, data: encodeFunctionData({ abi: V4_POSM, functionName: "modifyLiquidities", args: [unlockData, deadline] }) }
     venue = BigInt(key.hooks) === 0n ? "Uniswap v4" : "Uniswap v4 LoopHook"
+  } else if (c.venue === "uniswap-v2") {
+    // A v2 pair's LP is an ERC-20 the LPVault takes wrapped as a position NFT: the faucet wallet sends both tokens to
+    // the pair, mints the LP to itself, and wraps it for the wallet (the Borrow page's "Wrap LP tokens", Sepolia 4-1).
+    const pair = getAddress(`0x${market.pool.slice(-40)}`)
+    const wrapper = await read<Address>(rpc, c.lpVault, V2_VAULT, "POSITIONS")
+    const token0 = await read<Address>(rpc, pair, V2_PAIR, "token0")
+    const [a0, a1] = token0.toLowerCase() === t0.address.toLowerCase() ? [t0.amount, t1.amount] : [t1.amount, t0.amount]
+    const [r0, r1] = await read<readonly [bigint, bigint, number]>(rpc, pair, V2_PAIR, "getReserves")
+    const supplyLp = await read<bigint>(rpc, pair, V2_PAIR, "totalSupply")
+    const minted =
+      supplyLp === 0n || r0 === 0n || r1 === 0n
+        ? sqrtBig(a0 * a1) - 1_000n
+        : (a0 * supplyLp) / r0 < (a1 * supplyLp) / r1 ? (a0 * supplyLp) / r0 : (a1 * supplyLp) / r1
+    // 1 % under what the pair mints, so the wrap never asks for more than the faucet wallet holds.
+    const units = (minted * 99n) / 100n
+    if (units <= 0n) throw new Error(`${name}: no liquidity for ${usd(LP_USD_EACH)} of each token`)
+    prep.push(
+      { to: t0.address, data: encodeFunctionData({ abi: V2_PAIR, functionName: "transfer", args: [pair, t0.amount] }) },
+      { to: t1.address, data: encodeFunctionData({ abi: V2_PAIR, functionName: "transfer", args: [pair, t1.amount] }) },
+      { to: pair, data: encodeFunctionData({ abi: V2_PAIR, functionName: "mint", args: [signer] }) },
+      { to: pair, data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [wrapper, maxUint256] }) },
+    )
+    position = { to: wrapper, data: encodeFunctionData({ abi: V2_WRAPPER, functionName: "wrap", args: [pair, units, wallet] }) }
+    venue = "Uniswap v2"
   } else {
     throw new Error(`${name}: no ${c.venue} position manager`)
   }
