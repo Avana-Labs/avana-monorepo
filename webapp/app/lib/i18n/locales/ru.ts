@@ -246,6 +246,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "Доступно для займа",
   "Collateral supplied": "Предоставленный залог",
   "Avana rewards": "Награды Avana",
+  "{symbol} loop closed.": "Цикл {symbol} закрыт.",
   "Position closed": "Позиция закрыта",
   "Your {symbol} position was fully unwound and collateral withdrawn.":
     "Ваша позиция {symbol} полностью закрыта, залог выведен.",

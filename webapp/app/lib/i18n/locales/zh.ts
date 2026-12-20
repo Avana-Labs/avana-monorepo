@@ -520,6 +520,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "可借额度",
   "Collateral supplied": "已提供抵押品",
   "Avana rewards": "Avana 奖励",
+  "{symbol} loop closed.": "{symbol} 循环已关闭。",
   "Position closed": "仓位已关闭",
   "Your {symbol} position was fully unwound and collateral withdrawn.": "您的 {symbol} 仓位已全部平仓，抵押品已提取。",
   "Net Value": "净值",

@@ -246,6 +246,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "المتاح للاقتراض",
   "Collateral supplied": "الضمان المقدَّم",
   "Avana rewards": "مكافآت Avana",
+  "{symbol} loop closed.": "تم إغلاق حلقة {symbol}.",
   "Position closed": "تم إغلاق المركز",
   "Your {symbol} position was fully unwound and collateral withdrawn.": "تم إغلاق مركز {symbol} بالكامل وسحب الضمان.",
   Auto: "تلقائي",

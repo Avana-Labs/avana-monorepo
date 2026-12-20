@@ -658,13 +658,11 @@ export function LoopActionPageClient({
       const debtAdded = debtDeltaUsd > 0
       const success = mapBorrowSuccessToActionUi({
         // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
-        title: kind === "close" ? t("Position closed") : t(`${receiptVerb} successful`),
+        title: kind === "close" ? t("Close successful") : t(`${receiptVerb} successful`),
         description:
           kind === "close"
-            ? t("Your {symbol} position was fully unwound and collateral withdrawn.").replace(
-                "{symbol}",
-                market.pairLabel,
-              )
+            ? // One short line like the other receipts: the long sentence was cut off with an ellipsis.
+              t("{symbol} loop closed.").replace("{symbol}", market.pairLabel)
             : t("Your loop on {pair} now runs at {leverage}x.")
                 .replace("{pair}", market.pairLabel)
                 .replace("{leverage}", target.toFixed(2)),

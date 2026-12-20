@@ -246,6 +246,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "Tersedia untuk dipinjam",
   "Collateral supplied": "Jaminan yang disediakan",
   "Avana rewards": "Hadiah Avana",
+  "{symbol} loop closed.": "Loop {symbol} ditutup.",
   "Position closed": "Posisi ditutup",
   "Your {symbol} position was fully unwound and collateral withdrawn.":
     "Posisi {symbol} Anda telah sepenuhnya ditutup dan jaminan ditarik.",

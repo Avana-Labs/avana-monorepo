@@ -248,6 +248,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "उधार लेने के लिए उपलब्ध",
   "Collateral supplied": "आपूर्ति की गई कोलैटरल",
   "Avana rewards": "Avana रिवॉर्ड्स",
+  "{symbol} loop closed.": "{symbol} लूप बंद हुआ।",
   "Position closed": "पोज़िशन बंद कर दी गई",
   "Your {symbol} position was fully unwound and collateral withdrawn.":
     "आपकी {symbol} पोज़िशन पूरी तरह बंद कर दी गई और कोलैटरल निकाल लिया गया।",

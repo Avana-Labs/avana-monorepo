@@ -253,6 +253,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "Borç alınabilir tutar",
   "Collateral supplied": "Sağlanan teminat",
   "Avana rewards": "Avana ödülleri",
+  "{symbol} loop closed.": "{symbol} döngüsü kapatıldı.",
   "Position closed": "Pozisyon kapatıldı",
   "Your {symbol} position was fully unwound and collateral withdrawn.":
     "{symbol} pozisyonunuz tamamen kapatıldı ve teminat çekildi.",

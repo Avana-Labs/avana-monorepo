@@ -242,6 +242,7 @@ const dict: TranslationDictionary = {
   "Available to borrow": "대출 가능 금액",
   "Collateral supplied": "공급된 담보",
   "Avana rewards": "Avana 리워드",
+  "{symbol} loop closed.": "{symbol} 루프가 닫혔습니다.",
   "Position closed": "포지션이 종료됨",
   "Your {symbol} position was fully unwound and collateral withdrawn.":
     "{symbol} 포지션이 완전히 청산되고 담보가 인출되었습니다.",
