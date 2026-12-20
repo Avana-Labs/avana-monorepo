@@ -86,14 +86,22 @@ describe("useSiteHealth", () => {
     expect(result.current).toBe("outage")
   })
 
-  it("reads degraded when a signed-in wallet's chain does not answer", async () => {
+  it("reads degraded when a signed-in wallet's chain fails two checks in a row, not one", async () => {
+    vi.useFakeTimers()
     health.priceStatus = fresh()
     health.signedIn = true
     health.blockNumber = async () => {
       throw new Error("rpc down")
     }
     const { result } = renderHook(() => useSiteHealth())
-    await vi.waitFor(() => expect(result.current).toBe("degraded"))
+    await act(async () => undefined)
+    expect(result.current).toBe("operational")
+    await act(async () => {
+      vi.advanceTimersByTime(10_000)
+    })
+    await act(async () => undefined)
+    expect(result.current).toBe("degraded")
+    vi.useRealTimers()
   })
 
   it("leaves a guest's health to the markets and prices", async () => {
