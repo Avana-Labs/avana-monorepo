@@ -89,7 +89,8 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
-import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { grantMarketLp, testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { chainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
@@ -718,6 +719,22 @@ export function BorrowActionPageClient({
       () => setLpMint({ marketId, state: "failed" }),
     )
   }, [getLp, marketId])
+  // The testnet's Get LP: the faucet mints this market's LP to a funded wallet (no "No LP yet" dead end, 20 Dec 2026).
+  const faucetLpMarket = useMemo(
+    () => (lpSource === "faucet" && walletId ? chainBorrowRefs(walletId)?.markets?.find((m) => m.poolSlug === marketId) : undefined),
+    [lpSource, walletId, marketId],
+  )
+  const handleFaucetLp = useCallback(() => {
+    if (!faucetLpMarket || !walletId || !marketId) return
+    setLpMint({ marketId, state: "pending" })
+    grantMarketLp(walletId, faucetLpMarket).then(
+      () => {
+        setLpMint(null)
+        setLpRefresh((n) => n + 1)
+      },
+      () => setLpMint({ marketId, state: "failed" }),
+    )
+  }, [faucetLpMarket, walletId, marketId])
   const lpMintState = lpMint?.marketId === marketId ? lpMint.state : null
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
@@ -1821,13 +1838,20 @@ export function BorrowActionPageClient({
         { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {
-            ...(lpSource === "faucet" && walletFunded ? { reason: t(STATUS_LINES.noLp) } : {}),
+            ...(lpSource === "faucet" && walletFunded && !faucetLpMarket ? { reason: t(STATUS_LINES.noLp) } : {}),
             // Get LP that failed is worth running again: the button reads "Try again" and runs it.
-            retry: lpMintState === "failed" && lpSource === "venue-pools" && getLp ? handleGetLp : null,
+            retry:
+              lpMintState === "failed" && lpSource === "venue-pools" && getLp
+                ? handleGetLp
+                : lpMintState === "failed" && lpSource === "faucet" && walletFunded && faucetLpMarket
+                  ? handleFaucetLp
+                  : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
-              lpMintState === "failed" && lpSource === "venue-pools" && getLp
+              lpMintState === "failed" && (lpSource === "venue-pools" ? getLp : lpSource === "faucet" && walletFunded && faucetLpMarket)
                 ? null
+                : lpSource === "faucet" && walletFunded && faucetLpMarket
+                ? { label: t("Get LP"), onSelect: handleFaucetLp, pending: lpMintState === "pending" }
                 : lpSource === "faucet" && walletFunded
                 ? null
                 : lpSource === "faucet"

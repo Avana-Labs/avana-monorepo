@@ -80,6 +80,10 @@ import type { ActionNextStep } from "@/app/components/action-page/action-configu
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isTestNetwork } from "@/app/lib/borrow-system/lp-source"
+import { chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
+import { grantMarketLp } from "@/app/lib/action-system/test-funds-step"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -918,6 +922,25 @@ export function LoopActionPageClient({
   }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
   // only (React #310 on the Loop page, 17 Dec).
+  // The testnet's Get LP: a funded wallet with no LP in this pool gets one from the faucet, then pledges and loops it in
+  // one batch, instead of a "No {pair} LP" dead end (Josue, 20 Dec 2026: every Loop row must open).
+  const networkMode = useNetworkMode()
+  const faucetBand = !sandbox && isTestNetwork(networkMode) && walletId
+    ? market?.bands.map((band) => chainBorrowRefs(walletId)?.markets?.find((m) => m.poolSlug === band.slug)).find(Boolean)
+    : undefined
+  const [lpGrant, setLpGrant] = useState<{ pool: string; state: "pending" | "failed" } | null>(null)
+  const lpGrantState = market && lpGrant?.pool === market.id ? lpGrant.state : null
+  const getFaucetLp = useCallback(() => {
+    if (!faucetBand || !market || !walletId) return
+    setLpGrant({ pool: market.id, state: "pending" })
+    grantMarketLp(walletId, faucetBand).then(
+      () => {
+        setLpGrant(null)
+        requestBorrowPositionsRefresh()
+      },
+      () => setLpGrant({ pool: market.id, state: "failed" }),
+    )
+  }, [faucetBand, market, walletId])
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
       <ActionPageShell
@@ -1058,6 +1081,11 @@ export function LoopActionPageClient({
   // back to this loop. A Sandbox loop is funded from the wallet's collateral token, so it swaps for it; a real loop
   // pledges this pool's LP.
   const pledgeBand = unpledgedBand ?? market?.bands[0]
+  const faucetLpStep: ActionNextStep | null = faucetBand
+    ? lpGrantState === "failed"
+      ? { retry: getFaucetLp }
+      : { action: { label: t("Get LP"), onSelect: getFaucetLp, pending: lpGrantState === "pending" } }
+    : null
   // Under a dollar is dust a Max swap leaves behind (0.000057 AAVE), not something to loop. In the Sandbox, an amount
   // over the budget is also met by swapping for more.
   const sandboxSwapFunds =
@@ -1074,7 +1102,9 @@ export function LoopActionPageClient({
             }
           : // The Sandbox swaps a few tokens only: for any other collateral the button just says it is missing.
             { reason: t(STATUS_LINES.noToken).replace("{symbol}", market.token0.symbol) }
-        : pledgeBand
+        : !unpledgedBand && faucetLpStep
+          ? faucetLpStep
+          : pledgeBand
           ? {
               action: {
                 label: t("Pledge LP"),
@@ -1103,6 +1133,8 @@ export function LoopActionPageClient({
                 href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug, return: pledgeReturnHref }),
               },
             }
+          : faucetLpStep
+            ? faucetLpStep
           : market
             ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet (#29).
               { reason: t("No {pair} LP").replace("{pair}", market.pairLabel) }
