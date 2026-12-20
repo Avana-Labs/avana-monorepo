@@ -11,7 +11,8 @@ export const ASK_AI_CONFIG = {
   openAIServiceTier: "default",
   contextWindowTokens: 1_050_000,
   maxInputCharacters: 2_000,
-  maxOutputTokens: 900,
+  // Counts the reasoning tokens too (medium effort): 900 cut long answers mid-sentence ("which range from 2.").
+  maxOutputTokens: 2_400,
   // No topP: both tiers are reasoning models, and @ai-sdk/openai's responses
   // model sets `top_p: undefined` for a reasoning model whose effort is not
   // "none" (openai-responses-language-model.ts), so it never reached OpenAI —
