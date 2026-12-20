@@ -4,12 +4,12 @@ import { describe, expect, test } from "vitest"
 import { runAvanaKnowledgeSearch, searchAvanaCorpus } from "../../convex/askAIRag"
 
 describe("Ask AI RAG availability", () => {
-  test("fails closed when retrieval returns no Avana sources", async () => {
+  test("fails closed, without claiming an outage, when retrieval returns no Avana sources", async () => {
     await expect(
       runAvanaKnowledgeSearch(async () => ({ text: "", entries: [], usage: { tokens: 0 } })),
     ).resolves.toEqual({
-      status: "unavailable",
-      message: "Avana's protocol knowledge is temporarily unavailable. Please try again shortly.",
+      status: "no_match",
+      message: expect.stringContaining("No Avana documentation matched"),
       sources: [],
       retrievalTokens: 0,
     })

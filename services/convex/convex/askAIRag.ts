@@ -14,6 +14,9 @@ export const AVANA_RAG_NAMESPACE = "avana-knowledge"
 
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const RAG_UNAVAILABLE_MESSAGE = "Avana's protocol knowledge is temporarily unavailable. Please try again shortly."
+/** Nothing in the corpus matched: not an outage, so the model must not tell the user to retry later. */
+const RAG_NO_MATCH_MESSAGE =
+  "No Avana documentation matched this search. Try a shorter query with the key term (for example Loop, Umbrella, health factor); if still nothing, say the docs do not cover it."
 
 type AvanaSearchResult = {
   text: string
@@ -101,8 +104,8 @@ export async function runAvanaKnowledgeSearch(search: () => Promise<AvanaSearchR
     const result = await search()
     if (result.entries.length === 0)
       return {
-        status: "unavailable" as const,
-        message: RAG_UNAVAILABLE_MESSAGE,
+        status: "no_match" as const,
+        message: RAG_NO_MATCH_MESSAGE,
         sources: [],
         retrievalTokens: result.usage.tokens,
       }
