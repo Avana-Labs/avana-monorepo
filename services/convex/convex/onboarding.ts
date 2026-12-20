@@ -80,6 +80,25 @@ async function economyCounts(ctx: QueryCtx | MutationCtx) {
 
 type Profile = NonNullable<Awaited<ReturnType<typeof profileForWallet>>>;
 
+/** The network a "done" recorded before per-network onboarding belongs to: Sandbox, the default mode then. */
+export const LEGACY_DONE_NETWORK = "sandbox";
+
+/** The networks a profile finished onboarding on. */
+function doneNetworksOf(profile: Profile): string[] {
+  if (profile.onboardingStep !== "done") return [];
+  return profile.doneNetworks ?? [LEGACY_DONE_NETWORK];
+}
+
+/**
+ * The profile's step on one network: a wallet done on Sandbox still meets the Sepolia welcome and faucet (Sepolia run
+ * S2), so a "done" for another network reads as "eligible" (ready to enter with its funds). No network: the stored step.
+ */
+function stepOn(profile: Profile | null, network: string | undefined): OnboardingStep {
+  const stored = (profile?.onboardingStep ?? "wallet") as OnboardingStep;
+  if (!profile || !network || stored !== "done") return stored;
+  return doneNetworksOf(profile).includes(network) ? "done" : "eligible";
+}
+
 function profileView(profile: Profile | null) {
   if (!profile) return null;
   return {
@@ -104,11 +123,11 @@ function profileView(profile: Profile | null) {
  * finished wallet stops reading the shared counter, so other wallets' entries never invalidate it).
  */
 export const getOnboardingGateState = query({
-  args: { wallet: v.string() },
+  args: { wallet: v.string(), network: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const wallet = await requireWallet(ctx, args.wallet);
     const profile = await profileForWallet(ctx, wallet);
-    const view = { onboardingStep: (profile?.onboardingStep ?? "wallet") as OnboardingStep, profile: profileView(profile), config: DEFAULT_CONFIG };
+    const view = { onboardingStep: stepOn(profile, args.network), profile: profileView(profile), config: DEFAULT_CONFIG };
     if (view.onboardingStep === "done") return { ...view, economy: null };
     const counts = await economyCounts(ctx);
     return {
@@ -206,18 +225,30 @@ export const beginClaim = mutation({
  * per-network limits.
  */
 export const claim = mutation({
-  args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()) },
+  args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()), network: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const wallet = await requireWallet(ctx, args.wallet);
     const profile = await requireProfile(ctx, wallet, "entering");
-    if (profile.onboardingStep === "done") return { status: "done" as const, allocatedUsd: profile.allocatedUsd ?? 0 };
+    if (profile.onboardingStep === "done") {
+      // Done elsewhere: this network is added; the wallet takes no second seat.
+      const networks = doneNetworksOf(profile);
+      if (args.network && !networks.includes(args.network)) {
+        await ctx.db.patch(profile._id, { doneNetworks: [...networks, args.network] });
+      }
+      return { status: "done" as const, allocatedUsd: profile.allocatedUsd ?? 0 };
+    }
     // A coded reason, so the page can say what is missing instead of a generic server error.
     if (args.useExistingFunds && !ENTERABLE.has(profile.onboardingStep ?? "")) {
       throw codedError("SETUP_INCOMPLETE: run the wallet check before entering.");
     }
     const allocatedUsd = args.useExistingFunds ? 0 : STARTER_EQUITY_USD;
     const counts = await economyCounts(ctx);
-    await ctx.db.patch(profile._id, { onboardingStep: "done", onboardedAt: Date.now(), allocatedUsd });
+    await ctx.db.patch(profile._id, {
+      onboardingStep: "done",
+      onboardedAt: Date.now(),
+      allocatedUsd,
+      ...(args.network ? { doneNetworks: [args.network] } : {}),
+    });
     const next = { userCount: counts.userCount + 1, totalGrantedUsd: counts.totalGrantedUsd + allocatedUsd };
     // `status` stays "open": a row closed under the old cap reopens on the next entry.
     if (counts.row) await ctx.db.patch(counts.row._id, { ...next, status: "open" as const });

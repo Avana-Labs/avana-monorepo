@@ -167,7 +167,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       const first = await Promise.race([granted, landed])
       landedResolve.current = null
       if (first !== "funded" && first !== "landed") return
-      const result = (await finishSetup({ wallet, useExistingFunds: true })) as { status?: string } | null
+      const result = (await finishSetup({ wallet, useExistingFunds: true, network: mode ?? undefined })) as { status?: string } | null
       if (result?.status !== "done") {
         setFailure({ reason: SETUP_NOT_FINISHED, signIn: false })
         return
@@ -180,7 +180,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       running.current = false
       setBusy(false)
     }
-  }, [beginAnalysis, completeAnalysis, finishSetup, wallet])
+  }, [beginAnalysis, completeAnalysis, finishSetup, mode, wallet])
 
   // Enter at once after sign-in when the click was made before it, or when a reload interrupted a started click.
   const autoEntered = useRef(false)

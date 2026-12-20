@@ -87,4 +87,35 @@ describe("onboarding", () => {
     await me.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })
     await expect(me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true })).rejects.toThrow(/SETUP_INCOMPLETE/)
   })
+
+  test("tracks onboarding per network: a Sandbox entry still meets the Sepolia welcome", async () => {
+    const t = convexTest(schema, modules)
+    const me = t.withIdentity({ subject: WALLET })
+    await me.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })
+    await me.mutation(api.onboarding.startAnalysis, { wallet: WALLET })
+    await me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true, network: "sandbox" })
+    const gate = (network: string) => me.query(api.onboarding.getOnboardingGateState, { wallet: WALLET, network })
+    expect((await gate("sandbox")).onboardingStep).toBe("done")
+    expect((await gate("ethereum-sepolia")).onboardingStep).toBe("eligible")
+
+    // Entering on Sepolia adds that network and takes no second seat.
+    expect(await me.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })).toBe("done")
+    await me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true, network: "ethereum-sepolia" })
+    expect((await gate("ethereum-sepolia")).onboardingStep).toBe("done")
+    expect((await gate("sandbox")).onboardingStep).toBe("done")
+    const other = "0x00000000000000000000000000000000000000b0"
+    const seats = await t.withIdentity({ subject: other }).query(api.onboarding.getOnboardingGateState, { wallet: other })
+    expect(seats.economy?.userCount).toBe(1)
+  })
+
+  test("counts a legacy done with no network for Sandbox only", async () => {
+    const t = convexTest(schema, modules)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("onboardingProfiles", { wallet: WALLET, createdAt: 1, seedVersion: 1, onboardingStep: "done" })
+    })
+    const me = t.withIdentity({ subject: WALLET })
+    expect((await me.query(api.onboarding.getOnboardingGateState, { wallet: WALLET, network: "sandbox" })).onboardingStep).toBe("done")
+    expect((await me.query(api.onboarding.getOnboardingGateState, { wallet: WALLET, network: "ethereum-sepolia" })).onboardingStep).toBe("eligible")
+    expect((await me.query(api.onboarding.getOnboardingGateState, { wallet: WALLET })).onboardingStep).toBe("done")
+  })
 })
