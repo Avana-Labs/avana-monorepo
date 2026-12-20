@@ -219,16 +219,23 @@ export function resolveBorrowTokenSelection(
 const sameLabel = (a: string | undefined, b: string | undefined) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
 
+/** Whether two markets list the same pair ("USDC / USDT"), whatever Spoke they sit on. */
+function samePair(state: BorrowSystemState, a: string, b: string) {
+  return sameLabel(state.markets[a]?.display.name, state.markets[b]?.display.name)
+}
+
 /**
- * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same integration (the CDP
- * Spoke and chain the market lists under) and same venue. A v4 market never offers v3 or Slipstream LP.
+ * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same chain and venue (a v4
+ * market never offers v3 or Slipstream LP), and either the same integration (the CDP Spoke) or the pinned market's own
+ * pair. A Stable USDC/USDT page offered a USDC/DAI LP and said "No LP yet" while the wallet held USDC/USDT LP of the
+ * Smart Loop Spoke (Sepolia run S3).
  */
 function matchesPinnedMarket(state: BorrowSystemState, pinnedMarketId: string, candidateId: string) {
   const pinned = state.markets[pinnedMarketId]
   const candidate = state.markets[candidateId]
   if (!pinned || !candidate) return false
   return (
-    sameLabel(candidate.spokeId, pinned.spokeId) &&
+    (sameLabel(candidate.spokeId, pinned.spokeId) || samePair(state, pinnedMarketId, candidateId)) &&
     sameLabel(candidate.display.chain, pinned.display.chain) &&
     sameLabel(candidate.display.venue, pinned.display.venue)
   )
@@ -256,6 +263,12 @@ export function supplySelectItemsForWallet(session: BorrowContextSession, wallet
       }
     })
     .filter((item) => item.walletLpUsd > 0)
+    // The pinned market's own pair leads.
+    .sort((a, b) =>
+      pinnedMarketId
+        ? Number(samePair(session.state, pinnedMarketId, b.id)) - Number(samePair(session.state, pinnedMarketId, a.id))
+        : 0,
+    )
     .map(({ walletLpUsd: _walletLpUsd, ...item }) => item)
 }
 

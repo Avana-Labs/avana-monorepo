@@ -733,6 +733,17 @@ export function BorrowActionPageClient({
     [session.state.accounts, supplyItems, walletId],
   )
 
+  // The wallet holds this pair's LP on another Spoke of the venue: Pledge opens on that LP instead of "No LP yet" (S3).
+  const samePairItemId = useMemo(() => {
+    if (!lpMissing) return null
+    const name = session.state.markets[marketId]?.display.name?.trim().toLowerCase()
+    const match = supplyItems.find((item) => session.state.markets[item.id]?.display.name?.trim().toLowerCase() === name)
+    return match?.id ?? null
+  }, [lpMissing, marketId, session.state.markets, supplyItems])
+  useEffect(() => {
+    if (samePairItemId) selectSupplyMarket(samePairItemId)
+  }, [samePairItemId, selectSupplyMarket])
+
   const assetSymbol = useMemo(() => {
     if (kind === "remove" || kind === "supply") {
       return formatBorrowLpSymbolLabel(session.state.markets[marketId])

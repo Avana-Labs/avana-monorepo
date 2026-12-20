@@ -17,6 +17,7 @@ const MARKETS = [
   market("v4-weth-usdc", "uni-v4", "Uniswap v4", "WETH / USDC"),
   market("v3-usdc-usdt", "uni-v3", "Uniswap V3", "USDC / USDT"),
   market("aero-usdc-usdt", "aero", "Aerodrome Slipstream", "USDC / USDT", "Base"),
+  market("loop-usdc-usdt", "uni-v4-loop", "Uniswap v4", "USDC / USDT"),
 ]
 
 function session(lpUsd: Record<string, number>) {
@@ -68,5 +69,11 @@ describe("supplySelectItemsForWallet", () => {
 
   it("returns nothing for an unknown pinned market", () => {
     expect(supplySelectItemsForWallet(session(holdings), WALLET, "missing")).toEqual([])
+  })
+
+  it("offers the pinned pair's LP from another Spoke of the same venue, first", () => {
+    expect(
+      ids(supplySelectItemsForWallet(session({ "v4-weth-usdc": 50, "loop-usdc-usdt": 1979 }), WALLET, "v4-usdc-usdt")),
+    ).toEqual(["loop-usdc-usdt", "v4-weth-usdc"])
   })
 })
