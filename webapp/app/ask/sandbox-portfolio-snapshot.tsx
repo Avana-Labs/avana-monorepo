@@ -2,6 +2,8 @@
 
 import { Component, useEffect, useState, type MutableRefObject, type ReactNode } from "react"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
+import { ConvexProvider, type ConvexReactClient } from "convex/react"
+import { getSandboxConvexClient } from "@/app/lib/sandbox-mode/convex-client"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { BorrowSpokeGroup } from "@/app/portfolio-2/borrow-groups"
 import { loopKindLabel } from "@/app/portfolio-2/loop-groups"
@@ -137,6 +139,8 @@ class ActivityBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
 }
 
+const sandboxClient = (): ConvexReactClient => getSandboxConvexClient()
+
 const NO_ACTIVITY: readonly PortfolioActivityRow[] = []
 
 /**
@@ -178,9 +182,12 @@ export function SandboxPortfolioSnapshotSource({
   }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, source, summary.walletBalanceUsd, umbrella.rows, wallet.holdings])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
+  const reader = <ActivityRowsReader onRows={setActivity} />
   return (
     <ActivityBoundary>
-      <ActivityRowsReader onRows={setActivity} />
+      {/* Ask AI's own backend connection wraps this page, so in Sandbox the Activity read is sent to the tab's
+          engine explicitly; sent to the backend it failed with a Server Error and Ask AI never saw Activity. */}
+      {source === "sandbox" ? <ConvexProvider client={sandboxClient()}>{reader}</ConvexProvider> : reader}
     </ActivityBoundary>
   )
 }
