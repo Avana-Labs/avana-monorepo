@@ -358,7 +358,7 @@ export function HomeSwapAction() {
       const received = transaction.outputAmount || quote.estimatedOutputAmount
       setSuccessUi({
         quoteId: quote.id,
-        title: t("Swap successful."),
+        title: t("Swap successful"),
         description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: transaction.swapTransactionHash ?? null,
         receiptChainId: SWAP_CHAIN_ID,

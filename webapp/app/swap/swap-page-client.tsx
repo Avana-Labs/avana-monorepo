@@ -408,7 +408,7 @@ export function SwapPageClient({
       const received = result.transaction.outputAmount || executionQuote.estimatedOutputAmount
       setSuccessUi({
         quoteId: executionQuote.id,
-        title: t("Swap successful."),
+        title: t("Swap successful"),
         description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: result.receipt.hash,
         receiptChainId: SWAP_CHAIN_ID,
