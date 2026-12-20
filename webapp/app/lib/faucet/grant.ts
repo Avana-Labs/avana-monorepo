@@ -2,7 +2,10 @@ import "server-only"
 import { getAddress, parseEther, parseUnits, type Address, type Hex } from "viem"
 import { checkChain, tokenDecimals, type Rpc } from "./chain"
 import type { TokenLine } from "./grants"
-import { lpCandidates, lpRoles, planLp, roleName, type LpManifest, type LpPlan, type LpRole } from "./lp-mint"
+import { lpCandidates, lpRoles, planLp, roleName, type LpCandidate, type LpManifest, type LpPlan, type LpRole } from "./lp-mint"
+
+/** Loop pools past the preferred one that a grant also mints an LP for. */
+export const EXTRA_LOOP_LINES = 6
 import { LineFailed, resolveLine } from "./manifest"
 import { TokenSupply } from "./supply"
 
@@ -176,22 +179,36 @@ export async function runGrant(
 
   // LP lines: each prepared (pool tokens minted to the faucet wallet or taken from its stock, approvals) along with the
   // token lines, then minted to the wallet once its preparation is confirmed. A line that fails is recorded and the grant goes on.
-  const lp = new Map<LpRole, GrantStep>()
-  const failLine = (role: LpRole, error: unknown) => {
-    lp.set(role, { step: `${roleName(role)} LP`, detail: error instanceof Error ? error.message : String(error), failed: true })
-    report({ line: `${roleName(role)} LP`, phase: "failed" })
+  const lp = new Map<string, GrantStep>()
+  const failLine = (name: string, error: unknown) => {
+    lp.set(name, { step: name, detail: error instanceof Error ? error.message : String(error), failed: true })
+    report({ line: name, phase: "failed" })
   }
-  const prepared: { role: LpRole; plan: LpPlan; hashes: Hex[] }[] = []
-  const roles = lpRoles(manifest).filter((role) => wanted(`${roleName(role)} LP`))
+  const prepared: { name: string; plan: LpPlan; hashes: Hex[] }[] = []
+  const roles = lpRoles(manifest)
   const candidates = await lpCandidates(rpc, manifest).catch((error: unknown) => {
-    for (const role of roles) failLine(role, error)
+    for (const role of roles) if (wanted(`${roleName(role)} LP`)) failLine(`${roleName(role)} LP`, error)
     return null
   })
+  // One line per venue, and one per Loop pool: every Loop market's row opens on an LP the wallet holds, never "No LP"
+  // (a fresh wallet had the LP of one Loop market of seven, Sepolia run). The first Loop line keeps its preferred pair.
+  const lines: { name: string; role: LpRole; list: readonly LpCandidate[] }[] = []
   for (const role of candidates ? roles : []) {
-    report({ line: `${roleName(role)} LP`, phase: "sending" })
     const list = candidates![role] ?? []
+    lines.push({ name: `${roleName(role)} LP`, role, list })
+    if (role !== "Loop") continue
+    const pools = new Set<string>()
+    for (const candidate of list.slice(1)) {
+      const pool = candidate.market.pool.toLowerCase()
+      if (pools.has(pool) || pool === list[0]?.market.pool.toLowerCase() || pools.size >= EXTRA_LOOP_LINES) continue
+      pools.add(pool)
+      lines.push({ name: `Loop ${candidate.market.name} LP`, role, list: [candidate] })
+    }
+  }
+  for (const { name, role, list } of lines.filter((line) => wanted(line.name))) {
+    report({ line: name, phase: "sending" })
     if (list.length === 0) {
-      failLine(role, new Error(`no ${roleName(role)} market listed on chain ${chainId}`))
+      failLine(name, new Error(`no ${roleName(role)} market listed on chain ${chainId}`))
       continue
     }
     let plan: LpPlan | undefined
@@ -205,7 +222,7 @@ export async function runGrant(
       }
     }
     if (!plan) {
-      failLine(role, reason)
+      failLine(name, reason)
       continue
     }
     const hashes: Hex[] = []
@@ -214,9 +231,9 @@ export async function runGrant(
         hashes.push(await minter.send({ to: tx.to, data: tx.data, nonce }))
         nonce++
       }
-      prepared.push({ role, plan, hashes })
+      prepared.push({ name, plan, hashes })
     } catch (error) {
-      failLine(role, error)
+      failLine(name, error)
     }
   }
 
@@ -227,23 +244,24 @@ export async function runGrant(
     report({ line: s.step.step, phase: "confirmed", txHash: s.hash })
   }
 
-  for (const { role, plan, hashes } of prepared) {
+  for (const { name, plan, hashes } of prepared) {
     try {
       for (const hash of hashes) if (!(await minter.confirmed(hash))) throw new Error(`preparation transaction ${hash} reverted`)
       const hash = await minter.send({ to: plan.position.to, data: plan.position.data, nonce })
-      report({ line: `${roleName(role)} LP`, phase: "sent", txHash: hash })
+      report({ line: name, phase: "sent", txHash: hash })
       nonce++
       if (!(await minter.confirmed(hash))) throw new Error(`position mint ${hash} reverted`)
-      lp.set(role, { step: `${roleName(role)} LP`, detail: plan.detail, txHash: hash })
-      report({ line: `${roleName(role)} LP`, phase: "confirmed", txHash: hash })
+      lp.set(name, { step: name, detail: plan.detail, txHash: hash })
+      report({ line: name, phase: "confirmed", txHash: hash })
     } catch (error) {
-      failLine(role, error)
+      failLine(name, error)
     }
   }
-  for (const role of roles) {
-    const line = lp.get(role)
+  for (const { name } of lines) {
+    const line = lp.get(name)
     if (line) done.push(line)
   }
+  for (const [name, line] of lp) if (!lines.some((entry) => entry.name === name)) done.push(line)
   return done
 }
 
