@@ -22,6 +22,34 @@ export const EDGE_QUERIES: ReadonlySet<string> = new Set([
   "wallet/positions:borrowCatalog",
 ])
 
+/**
+ * The reads Convex itself publishes to the CDN after each sample (edgeSnapshot.ts lists the same names): the browser
+ * takes them from there alone and opens no subscription (public-reads.ts).
+ */
+export const PUBLISHED_READS: ReadonlySet<string> = new Set([
+  "markets:listMarketSnapshots",
+  "hubAssets:list",
+  "loop:markets",
+  "deployments:explorers",
+  "prices:getPriceSnapshot",
+  "prices:getPriceStatus",
+  "wallet/positions:borrowCatalog",
+  "collateralMarkets:listLite",
+  "collateralMarkets:listForWallet",
+])
+
+/**
+ * What every page needs and rarely changes. Convex adds these answers to the explorers copy (`also`, by
+ * {@link edgeSnapshotPath}), so all of them are one small file and one request. The routers and the swap contracts are
+ * not among them: a wallet approves those addresses, so they come from Convex itself.
+ */
+export const CONFIG_READS: ReadonlySet<string> = new Set([
+  "deployments:clocks",
+  "frontendFee:getConfig",
+  "fx:getFxRates",
+])
+export const CONFIG_COPY = "deployments:explorers"
+
 /** Seconds the CDN serves a copy before refreshing it in the background. */
 export const EDGE_FRESH_SECONDS = 10
 /** Seconds a stale copy may still be served while the refresh runs. */

@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { setCanonicalPrices } from "./canonical"
 import { priceKey } from "./format"
@@ -12,6 +11,7 @@ import type { CurrencyCode } from "@/app/components/display-preferences"
 import { validatedConvexPriceMap } from "./validated-convex-price"
 import { registerPriceSubscription } from "./price-subscription-telemetry"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { PRICES_STALE_AFTER_MS } from "@/app/lib/convex/public-reads"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 /** A failing prices query must never take the page down: the subscriber just stops publishing. */
@@ -59,7 +59,7 @@ function ConvexTokenPricesQuery({
       }
     : snapshot?.status
   const statusUpdatedAt = statusSource?.updatedAt
-  const statusStaleAfterMs = statusSource?.staleAfterMs
+  const statusStaleAfterMs = statusSource && Math.max(statusSource.staleAfterMs, PRICES_STALE_AFTER_MS)
   const statusInvalidAfterMs = statusSource?.invalidAfterMs
   const statusCount = statusSource?.count
   const hasStatus = statusSource !== undefined
@@ -123,7 +123,7 @@ function ConvexTokenPricesQuery({
   // overlay so conversion flows through Convex rather than only the client poll, then notify the
   // preferences provider to re-render currency consumers. Falls back to the /api/fx-rates client
   // path when Convex has no rows yet.
-  const fx = useQuery(api.fx.getFxRates, {})
+  const fx = useFastQuery(api.fx.getFxRates, {})
   const fxRows = fx?.rates
   React.useEffect(() => {
     if (fxRows && fxRows.length > 0) {

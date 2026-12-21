@@ -4,12 +4,13 @@ import { useEffect } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 import { isAddress } from "viem"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { setFrontendFeeRules, setFrontendMemberDiscount, type FeeRules } from "@/app/lib/fees/front-end-fee"
 
 function FrontendFeeRulesQuery() {
-  const config = useQuery(api.frontendFee.getConfig, {})
+  const config = useFastQuery(api.frontendFee.getConfig, {})
   useEffect(() => {
     if (!config) return
     const { maxBps: _maxBps, ...rules } = config

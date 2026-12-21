@@ -1,6 +1,13 @@
 import { ConvexHttpClient } from "convex/browser"
 import { NextResponse } from "next/server"
-import { EDGE_FRESH_SECONDS, EDGE_QUERIES, EDGE_STALE_SECONDS } from "@/app/lib/convex/edge-queries"
+import { CONFIG_COPY, CONFIG_READS, EDGE_FRESH_SECONDS, EDGE_QUERIES, EDGE_STALE_SECONDS, edgeSnapshotPath } from "@/app/lib/convex/edge-queries"
+
+/** The configuration reads the explorers copy carries (services/convex edgeSnapshot.ts writes the same). */
+async function configReads(client: ConvexHttpClient): Promise<Record<string, unknown>> {
+  const names = [...CONFIG_READS]
+  const answers = await Promise.all(names.map((name) => client.query(name as never, {} as never).catch(() => undefined) as Promise<unknown>))
+  return Object.fromEntries(names.flatMap((name, index) => (answers[index] === undefined ? [] : [[edgeSnapshotPath(name, {}), answers[index]]])))
+}
 
 /**
  * One public Convex read, cached at Vercel's edge (edge-queries.ts lists what may be read). The live deployment only:
@@ -22,10 +29,12 @@ export async function GET(request: Request) {
   if (!convexUrl || !/^https?:\/\//.test(convexUrl)) return NextResponse.json({ error: "no deployment" }, { status: 503 })
   try {
     // The name is checked against the list above; the client takes a function path string.
-    const value: unknown = await new ConvexHttpClient(convexUrl).query(name as never, args as never)
+    const client = new ConvexHttpClient(convexUrl)
+    const value: unknown = await client.query(name as never, args as never)
+    const also = name === CONFIG_COPY ? await configReads(client) : undefined
     const cache = `public, s-maxage=${EDGE_FRESH_SECONDS}, stale-while-revalidate=${EDGE_STALE_SECONDS}`
     return NextResponse.json(
-      { value: value ?? null },
+      { value: value ?? null, ...(also ? { also } : {}) },
       { headers: { "Cache-Control": "public, max-age=0, must-revalidate", "CDN-Cache-Control": cache, "Vercel-CDN-Cache-Control": cache } },
     )
   } catch {

@@ -13,6 +13,11 @@ vi.mock("@/app/lib/monitoring/sentry-client", () => ({ captureException: vi.fn()
 vi.mock("@/app/lib/convex/shared-client-query", () => ({
   useSharedQuery: (_query: unknown, args: unknown) => (args === "skip" ? undefined : health.priceStatus),
 }))
+// The published copy is out of reach here: the footer falls back to the live read above.
+vi.mock("@/app/lib/convex/public-reads", () => ({
+  PRICES_STALE_AFTER_MS: 600_000,
+  usePublicRead: (_name: string, args: unknown) => (args ? { status: "failed" } : null),
+}))
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => health.sandbox }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({
   useSiweAuth: () => ({ isSignedIn: health.signedIn, authedWallet: null }),
@@ -71,7 +76,7 @@ describe("useSiteHealth", () => {
   })
 
   it("reads degraded from stale prices", () => {
-    health.priceStatus = { ...fresh(), updatedAt: Date.now() - 600_000 }
+    health.priceStatus = { ...fresh(), updatedAt: Date.now() - 660_000 }
     const { result } = renderHook(() => useSiteHealth())
     expect(result.current).toBe("degraded")
   })

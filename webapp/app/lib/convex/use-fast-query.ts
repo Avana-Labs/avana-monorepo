@@ -5,6 +5,7 @@ import { getFunctionName, type FunctionArgs, type FunctionReference, type Functi
 import { useEffect, useState } from "react"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { EDGE_QUERIES, edgeQueryUrl } from "./edge-queries"
+import { usePublicRead } from "./public-reads"
 
 /** Answers already fetched in this tab, so a second component asking the same read paints at once. */
 const edgeAnswers = new Map<string, unknown>()
@@ -29,20 +30,25 @@ function fetchEdge(url: string): Promise<unknown> {
 }
 
 /**
- * `useQuery` for a public read, painted first from Vercel's edge cache (/api/q). Convex's live subscription starts at
- * the same time and wins as soon as it answers, so values stay live after the first paint. Sandbox pages and reads not
- * in EDGE_QUERIES behave exactly like `useQuery`.
+ * `useQuery` for a public read. One that Convex publishes to the CDN (PUBLISHED_READS) comes from there alone and opens
+ * no subscription unless its copy fails (public-reads.ts). The other EDGE_QUERIES are painted first from Vercel's edge
+ * cache (/api/q) while Convex's live subscription starts, which wins as soon as it answers. Sandbox pages and every
+ * other read behave exactly like `useQuery`.
  */
 export function useFastQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: FunctionArgs<Query> | "skip",
   { persist = false }: { persist?: boolean } = {},
 ): FunctionReturnType<Query> | undefined {
-  const live = useQuery(query, args as never) as FunctionReturnType<Query> | undefined
-  const kept = useDeviceCopy(persist && args !== "skip" ? `${getFunctionName(query)}:${args === "skip" ? "" : JSON.stringify(args)}` : null, args === "skip" ? undefined : live)
   const sandbox = useIsSandbox()
   const name = getFunctionName(query)
-  const url = args === "skip" || sandbox || !EDGE_QUERIES.has(name) ? null : edgeQueryUrl(name, args as Record<string, unknown>)
+  const published = usePublicRead(name, args === "skip" || sandbox ? null : (args as Record<string, unknown>))
+  const fromEdge = published !== null && published.status !== "failed"
+  const subscribed = useQuery(query, (fromEdge ? "skip" : args) as never) as FunctionReturnType<Query> | undefined
+  const copy = published && published.status !== "loading" ? (published.value as FunctionReturnType<Query> | undefined) : undefined
+  const live = fromEdge ? copy : (subscribed ?? copy)
+  const kept = useDeviceCopy(persist && args !== "skip" ? `${getFunctionName(query)}:${args === "skip" ? "" : JSON.stringify(args)}` : null, args === "skip" ? undefined : live)
+  const url = args === "skip" || sandbox || published !== null || !EDGE_QUERIES.has(name) ? null : edgeQueryUrl(name, args as Record<string, unknown>)
   const [edge, setEdge] = useState<{ url: string; value: unknown } | null>(null)
 
   useEffect(() => {

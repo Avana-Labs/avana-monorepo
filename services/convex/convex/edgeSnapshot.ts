@@ -51,9 +51,23 @@ export const publish = internalAction({
       ["collateralMarkets:listLite", {}, () => ctx.runQuery(api.collateralMarkets.listLite, {})],
       ["collateralMarkets:listForWallet", { chainId }, () => ctx.runQuery(api.collateralMarkets.listForWallet, { chainId })],
     ];
+    // What every page needs and rarely changes travels in the explorers copy, so a page reads all of it at once and opens
+    // no subscription for it (webapp/app/lib/convex/edge-queries.ts CONFIG_READS).
+    const config: [string, () => Promise<unknown>][] = [
+      ["deployments:clocks", () => ctx.runQuery(api.deployments.clocks, {})],
+      ["frontendFee:getConfig", () => ctx.runQuery(api.frontendFee.getConfig, {})],
+      ["fx:getFxRates", () => ctx.runQuery(api.fx.getFxRates, {})],
+    ];
+    const also = async () => {
+      const answers = await Promise.allSettled(config.map(([, read]) => read()));
+      return Object.fromEntries(config.flatMap(([name], i) => {
+        const answer = answers[i]!;
+        return answer.status === "fulfilled" ? [[edgeSnapshotPath(name, {}), answer.value ?? null]] : [];
+      }));
+    };
     const results = await Promise.allSettled(
       reads.map(async ([name, args, read]) => {
-        const body = JSON.stringify({ value: (await read()) ?? null, at: Date.now() });
+        const body = JSON.stringify({ value: (await read()) ?? null, at: Date.now(), ...(name === "deployments:explorers" ? { also: await also() } : {}) });
         await putPublic(token, edgeSnapshotPath(name, args), body);
       }),
     );
