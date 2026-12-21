@@ -26,8 +26,7 @@ vi.mock("convex/react", () => ({
   useAction: () => vi.fn(),
   useConvexAuth: () => ({ isAuthenticated: false }),
 }))
-vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => ({ readContract }) }))
-vi.mock("@/app/lib/chain/visible-interval", () => ({ everyWhileVisible: () => () => {} }))
+vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => ({ readContract, getBlockNumber: async () => 100n }) }))
 vi.mock("@/app/lib/activity/use-wallet-activity", () => ({ useWalletActivity: () => ({ rows: [] }) }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLendSessionContext: () => ({
