@@ -5,12 +5,18 @@ import { AskAIPageClient } from "../ask-ai-page-client"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
+/** The reads the page must not wait for: the quota, the profile and the archived chats. */
+const sideReads = vi.hoisted(() => ({ answered: true }))
 
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: (_query: unknown, args: unknown) =>
-    args === "skip" ? undefined : { used: 0, limit: 20, resetsAt: Date.now() + 60_000 },
-  usePaginatedQuery: () => ({ results: [], status: threadListStatus.value, loadMore: vi.fn() }),
+    args === "skip" || !sideReads.answered ? undefined : { used: 0, limit: 20, resetsAt: Date.now() + 60_000 },
+  usePaginatedQuery: (_query: unknown, args: { status: string }) => ({
+    results: [],
+    status: args.status === "archived" && !sideReads.answered ? "LoadingFirstPage" : threadListStatus.value,
+    loadMore: vi.fn(),
+  }),
   useMutation: () => async () => ({ threadId: "thread-test", title: "New Chat" }),
 }))
 
@@ -21,6 +27,7 @@ vi.mock("@convex-dev/agent/react", () => ({
 afterEach(() => {
   cleanup()
   threadListStatus.value = "Exhausted"
+  sideReads.answered = true
   window.sessionStorage.clear()
 })
 
@@ -45,6 +52,14 @@ describe("AskAIPageClient", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
+  })
+
+  it("lets a wallet without chats type before the quota, the profile and the archived chats answer", () => {
+    sideReads.answered = false
+    render(<AskAIPageClient />)
+
+    expect(screen.queryByTestId("ask-ai-loading-body")).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toBeEnabled()
   })
 
   it("reopening a stored chat shows the message skeleton with the composer at the bottom, no starter chips", () => {

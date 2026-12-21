@@ -249,6 +249,7 @@ export function buildFinancialCard(
       const productRows = [
         ["Lend", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
+        ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
@@ -678,13 +679,11 @@ export function AskAIPageClient({
     api.askAI.turnQueue,
     resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
   )
-  const threadListsReady = threadPageStatus !== "LoadingFirstPage" && archivedPageStatus !== "LoadingFirstPage"
+  // The page waits only for what decides which chat it opens: the chat list and, for a wallet with chats, the last one
+  // viewed (the effect below picks it). The rest fills in place, so nobody waits for it to type (S7-88): the open
+  // chat's messages over their skeleton, the archived chats, the quota.
   const selectionReady = draftThread || threads.length === 0 || Boolean(resolvedActiveThreadId)
-  const selectedThreadReady =
-    !resolvedActiveThreadId || (messagePageStatus !== "LoadingFirstPage" && turnQueue !== undefined)
-  const profileReady = !siwe?.wallet || walletProfile !== undefined
-  const initialDataReady =
-    threadListsReady && selectionReady && selectedThreadReady && quota !== undefined && profileReady
+  const initialDataReady = threadPageStatus !== "LoadingFirstPage" && selectionReady
   const [hasInitialized, setHasInitialized] = useState(false)
   const contentReady = hasInitialized || initialDataReady
 

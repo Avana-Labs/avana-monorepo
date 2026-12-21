@@ -7,6 +7,7 @@ import {
   Brain,
   ChartLine,
   ChevronRight,
+  Droplets,
   FlaskConical,
   Gauge,
   Landmark,
@@ -30,11 +31,13 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { loopsOutsideBorrow } from "@/app/portfolio-2/loop-groups"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { Dialog } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SheetContent } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { AskAIProposalPreview, type AskAIProposal } from "./ask-ai-action-proposal"
 import { useAskAIContextUsage } from "./ask-ai-environment-store"
@@ -56,25 +59,15 @@ const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-
 // On a short desktop window the rows and gaps tighten so the whole column fits without scrolling (Josue, 21 Dec).
 const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9 lg:[@media(max-height:900px)]:min-h-7`
 const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
-const ROW_VALUE_CLASS = "ml-auto shrink-0 truncate text-[13px] tabular-nums text-muted-foreground"
+const ROW_VALUE_CLASS = "ml-auto min-w-0 text-right text-[13px] tabular-nums text-muted-foreground"
 
 const usd = (value: number) => formatChartValue("usd", value)
-/** Key figures in a narrow column: $617.7K, not a clipped $617,670.40. */
-const compactUsd = (value: number) =>
-  Math.abs(value) >= 10_000
-    ? new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        notation: "compact",
-        maximumFractionDigits: 1,
-      }).format(value)
-    : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
 
 /** The panel's wallet figures under Settings → Hide balances: dots, as on Portfolio. Health factors stay. */
 function useWalletAmount() {
   const hidden = useOptionalDisplayPreferences()?.showDollarAmounts === false
-  return (value: number) => (hidden ? ASK_AI_AMOUNT_MASK : compactUsd(value))
+  return (value: number) => (hidden ? ASK_AI_AMOUNT_MASK : usd(value))
 }
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
@@ -105,7 +98,7 @@ function PanelRow({
   return (
     <div className={cn(STATIC_ROW_CLASS, className)} {...props}>
       <Icon aria-hidden className={ROW_ICON_CLASS} />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="shrink-0 whitespace-nowrap">{label}</span>
       {value != null ? <span className={ROW_VALUE_CLASS}>{value}</span> : null}
     </div>
   )
@@ -122,7 +115,7 @@ const DUST_USD = 0.005
 
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
-  const { figures, lend, borrow, loops, wallet, umbrella } = usePortfolioFigures(walletId)
+  const { heroFigures: figures, figuresPending, lend, borrow, loops, wallet, unpledged, umbrella } = usePortfolioFigures(walletId)
   const sandbox = useIsSandbox()
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
@@ -156,6 +149,10 @@ export function usePositionSummary() {
   const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
   const groups: PositionGroup[] = [
     { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
+    // The wallet's LPs no market holds yet: part of the net value above, so they need a row.
+    ...(unpledged.pools.length > 0
+      ? [{ key: "lps", label: "Unpledged LPs", count: unpledged.pools.length, usd: sum(unpledged.pools.map((pool) => pool.row.valueUsd)) }]
+      : []),
     { key: "lend", label: "Lend", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
     { key: "borrow", label: "Borrow", count: borrowDebts.length, usd: sum(borrowDebts.map((row) => row.usd)) },
     {
@@ -167,7 +164,7 @@ export function usePositionSummary() {
     // The wallet's Umbrella stakes (17 Dec: a 100 GHO stake had no row here).
     { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
   ]
-  return { walletId, figures, positions, debts, supplies, groups }
+  return { walletId, figures, pending: figuresPending, positions, debts, supplies, groups }
 }
 
 export function positionQuestion(row: PositionRow) {
@@ -227,7 +224,7 @@ function EnvironmentSection() {
       <Section title={t("Settings")}>
         <div className={STATIC_ROW_CLASS}>
           <Mic aria-hidden className={ROW_ICON_CLASS} />
-          <label htmlFor={voiceId} className="min-w-0 flex-1 truncate">
+          <label htmlFor={voiceId} className="min-w-0 flex-1">
             {t("Voice input")}
           </label>
           <Switch
@@ -240,7 +237,7 @@ function EnvironmentSection() {
         </div>
         <div className={STATIC_ROW_CLASS}>
           <Brain aria-hidden className={ROW_ICON_CLASS} />
-          <label htmlFor={memoryId} className="min-w-0 flex-1 truncate">
+          <label htmlFor={memoryId} className="min-w-0 flex-1">
             {t("Memory")}
           </label>
           <Switch
@@ -289,6 +286,7 @@ export function AskAIPositionContent() {
 
 const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
   wallet: Wallet,
+  lps: Droplets,
   lend: PiggyBank,
   borrow: Landmark,
   loop: Repeat,
@@ -297,10 +295,10 @@ const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
 
 function SessionPositionContent() {
   const { t } = useTranslation()
-  const { walletId, figures, groups } = usePositionSummary()
+  const { walletId, figures, pending, groups } = usePositionSummary()
   const amount = useWalletAmount()
   const hf = figures.lowestHealthFactor
-  const hasDebt = figures.borrowedUsd >= DUST_USD
+  const hasDebt = !pending && figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
@@ -321,16 +319,16 @@ function SessionPositionContent() {
                 <HealthFactorPositionBar value={hf} className="mt-2.5" heightClassName="h-1" />
               </div>
             ) : null}
-            <dl className={cn("grid grid-cols-3 gap-3", hasDebt && "border-t border-border/50 pt-3")}>
+            <dl className={cn("flex justify-between gap-3", hasDebt && "border-t border-border/50 pt-3")}>
               {[
                 [t("Net value"), figures.netValueUsd],
                 [t("Supplied"), figures.suppliedUsd],
                 [t("Borrowed"), figures.borrowedUsd],
               ].map(([label, value]) => (
                 <div key={label as string} className="min-w-0">
-                  <dt className="truncate text-[12px] leading-4 text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 truncate text-[15px] font-medium leading-5 tabular-nums text-foreground">
-                    {amount(value as number)}
+                  <dt className="text-[12px] leading-4 text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 text-[15px] font-medium leading-5 tabular-nums text-foreground">
+                    {pending ? <Skeleton className="h-4 w-14" /> : <FitFigure value={amount(value as number)} />}
                   </dd>
                 </div>
               ))}
@@ -354,7 +352,7 @@ function SessionPositionContent() {
                   {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
                 </>
               }
-              value={amount(group.usd)}
+              value={pending ? <Skeleton className="h-4 w-14" /> : <FitFigure value={amount(group.usd)} />}
               data-testid="ask-ai-position-row"
             />
           ))}
@@ -372,10 +370,10 @@ export function AskAIPositionChip({ className }: { className?: string }) {
 function SessionPositionChip({ className }: { className?: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const { walletId, figures } = usePositionSummary()
+  const { walletId, figures, pending } = usePositionSummary()
   const amount = useWalletAmount()
   if (!walletId) return null
-  const hasDebt = figures.borrowedUsd >= DUST_USD
+  const hasDebt = !pending && figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? figures.lowestHealthFactor : null)
   return (
     <>
@@ -397,7 +395,7 @@ function SessionPositionChip({ className }: { className?: string }) {
             </span>
           </>
         ) : null}
-        <span className="tabular-nums">{amount(figures.netValueUsd)}</span>
+        {pending ? <Skeleton className="h-4 w-16" /> : <span className="tabular-nums">{amount(figures.netValueUsd)}</span>}
         <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>

@@ -13,6 +13,7 @@ import {
   type SandboxSnapshot,
 } from "../../convex/lib/askAI/sandboxSnapshot"
 import { compactPortfolioContext, scopeMarketReference } from "../../convex/askAIAgent"
+import { toCentsTotals } from "../../convex/askAITools"
 
 /** The run wallet on 17 Dec: one $1,500 USDC/USDT pledge with $49.98 GHO owed, health factor 27.01, a 100 GHO stake. */
 const wallet: SandboxSnapshot = {
@@ -70,6 +71,21 @@ describe("Ask AI answers from the wallet's own position read (17 Dec run)", () =
       marketId: "sepolia-market-1-1",
       assetId: "sepolia-market-1-1:gho",
     })
+  })
+
+  it("counts a chain loop once: its Borrow account already holds it", () => {
+    const loop = { pair: "Smart · USDC / USDT", collateralUsd: 1_500, debtUsd: 49.98, debtSymbol: "GHO", healthFactor: 27.01 }
+    const looped: SandboxSnapshot = { ...wallet, netValueUsd: 2_238.1, loops: [loop] }
+    expect(sandboxPositionRisk(looped).engine.borrow).toMatchObject({ collateralValueUsd: 1_500, totalBorrowedUsd: 49.98 })
+    expect(sandboxPortfolio(looped).totals.borrowNetValueUsd).toBe(1_450.02)
+    expect(sandboxStress(looped, [{ symbol: "ETH", change: -0.2 }]).stress.positions).toHaveLength(1)
+    // The Sandbox keeps loops beside its Borrow accounts, so there both count.
+    expect(sandboxPositionRisk({ ...looped, source: "sandbox" }).engine.borrow.collateralValueUsd).toBe(3_000)
+  })
+
+  it("says the Portfolio's net value, with the Umbrella stake as its own part and not as liquid", () => {
+    const totals = toCentsTotals(sandboxPortfolio(wallet).totals)
+    expect(totals).toMatchObject({ netValueUsd: 216_296.77, umbrellaNetValueUsd: 99.97, liquidNetValueUsd: 214_058.67 })
   })
 
   it("keeps Sandbox figures marked simulated", () => {

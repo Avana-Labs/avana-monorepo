@@ -16,7 +16,7 @@ export type AskAIFinancialResult = {
   columns?: string[]
   /**
    * `icons`: the row's token (one) or pair (two), drawn before its name as in the app's market lists. `href`: the
-   * market's page; the whole row opens it. `tag`: a small label after the name ("Preview", "Aave reference").
+   * market's page; the whole row opens it. `tag`: a small label after the name ("Reference": a market of another protocol).
    */
   rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string }>
 }
@@ -36,7 +36,7 @@ function RowName({ row }: { row: NonNullable<AskAIFinancialResult["rows"]>[numbe
       ) : first ? (
         <ActionTokenIcon symbol={first} size="sm" />
       ) : null}
-      <span className="min-w-0 truncate font-medium text-foreground">{row.cells[0]}</span>
+      <span className="min-w-0 font-medium text-foreground">{row.cells[0]}</span>
       {row.tag ? (
         <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
       ) : null}
@@ -95,7 +95,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
               index === 0 && result.metrics.length > 1 && "sm:col-span-2",
             )}
           >
-            <dt className="truncate text-xs text-muted-foreground">{metric.label}</dt>
+            <dt className="text-xs text-muted-foreground">{metric.label}</dt>
             <dd
               className={cn(
                 "mt-1 flex flex-wrap items-baseline gap-2 font-medium tabular-nums text-foreground",

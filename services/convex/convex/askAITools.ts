@@ -34,7 +34,8 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
   }
   const parts = ["lendNetValueUsd", "borrowNetValueUsd", "liquidNetValueUsd"] as const
   if (parts.every((key) => typeof rounded[key] === "number")) {
-    rounded.netValueUsd = toCents(parts.reduce((sum, key) => sum + (rounded[key] as number), 0))
+    const staked = typeof rounded.umbrellaNetValueUsd === "number" ? rounded.umbrellaNetValueUsd : 0
+    rounded.netValueUsd = toCents(parts.reduce((sum, key) => sum + (rounded[key] as number), staked))
   }
   return rounded as T
 }
