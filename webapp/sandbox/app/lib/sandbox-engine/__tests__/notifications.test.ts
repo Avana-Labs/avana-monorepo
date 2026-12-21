@@ -337,6 +337,17 @@ describe("Sandbox notification functions", () => {
     expect(await list()).toEqual([expect.objectContaining({ title: "Supply confirmed", body: "USDC · $40.00", read: false })])
   })
 
+  it("takes the app's alert settings on list and unreadCount", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({
+      transactions: [ledgerRow({ intentId: "withdraw-1", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 500, at: NOW - 60_000 })],
+    })
+    const off = { ...DEFAULT_FEED_ALERTS, transactionUpdates: false }
+    expect(await engine.runQuery("wallet/notifications:list", { wallet: WALLET, limit: 100, alerts: off })).toEqual([])
+    expect(await engine.runQuery("wallet/notifications:unreadCount", { wallet: WALLET, alerts: off })).toBe(0)
+    expect(await engine.runQuery("wallet/notifications:unreadCount", { wallet: WALLET })).toBe(1)
+  })
+
   it("alerts on a loop from its live health, not the figure stored when it opened", async () => {
     vi.spyOn(Date, "now").mockImplementation(() => NOW)
     const loopRow = {
