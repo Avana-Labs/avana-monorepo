@@ -715,6 +715,8 @@ export function LoopActionPageClient({
               receiptContext: {
                 ...success.receiptContext,
                 platformFeeUsd: result.feeIncluded ? quote.platformFee.usd : 0,
+                // Every receipt of a loop shows its pair, as the Activity row and the rebuilt receipt do.
+                iconPair: market.pairLabel,
               },
             }
           : success,

@@ -224,6 +224,29 @@ describe("ActionSuccessStage explorer link", () => {
     expect(stored[MINED]).toMatchObject({ symbol: "USDC", pairSymbol: "USDT" })
   })
 
+  it("heads a Loop's receipt with its pair, though its amount is the debt token", async () => {
+    const loop = {
+      ...success(MINED, 11155111),
+      title: "Loop successful",
+      receiptContext: {
+        verb: "Debt added",
+        amountLabel: "41.24 GHO",
+        rateLabel: "Borrow APR",
+        rateValue: "3.90%",
+        marketValue: "",
+        iconPair: "USDC / GHO",
+      },
+    }
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage success={loop} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(await screen.findByText("41.24 GHO")).toBeInTheDocument()
+    const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
+    expect(stored[MINED]).toMatchObject({ symbol: "USDC", pairSymbol: "GHO" })
+  })
+
   it("gives a simulated Sandbox hash no explorer link", async () => {
     render(
       <DisplayPreferencesProvider>

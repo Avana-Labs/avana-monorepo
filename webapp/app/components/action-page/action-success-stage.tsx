@@ -69,6 +69,7 @@ export function ActionSuccessStage({
   // A removed LP's two payouts ("250.03 USDC + 249.94 USDT") show both tokens too.
   const TWO_TOKENS = /([A-Za-z][A-Za-z0-9.-]*)\s\+\s\S+\s([A-Za-z][A-Za-z0-9.-]*)$/
   const pairMatch =
+    receipt?.iconPair?.trim().match(PAIR) ??
     receipt?.amountLabel.match(PAIR) ??
     receipt?.amountLabel.match(TWO_TOKENS) ??
     (tokenAmount ? null : receipt?.marketValue?.trim().match(PAIR))

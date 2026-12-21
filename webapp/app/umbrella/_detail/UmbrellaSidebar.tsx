@@ -162,6 +162,8 @@ export function UmbrellaSidebar({
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
   const [claimed, setClaimed] = useState<ClaimedReward[]>([])
+  // What a claim took, as its review showed it: the receipt leads with it, since the transaction carries no amount.
+  const [claimedSummary, setClaimedSummary] = useState<{ label: string; usd: number | null } | null>(null)
   const entry = session.entries.find((item) => item.id === marketId) ?? session.entries[0]
   const market = entry?.market
   const position = entry?.position
@@ -401,7 +403,10 @@ export function UmbrellaSidebar({
     if (network.isWrongNetwork && !(await network.switchToTarget())) return
     resetWalletStepProgress()
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
-    if (tab === "claim") setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
+    if (tab === "claim") {
+      setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
+      setClaimedSummary({ label: claimLabel, usd: claimValue ?? null })
+    }
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
 
@@ -411,6 +416,8 @@ export function UmbrellaSidebar({
     setCooldownTyped(false)
     setReview(false)
   }
+
+  const claimReceipt = currentTransaction?.action === "claim" ? claimedSummary : null
 
   const confirmedTitle = ({ action, amount }: UmbrellaTransaction) => {
     const messages = {
@@ -438,12 +445,24 @@ export function UmbrellaSidebar({
         success={{
           title: confirmedTitle(currentTransaction),
           // One receipt style with lend and swap: the amount and what happened, no Sandbox note.
-          description: currentTransaction.amount
-            ? `${tokenAmount(currentTransaction.amount, decimals, market.symbol)} processed.`
-            : confirmedTitle(currentTransaction),
+          description: claimReceipt
+            ? `${claimReceipt.label} processed.`
+            : currentTransaction.amount
+              ? `${tokenAmount(currentTransaction.amount, decimals, market.symbol)} processed.`
+              : confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
-          receiptContext: currentTransaction.amount
+          receiptContext: claimReceipt
+            ? {
+                verb: activeTitle,
+                amountLabel: claimReceipt.label,
+                amountUsd: claimReceipt.usd ?? undefined,
+                rateLabel: "",
+                rateValue: "",
+                marketValue: preview.marketValue,
+                platformFeeUsd: ((claimReceipt.usd ?? 0) * frontendFeeBps(UMBRELLA_FEE_ACTIONS.claim ?? "")) / 10_000 || undefined,
+              }
+            : currentTransaction.amount
             ? {
                 verb: activeTitle,
                 amountLabel: tokenAmount(currentTransaction.amount, decimals, market.symbol),
