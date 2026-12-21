@@ -28,7 +28,7 @@ export function HomeWorkspaceCard({
   return (
     <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
       <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card">
-        <div className="flex items-center justify-between gap-2">
+        <div className="relative flex items-center justify-between gap-2">
           <ActionWorkspaceTabs
             className="flex-1"
             items={HOME_MODE_ITEMS.map((item) => ({ id: item.value, label: item.label }))}
@@ -38,7 +38,10 @@ export function HomeWorkspaceCard({
             withIcons
             revealLabels
           />
-          <NetworkBadge size="compact" />
+          {/* Above the row on a phone: beside it, it covered the fifth tab at 375 px (SM-1). */}
+          <div className="absolute bottom-full right-0 mb-2 sm:static sm:mb-0">
+            <NetworkBadge size="compact" />
+          </div>
         </div>
 
         <div className="mt-3 flex flex-col gap-2">{children}</div>
