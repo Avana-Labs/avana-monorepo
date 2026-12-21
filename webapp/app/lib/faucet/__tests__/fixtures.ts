@@ -26,6 +26,7 @@ export const PERMIT2 = at(0xf3)
 const STATE_VIEW = at(0xf4)
 export const WRAPPER = at(0xf5)
 const LOOP_HOOK = at(0xf6)
+const RISK = at(0xe8)
 const VAULT = { 1: at(0xe1), 3: at(0xe3), 4: at(0xe4) } as const
 export const TOKENIZATION = at(0xd1)
 export const STAKE_TOKEN = at(0xd2)
@@ -62,9 +63,9 @@ function marketsOf(): Market[] {
 export const manifest: LpManifest = {
   chainId: CHAIN_ID,
   integrations: [
-    { integrationId: 1, kind: "uniswap-v3", lpVault: VAULT[1] },
-    { integrationId: 3, kind: "uniswap-v4", lpVault: VAULT[3] },
-    { integrationId: 4, kind: "uniswap-v2", lpVault: VAULT[4] },
+    { integrationId: 1, kind: "uniswap-v3", lpVault: VAULT[1], riskModule: RISK },
+    { integrationId: 3, kind: "uniswap-v4", lpVault: VAULT[3], riskModule: RISK },
+    { integrationId: 4, kind: "uniswap-v2", lpVault: VAULT[4], riskModule: RISK },
   ],
   markets: marketsOf(),
   external: [
@@ -93,6 +94,8 @@ export const ABI = parseAbi([
   "function tickSpacing() view returns (int24)",
   "function slot0() view returns (uint160, int24, uint16, uint16, uint16, uint8, bool)",
   "function poolKey(bytes32 poolId) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks))",
+  "function marketsOf(bytes32 pool) view returns ((uint256 fullRange, uint256 customRange))",
+  "function getMarket(uint256 marketId) view returns ((bytes32 pool, address spoke, address vaultToken, address lpOracle, uint256 reserveId, uint256 priceReserveId0, uint256 priceReserveId1, int24 bandLower, int24 bandUpper, uint16 ltvBps, uint8 unitDecimals, uint8 kind, bool active))",
   "function EXECUTOR() view returns (address)",
   "function getSlot0(bytes32 poolId) view returns (uint160, int24, uint24, uint24)",
   "function POSITIONS() view returns (address)",
@@ -130,6 +133,8 @@ export interface WorldOptions {
   /** False on a faucet wallet that has not approved anything yet. */
   readonly approved?: boolean
   readonly tick?: number
+  /** Every pool listed again on the chain with this Custom range, as market 9000 + its first one's id. */
+  readonly relisted?: { readonly lower: number; readonly upper: number }
   /** Sends the node refuses, by the address they go to. */
   readonly refuse?: (tx: Sent) => Error | null
   /** Transactions whose receipt never comes, and ones that revert, by nonce. */
@@ -165,6 +170,22 @@ export function world(options: WorldOptions = {}) {
       const m = manifest.markets.find((x) => same(x.pool, id))!
       const [currency0, currency1] = m.tokens as [Address, Address]
       return encodeFunctionResult({ abi: ABI, functionName: "poolKey", result: { currency0, currency1, fee: 100, tickSpacing: 1, hooks: m.name.includes("loop") ? LOOP_HOOK : at(0) } })
+    }
+    if (is("marketsOf(bytes32)")) {
+      const [id] = decodeFunctionData({ abi: ABI, data }).args as [Hex]
+      const idOf = (kind: string) => BigInt(manifest.markets.find((x) => same(x.pool, id) && x.kind === kind)?.marketId ?? 0)
+      const custom = idOf("custom-range")
+      return encodeFunctionResult({ abi: ABI, functionName: "marketsOf", result: { fullRange: idOf("full-range"), customRange: options.relisted && custom ? 9_000n + custom : custom } })
+    }
+    if (is("getMarket(uint256)")) {
+      const [id] = decodeFunctionData({ abi: ABI, data }).args as [bigint]
+      const listed = manifest.markets.find((x) => x.marketId === String(id > 9_000n ? id - 9_000n : id))!
+      const band = id > 9_000n ? options.relisted! : { lower: listed.bandLower, upper: listed.bandUpper }
+      return encodeFunctionResult({
+        abi: ABI,
+        functionName: "getMarket",
+        result: { pool: listed.pool as Hex, spoke: at(1), vaultToken: at(1), lpOracle: at(1), reserveId: 0n, priceReserveId0: 0n, priceReserveId1: 0n, bandLower: band.lower, bandUpper: band.upper, ltvBps: 0, unitDecimals: 18, kind: 1, active: true },
+      })
     }
     if (is("EXECUTOR()") && same(to, LOOP_HOOK)) return encodeFunctionResult({ abi: ABI, functionName: "EXECUTOR", result: at(1) })
     if (is("POSITIONS()")) return encodeFunctionResult({ abi: ABI, functionName: "POSITIONS", result: WRAPPER })

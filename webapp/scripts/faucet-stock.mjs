@@ -10,8 +10,9 @@
  *   node scripts/faucet-stock.mjs --manifest <release manifest.json> --wallet <faucet wallet address> [--grants 1000]
  *
  * The RPC is FAUCET_RPC_URL (or --rpc). A grant needs each token's wallet line (GRANT_TOKENS: whole tokens, or USD at
- * the token's "<SYMBOL> / USD (primary)" feed price today) plus LP_LINES positions of LP_USD_EACH (app/lib/faucet/lp-mint.ts)
- * at that price. Only the grant's tokens are stocked: they are every test token of the world.
+ * the token's "<SYMBOL> / USD (primary)" feed price today), its share of the LPs at that price (LP_USD_EACH in each LP
+ * that has the token, app/lib/faucet/lp-mint.ts) and, for GHO and USDC, the Umbrella stake (app/lib/faucet/stake.ts).
+ * Only the grant's tokens are stocked: they are every test token of the world.
  */
 import fs from "node:fs"
 import process from "node:process"
@@ -37,25 +38,42 @@ export const WALLET_LINES = {
   cbBTC: { usd: 12_500 },
   tBTC: { usd: 12_500 },
 }
-/** At most one LP line per kind: Loop, Uniswap v3, Uniswap v4, Slipstream. */
-export const LP_LINES = 4
 export const LP_USD_EACH = 1_000
+/** Every wallet stakes one of the assets Umbrella takes; each is stocked as if all wallets took it. */
+export const STAKE = { symbols: ["GHO", "USDC"], amount: "500" }
+
+/**
+ * The LPs one grant can hold of each token: a wallet gets about half of a Borrow section's pairs
+ * (app/lib/faucet/held-set.ts), one LP per pair and Spoke, so half of the pairs that have the token, rounded up.
+ */
+export function lpLinesOf(markets, symbolOf) {
+  const pairs = new Map()
+  for (const market of markets) {
+    const symbols = market.tokens.map((token) => symbolOf(token)).filter(Boolean)
+    if (symbols.length !== 2) continue
+    pairs.set(`${String(market.spoke).toLowerCase()}:${[...symbols].sort().join("/")}`, symbols)
+  }
+  const count = {}
+  for (const symbols of pairs.values()) for (const symbol of symbols) count[symbol] = (count[symbol] ?? 0) + 1
+  return Object.fromEntries(Object.entries(count).map(([symbol, n]) => [symbol, Math.ceil(n / 2)]))
+}
 
 /** Token units of `usd` dollars at `price` (8 decimals). */
 const unitsOf = (usd, decimals, price) => (BigInt(Math.round(usd * 100)) * 10n ** BigInt(decimals) * 10n ** 8n) / (price * 100n)
 
 /**
- * One row per token: the units one grant needs (its wallet line, plus the LP lines' USD at `price`, 8 decimals, when it
- * has one) and what the faucet wallet must be sent to cover `grants` grants. `held` and the result are in token units.
+ * One row per token: the units one grant needs (its wallet line, the USD of `lpLines` LPs at `price`, 8 decimals, when
+ * it has one, and the stake) and what the faucet wallet must be sent to cover `grants` grants. `held` and the result are in token units.
  * A token with no wallet line needs nothing; a USD line needs a price.
  */
-export function stockRow({ symbol, decimals, price, held, grants }) {
+export function stockRow({ symbol, decimals, price, held, grants, lpLines }) {
   const line = WALLET_LINES[symbol]
   if (line === undefined) return { symbol, perGrant: 0n, target: 0n, held, send: 0n }
   const priced = price !== undefined && price > 0n
   if (line.usd !== undefined && !priced) throw new Error(`${symbol}: its wallet line is in USD and it has no primary USD feed`)
   let perGrant = line.amount !== undefined ? parseUnits(line.amount, decimals) : unitsOf(line.usd, decimals, price)
-  if (priced) perGrant += unitsOf(LP_LINES * LP_USD_EACH, decimals, price)
+  if (priced) perGrant += unitsOf(lpLines * LP_USD_EACH, decimals, price)
+  if (STAKE.symbols.includes(symbol)) perGrant += parseUnits(STAKE.amount, decimals)
   const target = perGrant * BigInt(grants)
   return { symbol, perGrant, target, held, send: target > held ? target - held : 0n }
 }
@@ -93,6 +111,9 @@ async function main() {
   const feedOf = (symbol) => external.find((e) => e.group === "feed" && e.name === `${symbol} / USD (primary)`)?.address
   const deployer = manifest.deployer ? getAddress(manifest.deployer) : undefined
 
+  const symbolOf = (token) => external.find((e) => e.group === "token" && e.address.toLowerCase() === token.toLowerCase())?.name
+  const lpLines = lpLinesOf(manifest.markets ?? [], symbolOf)
+
   const rows = []
   const commands = []
   for (const t of external.filter((e) => e.group === "token" && e.standIn)) {
@@ -103,11 +124,12 @@ async function main() {
     const held = await client.readContract({ address: token, abi: TOKEN, functionName: "balanceOf", args: [wallet] })
     const feed = feedOf(t.name)
     const price = feed ? (await client.readContract({ address: getAddress(feed), abi: FEED, functionName: "latestRoundData" }))[1] : undefined
-    const row = stockRow({ symbol: t.name, decimals, price, held, grants })
+    const row = stockRow({ symbol: t.name, decimals, price, held, grants, lpLines: lpLines[t.name] ?? 0 })
     if (row.perGrant === 0n) continue
     const by = getAddress(minter)
     rows.push({
       token: t.name,
+      LPs: lpLines[t.name] ?? 0,
       held: formatUnits(row.held, decimals),
       [`for ${grants} grants`]: formatUnits(row.target, decimals),
       send: formatUnits(row.send, decimals),

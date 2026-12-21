@@ -140,7 +140,7 @@ describe("faucetGrants", () => {
     // The market is not indexed yet (no band): left out.
     expect(await t.query(api.faucetGrants.chainManifest, { secret, chainId: CHAIN_ID })).toEqual({
       chainId: CHAIN_ID,
-      integrations: [{ integrationId: 1, kind: "uniswap-v3", lpVault: a }],
+      integrations: [{ integrationId: 1, kind: "uniswap-v3", lpVault: a, riskModule: a }],
       markets: [],
       external: [{ group: "token", name: "USDC", address: a, standIn: true }],
     });

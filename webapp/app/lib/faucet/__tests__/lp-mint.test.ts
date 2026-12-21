@@ -97,6 +97,28 @@ describe("planLp", () => {
     expect(args[0].tickUpper).toBeLessThan(WIDE.upper)
   })
 
+  // S7-105: the band the manifest still names is no longer the one a pledge is routed to.
+  it("mints inside the range the chain lists now, even one the manifest does not know yet", async () => {
+    const { rpc } = world({ relisted: { lower: -101, upper: 100 } })
+    const rows = await lpRows(rpc, manifest)
+    const plan = await planLp(rpc, manifest, rows.find((r) => r.name === "USDC / DAI · Uniswap v3 LP")!.pools[0]!, SIGNER, WALLET)
+    const { args } = decodeFunctionData({ abi: UNI_NPM, data: plan.rounds[1]![0]!.data })
+    expect(args[0]).toMatchObject({ tickLower: -81, tickUpper: 80 })
+    const loop = await planLp(rpc, manifest, rows.find((r) => r.name === "USDC / DAI · Uniswap v4 Loop LP")!.pools[0]!, SIGNER, WALLET)
+    expect(loop.detail).toContain("on ticks [-81, 80]")
+  })
+
+  it("fails the line, to be retried, when the chain cannot say which range is listed", async () => {
+    const { rpc } = world()
+    const busy = { request: async (args: Parameters<typeof rpc.request>[0]) => {
+      const data = (args.params?.[0] as { data?: string } | undefined)?.data ?? ""
+      if (data.startsWith(toFunctionSelector("marketsOf(bytes32)"))) throw new Error("429")
+      return rpc.request(args)
+    } }
+    const row = (await lpRows(rpc, manifest)).find((r) => r.name === "USDC / DAI · Uniswap v3 LP")!
+    await expect(planLp(busy, manifest, row.pools[0]!, SIGNER, WALLET)).rejects.toThrow("429")
+  })
+
   it("approves once for good when the faucet wallet has not", async () => {
     const { rpc } = world({ approved: false })
     const rows = await lpRows(rpc, manifest)

@@ -38,7 +38,13 @@ const MINTED_VENUES: readonly string[] = Object.keys(VENUE_NAMES)
 /** The manifest fields the LP lines read: Convex's `faucetGrants.chainManifest`. */
 export interface LpManifest {
   readonly chainId: number
-  readonly integrations: readonly { readonly integrationId: number; readonly kind: string; readonly lpVault: string }[]
+  readonly integrations: readonly {
+    readonly integrationId: number
+    readonly kind: string
+    readonly lpVault: string
+    /** Absent from an older Convex. */
+    readonly riskModule?: string
+  }[]
   readonly markets: readonly {
     readonly marketId: string
     readonly name: string
@@ -129,6 +135,10 @@ const V2_PAIR = parseAbi([
 ])
 const V2_VAULT = parseAbi(["function POSITIONS() view returns (address)"])
 const V2_WRAPPER = parseAbi(["function wrap(address pair, uint256 amount, address to) returns (uint256 tokenId)"])
+const RISK_MODULE = parseAbi([
+  "function marketsOf(bytes32 pool) view returns ((uint256 fullRange, uint256 customRange))",
+  "function getMarket(uint256 marketId) view returns ((bytes32 pool, address spoke, address vaultToken, address lpOracle, uint256 reserveId, uint256 priceReserveId0, uint256 priceReserveId1, int24 bandLower, int24 bandUpper, uint16 ltvBps, uint8 unitDecimals, uint8 kind, bool active))",
+])
 const LOOP_HOOK = parseAbi(["function EXECUTOR() view returns (address)"])
 const STATE_VIEW = parseAbi(["function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)"])
 const PERMIT2 = parseAbi([
@@ -303,6 +313,32 @@ export function rowOfMarket(rows: readonly LpRow[], ref: string): { row: LpRow; 
   return undefined
 }
 
+/**
+ * The pool with the two markets RiskModule.routeOf uses now (S7-105). A pool listed again with a narrower Custom range
+ * routes to that one only: an LP minted on the old band of a manifest not loaded since could never be pledged.
+ */
+export async function withLiveMarkets(rpc: Rpc, m: LpManifest, pool: LpPool): Promise<LpPool> {
+  const listed = pool.markets[0]!
+  const riskModule = m.integrations.find((x) => x.integrationId === listed.integrationId)?.riskModule
+  if (!riskModule) return pool
+  const now = await read<{ fullRange: bigint; customRange: bigint }>(rpc, riskModule, RISK_MODULE, "marketsOf", [listed.pool])
+  const known = (id: bigint) => pool.markets.find((market) => market.marketId === String(id))
+  const full = known(now.fullRange)
+  const markets: ManifestMarket[] = full ? [full] : []
+  if (now.customRange !== 0n) {
+    const live = await read<{ bandLower: number; bandUpper: number; active: boolean }>(rpc, riskModule, RISK_MODULE, "getMarket", [now.customRange])
+    markets.push({
+      ...(known(now.customRange) ?? listed),
+      marketId: String(now.customRange),
+      kind: "custom-range",
+      bandLower: Number(live.bandLower),
+      bandUpper: Number(live.bandUpper),
+      open: live.active && known(now.customRange)?.open !== false,
+    })
+  }
+  return markets.length > 0 ? { ...pool, markets } : pool
+}
+
 /** The share of a Custom range left free on each side of a granted position. */
 const BAND_MARGIN = 0.1
 
@@ -359,9 +395,10 @@ async function permit2Approval(rpc: Rpc, permit2: Address, token: Address, owner
 /**
  * The transactions of one position of `pool` for `wallet`: LP_USD_EACH of each pool token (priced at the manifest's
  * primary USD feeds), the approvals the faucet wallet does not have yet, and the position, minted with the wallet as its
- * owner on the ticks pickRange gives. Reads only: the tokens are supplied, and the transactions sent, by the grant.
+ * owner on the ticks pickRange gives in the markets the chain routes to now. Reads only: the tokens are supplied, and the transactions sent, by the grant.
  */
-export async function planLp(rpc: Rpc, m: LpManifest, pool: LpPool, signer: Address, wallet: Address, asked?: ManifestMarket): Promise<LinePlan> {
+export async function planLp(rpc: Rpc, m: LpManifest, listed: LpPool, signer: Address, wallet: Address, asked?: ManifestMarket): Promise<LinePlan> {
+  const pool = await withLiveMarkets(rpc, m, listed)
   const poolId = pool.markets[0]!.pool
   const poolAddress = getAddress(`0x${poolId.slice(-40)}`)
   const key = pool.venue === "uniswap-v4" ? (pool.key ?? (await read<PoolKey>(rpc, pool.lpVault, V4_VAULT, "poolKey", [poolId]))) : undefined

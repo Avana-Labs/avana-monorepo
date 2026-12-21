@@ -231,7 +231,7 @@ export const chainManifest = query({
     }
     return {
       chainId,
-      integrations: (d.integrations ?? []).map((x) => ({ integrationId: x.integrationId, kind: x.kind, lpVault: x.lpVault })),
+      integrations: (d.integrations ?? []).map((x) => ({ integrationId: x.integrationId, kind: x.kind, lpVault: x.lpVault, riskModule: x.riskModule })),
       markets,
       external: (d.external ?? []).map((e) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
     };
