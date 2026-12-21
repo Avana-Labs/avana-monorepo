@@ -19,23 +19,31 @@ export function setConnectedWalletReader(read: () => string | undefined): void {
   readConnectedWallet = read
 }
 
-export const siweConfig: SIWEConfig = {
-  getNonce: async () => {
-    const res = await fetch("/api/siwe/nonce", { cache: "no-store" })
-    if (!res.ok) throw new Error("Could not get a sign-in nonce.")
-    const { nonce } = (await res.json()) as { nonce: string }
-    return nonce
-  },
+async function fetchNonce(): Promise<string> {
+  const res = await fetch("/api/siwe/nonce", { cache: "no-store" })
+  if (!res.ok) throw new Error("Could not get a sign-in nonce.")
+  const { nonce } = (await res.json()) as { nonce: string }
+  return nonce
+}
 
-  createMessage: ({ nonce, address, chainId }) =>
+/** Stands in for a nonce while the wallet is signed in; the message then asks for its own. */
+const NONCE_WHEN_NEEDED = "when-needed"
+
+export const siweConfig: SIWEConfig = {
+  // ConnectKit asks for a nonce on every page and every 5 minutes, signed in or not. A signed-in wallet signs nothing,
+  // so it gets one only if it is asked to sign in again (S7-109).
+  getNonce: async () => (getSiweSession() ? NONCE_WHEN_NEEDED : fetchNonce()),
+
+  // ConnectKit awaits this, though its type says a plain string.
+  createMessage: (async ({ nonce, address, chainId }) =>
     buildSiweMessage({
       address,
       domain: window.location.host,
       uri: window.location.origin,
-      nonce,
+      nonce: nonce === NONCE_WHEN_NEEDED ? await fetchNonce() : nonce,
       issuedAt: new Date().toISOString(),
       chainId,
-    }),
+    })) as unknown as SIWEConfig["createMessage"],
 
   verifyMessage: async ({ message, signature }) => {
     const res = await fetch("/api/siwe/verify", {

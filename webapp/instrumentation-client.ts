@@ -11,6 +11,10 @@ import {
   scheduleSentryLoad,
 } from "@/app/lib/monitoring/sentry-client"
 
+// zod tests for `eval` once per page to compile its parsers. Our CSP refuses it, so every page raised a blocked-eval issue
+// and posted it to /monitoring as an error (S7-108, S7-109). Set here, before any page code builds a schema.
+;(globalThis as { __zod_globalConfig?: { jitless?: boolean } }).__zod_globalConfig ??= { jitless: true }
+
 scheduleSentryLoad()
 
 export const onRouterTransitionStart = forwardRouterTransitionStart
