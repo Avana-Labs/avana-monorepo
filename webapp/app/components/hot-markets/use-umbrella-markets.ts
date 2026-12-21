@@ -10,18 +10,23 @@ export type UmbrellaMarketFigures = { id: string; symbol: string; apyPct: number
 
 const NONE: UmbrellaMarketFigures[] = []
 
-/** Sandbox: the markets the Sandbox's Umbrella page lists (its session's order), from that session. */
-function useSandboxUmbrellaMarkets(): UmbrellaMarketFigures[] {
+/** The stake markets, and whether they are still being read (Hot markets holds its rows meanwhile). */
+export type UmbrellaMarketsState = { markets: UmbrellaMarketFigures[]; loading: boolean }
+
+/** Sandbox: the markets the Sandbox's Umbrella page lists (its session's order), from that session once it hydrated. */
+function useSandboxUmbrellaMarkets(): UmbrellaMarketsState {
   const umbrella = useSandboxSessions()?.umbrella
   return useMemo(() => {
-    if (!umbrella?.markets) return NONE
+    const loading = umbrella != null && umbrella.isHydrated === false
+    if (!umbrella?.markets) return { markets: NONE, loading }
     const markets = umbrella.markets as Record<string, { symbol: string; apy: number; totalStakedUsd: number } | undefined>
-    return umbrella.marketOrder.flatMap((id) => {
+    const rows = umbrella.marketOrder.flatMap((id) => {
       const market = markets[id]
       return market
         ? [{ id, symbol: market.symbol, apyPct: market.apy, tvlUsd: market.totalStakedUsd, active: true }]
         : []
     })
+    return { markets: rows, loading }
   }, [umbrella])
 }
 
@@ -29,7 +34,7 @@ function useSandboxUmbrellaMarkets(): UmbrellaMarketFigures[] {
  * A chain network: its Umbrella deployments' stake markets, read from the chain once per visit by a module loaded only
  * then (`umbrella-chain-markets.ts`), so a Sandbox page or a page without Umbrella never loads the reader.
  */
-function useChainUmbrellaMarkets(chainId: number | null): UmbrellaMarketFigures[] {
+function useChainUmbrellaMarkets(chainId: number | null): UmbrellaMarketsState {
   // The read is kept with the chain it was made for, so a network switch never shows another network's markets.
   const [read, setRead] = useState<{ chainId: number; markets: UmbrellaMarketFigures[] } | null>(null)
 
@@ -41,17 +46,24 @@ function useChainUmbrellaMarkets(chainId: number | null): UmbrellaMarketFigures[
       .then((markets) => {
         if (current) setRead({ chainId, markets })
       })
-      .catch(() => undefined)
+      // A failed read lists no stake market rather than holding the rows forever.
+      .catch(() => {
+        if (current) setRead({ chainId, markets: NONE })
+      })
     return () => {
       current = false
     }
   }, [chainId])
 
-  return read !== null && read.chainId === chainId ? read.markets : NONE
+  const done = read !== null && read.chainId === chainId
+  return useMemo(
+    () => ({ markets: done ? read.markets : NONE, loading: chainId !== null && !done }),
+    [chainId, done, read],
+  )
 }
 
 /** The Umbrella stake markets of the tab's network: the Sandbox's own, or the chain's deployments read live. */
-export function useUmbrellaMarkets(): UmbrellaMarketFigures[] {
+export function useUmbrellaMarkets(): UmbrellaMarketsState {
   const mode = useNetworkMode()
   const sandbox = useSandboxUmbrellaMarkets()
   const chainId = mode && mode !== "sandbox" ? (networkModeFor(mode).chainId ?? null) : null
