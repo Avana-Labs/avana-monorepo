@@ -22,3 +22,9 @@ export function serverRpcUrls(key: ChainKey): string[] {
   const free = key === "ethereum" ? process.env.RPC_ETHEREUM_FREE : process.env.RPC_BASE_FREE
   return [free ?? "", serverRpcUrl(key) ?? ""].join(",").split(",").map((u) => u.trim()).filter(Boolean)
 }
+
+/** The keyless free node(s) alone (RPC_ETHEREUM_FREE / RPC_BASE_FREE): what the relay uses when the paid node is off. */
+export function serverFreeRpcUrls(key: ChainKey): string[] {
+  const free = key === "ethereum" ? process.env.RPC_ETHEREUM_FREE : process.env.RPC_BASE_FREE
+  return (free ?? "").split(",").map((u) => u.trim()).filter(Boolean)
+}
