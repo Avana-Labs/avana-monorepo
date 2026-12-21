@@ -6,6 +6,7 @@ import { appendServerRiskSnapshot } from "../sandbox/transactions"
 import {
   applyFeedState,
   buildFeed,
+  DEFAULT_FEED_ALERTS,
   liveLoopHealthFactor,
   stepHealthAlerts,
   type FeedNames,
@@ -228,6 +229,30 @@ describe("Sandbox notification feed", () => {
     expect(items).toEqual([
       expect.objectContaining({ kind: "health", title: "Health factor is low", body: "AAVE / GHO · 1.32", href: "/loop" }),
     ])
+  })
+
+  it("follows Settings → Alerts: the health level and which kinds show", () => {
+    const alerts = { ...DEFAULT_FEED_ALERTS }
+    const kinds = (records: FeedRecords, a: typeof alerts) => buildFeed(records, NOW, a).map((item) => item.kind)
+    // Transaction updates and Rewards ready off: only cooldowns and health alerts remain.
+    expect(new Set(kinds(starterRecords(), { ...alerts, transactionUpdates: false, rewardsReady: false }))).toEqual(new Set(["cooldown"]))
+    // A loop at 1.8 is above the default 1.5 but below a level of 2.
+    const loop = starterRecords({
+      transactions: [],
+      tranches: [],
+      loops: [{ marketSlug: "aave-gho", status: "open", healthFactor: 1.8, openedAt: START, lastUpdatedAt: NOW - HOUR }],
+    })
+    expect(kinds(loop, alerts)).not.toContain("health")
+    expect(kinds(loop, { ...alerts, healthFactorBelow: 2 })).toContain("health")
+    // Liquidation risk off hides that alert; the health alert still shows.
+    const risky = starterRecords({
+      transactions: [],
+      tranches: [],
+      loops: [{ marketSlug: "aave-gho", status: "open", healthFactor: 1.02, openedAt: START, lastUpdatedAt: NOW - HOUR }],
+    })
+    expect(kinds(risky, alerts)).toContain("liquidation-risk")
+    expect(kinds(risky, { ...alerts, liquidationRisk: false })).toEqual(["health"])
+    expect(stepHealthAlerts({ health: false, risk: false }, 1.8, 2).health).toBe(true)
   })
 
   it("applies single reads, Mark all read and Clear All", () => {

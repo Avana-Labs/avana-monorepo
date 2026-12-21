@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import type { OptimisticLocalStore } from "convex/browser"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
 
 const state = vi.hoisted(() => ({
   sandbox: false,
@@ -62,7 +63,8 @@ describe("useNotificationFeed in Sandbox", () => {
     const { useNotificationFeed } = await loadModule()
     const { result } = renderHook(() => useNotificationFeed())
     expect(result.current.wallet).toBe(SANDBOX_WALLET)
-    expect(state.queryArgs.at(-1)).toEqual({ wallet: SANDBOX_WALLET, limit: 100 })
+    // The engine builds the feed on each read, so it is given Settings → Alerts to apply.
+    expect(state.queryArgs.at(-1)).toEqual({ wallet: SANDBOX_WALLET, limit: 100, alerts: DEFAULT_APP_SETTINGS.alerts })
   })
 
   it("marks a notification read at once and in the engine", async () => {

@@ -110,6 +110,53 @@ export const HEALTH_ALERT_BELOW = 1.5
 export const LIQUIDATION_RISK_BELOW = 1.05
 const REARM_MARGIN = 0.1
 
+/**
+ * Settings → Alerts, as the app passes them to `list` and `unreadCount` (the backend reads the same fields from the
+ * wallet profile, lib/notifications.ts `alertAllowed`): the health alert level, and which kinds show. Health alerts and
+ * cooldowns always show.
+ */
+export type FeedAlerts = {
+  healthFactorBelow: number
+  liquidationRisk: boolean
+  rewardsReady: boolean
+  rateChanges: boolean
+  transactionUpdates: boolean
+}
+
+export const DEFAULT_FEED_ALERTS: FeedAlerts = {
+  healthFactorBelow: HEALTH_ALERT_BELOW,
+  liquidationRisk: true,
+  rewardsReady: true,
+  rateChanges: false,
+  transactionUpdates: true,
+}
+
+const alertsValidator = v.optional(
+  v.object({
+    healthFactorBelow: v.number(),
+    liquidationRisk: v.boolean(),
+    rewardsReady: v.boolean(),
+    rateChanges: v.boolean(),
+    transactionUpdates: v.boolean(),
+  }),
+)
+
+function alertAllowed(kind: string, alerts: FeedAlerts): boolean {
+  switch (kind) {
+    case "tx":
+    case "tx-failed":
+      return alerts.transactionUpdates
+    case "liquidation-risk":
+      return alerts.liquidationRisk
+    case "rewards-ready":
+      return alerts.rewardsReady
+    case "rate-change":
+      return alerts.rateChanges
+    default:
+      return true
+  }
+}
+
 /** The backend's `list` limits and unread cap. */
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 100
@@ -310,14 +357,18 @@ const NOTHING_NOTIFIED: Notified = { health: false, risk: false }
  * The backend's alert rule (alerts.ts `nextHealthState`): each alert fires when health crosses below its level, and
  * fires again only after health has recovered past the level plus the margin.
  */
-export function stepHealthAlerts(prev: Notified, hf: number): { next: Notified; health: boolean; risk: boolean } {
+export function stepHealthAlerts(
+  prev: Notified,
+  hf: number,
+  threshold: number = HEALTH_ALERT_BELOW,
+): { next: Notified; health: boolean; risk: boolean } {
   const next = { ...prev }
   let health = false
   let risk = false
-  if (hf < HEALTH_ALERT_BELOW) {
+  if (hf < threshold) {
     health = !prev.health
     next.health = true
-  } else if (hf >= HEALTH_ALERT_BELOW + REARM_MARGIN) next.health = false
+  } else if (hf >= threshold + REARM_MARGIN) next.health = false
   if (hf < LIQUIDATION_RISK_BELOW) {
     risk = !prev.risk
     next.risk = true
@@ -343,7 +394,7 @@ function healthItem(id: string, kind: "health" | "liquidation-risk", body: strin
  * own account (credit-engine `calculateMarketCreditMetrics`), so one market's low health is not hidden by another's
  * on the same Spoke. A snapshot written before markets were recorded falls back to its Spokes.
  */
-function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames): FeedItem[] {
+function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames, threshold: number): FeedItem[] {
   const items: FeedItem[] = []
   const notified = new Map<string, Notified>()
   for (const snapshot of [...snapshots].sort((a, b) => a.at - b.at)) {
@@ -362,7 +413,7 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
     for (const account of accounts) {
       seen.add(account.key)
       const hf = healthOf(account.healthFactorWad)
-      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf)
+      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf, threshold)
       notified.set(account.key, step.next)
       const body = line(account.name, hf.toFixed(2))
       if (step.health) items.push(healthItem(`health:${account.key}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
@@ -377,11 +428,13 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
 }
 
 /** Loop alerts from each open loop's health after its last action. */
-function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames): FeedItem[] {
+function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: FeedAlerts): FeedItem[] {
   const items: FeedItem[] = []
   for (const loop of loops) {
-    if (loop.status !== "open" || typeof loop.healthFactor !== "number" || loop.healthFactor >= HEALTH_ALERT_BELOW) continue
-    const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW ? "liquidation-risk" : "health"
+    if (loop.status !== "open" || typeof loop.healthFactor !== "number") continue
+    if (loop.healthFactor >= alerts.healthFactorBelow && loop.healthFactor >= LIQUIDATION_RISK_BELOW) continue
+    // With Liquidation risk off, a loop that low still gets the health alert, as the backend sends both.
+    const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW && alerts.liquidationRisk ? "liquidation-risk" : "health"
     const body = line(names.market("multiply", loop.marketSlug) ?? loop.marketSlug, loop.healthFactor.toFixed(2))
     items.push(healthItem(`${kind}:loop:${loop.marketSlug}:${loop.lastUpdatedAt}`, kind, body, "/loop", loop.lastUpdatedAt))
   }
@@ -419,18 +472,21 @@ function starterHistory(startAt: number): FeedItem[] {
   ]
 }
 
-/** Every item of the wallet's feed at `now`; `applyFeedState` orders them and applies the read marks. */
-export function buildFeed(records: FeedRecords, now: number): FeedItem[] {
+/**
+ * Every item of the wallet's feed at `now` that the wallet's alert settings let through; `applyFeedState` orders them
+ * and applies the read marks.
+ */
+export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts = DEFAULT_FEED_ALERTS): FeedItem[] {
   const startAt = sessionStartAt(records.transactions)
   const items: FeedItem[] = [
     ...records.transactions.flatMap((tx) => transactionItem(tx, records.names) ?? []),
     ...cooldownItems(records.tranches, now),
-    ...borrowHealthItems(records.riskSnapshots, records.names),
-    ...loopHealthItems(records.loops, records.names),
+    ...borrowHealthItems(records.riskSnapshots, records.names, alerts.healthFactorBelow),
+    ...loopHealthItems(records.loops, records.names, alerts),
     ...(startAt === null ? [] : starterHistory(startAt)),
   ]
   return items
-    .filter((item) => item.createdAt <= now)
+    .filter((item) => item.createdAt <= now && alertAllowed(item.kind, alerts))
     .map((item) => ({ ...item, readByDefault: item.readByDefault ?? (startAt !== null && item.createdAt <= startAt) }))
 }
 
@@ -535,9 +591,9 @@ async function readState(ctx: Ctx, wallet: string) {
     .unique()
 }
 
-async function readRows(ctx: Ctx, wallet: string) {
+async function readRows(ctx: Ctx, wallet: string, alerts?: FeedAlerts) {
   const [records, state] = await Promise.all([readRecords(ctx, wallet), readState(ctx, wallet)])
-  return { rows: applyFeedState(buildFeed(records, Date.now()), state), state }
+  return { rows: applyFeedState(buildFeed(records, Date.now(), alerts), state), state }
 }
 
 async function writeState(ctx: MutationCtx, wallet: string, current: { _id: string } | null, next: FeedState) {
@@ -558,10 +614,11 @@ export const list = query({
     category: v.optional(v.string()),
     search: v.optional(v.string()),
     limit: v.optional(v.number()),
+    alerts: alertsValidator,
   },
   handler: async (ctx, args): Promise<NotificationRow[]> => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const { rows } = await readRows(ctx, wallet)
+    const { rows } = await readRows(ctx, wallet, args.alerts)
     const requested = Number.isFinite(args.limit) ? Math.floor(args.limit as number) : DEFAULT_LIMIT
     const limit = Math.min(Math.max(requested, 1), MAX_LIMIT)
     const needle = args.search?.trim().toLowerCase().slice(0, 100) ?? ""
@@ -576,10 +633,10 @@ export const list = query({
 })
 
 export const unreadCount = query({
-  args: { wallet: v.string() },
+  args: { wallet: v.string(), alerts: alertsValidator },
   handler: async (ctx, args): Promise<number> => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const { rows } = await readRows(ctx, wallet)
+    const { rows } = await readRows(ctx, wallet, args.alerts)
     return Math.min(rows.filter((row) => !row.read).length, UNREAD_CAP)
   },
 })
