@@ -19,7 +19,10 @@ import {
   type WalletControlSize,
 } from "@/app/components/wallet-control-shared"
 import { Button } from "@/components/ui/button"
+import { parkSiweSession } from "@/app/lib/siwe/auth-store"
 import { setSiweSigning } from "@/app/lib/siwe/signing-state"
+import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { requestWalletDisconnect } from "@/app/lib/web3/wallet-disconnect-request"
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
@@ -63,6 +66,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const { consumeAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
+  const sessionWallet = useSiweToken()?.wallet
 
   // The latest SIWE handle, for the timers below (its identity changes between renders).
   const siweRef = useRef(siwe)
@@ -156,6 +160,21 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   return (
     <ConnectKitButton.Custom>
       {({ isConnected, show, truncatedAddress, ensName, address }) => {
+        if (!isConnected && sessionWallet && !panelOpen) {
+          // The page knows its signed-in wallet while the SDK is still restoring it (S7-07: the header read "Connect" for
+          // about 3 s after each full page load). Its pill stays, as `IdleWalletControl` drew it; a wallet that does not
+          // come back parks the session, and then this is Connect.
+          return (
+            <AccountPanelMenu
+              size={size}
+              address={sessionWallet}
+              onDisconnect={() => {
+                requestWalletDisconnect()
+                parkSiweSession()
+              }}
+            />
+          )
+        }
         if (!isConnected) {
           // Always the same label: a "Connecting…" label only resized the button (shifting the
           // mobile header) without telling the user anything the open panel does not.
