@@ -86,10 +86,25 @@ function spacedPair(name: string): string {
     .join(" / ")
 }
 
+const FEE = /\d+(?:\.\d+)?%/
+
+/** The pool's kind, as short as its venue allows: a Uniswap version, Aerodrome's Slipstream, Balancer's reCLAMM. */
+function poolKind(place: string): string | null {
+  const uniswap = place.match(/uniswap\s*(v\d)/)
+  if (uniswap) return uniswap[1]!
+  if (/slipstream/.test(place)) return "Slipstream"
+  if (/reclamm/.test(place)) return "reCLAMM"
+  if (/\bstable/.test(place)) return "Stable"
+  if (/\bvolatile/.test(place)) return "Volatile"
+  if (/\bcorrelated/.test(place)) return "Correlated"
+  return null
+}
+
 /**
- * An LP's pair and pool detail from its market's name, venue and fee tier: "v4 · 0.01% fee tier" on Uniswap, the
- * weights ("80/20 weighted", taken out of the name) on a Balancer weighted pool, "Stable pool" or "Volatile pool" where
- * the venue names one, else the fee tier, else nothing. On a Uniswap pool a band's range takes the fee tier's place.
+ * An LP's two lines, short enough never to be cut, the same on every Portfolio row and in every picker: the pair alone,
+ * then the pool's kind and fee tier ("v3 · 0.30%", "Slipstream · 0.05%", "Stable · 0.05%"), or a weighted pool's
+ * weights ("80/20 weighted", taken out of the name). The venue's logo stands for its name. On a Uniswap pool a band's
+ * range takes the fee tier's place ("v3 · Full range"). `feeTier` may be any text that ends in the fee.
  */
 export function lpPoolLabel({
   name,
@@ -106,20 +121,14 @@ export function lpPoolLabel({
   const weights = name.trim().match(WEIGHTS)?.[1]
   const pair = spacedPair(weights ? name.trim().slice(weights.length).trim() : name)
   const place = (venue ?? "").toLowerCase()
-  const fee = feeTier?.trim() || null
+  const fee = feeTier?.match(FEE)?.[0] ?? null
   if (weights) return { pair, detail: { key: "{weights} weighted", vars: { weights } } }
-  const uniswap = place.match(/uniswap\s*(v\d)/)
-  if (uniswap) {
-    const version = uniswap[1]!
-    if (range) return { pair, detail: { key: "{version} · {range}", vars: { version, range } } }
-    if (fee) return { pair, detail: { key: "{version} · {fee} fee tier", vars: { version, fee } } }
-    return { pair, detail: { key: "{version}", vars: { version } } }
-  }
-  if (/\bstable/.test(place)) return { pair, detail: { key: "Stable pool" } }
-  if (/\bvolatile/.test(place)) return { pair, detail: { key: "Volatile pool" } }
-  if (/\bcorrelated/.test(place)) return { pair, detail: { key: "Correlated pool" } }
+  const kind = poolKind(place)
+  if (kind && range && /uniswap/.test(place)) return { pair, detail: { key: "{version} · {range}", vars: { version: kind, range } } }
+  if (kind && fee) return { pair, detail: { key: "{kind} · {fee}", vars: { kind, fee } } }
+  if (kind) return { pair, detail: { key: kind } }
   if (range) return { pair, detail: { key: range } }
-  if (fee) return { pair, detail: { key: "{fee} fee tier", vars: { fee } } }
+  if (fee) return { pair, detail: { key: fee } }
   return { pair, detail: null }
 }
 

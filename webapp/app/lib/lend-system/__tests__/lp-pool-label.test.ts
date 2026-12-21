@@ -12,7 +12,7 @@ describe("lpPoolLabel", () => {
   it("names a Uniswap pool's version and fee tier, or its band's range", () => {
     expect(text({ name: "USDC / USDT", venue: "Uniswap v4 LPs", feeTier: "0.01%" })).toEqual([
       "USDC / USDT",
-      "v4 · 0.01% fee tier",
+      "v4 · 0.01%",
     ])
     expect(text({ name: "WBTC / WETH", venue: "Uniswap v3 Blue-Chip LPs", feeTier: "0.30%", range: "Full range" })).toEqual([
       "WBTC / WETH",
@@ -32,15 +32,22 @@ describe("lpPoolLabel", () => {
     ])
   })
 
-  it("says Stable or Volatile pool where the venue names one, else the fee tier", () => {
-    expect(text({ name: "USDC / DAI", venue: "Aerodrome Basic Stable LPs", feeTier: "0.05%" })[1]).toBe("Stable pool")
+  it("names Stable, Volatile, Slipstream and reCLAMM pools with their fee tier, never the long venue", () => {
+    expect(text({ name: "USDC / DAI", venue: "Aerodrome Basic Stable LPs", feeTier: "0.05%" })[1]).toBe("Stable · 0.05%")
     expect(text({ name: "AERO / USDC", venue: "Aerodrome Basic Volatile LPs", feeTier: "0.30%" })[1]).toBe(
-      "Volatile pool",
+      "Volatile · 0.30%",
     )
     expect(text({ name: "WETH / cbBTC", venue: "Aerodrome Slipstream Blue-Chip LPs", feeTier: "0.05%" })[1]).toBe(
-      "0.05% fee tier",
+      "Slipstream · 0.05%",
     )
-    expect(text({ name: "WETH / USDC", venue: "Balancer reCLAMM LPs" })).toEqual(["WETH / USDC", ""])
+    expect(text({ name: "WETH / USDC", venue: "Balancer reCLAMM LPs" })).toEqual(["WETH / USDC", "reCLAMM"])
+    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1%")
+    expect(text({ name: "WETH / USDC", venue: "Some DEX" })[1]).toBe("")
+  })
+
+  it("reads the same as the pickers", () => {
+    const input = { name: "WETH / USDC", venue: "Uniswap v3 Blue-Chip LPs", feeTier: "Uniswap v3 Blue-Chip LPs 0.30%" }
+    expect(text(input)).toEqual(["WETH / USDC", "v3 · 0.30%"])
   })
 
   it("translates the key and each value in it", () => {
