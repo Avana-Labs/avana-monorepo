@@ -159,7 +159,7 @@ describe("AccountAction", () => {
     expect(link.querySelector("svg")?.outerHTML).toBe(container.innerHTML)
   })
 
-  it("opens the row's other actions, each with its icon, from the more button beside it", () => {
+  it("opens the row's other actions, each with its icon, from the more button beside it", async () => {
     render(
       <AccountAction
         href="/actions/loop/loop"
@@ -174,8 +174,9 @@ describe("AccountAction", () => {
       />,
     )
     const more = screen.getByRole("button", { name: "Manage WETH / USDC" })
-    fireEvent.pointerDown(more, { button: 0, ctrlKey: false, pointerType: "mouse" })
-    const items = screen.getAllByRole("menuitem")
+    // The Radix menu loads on the first click and opens itself.
+    fireEvent.click(more)
+    const items = await screen.findAllByRole("menuitem")
     expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close", "More information"])
     expect(items[1]!.getAttribute("href")).toBe("/actions/loop/close")
     for (const item of items) expect(item.querySelector("svg")).not.toBeNull()
