@@ -2630,7 +2630,7 @@ const dict: TranslationDictionary = {
   "{left} of {limit} Ask AI questions left today.": "आज Ask AI के {limit} में से {left} सवाल बचे हैं।",
   "Alert me below": "इससे नीचे अलर्ट करें",
   "Balanced": "संतुलित",
-  "Tight": "सख़्त",
+  "Tight": "नज़दीकी",
   "Preview alert": "अलर्ट प्रीव्यू",
   "Stop preview": "प्रीव्यू रोकें",
   "Connect a wallet to see what needs you.": "जानने के लिए वॉलेट कनेक्ट करें कि किस चीज़ को आपकी ज़रूरत है।",

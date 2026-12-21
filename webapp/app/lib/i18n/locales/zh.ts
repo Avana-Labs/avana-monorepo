@@ -2646,7 +2646,7 @@ const dict: TranslationDictionary = {
   "{left} of {limit} Ask AI questions left today.": "今天还剩 {left}/{limit} 次 Ask AI 提问。",
   "Alert me below": "低于此值时提醒",
   "Balanced": "均衡",
-  "Tight": "紧凑",
+  "Tight": "贴近",
   "Preview alert": "预览提醒",
   "Stop preview": "停止预览",
   "Connect a wallet to see what needs you.": "连接钱包，查看需要你处理的事项。",

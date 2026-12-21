@@ -637,7 +637,7 @@ const dict: TranslationDictionary = {
   "The live portfolio fetch kept failing. Try again to re-run the client fetch without leaving the dashboard.":
     "La récupération du portefeuille en direct a continué d'échouer. Réessayez pour relancer la récupération côté client sans quitter le tableau de bord.",
   "Good morning": "Bonjour",
-  "Good afternoon": "Bon après-midi",
+  "Good afternoon": "Bonjour",
   "Good evening": "Bonsoir",
   Earnings: "Gains",
   Breadcrumb: "Fil d'Ariane",
@@ -2420,7 +2420,7 @@ const dict: TranslationDictionary = {
   "{venue} health is {hf} ({band})": "La santé de {venue} est de {hf} ({band})",
   "≈ {amount} a year": "≈ {amount} par an",
   "Good morning, {name}": "Bonjour, {name}",
-  "Good afternoon, {name}": "Bon après-midi, {name}",
+  "Good afternoon, {name}": "Bonjour, {name}",
   "Good evening, {name}": "Bonsoir, {name}",
   "Across 1 Spoke": "Sur 1 Spoke",
   "{from}–{to} of {total}": "{from}–{to} sur {total}",

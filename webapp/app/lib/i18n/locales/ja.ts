@@ -2664,7 +2664,7 @@ const dict: TranslationDictionary = {
   "{left} of {limit} Ask AI questions left today.": "本日のAsk AIの質問は残り{left}/{limit}回です。",
   "Alert me below": "下回ったら通知",
   "Balanced": "バランス",
-  "Tight": "ぎりぎり",
+  "Tight": "狭め",
   "Preview alert": "アラートを試す",
   "Stop preview": "プレビュー終了",
   "Connect a wallet to see what needs you.": "ウォレットを接続すると、対応が必要なものが表示されます。",
