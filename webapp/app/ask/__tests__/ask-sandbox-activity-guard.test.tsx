@@ -6,7 +6,7 @@ vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
   usePortfolioFigures: () => ({
     summary: { ready: true, walletBalanceUsd: 10 },
     lend: { loaded: true, data: { investments: [] } },
-    borrow: { loaded: true, groups: [] },
+    borrow: { loaded: true, groups: [], session: { state: { accounts: {}, markets: {} } } },
     loops: { rows: [] },
     wallet: { loaded: true, holdings: [{ symbol: "GHO", balance: 10, valueUsd: 10 }] },
     umbrella: { rows: [], totalUsd: 0, loaded: true },

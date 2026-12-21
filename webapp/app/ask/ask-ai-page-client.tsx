@@ -41,7 +41,7 @@ import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { SandboxPortfolioSnapshotSource } from "./sandbox-portfolio-snapshot"
+import { SandboxPortfolioSnapshotSource, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
 
 type PendingTurn = {
   id: string
@@ -650,7 +650,11 @@ export function AskAIPageClient({
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
   // A guest's Ask AI mounts no wallet session (product-runtime-providers.tsx).
-  const hasSession = useContext(AvanaIdentityContext) !== null
+  const identity = useContext(AvanaIdentityContext)
+  const hasSession = identity !== null
+  // A connected wallet (or the Sandbox's) has positions to wait for; a guest's question is sent at once.
+  const walletConnectedRef = useRef(false)
+  walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
@@ -841,7 +845,9 @@ export function AskAIPageClient({
         // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
         // field still takes every other turn.
         const turn = askAiMemory ? { ...base, memory: true } : base
-        const sandboxSnapshot = sandboxSnapshotRef.current
+        const sandboxSnapshot = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
+          expected: walletConnectedRef.current,
+        })
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
@@ -849,7 +855,10 @@ export function AskAIPageClient({
         if (sandboxSnapshot) {
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
-          const { source: _source, umbrella: _umbrella, ...older } = sandboxSnapshot
+          // A backend from before the unpledged LPs still gets everything else.
+          const beforeLps = snapshotForOlderBackend(sandboxSnapshot)
+          attempts.push({ ...base, sandboxSnapshot: beforeLps })
+          const { source: _source, umbrella: _umbrella, ...older } = beforeLps
           const olderRows = {
             ...older,
             borrow: older.borrow.map(({ marketId: _marketId, ...row }) => ({
@@ -871,7 +880,7 @@ export function AskAIPageClient({
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            const older = /sandboxSnapshot|activity|memory|source|umbrella|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
+            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
             if (!older || index === attempts.length - 1) throw error
           }
         }

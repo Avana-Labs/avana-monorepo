@@ -22,6 +22,23 @@ export const sandboxSnapshotValidator = v.object({
   umbrella: v.optional(
     v.array(v.object({ symbol: v.string(), amount: v.number(), valueUsd: v.number(), inCooldown: v.optional(v.boolean()) })),
   ),
+  /**
+   * The LPs the wallet holds and has not pledged, one row per market, with the most each could borrow at the app's
+   * safe maximum (health factor 1.10). Absent from tabs before this field, and while the tab is still reading them.
+   */
+  walletLps: v.optional(
+    v.array(
+      v.object({
+        pair: v.string(),
+        venue: v.string(),
+        marketId: v.string(),
+        valueUsd: v.number(),
+        canBorrowUsd: optionalNumber,
+      }),
+    ),
+  ),
+  /** What the tab had not finished reading when the question was sent ("loops", "wallet LPs"): unknown, not zero. */
+  notReadYet: v.optional(v.array(v.string())),
   netValueUsd: v.number(),
   walletUsd: v.number(),
   suppliedUsd: v.number(),
@@ -68,6 +85,8 @@ export const sandboxSnapshotValidator = v.object({
       debtSymbol: v.string(),
       leverage: optionalNumber,
       healthFactor: optionalNumber,
+      /** The Loop market's id: what a Close or Deleverage card for this loop opens on. */
+      marketId: v.optional(v.string()),
     }),
   ),
 })
@@ -104,6 +123,7 @@ const SANDBOX_SIMULATION_UNAVAILABLE =
   "Borrow simulations and stress tests do not run on Sandbox positions in Ask AI yet. The Sandbox Borrow page shows the new health factor before you confirm."
 
 const cents = (usd: number) => Math.round(usd * 100) / 100
+const wholeCents = (usd: number) => Math.floor(Math.round(usd * 1_000_000) / 10_000) / 100
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 
 function lowest(values: ReadonlyArray<number | undefined>): number | null {
@@ -168,7 +188,37 @@ function positionsOf(snapshot: SandboxSnapshot) {
       debtSymbol: row.debtSymbol,
       leverage: row.leverage,
       healthFactor: row.healthFactor ?? null,
+      ...(row.marketId ? { marketId: row.marketId } : {}),
     })),
+  }
+}
+
+/** The LPs an answer lists by name; the totals count every one. */
+export const PLEDGEABLE_ROWS = 20
+
+/**
+ * The wallet's unpledged LPs, largest first: what "which LPs can I pledge" lists and what "how much can I borrow if I
+ * pledge it" answers from. Nothing is said when the tab did not send them, so an unknown is never read as none.
+ */
+export function pledgeableOf(snapshot: SandboxSnapshot) {
+  const unread = snapshot.notReadYet?.length ? { notReadYet: snapshot.notReadYet } : {}
+  if (!snapshot.walletLps) return unread
+  const lps = [...snapshot.walletLps].sort((a, b) => b.valueUsd - a.valueUsd)
+  return {
+    ...unread,
+    unpledgedLps: lps.slice(0, PLEDGEABLE_ROWS).map((row) => ({
+      pair: row.pair,
+      venue: row.venue,
+      marketId: row.marketId,
+      // Cut to whole cents, as the Pledge form fills it: rounded up, the card would ask for more than the LP is worth.
+      valueUsd: wholeCents(row.valueUsd),
+      ...(row.canBorrowUsd !== undefined ? { canBorrowIfPledgedUsd: wholeCents(row.canBorrowUsd) } : {}),
+    })),
+    unpledgedLpTotals: {
+      count: lps.length,
+      valueUsd: cents(sum(lps.map((row) => row.valueUsd))),
+      canBorrowIfPledgedUsd: cents(sum(lps.map((row) => row.canBorrowUsd ?? 0))),
+    },
   }
 }
 
@@ -243,11 +293,12 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       state: "available",
     })),
     loops: positionsOf(snapshot).loops,
+    ...pledgeableOf(snapshot),
   }
 }
 
 export function sandboxBorrowCapacity(snapshot: SandboxSnapshot) {
-  return { ...sandboxBase(snapshot), capacity: borrowFigures(snapshot), ...positionsOf(snapshot) }
+  return { ...sandboxBase(snapshot), capacity: borrowFigures(snapshot), ...positionsOf(snapshot), ...pledgeableOf(snapshot) }
 }
 
 export function sandboxPositionRisk(snapshot: SandboxSnapshot) {

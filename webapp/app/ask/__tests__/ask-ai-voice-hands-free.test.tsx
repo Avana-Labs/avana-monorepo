@@ -334,3 +334,22 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(waveBarHeight(1)).toBe(20)
   })
 })
+
+describe("one message per Send", () => {
+  it("a second press in the instant after Send does not send the same words again", async () => {
+    const press = () => fireEvent.keyDown(screen.getByLabelText("Ask Avana a question"), { key: "Enter" })
+    let pressedAgain = false
+    const onSend = vi.fn(() => {
+      if (pressedAgain) return
+      pressedAgain = true
+      press()
+    })
+    render(<Chat onSend={onSend} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.hear("borrow 5 GHO"))
+    expect(onSend).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(screen.getByLabelText("Send message")))
+    expect(pressedAgain).toBe(true)
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
+})

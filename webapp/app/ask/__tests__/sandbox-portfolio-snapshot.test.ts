@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSandboxSnapshot, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
+import { buildSandboxSnapshot, snapshotForOlderBackend, snapshotWhenRead, walletLpRows, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
 
 const FIGURES: SandboxSnapshotInput["figures"] = {
   netValueUsd: 12_500,
@@ -107,5 +107,52 @@ describe("buildSandboxSnapshot", () => {
     expect(snapshot.wallet).toHaveLength(40)
     expect(snapshot.lowestHealthFactor).toBeUndefined()
     expect(snapshot.lowestHealthWhere).toHaveLength(80)
+  })
+})
+
+describe("the wallet's unpledged LPs", () => {
+  const state = {
+    accounts: { "0xabc": { walletLpBalancesUsd6: { "sepolia-market-3-1": 1_979_715_000n, "sepolia-market-3-7": 2_500_000_000n, dust: 10n, gone: 5_000_000n } } },
+    markets: {
+      "sepolia-market-3-1": { display: { name: "USDC / USDT", venue: "Uniswap v4" }, spokeName: "Uniswap v4 Stable", riskConfig: { collateralFactorWad: 900_000_000_000_000_000n } },
+      "sepolia-market-3-7": { display: { name: "USDC / WETH", venue: "Uniswap v4" }, riskConfig: { collateralFactorWad: 800_000_000_000_000_000n } },
+      dust: { display: { name: "Dust", venue: "x" }, riskConfig: { collateralFactorWad: 0n } },
+    },
+  } as unknown as Parameters<typeof walletLpRows>[0]
+
+  it("reads them from the Borrow session with what each could borrow at a health factor of 1.10", () => {
+    const rows = walletLpRows(state, "0xabc")
+    expect(rows.map((row) => [row.pair, row.venue, row.valueUsd])).toEqual([
+      ["USDC / WETH", "Uniswap v4", 2_500],
+      ["USDC / USDT", "Uniswap v4 Stable", 1_979.715],
+    ])
+    expect(rows[1]!.canBorrowUsd).toBeCloseTo((1_979.715 * 0.9) / 1.1, 6)
+    expect(walletLpRows(state, null)).toEqual([])
+  })
+
+  it("sends an empty list for none, nothing while they load, and drops the field for an older backend", () => {
+    expect(buildSandboxSnapshot(input({ walletLps: [] })).walletLps).toEqual([])
+    const loading = buildSandboxSnapshot(input({ notReadYet: ["wallet LPs"] }))
+    expect("walletLps" in loading).toBe(false)
+    expect(loading.notReadYet).toEqual(["wallet LPs"])
+    const older = snapshotForOlderBackend(buildSandboxSnapshot(input({ walletLps: walletLpRows(state, "0xabc") })))
+    expect("walletLps" in older).toBe(false)
+    expect("marketId" in older.loops[0]!).toBe(false)
+  })
+})
+
+describe("a question sent before the positions have loaded", () => {
+  const snapshot = buildSandboxSnapshot(input())
+  it("waits for them when it is about the asker's money, and sends any other question at once", async () => {
+    let ready: typeof snapshot | null = null
+    setTimeout(() => (ready = snapshot), 40)
+    expect(await snapshotWhenRead(() => ready, "Do I have a loop open?", { expected: true, waitMs: 1_000, everyMs: 5 })).toBe(snapshot)
+    ready = null
+    expect(await snapshotWhenRead(() => ready, "price of ETH", { expected: true, waitMs: 1_000, everyMs: 5 })).toBeNull()
+    expect(await snapshotWhenRead(() => ready, "my loops", { expected: false, waitMs: 1_000, everyMs: 5 })).toBeNull()
+  })
+  it("sends what there is once the wait is over", async () => {
+    const partial = { ...snapshot, notReadYet: ["loops"] }
+    expect(await snapshotWhenRead(() => partial, "my loops", { expected: true, waitMs: 20, everyMs: 5 })).toBe(partial)
   })
 })

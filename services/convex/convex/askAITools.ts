@@ -100,7 +100,9 @@ export const activityForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
-    if (turn.sandboxSnapshot) return sandboxActivity(turn.sandboxSnapshot, limit)
+    const shot = turn.sandboxSnapshot
+    // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead.
+    if (shot && !(shot.source === "wallet" && !shot.activity?.length && turn.wallet)) return sandboxActivity(shot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     return { dataSource: "onchain", rows: await chainActivity(ctx, turn.wallet, limit) }
   },

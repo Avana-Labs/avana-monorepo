@@ -13,6 +13,7 @@ import { Archive, ArrowUp, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Squ
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
+import { flushSync } from "react-dom"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
@@ -424,10 +425,14 @@ export function Composer({
     const spoken = voice.recording
     submittingRef.current = true
     const prompt = (spoken ? await voice.stop() : value).trim()
-    submittingRef.current = false
-    if (!prompt || disabled || running) return
+    if (!prompt || disabled || running) {
+      submittingRef.current = false
+      return
+    }
     sentByVoiceRef.current = spoken
-    onChange("")
+    // The input is empty on screen before the next press counts, or that press would send the same words again.
+    flushSync(() => onChange(""))
+    submittingRef.current = false
     void onSend(prompt)
   }
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {

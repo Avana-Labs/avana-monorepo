@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { pledgeAnswer, type UnpledgedLp } from "../../convex/lib/askAI/pledge"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/lib/askAI/agentInstructions"
 import {
   pairSymbols,
@@ -199,5 +200,109 @@ describe("what the model reads of a connected wallet's portfolio", () => {
     }) as { umbrella: unknown[]; loops: unknown[] }
     expect(context.umbrella).toEqual([expect.objectContaining({ symbol: "GHO", state: "staked, in cooldown" })])
     expect(context.loops).toHaveLength(1)
+  })
+})
+
+/** The run wallet on 21 Dec: nothing pledged, LPs in the wallet, a 100 GHO stake and one open loop. */
+const lps = [
+  { pair: "USDC / DAI", venue: "Uniswap v4 Stable", marketId: "sepolia-market-3-7", valueUsd: 1_955.4, canBorrowUsd: 1_599.87 },
+  { pair: "USDC / USDT", venue: "Uniswap v4 Stable", marketId: "sepolia-market-3-1", valueUsd: 1_979.715, canBorrowUsd: 1_619.76 },
+  { pair: "USDC / WETH", venue: "Uniswap v3", marketId: "sepolia-market-1-9", valueUsd: 1_500, canBorrowUsd: 1_090.9 },
+]
+const holder: SandboxSnapshot = {
+  ...wallet,
+  borrow: [{ ...wallet.borrow[0]!, pair: "DAI / USDT", marketId: "sepolia-market-1-4" }],
+  loops: [{ pair: "Stable Loop · USDC / USDT", collateralUsd: 3_959, debtUsd: 1_979, debtSymbol: "USDC", leverage: 2, healthFactor: 1.8, marketId: "sepolia-market-3-103--usdc" }],
+  walletLps: lps,
+}
+const heldLps = (snapshot: SandboxSnapshot) => (sandboxPortfolio(snapshot) as unknown as { unpledgedLps: UnpledgedLp[] }).unpledgedLps
+
+describe("the wallet's LPs (21 Dec run: Ask AI said there were none)", () => {
+  it("opens the Pledge card for 'can you pledge the LP that I have'", () => {
+    for (const prompt of ["can you pledge the LP that I have", "Can you pledge the LP that I have?", "pledge my LP", "please pledge an LP for me", "I want to pledge my biggest LP"]) {
+      expect(isPledgeRequest(prompt), prompt).toBe(true)
+      expect(routeAskAITurn(prompt).tools, prompt).toEqual(["propose_action"])
+      expect(pledgeAnswer(prompt, heldLps(holder)), prompt).toMatchObject({
+        kind: "card",
+        others: 2,
+        proposal: { proposed: true, product: "borrow", kind: "supply", marketId: "sepolia-market-3-1", amount: "1979.71", label: "USDC / USDT" },
+      })
+    }
+  })
+
+  it("opens the card on the LP the question names", () => {
+    const market = (prompt: string) => {
+      const answer = pledgeAnswer(prompt, heldLps(holder))
+      return answer.kind === "card" ? answer.lp.marketId : answer.kind
+    }
+    expect(market("pledge my USDC/DAI LP")).toBe("sepolia-market-3-7")
+    expect(market("use my ETH USDC LP as collateral")).toBe("sepolia-market-1-9")
+    expect(market("pledge my v3 LP")).toBe("sepolia-market-1-9")
+    expect(market("pledge my smallest LP")).toBe("sepolia-market-1-9")
+    // Not held: said plainly, never another LP's card.
+    expect(market("pledge my WBTC/USDC LP")).toBe("none")
+    // Points back at the chat with several LPs held: the model reads which one from the conversation.
+    expect(market("can you pledge it")).toBe("choose")
+    expect(pledgeAnswer("can you pledge it", heldLps({ ...holder, walletLps: lps.slice(0, 1) })).kind).toBe("card")
+    expect(pledgeAnswer("pledge my LP", []).kind).toBe("none")
+  })
+
+  it("answers 'how much can I borrow if I pledge it' with a number, in one model call", () => {
+    for (const prompt of ["how much can I borrow if I pledge it", "If I pledge my USDC/USDT LP how much can I borrow", "how much could I borrow against my LPs", "What is the most I can borrow if I pledge everything?"]) {
+      expect(routeAskAITurn(prompt).tools, prompt).toEqual(["read_borrow_capacity"])
+    }
+    const read = sandboxBorrowCapacity(holder) as unknown as { unpledgedLps: UnpledgedLp[]; unpledgedLpTotals: unknown }
+    expect(read.unpledgedLps[0]).toMatchObject({ pair: "USDC / USDT", canBorrowIfPledgedUsd: 1_619.76 })
+    expect(read.unpledgedLpTotals).toEqual({ count: 3, valueUsd: 5_435.12, canBorrowIfPledgedUsd: 4_310.53 })
+  })
+
+  it("answers 'which LPs can I pledge' from the unpledged ones, never the pledged", () => {
+    for (const prompt of ["which LPs can I pledge", "Which LPs can I pledge?", "what can I use as collateral", "Do I have any unpledged LPs?", "show me the LPs I can pledge"]) {
+      const route = routeAskAITurn(prompt)
+      expect(route.tools, prompt).toEqual(["read_portfolio"])
+    }
+    expect(heldLps(holder).map((row) => row.pair)).toEqual(["USDC / USDT", "USDC / DAI", "USDC / WETH"])
+    expect(heldLps(holder).some((row) => row.pair === "DAI / USDT")).toBe(false)
+  })
+
+  it.each([
+    ["Do I have a loop open?", ["read_portfolio"]],
+    ["what LPs do I have in my wallet", ["read_portfolio"]],
+    ["how much is my USDC/USDT LP worth", ["read_portfolio"]],
+    ["Do I have anything staked in Umbrella?", ["read_portfolio"]],
+    ["what positions do I have open right now", ["read_portfolio"]],
+    ["can you borrow 10 usdc now", ["propose_action"]],
+    ["close my loop", ["read_portfolio", "propose_action"]],
+    ["can you collect my fees", ["read_portfolio", "propose_action"]],
+    ["remove the LP I pledged", ["read_portfolio", "propose_action"]],
+    ["What was my last transaction?", ["read_activity"]],
+    ["how much can I borrow", ["read_borrow_capacity"]],
+    ["am I going to get liquidated", ["read_position_risk"]],
+    ["What is an LP?", ["search_avana_knowledge"]],
+  ])("sends '%s' to %j", (prompt, tools) => {
+    expect(routeAskAITurn(prompt).tools).toEqual(tools)
+  })
+
+  it("gives the model the loop, the stake and the LPs, and never reads 'still loading' as none", () => {
+    const context = compactPortfolioContext(sandboxPortfolio(holder)) as Record<string, unknown>
+    expect(context.loops).toEqual([expect.objectContaining({ pair: "Stable Loop · USDC / USDT", debtUsd: 1_979 })])
+    expect(context.umbrella).toHaveLength(1)
+    expect(context.unpledgedLps).toHaveLength(3)
+    const { walletLps: _walletLps, ...loading } = { ...holder, notReadYet: ["wallet LPs"] }
+    const waiting = JSON.parse(JSON.stringify(compactPortfolioContext(sandboxPortfolio(loading)))) as Record<string, unknown>
+    expect("unpledgedLps" in waiting).toBe(false)
+    expect(waiting.notReadYet).toEqual(["wallet LPs"])
+  })
+
+  it("keeps an answer's cost flat: ten LPs cost less than the ids and long decimals they replace", () => {
+    const tokens = Array.from({ length: 17 }, (_, i) => ({ symbol: `TOKEN${i}`, amount: 12_345.123456789012 + i, valueUsd: 12_000 }))
+    const accounts = Array.from({ length: 3 }, (_, i) => ({ ...wallet.borrow[0]!, marketId: `sepolia-market-1-${i}` }))
+    const full: SandboxSnapshot = { ...holder, wallet: tokens, borrow: accounts, walletLps: Array.from({ length: 10 }, (_, i) => ({ ...lps[0]!, marketId: `sepolia-market-3-${i}` })) }
+    const size = (value: unknown) => JSON.stringify(value).length
+    const { walletLps: _walletLps, ...without } = full
+    const added = size(compactPortfolioContext(sandboxPortfolio(full))) - size(compactPortfolioContext(sandboxPortfolio(without)))
+    // About 300 tokens for ten LPs beside a system prompt of several thousand.
+    expect(added).toBeLessThan(1_400)
+    expect(size(compactPortfolioContext(sandboxPortfolio(full)))).toBeLessThan(4_500)
   })
 })

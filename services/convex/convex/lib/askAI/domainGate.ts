@@ -406,6 +406,34 @@ const ACTION_PATTERN =
  */
 const ACTION_HELP_PATTERN =
   /\b(how (?:do|can|would|should) i|help me|i (?:want|need|would like|'d like) to|let me|show me how to)\s+(?:\w+\s+){0,2}?(repay|pay (?:back|off|down)|withdraw|unstake|deleverage|close|unwind|remove|collect|claim)\b.{0,60}\b(my|the)\b/i
+/** The ways people open a request: "can you", "please", "I want to", "let's", "how do I". */
+const REQUEST_OPENING =
+  "(?:(?:please|hey|hi|ok(?:ay)?|now|so|and|then|yes|avana)[,!]?\\s+)*(?:(?:can|could|would|will) (?:you|i|we)\\s+|i(?:['\u2019]d| would) like (?:you )?to\\s+|i (?:want|need)(?: you)?(?: to)?\\s+|i wanna\\s+|let['\u2019]?s\\s+|help me(?: to)?\\s+|how (?:do|can|would) i\\s+|go ahead and\\s+)?(?:please\\s+|just\\s+|also\\s+)*"
+/**
+ * "Can you pledge the LP that I have", "pledge my USDC/USDT LP", "use my LP as collateral": a request to pledge an LP
+ * the wallet holds. Its card opens on that LP (lib/askAI/pledge.ts), with no market id asked of the user or the model.
+ */
+const PLEDGE_REQUEST_PATTERN = new RegExp(
+  `^${REQUEST_OPENING}(?:(?:pledge|collaterali[sz]e)\\b(?!\\s+(?:fees?|mean|work)\\b)|(?:use|put up|post|add)\\s.{1,60}\\bas (?:my )?collateral\\b)`,
+  "i",
+)
+export const isPledgeRequest = (message: string) => PLEDGE_REQUEST_PATTERN.test(message.trim())
+/** "How much can I borrow if I pledge it", "what do I get for pledging my LP", "how much against my LP". */
+const PLEDGE_WORTH_PATTERN =
+  /\b(?:if|when|once|after) (?:i|we) (?:pledge|pledged|put up|post)\b|\b(?:if|when|once) (?:i|we) use\b.{1,60}\bcollateral\b|\bpledging\b.{0,60}\b(?:my|it|them|all|everything)\b|\bborrow\b.{0,60}\bagainst (?:my|it|them|that|this|the|all)\b/i
+/** "Which LPs can I pledge", "what can I use as collateral", "do I have unpledged LPs". */
+const PLEDGEABLE_PATTERN =
+  /\b(?:which|what|any|list|show)\b.{0,60}\b(?:can|could|should|may|do|have) (?:i|we)\b.{0,30}\b(?:pledge|collateral|borrow against)\b|\b(?:can|could) be pledged\b|\b(?:unpledged|not pledged|pledgeable)\b|\b(?:my|our|i have|i own|i hold)\b.{0,30}\b(?:lps?|liquidity|pool positions?)\b|\b(?:which|what|any|how many)\b.{0,20}\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:do|have|can) (?:i|we)\b|\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:i|we) (?:can|could|have|own|hold)\b/i
+/** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
+const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
+/** "What was my last transaction", "what did I do today", "show my activity". */
+const ACTIVITY_PATTERN =
+  /\b(?:my|our)\b.{0,20}\b(?:last|latest|recent|previous)\b.{0,20}\b(?:transactions?|actions?|trades?|swaps?|activity|moves?)\b|\b(?:my|our)\b.{0,12}\b(?:activity|transactions?|(?:transaction|swap) history)\b|\bwhat did (?:i|we) (?:just )?do\b/i
+/** "Close my loop", "collect my fees", "remove the LP I pledged": acts on what the wallet holds, so it is read first. */
+const HELD_ACTION_PATTERN = new RegExp(
+  `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
+  "i",
+)
 /** Things Avana does not do: bridging, sending to an address, perps, NFTs, other networks. Answered in one step. */
 export const UNSUPPORTED_ACTION_PATTERN =
   /\b(bridge|bridging|cross[- ]chain)\b|\b(send|transfer|wire)\b.{0,40}\b(to (?:0x[0-9a-f]{4,}|\S+\.eth|my (?:friend|other wallet|exchange|bank)|an address|another wallet|someone))\b|\b(perps?|perpetuals?|futures|options? trad\w*|short(?:ing)?|long(?:ing)? with leverage)\b.{0,30}\b(open|trade|buy|sell|on avana|here)\b|\b(open|trade|buy|sell)\b.{0,30}\b(perps?|perpetuals?|futures)\b|\b(buy|sell|mint|trade)\b.{0,20}\bnfts?\b/i
@@ -433,10 +461,20 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
   if (UNSUPPORTED_ACTION_PATTERN.test(normalized) && !/\b(what is|what are|explain|how does|how do bridges)\b/i.test(normalized))
     return { ...plan([], 1, "fast"), intent: "unsupported" }
   if (CHECKIN_PATTERN.test(normalized)) return { ...plan(["create_checkin", "list_checkins", "update_checkin"], 2, "fast"), intent: "position" }
-  if (ACTION_HELP_PATTERN.test(normalized) && !/\baave\b/i.test(normalized))
+  const namesAave = /\baave\b/i.test(normalized)
+  if (!namesAave && isPledgeRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
+  if ((ACTION_HELP_PATTERN.test(normalized) || HELD_ACTION_PATTERN.test(normalized)) && !namesAave)
     return { ...plan(["read_portfolio", "propose_action"], 3, "fast"), toolChoice: { type: "tool", toolName: "read_portfolio" }, intent: "position" }
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
+  // What the wallet could pledge, and what pledging it would let it borrow, are the wallet's own figures: one read, one
+  // answer. A price move ("if ETH falls 20%") stays a stress test.
+  if (!namesAave && !MOVE_PATTERN.test(normalized) && !EXPLAINS_PATTERN.test(normalized)) {
+    if (PLEDGE_WORTH_PATTERN.test(normalized)) return { ...plan(["read_borrow_capacity"], 2, "fast"), intent: "borrow_simulation" }
+    const analysis = intent === "risk" || intent === "borrow_simulation" || intent === "stress_test"
+    if (PLEDGEABLE_PATTERN.test(normalized) && !analysis) return { ...plan(["read_portfolio"], 2, "fast"), intent: "position" }
+    if (ACTIVITY_PATTERN.test(normalized)) return { ...plan(["read_activity"], 2, "fast"), intent: "position" }
+  }
   const aaveTool = routeAaveTool(normalized)
   if (aaveTool) {
     // routeAaveTool recognises protocol vocabulary the generic classifier does

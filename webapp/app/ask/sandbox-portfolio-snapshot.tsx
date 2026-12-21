@@ -1,6 +1,6 @@
 "use client"
 
-import { Component, useEffect, useState, type MutableRefObject, type ReactNode } from "react"
+import { Component, useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { ConvexProvider, type ConvexReactClient } from "convex/react"
 import { getSandboxConvexClient } from "@/app/lib/sandbox-mode/convex-client"
@@ -11,8 +11,38 @@ import type { PortfolioFigures } from "@/app/portfolio-2/portfolio-hero"
 import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
+import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
+import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+
+/** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
+export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
+
+/**
+ * The wallet's unpledged LPs from the Borrow session, the read the Pledge card and the pickers use, largest first. What
+ * each could borrow is its value × the market's collateral factor, kept at a health factor of 1.10: the form's own Max.
+ */
+export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "markets">, walletId: string | null | undefined): WalletLpRow[] {
+  const balances = walletId ? state.accounts[walletId]?.walletLpBalancesUsd6 : undefined
+  return Object.entries(balances ?? {})
+    .flatMap(([marketId, usd6]): WalletLpRow[] => {
+      const market = state.markets[marketId]
+      const valueUsd = Number(usd6) / 1e6
+      if (!market || !(valueUsd >= 0.01)) return []
+      const factor = Number(market.riskConfig.collateralFactorWad) / 1e18
+      return [
+        {
+          pair: market.display.name,
+          venue: market.spokeName ?? market.display.venue,
+          marketId,
+          valueUsd,
+          ...(factor > 0 ? { canBorrowUsd: (valueUsd * factor) / SAFE_BORROW_HEALTH_FACTOR } : {}),
+        },
+      ]
+    })
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+}
 
 /** What the snapshot is built from: the Sandbox Portfolio's own figures and rows. */
 export type SandboxSnapshotInput = {
@@ -22,6 +52,10 @@ export type SandboxSnapshotInput = {
   supplies: ReadonlyArray<{ symbol: string; balance: number; suppliedUsd: number; apyPct: number }>
   groups: readonly BorrowSpokeGroup[]
   loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
+  /** The wallet's unpledged LPs (walletLpRows); absent while they are still being read, so they are never sent as none. */
+  walletLps?: readonly WalletLpRow[]
+  /** What the tab is still reading ("loops", "wallet LPs"). */
+  notReadYet?: readonly string[]
   /** The Portfolio's Activity rows (useSessionActivityRows), so Ask AI can read Sandbox Activity. */
   activity?: readonly PortfolioActivityRow[]
   /** The wallet's Umbrella stakes. */
@@ -67,6 +101,18 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       ...(finite(row.amountUsd) != null ? { amountUsd: finite(row.amountUsd) } : {}),
       ...(row.tokenAmountLabel ? { amount: label(row.tokenAmountLabel) } : {}),
     })) } : {}),
+    ...(input.walletLps
+      ? {
+          walletLps: rows(input.walletLps).map((row) => ({
+            pair: label(row.pair),
+            venue: label(row.venue),
+            marketId: label(row.marketId),
+            valueUsd: money(row.valueUsd),
+            ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
+          })),
+        }
+      : {}),
+    ...(input.notReadYet?.length ? { notReadYet: [...input.notReadYet] } : {}),
     netValueUsd: money(figures.netValueUsd),
     walletUsd: money(input.walletUsd),
     suppliedUsd: money(figures.suppliedUsd),
@@ -118,8 +164,41 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       debtSymbol: label(market.debt.symbol),
       leverage: finite(position.leverage),
       healthFactor: finite(position.healthFactor),
+      ...(market.id ? { marketId: label(market.id) } : {}),
     })),
   }
+}
+
+/** The snapshot with the fields a backend from before 21 Dec rejects left out. */
+export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
+  const { walletLps: _walletLps, notReadYet: _notReadYet, ...older } = snapshot
+  return { ...older, loops: older.loops.map(({ marketId: _marketId, ...row }) => row) }
+}
+
+/** A question about the asker's own money: it waits for their positions; any other is sent at once. */
+const PERSONAL = /\b(?:i|i['\u2019]?(?:m|ve|d|ll)|my|mine|me|our|we|it|that|pledge|borrow|repay|withdraw|loops?|deleverage|unstake|lps?|portfolio|position|collateral)\b|[\u0370-\uffff]/i
+
+/** How long a question about the wallet waits for positions that are still loading. */
+export const SNAPSHOT_WAIT_MS = 6_000
+
+/**
+ * The asker's positions for this question. Just after the page opens they are still being read: a question about them
+ * waits a moment, so the answer is not "you have no loop" beside a loop. Whatever is there after the wait is sent.
+ */
+export async function snapshotWhenRead(
+  read: () => SandboxSnapshot | null,
+  prompt: string,
+  { expected, waitMs = SNAPSHOT_WAIT_MS, everyMs = 100 }: { expected: boolean; waitMs?: number; everyMs?: number },
+): Promise<SandboxSnapshot | null> {
+  const settled = () => {
+    const snapshot = read()
+    return Boolean(snapshot && !snapshot.notReadYet?.length)
+  }
+  if (expected && PERSONAL.test(prompt)) {
+    const until = Date.now() + waitMs
+    while (!settled() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, everyMs))
+  }
+  return read()
 }
 
 /** Hands the Activity rows up; mounted inside its own boundary, so a failed read never takes down Ask AI. */
@@ -161,6 +240,10 @@ export function SandboxPortfolioSnapshotSource({
   // (14 Dec 2026). A funded wallet with no priced row yet is still loading.
   const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
   const ready = summary.ready && lend.loaded && borrow.loaded && walletReady && umbrella.loaded
+  const lpsLoaded = borrow.session.lpBalancesLoaded !== false
+  const borrowState = borrow.session.state
+  const walletLps = useMemo(() => (lpsLoaded ? walletLpRows(borrowState, walletId) : undefined), [borrowState, lpsLoaded, walletId])
+  const loopsLoading = loops.loading
   // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
   const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
 
@@ -173,13 +256,15 @@ export function SandboxPortfolioSnapshotSource({
           supplies: lend.data.investments,
           groups: borrow.groups,
           loops: loops.rows,
+          walletLps,
+          notReadYet: [...(loopsLoading ? ["loops"] : []), ...(walletLps ? [] : ["wallet LPs"])],
           activity,
           umbrella: umbrella.rows,
           source,
           now: Date.now(),
         })
       : null
-  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, ready, snapshotRef, source, summary.walletBalanceUsd, umbrella.rows, wallet.holdings])
+  }, [activity, borrow.groups, figures, lend.data.investments, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, umbrella.rows, wallet.holdings, walletLps])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   const reader = <ActivityRowsReader onRows={setActivity} />

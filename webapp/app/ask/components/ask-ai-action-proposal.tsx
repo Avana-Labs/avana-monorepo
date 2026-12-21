@@ -31,6 +31,8 @@ export type AskAIProposal =
       marketId?: string
       amount?: string
       leverage?: string
+      /** The LP a Pledge card opens on ("USDC / USDT"), for its button. */
+      label?: string
     }
   | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
 
@@ -74,7 +76,8 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
 }
 
 const KIND_TITLES: Record<string, string> = {
-  supply: "Supply", deposit: "Deposit", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw",
+  // Borrow's "supply" pledges an LP: the card, the pages and the wallet all say Pledge.
+  supply: "Pledge", deposit: "Deposit", borrow: "Borrow", repay: "Repay", withdraw: "Withdraw", claim: "Collect",
 }
 
 /** The sheet header: the action's name, e.g. "Stake", "Swap", "Borrow". */
@@ -87,6 +90,7 @@ export function proposalTitle(proposal: AskAIProposal, t: (key: string) => strin
 /** The proposal button's words: the action, then the amount and token when the proposal names them. */
 export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
   if (proposal.type === "swap") return [title, proposal.amount, proposal.from.toUpperCase()].filter(Boolean).join(" ")
+  if (proposal.product === "borrow" && proposal.kind === "supply" && proposal.label) return `${title} ${proposal.label}`
   const symbol = proposal.assetId ? (proposal.assetId.split(/[-:]/).pop() ?? "").toUpperCase() : ""
   return [title, proposal.amount, symbol].filter(Boolean).join(" ")
 }
