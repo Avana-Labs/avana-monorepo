@@ -5,6 +5,7 @@ import { createContext, useContext, useId, useMemo, useRef, useState, type React
 import { HoverActionGroup, PhoneFigureMenu, ScrollableTable } from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import {
   TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_PHONE_FIGURE_CELL,
@@ -281,7 +282,13 @@ export function AccountFigure({
   return (
     <>
       <div className={cn(TABLE_CELL_NUMERIC_CLASS, "font-data")}>
-        {toneClassName ? <span className={toneClassName}>{value}</span> : value}
+        {typeof value === "string" ? (
+          <FitFigure value={value} className={toneClassName} />
+        ) : toneClassName ? (
+          <span className={toneClassName}>{value}</span>
+        ) : (
+          value
+        )}
       </div>
       {caption != null ? (
         <div

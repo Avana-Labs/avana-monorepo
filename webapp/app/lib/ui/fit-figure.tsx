@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { fitFigure, type FittedFigure } from "./stat-value-size"
 
@@ -41,7 +41,18 @@ function textWidth(text: string, style: CSSStyleDeclaration, px: number): number
  * never in `className`. The box is whatever the parent leaves it, so put it in a cell that can shrink (`min-w-0`)
  * beside a label that cannot. The full figure stays as its title when any digit is dropped.
  */
-export function FitFigure({ value, className, ...rest }: { value: string; className?: string; "data-testid"?: string }) {
+export function FitFigure({
+  value,
+  className,
+  render,
+  ...rest
+}: {
+  value: string
+  className?: string
+  /** Colours parts of the figure (muted cents), given the form on screen. It must not change the text or its size. */
+  render?: (text: string) => ReactNode
+  "data-testid"?: string
+}) {
   const box = useRef<HTMLSpanElement>(null)
   const [fitted, setFitted] = useState<(FittedFigure & { of: string }) | null>(null)
 
@@ -100,7 +111,7 @@ export function FitFigure({ value, className, ...rest }: { value: string; classN
         className,
       )}
     >
-      {shown.text}
+      {render ? render(shown.text) : shown.text}
     </span>
   )
 }

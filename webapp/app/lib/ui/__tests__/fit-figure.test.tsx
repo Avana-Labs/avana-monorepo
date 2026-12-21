@@ -15,6 +15,7 @@ describe("figureForms", () => {
   it("drops decimals, then goes compact", () => {
     expect(figureForms("$1,234,567.89")).toEqual(["$1,234,567.89", "$1,234,568", "$1.23M"])
     expect(figureForms("-$1,999,999.60")).toEqual(["-$1,999,999.60", "-$2,000,000", "-$2.00M"])
+    expect(figureForms("$48,120.45 (0.87%)")).toEqual(["$48,120.45 (0.87%)", "$48,120 (0.87%)", "$48.12K (0.87%)"])
     expect(figureForms("$999,999.99")).toEqual(["$999,999.99", "$1,000,000", "$1.00M"])
     expect(figureForms("Rp1,610,000,000,000")).toEqual(["Rp1,610,000,000,000", "Rp1.61T"])
     expect(figureForms("24,789.05 USDC")).toEqual(["24,789.05 USDC", "24,789 USDC", "24.79K USDC"])

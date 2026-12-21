@@ -66,7 +66,9 @@ export function figureForms(text: string): string[] {
   const match = FIGURE.exec(text)
   if (!match) return [text]
   const [, prefix, body, suffix] = match
-  if (/^\s*[%×x]/i.test(suffix) || /^[KMBT]\b/.test(suffix) || /\d/.test(suffix)) return [text]
+  if (/^\s*[%×x]/i.test(suffix) || /^[KMBT]\b/.test(suffix)) return [text]
+  // An amount and its change, "$9,164.45 (0.87%)", shortens as the amount does; any other second number stays whole.
+  if (/\d/.test(suffix) && !/^\s*\([^()]*%\)$/.test(suffix)) return [text]
   const at = decimalIndex(body)
   const integer = at < 0 ? body : body.slice(0, at)
   const fraction = at < 0 ? "" : body.slice(at + 1)

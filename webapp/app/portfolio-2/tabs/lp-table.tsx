@@ -7,6 +7,7 @@ import { ChevronDown } from "@/app/components/icons"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import {
   ASSET_CELL_GAP_CLASS,
   STAT_LABEL_CLASS,
@@ -156,7 +157,13 @@ export function LpFigure({
     <>
       <div className={cn(STAT_LABEL_CLASS, "mb-0.5 md:hidden")}>{label}</div>
       <div className={cn(TABLE_CELL_CLASS, "whitespace-nowrap font-data tabular-nums")}>
-        {toneClassName ? <span className={toneClassName}>{value}</span> : value}
+        {typeof value === "string" ? (
+          <FitFigure value={value} className={toneClassName} />
+        ) : toneClassName ? (
+          <span className={toneClassName}>{value}</span>
+        ) : (
+          value
+        )}
       </div>
       {caption != null ? <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>{caption}</div> : null}
     </>
@@ -305,7 +312,7 @@ export function LpCardCell({ label, children }: { label: ReactNode; children: Re
     <div className="min-w-0">
       <dt className={STAT_LABEL_CLASS}>{label}</dt>
       <dd className="mt-1 flex min-h-[26px] flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap font-data text-[15px] tabular-nums text-foreground">
-        {children}
+        {typeof children === "string" ? <FitFigure value={children} /> : children}
       </dd>
     </div>
   )

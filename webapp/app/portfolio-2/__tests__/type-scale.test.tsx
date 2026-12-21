@@ -82,7 +82,7 @@ describe("Portfolio 2's type scale", () => {
     expect(screen.getByTestId("portfolio2-account-row").className).toContain("h-[66px]")
     expect(screen.getByText("USDC").className).toContain("text-[15px]")
     expect(screen.getByText("USD Coin").className).toContain("text-[13px]")
-    expect(screen.getByText("$1,000").className).toContain("text-[15px]")
+    expect(screen.getByText("$1,000").parentElement!.className).toContain("text-[15px]")
     expect(screen.getByText("In range").className).toContain("text-[13px]")
     const button = screen.getByRole("link", { name: "Deposit" })
     expect(button.className).toContain("text-[13px]")
@@ -100,13 +100,13 @@ describe("Portfolio 2's type scale", () => {
         <AccountAction href="/borrow" icon="borrow" label="Borrow" primary />
       </>,
     )
-    expect(screen.getByText("$1,000").className).toContain("text-[15px]")
+    expect(screen.getByText("$1,000").parentElement!.className).toContain("text-[15px]")
     expect(screen.getByText("USDC · 4.10% APR").className).toContain("text-[13px]")
     // A tone colours the figure itself, so the cell's white text in dark mode does not cover it.
-    expect(screen.getByText("12.5%").className).toBe("text-success")
+    expect(screen.getByText("12.5%").className).toContain("text-success")
     expect(screen.getByText("12.5%").parentElement!.className).toContain("text-[15px]")
     expect(screen.getByText("1.74").parentElement!.className).toContain("text-[15px]")
-    expect(screen.getByText("No debt").className).toContain("text-[15px]")
+    expect(screen.getByText("No debt").parentElement!.className).toContain("text-[15px]")
     const button = screen.getByRole("link", { name: "Borrow" })
     expect(button.className).toContain("h-7")
     expect(button.className).toContain("text-[13px]")

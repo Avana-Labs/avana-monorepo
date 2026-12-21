@@ -261,7 +261,7 @@ describe("Portfolio 2 WalletTab", () => {
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(token.className).toContain("h-[66px]")
     expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[15px]"))).toBe(true)
-    expect(within(token).getByText("300").className).toContain("text-[15px]")
+    expect(within(token).getByText("300").parentElement!.className).toContain("text-[15px]")
     const value = within(token).getByText("$300.00")
     expect(value.className).toContain("text-[15px]")
     expect(within(token).getByText(/100\.00%/).className).toContain("text-[13px]")

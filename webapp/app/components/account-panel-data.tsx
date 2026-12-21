@@ -15,6 +15,7 @@ import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { usePortfolioNetValue } from "@/app/portfolio-2/use-net-value"
@@ -253,7 +254,7 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
       </div>
     )
   }
-  const [whole, cents] = splitCents(formatChartValue("usd", total))
+  const totalText = formatChartValue("usd", total)
   return (
     <div data-testid="account-panel-value" className="flex items-end justify-between gap-3">
       {/* No "Net value" label (Josue, 5 Dec): the figure under the account speaks for itself; screen readers get it. */}
@@ -261,13 +262,21 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
         <p
           className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"
           data-account-balance=""
-          aria-label={showDollarAmounts ? `${t("Net value")}: ${whole}${cents}` : t("Net value")}
+          aria-label={showDollarAmounts ? `${t("Net value")}: ${totalText}` : t("Net value")}
         >
           {showDollarAmounts ? (
-            <>
-              {whole}
-              <span className="text-muted-foreground">{cents}</span>
-            </>
+            <FitFigure
+              value={totalText}
+              render={(text) => {
+                const [whole, cents] = splitCents(text)
+                return (
+                  <>
+                    {whole}
+                    <span className="text-muted-foreground">{cents}</span>
+                  </>
+                )
+              }}
+            />
           ) : (
             "••••••••"
           )}
