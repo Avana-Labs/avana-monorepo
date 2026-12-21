@@ -43,9 +43,9 @@ describe("desktop header links", () => {
   // menu is gone too: these links are the Settings panel's Resources section, on desktop and on phones.
   it("lists the Resources links in order, every one opening outside the app", () => {
     expect(RESOURCE_LINKS.map((item) => item.label)).toEqual([
+      "Explore",
       "Read the ARFC",
       "Contract addresses",
-      "Explorer",
       "Developers",
       "GitHub",
       "Newsroom",

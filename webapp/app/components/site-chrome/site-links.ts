@@ -31,6 +31,7 @@ export function isNavLinkActive(pathname: string, link: Pick<HeaderNavLink, "hre
 }
 
 export const SITE_LINKS = {
+  home: "https://avana.cc",
   arfc: "https://governance.aave.com/",
   github: "https://github.com/Avana-Labs",
   newsroom: "https://avana.cc/newsroom",
@@ -60,9 +61,10 @@ export type ResourceLink = {
  * Settings sheet both render it from this one list, so they always show the same links.
  */
 export const RESOURCE_LINKS: readonly ResourceLink[] = [
+  // First: Avana's own site (Josue, 21 Dec 2026). It replaced the block-explorer row, which every receipt links already.
+  { label: "Explore", href: SITE_LINKS.home, external: true },
   { label: "Read the ARFC", href: SITE_LINKS.arfc, external: true },
   { label: "Contract addresses", href: SITE_LINKS.contractAddresses, external: true },
-  { label: "Explorer", href: "explorer", external: true },
   { label: "Developers", href: SITE_LINKS.developers, external: true },
   { label: "GitHub", href: SITE_LINKS.github, external: true },
   { label: "Newsroom", href: SITE_LINKS.newsroom, external: true },
