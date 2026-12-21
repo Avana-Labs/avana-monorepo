@@ -116,16 +116,15 @@ describe("Loop markets table without a CF column", () => {
     expect(headers).toEqual([
       "#",
       "Collateral·CF",
-      "Debt",
-      "Leverage",
+      "Yourdeposit",
+      "Borrowable",
+      "Maxmultiple",
       "NetAPY",
-      "BorrowAPY",
-      "FeeAPR(24h)",
       "Utilization",
       "Quickactions",
     ])
-    expect(container.querySelectorAll("colgroup col")).toHaveLength(9)
-    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(9)
+    expect(container.querySelectorAll("colgroup col")).toHaveLength(8)
+    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(8)
   })
 
   it("shows the CF under the pair, and the loop type on row hover with the Debt cell's flip", () => {
@@ -171,11 +170,10 @@ describe("Loop markets table columns and row action", () => {
     const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
     expect(cols.slice(1)).toEqual([
       LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.deposit,
       LOOP_COLUMN_CLASS.debt,
       LOOP_COLUMN_CLASS.leverage,
       LOOP_COLUMN_CLASS.netApy,
-      LOOP_COLUMN_CLASS.borrowApy,
-      LOOP_COLUMN_CLASS.feeApr,
       LOOP_COLUMN_CLASS.utilization,
       LOOP_COLUMN_CLASS.action,
     ])
@@ -269,32 +267,30 @@ describe("Loop markets table on phones", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
     expect(LOOP_COLUMN_CLASS.leverage).toBe("hidden sm:table-column")
     const leverageHeader = container.querySelectorAll("thead th")[3]
-    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[3]
+    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[4]
     expect(classesOf(leverageHeader!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
     expect(classesOf(leverageCell!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
 
-    const netApy = container.querySelectorAll("tbody tr:first-child td")[4]!
+    const netApy = container.querySelectorAll("tbody tr:first-child td")[5]!
     const phone = () => netApy.querySelector("[data-testid=phone-figure-value]")!
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone().textContent).toBe("28.40%")
-    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
-    pickFromMenu(menu, "Leverage")
+    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
+    pickFromMenu(menu, "Max multiple")
     expect(phone().textContent).toBe("5.00x")
   })
 
   it("offers Net APY, Leverage, Borrow APY, Fee APR (24h) and Utilization in the phone menu, # kept", () => {
     const { container } = renderTable([row({ capacityFilledPct: 40 })])
-    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
+    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Net APY",
-      "Leverage",
-      "Borrow APY",
-      "Fee APR (24h)",
+      "Max multiple",
       "Utilization",
     ])
     pickFromMenu(menu, "Utilization")
-    const ring = container.querySelector("tbody tr:first-child td:nth-child(5) [data-testid=phone-figure-value] [role=img]")
+    const ring = container.querySelector("tbody tr:first-child td:nth-child(6) [data-testid=phone-figure-value] [role=img]")
     expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
     expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)
   })

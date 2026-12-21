@@ -2622,6 +2622,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "このフィルターに一致するアクティビティはありません。",
   "More actions": "その他の操作",
   "View details": "詳細を見る",
+  "Your deposit": "あなたの預入",
+  "Not pledged": "未担保",
+  "Max multiple": "最大倍率",
 }
 
 export default dict

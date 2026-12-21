@@ -2604,6 +2604,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "没有符合这些筛选条件的活动。",
   "More actions": "更多操作",
   "View details": "查看详情",
+  "Your deposit": "你的存款",
+  "Not pledged": "未质押",
+  "Max multiple": "最大倍数",
 }
 
 export default dict

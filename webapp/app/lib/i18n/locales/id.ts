@@ -2598,6 +2598,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "Tidak ada aktivitas yang cocok dengan filter ini.",
   "More actions": "Tindakan lainnya",
   "View details": "Lihat detail",
+  "Your deposit": "Deposit Anda",
+  "Not pledged": "Belum dijaminkan",
+  "Max multiple": "Kelipatan maks.",
 }
 
 export default dict

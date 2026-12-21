@@ -176,7 +176,7 @@ describe("AccountAction", () => {
     const more = screen.getByRole("button", { name: "Manage WETH / USDC" })
     fireEvent.pointerDown(more, { button: 0, ctrlKey: false, pointerType: "mouse" })
     const items = screen.getAllByRole("menuitem")
-    expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close"])
+    expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close", "More information"])
     expect(items[1]!.getAttribute("href")).toBe("/actions/loop/close")
     for (const item of items) expect(item.querySelector("svg")).not.toBeNull()
   })

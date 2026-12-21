@@ -2696,6 +2696,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "Ninguna actividad coincide con estos filtros.",
   "More actions": "Más acciones",
   "View details": "Ver detalles",
+  "Your deposit": "Tu depósito",
+  "Not pledged": "Sin pignorar",
+  "Max multiple": "Múltiplo máx.",
 }
 
 export default dict

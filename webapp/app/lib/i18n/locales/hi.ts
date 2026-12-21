@@ -2588,6 +2588,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "इन फ़िल्टर से कोई गतिविधि मेल नहीं खाती।",
   "More actions": "और कार्रवाइयाँ",
   "View details": "विवरण देखें",
+  "Your deposit": "आपकी जमा",
+  "Not pledged": "गिरवी नहीं",
+  "Max multiple": "अधिकतम गुणक",
 }
 
 export default dict

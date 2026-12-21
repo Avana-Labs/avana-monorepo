@@ -2596,6 +2596,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "Bu filtrelerle eşleşen etkinlik yok.",
   "More actions": "Diğer işlemler",
   "View details": "Ayrıntıları görüntüle",
+  "Your deposit": "Yatırımınız",
+  "Not pledged": "Teminata verilmedi",
+  "Max multiple": "Maks. çarpan",
 }
 
 export default dict

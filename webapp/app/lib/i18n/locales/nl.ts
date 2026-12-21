@@ -2603,6 +2603,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "Geen activiteit komt overeen met deze filters.",
   "More actions": "Meer acties",
   "View details": "Details bekijken",
+  "Your deposit": "Jouw storting",
+  "Not pledged": "Niet verpand",
+  "Max multiple": "Max. veelvoud",
 }
 
 export default dict

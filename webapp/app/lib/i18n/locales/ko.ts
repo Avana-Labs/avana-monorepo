@@ -2559,6 +2559,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "이 필터와 일치하는 활동이 없습니다.",
   "More actions": "추가 작업",
   "View details": "세부 정보 보기",
+  "Your deposit": "내 예치금",
+  "Not pledged": "담보 미설정",
+  "Max multiple": "최대 배수",
 }
 
 export default dict

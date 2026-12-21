@@ -2603,6 +2603,9 @@ const dict: TranslationDictionary = {
   "No activity matches these filters.": "Нет активности по этим фильтрам.",
   "More actions": "Другие действия",
   "View details": "Подробнее",
+  "Your deposit": "Ваш депозит",
+  "Not pledged": "Не в залоге",
+  "Max multiple": "Макс. множитель",
 }
 
 export default dict
