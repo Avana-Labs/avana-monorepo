@@ -2599,6 +2599,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "稳定循环",
   "Blue-chip loop": "蓝筹循环",
   "Smart loop": "智能循环",
+  "Search actions": "搜索操作",
+  "Search activity": "搜索活动",
+  "No activity matches these filters.": "没有符合这些筛选条件的活动。",
 }
 
 export default dict

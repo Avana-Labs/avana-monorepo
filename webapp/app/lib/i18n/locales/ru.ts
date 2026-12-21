@@ -2598,6 +2598,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "Стабильный цикл",
   "Blue-chip loop": "Цикл голубых фишек",
   "Smart loop": "Умный loop",
+  "Search actions": "Поиск действий",
+  "Search activity": "Поиск по активности",
+  "No activity matches these filters.": "Нет активности по этим фильтрам.",
 }
 
 export default dict

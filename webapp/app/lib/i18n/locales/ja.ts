@@ -2617,6 +2617,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "ステーブルループ",
   "Blue-chip loop": "ブルーチップループ",
   "Smart loop": "スマートループ",
+  "Search actions": "アクションを検索",
+  "Search activity": "アクティビティを検索",
+  "No activity matches these filters.": "このフィルターに一致するアクティビティはありません。",
 }
 
 export default dict

@@ -2591,6 +2591,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "Stabil döngü",
   "Blue-chip loop": "Blue-chip döngü",
   "Smart loop": "Akıllı loop",
+  "Search actions": "İşlem ara",
+  "Search activity": "Etkinlik ara",
+  "No activity matches these filters.": "Bu filtrelerle eşleşen etkinlik yok.",
 }
 
 export default dict

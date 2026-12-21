@@ -568,7 +568,10 @@ function FiltersSheet({
   chainCounts,
   onChainsChange,
   footer,
+  marketsTitle = "Markets",
 }: {
+  /** The Markets facet's English heading (the Activity page lists actions there). */
+  marketsTitle?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   marketOptions: ReadonlyArray<FilterOption>
@@ -614,7 +617,7 @@ function FiltersSheet({
           ) : null}
           <OptionListBody
             facet="markets"
-            heading={t("Markets")}
+            heading={t(marketsTitle)}
             options={marketOptions}
             selected={value.markets}
             counts={counts.markets}
@@ -718,6 +721,10 @@ export type MarketFiltersBarProps = {
   /** Shown beside the search on wide screens (the page's "How it works"). */
   trailing?: ReactNode
   className?: string
+  /** Hide the chain pill and the sheet's network list (a feed whose rows carry no chain). */
+  showChains?: boolean
+  /** The Markets facet's English title, search placeholder included ("Actions" on the Activity page). */
+  marketsTitle?: string
 }
 
 /**
@@ -737,6 +744,8 @@ export function MarketFiltersBar({
   searchPlaceholder,
   trailing,
   className,
+  showChains = true,
+  marketsTitle = FACET_TITLES.markets,
 }: MarketFiltersBarProps) {
   const { t } = useTranslation()
   const label = useLabel()
@@ -770,7 +779,9 @@ export function MarketFiltersBar({
   const selectedChains = chainOptions.filter((chain) => value.chains.includes(chain.id))
   const pillLabel = (facet: Exclude<FacetId, "chains">) => {
     const count = value[facet].length
-    return count > 0 ? `${t(FACET_TITLES[facet])} (${count})` : t(FACET_TITLES[facet])
+    const titleKey = facet === "markets" ? marketsTitle : FACET_TITLES[facet]
+    const title = t(titleKey)
+    return count > 0 ? `${title} (${count})` : title
   }
   const facetTrigger = (facet: Exclude<FacetId, "chains">) => () => (
     <>
@@ -804,6 +815,8 @@ export function MarketFiltersBar({
 
   const pills = (
     <>
+      {showChains ? (
+        <>
       <OptionListFacet
         facet="chains"
         heading={t("Filter by")}
@@ -815,10 +828,12 @@ export function MarketFiltersBar({
         trigger={chainTrigger}
       />
       <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border dark:bg-white/10" />
+        </>
+      ) : null}
       <OptionListFacet
         facet="markets"
-        heading={t("Markets")}
-        searchPlaceholder={t("Search markets")}
+        heading={t(marketsTitle)}
+        searchPlaceholder={marketsTitle === FACET_TITLES.markets ? t("Search markets") : t("Search actions")}
         options={marketOptions}
         selected={value.markets}
         counts={counts.markets}
@@ -876,7 +891,8 @@ export function MarketFiltersBar({
         counts={counts}
         onMarketsChange={set("markets")}
         onAssetsChange={set("assets")}
-        chainOptions={chainOptions}
+        chainOptions={showChains ? chainOptions : []}
+        marketsTitle={marketsTitle}
         chainCounts={counts.chains}
         onChainsChange={set("chains")}
         footer={trailing}

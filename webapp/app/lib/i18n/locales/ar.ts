@@ -2559,6 +2559,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "حلقة مستقرة",
   "Blue-chip loop": "حلقة الأصول الكبرى",
   "Smart loop": "حلقة ذكية",
+  "Search actions": "بحث في الإجراءات",
+  "Search activity": "بحث في النشاط",
+  "No activity matches these filters.": "لا يوجد نشاط يطابق هذه الفلاتر.",
 }
 
 export default dict

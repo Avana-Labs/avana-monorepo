@@ -2593,6 +2593,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "Loop stabil",
   "Blue-chip loop": "Loop blue-chip",
   "Smart loop": "Loop pintar",
+  "Search actions": "Cari aksi",
+  "Search activity": "Cari aktivitas",
+  "No activity matches these filters.": "Tidak ada aktivitas yang cocok dengan filter ini.",
 }
 
 export default dict

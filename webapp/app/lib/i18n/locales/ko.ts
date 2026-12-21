@@ -2554,6 +2554,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "스테이블 루프",
   "Blue-chip loop": "블루칩 루프",
   "Smart loop": "스마트 루프",
+  "Search actions": "작업 검색",
+  "Search activity": "활동 검색",
+  "No activity matches these filters.": "이 필터와 일치하는 활동이 없습니다.",
 }
 
 export default dict

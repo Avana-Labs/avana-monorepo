@@ -2583,6 +2583,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "स्थिर लूप",
   "Blue-chip loop": "ब्लू-चिप लूप",
   "Smart loop": "स्मार्ट लूप",
+  "Search actions": "कार्रवाइयाँ खोजें",
+  "Search activity": "गतिविधि खोजें",
+  "No activity matches these filters.": "इन फ़िल्टर से कोई गतिविधि मेल नहीं खाती।",
 }
 
 export default dict

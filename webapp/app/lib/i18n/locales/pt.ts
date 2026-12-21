@@ -2646,6 +2646,9 @@ const dict: TranslationDictionary = {
   "Stable loop": "Loop estável",
   "Blue-chip loop": "Loop blue-chip",
   "Smart loop": "Loop inteligente",
+  "Search actions": "Pesquisar ações",
+  "Search activity": "Pesquisar atividade",
+  "No activity matches these filters.": "Nenhuma atividade corresponde a estes filtros.",
 }
 
 export default dict
