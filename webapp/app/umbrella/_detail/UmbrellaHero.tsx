@@ -4,6 +4,7 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import {
   HERO_FIGURE_CLASS,
@@ -11,7 +12,6 @@ import {
   PAGE_TITLE_CLASS,
   STAT_LABEL_CLASS,
   STAT_VALUE_CLASS,
-  statValueSizeClass,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
@@ -103,7 +103,7 @@ export function UmbrellaHero() {
 
   // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
   // `size` is the figure's own type (the phone's large Net value, its rows); the stat size by default.
-  const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
+  const statValue = cn(STAT_VALUE_CLASS, "text-[20px]")
   const figure = (tile: Tile, size?: string, tone = "text-foreground") =>
     loading ? (
       <span
@@ -112,11 +112,13 @@ export function UmbrellaHero() {
         className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
       />
     ) : unavailable ? (
-      <span title={unavailableReason} className={cn("text-muted-foreground", size ?? statValue(notAvailable))}>
+      <span title={unavailableReason} className={cn("text-muted-foreground", size ?? statValue)}>
         {notAvailable}
       </span>
     ) : (
-      <span className={cn(tone, size ?? statValue(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
+      <span className={cn("min-w-0", tone, size ?? statValue)}>
+        <FitFigure value={showDollarAmounts ? tile.value : "••••"} />
+      </span>
     )
   const label = (tile: Tile, className: string) => (
     <span className={cn("flex items-center gap-1", className)}>
@@ -159,7 +161,7 @@ export function UmbrellaHero() {
                 {rows.map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 text-[15px]">
                     <dt>{label(row, "text-muted-foreground")}</dt>
-                    <dd>{figure(row, "text-[15px] tabular-nums")}</dd>
+                    <dd className="min-w-0 text-right">{figure(row, "text-[15px] tabular-nums")}</dd>
                   </div>
                 ))}
               </dl>
