@@ -2,17 +2,21 @@
 
 import Link from "next/link"
 import { useMemo } from "react"
+import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
 import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
 import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import {
+  useBorrowSessionContextOptional,
+  useLendSessionContextOptional,
+} from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -68,6 +72,8 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   const mode = useNetworkMode()
   const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0)
   const borrow = useBorrowSessionContextOptional()
+  const lend = useLendSessionContextOptional()
+  const undeployed = useNetworkModeUndeployed()
 
   const offers = useMemo(() => {
     const out: ForYouOffer[] = []
@@ -162,7 +168,14 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
     [holdings, loaded, mode, rewards?.availablePoints],
   )
 
-  return { offers, loading: hot.loading, wallet }
+  // One ready signal (21 Dec, Josue: generic cards, then the wallet's own): the cards wait for the markets, the wallet's
+  // balances, its Lend and Borrow positions and its points, so they are drawn once, for this wallet. A guest has no
+  // positions or points to wait for.
+  const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
+  const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
+  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
+
+  return { offers, loading, wallet }
 }
 
 /** The networks whose wallets the faucet funds: Sandbox and the testnets (onboarding opens Sandbox on Sepolia). */

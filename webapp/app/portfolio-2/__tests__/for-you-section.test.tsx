@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   tokens: [] as unknown[],
   holdings: [] as unknown[],
   borrow: null as unknown,
+  lend: null as unknown,
   loaded: true,
   points: 0,
   mode: null as string | null,
@@ -28,7 +29,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/display-preferences", () => ({ useAmountDisplayPreferences: () => ({ showDollarAmounts: true }) }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIdentity: () => ({ walletId: WALLET }) }))
-vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => state.borrow }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useBorrowSessionContextOptional: () => state.borrow,
+  useLendSessionContextOptional: () => state.lend,
+}))
 vi.mock("@/app/components/hot-markets/use-hot-markets", () => ({
   useHotMarkets: () => ({ markets: state.markets, loading: state.loading }),
 }))
@@ -36,7 +40,10 @@ vi.mock("../use-depositable-tokens", () => ({
   useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings, loaded: state.loaded }),
 }))
 vi.mock("@/app/lib/rewards/use-wallet-rewards", () => ({ useWalletRewards: () => ({ availablePoints: state.points }) }))
-vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => state.mode }))
+vi.mock("@/app/lib/network-mode/client", () => ({
+  useNetworkMode: () => state.mode,
+  useNetworkModeUndeployed: () => false,
+}))
 vi.mock("@/app/components/token-icon", () => ({
   TokenIcon: ({ symbol, size }: { symbol: string; size?: string }) => <span data-token-icon={symbol} data-size={size} />,
 }))
@@ -76,6 +83,7 @@ function borrowSession(lp: Record<string, bigint> = {}) {
   ]
   const rates: Record<string, number> = { "pool-weth-usdc": 3.9, "pool-usdc-usdt": 4.4 }
   return {
+    positionsLoaded: true,
     state: { accounts: { [WALLET]: { walletLpBalancesUsd6: lp, collateralPositions: [] } } },
     marketSummaries: pools,
     getBorrowableAssetsForMarket: (id: string) => [{ id: "gho", symbol: "GHO", borrowApr: rates[id] ?? 9 }],
@@ -92,6 +100,7 @@ beforeEach(() => {
   state.tokens = []
   state.holdings = []
   state.borrow = borrowSession()
+  state.lend = { positionsLoaded: true }
   state.loaded = true
   state.points = 0
   state.mode = null
@@ -229,6 +238,28 @@ describe("For you", () => {
     expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/loop")
     expect(cardOf("umbrella")?.querySelector("a")?.getAttribute("href")).toBe("/umbrella")
     expect(cardOf("swap")?.querySelector("a")?.getAttribute("href")).toBe("/swap")
+  })
+
+  // Josue (21 Dec 2026): on a refresh the strip showed generic cards, then swapped to the wallet's own.
+  it("holds the placeholders until the wallet's balances and positions are in, then draws its own cards once", () => {
+    state.holdings = [{ symbol: "USDC", balance: 500, valueUsd: 500 }]
+    for (const pending of [
+      () => (state.loaded = false),
+      () => (state.borrow = { ...borrowSession(), positionsLoaded: false }),
+      () => (state.lend = { positionsLoaded: false }),
+    ]) {
+      pending()
+      render(<ForYouSection />)
+      expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+      expect(screen.queryAllByRole("article")).toHaveLength(0)
+      cleanup()
+      state.loaded = true
+      state.borrow = borrowSession()
+      state.lend = { positionsLoaded: true }
+    }
+    render(<ForYouSection />)
+    expect(screen.queryByTestId("for-you-card-skeleton")).toBeNull()
+    expect(cards()).toHaveLength(3)
   })
 
   // C40 (Josue, 8 Dec 2026): on a new network every supply APY is 0%, so a wallet with one lend deposit saw only the
