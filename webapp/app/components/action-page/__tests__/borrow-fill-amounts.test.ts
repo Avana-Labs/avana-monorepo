@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pledgeFillAmount, repayMaxFillAmount } from "@/app/components/action-page/borrow-action-selection"
+import { debtUnitPriceUsd6, pledgeFillAmount, repayMaxFillAmount, repayUsdForTokenAmount } from "@/app/components/action-page/borrow-action-selection"
 
 describe("Borrow fill amounts (M26)", () => {
   // The float floor of 570.67 × 100 is 57066.99999999999, which filled 570.66.
@@ -21,5 +21,17 @@ describe("Borrow fill amounts (M26)", () => {
     // Without a price, the debt in USD.
     expect(repayMaxFillAmount(944_830_000n, 0n)).toBe("944.83")
     expect(repayMaxFillAmount(0n, 1_000_000n)).toBe("0")
+  })
+
+  // Debt is kept in token units: 1 stETH borrowed at $2,112.30 reads 1 stETH owed after the price moves, and Max repays
+  // exactly the booked USD, so it clears.
+  it("reads and repays debt in the tokens borrowed, whatever the price did since", () => {
+    const state = { assets: { "s:steth": { snapshot: { priceUsd6: 2_108_200_000n } } } } as never
+    const position = { assetId: "s:steth", priceAtBorrowUsd6: 2_112_300_000n }
+    expect(debtUnitPriceUsd6(state, position)).toBe(2_112_300_000n)
+    expect(repayMaxFillAmount(2_112_300_000n, debtUnitPriceUsd6(state, position))).toBe("1")
+    expect(repayUsdForTokenAmount(state, position, 1)?.amountUsd).toBeCloseTo(2112.3, 6)
+    // A position stored before the price was kept falls back to the live price.
+    expect(debtUnitPriceUsd6(state, { assetId: "s:steth" })).toBe(2_108_200_000n)
   })
 })

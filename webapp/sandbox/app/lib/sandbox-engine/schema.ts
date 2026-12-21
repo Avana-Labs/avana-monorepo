@@ -1243,6 +1243,8 @@ export default defineSchema({
     debtIndexRay: v.string(),
     borrowRateWad: v.string(),
     principalBorrowedUsd6: v.string(),
+    /** The debt token's USD6 price at borrow: USD ÷ this is the debt in token units. Absent on older rows. */
+    priceAtBorrowUsd6: v.optional(v.string()),
     updatedAt: v.number(),
   })
     .index("by_wallet", ["wallet"])

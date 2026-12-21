@@ -81,6 +81,7 @@ import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenI
 import {
   pledgeAmountUsd6,
   pledgeFillAmount,
+  debtUnitPriceUsd6,
   repayMaxFillAmount,
   repayUsdForTokenAmount,
   resolveClaimPositions,
@@ -607,7 +608,7 @@ export function BorrowActionPageClient({
   // async preview) so the "Outstanding debt" hint and Max show on the empty step too.
   const repayDebtHint = useMemo(() => {
     if (kind !== "repay" || !debtPosition) return null
-    const priceUsd = usd6ToNumber(session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n)
+    const priceUsd = usd6ToNumber(debtUnitPriceUsd6(session.state, debtPosition))
     const debtUsd = usd6ToNumber(currentDebtValueUsd6(debtPosition))
     const maxTokens = priceUsd > 0 ? debtUsd / priceUsd : debtUsd
     const symbol = session.state.assets[debtPosition.assetId]?.symbol
@@ -1092,7 +1093,7 @@ export function BorrowActionPageClient({
     }
 
     if (kind === "repay") {
-      const repay = debtPosition ? repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount) : null
+      const repay = debtPosition ? repayUsdForTokenAmount(session.state, debtPosition, safeAmount) : null
       if (safeAmount <= 0 || !debtPosition || !repay) {
         setPreviewUi(null)
         return undefined
@@ -1386,7 +1387,7 @@ export function BorrowActionPageClient({
       } else if (kind === "repay") {
         if (!debtPosition) throw new Error("No debt selected")
         // Typed amount is a debt-token quantity; the engine repays a USD value.
-        const repay = repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount)
+        const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount)
         if (!repay) throw new Error("Missing repay-asset price")
         intent = session.createIntent({
           type: "repay",
@@ -1463,7 +1464,7 @@ export function BorrowActionPageClient({
           walletBalanceUsd,
         })
       } else if (kind === "repay" && debtPosition) {
-        const repay = repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount)
+        const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount)
         if (!repay) throw new Error("Missing repay-asset price")
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
@@ -1628,7 +1629,7 @@ export function BorrowActionPageClient({
     if (kind === "repay" && debtPosition) {
       const debtUsd6 = currentDebtValueUsd6(debtPosition)
       if (debtUsd6 <= 0n) return
-      setAmount(repayMaxFillAmount(debtUsd6, session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n))
+      setAmount(repayMaxFillAmount(debtUsd6, debtUnitPriceUsd6(session.state, debtPosition)))
       return
     }
     if (kind === "supply") {

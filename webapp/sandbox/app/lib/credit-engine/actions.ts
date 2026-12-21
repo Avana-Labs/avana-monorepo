@@ -1,7 +1,7 @@
 import { accrueBorrowSystemState } from "./accrue"
 import { borrowRateWadFor, calculateCreditMetrics, calculateScopedCreditMetrics } from "./metrics"
 import type { BorrowAction, BorrowSystemState } from "./types"
-import { RAY, TOKEN_SCALE, WAD, assetsToShares, mulDiv } from "./units"
+import { RAY, TOKEN_SCALE, WAD, assetsToShares, mulDiv, sharesToAssets } from "./units"
 import { currentCollateralValueUsd6, currentDebtValueUsd6, debtInterestOwedUsd6 } from "./valuation"
 
 function cloneState(state: BorrowSystemState): BorrowSystemState {
@@ -93,6 +93,15 @@ function applyBorrowDebtAction(state: BorrowSystemState, action: Extract<BorrowA
   const debtSharesUsd6 = assetsToShares(action.amountUsd6, debtIndexRay)
 
   if (existing) {
+    // Borrowing more at a new price: the booked price becomes the blend of both draws, so USD ÷ price still gives the
+    // token count (old tokens + new tokens).
+    const borrowPriceUsd6 = asset.snapshot.priceUsd6
+    const priorPriceUsd6 = existing.priceAtBorrowUsd6
+    if (priorPriceUsd6 && priorPriceUsd6 > 0n && borrowPriceUsd6 > 0n) {
+      const priorUsd6 = sharesToAssets(existing.debtSharesUsd6, existing.debtIndexRay)
+      const tokens = (priorUsd6 * TOKEN_SCALE) / priorPriceUsd6 + (action.amountUsd6 * TOKEN_SCALE) / borrowPriceUsd6
+      if (tokens > 0n) existing.priceAtBorrowUsd6 = ((priorUsd6 + action.amountUsd6) * TOKEN_SCALE) / tokens
+    }
     existing.debtSharesUsd6 += debtSharesUsd6
     existing.principalBorrowedUsd6 += action.amountUsd6
   } else {

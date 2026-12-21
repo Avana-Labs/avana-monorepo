@@ -408,6 +408,7 @@ const positionPayload = v.object({
         debtIndexRay: v.string(),
         borrowRateWad: v.string(),
         principalBorrowedUsd6: v.string(),
+        priceAtBorrowUsd6: v.optional(v.string()),
       }),
     ),
   ),
@@ -437,6 +438,7 @@ function validatePositionPayload(position: Infer<typeof positionPayload>) {
     requireUnsignedInteger(debt.debtIndexRay, "debtIndexRay")
     requireUnsignedInteger(debt.borrowRateWad, "borrowRateWad")
     requireUnsignedInteger(debt.principalBorrowedUsd6, "principalBorrowedUsd6")
+    if (debt.priceAtBorrowUsd6 !== undefined) requireUnsignedInteger(debt.priceAtBorrowUsd6, "priceAtBorrowUsd6")
   }
 }
 
