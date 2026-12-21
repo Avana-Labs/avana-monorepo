@@ -27,7 +27,7 @@ export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
   // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
-  const { rows } = useSessionActivityRows()
+  const { rows, loading } = useSessionActivityRows()
 
   return (
     <section aria-labelledby="portfolio2-activity-title">
@@ -38,7 +38,7 @@ export function ActivityRail() {
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
+      <RecentActivity rows={rows} loading={loading} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
     </section>
   )
 }

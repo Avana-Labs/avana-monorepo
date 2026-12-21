@@ -105,7 +105,7 @@ export function mapSandboxActivityRows(items: readonly SandboxActivityItem[]): P
       status: "confirmed",
       amountUsd: Math.abs(item.amountUsd),
       secondaryLabel: "",
-      // A redemption has no receipt: an empty hash opens nothing.
+      // Every row opens its receipt, the starter swap, a seeded cooldown and a redemption included (getTransactionByHash).
       txHash: item.hash,
       ...(item.marketSlug ? { marketId: item.marketSlug } : {}),
     })
@@ -118,9 +118,15 @@ export function mapSandboxActivityRows(items: readonly SandboxActivityItem[]): P
  * and the account panel list what the visitor did. Empty outside Sandbox.
  */
 export function useSandboxActivityRows(sandbox: boolean): PortfolioActivityRow[] {
+  return useSandboxActivity(sandbox).rows
+}
+
+/** The Sandbox engine's rows, and whether they are still loading (Activity draws skeleton rows, not "No recent activity"). */
+export function useSandboxActivity(sandbox: boolean): { rows: PortfolioActivityRow[]; loading: boolean } {
   // The tab's simulated wallet, as the in-app receipt reads it (the engine answers only for that wallet).
   const items = useQuery(sandboxActivityRef, sandbox ? { wallet: SANDBOX_WALLET_ADDRESS, limit: SANDBOX_ACTIVITY_LIMIT } : "skip") as
     | SandboxActivityItem[]
     | undefined
-  return useMemo(() => (sandbox && items ? mapSandboxActivityRows(items) : NO_ROWS), [items, sandbox])
+  const rows = useMemo(() => (sandbox && items ? mapSandboxActivityRows(items) : NO_ROWS), [items, sandbox])
+  return { rows, loading: sandbox && items === undefined }
 }

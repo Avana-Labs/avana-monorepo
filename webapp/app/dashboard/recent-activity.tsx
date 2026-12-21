@@ -15,6 +15,7 @@ import {
 import { useIntentTokenHints } from "@/app/lib/activity/intent-token-hints"
 import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
@@ -348,6 +349,7 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
  */
 export function RecentActivity({
   rows: seedRows,
+  loading = false,
   walletId,
   pageSize,
   maxRows,
@@ -359,6 +361,8 @@ export function RecentActivity({
   /** Only the rows this keeps (the full Activity page's product filter); in-flight rows show unfiltered only. */
   filter?: (row: PortfolioActivityRow) => boolean
   rows: PortfolioActivityRow[]
+  /** The seed rows are still loading (Sandbox's engine): skeleton rows, never "No recent activity" for a moment. */
+  loading?: boolean
   walletId?: string | null
   /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
   pageSize?: number
@@ -387,7 +391,7 @@ export function RecentActivity({
   // The wallet's indexed activity (services/convex: the last 30 days, then older pages on "Show more") merged with
   // the rows the session passes in.
   const activity = useWalletActivity(walletId)
-  const isLoadingConvex = activity.isLoading
+  const isLoadingConvex = activity.isLoading || loading
   const isLoadingMore = activity.isLoadingMore
   const hasMore = activity.hasMore
 
@@ -491,9 +495,28 @@ export function RecentActivity({
         {pendingAnnouncement}
       </p>
       {isLoadingConvex && !feed.length ? (
-        <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
-          {t("Loading")}…
-        </div>
+        // Calm skeleton rows the size of real ones while the feed loads, as Hot markets above draws (not a "Loading…" box).
+        <ul
+          aria-hidden
+          data-testid="activity-rail-loading"
+          className={panel ? "flex flex-col" : "divide-y divide-border"}
+        >
+          {Array.from({ length: Math.min(6, Math.max(4, pageSize ?? maxRows ?? 6)) }, (_, index) => (
+            <li key={index}>
+              <div
+                data-testid="activity-rail-row-loading"
+                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3")}
+              >
+                <Skeleton className={cn("shrink-0 rounded-full", listRow.icon)} />
+                <div className="min-w-0 space-y-1.5">
+                  <Skeleton className="h-3.5 w-28 rounded-xs" />
+                  <Skeleton className="h-3 w-12 rounded-xs" />
+                </div>
+                <Skeleton className="h-3.5 w-14 rounded-xs" />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : feed.length && (paged || capped) ? (
         // Paged: compact rows (the icon, "Supply WBTC" over its age, the amount), then the numbered pager with the shown
         // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens

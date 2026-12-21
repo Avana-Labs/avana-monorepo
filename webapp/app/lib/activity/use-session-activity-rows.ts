@@ -7,7 +7,7 @@ import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/rea
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { useSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
+import { useSandboxActivity } from "@/app/lib/sandbox-mode/sandbox-activity"
 
 /**
  * The product sessions' own Activity rows (Borrow, Lend and Swap, each once), plus in Sandbox the visitor's own
@@ -16,10 +16,10 @@ import { useSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
  * reads the same rows, so its rows are the rail's first ones. One transaction is one row: a session row and the engine's
  * row for the same receipt keep the session's.
  */
-export function useSessionActivityRows(): { walletId: string; rows: PortfolioActivityRow[] } {
+export function useSessionActivityRows(): { walletId: string; rows: PortfolioActivityRow[]; loading: boolean } {
   const avana = useAvanaSessions()
   const sandbox = useIsSandbox()
-  const sandboxRows = useSandboxActivityRows(sandbox)
+  const { rows: sandboxRows, loading } = useSandboxActivity(sandbox)
   const rows = useMemo(() => {
     const combined = [
       ...mapTransactionHistoryToActivityRows(avana.borrow.transactionHistory, avana.borrow.state.markets),
@@ -39,5 +39,5 @@ export function useSessionActivityRows(): { walletId: string; rows: PortfolioAct
     avana.swap.transactionHistory,
     sandboxRows,
   ])
-  return { walletId: avana.walletId, rows }
+  return { walletId: avana.walletId, rows, loading }
 }
