@@ -66,6 +66,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const [sheetClosing, setSheetClosing] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef<() => void>(() => {})
   const pathname = usePathname()
   const previousPathnameRef = useRef(pathname)
   const { resolvedTheme, setTheme } = useTheme()
@@ -118,12 +119,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       return
     }
 
+    // Escape closes as the toggle does: the menu unmounts, so the page scrolls again and focus returns.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false)
-        setIsShown(false)
-        setSettingsIntroActive(false)
-      }
+      if (event.key === "Escape") onCloseRef.current()
     }
 
     const previousOverflow = document.body.style.overflow
@@ -153,6 +151,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       restoreFocusRef.current?.focus()
     }, 300)
   }
+  onCloseRef.current = onClose
 
   const onOpen = () => {
     restoreFocusRef.current =
