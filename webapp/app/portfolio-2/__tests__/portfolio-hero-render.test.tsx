@@ -51,10 +51,14 @@ const figures = (overrides: Partial<PortfolioFigures> = {}): PortfolioFigures =>
   ...overrides,
 })
 
-function renderHero(history: ComboSeries, overrides: Partial<PortfolioFigures> = {}) {
+function renderHero(
+  history: ComboSeries,
+  overrides: Partial<PortfolioFigures> = {},
+  pending: { figuresPending?: boolean; historyPending?: boolean } = {},
+) {
   return render(
     <DisplayPreferencesProvider>
-      <PortfolioHero figures={figures(overrides)} history={history} />
+      <PortfolioHero figures={figures(overrides)} history={history} {...pending} />
     </DisplayPreferencesProvider>,
   )
 }
@@ -126,6 +130,24 @@ describe("Portfolio 2 hero", () => {
     renderHero(EMPTY)
     const feed = chart.props?.feed as ChartFeed
     expect(feed.rangeData["1M"].map((entry) => entry.value)).toEqual([1_100, 1_100])
+  })
+
+  // Josue (21 Dec 2026): a refresh painted $0.00, no greeting and a fake wave, then the wallet's figures. Until the
+  // figures and the history are both in, every part of the hero is a calm skeleton; then all of it renders at once.
+  it("shows one loading frame of calm skeletons until both the figures and the history are in", () => {
+    for (const pending of [{ figuresPending: true }, { historyPending: true }]) {
+      renderHero(EMPTY, { netValueUsd: 0, suppliedUsd: 0, borrowedUsd: 0, availableToBorrowUsd: 0 }, pending)
+      expect(chart.props?.loading).toBe(true)
+      expect(chart.props?.loadingLook).toBe("skeleton")
+      expect(chart.props?.valuePending).toBe(true)
+      const heading = screen.getByRole("heading", { level: 1 })
+      expect(heading.querySelector(".skeleton-shimmer")).not.toBeNull()
+      cleanup()
+    }
+    renderHero(EMPTY)
+    expect(chart.props?.loading).toBe(false)
+    expect(chart.props?.valuePending).toBe(false)
+    expect(screen.getByRole("heading", { level: 1 }).querySelector(".skeleton-shimmer")).toBeNull()
   })
 
   it("greets by the time of day", () => {

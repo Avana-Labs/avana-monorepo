@@ -74,3 +74,19 @@ describe("empty state", () => {
     expect(queryByText("Not enough history for this range")).toBeNull()
   })
 })
+
+describe("loading look", () => {
+  it("keeps the detail pages' wave by default", () => {
+    const { getByTestId, queryByTestId } = render(<MarketHeroChart feed={feed} loading />)
+    expect(getByTestId("chart-skeleton")).toBeInTheDocument()
+    expect(queryByTestId("hero-chart-pending")).toBeNull()
+  })
+
+  // Josue (21 Dec 2026): the Portfolio's refresh showed a fake wave, then the wallet's chart.
+  it("draws calm skeleton bars for the plot and the change line with the skeleton look", () => {
+    const { getByTestId, queryByTestId } = render(<MarketHeroChart feed={feed} loading loadingLook="skeleton" />)
+    expect(queryByTestId("chart-skeleton")).toBeNull()
+    expect(getByTestId("hero-chart-pending")).toBeInTheDocument()
+    expect(getByTestId("hero-delta-pending")).toBeInTheDocument()
+  })
+})

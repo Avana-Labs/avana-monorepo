@@ -12,7 +12,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
@@ -37,19 +37,24 @@ export type PortfolioFigures = {
   spokeCount: number
 }
 
-function useDisplayName(): string | null {
-  if (!hasConvexClient) return null
+/** The wallet's chosen name, and whether it is still being read (the greeting waits for it, never adds it later). */
+type DisplayName = { name: string | null; loading: boolean }
+const NO_NAME: DisplayName = { name: null, loading: false }
+
+function useDisplayName(): DisplayName {
+  if (!hasConvexClient) return NO_NAME
   return useDisplayNameWithConvex()
 }
 
-function useDisplayNameWithConvex(): string | null {
-  const { isAuthenticated } = useConvexAuth()
+function useDisplayNameWithConvex(): DisplayName {
+  const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
-  const profile = useQuery(api.wallet.profiles.getMine, isAuthenticated && walletId ? {} : "skip") as
+  const asked = isAuthenticated && Boolean(walletId)
+  const profile = useQuery(api.wallet.profiles.getMine, asked ? {} : "skip") as
     | { preferences?: { name?: string } }
     | null
     | undefined
-  return profile?.preferences?.name ?? null
+  return { name: profile?.preferences?.name ?? null, loading: isLoading || (asked && profile === undefined) }
 }
 
 /** UX25 (Josue, 5 Dec): Net value, Supplied and Borrowed; no Health factor line. */
@@ -94,15 +99,19 @@ export function PortfolioHero({
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const guest = useTransactAccess() === "guest"
   const displayName = useDisplayName()
+  // One ready signal for the whole hero (21 Dec, Josue: no $0.00, no fake wave, then a swap): until the wallet's figures
+  // and its chart's history are both in, the greeting, balance, summary and chart are skeletons of their own size.
+  const pending = figuresPending || historyPending
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
   // The greeting follows the visitor's clock, which the server does not know (check 118: the server's "Good afternoon"
   // against the browser's "Good evening" threw React #418 on every load). It is drawn once the page has hydrated.
   const hydrated = useHydrated()
   const greeting = useMemo(
-    () => (hydrated ? heroGreeting(guest ? null : displayName, greetingNow, t) : "\u00a0"),
-    [displayName, greetingNow, guest, hydrated, t],
+    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t) : "\u00a0"),
+    [displayName.name, greetingNow, guest, hydrated, t],
   )
+  const greetingPending = pending || (!guest && displayName.loading)
   // Every line shows until a tab picks one; tapping that tab again shows them all.
   const [picked, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
@@ -147,28 +156,35 @@ export function PortfolioHero({
   return (
     <section>
       <div
-        aria-busy={historyPending || undefined}
+        aria-busy={pending || undefined}
         data-testid="portfolio2-hero-chart"
       >
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
-          // C43: the detail pages' loading wave until the history is in, never a flat line at today's figure.
-          loading={historyPending || figuresPending}
-          valuePending={figuresPending}
+          // C43: a loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
+          // the detail pages' wave (21 Dec).
+          loading={pending}
+          loadingLook="skeleton"
+          valuePending={pending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.
           balanceVariant="stat"
           // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} pending={figuresPending} />}
+          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} pending={pending} />}
           // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
           // markets; the summary ends level with the metric tabs.
           // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
           controlsOverChart
-          asideTitle={<h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`}>{greeting}</h1>}
+          asideTitle={
+            <h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`} data-testid="portfolio2-greeting">
+              {/* The greeting's own words laid out under the bar, so it takes their exact size. */}
+              {greetingPending ? <SkeletonText>{t("Good afternoon")}</SkeletonText> : greeting}
+            </h1>
+          }
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}

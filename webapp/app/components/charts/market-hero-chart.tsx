@@ -12,6 +12,7 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
+import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
@@ -104,6 +105,11 @@ type MarketHeroChartProps = {
    * 2026: one loading look).
    */
   loading?: boolean
+  /**
+   * How `loading` looks: the detail pages' drifting wave (the default), or calm skeleton bars where the plot and the
+   * balance's change line will be (Portfolio, 21 Dec: no fake wave before the wallet's own chart).
+   */
+  loadingLook?: "wave" | "skeleton"
   /** The balance is not complete yet: it reads as a gray pill until it is. */
   valuePending?: boolean
   /**
@@ -148,6 +154,7 @@ export function MarketHeroChart({
   asideTitle,
   controlsOverChart = false,
   loading = false,
+  loadingLook = "wave",
   valuePending = false,
   renderPlot,
 }: MarketHeroChartProps) {
@@ -217,6 +224,7 @@ export function MarketHeroChart({
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
       delta={loading ? undefined : deltaText}
+      deltaPending={loading && loadingLook === "skeleton"}
       deltaTone={tone}
       meta={meta}
       hidden={hideValue}
@@ -262,7 +270,16 @@ export function MarketHeroChart({
       <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
       {loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
-          <ChartSkeleton />
+          {loadingLook === "skeleton" ? (
+            // The plot's own box, clear of the controls over its foot, so nothing moves when the chart lands.
+            <Skeleton
+              data-testid="hero-chart-pending"
+              className="absolute inset-x-0 top-2 rounded-[10px]"
+              style={{ bottom: footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0 }}
+            />
+          ) : (
+            <ChartSkeleton />
+          )}
         </div>
       ) : renderPlot ? (
         renderPlot({
