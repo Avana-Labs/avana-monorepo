@@ -1,12 +1,15 @@
 import { codedError } from "../codedError"
 export const STARTER_EQUITY_USD = 1_000_000
 
+/** A bucket count meaning "every eligible market" (the starter catalog already holds only the half to seed). */
+export const STARTER_EVERY_MARKET = Number.MAX_SAFE_INTEGER
+
 export const STARTER_BUCKETS = {
   liquid: { amountUsd: 100_000, count: 12 },
   // Every starter-eligible pool and Loop (half of each table, see selectStarterMarkets) is held.
-  collateral: { amountUsd: 350_000, count: 40 },
+  collateral: { amountUsd: 350_000, count: STARTER_EVERY_MARKET },
   lend: { amountUsd: 300_000, count: 8 },
-  multiply: { amountUsd: 250_000, count: 10 },
+  multiply: { amountUsd: 250_000, count: STARTER_EVERY_MARKET },
 } as const
 
 export type StarterMarket = {
@@ -173,7 +176,7 @@ export function assertCatalogCanSatisfyStarter(wallet: string, markets: readonly
   ]
   for (const req of bucketReqs) {
     const available = byScope(req.scope).length
-    if (available < req.count) {
+    if (available < (req.count === STARTER_EVERY_MARKET ? 1 : req.count)) {
       throw codedError(
         `ONBOARDING_CATALOG_INCOMPLETE: ${SCOPE_TO_BUCKET[req.scope]} bucket needs ${req.count} ${req.scope} markets, found ${available}.`,
       )
