@@ -68,7 +68,9 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Not available" }
   }
   if (r.includes("nothing to claim")) return { label: "Nothing to claim" }
-  if (r.includes("not enough points")) return { label: "Not enough points" }
+  if (r.includes("not enough ava")) return { label: "Not enough AVA" }
+  const redeemLimit = /^(Min|Max) ([\d.,]+) AVA$/.exec(reason)
+  if (redeemLimit) return { label: reason }
   if (r.includes("largest discount")) return { label: "Discount limit reached" }
   if (r.includes("select rewards")) return { label: "Select rewards" }
   if (r.includes("no deposited position") || r.includes("position does not exist")) {

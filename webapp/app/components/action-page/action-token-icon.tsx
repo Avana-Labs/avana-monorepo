@@ -37,6 +37,13 @@ function ActionTokenIconBase({
           .slice(0, 2)
       : symbol.slice(0, 3)
 
+  // Avana's own points are no listed token: they carry the app's mark (S7-74).
+  if (symbol === "AVA") {
+    return (
+      <img src="/avana-icon-64.png" alt="" className={cn(box, "object-contain dark:brightness-0 dark:invert", className)} />
+    )
+  }
+
   if (icon.iconUrl && !isPlaceholder) {
     return <img src={sizedLocalIconSrc(icon.iconUrl, px)} alt="" className={cn(box, "object-contain", className)} />
   }

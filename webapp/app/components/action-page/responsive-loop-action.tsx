@@ -1,7 +1,7 @@
 "use client"
 
 import { preloadedComponent } from "@/app/components/preloaded-component"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
 import type { LoopActionKind } from "@/app/lib/action-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -9,7 +9,7 @@ import type { LoopMarket } from "@/app/lib/loop-system/types"
 // Downloaded once the page is idle, so a tab switch opens on the form, not a stand-in (preloaded-component.tsx).
 const LoopActionPageClient = preloadedComponent(
   () => import("@/app/components/action-page/loop-action-page-client").then((mod) => mod.LoopActionPageClient),
-  () => <ActionSessionLoading />,
+  ({ kind }) => <LoopLoadingPanel kind={kind} />,
 )
 
 export function ResponsiveLoopAction({

@@ -66,8 +66,9 @@ export function ActionContextSelectorCard({
             {switchable ? <PillChevron /> : null}
           </div>
         </div>
-        {approxUsdLabel ? (
-          <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
+        {/* "" keeps the line's place while the value is read, so the button under it does not move when it lands. */}
+        {approxUsdLabel !== undefined ? (
+          <div className="mt-1 min-h-5 text-[13px] leading-5 text-muted-foreground">
             <AnimatedTextValue text={approxUsdLabel} />
           </div>
         ) : null}

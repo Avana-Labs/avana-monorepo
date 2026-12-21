@@ -93,19 +93,17 @@ function preview(metrics: ActionMetricRow[]): ActionPreviewUi {
   }
 }
 
-describe("Costs row", () => {
-  it("replaces the separate platform fee card on the review", () => {
-    const { rerender } = render(<ActionReviewStage title="Review" preview={preview(rows)} primaryLabel="Loop" />)
-    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
-    rerender(
-      <ActionReviewStage
-        title="Review"
-        preview={preview([...rows, { id: "costs", label: "Costs", value: "$15.75", tooltip: "breakdown" }])}
-        primaryLabel="Loop"
-      />,
-    )
-    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
-    expect(screen.getByTestId("metric-costs")).toBeInTheDocument()
+// S7-115: the review states each fee on its own line and exactly what the wallet sends and receives.
+describe("What the wallet moves", () => {
+  it("lists it before the fee and the network cost", () => {
+    const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }
+    render(<ActionReviewStage title="Review" preview={given} primaryLabel="Loop" />)
+    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-platform-fee", "metric-network-cost"]
+    const found = ids.map((id) => screen.getByTestId(id))
+    expect(found[0]).toHaveTextContent("1,001 USDC")
+    expect(found[1]).toHaveTextContent("WETH / USDC LP")
+    for (let i = 1; i < found.length; i++)
+      expect(found[i - 1]!.compareDocumentPosition(found[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

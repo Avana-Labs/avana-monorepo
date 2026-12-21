@@ -86,8 +86,16 @@ describe("ActionAmountCard", () => {
     expect(onMax).toHaveBeenCalledTimes(1)
   })
 
+  // S7-103: a pledge moves the whole LP, so its amount is not typed; one tap on the balance fills it.
+  it("fills a read-only amount from its balance when it can be filled", () => {
+    const onMax = vi.fn()
+    render(<ActionAmountCard {...baseProps} balanceLabel="Balance" balanceValue="1.28 ETH" onMax={onMax} readOnly />)
+    fireEvent.click(screen.getByRole("button", { name: /Balance: 1\.28/ }))
+    expect(onMax).toHaveBeenCalledTimes(1)
+  })
+
   it("renders the balance as static text (not clickable) in read-only review mode", () => {
-    render(<ActionAmountCard {...baseProps} balanceLabel="Balance" balanceValue="1.28 ETH" onMax={() => {}} readOnly />)
+    render(<ActionAmountCard {...baseProps} balanceLabel="Balance" balanceValue="1.28 ETH" readOnly />)
 
     expect(screen.getByText("1.28")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Balance: 1\.28/ })).toBeNull()

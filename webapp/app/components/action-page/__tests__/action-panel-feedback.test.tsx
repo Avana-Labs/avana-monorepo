@@ -44,27 +44,27 @@ afterEach(() => {
 })
 
 describe("action summary rows", () => {
-  // Josue, 15 Dec 2026 (B1y): the key rows show; the rate, the fee, the network cost, the market and the longer rows
-  // are detail rows, under "Show more", so the review's button stays above the fold.
-  it("keeps the key rows first and marks the rate, the fee, the network cost and the market as detail", () => {
+  // SM-18, S7-115: the results, then the fee and the network cost, always in sight; the rate, the market and the longer
+  // rows are detail rows.
+  it("keeps the key rows, the fee and the network cost first and marks the rate and the market as detail", () => {
     const rows = actionSummaryRows({
       ...preview,
       networkCostLabel: "$0.24",
       metrics: [...preview.metrics, { id: "ltv", label: "LTV", value: "2%", priority: "detail" }],
     })
     expect(rows.map((row) => row.id)).toEqual([
-      "summary-rate",
       "total-debt",
       "health-factor",
       "summary-fee",
       "summary-network-cost",
+      "summary-rate",
       "summary-market",
       "ltv",
     ])
     const priority = (id: string) => rows.find((row) => row.id === id)?.priority
     expect(priority("summary-rate")).toBe("detail")
-    expect(priority("summary-fee")).toBe("detail")
-    expect(priority("summary-network-cost")).toBe("detail")
+    expect(priority("summary-fee")).not.toBe("detail")
+    expect(priority("summary-network-cost")).not.toBe("detail")
     expect(priority("summary-market")).toBe("detail")
     expect(priority("ltv")).toBe("detail")
   })

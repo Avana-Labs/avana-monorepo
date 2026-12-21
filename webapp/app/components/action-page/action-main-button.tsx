@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { LoaderCircle } from "lucide-react"
@@ -45,6 +45,26 @@ export function withGasStep(state: MainButtonState, low: boolean, phase: GasRefi
 }
 
 /**
+ * True while a phone's sticky footer is held at the bottom of the screen with content under it. The root ends one
+ * pixel above the screen's edge, so a pinned bar is never wholly inside it and a bar that just follows its card is.
+ */
+function usePinnedFooter(sticky: boolean) {
+  const footerRef = useRef<HTMLDivElement>(null)
+  const [pinned, setPinned] = useState(false)
+  useEffect(() => {
+    const footer = footerRef.current
+    if (!sticky || !footer || typeof IntersectionObserver === "undefined") return undefined
+    const observer = new IntersectionObserver(([entry]) => setPinned(entry!.isIntersecting && entry!.intersectionRatio < 1), {
+      rootMargin: "0px 0px -1px 0px",
+      threshold: [0, 0.5, 1],
+    })
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [sticky])
+  return { footerRef, pinned }
+}
+
+/**
  * The main button of every action form (`lib/action-system/main-button.ts`): the only place on an action card that
  * says anything. Forms pass their state; this draws it, with an optional step back beside it and, on mobile, a sticky
  * bottom bar.
@@ -67,6 +87,7 @@ export function ActionMainButton({
   className?: string
 }) {
   const { t } = useTranslation()
+  const { footerRef, pinned } = usePinnedFooter(sticky)
   const [gas, setGas] = useState<{ low: boolean; phase: GasRefillPhase }>({ low: false, phase: "idle" })
   state = withGasStep(state, gas.low, gas.phase)
   const look = mainButtonLook(state)
@@ -128,11 +149,18 @@ export function ActionMainButton({
     )
   return (
     <div
+      ref={footerRef}
+      data-pinned={pinned || undefined}
       className={cn(
         "grid gap-3",
         secondary ? "grid-cols-2" : "grid-cols-1",
         sticky &&
-          "sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none",
+          "sticky bottom-0 z-20 -mx-4 bg-background px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-transparent md:p-0",
+        // The line and the bar's own ground belong to a bar with content under it, never to a button that simply
+        // follows its card (SPM-7). They take no room, so pinning moves nothing.
+        sticky &&
+          pinned &&
+          "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",
         className,
       )}
       data-testid="action-footer"

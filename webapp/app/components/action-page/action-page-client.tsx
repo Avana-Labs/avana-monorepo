@@ -3,13 +3,13 @@
 import dynamic from "next/dynamic"
 import { createContext, useContext } from "react"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
-import { getActionDescriptor, isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
+import { isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
 import { ActionNotFound } from "@/app/components/action-page/action-not-found"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { BorrowActionPageClient } from "@/app/components/action-page/borrow-action-page-client"
 import { LendActionPageClient } from "@/app/components/action-page/lend-action-page-client"
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
-import { ActionLoadingPanel, ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { ActionSessionLoading, LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 /** The Loop page being loaded, so its placeholder is drawn in the page's own frame. */
@@ -32,7 +32,7 @@ export function LoopActionLoading() {
       mode="page"
       flowHeaderStage={loading.picker ? "select" : "configure"}
     >
-      <ActionLoadingPanel label="Collateral" actionLabel={getActionDescriptor("loop", loading.kind).primaryVerb} />
+      <LoopLoadingPanel kind={loading.kind} page />
     </ActionPageShell>
   )
 }

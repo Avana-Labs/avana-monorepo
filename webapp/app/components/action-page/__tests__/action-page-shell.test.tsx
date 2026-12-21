@@ -85,7 +85,8 @@ describe("ActionPageShell", () => {
 
     // Only the phone bar carries the step (2 Dec 2026): from md up the card shows without a stepper, and there is no
     // desktop step row. Its Close shows at every width the bar does, below lg (M15).
-    expect(screen.getAllByText("Step 2 of 4 · Configure")).toHaveLength(1)
+    // No picker was opened, so it is the first of three steps.
+    expect(screen.getAllByText("Step 1 of 3 · Configure")).toHaveLength(1)
     expect(screen.getByTestId("action-flow-step")).toHaveClass("md:hidden")
     expect(screen.getByLabelText("Home")).toBeInTheDocument()
     const close = screen.getAllByLabelText("Close")

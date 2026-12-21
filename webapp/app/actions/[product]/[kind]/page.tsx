@@ -35,7 +35,7 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
     close: "Close loop",
   },
   rewards: {
-    claim: "Redeem points",
+    claim: "Redeem AVA",
   },
 }
 

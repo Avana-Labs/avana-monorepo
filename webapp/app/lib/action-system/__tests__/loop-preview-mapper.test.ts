@@ -102,6 +102,8 @@ describe("loop preview mappers", () => {
     const ui = mapLoopPreviewToActionUi(lowering, { ...options, leverage: 1.1, t: (key: string) => key })
     expect(ui.risk).toEqual({
       level: "warning",
+      // A note on the rate, not a risk to the position: the button keeps its word (S7-114).
+      about: "rate",
       title: "Looping lowers your Net APY",
       message: "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.",
     })
@@ -134,6 +136,10 @@ describe("loop preview mappers", () => {
     expect(raised.amountUsd).toBeCloseTo(61_136.26, 2)
     expect(raised.metrics).toBe(mapped.metrics)
 
+    // S7-24: with the debt token known it reads in that token, never as the LP's collateral.
+    const inToken = withLoopExistingPositionAmount(mapped, held, null, identity, { symbol: "GHO", priceUsd: 1 })
+    expect(inToken).toMatchObject({ leadsWithDebt: true, amountValue: "61,136.26", assetSymbol: "GHO", borrowSymbol: undefined })
+
     const topUp = withLoopExistingPositionAmount(mapped, held, 5_000, identity)
     expect(topUp.amountTitle).toBe("Add collateral")
     expect(topUp.amountValue).toBe("$5,000.00")
@@ -163,7 +169,7 @@ describe("loop preview mappers", () => {
     // the rest under "Show more" (Josue, 2 Dec 2026).
     const primary = ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)
     const details = ui.metrics.filter((row) => row.priority === "detail").map((row) => row.id)
-    expect(primary).toEqual(["position-debt", "net-apy", "hf", "costs"])
+    expect(primary).toEqual(["position-debt", "net-apy", "hf", "execution-cost"])
     expect(details).toEqual([
       "position-leverage",
       "net-equity",
@@ -192,14 +198,13 @@ describe("loop preview mappers", () => {
     // Capacity left = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling: borrowing power after.
     const power = ui.metrics.find((row) => row.id === "borrowing-power")
     expect(power?.value).toBe("$9,000 → $7,500")
-    expect(power?.tone).toBe("positive")
+    // Less left to borrow is never green.
+    expect(power?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00x → 2.50x")
     expect(ui.metrics.find((row) => row.id === "net-apy")?.value).toBe("8.00% → 12.00%")
-    // Costs: the platform fee the batch sends plus the one-time execution cost, broken down in the tooltip.
-    const costs = ui.metrics.find((row) => row.id === "costs")
-    expect(costs?.value).toBe("$15.75")
-    expect(costs?.tooltip).toBe("Avana Platform Fee: $15.00 · Execution cost (one-time): $0.75")
-    expect(ui.platformFeeLabel).toBe("~ $15.00")
+    // Each cost has its own row (S7-115): the platform fee the batch sends and the one-time execution cost.
+    expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$0.75")
+    expect(ui.platformFeeLabel).toBe("$15.00")
     expect(ui.metrics.find((row) => row.id === "buying")?.value).toBe("7,499 USDT")
     expect(ui.metrics.find((row) => row.id === "price-difference")?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "net-equity")?.value).toBe("$10,000 → $10,000")
@@ -238,7 +243,7 @@ describe("loop preview mappers", () => {
     expect(loopCashflowMetrics(null, identity)).toEqual([])
   })
 
-  it("folds a routed debt's route cost into the Costs row", () => {
+  it("counts a routed debt's route cost in the execution cost", () => {
     const routed = loopPreviewFixture({
       trade: null,
       routeLegs: [
@@ -248,12 +253,8 @@ describe("loop preview mappers", () => {
       routeCostUsd: 4.5,
     })
     const ui = mapLoopPreviewToActionUi(routed, options)
-    expect(ui.metrics.map((row) => row.id)).not.toContain("route-cost")
-    const costs = ui.metrics.find((row) => row.id === "costs")
-    expect(costs?.value).toBe("$20.25")
-    expect(costs?.tooltip).toBe(
-      "Avana Platform Fee: $15.00 · Execution cost (one-time): $0.75 · Route swap cost: $4.50",
-    )
+    // What the swaps lose, one figure: $0.75 in the pool and $4.50 on the route.
+    expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$5.25")
     expect(ui.metrics.find((row) => row.id === "buying-0")?.priority).toBe("detail")
   })
 
@@ -335,7 +336,7 @@ describe("loop preview mappers", () => {
       "Estimated debt",
       "Net APY",
       "Health factor",
-      "Costs",
+      "Execution cost (one-time)",
     ])
     expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
       "Leverage",
@@ -374,12 +375,12 @@ describe("loop preview mappers", () => {
     })
 
     expect(ui.amountLabel).toBe("USDC / USDT")
-    expect(ui.rateLabel).toBe("Final withdrawal")
-    expect(ui.rateValue).toBe("$9,990.00")
+    // The Minimum received row states what comes back; no rate row repeats it.
+    expect(ui.rateLabel).toBe("")
     expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
       "Debt repaid",
       "Minimum received",
-      "Costs",
+      "Estimated swap loss",
     ])
     expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
       "Collateral unwound",
@@ -387,9 +388,6 @@ describe("loop preview mappers", () => {
     expect(ui.metrics.find((row) => row.id === "collateral-sold")?.value).toBe("$25,000.00")
     // The always-zero dust has no row; the balance row states it.
     expect(ui.balanceValue).toBe("$0.00")
-    expect(ui.metrics.find((row) => row.id === "costs")?.tooltip).toBe(
-      "Avana Platform Fee: $15.00 · Estimated swap loss: $1.00",
-    )
   })
 
   it("translates labels, steps and the quote's messages through t()", () => {
@@ -401,7 +399,7 @@ describe("loop preview mappers", () => {
     const ui = mapLoopPreviewToActionUi(blocked, { ...options, t })
     expect(ui.blockedReason).toBe("«This leverage needs more than 8 loop steps. Lower the target.»")
     expect(ui.metrics.find((row) => row.id === "hf")?.label).toBe("«Projected health factor»")
-    expect(ui.metrics.find((row) => row.id === "costs")?.label).toBe("«Costs»")
+    expect(ui.metrics.find((row) => row.id === "net-apy")?.label).toBe("«Net APY»")
     expect(ui.executionSteps?.[0]?.label).toBe("«Loop 1: Borrow USDC»")
   })
 })

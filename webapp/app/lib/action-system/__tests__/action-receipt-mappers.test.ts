@@ -83,26 +83,33 @@ describe("borrow summary rows", () => {
   })
 })
 
+// S7-50: the title, the transaction, then rows. The rows carry the amount, what the wallet moved and the fee.
 describe("receipt wording", () => {
-  const success = (description: string, amountLabel: string) =>
-    mapBorrowSuccessToActionUi({
+  it("has no sentence, and hands on what the wallet moved", () => {
+    const success = mapBorrowSuccessToActionUi({
       title: "Borrow successful",
-      description,
       receiptHash: "sim-1",
       metrics: [],
       href: "/borrow",
-      preview: { quoteId: "q", amountLabel, amountUsd: 10_000, rateLabel: "", rateValue: "", marketValue: "" },
+      preview: {
+        quoteId: "q",
+        amountLabel: "10,000 USDC",
+        amountUsd: 10_000,
+        rateLabel: "",
+        rateValue: "",
+        marketValue: "",
+        walletReceives: "9,990 USDC",
+        platformFeeTokens: "10 USDC",
+        platformFeeUsd: 10,
+      },
     })
-
-  it("states the token amount for every action; the USD value has its own row", () => {
-    expect(success("$10,000.00 processed.", "10,000 USDC").description).toBe("10,000 USDC processed.")
-    expect(success("1,000 USDC processed.", "1,000 USDC").description).toBe("1,000 USDC processed.")
-  })
-
-  it("keeps the caller's line when the amount is not in a token", () => {
-    expect(success("$43.75 processed.", "$43.75").description).toBe("$43.75 processed.")
-    expect(success("$5.00 processed.", "25%").description).toBe("$5.00 processed.")
-    expect(success("Your loop now runs at 3.00x.", "$1,000").description).toBe("Your loop now runs at 3.00x.")
+    expect(success.description).toBeUndefined()
+    expect(success.receiptContext).toMatchObject({
+      amountLabel: "10,000 USDC",
+      walletReceives: "9,990 USDC",
+      platformFeeTokens: "10 USDC",
+      platformFeeUsd: 10,
+    })
   })
 })
 
@@ -120,12 +127,11 @@ function lendPreview(beforeApy: number, afterApy: number) {
 const lendOptions = { symbol: "USDC", amount: 1_000, marketLabel: "USDC · Core", balanceAmount: 5_000 }
 
 describe("lend APY rows", () => {
-  // Josue, 2 and 3 Dec 2026: every row a first deposit used to show is back, the zero ones included; the supplied value
-  // shows with the Deposit APY, the rest under "Show more".
-  it("keeps the earnings rows of a first deposit under Show more, next to the Deposit APY row", () => {
+  // S7-11, S7-46: a first deposit has earned nothing, so it has no rewards or earnings row.
+  it("shows a first deposit's position and wallet, with no zero rows", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
-    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "wallet-balance", "rewards", "rewards-earned", "total-earned"])
+    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "wallet-balance"])
     expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value", "wallet-balance"])
   })
 
@@ -138,19 +144,18 @@ describe("lend APY rows", () => {
 
   it("shows an unchanged withdraw APY once", () => {
     const result = mapLendWithdrawPreviewToActionUi(lendPreview(0.0458, 0.0458), lendOptions)
-    const row = result.metrics.find((entry) => entry.id === "apy-impact")
-    expect(row?.label).toBe("APY")
-    expect(row?.before).toBeUndefined()
+    expect(result.rateLabel).toBe("APY")
+    expect(result.rateValue).toBe("4.58%")
+    expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })
 })
 
-describe("Withdraw's Remaining supply", () => {
-  // Josue, 18 Dec 2026: "25,944.62 GHO ($25,920)" wrapped on the phone receipt; it reads as the review's rows do.
-  it("is one short piece: the token amount compact, the symbol once, no dollars in brackets", () => {
+describe("Withdraw's supply", () => {
+  it("reads once, as the Supplied row: no Remaining supply row that says the same (S7-45)", () => {
     const preview = lendPreview(0.0458, 0.0458)
     preview.after = { ...preview.after, suppliedAmount: 25_944.62, suppliedValueUsd: 25_920 }
     const result = mapLendWithdrawPreviewToActionUi(preview, { ...lendOptions, symbol: "GHO" })
-    expect(result.rateLabel).toBe("Remaining supply")
-    expect(result.rateValue).toBe("25.94K GHO")
+    expect(result.metrics.find((row) => row.label === "Supplied")?.after).toContain("25,944.62 GHO")
+    expect(result.rateLabel).not.toBe("Remaining supply")
   })
 })

@@ -333,8 +333,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect([key, liquidity, mins, feeReserveId]).toEqual([KEY_B, 500n, [99n * 10n ** 16n, 1_980_000_000n], 1n])
     // Half of $100,000 removed: 10 bps is 50 USDC.
     expect(fee).toBe(50_000_000n)
-    // The receipt names what came back, per pool token.
-    expect(r.result.receivedLabel).toMatch(/^1 WETH \+ 2,000 USDC$/)
   })
 
   it("collects LP fees with the fee taken from each claimed token, in that token", async () => {

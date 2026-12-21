@@ -130,6 +130,7 @@ export function ActionLeverageRuler({
   valueSuffix,
   subvalue,
   variant = "embedded",
+  pending = false,
 }: {
   value: string
   onChange: (value: string) => void
@@ -141,12 +142,17 @@ export function ActionLeverageRuler({
   subvalue?: string
   /** card/embedded: spacing only. field: the gray box of the Trade tabs, so Remove matches the cards above it. */
   variant?: "card" | "embedded" | "field"
+  /** The range is not read yet: the same slider at rest, with no figures and nothing to drag. */
+  pending?: boolean
 }) {
   const { t } = useTranslation()
   const parsed = Number.parseFloat(value)
   const currentValue = Number.isFinite(parsed) ? snapToStep(parsed, min, max, step) : min
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
+  // A leverage range names its two ends only: five figures ("2.25x", "3.5x") crowded the row and sat off their marks, so
+  // a click on one landed beside it (S7-22, S7-31). A percentage keeps its round marks.
+  const labels = valueSuffix || ticks.length < 3 ? ticks : [ticks[0]!, ticks[ticks.length - 1]!]
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)
 
@@ -177,16 +183,13 @@ export function ActionLeverageRuler({
   return (
     // Inset as a card's text, with no fill or border, so the label lines up with the cards above it (L9).
     <div
-      className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : ACTION_INSET_CLASS}
+      className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : cn(ACTION_INSET_CLASS, "pb-3 pt-4")}
       data-testid="action-leverage-ruler"
     >
       {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
       <div
-        className={
-          variant === "field"
-            ? "text-[14px] font-normal leading-5 text-muted-foreground"
-            : "text-[15px] font-semibold tracking-[-0.02em] text-foreground"
-        }
+        // The name of a field, as the cards above it name theirs (S7-31).
+        className="text-[14px] font-normal leading-5 text-muted-foreground"
       >
         {t(label)}
         <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
@@ -227,6 +230,7 @@ export function ActionLeverageRuler({
           min={min}
           max={max}
           step={step}
+          disabled={pending}
           value={[currentValue]}
           onValueChange={(values) => publishValue(values[0] ?? min)}
           onKeyDown={onKeyDown}
@@ -241,24 +245,24 @@ export function ActionLeverageRuler({
           data-testid="action-leverage-thumb"
           aria-hidden
         >
-          {thumbLabel}
+          {pending ? null : thumbLabel}
         </div>
       </div>
 
       <div
-        className="mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground"
-        style={{ gridTemplateColumns: `repeat(${ticks.length}, minmax(0, 1fr))` }}
+        className={cn("mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground", pending && "invisible")}
+        style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
       >
         {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). */}
-        {ticks.map((tick, index) => (
+        {labels.map((tick, index) => (
           <button
             type="button"
             key={`${tick}-${index}`}
             onClick={() => publishValue(tick)}
             className={cn(
               "tabular-nums transition-colors hover:text-foreground",
-              index === 0 ? "text-left" : index === ticks.length - 1 ? "text-right" : "text-center",
+              index === 0 ? "text-left" : index === labels.length - 1 ? "text-right" : "text-center",
             )}
           >
             {formatRulerTickLabel(tick, valueSuffix)}

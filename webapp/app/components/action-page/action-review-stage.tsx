@@ -18,6 +18,13 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 
+const figure = (text: string) => Number(text.replace(/[$,\s]/g, ""))
+/** An LP's amount is in dollars already: both lines hold one figure (a pledge, a loop's collateral). */
+function amountRepeatsUsd(amount: { amount: string; borrowSymbol?: string }, usdLabel: string): boolean {
+  const inDollars = Boolean(amount.borrowSymbol) || amount.amount.startsWith("$")
+  return inDollars && Math.abs(figure(amount.amount) - figure(usdLabel)) < 0.005
+}
+
 export function ActionReviewStage({
   title,
   preview,
@@ -75,7 +82,7 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   // The notice belongs to this review only: leaving it clears it.
   useEffect(() => () => reportActionFailure(null), [])
-  const networkCostLabel = useNetworkCostLabel(networkCost)
+  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits })
   // A preview that carries its own network cost (a swap quote's) keeps it.
   const costed =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
@@ -89,13 +96,14 @@ export function ActionReviewStage({
   const amountDisplay = resolveActionAmountCardProps(preview)
   // A claim's total: Borrow's "Total fees" or Umbrella's "Claim total".
   const isClaimReview = preview.rateLabel === "Claim total" || preview.rateLabel === CLAIM_FEES_TOTAL_LABEL
-  const riskShown = !isClaimReview && Boolean(preview.risk?.title && preview.risk.message)
+  const riskShown = (!isClaimReview || preview.risk?.about === "cost") && Boolean(preview.risk?.title && preview.risk.message)
   const sellCard = (
     <ActionAmountCard
       label={amountLabel ?? preview.amountTitle ?? "Amount"}
       amount={amountDisplay.amount}
       onAmountChange={() => undefined}
-      approxUsdLabel={preview.amountUsdLabel}
+      // An amount already in dollars has no second line that says it again ("9,370.97" over "$9,370.97").
+      approxUsdLabel={amountRepeatsUsd(amountDisplay, preview.amountUsdLabel) ? "" : preview.amountUsdLabel}
       assetLabel={amountDisplay.assetLabel}
       assetSymbol={amountDisplay.assetSymbol}
       borrowSymbol={amountDisplay.borrowSymbol}
@@ -144,10 +152,10 @@ export function ActionReviewStage({
         amountCards
       )}
 
-      {leadRows && leadRows.length > 0 ? <ActionSummary rows={leadRows} /> : null}
-
-      {/* The same summary as on the configure screen: the key rows and the fees, the rest under "Show more". */}
-      <ActionSummary rows={isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview)} />
+      {/* One list, the changed facts first: two lists left a gap between them that read as something missing (S7-45). */}
+      <ActionSummary
+        rows={[...(leadRows ?? []), ...(isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview))]}
+      />
 
       {riskShown ? (
         <ActionRiskBanner level={preview.risk!.level} title={preview.risk!.title!} message={preview.risk!.message!} />

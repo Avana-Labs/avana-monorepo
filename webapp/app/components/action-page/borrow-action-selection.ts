@@ -1,6 +1,6 @@
 import { formatUnits } from "viem"
 import type { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
-import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { usd6ToNumber } from "@/app/lib/borrow-system/model"
 
 type BorrowSession = ReturnType<typeof useBorrowSessionContext>
@@ -13,10 +13,14 @@ export function repayUsdForTokenAmount(
   state: BorrowSession["state"],
   position: DebtUnitPosition,
   tokenAmount: number,
+  /** The whole debt: an amount within a cent of it repays all of it, since Max shows it cut to cents. */
+  debtUsd6 = 0n,
 ) {
   const priceUsd = usd6ToNumber(debtUnitPriceUsd6(state, position))
   if (!(priceUsd > 0)) return null
-  return { priceUsd, amountUsd: tokenAmount * priceUsd }
+  const typedUsd = tokenAmount * priceUsd
+  const debtUsd = usd6ToNumber(debtUsd6)
+  return { priceUsd, amountUsd: debtUsd > typedUsd && debtUsd - typedUsd < 0.01 ? debtUsd : typedUsd }
 }
 
 type DebtUnitPosition = { assetId: string; priceAtBorrowUsd6?: bigint }
@@ -33,11 +37,6 @@ export function debtUnitPriceUsd6(state: BorrowSession["state"], position: DebtU
 }
 
 /**
- * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, cut to cents from its raw
- * USD6 value so it never exceeds what the wallet holds. A float floor of `usd × 100` lost a cent (570.67 filled
- * 570.66, M26). Nothing held fills nothing.
- */
-/**
  * The LP to pledge, in USD6. Max shows the balance cut to cents, so a typed amount within a cent of the whole balance
  * pledges all of it: the cut left $0.01 of LP dust in the wallet.
  */
@@ -46,19 +45,25 @@ export function pledgeAmountUsd6(typedUsd6: bigint, availableUsd6: bigint): bigi
   return gap > 0n && gap < 10_000n ? availableUsd6 : typedUsd6
 }
 
+/**
+ * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, cut to cents from its raw
+ * USD6 value so it never exceeds what the wallet holds. A float floor of `usd × 100` lost a cent (570.67 filled
+ * 570.66, M26). Nothing held fills nothing.
+ */
 export function pledgeFillAmount(lpUsd6: bigint): string {
   return lpUsd6 > 0n ? maxFillAmount(formatUnits(lpUsd6, 6), 2) : ""
 }
 
 /**
- * Repay's Max in debt tokens, from the raw USD6 debt and the token's USD6 price: the exact quotient cut at 6 decimals,
- * never above what is owed (a float quotient could print a last digit above it, M26). Without a price, the debt in
- * USD, as the Outstanding debt line reads it.
+ * Repay's Max in debt tokens, from the raw USD6 debt and the token's USD6 price: the exact quotient cut to about a
+ * cent's worth ("500", not "500.001215", S7-37), never above what is owed (M26); `repayUsdForTokenAmount` repays the
+ * rest of that cent too. Without a price, the debt in USD, as
+ * the Outstanding debt line reads it.
  */
 export function repayMaxFillAmount(debtUsd6: bigint, priceUsd6: bigint): string {
   if (debtUsd6 <= 0n) return "0"
   const owed = priceUsd6 > 0n ? formatUnits((debtUsd6 * 10n ** 18n) / priceUsd6, 18) : formatUnits(debtUsd6, 6)
-  return maxFillAmount(owed, 6)
+  return maxFillAmount(owed, priceUsd6 > 0n ? tokenInputDecimals(usd6ToNumber(priceUsd6)) : 2)
 }
 
 export function resolveClaimPositions(

@@ -1,5 +1,6 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionApproxUsd, formatActionNetworkFee, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionApproxUsd, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
 /** The summary's total of a fee claim. The review tells a claim apart by it, as by Umbrella's "Claim total". */
@@ -19,6 +20,8 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   marketLabel: string
   tokenTotals: Record<string, number>
   blockedReason?: string | null
+  /** The network cost now, once known: collecting less than it costs loses money, and the review says so (SM-3). */
+  networkCostUsd?: number | null
 }): ActionPreviewUi {
   const tokenRows = Object.entries(options.tokenTotals)
     .filter(([, usd]) => usd > 0)
@@ -37,6 +40,11 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   // not a cents-dropping "$111". (#25)
   const claimTotalLabel = formatActionUsd(options.claimUsd, { exact: true })
 
+  const feeUsd =
+    Object.keys(options.tokenTotals).length > 0
+      ? claimFeesPlatformFeeUsd(options.tokenTotals)
+      : frontendFeeUsd("claimFees", options.claimUsd)
+
   return {
     allowed: options.allowed,
     amountValue: claimTotalLabel,
@@ -53,24 +61,22 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
     balanceLabel: "Claimable",
     balanceValue: claimTotalLabel,
     maxAmount: options.claimUsd,
-    metrics:
-      tokenRows.length > 0
-        ? tokenRows
-        : [
-            {
-              id: "claim-total",
-              label: "Total received",
-              value: claimTotalLabel,
-              tone: "positive" as const,
-            },
-          ],
+    metrics: tokenRows,
     // Claiming LP fees is a Q-409 action: 10 bps of each claimed token, in that token (AvanaBorrowRouter.collectFees).
-    platformFeeLabel: formatActionNetworkFee(
-      Object.keys(options.tokenTotals).length > 0
-        ? claimFeesPlatformFeeUsd(options.tokenTotals)
-        : frontendFeeUsd("claimFees", options.claimUsd),
-    ),
-    risk: null,
+    ...(options.claimUsd > 0
+      ? { walletReceives: formatActionUsd(Math.max(0, options.claimUsd - feeUsd), { exact: true }) }
+      : {}),
+    platformFeeUsd: feeUsd,
+    platformFeeLabel: feeUsdLabel(feeUsd),
+    risk:
+      options.allowed && options.networkCostUsd != null && options.networkCostUsd > options.claimUsd
+        ? {
+            level: "warning",
+            about: "cost",
+            title: "Costs more than it collects",
+            message: "The network cost is higher than these fees. They keep adding up until you collect them.",
+          }
+        : null,
     blockedReason: options.allowed ? null : (options.blockedReason ?? "Nothing to claim"),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],
     warnings: [],

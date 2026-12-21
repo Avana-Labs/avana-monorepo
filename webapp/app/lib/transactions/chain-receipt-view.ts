@@ -1,6 +1,8 @@
 import { formatUnits, type Address, type Hex } from "viem"
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { formatTokenAmount } from "@/app/lib/format"
+import { networkCostText } from "@/app/lib/action-system/network-cost-text"
+import { walletFlowUi, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
 import type { ReceiptActionKind } from "./decode-action"
 import type { ResolvedAction, ResolvedAmount } from "./resolve-action"
 
@@ -61,6 +63,35 @@ function usdOf(entries: readonly ResolvedAmount[], priceOf: (symbol: string) => 
   return total
 }
 
+/** What the action moved in and out of the wallet, for the "You sent" and "You received" rows. */
+function flowOf(action: ResolvedAction, pair: readonly [string, string] | null): WalletFlow {
+  const figures = (entries: readonly ResolvedAmount[]) =>
+    entries.map((entry) => ({ symbol: entry.token.symbol, amount: tokensOf(entry), usd: 0 }))
+  const lp = pair ? `${pair[0]} / ${pair[1]}` : null
+  const fees = figures(action.fees)
+  switch (action.kind) {
+    case "deposit":
+    case "repay":
+    case "stake":
+      return { sends: figures(action.amounts), fees }
+    case "withdraw":
+    case "borrow":
+    case "unstake":
+    case "claim":
+    case "collect-fees":
+      return { receives: figures(action.amounts), fees }
+    case "pledge":
+      return { lpSent: lp, fees }
+    case "remove":
+      // A whole position comes back as the LP it was, a part of it as the pool's tokens.
+      return action.nft ? { lpReceived: lp, fees } : { receives: figures(action.amounts), fees }
+    case "close":
+      return { lpReceived: lp, fees }
+    default:
+      return { fees }
+  }
+}
+
 export function chainReceiptView(input: {
   facts: ChainReceiptFacts
   /** Null while the transaction is pending, or when its action is not known yet. */
@@ -93,11 +124,15 @@ export function chainReceiptView(input: {
   // A swap's value is what it sold; a two-token LP amount is worth both tokens.
   const valued = swap ? [first] : amounts
   let amountRowLabel = swap ? "Sold" : verb
-  let amountLabel = swap ? labelOf(first) : amounts.map(labelOf).join(" + ")
+  const lpBack = kind === "remove" && action?.nft && pair
+  let amountLabel = swap ? labelOf(first) : lpBack ? `${pair[0]} / ${pair[1]} LP` : amounts.map(labelOf).join(" + ")
   if (!amountLabel && action?.nft) {
     amountRowLabel = "Position"
     amountLabel = `#${action.nft.tokenId}`
   }
+
+  const flow = action && !swap ? walletFlowUi(flowOf(action, pair)) : null
+  const ethUsd = priceOf("ETH")
 
   return {
     tone: facts.status === "pending" ? "pending" : facts.status === "reverted" ? "failed" : "confirmed",
@@ -108,12 +143,7 @@ export function chainReceiptView(input: {
         ? "Waiting for this transaction to be included in a block."
         : facts.status === "reverted"
           ? "The transaction reverted."
-          : swap
-            ? `${labelOf(first)} swapped for ${labelOf(second)}.`
-            : confirmed && amountLabel
-              ? // Every action's own receipt: "<amount> processed." (mapBorrowSuccessToActionUi).
-                `${amountLabel} processed.`
-              : null,
+          : null,
     symbol: showsPair ? pair[0] : (first?.token.symbol ?? ""),
     ...(showsPair ? { pairSymbol: pair[1] } : {}),
     amountRowLabel,
@@ -123,6 +153,11 @@ export function chainReceiptView(input: {
     rateValue: swap ? labelOf(second) : null,
     marketValue: action?.market?.label ?? null,
     platformFeeUsd: action?.fees.length ? usdOf(action.fees, priceOf) : null,
+    ...(flow?.platformFeeTokens ? { platformFeeTokens: flow.platformFeeTokens } : {}),
+    ...(flow?.walletSends ? { walletSends: flow.walletSends } : {}),
+    ...(flow?.walletReceives ? { walletReceives: flow.walletReceives } : {}),
+    networkCostLabel:
+      facts.feeWei !== null && ethUsd !== undefined ? networkCostText(Number(facts.feeWei) / 1e18, ethUsd) : null,
     block: facts.blockNumber === null ? null : Number(facts.blockNumber),
     dateMs: facts.timestampMs,
     hash: facts.hash,

@@ -2,7 +2,7 @@
 
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
-import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -12,10 +12,13 @@ import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-st
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
+import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
+import { estimateLendPreview } from "@/app/lib/action-system/lend-estimate"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
+  lendDepositMax,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
@@ -44,7 +47,6 @@ import {
   formatActionAmount,
   formatActionFeeSummary,
   formatActionUsd,
-  formatActionUsdBeforeAfter,
 } from "@/app/lib/action-system/formatters"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
@@ -52,45 +54,17 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 
-export function lendSuccessMetrics(
-  metrics: ActionPreviewUi["metrics"],
-  kind: "deposit" | "withdraw",
-  amount: number,
-  symbol: string,
-  now = Date.now(),
-  /** The platform fee in bps, taken out of a withdrawal: 400 USDC withdrawn at 10 bps lands 399.6 in the wallet. */
-  feeBps = 0,
-) {
-  if (kind !== "withdraw") return metrics
-  const received = amount - (amount * Math.max(0, feeBps)) / 10_000
-  const rows = metrics.map((metric) => {
-    if (metric.id === "withdrawable-balance") {
-      return { ...metric, label: "Wallet received", value: formatActionAmount(received, symbol, 4) }
-    }
-    // The review ticks accrued earnings live; the receipt freezes them at submit time. It read
-    // "$0.00 → $0.00" after the review showed "$0.30 → $0.28".
-    if (metric.liveUsd) {
-      const { anchorMs, before, after } = metric.liveUsd
-      const years = anchorMs != null ? Math.max(0, now - anchorMs) / (365 * 24 * 3600 * 1000) : 0
-      const beforeUsd = before.baseUsd + years * before.ratePerYearUsd
-      const afterUsd = after.baseUsd + years * after.ratePerYearUsd
-      return {
-        ...metric,
-        liveUsd: undefined,
-        value: formatActionUsdBeforeAfter(beforeUsd, afterUsd),
-        before: formatActionUsd(beforeUsd),
-        after: formatActionUsd(afterUsd),
-      }
-    }
-    return metric
-  })
-  // What this deposit earned up to the withdrawal (the Deposit review's "Lifetime earnings"), frozen at submit time,
-  // right after the amount and before "Remaining supply".
-  const earnings = rows.find((row) => row.id === "earnings")
-  if (!earnings?.before) return rows
-  const earned = { id: "earned", label: "Earned", value: earnings.before }
-  const at = rows.findIndex((row) => row.id === "supplied-remaining")
-  return at < 0 ? [...rows, earned] : [...rows.slice(0, at), earned, ...rows.slice(at)]
+/**
+ * What a deposit had earned when it was withdrawn, for the receipt: the review's live figure, frozen at `now`. No row
+ * under a cent ("Earned $0.00", S7-46).
+ */
+export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Date.now()) {
+  const earnings = metrics.find((row) => row.id === "earnings")
+  if (!earnings) return []
+  const live = earnings.liveUsd
+  const years = live?.anchorMs != null ? Math.max(0, now - live.anchorMs) / (365 * 24 * 3600 * 1000) : 0
+  const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : earnings.before
+  return value ? [{ id: "earned", label: "Earned", value }] : []
 }
 
 export function LendActionPageClient({
@@ -180,9 +154,16 @@ export function LendActionPageClient({
   // it runs on the settled input, not once per keystroke (the INP lever). See borrow client.
   const deferredAmount = useDeferredValue(amount)
   const previewKey = JSON.stringify([amount, marketId, walletId, kind])
-  const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
+  const [previewResult, setPreviewResult] = useState<{
+    key: string
+    value: ActionPreviewUi | null
+    /** The page's own figures, shown until the chain preview lands; the button waits for that one. */
+    estimated?: boolean
+  } | null>(null)
   // Invalidate during the input render, before the deferred calculation or an effect runs.
-  const previewUi = previewResult?.key === previewKey ? previewResult.value : null
+  const shownPreview = previewResult?.key === previewKey ? previewResult.value : null
+  const previewEstimated = Boolean(shownPreview && previewResult?.estimated)
+  const previewUi = previewEstimated ? null : shownPreview
   // Wrong-network submit gate (read via ref inside handlePrimary; see borrow client).
   const networkGuard = useActionNetworkGuard()
   const networkGuardRef = useRef(networkGuard)
@@ -274,6 +255,10 @@ export function LendActionPageClient({
     }
 
     if (kind === "withdraw" && !position) {
+      if (isAddress(walletId) && !session.positionsLoaded) {
+        setPreviewUi(null)
+        return
+      }
       setPreviewUi({
         allowed: false,
         amountLabel: `${parsed} ${market.asset.symbol}`,
@@ -312,36 +297,59 @@ export function LendActionPageClient({
             withdrawAmount: parsed,
           } as const)
 
-    void session
-      .previewTransaction(session.createIntent(action))
-      .then((preview) => {
-        if (cancelled) return
-        if (kind === "deposit") {
-          setPreviewUi(
-            mapLendDepositPreviewToActionUi(preview, {
-              symbol: market.asset.symbol,
-              amount: parsed,
-              marketLabel: formatLendMarketValueLabel(market.asset.symbol),
-              balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
-              rewardsApy: market.rewardsApy,
-              previewApy: lendPreviewApy(market, isSandbox),
-              assetPriceUsd,
-            }),
-          )
-          return
-        }
-        setPreviewUi(
-          mapLendWithdrawPreviewToActionUi(preview, {
+    const mapPreview = (preview: LendTransactionPreview) =>
+      kind === "deposit"
+        ? mapLendDepositPreviewToActionUi(preview, {
+            symbol: market.asset.symbol,
+            amount: parsed,
+            marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+            balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
+            rewardsApy: market.rewardsApy,
+            previewApy: lendPreviewApy(market, isSandbox),
+            assetPriceUsd,
+          })
+        : mapLendWithdrawPreviewToActionUi(preview, {
             symbol: market.asset.symbol,
             amount: parsed,
             marketLabel: formatLendMarketValueLabel(market.asset.symbol),
             balanceAmount: position?.currentSuppliedAmount ?? 0,
             assetPriceUsd,
-            poolAvailableLiquidity: market.availableLiquidity,
+            previewApy: lendPreviewApy(market, isSandbox),
             accrualSinceMs,
             liveAccrual: true,
-          }),
-        )
+          })
+    const intent = session.createIntent(action)
+    const spendable =
+      kind === "deposit"
+        ? getWalletBalanceForLendMarket(session.state, walletId, market)
+        : (position?.currentSuppliedAmount ?? 0)
+    // The chain preview takes a second or two: the figures the page already knows stand until it lands (S7-10).
+    if (!isSandbox && isAddress(walletId) && session.positionsLoaded && parsed <= spendable) {
+      const supplied = position?.currentSuppliedAmount ?? 0
+      setPreviewResult((current) =>
+        current?.key === key && current.value
+          ? current
+          : {
+              key,
+              estimated: true,
+              value: mapPreview(
+                estimateLendPreview(intent, {
+                  kind,
+                  amount: parsed,
+                  supplied,
+                  principal: position?.principalAmount ?? supplied,
+                  priceUsd: assetPriceUsd,
+                  apy: market.totalApy ?? 0,
+                  availableLiquidity: market.availableLiquidity ?? 0,
+                }),
+              ),
+            },
+      )
+    }
+    void session
+      .previewTransaction(intent)
+      .then((preview) => {
+        if (!cancelled) setPreviewUi(mapPreview(preview))
       })
       .catch(() => {
         if (!cancelled) setPreviewUi(null)
@@ -381,11 +389,13 @@ export function LendActionPageClient({
   // for withdraw. previewUi.maxAmount is the capped figure once a preview exists;
   // fall back to the raw balance so Max works before an amount is entered.
   const handleMax = useCallback(() => {
-    const max = previewUi?.maxAmount ?? spendableBalanceAmount
+    const max =
+      previewUi?.maxAmount ??
+      (kind === "deposit" ? lendDepositMax(spendableBalanceAmount, assetPriceUsd) : spendableBalanceAmount)
     if (max == null || max <= 0) return
     // Floor to the token's display precision so the fill never rounds above the balance and trips "insufficient".
     setAmount(maxFillAmount(max, tokenInputDecimals(assetPriceUsd)))
-  }, [assetPriceUsd, previewUi?.maxAmount, spendableBalanceAmount])
+  }, [assetPriceUsd, kind, previewUi?.maxAmount, spendableBalanceAmount])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {
@@ -453,7 +463,7 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: position?.currentSuppliedAmount ?? 0,
               assetPriceUsd,
-              poolAvailableLiquidity: market.availableLiquidity,
+              previewApy: lendPreviewApy(market, isSandbox),
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
               accrualSinceMs,
               liveAccrual: true,
@@ -470,34 +480,19 @@ export function LendActionPageClient({
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
-      const payload = preview.intent.payload
-      const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
-      const successMetrics = lendSuccessMetrics(
-        executionPreviewUi.metrics,
-        kind,
-        executedAmount,
-        market.asset.symbol,
-        Date.now(),
-        frontendFeeBps(feeActionForKind(kind) ?? ""),
-      ).map((row) =>
-        // The submit-time re-preview accrues past the reviewed figure; the receipt keeps the reviewed
-        // "Lifetime earnings" so the two read the same.
-        row.id === "total-earned" ? (previewUi?.metrics.find((reviewed) => reviewed.id === row.id) ?? row) : row,
-      )
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
         compactReceipt: true,
-        receiptRows: successMetrics.filter((row) => row.id === "earned"),
+        receiptRows: kind === "withdraw" ? withdrawEarnedRows(executionPreviewUi.metrics) : [],
         ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
-          // The amount that was executed (the reviewed intent), in the app's token format.
-          description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: successMetrics,
+          metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          preview: executionPreviewUi,
+          // The APY of a supply on its way out says nothing on its receipt.
+          preview: kind === "withdraw" ? { ...executionPreviewUi, rateLabel: "", rateValue: "" } : executionPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
@@ -536,16 +531,16 @@ export function LendActionPageClient({
         hideClose={embedded}
         flowHeaderStage={!embedded ? stage : undefined}
       >
-        <ActionLoadingPanel label={descriptor.primaryVerb} />
+        <ActionLoadingPanel label={descriptor.primaryVerb} page={!embedded} />
       </ActionPageShell>
     )
   }
 
   // A direct detail visit mounts before its asynchronous catalog has hydrated.
   // Keep the inline rail visible while the requested market arrives.
-  // The wallet's balance is still being read: the loading card, never "Balance: 0 · Swap for GHO" for a moment (B1t).
-  const awaitingBalance = stage === "configure" && !embedded && isAddress(walletId) && !session.positionsLoaded
-  if ((!market || awaitingBalance) && stage !== "select")
+  // The wallet's balance is still being read: the form at 0, never "Balance: 0 · Swap for GHO" for a moment (B1t).
+  const awaitingBalance = isAddress(walletId) && !session.positionsLoaded
+  if (!market && stage !== "select")
     return marketLoad === "failed" ? (
       <ActionSessionUnavailable />
     ) : (
@@ -559,7 +554,7 @@ export function LendActionPageClient({
         hideClose={embedded}
         flowHeaderStage={!embedded ? stage : undefined}
       >
-        <ActionLoadingPanel label={descriptor.primaryVerb} />
+        <ActionLoadingPanel label={descriptor.primaryVerb} page={!embedded} />
       </ActionPageShell>
     )
 
@@ -626,9 +621,12 @@ export function LendActionPageClient({
           verb={descriptor.primaryVerb}
           amount={amount}
           onAmountChange={setAmount}
-          preview={previewUi}
+          preview={shownPreview}
+          previewOutdated={previewEstimated}
           emptyReason={
-            market.status === "paused"
+            awaitingBalance
+              ? undefined
+              : market.status === "paused"
               ? "Market paused"
               : !(assetPriceUsd > 0)
                 ? "Price unavailable"
@@ -641,7 +639,9 @@ export function LendActionPageClient({
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec). A pause or a
           // missing price is the disabled button's own label.
           nextStep={
-            market.status === "paused"
+            awaitingBalance
+              ? null
+              : market.status === "paused"
               ? {
                   reason: kind === "withdraw" ? t(STATUS_LINES.withdrawalsPaused) : t(STATUS_LINES.depositsPaused),
                   action: null,
@@ -684,8 +684,8 @@ export function LendActionPageClient({
           hideAssetSelector={isHomeLayout && Boolean(initialMarketId)}
           showBalance
           balanceLabel={spendableBalanceLabel}
-          balanceValue={spendableBalanceValue}
-          onMax={handleMax}
+          balanceValue={awaitingBalance ? undefined : spendableBalanceValue}
+          onMax={awaitingBalance ? undefined : handleMax}
         />
       ) : null}
     </ActionPageShell>

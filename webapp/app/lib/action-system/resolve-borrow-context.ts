@@ -364,11 +364,15 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
     .map((position) => {
       const market = session.state.markets[position.marketId]
       const claimableUsd = claimableById[position.id] ?? 0
+      const visuals = market?.display.visuals ?? []
 
       return {
         id: position.id,
         name: market?.display.name ?? position.marketId,
-        symbol: market?.display.visuals?.[0]?.symbol ?? "Fees",
+        symbol: visuals[0]?.symbol ?? "Fees",
+        // Both tokens and the venue, as every other LP list: one token's logo and name read as a single-token position.
+        sublabel: market?.display.venue,
+        pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
         trailingLabel: `${formatActionUsd(claimableUsd)} claimable`,
         claimableUsd,
         marketId: position.marketId,

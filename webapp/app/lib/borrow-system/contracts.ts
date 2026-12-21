@@ -3,6 +3,7 @@ import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 import type { PortfolioBorrowTabData } from "@/app/lib/data/providers/portfolio"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 
 export type TransactionActionType = "deposit" | "borrow" | "repay" | "withdraw" | "liquidate" | "claim"
 export type TransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -50,6 +51,9 @@ export type TransactionPreview = {
   after: TransactionMetricsSnapshot
   /** The wallet prompts sending it asks for, in order (`planBorrowWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]
+  /** The fees the batch pays, in the tokens it pays them in, and the tokens a part Remove returns. Chain only. */
+  fees?: TokenFigure[]
+  receives?: TokenFigure[]
 }
 
 export type TransactionResult = {
@@ -61,8 +65,6 @@ export type TransactionResult = {
   timestamp: number
   explorerUrl?: string
   feeIncluded?: boolean
-  /** What a removed LP paid out, per pool token ("250.03 USDC + 249.94 USDT"), when the chain simulation gave it. */
-  receivedLabel?: string
   blockNumber?: number
   chainId?: number
   error?: string

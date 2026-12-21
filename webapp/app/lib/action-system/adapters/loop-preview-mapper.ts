@@ -7,10 +7,10 @@ import {
   formatActionApproxUsd,
   formatActionBeforeAfter,
   formatActionHealthFactor,
-  formatActionNetworkFee,
   formatActionRatioPercent,
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
+import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -54,34 +54,32 @@ function executionCostUsd(preview: LoopTransactionPreview) {
 }
 
 /**
- * One "Costs" row: the platform fee the batch sends plus the one-time execution cost (and the route cost of a routed
- * debt), with the breakdown in its tooltip. It replaces the separate platform fee card on the configure and review
- * stages.
+ * The one-time cost of the swaps inside the loop, apart from the fees: the fee row states every fee the batch pays, in
+ * its token. One "Costs" total hid the pledge's fee (S7-115). No row when nothing is swapped.
  */
-export function loopCostsRow(
+export function loopSwapCostRows(
   preview: LoopTransactionPreview,
   t: Translate,
-  executionLabel = t("Execution cost (one-time)"),
-): ActionMetricRow {
-  const parts: Array<[string, number]> = [
-    [t("Avana Platform Fee"), preview.platformFee.usd],
-    [executionLabel, preview.executionCostUsd],
-  ]
-  if (preview.routeCostUsd) parts.push([t("Route swap cost"), preview.routeCostUsd])
-  return {
-    id: "costs",
-    label: t("Costs"),
-    value: exactUsd(parts.reduce((sum, [, usd]) => sum + usd, 0)),
-    tooltip: parts.map(([label, usd]) => `${label}: ${exactUsd(usd)}`).join(" · "),
-  }
+  label = t("Execution cost (one-time)"),
+): ActionMetricRow[] {
+  const usd = executionCostUsd(preview)
+  return usd > 0 ? [metricValue("execution-cost", label, feeUsdLabel(usd))] : []
 }
 
 /**
- * The receipt's cost row: only the one-time execution cost. The receipt states the platform fee the batch actually
- * sent in its own row.
+ * What the wallet sends and receives and every fee: a Loop on an LP still in the wallet sends the LP and pays the
+ * pledge's fee too; a Close returns the LP and the tokens left over (S7-33).
  */
-export function loopExecutionCostRow(preview: LoopTransactionPreview, t: Translate): ActionMetricRow {
-  return detail(metricValue("execution-cost", t("Execution cost (one-time)"), exactUsd(executionCostUsd(preview))))
+function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
+  return {
+    ...walletFlowUi({
+      receives: preview.receives,
+      ...(preview.pledges ? { lpSent: pairLabel } : {}),
+      ...(preview.intent.actionType === "close" ? { lpReceived: pairLabel } : {}),
+      ...(preview.fees ? { fees: preview.fees } : { feesUsd: preview.platformFee.usd }),
+    }),
+    ...(preview.gasUnits ? { gasUnits: preview.gasUnits } : {}),
+  }
 }
 
 const leverageLabel = (value: number) => (Number.isFinite(value) ? `${value.toFixed(2)}x` : "—")
@@ -134,11 +132,6 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
       large ? "warning" : "default",
     ),
   ].map(detail)
-}
-
-/** The "Avana Platform Fee" row: the Q-409 front-end fee the batch sends with the action. */
-function platformFeeLabel(preview: LoopTransactionPreview) {
-  return formatActionNetworkFee(preview.platformFee.usd)
 }
 
 /** The quote's messages through `t()`; the review and the banners show these. */
@@ -199,6 +192,8 @@ function riskOf(
   if (loopLowersNetApy(preview)) {
     return {
       level: "warning",
+      // A cost, not a danger to the position: the button stays the plain "Loop" (S7-114).
+      about: "rate",
       title: t("Looping lowers your Net APY"),
       message: t("Borrow cost exceeds yield — leverage is reducing your return, not increasing it."),
     }
@@ -238,7 +233,7 @@ export function mapLoopPreviewToActionUi(
   const maxBorrowUsd = preview.after.collateralValueUsd * preview.collateralFactor
   const borrowCapacityUsd = Math.max(0, maxBorrowUsd - preview.after.debtValueUsd)
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
-  const borrowCapacityTone = borrowCapacityRatio < 0.1 ? "danger" : borrowCapacityRatio < 0.25 ? "warning" : "positive"
+  const borrowCapacityTone = borrowCapacityRatio < 0.1 ? "danger" : borrowCapacityRatio < 0.25 ? "warning" : "default"
   const stepCount = Math.max(0, preview.stepCount)
   const equity = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
   const power = (side: LoopTransactionPreview["before"]) =>
@@ -260,7 +255,7 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.after.netApy),
     ),
     metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)),
-    loopCostsRow(preview, t),
+    ...loopSwapCostRows(preview, t),
     ...[
       metricBeforeAfter(
         "position-leverage",
@@ -341,7 +336,7 @@ export function mapLoopPreviewToActionUi(
     balanceValue: leverageLabel(options.leverage),
     maxAmount: options.leverage,
     metrics,
-    platformFeeLabel: platformFeeLabel(preview),
+    ...loopFlow(preview, options.collateralSymbol),
     risk: riskOf(preview, healthAfter, messages, t),
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
@@ -361,7 +356,9 @@ export function withLoopExistingPositionAmount(
   preview: LoopTransactionPreview,
   addUsd: number | null,
   t: Translate,
-): ActionPreviewUi {
+  /** The debt token, so the debt added reads in it ("4,908.56 USDC") and not as the LP's collateral (S7-24). */
+  debt?: { symbol: string; priceUsd: number | null },
+): ActionPreviewUi & { leadsWithDebt?: boolean } {
   const adding = addUsd != null && addUsd > 0
   // A leverage-only change leads with what it changes, the debt it adds; the collateral it leaves is the first row
   // below ("Total collateral $40.2K → $58.84K"). Leading with the collateral read as the loop's size (Sepolia run S11).
@@ -374,11 +371,15 @@ export function withLoopExistingPositionAmount(
       : preview.allowed
         ? preview.after.collateralValueUsd
         : preview.before.collateralValueUsd
+  const debtTokens = leadsWithDebt && debt?.priceUsd ? debtAddedUsd / debt.priceUsd : null
   return {
     ...ui,
+    ...(debtTokens !== null && debt
+      ? { leadsWithDebt: true, assetLabel: debt.symbol, assetSymbol: debt.symbol, borrowSymbol: undefined }
+      : {}),
     amountTitle: t(adding ? "Add collateral" : leadsWithDebt ? "Debt added" : "Total collateral"),
     amountLabel: exactUsd(amountUsd),
-    amountValue: exactUsd(amountUsd),
+    amountValue: debtTokens !== null ? (Math.floor(debtTokens * 100 + 1e-6) / 100).toLocaleString("en-US") : exactUsd(amountUsd),
     amountUsd,
     amountUsdLabel: formatActionApproxUsd(amountUsd),
   }
@@ -442,7 +443,7 @@ export function mapLoopDeleveragePreviewToActionUi(
         formatActionHealthFactor(healthAfter),
         hfTone(healthAfter),
       ),
-      loopCostsRow(preview, t),
+      ...loopSwapCostRows(preview, t),
       ...[
         metricBeforeAfter(
           "leverage",
@@ -466,7 +467,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       ...tradeMetrics(preview, t),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
-    platformFeeLabel: platformFeeLabel(preview),
+    ...loopFlow(preview, options.collateralSymbol),
     risk:
       preview.riskLabel === "danger"
         ? {
@@ -512,15 +513,16 @@ export function mapLoopClosePreviewToActionUi(
     amountValue: t("Full close"),
     amountUsd: minimumReceivedUsd,
     amountUsdLabel: formatActionUsd(minimumReceivedUsd, { exact: true }),
-    rateLabel: t("Final withdrawal"),
-    rateValue: formatActionUsd(minimumReceivedUsd, { exact: true }),
+    // "You receive" says what comes back and "Minimum received" its floor: no third figure for the same LP.
+    rateLabel: "",
+    rateValue: "",
     balanceLabel: t("Remaining dust"),
     balanceValue: formatActionUsd(0, { exact: true }),
     // The remaining dust is always zero and the balance row already states it: no metric row for it.
     metrics: [
       metricValue("debt-repaid", t("Debt repaid"), exactUsd(preview.amounts.repaidUsd)),
       metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive"),
-      loopCostsRow(preview, t, t("Estimated swap loss")),
+      ...loopSwapCostRows(preview, t, t("Estimated swap loss")),
       detail(
         metricValue(
           "collateral-sold",
@@ -530,7 +532,7 @@ export function mapLoopClosePreviewToActionUi(
       ),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
-    platformFeeLabel: platformFeeLabel(preview),
+    ...loopFlow(preview, options.collateralSymbol),
     risk: null,
   }
 }

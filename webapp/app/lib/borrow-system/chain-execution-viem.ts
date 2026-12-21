@@ -29,7 +29,11 @@ export function viemRouterChain(client: PublicClient): RouterChain {
         })
         const failed = results.find((r) => r.status === "failure")
         if (failed) return { ok: false, error: failed.error }
-        return { ok: true, data: results.at(-1)?.data ?? "0x" }
+        return {
+          ok: true,
+          data: results.at(-1)?.data ?? "0x",
+          gasUsed: results.reduce((sum, r) => sum + (r.gasUsed ?? 0n), 0n),
+        }
       } catch {
         // No `eth_simulateV1` on this node.
         return null

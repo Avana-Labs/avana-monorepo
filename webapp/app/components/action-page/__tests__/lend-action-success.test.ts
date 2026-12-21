@@ -1,37 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { lendSuccessMetrics } from "@/app/components/action-page/lend-action-page-client"
+import { lendDepositMax } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { withdrawEarnedRows } from "@/app/components/action-page/lend-action-page-client"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
-describe("lendSuccessMetrics", () => {
-  it("reports the withdrawal received instead of the pre-action withdrawable balance", () => {
-    const metrics = lendSuccessMetrics(
-      [{ id: "withdrawable-balance", label: "Wallet withdrawable", value: "100 USDC" }],
-      "withdraw",
-      50,
-      "USDC",
-    )
-
-    expect(metrics).toEqual([{ id: "withdrawable-balance", label: "Wallet received", value: "50 USDC" }])
-  })
-
-  // AN-5: anvil withdrew 400 USDC, the wallet got 399.6 and the fee recipient 0.4; the receipt said 400.
-  it("takes the platform fee out of what the wallet received", () => {
-    const metrics = lendSuccessMetrics(
-      [{ id: "withdrawable-balance", label: "Wallet withdrawable", value: "38,500 USDC" }],
-      "withdraw",
-      400,
-      "USDC",
-      0,
-      10,
-    )
-    expect(metrics).toEqual([{ id: "withdrawable-balance", label: "Wallet received", value: "399.6 USDC" }])
-  })
-})
-
-// Prod 2026-09-23: the review showed "Accrued earnings $0.30 → $0.28"; the receipt read $0.00 → $0.00.
-describe("lendSuccessMetrics accrued earnings", () => {
+// The receipt says what the wallet received, the fee and what the deposit earned; the review's other rows stay there.
+describe("withdrawEarnedRows", () => {
   it("freezes the live accrued earnings at submit time", () => {
     const year = 365 * 24 * 3600 * 1000
-    const [metric] = lendSuccessMetrics(
+    const rows = withdrawEarnedRows(
       [
         {
           id: "earnings",
@@ -44,28 +20,22 @@ describe("lendSuccessMetrics accrued earnings", () => {
           },
         },
       ],
-      "withdraw",
-      25,
-      "USDC",
       year / 12,
     )
-    expect(metric?.value).toBe("$0.30 → $0.28")
-    expect(metric?.liveUsd).toBeUndefined()
+    expect(rows).toEqual([{ id: "earned", label: "Earned", value: "$0.30" }])
+  })
+
+  it("has no row without earnings (S7-46)", () => {
+    expect(withdrawEarnedRows([{ id: "supplied-remaining", label: "Supplied", value: "25,896.1 GHO" }])).toEqual([])
   })
 })
 
-describe("lendSuccessMetrics Earned row", () => {
-  it("puts what the deposit earned before Remaining supply", () => {
-    const rows = lendSuccessMetrics(
-      [
-        { id: "supplied-remaining", label: "Remaining supply", value: "25,896.1 GHO" },
-        { id: "earnings", label: "Accrued earnings", value: "$20.81 → $20.73", before: "$20.81", after: "$20.73" },
-      ],
-      "withdraw",
-      100,
-      "GHO",
-    )
-    expect(rows.map((r) => r.id)).toEqual(["earned", "supplied-remaining", "earnings"])
-    expect(rows[0]).toEqual({ id: "earned", label: "Earned", value: "$20.81" })
+// The fee is pulled on top of a deposit: Max on the whole balance reverted on chain.
+describe("lendDepositMax", () => {
+  it("leaves the fee in the wallet", () => {
+    const max = lendDepositMax(1_000, 1)
+    expect(max).toBeLessThan(1_000)
+    expect(max + frontendFeeUsd("supply", max)).toBeLessThanOrEqual(1_000)
+    expect(max).toBeGreaterThan(998.9)
   })
 })

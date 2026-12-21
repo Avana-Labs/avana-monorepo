@@ -8,6 +8,7 @@ import {
   ActionLoadingLabelContext,
   ActionLoadingPanel,
   ActionLoadingVerbContext,
+  LoopLoadingPanel,
 } from "@/app/components/action-page/action-session-loading"
 import { PendingAmountScopeContext } from "@/app/components/action-page/pending-amount"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
@@ -61,7 +62,12 @@ export function ResponsiveDetailAction({
     return (
       <PendingAmountScopeContext.Provider value={scope}>
         <DetailSidebarActionCard>
-          <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
+          {/* Loop's form has three boxes: one card here moved its button 250px up and back (S7-110). */}
+          {product === "loop" && (kind === "loop" || kind === "deleverage" || kind === "close") ? (
+            <LoopLoadingPanel kind={kind} />
+          ) : (
+            <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
+          )}
         </DetailSidebarActionCard>
       </PendingAmountScopeContext.Provider>
     )

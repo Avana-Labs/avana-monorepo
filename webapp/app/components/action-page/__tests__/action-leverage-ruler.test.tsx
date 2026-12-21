@@ -8,7 +8,7 @@ const segments = () => screen.getAllByTestId("action-leverage-segment")
 const fills = () => segments().map((segment) => Number(segment.getAttribute("data-fill")))
 
 describe("ActionLeverageRuler", () => {
-  it("shows Multiplier header, value pill, and five evenly spaced scale ticks", () => {
+  it("shows its label, the value in the thumb and the range's two ends (S7-31)", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} />)
 
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")
@@ -18,10 +18,8 @@ describe("ActionLeverageRuler", () => {
     expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1x")
 
     const ticks = screen.getByTestId("action-leverage-ticks")
-    expect(ticks).toHaveTextContent("1x")
-    expect(ticks).toHaveTextContent("3.25x")
-    expect(ticks).toHaveTextContent("5.5x")
-    expect(ticks).toHaveTextContent("7.75x")
+    // The two ends only: five figures crowded the row and sat off their marks.
+    expect(ticks.textContent).toBe("1x10x")
     // The last tick is the 10x ceiling, the same figure a market's max leverage shows.
     expect(ticks).toHaveTextContent("10x")
     expect(ticks).not.toHaveTextContent("9.99x")
@@ -88,7 +86,7 @@ describe("ActionLeverageRuler", () => {
 describe("ActionLeverageRuler as a segmented track", () => {
   it("draws a segment between each pair of marks of the market's range, filled up to the value", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} />)
-    expect(screen.getByTestId("action-leverage-ticks").textContent).toBe("1x1.5x2x2.5x3x")
+    expect(screen.getByTestId("action-leverage-ticks").textContent).toBe("1x3x")
     expect(fills()).toEqual([100, 100, 0, 0])
     cleanup()
     render(<ActionLeverageRuler value="2.25" onChange={() => {}} min={1} max={3} />)

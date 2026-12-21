@@ -61,82 +61,95 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+const amount = () => screen.getByRole("textbox") as HTMLInputElement
+const primary = () => screen.getByTestId("action-footer-primary") as HTMLButtonElement
+const type = (value: string) => fireEvent.change(amount(), { target: { value } })
+
 describe("the redeem page", () => {
-  it("shows the loading state until the rewards are known", () => {
+  // S7-103: the page drew a loading card, then a filled form 50 px lower. It is one form from the first paint.
+  it("opens at 0 with its own form before the rewards are known, and stays empty when they arrive", () => {
     state.rewards = undefined
-    render(<RewardsActionPageClient />)
-    expect(screen.getByTestId("action-session-loading")).toBeTruthy()
+    const view = render(<RewardsActionPageClient />)
+    expect(screen.queryByTestId("action-session-loading")).toBeNull()
+    expect(amount().value).toBe("")
+    expect(primary()).toHaveTextContent("Enter amount")
+    expect(primary().disabled).toBe(true)
+    state.rewards = wallet()
+    view.rerender(<RewardsActionPageClient />)
+    expect(amount().value).toBe("")
+    expect(primary()).toHaveTextContent("Enter amount")
+    expect(screen.getByRole("button", { name: /Balance: 1,300/ })).toBeTruthy()
   })
 
-  it("goes configure → review → receipt and redeems one step of points", async () => {
+  it("fills the largest amount it can redeem from the balance, in whole blocks", async () => {
+    render(<RewardsActionPageClient />)
+    fireEvent.click(screen.getByRole("button", { name: /Balance: 1,300/ }))
+    expect(amount().value).toBe("1,000")
+    expect(primary().disabled).toBe(false)
+  })
+
+  it("goes configure → review → receipt and redeems the typed AVA", async () => {
     const user = userEvent.setup()
     render(<RewardsActionPageClient closeHref="/portfolio?tab=wallet" />)
-    expect(screen.getAllByText("2 bps off").length).toBeGreaterThan(0)
-    await user.click(screen.getByTestId("action-footer-primary"))
+    type("1000")
+    await user.click(primary())
 
     expect(screen.getByTestId("action-review-stage")).toBeTruthy()
-    expect(screen.getByText("Valid until")).toBeTruthy()
-    // The points left may sit under "Show more" with the fees (B1y): open it when it is there.
-    const more = screen.queryByTestId("action-summary-more-toggle")
-    if (more) fireEvent.click(more)
-    await waitFor(() => expect(screen.getByTestId("metric-points-left").textContent).toContain("300 pts"))
+    expect(screen.getByTestId("metric-fee-discount").textContent).toContain("2 bps off")
+    expect(screen.getByTestId("metric-valid-until").textContent).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)
+    expect(screen.getByTestId("metric-ava-left").textContent).toContain("300 AVA")
+    // Nothing goes on chain, so no fee and no network cost.
+    expect(screen.queryByTestId("metric-avana-platform-fee")).toBeNull()
+    expect(screen.queryByTestId("metric-network-cost")).toBeNull()
     await user.click(screen.getByRole("button", { name: "Redeem" }))
 
     await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
     expect(state.redeem).toHaveBeenCalledWith(1)
-    expect(screen.getByText("Redeem successful")).toBeTruthy()
-    expect(screen.getByText(/^2 bps off until /)).toBeTruthy()
-  })
-
-  // SQ18: the receipt names the points spent, the unit shows once, the USD line holds no discount, one date format.
-  it("shows the points once as PTS, no discount in the USD line, the amount on the receipt and one date format", async () => {
-    const user = userEvent.setup()
-    render(<RewardsActionPageClient />)
-    const card = screen.getAllByText("PTS")
-    expect(card).toHaveLength(1)
-    expect(document.body.textContent).not.toContain("PTS PTS")
-    // "2 bps off" is the Fee discount row only, never the amount's USD line.
-    expect(screen.getAllByText("2 bps off")).toHaveLength(1)
-    await user.click(screen.getByTestId("action-footer-primary"))
-    const validUntil = screen.getByTestId("metric-valid-until").textContent ?? ""
-    expect(validUntil).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)
-    await user.click(screen.getByRole("button", { name: "Redeem" }))
-    await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
-    expect(screen.getByTestId("action-success-stage").textContent).toContain("1,000 PTS")
-    expect(screen.getByText(`2 bps off until ${formatDisplayDate(1_900_000_000_000)}`)).toBeTruthy()
+    const receipt = screen.getByTestId("action-success-stage").textContent ?? ""
+    expect(receipt).toContain("Redeem successful")
+    expect(receipt).toContain("1,000 AVA")
+    expect(receipt).toContain("2 bps off")
+    expect(receipt).toContain(formatDisplayDate(1_900_000_000_000))
   })
 
   it("goes back from the review without redeeming", async () => {
     const user = userEvent.setup()
     render(<RewardsActionPageClient />)
-    await user.click(screen.getByTestId("action-footer-primary"))
+    type("1000")
+    await user.click(primary())
     await user.click(screen.getByText("Back"))
     expect(screen.queryByTestId("action-review-stage")).toBeNull()
     expect(state.redeem).not.toHaveBeenCalled()
   })
 
-  it("says so when the redemption did not happen, and spends nothing more", async () => {
+  it("stays on the review when the redemption did not happen, and spends nothing more", async () => {
     state.redeem.mockResolvedValueOnce({ ok: false })
     const user = userEvent.setup()
     render(<RewardsActionPageClient />)
-    await user.click(screen.getByTestId("action-footer-primary"))
+    type("1000")
+    await user.click(primary())
     await user.click(screen.getByRole("button", { name: "Redeem" }))
-    await waitFor(() => expect(screen.getByText("Could not redeem. Try again.")).toBeTruthy())
+    await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByTestId("action-review-stage")).toBeTruthy())
     expect(screen.queryByTestId("action-success-stage")).toBeNull()
   })
 
-  it("cannot continue without enough points", async () => {
+  it("cannot continue without enough AVA, or under one block", () => {
     state.rewards = wallet({ availablePoints: 400 })
     render(<RewardsActionPageClient />)
-    const primary = screen.getByTestId("action-footer-primary") as HTMLButtonElement
-    expect(primary.disabled).toBe(true)
-    expect(screen.getByText("Not enough points")).toBeTruthy()
+    type("1000")
+    expect(primary().disabled).toBe(true)
+    expect(primary()).toHaveTextContent("Not enough AVA")
+    type("300")
+    expect(primary().disabled).toBe(true)
+    expect(primary()).toHaveTextContent("Min 1,000 AVA")
   })
 
   it("cannot continue at the discount limit", () => {
     state.rewards = wallet({ availablePoints: 9000, activeRedemptions: [{ bps: 2, endsAt: 1_900_000_000_000 }] })
     render(<RewardsActionPageClient />)
-    expect((screen.getByTestId("action-footer-primary") as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText("Discount limit reached")).toBeTruthy()
+    type("1000")
+    expect(primary().disabled).toBe(true)
+    expect(primary()).toHaveTextContent("Discount limit reached")
   })
 })

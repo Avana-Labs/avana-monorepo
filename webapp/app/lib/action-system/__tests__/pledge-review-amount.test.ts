@@ -22,7 +22,7 @@ describe("Pledge review amount", () => {
         collateralSymbol: "USDC",
         borrowSymbol: "USDT",
         collateralFactorPct: 90,
-        collateralRiskPct: 0,
+        availableUsd: [0, 39_374.5],
         borrowableAssetsLabel: "GHO",
         borrowableAssetSymbols: ["GHO"],
         walletBalanceUsd: 87_061.9,

@@ -7,7 +7,6 @@ import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
 import type { PullLeg, RouterPull, RouterReads } from "@/app/lib/routers/pull"
 import type { TransactionIntent, TransactionMetricsSnapshot } from "./contracts"
 import type { BorrowExecutionDeps } from "./chain-execution"
-import { formatTokenAmount } from "@/app/lib/format"
 import { adapterFor, type ChainBorrowRefs, type ChainMarketRef } from "./chain-refs"
 import { readAccountData, readDebt, readPledgedPositions } from "./current-account"
 import type { ChainDebtReserveRef } from "./chain-positions"
@@ -256,7 +255,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   let call: BorrowRouterCall
   /** The pledge the same batch sends ahead of a borrow (Home Borrow with a wallet LP); null otherwise. */
   let pledged: CurrentBorrowPlan | null = null
-  /** What a removed LP pays out, in pool-token order. */
+  /** What a part Remove pays out, in pool-token order; null when the whole LP comes back. */
   let received: readonly [bigint, bigint] | null = null
   const reserves = refs.debtReserves.filter(
     (r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase(),
@@ -385,19 +384,6 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       let creditRemoved = position.record.credit
       let amount0Min = 0n
       let amount1Min = 0n
-      if (liquidity === 0n) {
-        // The whole position: what it pays out is read for the receipt only (the call itself takes no minimums).
-        received = await chain
-          .readContract({
-            address: lpVault,
-            abi: lpVaultAbi,
-            functionName: "removeLiquidity",
-            account: to,
-            args: [position.key, position.record.liquidity, 0n, 0n, wallet],
-          })
-          .then((out) => [(out as readonly bigint[])[1] ?? 0n, (out as readonly bigint[])[2] ?? 0n] as const)
-          .catch(() => null)
-      }
       if (liquidity > 0n) {
         const [removed, amount0, amount1] = (await chain.readContract({
           address: lpVault,
@@ -473,20 +459,6 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
     received,
     pledge: pledged?.call.kind === "pledge" ? pledged.call : null,
   }
-}
-
-/** A removed LP's payout as the receipt reads it: "250.03 USDC + 249.94 USDT"; null when a token is unnamed. */
-export function receivedLabel(
-  market: Pick<ChainMarketRef, "tokenSymbols" | "tokenDecimals">,
-  received: readonly [bigint, bigint] | null,
-): string | null {
-  if (!received) return null
-  const parts = received.map((amount, i) => {
-    const symbol = market.tokenSymbols?.[i]
-    const decimals = market.tokenDecimals?.[i]
-    return symbol && decimals !== undefined ? `${formatTokenAmount(Number(amount) / 10 ** decimals)} ${symbol}` : null
-  })
-  return parts.every(Boolean) ? parts.join(" + ") : null
 }
 
 const sum = (values: readonly bigint[]) => values.reduce((total, value) => total + value, 0n)

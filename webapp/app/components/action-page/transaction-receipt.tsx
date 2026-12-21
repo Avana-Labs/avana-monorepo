@@ -27,7 +27,7 @@ export type TransactionReceiptData = {
   tone?: "confirmed" | "pending" | "failed"
   /** Headline, e.g. "Borrow successful" (composed English keys translate automatically). */
   title: string
-  /** Optional subheadline, e.g. "$1,000 processed." */
+  /** Only what the rows do not say: why a transaction failed. A receipt that went through needs none (S7-50). */
   description?: string | null
   /** Token symbol driving the icon; empty shows a check mark (an amount in dollars has no token). */
   symbol: string
@@ -47,6 +47,11 @@ export type TransactionReceiptData = {
   quoteId?: string | null
   /** Raw USD network fee; rendered as a currency-reactive "Avana Platform Fee" row when present. */
   platformFeeUsd?: number | null
+  /** The same fee in its token ("1 DAI"). */
+  platformFeeTokens?: string | null
+  /** What left and what reached the wallet, fees counted ("1,001 DAI", "USDC / USDT LP + 9.67 USDC"). */
+  walletSends?: string | null
+  walletReceives?: string | null
   /** The Network cost row's value ("~ $0.42"), the same label Configure and Review showed; row hidden when absent. */
   networkCostLabel?: string | null
   block?: number | string | null
@@ -63,9 +68,9 @@ export type TransactionReceiptData = {
   explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
-  /** One small swap receipt: the amount and rate rows only, no fee, market, cost, block, date or barcode (S46). */
+  /** The action's own small receipt: no market, block, date or barcode (S46). */
   compact?: boolean
-  /** Result rows the small receipt keeps, right after the amount (Withdraw's "Earned"). */
+  /** Result rows the small receipt keeps, after the costs (Withdraw's "Earned", a health factor). */
   receiptRows?: Array<{ id: string; label: string; value: string }>
   /** Play the reveal animation on mount (default true). */
   animate?: boolean
@@ -138,8 +143,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
-  const hashLink = data.hash && data.hashHref
-  const explorerHref = data.explorerHref ?? (hashLink && data.hashExternal ? data.hashHref : null)
+  // One way to the block explorer: the receipt page (`hashExternal`) has its own button under the receipt, so there the
+  // hash is plain text and the corner link stays off (S7-46).
+  const hashLink = data.hash && data.hashHref && !data.hashExternal
+  const explorerHref = data.hashExternal ? null : data.explorerHref
   const linkClass =
     "text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-readable"
 
@@ -147,21 +154,9 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const shortHash = data.hash ? shortReceiptHash(data.hash) : data.hash
   const hashNode = data.hash ? (
     hashLink ? (
-      data.hashExternal ? (
-        <a
-          href={data.hashHref ?? undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={linkClass}
-          title={data.hash}
-        >
-          {shortHash}
-        </a>
-      ) : (
-        <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
-          {shortHash}
-        </Link>
-      )
+      <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
+        {shortHash}
+      </Link>
     ) : (
       <span className="text-foreground" title={data.hash}>
         {shortHash}
@@ -214,13 +209,11 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             )}
             <div className="min-w-0">
               <h2 className="text-[1.125rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
-              {data.description || hashNode ? (
-                <p className="truncate text-[13px] text-muted-foreground">
-                  {data.description ? <span>{t(data.description)}</span> : null}
-                  {data.description && hashNode ? " · " : null}
-                  {hashNode ? <span className="font-data text-[12px]">{hashNode}</span> : null}
-                </p>
+              {/* The rows say what happened; the line under the title is the transaction alone, never cut (S7-29, S7-50). */}
+              {data.description && data.tone !== undefined && data.tone !== "confirmed" ? (
+                <p className="text-[13px] text-muted-foreground">{t(data.description)}</p>
               ) : null}
+              {hashNode ? <p className="font-data text-[12px] text-muted-foreground">{hashNode}</p> : null}
             </div>
           </div>
 
@@ -228,19 +221,28 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.amountLabel ? (
               <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
             ) : null}
-            {data.compact
-              ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
-              : null}
+            {data.walletSends ? <ActionInfoRow label="You sent" value={data.walletSends} /> : null}
+            {data.walletReceives ? <ActionInfoRow label="You received" value={data.walletReceives} /> : null}
             {/* An amount already in dollars needs no separate Value row. */}
             {!data.compact && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
               <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
             ) : null}
-            {!data.compact && typeof data.platformFeeUsd === "number" ? (
-              <ActionInfoRow label="Avana Platform Fee" value={fee(data.platformFeeUsd)} tooltip="fee" />
+            {typeof data.platformFeeUsd === "number" && (data.platformFeeUsd > 0 || !data.compact) ? (
+              <ActionInfoRow
+                label="Avana Platform Fee"
+                value={data.platformFeeTokens ? `${data.platformFeeTokens} (${fee(data.platformFeeUsd)})` : fee(data.platformFeeUsd)}
+                tooltip="fee"
+              />
+            ) : null}
+            {data.compact && data.networkCostLabel ? (
+              <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
             {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" preview={data.ratePreview} />
             ) : null}
+            {data.compact
+              ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
+              : null}
             {details ? (
               <>
             {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}

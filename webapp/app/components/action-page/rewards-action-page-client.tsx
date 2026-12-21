@@ -23,14 +23,18 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { reportActionFailure } from "@/app/lib/routers/wallet-steps"
-import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 
 const DAY_MS = 86_400_000
+const NO_USD = "\u00a0"
+
+/** 0.2 bps a block: three blocks are 0.6, not 0.6000000000000001. */
+const roundBps = (bps: number) => Math.round(bps * 100) / 100
 
 /**
  * The page where points are spent on the temporary fee discount (`/actions/rewards/claim`), on the same stages as every
- * other action: configure, review, processing and the receipt. It redeems as many steps as the wallet's points and the
- * cap on what it may hold at once allow; Convex checks both again.
+ * other action: configure, review, processing and the receipt. The amount is typed, in whole blocks of AVA, within the
+ * wallet's points and the cap on the discount it may hold at once; Convex checks both again (S7-73).
  */
 export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
@@ -44,37 +48,63 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const [reviewQuote, setReviewQuote] = useState<{ preview: ActionPreviewUi; steps: number } | null>(null)
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [amount, setAmount] = useState("")
 
-  const quote = useMemo(() => {
+  // What the wallet may redeem now: whole blocks, within its points and the cap on the discount it may hold at once.
+  const limits = useMemo(() => {
     if (!rewards) return null
     const { redemption: rules, availablePoints } = rewards
     const heldBps = rewards.activeRedemptions.reduce((sum, r) => sum + r.bps, 0)
-    const steps = maxRedeemSteps(availablePoints, heldBps, rules)
-    // A wallet that cannot redeem still sees what one step would buy.
-    const shown = Math.max(1, steps)
-    const points = shown * rules.pointsPerStep
-    const bps = shown * rules.bpsPerStep
-    const endsAt = Date.now() + rules.days * DAY_MS
+    const maxSteps = maxRedeemSteps(availablePoints, heldBps, rules)
+    return { rules, availablePoints, maxSteps, atCap: maxRedeemSteps(Number.MAX_SAFE_INTEGER, heldBps, rules) }
+  }, [rewards])
+
+  const quote = useMemo(() => {
+    const typed = parsePositiveActionAmount(amount)
+    if (!limits || typed == null) return null
+    const { rules, availablePoints, atCap } = limits
+    // A typed amount between two blocks buys the lower one; the field takes that figure once it is left.
+    const steps = Math.floor(typed / rules.pointsPerStep)
+    const points = steps * rules.pointsPerStep
+    const reason =
+      atCap === 0
+        ? "You already hold the largest discount allowed."
+        : typed > availablePoints
+          ? "Not enough AVA."
+          : steps < 1
+            ? `Min ${formatPointsValue(rules.pointsPerStep)} AVA`
+            : steps > atCap
+              ? `Max ${formatPointsValue(atCap * rules.pointsPerStep)} AVA`
+              : null
     return {
       steps,
       points,
-      bps,
-      endsAt,
-      pointsLeft: availablePoints - steps * rules.pointsPerStep,
+      bps: roundBps(steps * rules.bpsPerStep),
+      endsAt: Date.now() + rules.days * DAY_MS,
+      pointsLeft: Math.max(0, availablePoints - points),
       availablePoints,
-      rules,
+      reason,
     }
-  }, [rewards])
+  }, [amount, limits])
 
-  const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", formatPointsValue(n)), [t])
-  const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(n)), [t])
+  const fillSteps = useCallback(
+    (steps: number) => setAmount(limits && steps > 0 ? String(steps * limits.rules.pointsPerStep) : ""),
+    [limits],
+  )
+  // Leaving the field settles it on the whole blocks the button redeems.
+  const settleAmount = useCallback(() => {
+    if (quote && !quote.reason) setAmount(String(quote.points))
+  }, [quote])
+
+  const formatPoints = useCallback((n: number) => `${formatPointsValue(n)} AVA`, [])
+  const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(roundBps(n))), [t])
   // The app's one date format, as the receipt and the Rewards page show dates.
   const formatDate = formatDisplayDate
 
   const previewUi: ActionPreviewUi | null = useMemo(() => {
     if (!quote) return null
     return mapRewardsRedeemPreviewToActionUi({
-      allowed: quote.steps > 0,
+      allowed: quote.reason == null,
       points: quote.points,
       labels: {
         points: formatPoints(quote.availablePoints),
@@ -82,10 +112,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
         validUntil: formatDate(quote.endsAt),
         pointsLeft: formatPoints(quote.pointsLeft),
       },
-      blockedReason:
-        quote.availablePoints < quote.rules.pointsPerStep
-          ? "Not enough points to redeem."
-          : "You already hold the largest discount allowed.",
+      blockedReason: quote.reason,
     })
   }, [quote, formatPoints, formatBps, formatDate])
 
@@ -126,20 +153,22 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
           return { receipt: { status: "success" as const, hash: null }, result }
         },
       })
-      setSuccessUi(
-        mapBorrowSuccessToActionUi({
+      setSuccessUi({
+        receiptRows: [{ id: "valid-until", label: "Valid until", value: formatDate(done.result.endsAt) }],
+        ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
-          description: t("{bps} bps off until {date}")
-            .replace("{bps}", String(done.result.bps))
-            .replace("{date}", formatDate(done.result.endsAt)),
           receiptHash: null,
           metrics: reviewQuote.preview.metrics,
           href: dashboardHrefForProduct("rewards"),
           primaryCtaLabel: successDashboardCtaLabel("rewards"),
-          preview: reviewQuote.preview,
+          // The discount as it was granted, which may differ from the quote's.
+          preview: {
+            ...reviewQuote.preview,
+            rateValue: t("{bps} bps off").replace("{bps}", String(roundBps(done.result.bps))),
+          },
           verb: descriptor.primaryVerb,
         }),
-      )
+      })
       setStage("success")
     } catch {
       reportActionFailure("Could not redeem. Try again.")
@@ -148,14 +177,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       setIsPending(false)
     }
   }, [descriptor.primaryVerb, formatDate, previewUi, quote, reviewQuote, router, stage, successUi, t])
-
-  if (!quote || !previewUi) {
-    return (
-      <ActionPageShell title={descriptor.title} closeHref={closeHref}>
-        <ActionLoadingPanel label={descriptor.primaryVerb} />
-      </ActionPageShell>
-    )
-  }
 
   const hideTitle = false
 
@@ -166,20 +187,20 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       closeHref={closeHref}
       flowHeaderStage={stage}
     >
-      {isSubmittingStage(stage) ? (
+      {isSubmittingStage(stage) && reviewQuote ? (
         <ActionProcessingStage
           verb={descriptor.primaryVerb}
-          preview={reviewQuote?.preview ?? previewUi}
+          preview={reviewQuote.preview}
           closeHref={closeHref}
           stage={stage}
         />
       ) : null}
 
-      {stage === "review" ? (
+      {stage === "review" && reviewQuote ? (
         <ActionReviewStage
           title="Review redemption"
           amountLabel={descriptor.primaryVerb}
-          preview={reviewQuote?.preview ?? previewUi}
+          preview={reviewQuote.preview}
           primaryLabel={descriptor.primaryVerb}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
@@ -189,21 +210,29 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
 
       {isConfigureVisibleStage(stage) ? (
-        <ActionConfigureStage
-          stage={stage === "error" ? "configure" : stage}
-          verb={descriptor.primaryVerb}
-          amount={String(quote.points)}
-          onAmountChange={() => undefined}
-          preview={previewUi}
-          assetSymbol="PTS"
-          amountUnitLabel={previewUi.amountUnitLabel}
-          amountReadOnly
-          onPrimary={() => void handlePrimary()}
-          onSecondary={handleBack}
-          secondaryHref={closeHref}
-          isPending={isPending}
-          outcome={outcome}
-        />
+        // The form itself from the first paint, at 0: the points only bring the balance (S7-103).
+        <div className="contents" onBlur={settleAmount}>
+          <ActionConfigureStage
+            stage={stage === "error" ? "configure" : stage}
+            verb={descriptor.primaryVerb}
+            amount={amount}
+            onAmountChange={setAmount}
+            preview={previewUi}
+            assetSymbol="AVA"
+            // Points have no dollar value; the line keeps its height for the balance.
+            amountUsdLabel={NO_USD}
+            showBalance
+            balanceLabel="Balance"
+            balanceValue={limits ? formatPointsValue(limits.availablePoints) : undefined}
+            onMax={limits && limits.maxSteps > 0 ? () => fillSteps(limits.maxSteps) : undefined}
+            onPercent={(fraction) => fillSteps(Math.floor((limits?.maxSteps ?? 0) * fraction))}
+            onPrimary={() => void handlePrimary()}
+            onSecondary={handleBack}
+            secondaryHref={closeHref}
+            isPending={isPending}
+            outcome={outcome}
+          />
+        </div>
       ) : null}
     </ActionPageShell>
   )
