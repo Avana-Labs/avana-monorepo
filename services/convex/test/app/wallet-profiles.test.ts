@@ -36,6 +36,14 @@ describe("wallet profiles", () => {
     )
   })
 
+  test("refuses a save with a field the preferences do not hold", async () => {
+    const t = convexTest(schema, modules)
+    const asUser = t.withIdentity({ subject: WALLET })
+    await expect(
+      asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { compactNumbers: false, askAiVoice: false } as never }),
+    ).rejects.toThrow(/askAiVoice/)
+  })
+
   test("a save that changes nothing writes nothing", async () => {
     const t = convexTest(schema, modules)
     const asUser = t.withIdentity({ subject: WALLET })
