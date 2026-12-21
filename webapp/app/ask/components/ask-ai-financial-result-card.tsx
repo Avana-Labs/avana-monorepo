@@ -21,6 +21,9 @@ export type AskAIFinancialResult = {
   rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string }>
 }
 
+/** A wallet amount under Settings → Hide balances: the same dots Portfolio shows. */
+export const ASK_AI_AMOUNT_MASK = "••••"
+
 /** The column that holds a rate: shown in the brand colour, as the market lists do. */
 const RATE_COLUMN = /rate|apy|apr/i
 

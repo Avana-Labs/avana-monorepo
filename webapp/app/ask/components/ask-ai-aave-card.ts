@@ -1,5 +1,5 @@
 import { aaveNumber, aaveObject, aavePlainText, aaveRows, type AaveObject } from "@/convex/lib/askAI/aaveMcp"
-import type { AskAIFinancialResult } from "./ask-ai-financial-result-card"
+import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
@@ -45,7 +45,12 @@ const metricNames: Record<string, string> = {
   liquidationThresholdPct: "Liquidation threshold",
 }
 
-function metricsIn(value: unknown, prefix = "", depth = 0): AskAIFinancialResult["metrics"] {
+function metricsIn(
+  value: unknown,
+  prefix = "",
+  depth = 0,
+  money: (value: unknown) => string = dollars,
+): AskAIFinancialResult["metrics"] {
   if (depth > 5) return []
   if (Array.isArray(value))
     return value
@@ -55,6 +60,7 @@ function metricsIn(value: unknown, prefix = "", depth = 0): AskAIFinancialResult
           row,
           `${prefix} ${aavePlainText(aaveObject(row).marketName ?? aaveObject(row).name, 60) || index + 1}`,
           depth + 1,
+          money,
         ),
       )
   return Object.entries(aaveObject(value))
@@ -64,15 +70,23 @@ function metricsIn(value: unknown, prefix = "", depth = 0): AskAIFinancialResult
         return [
           {
             label: `${prefix} ${label}`.trim(),
-            value: key.endsWith("Usd") ? dollars(item) : key.endsWith("Pct") ? pct(item) : number(item),
+            value: key.endsWith("Usd") ? money(item) : key.endsWith("Pct") ? pct(item) : number(item),
           },
         ]
-      return item && typeof item === "object" ? metricsIn(item, `${prefix} ${key}`.trim(), depth + 1) : []
+      return item && typeof item === "object" ? metricsIn(item, `${prefix} ${key}`.trim(), depth + 1, money) : []
     })
     .slice(0, 30)
 }
 
-export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialResult | null {
+export function buildAaveCard(
+  kind: string,
+  payload: unknown,
+  { hideAmounts = false }: { hideAmounts?: boolean } = {},
+): AskAIFinancialResult | null {
+  // Settings → Hide balances: the wallet's own Aave amounts (positions, rewards, a preview) read as dots, as on
+  // Portfolio. Reserve, governance, eMode and hub figures are public and stay.
+  const ownMoney = (value: unknown) => (hideAmounts && dollars(value) !== "Unavailable" ? ASK_AI_AMOUNT_MASK : dollars(value))
+  const ownTokens = (value: unknown) => (hideAmounts && tokens(value) !== "Unavailable" ? ASK_AI_AMOUNT_MASK : tokens(value))
   const p = aaveObject(payload)
   if (p.walletRequired || p.status === "unavailable" || p.status === "needs_market") return null
   const data = aaveObject(p.data)
@@ -129,13 +143,13 @@ export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialRes
     }
   }
   if (kind === "aave_positions") {
-    const metrics = metricsIn(data.summary, "Aave on-chain")
+    const metrics = metricsIn(data.summary, "Aave on-chain", 0, ownMoney)
     const totals = aaveObject(aaveObject(data.avana).totals)
     for (const [key, label] of [
       ["lendUsd", "Lend"],
       ["borrowUsd", "Borrow balance"],
     ]) {
-      if (aaveNumber(totals[key]) !== undefined) metrics.push({ label: `Avana ${label}`, value: dollars(totals[key]) })
+      if (aaveNumber(totals[key]) !== undefined) metrics.push({ label: `Avana ${label}`, value: ownMoney(totals[key]) })
     }
     return metrics.length
       ? {
@@ -177,12 +191,12 @@ export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialRes
       title: "Aave claimable rewards",
       metrics: [],
       badges: rewards.length
-        ? rewards.slice(0, 6).map((row) => `${tokens(row.amount)} ${row.symbol} claimable`)
+        ? rewards.slice(0, 6).map((row) => `${ownTokens(row.amount)} ${row.symbol} claimable`)
         : ["No claimable rewards returned"],
       columns: ["Reward", "Amount", "Value", "Chain"],
       rows: rewards.slice(0, 30).map((row, index) => ({
         id: String(index),
-        cells: [row.symbol, tokens(row.amount), dollars(row.usd), number(row.chain)],
+        cells: [row.symbol, ownTokens(row.amount), ownMoney(row.usd), number(row.chain)],
       })),
     }
   }
@@ -216,7 +230,8 @@ export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialRes
       })),
     }
   }
-  const metrics = metricsIn(p.data)
+  // A preview is the wallet's own position after the action; the hubs card is public.
+  const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : dollars)
   return metrics.length
     ? {
         ...base,

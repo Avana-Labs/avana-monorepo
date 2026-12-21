@@ -34,7 +34,8 @@ import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody } from "./components/ask-ai-skel
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
-import type { AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
+import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { AskAIMessagePartsSubscriber, type AskAIMessagePartsRow } from "./message-parts-subscriber"
 import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
@@ -68,8 +69,15 @@ type AskAIMetric = AskAIFinancialResult["metrics"][number]
 const asObject = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {}
 
-const usd = (value: unknown): string | null =>
+const formatUsd = (value: unknown): string | null =>
   typeof value === "number" && Number.isFinite(value) ? formatActionUsd(value, { exact: true }) : null
+
+/** Text that holds a money figure: a currency sign before or after the number. */
+const CURRENCY_TEXT = /[$€£¥₹₩₽₺₦₱]|\b(USD|EUR|GBP|CHF|JPY)\b/
+
+/** A wallet amount under Settings → Hide balances: the dots Portfolio shows. A missing figure stays missing. */
+const maskAmount = (text: string | null, hidden: boolean): string | null =>
+  text != null && hidden ? ASK_AI_AMOUNT_MASK : text
 
 const pct = (ratio: unknown): string | null =>
   typeof ratio === "number" && Number.isFinite(ratio)
@@ -93,7 +101,7 @@ const COMPACT_STEPS = [
   { divisor: 1e3, suffix: "K" },
 ] as const
 
-const compactUsd = (value: unknown): string | null => {
+const formatCompactUsd = (value: unknown): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
   const abs = Math.abs(value)
   if (abs < 10_000) return formatActionUsd(value, { exact: true })
@@ -157,10 +165,31 @@ function toFinancialResultCard(payload: unknown): AskAIFinancialResult | null {
 
 // Reshape a verbatim financial tool result into the display card, per tool kind.
 // Returns null (card hidden) when the figures are absent — never invents them.
-export function buildFinancialCard(kind: string | undefined, payload: unknown, question?: string): AskAIFinancialResult | null {
-  if (kind?.startsWith("aave_")) return buildAaveCard(kind, payload)
+export function buildFinancialCard(
+  kind: string | undefined,
+  payload: unknown,
+  question?: string,
+  options: { hideAmounts?: boolean } = {},
+): AskAIFinancialResult | null {
+  const hideAmounts = options.hideAmounts === true
+  if (kind?.startsWith("aave_")) return buildAaveCard(kind, payload, { hideAmounts })
   const shaped = toFinancialResultCard(payload)
-  if (shaped) return shaped
+  // A card that arrives already shaped carries its figures as text: its money (a currency sign) is masked there.
+  if (shaped)
+    return hideAmounts && shaped.kind !== "market" && shaped.kind !== "pool"
+      ? {
+          ...shaped,
+          metrics: shaped.metrics.map((metric) => ({
+            ...metric,
+            value: CURRENCY_TEXT.test(metric.value) ? ASK_AI_AMOUNT_MASK : metric.value,
+            ...(metric.after != null ? { after: CURRENCY_TEXT.test(metric.after) ? ASK_AI_AMOUNT_MASK : metric.after } : {}),
+          })),
+        }
+      : shaped
+  // Settings → Hide balances: the wallet's own amounts read as dots, as on Portfolio. Market figures (TVL, prices),
+  // health factors and rates stay. Every wallet card below formats its money with these two.
+  const usd = (value: unknown) => maskAmount(formatUsd(value), hideAmounts)
+  const compactUsd = (value: unknown) => maskAmount(formatCompactUsd(value), hideAmounts)
   const p = asObject(payload)
   if (p.walletRequired === true) return null
   const asOf = typeof p.asOf === "number" && p.asOf > 0 ? p.asOf : undefined
@@ -412,7 +441,7 @@ export function buildFinancialCard(kind: string | undefined, payload: unknown, q
           id: `market-mkt-${index}`,
           icons: marketIcons(label),
           href: marketHref(m),
-          cells: [label, rate, compactUsd(m.tvlUsd) ?? NONE, String(m.venueLabel ?? m.hubLabel ?? "Avana"), ...riskCells(m)],
+          cells: [label, rate, formatCompactUsd(m.tvlUsd) ?? NONE, String(m.venueLabel ?? m.hubLabel ?? "Avana"), ...riskCells(m)],
         })
       })
       providerData.forEach((entry, index) => {
@@ -421,8 +450,9 @@ export function buildFinancialCard(kind: string | undefined, payload: unknown, q
         const label = String(data.symbol ?? data.pool ?? data.name ?? result.key ?? "Market")
         const isPrice = result.kind === "token_price"
         const rate =
-          usd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? NONE
-        const size = compactUsd(data.tvlUsd) ?? compactUsd(data.sizeUsd) ?? compactUsd(data.availableLiquidityUsd) ?? NONE
+          formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? NONE
+        const size =
+          formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.sizeUsd) ?? formatCompactUsd(data.availableLiquidityUsd) ?? NONE
         candidates.push({
           symbol: result.kind === "lending_market" ? String(result.key) : label.toLowerCase(),
           isPrice,
@@ -473,7 +503,7 @@ export function buildFinancialCard(kind: string | undefined, payload: unknown, q
           id: `pool-${index}`,
           cells: [
             String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "Pool"),
-            compactUsd(data.tvlUsd) ?? compactUsd(data.liquidityUsd) ?? "No data",
+            formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.liquidityUsd) ?? "No data",
             typeof data.apyPct === "number" ? `${data.apyPct.toFixed(2)}%` : "No data",
             String(data.project ?? result.source ?? "Avana"),
           ],
@@ -513,6 +543,7 @@ function persistedAssistantParts(
   rich?: PersistedRichParts,
   question?: string,
   streamedParts?: unknown,
+  hideAmounts = false,
 ) {
   const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
@@ -551,7 +582,7 @@ function persistedAssistantParts(
       if (proposal) parts.push({ type: "data", name: "action-proposal", data: proposal })
       continue
     }
-    const card = buildFinancialCard(entry.kind, entry.payload, question)
+    const card = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
   // Deterministic mode-run cards render only when the flag is on, so a stray persisted
@@ -720,6 +751,8 @@ export function AskAIPageClient({
     return () => window.clearTimeout(id)
   }, [lastViewedThreadId, resolvedActiveThreadId, savePreferences, siwe?.wallet])
 
+  // Settings → Hide balances: the cards' wallet amounts read as dots, as on Portfolio.
+  const hideAmounts = useOptionalDisplayPreferences()?.showDollarAmounts === false
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
     // Each answer's cards depend on the question that prompted it (see portfolioCardFor).
     let lastQuestion: string | undefined
@@ -743,6 +776,7 @@ export function AskAIPageClient({
               richPartsByMessage.get(message.id),
               lastQuestion,
               message.parts,
+              hideAmounts,
             ),
             role: "assistant",
             status:
@@ -758,7 +792,7 @@ export function AskAIPageClient({
         ]
       return []
     })
-  }, [messageResults, richPartsByMessage])
+  }, [hideAmounts, messageResults, richPartsByMessage])
 
   // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.

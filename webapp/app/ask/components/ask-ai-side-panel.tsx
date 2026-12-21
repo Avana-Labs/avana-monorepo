@@ -42,6 +42,8 @@ import { SheetContent } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { AskAIProposalPreview, type AskAIProposal } from "./ask-ai-action-proposal"
 import { useAskAIContextUsage } from "./ask-ai-environment-store"
+import { ASK_AI_AMOUNT_MASK } from "./ask-ai-financial-result-card"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 
 /** Puts a question in the Ask AI composer (the thread listens), without sending it. */
 export const ASK_AI_COMPOSE_EVENT = "ask-ai:compose"
@@ -72,6 +74,12 @@ const compactUsd = (value: number) =>
       }).format(value)
     : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
+
+/** The panel's wallet figures under Settings → Hide balances: dots, as on Portfolio. Health factors stay. */
+function useWalletAmount() {
+  const hidden = useOptionalDisplayPreferences()?.showDollarAmounts === false
+  return (value: number) => (hidden ? ASK_AI_AMOUNT_MASK : compactUsd(value))
+}
 
 /** A suggestion's icon, by what it asks: every row starts with the same 16px muted icon, so the rows line up. */
 function PromptIcon({ prompt }: { prompt: string }) {
@@ -359,6 +367,7 @@ const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
 function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
   const { t } = useTranslation()
   const { walletId, figures, groups, debts, supplies } = usePositionSummary()
+  const amount = useWalletAmount()
   const ask = (prompt: string) => {
     composeAskAI(prompt)
     onAsk?.(prompt)
@@ -394,7 +403,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
                 <div key={label as string} className="min-w-0">
                   <dt className="truncate text-[12px] leading-4 text-muted-foreground">{label}</dt>
                   <dd className="mt-1 truncate text-[15px] font-medium leading-5 tabular-nums text-foreground">
-                    {compactUsd(value as number)}
+                    {amount(value as number)}
                   </dd>
                 </div>
               ))}
@@ -418,7 +427,7 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
                   {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
                 </>
               }
-              value={compactUsd(group.usd)}
+              value={amount(group.usd)}
               data-testid="ask-ai-position-row"
             />
           ))}
@@ -438,6 +447,7 @@ function SessionPositionChip({ className }: { className?: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const { walletId, figures } = usePositionSummary()
+  const amount = useWalletAmount()
   if (!walletId) return null
   const hasDebt = figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? figures.lowestHealthFactor : null)
@@ -461,7 +471,7 @@ function SessionPositionChip({ className }: { className?: string }) {
             </span>
           </>
         ) : null}
-        <span className="tabular-nums">{compactUsd(figures.netValueUsd)}</span>
+        <span className="tabular-nums">{amount(figures.netValueUsd)}</span>
         <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
