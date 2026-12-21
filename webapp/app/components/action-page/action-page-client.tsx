@@ -97,6 +97,7 @@ export function ActionPageClient({
         initialPositionId={initialPositionId}
         initialDebtId={initialDebtId}
         embedded={embedded}
+        pledgeInPlace={embedded}
       />
     )
   }

@@ -338,6 +338,35 @@ describe("Borrow Review (M21)", () => {
   })
 })
 
+describe("Borrow in an Ask AI card with nothing pledged", () => {
+  it("opens on a wallet LP that lends the asset, keeps the amount, and quotes the pledge and borrow together", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const marketId = largestAccount(borrowState)
+    const assetId = borrowState.markets[marketId]!.relations.supportedBorrowAssetIds[0]!
+    const account = borrowState.accounts[state.wallet]!
+    borrowState.accounts[state.wallet] = {
+      ...account,
+      collateralPositions: [],
+      debtPositions: [],
+      walletLpBalancesUsd6: { [marketId]: 2_000_000_000n },
+    }
+    const session = sandboxSession(borrowState)
+    const createIntent = vi.spyOn(session, "createIntent")
+    state.session = session
+    render(<BorrowActionPageClient kind="borrow" embedded pledgeInPlace closeHref="/ask" initialAssetId={assetId} initialAmount="10" />)
+
+    const button = await screen.findByTestId("action-footer-primary")
+    await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
+    expect(screen.queryByText("Select a pool")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(within(screen.getByTestId("action-amount-card")).getByRole("textbox")).toHaveValue("10")
+    expect(createIntent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "borrow", marketId, pledgeLpUsd6: 2_000_000_000n }),
+    )
+  })
+})
+
 /** The wallet's largest Borrow account, as Portfolio reads it. */
 function largestAccount(borrowState: BorrowSystemState) {
   const [largest] = [...buildPortfolioBorrowData(borrowState, state.wallet).collateralPositions]

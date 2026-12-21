@@ -127,6 +127,7 @@ export function BorrowActionPageClient({
   embedded = false,
   sidebar = false,
   layout = "default",
+  pledgeInPlace = false,
   initialAssetId,
   initialMarketId,
   initialAmount = "",
@@ -139,6 +140,11 @@ export function BorrowActionPageClient({
   embedded?: boolean
   sidebar?: boolean
   layout?: "default" | "home"
+  /**
+   * An Ask AI card: a Borrow with nothing pledged opens on an LP from the wallet and pledges it in the borrow's own
+   * batch, as Trade does, instead of an empty card whose picker leaves the chat for the Pledge page (Josue, 21 Dec).
+   */
+  pledgeInPlace?: boolean
   initialAssetId?: string
   initialMarketId?: string
   initialAmount?: string
@@ -904,10 +910,12 @@ export function BorrowActionPageClient({
   }, [embedded, kind, initialMarketId, hasInvalidInitialMarket])
 
   useEffect(() => {
+    // Pledging in place chooses the market itself, below: the asset's own market may be one the wallet holds nothing in.
+    if (pledgeInPlace && kind === "borrow" && pledgeLp) return
     if (initialAssetId && resolvedInitialMarket) {
       setMarketId(resolvedInitialMarket)
     }
-  }, [initialAssetId, resolvedInitialMarket])
+  }, [initialAssetId, kind, pledgeInPlace, pledgeLp, resolvedInitialMarket])
 
   useLayoutEffect(() => {
     if (embedded || kind !== "borrow" || !resolvedInitialAsset || !resolvedInitialMarket) return
@@ -961,6 +969,28 @@ export function BorrowActionPageClient({
     else handlePoolChange(defaultMarketId)
     // Runs when the selection or the accounts change, not on every new handler.
   }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.positionsLoaded])
+
+  // Nothing pledged yet: the card opens on the wallet's largest LP that can lend the asset asked for. Once, so a pick
+  // the user makes stays theirs.
+  const pledgePickedRef = useRef(false)
+  useEffect(() => {
+    if (!pledgeInPlace || kind !== "borrow" || pledgePickedRef.current || !picker) return
+    if (!borrowAccounts.loaded || !session.positionsLoaded || defaultMarketId) return
+    const wanted = assetId.trim()
+    const lends = (id: string) => {
+      const first = selectHomeBorrowTokensForMarket(session.state, walletId, id)[0]?.id
+      return Boolean(first) && (!wanted || borrowAssetForPool(session.state, wanted, id, first).unavailableSymbol === null)
+    }
+    const held = picker.rows.filter((row) => row.source === "wallet" && lends(row.pool.id))
+    const row = held.find((entry) => entry.pool.id === initialMarketId) ?? held[0]
+    const usd6 = row ? (walletLpBalancesUsd6?.[row.pool.id] ?? 0n) : 0n
+    if (!row || usd6 <= 0n) return
+    pledgePickedRef.current = true
+    setMarketId(row.pool.id)
+    setPledgeLp({ marketId: row.pool.id, usd6 })
+    const first = selectHomeBorrowTokensForMarket(session.state, walletId, row.pool.id)[0]?.id
+    setAssetId(borrowAssetForPool(session.state, assetId, row.pool.id, first).assetId)
+  }, [assetId, borrowAccounts.loaded, defaultMarketId, initialMarketId, kind, picker, pledgeInPlace, session.positionsLoaded, session.state, walletId, walletLpBalancesUsd6])
 
   useEffect(() => {
     // executeTransaction updates the shared session during reconciliation. Keep the reviewed
@@ -1728,10 +1758,12 @@ export function BorrowActionPageClient({
   })
   // LP chosen under "In your wallet": Pledge on that market, on this panel's own tab when it has one.
   const pledgeFromPicker = (market: string) => {
-    // Home Borrow: stay on Home, and pledge the LP in the borrow's own batch.
+    // Home Borrow and an Ask AI card: stay here, and pledge the LP in the borrow's own batch.
     const lpUsd6 = session.state.accounts[walletId]?.walletLpBalancesUsd6[market] ?? 0n
-    if (isHomeLayout && kind === "borrow" && lpUsd6 > 0n) {
+    if ((isHomeLayout || pledgeInPlace) && kind === "borrow" && lpUsd6 > 0n) {
       handlePoolChange(market)
+      // The amount asked for in the chat stays when the collateral changes.
+      if (pledgeInPlace) setAmount(amount)
       setPledgeLp({ marketId: market, usd6: lpUsd6 })
       return
     }
