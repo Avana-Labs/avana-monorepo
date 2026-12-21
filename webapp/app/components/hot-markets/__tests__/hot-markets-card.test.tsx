@@ -255,24 +255,6 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
-  // 21 Dec (Josue): on Portfolio's rail the section is its own gray panel, its title inside, each row a white tile.
-  it("draws Portfolio's panel: a gray panel around its title, each row a rounded tile, loading or not", () => {
-    for (const loading of [true, false]) {
-      state.result = { markets: [market("usdc", 5.22)], loading }
-      render(<HotMarketsCard rowSize="large" surface="panel" />)
-      const section = screen.getByTestId("hot-markets")
-      expect(section.className.split(" ")).toEqual(expect.arrayContaining(["bg-card", "rounded-radius-lg", "p-3.5"]))
-      expect(section.contains(screen.getByRole("heading", { name: "Hot markets" }))).toBe(true)
-      const list = section.querySelector("ul")!
-      expect(list.className).not.toContain("divide-y")
-      const row = list.querySelector("li > *")!
-      expect(row.className.split(" ")).toEqual(
-        expect.arrayContaining(["h-16", "rounded-[10px]", "bg-background", "dark:bg-surface-raised"]),
-      )
-      cleanup()
-    }
-  })
-
   it("shows its empty state, not a broken page, when a read fails", () => {
     state.fail = true
     vi.spyOn(console, "error").mockImplementation(() => undefined)

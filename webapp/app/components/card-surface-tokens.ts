@@ -11,9 +11,6 @@ export const PANEL_SURFACE_CLASS = "rounded-radius-lg bg-card p-3.5"
 /** A tile in a gray panel: the page's white in light, one step above the panel in dark. */
 export const PANEL_TILE_CLASS = "bg-background dark:bg-surface-raised"
 
-/** A tile that opens something: the hover wash in light, and in dark (where the tile's fill outranks it) a step lighter. */
-export const PANEL_TILE_HOVER_CLASS = "hover:bg-hover dark:hover:bg-surface-hover"
-
 /**
  * The single scrim behind every popup and full-screen overlay (dialogs, the desktop mega-menu,
  * mobile sheets). A light tint and a slight blur keep the page readable behind the popup.

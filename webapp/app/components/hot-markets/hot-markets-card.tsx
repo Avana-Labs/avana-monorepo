@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { Component, useId, type ReactNode } from "react"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
-import { PANEL_SURFACE_CLASS, PANEL_TILE_CLASS, PANEL_TILE_HOVER_CLASS } from "@/app/components/card-surface-tokens"
 import { TokenIcon } from "@/app/components/token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
@@ -36,19 +35,7 @@ type HotMarketsCardProps = {
   className?: string
   /** The rows' size (ROW_SIZES); the default keeps 64px rows with 32px icons. */
   rowSize?: keyof typeof ROW_SIZES
-  /**
-   * "flat" (the default, V27): a title over rows split by hairlines. "panel" (Portfolio's rail, 21 Dec): the section in
-   * its own gray panel, its title inside, each row a white rounded tile.
-   */
-  surface?: "flat" | "panel"
 }
-
-/**
- * A tile row: 64px, rounded, on the tile fill; the rows' gap shows the panel between them. The panel's inset takes 28px
- * of the rail, so a tile's gaps and trend are a notch tighter and a pair's deposits still fit beside its trend.
- */
-const TILE_ROW_CLASS = cn("h-16 gap-2.5 rounded-[10px] px-2.5", PANEL_TILE_CLASS)
-const TILE_TREND_WIDTH = 48
 
 /**
  * Hot markets, on Portfolio 2's rail: the top active markets by APY, each with its icon, its trend and its APY. By
@@ -83,23 +70,20 @@ function HotMarketsFrame({
   limit = HOT_MARKET_LIMIT,
   className,
   rowSize = "default",
-  surface = "flat",
   markets,
   loading,
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
-  const panel = surface === "panel"
-  const size = panel ? { ...ROW_SIZES[rowSize], row: cn(ROW_SIZES[rowSize].row, TILE_ROW_CLASS) } : ROW_SIZES[rowSize]
-  const listClass = panel ? "space-y-1.5" : "divide-y divide-border"
+  const size = ROW_SIZES[rowSize]
+  const listClass = "divide-y divide-border"
   return (
     <section
-      className={cn(panel && PANEL_SURFACE_CLASS, className)}
+      className={className}
       aria-labelledby="hot-markets-title"
       aria-busy={loading || undefined}
       data-testid="hot-markets"
-      data-surface={surface}
     >
-      <div className={cn("flex items-center gap-2", panel ? "mb-2 h-7 px-1" : "h-10 px-3")}>
+      <div className="flex h-10 items-center gap-2 px-3">
         <h2 id="hot-markets-title" className={RAIL_TITLE_CLASS}>
           {t("Hot markets")}
         </h2>
@@ -114,7 +98,7 @@ function HotMarketsFrame({
         <ul className={listClass} aria-hidden>
           {Array.from({ length: limit }, (_, index) => (
             <li key={index}>
-              <HotMarketRowSkeleton size={size} trendWidth={panel ? TILE_TREND_WIDTH : TREND_WIDTH} />
+              <HotMarketRowSkeleton size={size} trendWidth={TREND_WIDTH} />
             </li>
           ))}
         </ul>
@@ -124,7 +108,7 @@ function HotMarketsFrame({
         <ul className={listClass}>
           {markets.map((market) => (
             <li key={`${market.product}:${market.id}`}>
-              <HotMarketRow market={market} size={size} tile={panel} />
+              <HotMarketRow market={market} size={size} />
             </li>
           ))}
         </ul>
@@ -170,7 +154,7 @@ function MarketIcon({ symbols, size }: { symbols: readonly string[]; size: RowSi
  * red down). Two lines at most. The name is short by design (`HotMarket.name`), so it fits the rail and a phone with no
  * ellipsis. The whole row opens the market.
  */
-function HotMarketRow({ market, size, tile }: { market: HotMarket; size: RowSize; tile: boolean }) {
+function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
   const { t } = useTranslation()
   const { compact, price } = useCurrency()
   const change = market.changePct
@@ -179,7 +163,7 @@ function HotMarketRow({ market, size, tile }: { market: HotMarket; size: RowSize
   return (
     <Link
       href={market.href}
-      className={cn(size.row, "transition-colors hover:bg-hover", tile && PANEL_TILE_HOVER_CLASS)}
+      className={cn(size.row, "transition-colors hover:bg-hover")}
       data-preview={market.preview ? "true" : undefined}
     >
       <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
@@ -201,7 +185,7 @@ function HotMarketRow({ market, size, tile }: { market: HotMarket; size: RowSize
           </div>
         ) : null}
       </div>
-      <HotMarketTrend series={market.series} up={up} width={tile ? TILE_TREND_WIDTH : TREND_WIDTH} />
+      <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}
