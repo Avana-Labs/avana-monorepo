@@ -712,6 +712,8 @@ export const clearAll = mutation({
 
 /** How long "Preview alert" keeps the critical banner up. */
 export const PREVIEW_CRITICAL_MS = 10 * 60 * 1000
+/** The scripted health a preview shows, so it reads like the real moment (labelled Preview, never stored). */
+export const PREVIEW_HEALTH_FACTOR = 1.08
 /** A held token worth less than this is not an opportunity. */
 const IDLE_MIN_USD = 50
 /** A Lend rate below this is not worth suggesting. */
@@ -887,7 +889,12 @@ export function buildDigest(input: DigestInputs): Digest {
   const riskiest = [...finished.needs, ...finished.watch]
     .filter((i) => typeof i.healthFactor === "number")
     .sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))[0]
-  return { ...finished, critical: riskiest ? { ...riskiest, preview: true } : (criticalOf(finished.needs) ?? null) }
+  return {
+    ...finished,
+    critical: riskiest
+      ? { ...riskiest, kind: "liquidation-risk", healthFactor: PREVIEW_HEALTH_FACTOR, preview: true }
+      : (criticalOf(finished.needs) ?? null),
+  }
 }
 
 function lastDays(rows: ReadonlyArray<{ day: string; supplyApyPct: number }>) {

@@ -87,7 +87,12 @@ function ItemRow({
   onNavigate,
   onSetAlert,
   quiet = false,
+  expanded = false,
+  onToggle,
 }: {
+  /** Whether this position's alert-level row is open (one at a time, set by the panel). */
+  expanded?: boolean
+  onToggle?: () => void
   /** Things to watch: an outlined button, so only Needs you carries the brand fill. */
   quiet?: boolean
   item: DigestItem
@@ -124,9 +129,18 @@ function ItemRow({
           </div>
           {isPosition ? (
             <>
-              <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 1.5} t={t} />
-              {onSetAlert && item.positionKey ? (
-                <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`alert-level-${item.id}`}
+                aria-label={t("Alert me below")}
+                onClick={onToggle}
+                className="block w-full rounded-md text-start focus-visible:outline-2 focus-visible:outline-brand"
+              >
+                <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 1.5} t={t} />
+              </button>
+              {expanded && onSetAlert && item.positionKey ? (
+                <div id={`alert-level-${item.id}`} className="mt-2 flex items-center justify-between gap-2">
                   <span className="truncate text-[11px] text-muted-foreground">{t("Alert me below")}</span>
                   <div role="radiogroup" aria-label={t("Alert me below")} className="flex gap-1">
                     {POSITION_ALERT_PRESETS.map((preset) => {
@@ -193,6 +207,8 @@ export function NotificationsPanel({
   // The visitor's own clock, read after hydration so the server's hour never shows.
   useEffect(() => setHour(new Date().getHours()), [])
 
+  const [openAlert, setOpenAlert] = useState<string | null>(null)
+  const toggle = (id: string) => setOpenAlert((current) => (current === id ? null : id))
   const lines = digest ? briefLines(digest, t, formatters) : []
   const needs = digest?.needs ?? []
   const watch = digest?.watch ?? []
@@ -254,14 +270,14 @@ export function NotificationsPanel({
             {needs.length > 0 ? (
               <Section title={t("Needs you")}>
                 {needs.map((item) => (
-                  <ItemRow key={item.id} item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} />
+                  <ItemRow key={item.id} item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
                 ))}
               </Section>
             ) : null}
             {watch.length > 0 ? (
               <Section title={t("Things to watch")}>
                 {watch.map((item) => (
-                  <ItemRow key={item.id} quiet item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} />
+                  <ItemRow key={item.id} quiet item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
                 ))}
               </Section>
             ) : null}
