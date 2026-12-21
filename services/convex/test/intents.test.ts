@@ -5,7 +5,7 @@
 // no receipt arrives.
 
 import { describe, expect, it } from "vitest";
-import { DROP_AFTER_MS, EXPORT_GRACE_MS, type IntentState, type Observation, isFinal, nextIntentState } from "../convex/lib/intents.ts";
+import { DROP_AFTER_MS, EXPORT_GRACE_MS, MAX_OPEN_MS, type IntentState, type Observation, isFinal, nextIntentState } from "../convex/lib/intents.ts";
 
 const T0 = 1_767_225_600_000;
 const H = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
@@ -41,6 +41,18 @@ describe("intent states", () => {
     expect(nextIntentState(seen, obs({ canonicalHash: H(100), finalizedBlock: "100", now: T0 + 1_000 + EXPORT_GRACE_MS }))).toBe(seen);
     expect(nextIntentState(seen, obs({ canonicalHash: H(100), finalizedBlock: "100", now: T0 + 2_000 + EXPORT_GRACE_MS })).status).toBe("confirmed");
     expect(nextIntentState(included, obs({ canonicalHash: H(100), finalizedBlock: "99" }))).toBe(included);
+  });
+
+  it("closes any intent still open after the hard cap, so a stuck one stops being polled", () => {
+    const late = obs({ now: T0 + MAX_OPEN_MS + 1 });
+    const confirmed = nextIntentState(included, late);
+    expect(confirmed.status).toBe("confirmed");
+    expect(isFinal(confirmed.status, confirmed.finalizedAt)).toBe(true);
+    const failed = nextIntentState({ ...included, status: "failed" }, late);
+    expect(isFinal(failed.status, failed.finalizedAt)).toBe(true);
+    expect(nextIntentState(pending, late).status).toBe("dropped");
+    // Before the cap an unfinalized included intent stays open.
+    expect(nextIntentState(included, obs({ now: T0 + MAX_OPEN_MS - 1 }))).toBe(included);
   });
 
   it("treats finalized failures and the settled states as final", () => {
