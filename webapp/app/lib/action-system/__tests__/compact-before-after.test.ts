@@ -8,7 +8,7 @@ describe("compactBeforeAfter", () => {
     expect(compactFigure(25_997.04)).toBe("25.99K")
     expect(compactFigure(1_234_567)).toBe("1.23M")
     expect(compactFigure(98_765_432)).toBe("98.76M")
-    expect(compactFigure(12_500_000)).toBe("12.5M")
+    expect(compactFigure(12_500_000)).toBe("12.50M")
   })
 
   it("writes a token's symbol once at the end, with no dollars", () => {

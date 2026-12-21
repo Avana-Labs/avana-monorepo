@@ -886,6 +886,8 @@ export default defineSchema({
     tweetUrl: v.optional(v.string()),
     tweetedAt: v.optional(v.number()),
     claimTxSynthetic: v.optional(v.string()),
+    /** The networks the wallet finished onboarding on; absent on a legacy "done", which counts for Sandbox only. */
+    doneNetworks: v.optional(v.array(v.string())),
   }).index("by_wallet", ["wallet"]),
 
   /** The onboarding seats taken and the USD granted (one row). */

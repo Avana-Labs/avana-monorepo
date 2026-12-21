@@ -79,6 +79,9 @@ export type WalletPoolFacts = {
   marketId: string
   /** The DEX it was minted on; null when the market is not loaded yet. */
   venue: string | null
+  /** The market's name and fee tier as it lists them ("80/20 WETH/AAVE", "0.30%"); null when not loaded. */
+  marketName: string | null
+  feeTier: string | null
   /** The market's band: Full range, or a Custom band around its center price. Null without the band market. */
   range: LoopRange | null
   /** Whether the pool's price is inside the band; null when the band's tick is not reported. */
@@ -111,6 +114,8 @@ export function walletPoolFacts(
   return {
     marketId,
     venue: venue?.trim() || null,
+    marketName: row.unsupportedLp ? null : markets?.[marketId]?.display?.name?.trim() || null,
+    feeTier: row.unsupportedLp ? null : markets?.[marketId]?.display?.feeTier?.trim() || null,
     range: doc ? loopRangeOf({ kind: doc.kind, band: { lower: doc.bandLower, upper: doc.bandUpper } }) : null,
     inRange: band?.priceInside ?? null,
     ltvPct: row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,

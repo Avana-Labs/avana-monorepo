@@ -33,12 +33,11 @@ const view = (facts: ChainReceiptFacts, resolved: ResolvedAction | null, pending
     action: resolved,
     pendingKind,
     priceOf: (symbol) => prices[symbol],
-    formatUsd: (usd) => `$${usd.toFixed(2)}`,
   })
 
 describe("chainReceiptView", () => {
-  it("shows a borrow with the debt token's icon, its pool as the market and Avana's fee", () => {
-    const { data, details } = view(
+  it("shows a borrow as the action's own small receipt: its token's icon, the amount and its pool as the market", () => {
+    const data = view(
       mined,
       action({
         kind: "borrow",
@@ -51,6 +50,7 @@ describe("chainReceiptView", () => {
       tone: "confirmed",
       statusLabel: "Confirmed",
       title: "Borrow successful",
+      description: "2,000 GHO processed.",
       symbol: "GHO",
       amountRowLabel: "Borrow",
       amountLabel: "2,000 GHO",
@@ -58,19 +58,15 @@ describe("chainReceiptView", () => {
       marketValue: "WETH / USDC",
       platformFeeUsd: 2,
       block: 100,
+      compact: true,
     })
     expect(data.pairSymbol).toBeUndefined()
-    expect(details.map((row) => [row.id, row.value])).toEqual([
-      ["confirmations", "3"],
-      ["from", "0x7000…0001"],
-      ["to", "0x1000…0002"],
-      ["gas-used", "21,000"],
-      ["network-fee", "0.000021 ETH ($0.06)"],
-    ])
+    // The transaction's own facts (confirmations, gas) are on the explorer, not extra rows.
+    expect(data.metrics).toBeUndefined()
   })
 
   it("names a removal by its pool and values both tokens", () => {
-    const { data } = view(
+    const data = view(
       mined,
       action({
         kind: "remove",
@@ -93,9 +89,9 @@ describe("chainReceiptView", () => {
       amounts: [token("ETH", 18, 10n ** 18n), token("USDC", 6, 2_900_000_000n)],
       market: { label: "CoW Protocol", pair: null, spoke: null },
     })
-    expect(view(mined, swap).data).toMatchObject({
+    expect(view(mined, swap)).toMatchObject({
       title: "Swap successful",
-      description: "1 ETH swapped for 2,900 USDC",
+      description: "1 ETH swapped for 2,900 USDC.",
       amountRowLabel: "Sold",
       amountLabel: "1 ETH",
       amountUsd: 3_000,
@@ -103,7 +99,7 @@ describe("chainReceiptView", () => {
       rateValue: "2,900 USDC",
       marketValue: "CoW Protocol",
     })
-    expect(view(mined, { ...swap, orderOnly: true }).data.rateLabel).toBe("Minimum received")
+    expect(view(mined, { ...swap, orderOnly: true }).rateLabel).toBe("Minimum received")
   })
 
   it("shows a pending transaction by its calldata's action, without block facts", () => {
@@ -116,8 +112,7 @@ describe("chainReceiptView", () => {
       gasUsed: null,
       feeWei: null,
     }
-    const { data, details } = view(pending, null, "deposit")
-    expect(data).toMatchObject({
+    expect(view(pending, null, "deposit")).toMatchObject({
       tone: "pending",
       statusLabel: "Pending",
       title: "Deposit",
@@ -125,16 +120,19 @@ describe("chainReceiptView", () => {
       block: null,
       amountUsd: null,
     })
-    expect(details.map((row) => row.id)).toEqual(["from", "to"])
   })
 
   it("marks a reverted transaction failed", () => {
-    const { data } = view({ ...mined, status: "reverted" }, action({ kind: "repay" }))
-    expect(data).toMatchObject({ tone: "failed", statusLabel: "Failed", title: "Repay", description: "The transaction reverted." })
+    expect(view({ ...mined, status: "reverted" }, action({ kind: "repay" }))).toMatchObject({
+      tone: "failed",
+      statusLabel: "Failed",
+      title: "Repay",
+      description: "The transaction reverted.",
+    })
   })
 
   it("leaves the value out when a token has no price, rather than understating it", () => {
-    const { data } = view(mined, action({ kind: "deposit", amounts: [token("MYSTERY", 18, 10n ** 18n)] }))
+    const data = view(mined, action({ kind: "deposit", amounts: [token("MYSTERY", 18, 10n ** 18n)] }))
     expect(data.amountUsd).toBeNull()
     expect(data.amountLabel).toBe("1 MYSTERY")
   })
@@ -146,13 +144,13 @@ describe("chainReceiptView", () => {
       mined,
       action({ kind: "collect-fees", amounts: [token("WETH", 18, 10n ** 17n), token("USDC", 6, 300_000_000n)], market: pool }),
     )
-    expect(fees.data.title).toBe("Collect fees successful")
-    expect(view({ ...mined, blockNumber: null }, null, "collect-fees").data.title).toBe("Collect fees")
+    expect(fees.title).toBe("Collect fees successful")
+    expect(view({ ...mined, blockNumber: null }, null, "collect-fees").title).toBe("Collect fees")
 
     const rewards = view(
       mined,
       action({ kind: "claim", amounts: [token("GHO", 18, 10n ** 18n), token("USDC", 6, 1_000_000n)], market: pool }),
     )
-    expect(rewards.data.title).toBe("Claim successful")
+    expect(rewards.title).toBe("Claim successful")
   })
 })

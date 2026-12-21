@@ -1,15 +1,18 @@
 "use client"
 
 import { useEffect } from "react"
-import { api } from "@/convex/_generated/api"
-import { useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { setUnreadNotifications } from "./unread-notifications"
+import { useNotificationDigest } from "./use-notification-digest"
 
-/** The signed-in wallet's unread count, written to the bell's store; zero again when it unmounts. */
-export default function UnreadNotificationsConnected({ wallet }: { wallet: string }) {
-  const count = useSharedQuery(api.wallet.notifications.unreadCount, { wallet }) as number | null | undefined
+/**
+ * The bell's dot: how many items need the wallet (the drawer's Needs you), written to the bell's store; zero again when
+ * it unmounts. Transaction receipts live in Activity and never light it.
+ */
+export default function UnreadNotificationsConnected({ wallet: _wallet }: { wallet: string }) {
+  const { digest } = useNotificationDigest()
+  const count = digest?.needs.length ?? 0
   useEffect(() => {
-    setUnreadNotifications(typeof count === "number" ? count : 0)
+    setUnreadNotifications(count)
   }, [count])
   useEffect(() => () => setUnreadNotifications(0), [])
   return null

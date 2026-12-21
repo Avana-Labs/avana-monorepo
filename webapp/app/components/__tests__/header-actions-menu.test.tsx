@@ -90,7 +90,7 @@ describe("retired header Quick actions", () => {
 // AN-11: Portfolio's Activity rail and the account panel read one source of rows, so they name every action alike.
 describe("activity rows source", () => {
   it("is shared by Portfolio's rail and the account panel", () => {
-    expect(source("../../portfolio-2/activity-rail.tsx")).toMatch(/const \{ rows \} = useSessionActivityRows\(\)/)
+    expect(source("../../portfolio-2/activity-rail.tsx")).toMatch(/const \{ rows[^}]*\} = useSessionActivityRows\(\)/)
     expect(source("../account-panel-data.tsx")).toMatch(/useSessionActivityRows\(\)/)
   })
 })

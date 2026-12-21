@@ -3,6 +3,10 @@
 import { useCallback, useContext } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenQuantityShort } from "@/app/lib/currency/format"
+import { Skeleton } from "@/components/ui/skeleton"
+import { TABLE_CELL_NUMERIC, TABLE_CELL_SECONDARY } from "@/app/lib/ui/table-row-hover"
+import { cn } from "@/lib/utils"
 import { DETAIL_FIGURE_CLASS, DETAIL_FIGURE_MUTED_CLASS } from "@/app/lib/ui/detail-table"
 import {
   AvanaIdentityContext,
@@ -13,6 +17,9 @@ import { usd6ToNumber } from "@/app/lib/borrow-system/model/units"
 import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+// The catalog file only: the swap-system barrel pulls in the swap session and its quote stack.
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
 /** A wallet's balance of one token: the amount, and its USD value when the token has a price. */
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
@@ -20,10 +27,18 @@ export type DetailWalletTokenBalance = { amount: number; usd: number | undefined
 export type DetailWalletBalances = {
   /** A wallet is connected (the Sandbox wallet counts): the tables show their Wallet balance column. */
   connected: boolean
+  /** The wallet's token read has not landed yet (the Lend session's positions read carries the balances). */
+  loading: boolean
   /** The wallet's balance of a token, by symbol, from the Lend session's wallet read. */
   token: (symbol: string) => DetailWalletTokenBalance
   /** The USD value of the wallet's LP for a Borrow market (the session's walletLpBalancesUsd6). */
   lpUsd: (marketId: string) => number
+  /** The wallet supplies to this Lend market (an active position): its row's menu offers Withdraw. */
+  hasDeposit: (lendMarketId: string) => boolean
+  /** The wallet has LP pledged in this Borrow market: its row's menu offers Remove and Collect. */
+  pledged: (marketId: string) => boolean
+  /** The wallet's open debt in this asset (by asset id or symbol), for Repay: its market and debt id. */
+  debtIn: (asset: string) => { marketId: string; debtId: string } | null
 }
 
 /**
@@ -67,7 +82,39 @@ export function useDetailWalletBalances(): DetailWalletBalances {
     [accounts, walletId],
   )
 
-  return { connected, token, lpUsd }
+  const lendPositions = lendState?.positions
+  const hasDeposit = useCallback(
+    (lendMarketId: string) =>
+      walletId !== null &&
+      Object.values(lendPositions ?? {}).some(
+        (position) =>
+          position.walletId === walletId && position.marketId === lendMarketId && position.status === "active",
+      ),
+    [lendPositions, walletId],
+  )
+  const pledged = useCallback(
+    (marketId: string) =>
+      (walletId ? accounts?.[walletId]?.collateralPositions : undefined)?.some(
+        (position) => position.marketId === marketId && position.collateralShares > BigInt(0),
+      ) ?? false,
+    [accounts, walletId],
+  )
+  const debtIn = useCallback(
+    (asset: string) => {
+      const wanted = asset.toLowerCase()
+      const debt = (walletId ? accounts?.[walletId]?.debtPositions : undefined)?.find(
+        (position) =>
+          position.marketId !== undefined &&
+          position.debtSharesUsd6 > BigInt(0) &&
+          (position.assetId.toLowerCase() === wanted || position.baseAssetId.toLowerCase() === wanted),
+      )
+      return debt?.marketId ? { marketId: debt.marketId, debtId: debt.id } : null
+    },
+    [accounts, walletId],
+  )
+
+  const loading = connected && lend !== null && !lend.positionsLoaded
+  return { connected, loading, token, lpUsd, hasDeposit, pledged, debtIn }
 }
 
 /**
@@ -95,4 +142,65 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
       )}
     </div>
   )
+}
+
+/**
+ * The market tables' Wallet balance cell (Earn and Borrow lists, Aave's "Wallet balance"): the token amount over its
+ * USD value, muted, as Total Deposits reads; an LP read in USD only shows the value alone. A dash with no wallet or
+ * nothing held, a skeleton while the wallet's read is loading.
+ */
+export function TableWalletBalanceCell({
+  wallet,
+  symbol,
+  lpMarketId,
+}: {
+  wallet: DetailWalletBalances
+  symbol?: string
+  lpMarketId?: string
+}) {
+  const { compact } = useCurrency()
+  if (wallet.loading) {
+    return (
+      <div className="space-y-1.5" aria-hidden>
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-3 w-12" />
+      </div>
+    )
+  }
+  if (!wallet.connected) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  if (lpMarketId !== undefined) {
+    const usd = wallet.lpUsd(lpMarketId)
+    return usd > 0 ? (
+      <div className={TABLE_CELL_NUMERIC}>{compact(usd)}</div>
+    ) : (
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+    )
+  }
+  const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
+  if (!symbol || held.amount <= 0) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  return (
+    <>
+      <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(held.amount, symbol)}</div>
+      {held.usd !== undefined ? (
+        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(held.usd)}</div>
+      ) : null}
+    </>
+  )
+}
+
+/** The page a list row's menu returns to after an action: the list it was opened from. */
+type MenuReturn = "/lend" | "/borrow" | "/loop"
+
+/** A Swap page link with this token picked to sell, back to the list after; null for a token Swap does not trade. */
+export function swapFromHref(symbol: string, returnHref: MenuReturn): string | null {
+  const wanted = symbol.toLowerCase()
+  const asset = SWAP_ASSETS.find(
+    (item) => item.isSwapEnabled && !item.isLpToken && (item.symbol.toLowerCase() === wanted || item.id === wanted),
+  )
+  return asset ? `/swap?${new URLSearchParams({ from: asset.id, return: returnHref }).toString()}` : null
+}
+
+/** Repay the wallet's debt in this asset, when it has one (the Portfolio's Repay link). */
+export function repayDebtHref(debt: { marketId: string; debtId: string }, returnHref: MenuReturn): string {
+  return actionPagePath("borrow", "repay", { market: debt.marketId, debt: debt.debtId, return: returnHref })
 }

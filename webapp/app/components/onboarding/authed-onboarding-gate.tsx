@@ -8,6 +8,7 @@ import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { onboardingPath, requiresOnboarding } from "@/app/lib/route-access"
 import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { trackEvent } from "@/app/lib/analytics/track-event"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { ONBOARDED_COOKIE } from "./onboarded-cookie"
 import { OnboardingFlow, OnboardingUnavailable, type OnboardingGateState } from "./onboarding-flow"
 
@@ -66,7 +67,9 @@ function CheckerBody({
   // Wallet queries throw UNAUTHENTICATED until Convex has verified the SIWE JWT, so hold the
   // subscription (`"skip"`) instead of tripping the gate's error boundary on first render.
   const { isAuthenticated } = useConvexAuth()
-  const gate = useQuery(api.onboarding.getOnboardingGateState, isAuthenticated ? { wallet } : "skip") as
+  // Onboarding is per network: a wallet done on Sandbox still meets the Sepolia welcome (Sepolia run S2).
+  const network = useNetworkMode() ?? undefined
+  const gate = useQuery(api.onboarding.getOnboardingGateState, isAuthenticated ? { wallet, network } : "skip") as
     | (OnboardingGateState & { economy: OnboardingGateState["economy"] | null })
     | undefined
   const walletState = gate as WalletOnlyState | undefined

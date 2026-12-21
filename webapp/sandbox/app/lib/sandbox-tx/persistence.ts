@@ -69,6 +69,7 @@ type RecordTransactionArgs = {
       debtIndexRay: string
       borrowRateWad: string
       principalBorrowedUsd6: string
+      priceAtBorrowUsd6?: string
     }>
   }
 }
@@ -265,6 +266,7 @@ export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: st
       debtIndexRay: position.debtIndexRay.toString(),
       borrowRateWad: position.borrowRateWad.toString(),
       principalBorrowedUsd6: position.principalBorrowedUsd6.toString(),
+      priceAtBorrowUsd6: position.priceAtBorrowUsd6?.toString(),
     }))
 
   // This position is one market's, so its collateral is that market's legs. The preview's

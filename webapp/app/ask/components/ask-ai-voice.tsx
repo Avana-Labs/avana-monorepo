@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { AudioLines, Mic, MicOff, X } from "lucide-react"
+import { Mic, MicOff, Square, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
-import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
+import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { cn } from "@/lib/utils"
@@ -138,6 +138,9 @@ type Recognition = {
 
 export type VoiceError = "blocked" | "silent" | "failed"
 
+/** Set once the browser's speech service has failed; later taps use the recorder fallback. */
+let speechServiceDown = false
+
 function speechRecognition(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null
   const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
@@ -182,15 +185,21 @@ function useWave(stream: MediaStream | null): number[] {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
+    // Safari (iOS) opens a context created outside the tap's gesture suspended, so the bars stayed flat.
+    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined)
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 512
     ctx.createMediaStreamSource(stream).connect(analyser)
     const data = new Uint8Array(analyser.fftSize)
+    let smooth = 0
     const timer = setInterval(() => {
       analyser.getByteTimeDomainData(data)
       let sum = 0
       for (const v of data) sum += ((v - 128) / 128) ** 2
-      const level = Math.min(1, Math.sqrt(sum / data.length) * 4)
+      const raw = Math.min(1, Math.sqrt(sum / data.length) * 4)
+      // Rises fast and falls slowly, so the bars grow with the voice instead of flickering between samples.
+      smooth = raw > smooth ? smooth + (raw - smooth) * 0.6 : smooth + (raw - smooth) * 0.25
+      const level = smooth
       setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
     }, SAMPLE_MS)
     return () => {
@@ -289,7 +298,7 @@ export function useVoiceInput({
     setStream(mic)
     setRecording(true)
 
-    const Speech = speechRecognition()
+    const Speech = speechServiceDown ? null : speechRecognition()
     if (Speech) {
       const recognition = new Speech()
       recognition.lang = speechLocale(document.documentElement.lang)
@@ -316,6 +325,9 @@ export function useVoiceInput({
       }
       recognition.onerror = (event) => {
         failed = voiceErrorOf(event?.error)
+        // The browser has the API but no working speech service (Brave, some Chromium builds, offline): the next
+        // tap records and transcribes on the server instead of failing the same way every time.
+        if (event?.error === "network" || event?.error === "service-not-allowed") speechServiceDown = true
       }
       recognition.onend = () => {
         clearTimeout(pause)
@@ -363,16 +375,19 @@ export function useVoiceInput({
       release()
       if (cancelled) return done(base)
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" })
-      const client = getSiweConvexClient()
+      // Ask AI's own backend connection: in Sandbox the page client is the tab's simulated engine, which has no
+      // transcription, so the recording fallback always failed there.
+      const client = askAIBackendClient()
       if (!client) {
         setError("failed")
         return done(valueRef.current)
       }
       try {
         const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
-        const text = "text" in result ? result.text.trim() : ""
-        if (text) return done(finish(text))
-        setError("silent")
+        // A server refusal (signed out, too long, not set up) is a failure, not silence.
+        if (!result || !("text" in result)) setError("failed")
+        else if (result.text.trim()) return done(finish(result.text.trim()))
+        else setError("silent")
       } catch {
         setError("failed")
       }
@@ -408,12 +423,17 @@ export function useVoiceInput({
 }
 
 /**
- * A bar's height in px for a loudness of 0..1: 12 px for the quietest speech, up to the row's full 40 px. A square-root
- * curve, so normal speech fills most of the row (Josue, 17 Dec: "these are too small").
+ * A bar's height in px for a loudness of 0..1: a 2 px dot in silence, rising to the row's full 20 px. A square-root
+ * curve, so normal speech fills most of the row. Thin bars on a steady row of dots, like a dictation
+ * (Josue, 21 Dec: the thick bars flickered and came and went).
  */
 export function waveBarHeight(level: number) {
-  return Math.max(12, Math.min(40, Math.round(12 + Math.sqrt(Math.max(0, level)) * 28)))
+  if (level < SILENCE) return 2
+  return Math.max(4, Math.min(20, Math.round(4 + Math.sqrt(Math.max(0, level)) * 16)))
 }
+
+/** The px one bar takes in the row: a 2 px bar and a 3 px gap. */
+const WAVE_SLOT_PX = 5
 
 const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
 const ICON = "size-[18px]"
@@ -455,10 +475,14 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   useEffect(() => {
     const el = boxRef.current
     if (!el || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / 6))))
+    const observer = new ResizeObserver(() => setFit(Math.max(1, Math.floor(el.clientWidth / WAVE_SLOT_PX))))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+  // The row is always full: dots where there is no sound yet, the newest sample on the right. It never starts empty
+  // or shrinks when the mic restarts.
+  const recent = voice.wave.slice(-fit)
+  const bars = [...Array<number>(Math.max(0, fit - recent.length)).fill(0), ...recent]
   return (
     <>
       <button
@@ -474,26 +498,26 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         ref={boxRef}
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-10 min-w-0 flex-1 items-center justify-start gap-[2px] overflow-hidden px-1 text-foreground"
+        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1 text-foreground"
       >
-        {voice.wave.slice(-fit).map((level, i) => (
+        {bars.map((level, i) => (
           <span
             key={i}
-            className="w-[4px] shrink-0 rounded-full bg-current"
-            style={level < SILENCE ? { height: "6px", opacity: 0.5 } : { height: `${waveBarHeight(level)}px` }}
+            className="w-[2px] shrink-0 rounded-full bg-current transition-[height,opacity] duration-100 ease-out"
+            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.35 : 0.9 }}
           />
         ))}
       </div>
-      <AudioLines aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <button
         type="button"
         aria-label={t("Stop listening")}
+        title={t("Stop listening")}
         aria-pressed
         data-testid="ask-ai-voice-stop"
         onClick={() => void voice.stop()}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand transition hover:bg-brand/25"
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition hover:bg-muted-foreground/20"
       >
-        <Mic className="size-4" />
+        <Square className="size-3 fill-current" />
       </button>
     </>
   )

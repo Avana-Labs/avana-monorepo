@@ -41,19 +41,6 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
 
 type PortfolioReadCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-function withTurnWallet(ctx: Pick<QueryCtx, "db">, wallet?: string): PortfolioReadCtx {
-  return {
-    db: ctx.db,
-    auth: {
-      getUserIdentity: async () =>
-        ({
-          subject: wallet ?? "ask-guest:scheduled",
-          ...(wallet ? { wallet } : {}),
-        }) as Awaited<ReturnType<QueryCtx["auth"]["getUserIdentity"]>>,
-    },
-  }
-}
-
 async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
@@ -389,6 +376,18 @@ function compactMarketData(kind: "token_price" | "dex_pool" | "lending_market", 
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }
 
+/** A market row's rank for a search: an exact symbol match, then (for a borrow question) a row that has a borrow APR. */
+export function marketRowScore(
+  market: { symbol?: unknown; borrowAprPct?: unknown },
+  searchTerms: readonly string[],
+  wantsBorrow: boolean,
+): number {
+  const symbol = typeof market.symbol === "string" ? market.symbol.toLowerCase() : ""
+  const exact = symbol.length > 0 && searchTerms.includes(symbol) ? 2 : 0
+  const borrow = wantsBorrow && typeof market.borrowAprPct === "number" && Number.isFinite(market.borrowAprPct) ? 3 : 0
+  return exact + borrow
+}
+
 export const searchMarkets = query({
   args: { query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { query: rawQuery, limit }) => {
@@ -407,6 +406,7 @@ export const searchMarkets = query({
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
     const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow)\b/.test(queryText)
     const wantsPrice = /\b(price|prices|worth|cost|value|quote)\b/.test(queryText)
+    const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
     const wantsAaveProtocol =
       /\b(?:on|from|at)\s+aave\b/.test(queryText) ||
       /\baave(?:\s+v[34])?\s+(?:lend|lending|market|markets|pool|pools|apy|apr|rate|rates)\b/.test(queryText)
@@ -533,6 +533,11 @@ export const searchMarkets = query({
         const haystack = `${market.slug} ${market.name} ${market.symbol} ${market.venueLabel ?? ""}`.toLowerCase()
         return searchTerms.some((term) => haystack.includes(term))
       })
+      // Rank before the cut: lend rows come first in the world's order, so "USDC borrow rate" kept five supply-only
+      // rows and dropped every row with a borrow APR ("isn't included in the available market data", Sepolia run).
+      .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wantsBorrow) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map(({ market }) => market)
       .slice(0, boundedLimit)
 
     // Score canonical prices and cached snapshots on the SAME scale before ranking, or token

@@ -377,7 +377,9 @@ describe("Borrow asset picker (M22)", () => {
     rerender(<BorrowActionPageClient kind="borrow" />)
     await act(async () => undefined)
 
-    expect(pickerRows()).toEqual(before)
+    // The same rows in the same order; the rate and liquidity on each row update once the wallet's accounts land.
+    const asset = (row: string) => row.replace(/\d+\.\d+% APR.*$/, "")
+    expect(pickerRows().map(asset)).toEqual(before.map(asset))
   })
 
   it("in Sandbox, opened once the wallet is read, still lists the assets of the wallet's largest account", async () => {

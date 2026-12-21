@@ -116,16 +116,15 @@ describe("Loop markets table without a CF column", () => {
     expect(headers).toEqual([
       "#",
       "Collateral·CF",
-      "Debt",
-      "Leverage",
+      "Yourdeposit",
+      "Borrowable",
+      "Maxmultiple",
       "NetAPY",
-      "BorrowAPY",
-      "FeeAPR(24h)",
       "Utilization",
       "Quickactions",
     ])
-    expect(container.querySelectorAll("colgroup col")).toHaveLength(9)
-    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(9)
+    expect(container.querySelectorAll("colgroup col")).toHaveLength(8)
+    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(8)
   })
 
   it("shows the CF under the pair, and the loop type on row hover with the Debt cell's flip", () => {
@@ -171,26 +170,27 @@ describe("Loop markets table columns and row action", () => {
     const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
     expect(cols.slice(1)).toEqual([
       LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.deposit,
       LOOP_COLUMN_CLASS.debt,
       LOOP_COLUMN_CLASS.leverage,
       LOOP_COLUMN_CLASS.netApy,
-      LOOP_COLUMN_CLASS.borrowApy,
-      LOOP_COLUMN_CLASS.feeApr,
       LOOP_COLUMN_CLASS.utilization,
       LOOP_COLUMN_CLASS.action,
     ])
-    // Leverage, Net APY, Borrow APY and Utilization keep no width of their own from sm: they share the rest.
-    for (const shared of [LOOP_COLUMN_CLASS.leverage, LOOP_COLUMN_CLASS.netApy, LOOP_COLUMN_CLASS.borrowApy, LOOP_COLUMN_CLASS.utilization]) {
-      expect(shared).not.toMatch(/\b(sm|md|lg|xl):w-\[/)
-    }
-    // In the 1120px table (xl), the 48px index and the fixed columns leave about 112px for each shared column, as
-    // wide as Fee APR's column within a few pixels: no figure column is much wider than the others.
-    const fixed = 48 + [LOOP_COLUMN_CLASS.collateral, LOOP_COLUMN_CLASS.debt, LOOP_COLUMN_CLASS.feeApr, LOOP_COLUMN_CLASS.action]
-      .map(lgWidth)
-      .reduce((sum, width) => sum + width, 0)
-    const shared = (1120 - fixed) / 4
-    expect(shared).toBeGreaterThanOrEqual(104)
-    expect(Math.abs(lgWidth(LOOP_COLUMN_CLASS.feeApr) - shared)).toBeLessThanOrEqual(16)
+    // From lg every data column has its own width (no auto column soaks up the spare room), and they add up to the
+    // table minus the index and the px action column, so the gaps between columns stay even.
+    const pct = (className: string) => Number(/\b(?:lg|xl):w-\[(\d+)%\]/.exec(className)?.[1] ?? 0)
+    const data = [
+      LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.deposit,
+      LOOP_COLUMN_CLASS.debt,
+      LOOP_COLUMN_CLASS.leverage,
+      LOOP_COLUMN_CLASS.netApy,
+      LOOP_COLUMN_CLASS.utilization,
+    ]
+    for (const column of data) expect(pct(column)).toBeGreaterThan(0)
+    const used = (data.map(pct).reduce((sum, width) => sum + width, 0) / 100) * 1120 + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
+    expect(Math.abs(used - 1120)).toBeLessThanOrEqual(24)
     // The action column, and its header, show from lg with the figure columns; the header row ends on it.
     expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
     const lastHeader = container.querySelector("thead tr")!.lastElementChild!
@@ -207,13 +207,11 @@ describe("Loop markets table columns and row action", () => {
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Loop")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    // The list tables' split button: the label first (no leading icon), then a divider and the loop icon, both hidden
-    // from assistive tech so the button is named "Loop".
+    // The list tables' row button: the loop icon (hidden from assistive tech) in front of the label "Loop".
     expect(screen.getByRole("button", { name: "Loop" })).toBe(button)
     const content = button.firstElementChild
-    expect(content?.firstElementChild?.textContent).toBe("Loop")
-    expect(content?.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
-    const icon = content?.lastElementChild
+    expect(content?.lastElementChild?.textContent).toBe("Loop")
+    const icon = content?.firstElementChild
     expect(icon?.tagName.toLowerCase()).toBe("svg")
     expect(icon?.outerHTML).toBe(
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
@@ -269,34 +267,32 @@ describe("Loop markets table on phones", () => {
   // C42 (7 Dec 2026): a phone row is # · pair · one figure its header's menu picks, Net APY first.
   it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
-    expect(LOOP_COLUMN_CLASS.leverage).toBe("hidden sm:table-column")
+    expect(LOOP_COLUMN_CLASS.leverage).toMatch(/^hidden sm:table-column\b/)
     const leverageHeader = container.querySelectorAll("thead th")[3]
-    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[3]
+    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[4]
     expect(classesOf(leverageHeader!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
     expect(classesOf(leverageCell!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
 
-    const netApy = container.querySelectorAll("tbody tr:first-child td")[4]!
+    const netApy = container.querySelectorAll("tbody tr:first-child td")[5]!
     const phone = () => netApy.querySelector("[data-testid=phone-figure-value]")!
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone().textContent).toBe("28.40%")
-    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
-    pickFromMenu(menu, "Leverage")
+    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
+    pickFromMenu(menu, "Max multiple")
     expect(phone().textContent).toBe("5.00x")
   })
 
   it("offers Net APY, Leverage, Borrow APY, Fee APR (24h) and Utilization in the phone menu, # kept", () => {
     const { container } = renderTable([row({ capacityFilledPct: 40 })])
-    const menu = container.querySelector("thead th:nth-child(5) [data-testid=phone-figure-menu]")!
+    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Net APY",
-      "Leverage",
-      "Borrow APY",
-      "Fee APR (24h)",
+      "Max multiple",
       "Utilization",
     ])
     pickFromMenu(menu, "Utilization")
-    const ring = container.querySelector("tbody tr:first-child td:nth-child(5) [data-testid=phone-figure-value] [role=img]")
+    const ring = container.querySelector("tbody tr:first-child td:nth-child(6) [data-testid=phone-figure-value] [role=img]")
     expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
     expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)
   })

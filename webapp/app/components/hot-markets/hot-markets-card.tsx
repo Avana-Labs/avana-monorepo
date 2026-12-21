@@ -27,7 +27,7 @@ const ROW_SIZES = {
   large: { row: "flex h-[72px] items-center gap-3 px-3", icon: "size-9", pair: "h-9 w-14", pairOffset: "left-5" },
 } as const
 
-type RowSize = (typeof ROW_SIZES)[keyof typeof ROW_SIZES]
+type RowSize = { readonly row: string; readonly icon: string; readonly pair: string; readonly pairOffset: string }
 
 type HotMarketsCardProps = {
   products?: readonly HotMarketProduct[]
@@ -75,8 +75,14 @@ function HotMarketsFrame({
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
   const size = ROW_SIZES[rowSize]
+  const listClass = "divide-y divide-border"
   return (
-    <section className={className} aria-labelledby="hot-markets-title" aria-busy={loading || undefined} data-testid="hot-markets">
+    <section
+      className={className}
+      aria-labelledby="hot-markets-title"
+      aria-busy={loading || undefined}
+      data-testid="hot-markets"
+    >
       <div className="flex h-10 items-center gap-2 px-3">
         <h2 id="hot-markets-title" className={RAIL_TITLE_CLASS}>
           {t("Hot markets")}
@@ -89,17 +95,17 @@ function HotMarketsFrame({
         ) : null}
       </div>
       {loading ? (
-        <ul className="divide-y divide-border" aria-hidden>
+        <ul className={listClass} aria-hidden>
           {Array.from({ length: limit }, (_, index) => (
             <li key={index}>
-              <HotMarketRowSkeleton size={size} />
+              <HotMarketRowSkeleton size={size} trendWidth={TREND_WIDTH} />
             </li>
           ))}
         </ul>
       ) : markets.length === 0 ? (
         <p className="px-3 py-6 text-[13px] text-muted-foreground">{t("No markets to show yet.")}</p>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className={listClass}>
           {markets.map((market) => (
             <li key={`${market.product}:${market.id}`}>
               <HotMarketRow market={market} size={size} />
@@ -112,7 +118,7 @@ function HotMarketsFrame({
 }
 
 /** One row's placeholder while the markets load: the icon, the name over its caption, the trend, the APY over its change. */
-function HotMarketRowSkeleton({ size }: { size: RowSize }) {
+function HotMarketRowSkeleton({ size, trendWidth }: { size: RowSize; trendWidth: number }) {
   return (
     <div className={size.row}>
       <Skeleton className={cn("shrink-0 rounded-full", size.icon)} />
@@ -120,7 +126,7 @@ function HotMarketRowSkeleton({ size }: { size: RowSize }) {
         <Skeleton className="h-3.5 w-20 rounded-xs" />
         <Skeleton className="h-3 w-14 rounded-xs" />
       </div>
-      <Skeleton className="h-7 w-16 shrink-0 rounded-xs" />
+      <Skeleton className="h-7 shrink-0 rounded-xs" style={{ width: trendWidth }} />
       <div className="flex w-16 shrink-0 flex-col items-end space-y-1.5">
         <Skeleton className="h-3.5 w-11 rounded-xs" />
         <Skeleton className="h-3 w-9 rounded-xs" />
@@ -169,13 +175,17 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
           <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption.kind}>
             {caption.kind === "stake"
               ? t("Staking reward")
-              : caption.kind === "price"
-                ? price(caption.usd)
-                : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
+              : caption.kind === "product"
+                ? caption.product === "loop"
+                  ? t("Loop")
+                  : t("Borrow")
+                : caption.kind === "price"
+                  ? price(caption.usd)
+                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
           </div>
         ) : null}
       </div>
-      <HotMarketTrend series={market.series} up={up} />
+      <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}

@@ -130,11 +130,51 @@ describe("the Sandbox engine's activity feed", () => {
       ["lend", "stake", "GHO"],
       ["pool", "loop", "ETH / USDT"],
       ["lend", "supply", "USDC"],
-      ["swap", "swap", "USDT"],
+      // The starter swap is named by the token it sold, as every swap row is (2,500 USDC → 2,497.10 USDT).
+      ["swap", "swap", "USDC"],
     ])
-    // The cooldown is the tranche's amount, listed once though the engine logged it twice.
-    expect(rows[3]).toMatchObject({ amountUsd: 250 })
-    // A redemption has no receipt to open.
-    expect(rows[1]).toMatchObject({ amountUsd: 1_000, txHash: "" })
+    // The cooldown is the tranche's amount, listed once though the engine logged it twice, and opens its transaction.
+    expect(rows[3]).toMatchObject({ amountUsd: 250, txHash: cooldown.syntheticTxHash })
+    // Every row opens a receipt (21 Dec: "Swap USDT" and the redemption did nothing when clicked).
+    for (const row of rows) expect(row.txHash).not.toBe("")
+    expect(rows[1]).toMatchObject({ amountUsd: 1_000 })
+
+    const receipt = (hash: string) =>
+      engine.runQuery("sandbox/transactions:getTransactionByHash", { wallet: WALLET, hash }) as Promise<Record<string, unknown> | null>
+    expect(await receipt(rows[1]!.txHash)).toMatchObject({ product: "rewards", kind: "redeem", redeemPoints: 1_000, redeemBps: 2 })
+    expect(await receipt(rows[7]!.txHash)).toMatchObject({
+      product: "swap",
+      swapInputSymbol: "USDC",
+      swapOutputSymbol: "USDT",
+      swapInputAmount: 2_500,
+      swapOutputAmount: 2_497.1,
+    })
+    expect(await receipt("sim-starter-swap-0")).toBeNull()
+  })
+
+  it("opens a seeded cooldown, which no transaction started, from its tranche", async () => {
+    const engine = engineWith({
+      transactions: [{ ...tx("lend", "deposit", -60, "usdc"), intentId: "onboarding-lend-usdc" }],
+      umbrellaCooldownTranches: [
+        {
+          positionId: "p1",
+          wallet: WALLET,
+          marketId: "gho",
+          amountUsd6: "250000000",
+          startedAt: AT,
+          endsAt: AT + 86_400_000,
+          windowEndsAt: AT + 2 * 86_400_000,
+          status: "cooling",
+          createdAt: AT,
+          updatedAt: AT,
+        },
+      ],
+    })
+    const rows = mapSandboxActivityRows(await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 }))
+    const cooldown = rows.find((row) => row.kind === "startCooldown")!
+    expect(cooldown.txHash).toMatch(/^sim-cooldown-/)
+    expect(
+      await engine.runQuery("sandbox/transactions:getTransactionByHash", { wallet: WALLET, hash: cooldown.txHash }),
+    ).toMatchObject({ product: "umbrella", kind: "startCooldown", amountUsd: 250, marketSlug: "gho" })
   })
 })

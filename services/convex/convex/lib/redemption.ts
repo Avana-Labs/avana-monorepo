@@ -111,7 +111,7 @@ export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: st
     kind: "rewards-ready",
     title: "Rewards ready to redeem",
     body: `You have ${grouped(balance.available)} points, enough to redeem ${grouped(rules.pointsPerStep)} of them for ${rules.bpsPerStep} bps off your fees for ${rules.days} days.`,
-    href: "/dashboard",
+    href: "/rewards",
     dedupeKey: `rewards-ready:${now}`,
     at: now,
   });

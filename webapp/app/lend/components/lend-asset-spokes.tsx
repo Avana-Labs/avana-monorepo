@@ -8,6 +8,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import {
+  TableWalletBalanceCell,
+  repayDebtHref,
+  swapFromHref,
+  useDetailWalletBalances,
+} from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import {
   DesktopTableSurface,
   HoverActionGroup,
@@ -152,6 +160,7 @@ function AssetRowView({
   const { t } = useTranslation()
   const { ctx } = useCurrency()
   const router = useRouter()
+  const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/lend/markets/${marketId}`
   const depositsUsd = redenominateCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
@@ -210,6 +219,10 @@ function AssetRowView({
         // DS1: a long name ("Coinbase Wrapped ETH") wraps on a phone rather than ending in an ellipsis.
         wrap
       />
+    </td>
+
+    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+      <TableWalletBalanceCell wallet={wallet} symbol={row.symbol} />
     </td>
 
     {/* The APY; a phone shows the one figure its header's menu picks instead (C42, Josue 7 Dec 2026). */}
@@ -274,11 +287,35 @@ function AssetRowView({
         >
           <RowActionContent label={t("Deposit")} action="deposit" />
         </Button>
+        <RowMoreMenu label={t("More actions")} items={lendRowMenu(t, wallet, row.symbol, row.name, marketId, detailHref)} />
         </HoverActionGroup>
       ) : null}
     </td>
     </tr>
   )
+}
+
+/**
+ * An Earn row's "⋯" menu (Aave's): the asset's other actions (Withdraw with a deposit, Repay with a debt in it, Swap),
+ * then its market page. Deposit is the row's button, so it is not repeated.
+ */
+function lendRowMenu(
+  t: (key: string) => string,
+  wallet: ReturnType<typeof useDetailWalletBalances>,
+  symbol: string,
+  name: string,
+  marketId: string,
+  detailHref: string,
+): RowMoreItem[] {
+  const debt = wallet.debtIn(symbol)
+  return [
+    { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
+    ...(wallet.hasDeposit(marketId)
+      ? [{ label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/lend" }) }]
+      : []),
+    ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/lend") }] : []),
+    ...(swapFromHref(symbol, "/lend") ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swapFromHref(symbol, "/lend")! }] : []),
+  ]
 }
 
 /**
@@ -288,12 +325,13 @@ function AssetRowView({
  */
 export const LEND_TABLE_LAYOUT = fittedTableLayout({
   index: { kind: "index", phonePx: 28 },
-  asset: { kind: "identity" },
-  apy: { kind: "compact", phonePx: 116 },
-  deposits: { kind: "metric", from: "sm" },
-  utilization: { kind: "gauge", from: "lg" },
-  available: { kind: "metric", from: "lg" },
-  action: { kind: "action", from: "md" },
+  asset: { kind: "identityMarket" },
+  wallet: { kind: "metric", from: "xl" },
+  apy: { kind: "rate", phonePx: 116 },
+  deposits: { kind: "amount", from: "sm" },
+  utilization: { kind: "ring", from: "lg" },
+  available: { kind: "amount", from: "lg" },
+  action: { kind: "actionMore", from: "md" },
 })
 
 function AssetSection({
@@ -394,6 +432,9 @@ function AssetSection({
                 aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
               >
                 {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
+              </th>
+              <th className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.wallet)}>
+                {t("Wallet balance")}
               </th>
               <th
                 className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}

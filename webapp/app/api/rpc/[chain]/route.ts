@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
-import { serverRpcUrls } from "@/app/lib/web3/server-rpc"
+import { serverFreeRpcUrls, serverRpcUrls } from "@/app/lib/web3/server-rpc"
 
 /**
  * The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in
  * the page (16 Dec: the QuickNode URL was in the public bundle). Only reads pass; a wallet sends through its own RPC.
- * Identical calls within a couple of seconds share one answer, so many open tabs cost one read, not one each.
+ * Identical calls within a couple of seconds share one answer, so many open tabs cost one read, not one each. A node
+ * that fails is passed over for 30 s, and the paid node has a per-instance budget and an off switch (RPC_PAID_DISABLED).
  */
 
 const READ_METHODS = new Set([
@@ -38,6 +39,8 @@ const READ_METHODS = new Set([
 const STABLE_MS = 3_600_000
 const HEAD_MS = 4_000
 function shareMs(method: string, params: unknown, result: unknown): number {
+  // The nonce at "pending" moves the moment a wallet sends: never share it, nor a "latest" answer under its key.
+  if (method === "eth_getTransactionCount") return 1_000
   if (method === "eth_chainId" || method === "net_version") return STABLE_MS
   if (method === "eth_getCode") return 60_000
   if (method === "eth_getTransactionReceipt" || method === "eth_getTransactionByHash") return result == null ? 2_000 : STABLE_MS
@@ -53,11 +56,38 @@ const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
 /** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
 const CALLS_PER_MINUTE = 600
+/** How long one node may take on a read before the next is asked: a read answers in well under a second. */
+const NODE_TIMEOUT_MS = 2_500
+/** A node that failed, timed out or rate limited is passed over this long, so a down node costs each call nothing. */
+const NODE_COOLDOWN_MS = 30_000
+/** A failed answer is shared this long, so one failing read is not re-asked once per visitor. */
+const ERROR_SHARE_MS = 2_000
+/**
+ * The paid node's budget on this instance, calls a minute (RPC_PAID_CALLS_PER_MINUTE, default 3000): past it, the
+ * minute's remaining reads go to the free node(s) only. RPC_PAID_DISABLED=1 turns the paid node off altogether.
+ */
+function paidBudget(): number {
+  const n = Number(process.env.RPC_PAID_CALLS_PER_MINUTE)
+  return Number.isFinite(n) && n >= 0 && process.env.RPC_PAID_CALLS_PER_MINUTE?.trim() ? n : 3_000
+}
 
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
 type Reply = { result?: unknown; error?: unknown }
 const shared = new Map<string, { until: number; answer: Promise<Reply> }>()
 const visitors = new Map<string, { windowStart: number; calls: number }>()
+const cooling = new Map<string, number>()
+const paid = { windowStart: 0, calls: 0 }
+
+/** Counts one call to a paid node; false once this minute's budget is spent. */
+function spendPaid(now = Date.now()): boolean {
+  if (now - paid.windowStart >= 60_000) {
+    paid.windowStart = now
+    paid.calls = 0
+  }
+  if (paid.calls >= paidBudget()) return false
+  paid.calls++
+  return true
+}
 
 function allowed(visitor: string, calls: number, now = Date.now()): boolean {
   const v = visitors.get(visitor)
@@ -80,40 +110,53 @@ function unusable(status: number, reply: Reply | null): boolean {
 }
 
 /** Asks each node in order until one gives a usable answer; the last node's answer otherwise. */
-async function ask(urls: readonly string[], call: RpcRequest): Promise<Reply> {
+async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest): Promise<Reply> {
   let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
-  for (const url of urls) {
+  const now = Date.now()
+  const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now)
+  // Every node cooling down: try them anyway rather than fail outright.
+  for (const url of open.length > 0 ? open : urls) {
+    if (!free.has(url) && !spendPaid()) continue
     try {
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: call.method, params: call.params ?? [] }),
         cache: "no-store",
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(NODE_TIMEOUT_MS),
       })
       const reply = (await r.json().catch(() => null)) as Reply | null
-      if (!unusable(r.status, reply)) return reply!
+      if (!unusable(r.status, reply)) {
+        cooling.delete(url)
+        return reply!
+      }
+      // A node that lacks a method is not down: only failures and rate limits send it to cool down.
+      if ((reply?.error as { code?: unknown } | undefined)?.code !== -32601) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch {
-      // This node is down or slow: the next one.
+      // This node is down or slow: passed over for a while, and the next one asked.
+      cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
   return last
 }
 
-function forward(urls: readonly string[], call: RpcRequest): Promise<Reply> {
+function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest): Promise<Reply> {
   const url = urls.join(",")
   const method = String(call.method)
   const key = `${url}|${method}|${JSON.stringify(call.params ?? [])}`
+  // The pending nonce changes with every send: always asked fresh.
+  const pendingNonce = method === "eth_getTransactionCount" && Array.isArray(call.params) && call.params[1] === "pending"
   const now = Date.now()
   const hit = shared.get(key)
-  if (hit && now < hit.until) return hit.answer
-  const answer = ask(urls, call)
+  if (!pendingNonce && hit && now < hit.until) return hit.answer
+  const answer = ask(urls, free, call)
+  if (pendingNonce) return answer
   const entry = { until: now + HEAD_MS, answer }
   shared.set(key, entry)
   answer.then(
     (reply) => {
-      if (reply.error !== undefined) shared.delete(key)
+      if (reply.error !== undefined) entry.until = Date.now() + ERROR_SHARE_MS
       else entry.until = Date.now() + shareMs(method, call.params, reply.result)
     },
     () => shared.delete(key),
@@ -122,13 +165,13 @@ function forward(urls: readonly string[], call: RpcRequest): Promise<Reply> {
   return answer
 }
 
-async function answerOne(url: readonly string[], call: RpcRequest) {
+async function answerOne(url: readonly string[], free: ReadonlySet<string>, call: RpcRequest) {
   const id = call.id ?? null
   if (typeof call.method !== "string" || !READ_METHODS.has(call.method)) {
     return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not available on this RPC" } }
   }
   try {
-    const reply = await forward(url, call)
+    const reply = await forward(url, free, call)
     return reply.error !== undefined ? { jsonrpc: "2.0", id, error: reply.error } : { jsonrpc: "2.0", id, result: reply.result }
   } catch {
     return { jsonrpc: "2.0", id, error: { code: -32603, message: "Upstream RPC unavailable" } }
@@ -137,7 +180,11 @@ async function answerOne(url: readonly string[], call: RpcRequest) {
 
 export async function POST(req: Request, { params }: { params: Promise<{ chain: string }> }) {
   const { chain } = await params
-  const url = chain === "ethereum" || chain === "base" ? serverRpcUrls(chain) : []
+  const known = chain === "ethereum" || chain === "base"
+  const freeUrls = known ? serverFreeRpcUrls(chain) : []
+  // The kill switch: the paid node is skipped and only the free node(s) serve.
+  const url = !known ? [] : process.env.RPC_PAID_DISABLED?.trim() === "1" ? freeUrls : serverRpcUrls(chain)
+  const free = new Set(freeUrls)
   if (url.length === 0) return NextResponse.json({ error: "Unknown chain" }, { status: 404 })
   const text = await req.text()
   if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: "Request too large" }, { status: 413 })
@@ -147,13 +194,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
   } catch {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 })
   }
+  if (Array.isArray(body) && body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
   const visitor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
   if (!allowed(visitor, Array.isArray(body) ? body.length : 1)) {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
   }
   if (Array.isArray(body)) {
-    if (body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
-    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, call))))
+    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call))))
   }
-  return NextResponse.json(await answerOne(url, body))
+  return NextResponse.json(await answerOne(url, free, body))
 }

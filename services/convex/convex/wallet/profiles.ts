@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { codedError } from "../codedError"
 import { v } from "convex/values"
-import { internalMutation, mutation, query } from "../_generated/server"
+import { mutation, query } from "../_generated/server"
 import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
 import { type StoredPreferences, savedPreferenceFields, sanitizeStoredPreferences } from "../lib/preferences.ts"
@@ -34,9 +34,8 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   const sanitized = sanitizeStoredPreferences({ ...preferences })
 
   if (typeof sanitized.name === "string") {
-    const name = sanitized.name.trim().slice(0, 10)
-    if (name) sanitized.name = name
-    else delete sanitized.name
+    // An empty name is kept so the merge replaces the saved one; `withoutClearedFields` then drops it.
+    sanitized.name = sanitized.name.trim().slice(0, 10)
   }
   if (typeof sanitized.language === "string") {
     const language = sanitized.language.trim().slice(0, 12)
@@ -58,11 +57,15 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   return sanitized
 }
 
-/** Slippage 0 is Auto and an empty last-open thread is none: the stored preferences leave both out, the same as never set. */
-function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadId?: string }>(p: T): T {
+/**
+ * Slippage 0 is Auto, and an empty last-open thread or name is none: the stored preferences leave them out, the same as
+ * never set.
+ */
+function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadId?: string; name?: string }>(p: T): T {
   const out = { ...p }
   if (out.slippageBps !== undefined && out.slippageBps <= 0) delete out.slippageBps
   if (out.askAiLastThreadId !== undefined && !out.askAiLastThreadId) delete out.askAiLastThreadId
+  if (out.name !== undefined && !out.name) delete out.name
   return out
 }
 

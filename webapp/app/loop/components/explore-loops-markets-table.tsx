@@ -7,6 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, ChevronRight, Search } from "@/app/components/icons"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
@@ -49,7 +52,7 @@ type LoopTab = "all" | LoopCategory
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
 /** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). Loop has no size
  * column, so it starts on Net APY. */
-type LoopPhoneFigure = "apy" | "leverage" | "borrowApy" | "feeApr" | "utilization"
+type LoopPhoneFigure = "apy" | "leverage" | "utilization"
 
 const isLoopCategory = (value: string): value is LoopCategory =>
   LOOP_CATEGORIES.some((category) => category.id === value)
@@ -95,14 +98,15 @@ const LOOP_INDEX_COL = "w-7 sm:w-12"
 const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 
 export const LOOP_COLUMN_CLASS = {
-  collateral: "sm:w-[34%] md:w-[30%] lg:w-[196px]",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[168px]",
-  leverage: "hidden sm:table-column",
-  netApy: "w-[116px] sm:w-auto",
-  borrowApy: "hidden md:table-column",
-  feeApr: "hidden lg:table-column lg:w-[124px]",
-  utilization: "hidden xl:table-column",
-  action: "hidden lg:table-column lg:w-[136px]",
+  // From lg every column has a measured width, so no auto column soaks up the spare room (a ~150px hole opened
+  // between Borrowable and Max multiple). Collateral gets the most, as the pair name plus CF is the widest content.
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-[22%]",
+  deposit: "hidden lg:table-column lg:w-[12%]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[16%]",
+  leverage: "hidden sm:table-column lg:w-[11%]",
+  netApy: "w-[116px] sm:w-auto lg:w-[10%]",
+  utilization: "hidden xl:table-column xl:w-[13%]",
+  action: "hidden lg:table-column lg:w-[150px]",
 } as const
 
 /** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
@@ -140,9 +144,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
   const phoneFigures = [
     { id: "apy", label: t("Net APY") },
-    { id: "leverage", label: t("Leverage") },
-    { id: "borrowApy", label: t("Borrow APY") },
-    { id: "feeApr", label: t("Fee APR (24h)") },
+    { id: "leverage", label: t("Max multiple") },
     { id: "utilization", label: t("Utilization") },
   ] as const
   const query = search.trim().toLowerCase()
@@ -338,11 +340,10 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                   name and the leverage under the Net APY, whose column is sized to its "Net APY · Leverage"
                   header (M1). */}
               <col className={LOOP_COLUMN_CLASS.collateral} />
+              <col className={LOOP_COLUMN_CLASS.deposit} />
               <col className={LOOP_COLUMN_CLASS.debt} />
               <col className={LOOP_COLUMN_CLASS.leverage} />
               <col className={LOOP_COLUMN_CLASS.netApy} />
-              <col className={LOOP_COLUMN_CLASS.borrowApy} />
-              <col className={LOOP_COLUMN_CLASS.feeApr} />
               <col className={LOOP_COLUMN_CLASS.utilization} />
               <col className={LOOP_COLUMN_CLASS.action} />
             </colgroup>
@@ -374,11 +375,12 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                     </span>
                   </span>
                 </th>
-                {header("asset", t("Debt"), "hidden sm:table-cell")}
-                {header("leverage", t("Leverage"), "hidden text-right sm:table-cell")}
+                <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th>
+                {header("asset", t("Borrowable"), "hidden sm:table-cell")}
+                {header("leverage", t("Max multiple"), "hidden text-right sm:table-cell lg:text-left")}
                 {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
                 <th
-                  className="px-3 text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2"
+                  className="px-3 text-right lg:text-left max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2"
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <PhoneFigureMenu
@@ -396,9 +398,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                     }
                   />
                 </th>
-                {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
-                {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell")}
-                {header("capacityFilled", t("Utilization"), "hidden xl:table-cell")}
+                {header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-r-lg")}
                 {/* Names the action column for screen readers (an empty <th> is not a header), as on Lend and Borrow. */}
                 <th className="hidden rounded-r-lg pl-3 pr-4 text-right lg:table-cell">
                   <span className="sr-only">{t("Quick actions")}</span>
@@ -467,6 +467,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
     </Link>
   )
   const negative = isNegativeLoopApy(row.apy)
+  const positionItems = useLoopPositionItems(row)
   return (
     <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
     <td className={cn("p-0", TABLE_CELL_INDEX)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
@@ -508,8 +509,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
               </span>
               {/* Phones have no Debt column: the debt token takes the sub-line. */}
               <span className="block truncate sm:hidden">
-                {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
+                {t("Borrowable")} · {formatTokenDisplaySymbol(row.asset)}
               </span>
+              {/* Phones have no Your deposit column: the wallet's LP in this pool takes a line of its own. */}
+              <LoopDepositCell poolSlug={row.poolSlug} phone />
             </>
           }
         />,
@@ -517,6 +520,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
+    <td className="hidden p-0 lg:table-cell">{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td>
     <td className="hidden p-0 sm:table-cell">
       {cell(
         // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
@@ -528,8 +532,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
         />,
       )}
     </td>
-    <td className="hidden p-0 text-right tabular-nums sm:table-cell">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
-    <td className="p-0 text-right tabular-nums">
+    <td className="hidden p-0 text-right tabular-nums sm:table-cell lg:text-left">
+      {cell(row.partnerRewards ?? "—", "justify-end lg:justify-start")}
+    </td>
+    <td className="p-0 text-right tabular-nums lg:text-left">
       {cell(
         <PhoneFigureCell
           phone={
@@ -537,10 +543,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
               <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
             ) : phoneFigure === "leverage" ? (
               (row.partnerRewards ?? "—")
-            ) : phoneFigure === "borrowApy" ? (
-              <PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>
-            ) : phoneFigure === "feeApr" ? (
-              <PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>
+
             ) : (
               <PreviewFigure preview={row.preview}>
                 <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
@@ -555,16 +558,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
             </PreviewFigure>
           }
         />,
-        "justify-end max-sm:px-2",
+        "justify-end max-sm:px-2 lg:justify-start",
       )}
     </td>
-    <td className="hidden p-0 text-right tabular-nums md:table-cell">
-      {cell(<PreviewFigure preview={row.previewBorrowApy}>{row.borrowApy ?? "—"}</PreviewFigure>, "justify-end")}
-    </td>
-    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
-      {cell(<PreviewFigure preview={row.previewFeeApr}>{row.swapFeeApr ?? "—"}</PreviewFigure>, "justify-end")}
-    </td>
-    <td className="hidden p-0 xl:table-cell">
+    <td className="hidden p-0 md:table-cell">
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
@@ -583,12 +580,73 @@ const LoopTableRow = React.memo(function LoopTableRow({
           >
             <RowActionContent label={t("Loop")} action="loop" />
           </Button>
+          <RowMoreMenu
+            label={t("More actions")}
+            items={[
+              { label: t("View details"), icon: "view", href: row.href, group: "navigate" },
+              ...positionItems,
+            ]}
+          />
         </HoverActionGroup>
       </div>
     </td>
     </tr>
   )
 })
+
+/** Deleverage and Close for a loop the wallet has in this market (the Portfolio's Loop links), else nothing. */
+function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
+  const { t } = useTranslation()
+  const positions = useLoopSessionContextOptional()?.positions
+  const looped = positions?.find(
+    (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
+  )
+  if (!row.poolSlug || !looped) return []
+  const params = { market: loopMarketIdOf(row.href), position: looped.id, return: "/loop" }
+  return [
+    { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
+    { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },
+  ]
+}
+
+/**
+ * The wallet's LP in this pool (Your deposit), from the Loop session's positions (Sandbox's engine or the chain read
+ * the session already makes): its USD value, with a muted "Not pledged" line when it is still in the wallet. A dash
+ * with none or no wallet; a skeleton while the positions load. `phone`: one muted line under the pair, only when held.
+ */
+function LoopDepositCell({ poolSlug, phone = false }: { poolSlug?: string; phone?: boolean }) {
+  const { t } = useTranslation()
+  const { compact } = useCurrency()
+  const session = useLoopSessionContextOptional()
+  const loading = session != null && !session.positionsLoaded
+  const held = (session?.positions ?? []).filter((position) => poolSlug && position.marketSlug === poolSlug)
+  const usd = held.reduce((sum, position) => sum + position.collateralValueUsd, 0)
+  const unpledged = held.length > 0 && held.every((position) => position.unpledged)
+  if (phone) {
+    if (loading || usd <= 0) return null
+    return (
+      <span className="block truncate text-[12px] text-muted-foreground sm:hidden">
+        {t("Your deposit")} {compact(usd)}
+        {unpledged ? ` · ${t("Not pledged")}` : ""}
+      </span>
+    )
+  }
+  if (loading) {
+    return (
+      <div className="space-y-1.5" aria-hidden>
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-3 w-12" />
+      </div>
+    )
+  }
+  if (usd <= 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <div className="min-w-0">
+      <div className="tabular-nums text-foreground">{compact(usd)}</div>
+      {unpledged ? <div className="text-[12px] text-muted-foreground">{t("Not pledged")}</div> : null}
+    </div>
+  )
+}
 
 /** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
 function DebtPriceLine({ symbol }: { symbol: string }) {

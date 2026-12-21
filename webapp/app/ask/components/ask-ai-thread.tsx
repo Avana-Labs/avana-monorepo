@@ -86,9 +86,10 @@ export function resolveAskAIErrorDetail(rawError: unknown): string {
 }
 
 // Live "thinking" status line (assistant-ui element) with elapsed time, shown before the first token.
-function ThinkingIndicatorLive({ label = "Thinking…" }: { label?: string }) {
-  const [start] = useState(() => Date.now())
-  const [seconds, setSeconds] = useState(0)
+function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: string; since?: number }) {
+  // Counts from the question, so the clock does not restart when the saved reply replaces the placeholder.
+  const [start] = useState(() => (since !== undefined && since <= Date.now() ? since : Date.now()))
+  const [seconds, setSeconds] = useState(() => Math.max(0, Math.round((Date.now() - start) / 1000)))
   useEffect(() => {
     const timer = setInterval(() => setSeconds(Math.max(0, Math.round((Date.now() - start) / 1000))), 1000)
     return () => clearInterval(timer)
@@ -143,9 +144,22 @@ function SourcesPart({ sources }: { sources: Source[] }) {
  * A reply still being written: the server sends it in word chunks every quarter second, so the text is played out
  * at a steady pace instead of jumping in blocks (B1z15). A finished reply shows whole.
  */
-function StreamingText({ text, streaming }: { text: string; streaming: boolean }) {
+function StreamingText({
+  text,
+  streaming,
+  onPlayingChange,
+}: {
+  text: string
+  streaming: boolean
+  /** Told while the words are still playing out, so the reply's actions wait for its last word. */
+  onPlayingChange?: (playing: boolean) => void
+}) {
   // Set once: a reply that finishes mid-play keeps playing to its end instead of jumping.
-  const [visible] = useSmoothText(text, { startStreaming: streaming })
+  const [visible, smooth] = useSmoothText(text, { startStreaming: streaming })
+  const playing = Boolean(smooth?.isStreaming)
+  useEffect(() => {
+    onPlayingChange?.(playing)
+  }, [playing, onPlayingChange])
   return <AskAIMarkdown text={visible} />
 }
 
@@ -153,13 +167,16 @@ function DirectAssistantPart({
   part,
   streaming,
   live,
+  onPlayingChange,
 }: {
   part: ThreadMessage["content"][number]
   streaming?: boolean
   /** The thread's latest answer, written a moment ago: only its action card answers a "yes". */
   live?: boolean
+  onPlayingChange?: (playing: boolean) => void
 }) {
-  if (part.type === "text") return <StreamingText text={part.text} streaming={Boolean(streaming)} />
+  if (part.type === "text")
+    return <StreamingText text={part.text} streaming={Boolean(streaming)} onPlayingChange={onPlayingChange} />
   if (part.type !== "data") return null
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
   if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
@@ -191,6 +208,12 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
 }
 
+/** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
+function messageRenderKey(message: ThreadMessage): string {
+  const renderKey = (message.metadata?.custom as { renderKey?: unknown } | undefined)?.renderKey
+  return typeof renderKey === "string" && renderKey ? renderKey : message.id
+}
+
 /** A card older than this no longer answers a "yes": the request it came from is stale. */
 const LIVE_CARD_MS = 15 * 60 * 1000
 
@@ -199,12 +222,15 @@ function DirectAssistantMessage({
   threadId,
   onRetry,
   latest = false,
+  thinkingSince,
 }: {
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
   /** The last message in the thread. */
   latest?: boolean
+  /** When the question was sent: the thinking clock counts from it. */
+  thinkingSince?: number
 }) {
   const [mountedAt] = useState(() => Date.now())
   const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
@@ -215,6 +241,8 @@ function DirectAssistantMessage({
   const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
   const [helpful, setHelpful] = useState(false)
+  // The copy and feedback row waits until the reply's last word has played out.
+  const [playing, setPlaying] = useState(false)
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
   const responseText = message.content
@@ -236,9 +264,19 @@ function DirectAssistantMessage({
           // first token (a long web search can sit here for many seconds), or
           // the brief gap before rich parts merge in. Keep the live indicator
           // for all of them so the chat never shows a blank turn.
-          <ThinkingIndicatorLive />
+          <ThinkingIndicatorLive since={thinkingSince} />
         ) : (
-          renderableContent.map((part, index) => <DirectAssistantPart key={`${message.id}-${index}`} part={part} streaming={message.status?.type === "running"} live={live} />)
+          // Keyed by place, not message id: the id changes when the streamed reply is saved, and a remount would show
+          // the rest of the text at once.
+          renderableContent.map((part, index) => (
+            <DirectAssistantPart
+              key={`${part.type}-${index}`}
+              part={part}
+              streaming={message.status?.type === "running"}
+              live={live}
+              onPlayingChange={part.type === "text" ? setPlaying : undefined}
+            />
+          ))
         )}
         {failed ? (
           <ErrorState
@@ -248,7 +286,7 @@ function DirectAssistantMessage({
             onRetry={persisted ? undefined : () => void onRetry()}
           />
         ) : null}
-        {complete && persisted && responseText.trim() ? (
+        {complete && persisted && !playing && responseText.trim() ? (
           <div className="flex flex-col items-start gap-2">
             <div className="flex items-center gap-2 text-muted-foreground">
               {!feedbackOpen && !sent ? (
@@ -516,7 +554,7 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
-  /** Starts a fresh chat from the header, as in Claude (B1z15). */
+  /** Starts a fresh chat from the header (B1z15). */
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
   onArchiveThread?: (threadId: string) => Promise<void>
@@ -619,7 +657,7 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        {/* S41: one thin row like the Claude app: the title, its "…" menu beside it; no New or filter on the right. */}
+        {/* S41: one thin row: the title, its "…" menu beside it; no New or filter on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {title && threadId && renaming ? (
             <form
@@ -727,16 +765,17 @@ export function AskAIThread({
                       Load earlier messages
                     </button>
                   ) : null}
-                  {messages.map((message) =>
+                  {messages.map((message, index) =>
                     message.role === "user" ? (
                       <DirectUserMessage key={message.id} message={message} />
                     ) : message.role === "assistant" ? (
                       <DirectAssistantMessage
-                        key={message.id}
+                        key={messageRenderKey(message)}
                         message={message}
                         threadId={threadId}
                         onRetry={onRetry}
                         latest={message === messages.at(-1)}
+                        thinkingSince={messages[index - 1]?.createdAt?.getTime()}
                       />
                     ) : null,
                   )}

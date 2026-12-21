@@ -126,9 +126,8 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   "frontendFee:getConfig": () => null,
 }
 
-/** Mutations of the app that have no Sandbox effect (synced preferences, a referral attribution, intents). */
+/** Mutations of the app that have no Sandbox effect (a referral attribution, intents). */
 export const SANDBOX_NOOP_MUTATIONS = new Set([
-  "wallet/profiles:savePreferences",
   "wallet/referrals:attribute",
   "intents:submit",
 ])
@@ -152,6 +151,12 @@ export const SANDBOX_MUTATION_TRANSLATIONS: Record<string, WriteTranslation> = {
     ctx.write("sandbox/rewards:recordQuest", { wallet, questId }),
   "wallet/pinnedMarkets:pin": ({ wallet, scope, slug }, ctx) =>
     ctx.write("sandbox/rewards:pinMarket", { wallet, scope, slug }),
+  // Settings → Display name, kept in the engine's profile so the greetings read it. The other synced preferences stay
+  // in this browser's storage (the engine's profile has no field for them), so a save without a name writes nothing.
+  "wallet/profiles:savePreferences": async ({ preferences }, ctx) =>
+    typeof preferences?.name === "string"
+      ? ctx.write("wallet/profiles:savePreferences", { preferences: { name: preferences.name } })
+      : null,
   // The Sandbox wallet's code never changes, so asking for it is a read: no write, no re-render of every screen.
   "wallet/referrals:myCode": async ({ wallet }, ctx) => ({
     code: (await ctx.read("sandbox/rewards:getReferrals", { wallet }))?.code ?? null,

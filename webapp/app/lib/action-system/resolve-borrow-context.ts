@@ -2,6 +2,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { networkLabel } from "@/app/lib/chains"
 import { calculateMarketCreditMetrics, currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
 import { getWalletLpBalanceUsd } from "@/app/lib/borrow-system/wallet-lp-balances"
@@ -219,16 +220,23 @@ export function resolveBorrowTokenSelection(
 const sameLabel = (a: string | undefined, b: string | undefined) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
 
+/** Whether two markets list the same pair ("USDC / USDT"), whatever Spoke they sit on. */
+function samePair(state: BorrowSystemState, a: string, b: string) {
+  return sameLabel(state.markets[a]?.display.name, state.markets[b]?.display.name)
+}
+
 /**
- * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same integration (the CDP
- * Spoke and chain the market lists under) and same venue. A v4 market never offers v3 or Slipstream LP.
+ * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same chain and venue (a v4
+ * market never offers v3 or Slipstream LP), and either the same integration (the CDP Spoke) or the pinned market's own
+ * pair. A Stable USDC/USDT page offered a USDC/DAI LP and said "No LP yet" while the wallet held USDC/USDT LP of the
+ * Smart Loop Spoke (Sepolia run S3).
  */
 function matchesPinnedMarket(state: BorrowSystemState, pinnedMarketId: string, candidateId: string) {
   const pinned = state.markets[pinnedMarketId]
   const candidate = state.markets[candidateId]
   if (!pinned || !candidate) return false
   return (
-    sameLabel(candidate.spokeId, pinned.spokeId) &&
+    (sameLabel(candidate.spokeId, pinned.spokeId) || samePair(state, pinnedMarketId, candidateId)) &&
     sameLabel(candidate.display.chain, pinned.display.chain) &&
     sameLabel(candidate.display.venue, pinned.display.venue)
   )
@@ -256,6 +264,12 @@ export function supplySelectItemsForWallet(session: BorrowContextSession, wallet
       }
     })
     .filter((item) => item.walletLpUsd > 0)
+    // The pinned market's own pair leads.
+    .sort((a, b) =>
+      pinnedMarketId
+        ? Number(samePair(session.state, pinnedMarketId, b.id)) - Number(samePair(session.state, pinnedMarketId, a.id))
+        : 0,
+    )
     .map(({ walletLpUsd: _walletLpUsd, ...item }) => item)
 }
 
@@ -300,30 +314,36 @@ export function borrowSelectItemsForMarket(
     marketId && session.state.accounts[walletId] && session.state.markets[marketId]
       ? Number(calculateMarketCreditMetrics(session.state, walletId, marketId).availableCreditUsd6) / 1e6
       : null
+  // A symbol listed more than once (the same asset in two Spokes) names its Spoke so the rows tell apart.
+  const symbolCount = new Map<string, number>()
+  for (const asset of assets) symbolCount.set(asset.symbol, (symbolCount.get(asset.symbol) ?? 0) + 1)
   return assets.map((asset) => {
-    // Show the asset's OWN available liquidity — a genuinely per-asset figure.
-    // The account's borrowing power is a single global cap (identical across every
-    // asset) and is surfaced separately in the configure step, so pinning it here
-    // made every row read the same "$X available".
+    // The asset's OWN available liquidity, capped by what this position can still borrow when one is open: a
+    // per-asset figure. Shown under the rate: every row read the same "Available to borrow $45.8K" (Josue, 21 Dec).
     const marketLiquidityUsd = assetAvailableUsd(session.state, asset.id)
     const liquidityUsd =
       positionRoomUsd == null ? marketLiquidityUsd : Math.min(positionRoomUsd, marketLiquidityUsd ?? Number.POSITIVE_INFINITY)
-    // The same asset is borrowable in several spokes (USD Coin appeared twice for guests), so
-    // name the spoke. "liquidity" because "available" read as the wallet's own borrow limit.
     const spokeId = session.state.assets[asset.id]?.spokeId ?? asset.id.split(":")[0]
+    const spokeName =
+      spokeNameOf(session, spokeId) ||
+      (/^[a-z0-9-]+$/.test(session.state.assets[asset.id]?.contextLabel ?? "") ? "" : session.state.assets[asset.id]?.contextLabel) ||
+      (spokeId ? networkLabel(spokeId) : "")
     return {
       id: asset.id,
       name: asset.name,
       symbol: asset.symbol,
-      // The Spoke's own name ("Uniswap v4 Stable"); a bare chain key from the snapshot read "ethereum" (B8).
+      // Laid out as Withdraw: the asset's kind under its name ("Stable · Core"), the cost in bold on the right, what
+      // can be borrowed under it. The Spoke's long name cut off mid-word ("GHO on Uniswap v3 Blue-…").
       sublabel:
-        spokeNameOf(session, spokeId) ||
-        (/^[a-z0-9-]+$/.test(session.state.assets[asset.id]?.contextLabel ?? "") ? "" : session.state.assets[asset.id]?.contextLabel) ||
-        (spokeId ? networkLabel(spokeId) : asset.symbol),
-      trailingLabel:
-        liquidityUsd != null
-          ? `Available to borrow ${formatActionUsd(liquidityUsd, { compact: true })}`
-          : `${asset.borrowApr.toFixed(2)}% APR`,
+        (symbolCount.get(asset.symbol) ?? 0) > 1 && spokeName
+          ? // "Uniswap v2 LPs", not "GHO on Uniswap v2 LPs" under "GHO".
+            [asset.symbol, asset.name].reduce(
+              (label, word) => (label.toLowerCase().startsWith(`${word.toLowerCase()} on `) ? label.slice(word.length + 4) : label),
+              spokeName,
+            )
+          : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
+      trailingLabel: `${asset.borrowApr.toFixed(2)}% APR`,
+      ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
     }
   })
 }

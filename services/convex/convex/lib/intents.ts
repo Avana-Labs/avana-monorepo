@@ -10,6 +10,7 @@
 //   included / failed ─its block no longer canonical (reorg)─▶ pending
 //   included ─block finalized, export still without the tx after EXPORT_GRACE_MS─▶ confirmed (final)
 //   failed ─block finalized─▶ failed (final)
+//   any open state older than MAX_OPEN_MS ─▶ final (included → confirmed, failed → failed, pending → dropped)
 //
 // `confirmed` covers transactions the export never carries (a token approval, a swap outside the protocol).
 // `indexed` comes from the export, which serves finalized blocks only, so an indexed intent cannot be reorged.
@@ -18,6 +19,13 @@ export type IntentStatus = "pending" | "included" | "failed" | "indexed" | "conf
 
 /** A pending intent with no receipt this long after submission is dropped (replaced, or never broadcast). */
 export const DROP_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * The hard cap on how long an intent stays open, so a stuck one (a chain without a finalized tag, a node that never
+ * answers) stops being polled. At the tracker's 12 s interval that bounds one intent to about 1,800 checks, without a
+ * write per check to count them. A mined intent is settled from its receipt: confirmed when it succeeded, failed when not.
+ */
+export const MAX_OPEN_MS = 6 * 60 * 60 * 1000;
 
 /** How long after its block is finalized the tracker waits for the export before calling an intent confirmed. */
 export const EXPORT_GRACE_MS = 10 * 60 * 1000;
@@ -53,6 +61,11 @@ export function nextIntentState(i: IntentState, o: Observation): IntentState {
   if (o.indexed) {
     const at = o.receipt ?? (i.blockNumber && i.blockHash ? { blockNumber: i.blockNumber, blockHash: i.blockHash } : null);
     return { status: "indexed", submittedAt: i.submittedAt, ...(at ? { blockNumber: at.blockNumber, blockHash: at.blockHash } : {}) };
+  }
+  if (o.now - i.submittedAt > MAX_OPEN_MS) {
+    if (i.status === "included") return { ...i, status: "confirmed" };
+    if (i.status === "failed") return { ...i, finalizedAt: i.finalizedAt ?? o.now };
+    return { status: "dropped", submittedAt: i.submittedAt };
   }
   if (i.status === "included" || i.status === "failed") {
     // A reorg removed the block: the transaction may be re-included elsewhere or dropped, so it waits again.

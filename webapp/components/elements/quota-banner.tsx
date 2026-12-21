@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 import { pct } from "@/lib/range"
-import { inkButton, paper } from "@/lib/surfaces"
+import { paper } from "@/lib/surfaces"
 
 export function QuotaBanner({
   used,
@@ -29,12 +29,14 @@ export function QuotaBanner({
   return (
     <div
       data-slot="quota-banner"
-      className={cn(paper, "flex w-full max-w-sm flex-col gap-2.5 rounded-2xl p-3.5", className)}
+      className={cn(paper, "flex w-full max-w-sm flex-col gap-2 rounded-xl px-3 py-2.5", className)}
 
       {...props}
     >
       {/* One figure: how many are left. The bar shows the share used. */}
-      <span className={cn("text-[14px] font-normal leading-5", tight && "text-amber-700 dark:text-amber-400")}>
+      <span
+        className={cn("text-[13px] font-medium leading-5 tabular-nums", tight && "text-amber-700 dark:text-amber-400")}
+      >
         {left} {unit} left
       </span>
 
@@ -49,12 +51,12 @@ export function QuotaBanner({
       </span>
 
       {/* Wraps in a narrow sidebar (260px) so the button never runs past the card's edge. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">Resets at {resetsIn}</span>
         <button
           type="button"
           onClick={onUpgrade}
-          className={cn(inkButton, "ms-auto flex h-7 items-center rounded-full px-3 text-[12px] font-normal leading-4")}
+          className="ms-auto flex h-7 items-center rounded-full border border-border/70 px-2.5 text-[12px] font-medium leading-4 text-foreground transition-colors hover:bg-muted"
         >
           {upgradeLabel}
         </button>

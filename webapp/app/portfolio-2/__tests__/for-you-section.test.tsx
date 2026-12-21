@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   tokens: [] as unknown[],
   holdings: [] as unknown[],
   borrow: null as unknown,
+  lend: null as unknown,
   loaded: true,
   points: 0,
   mode: null as string | null,
@@ -28,7 +29,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/display-preferences", () => ({ useAmountDisplayPreferences: () => ({ showDollarAmounts: true }) }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIdentity: () => ({ walletId: WALLET }) }))
-vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => state.borrow }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useBorrowSessionContextOptional: () => state.borrow,
+  useLendSessionContextOptional: () => state.lend,
+}))
 vi.mock("@/app/components/hot-markets/use-hot-markets", () => ({
   useHotMarkets: () => ({ markets: state.markets, loading: state.loading }),
 }))
@@ -36,7 +40,10 @@ vi.mock("../use-depositable-tokens", () => ({
   useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings, loaded: state.loaded }),
 }))
 vi.mock("@/app/lib/rewards/use-wallet-rewards", () => ({ useWalletRewards: () => ({ availablePoints: state.points }) }))
-vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => state.mode }))
+vi.mock("@/app/lib/network-mode/client", () => ({
+  useNetworkMode: () => state.mode,
+  useNetworkModeUndeployed: () => false,
+}))
 vi.mock("@/app/components/token-icon", () => ({
   TokenIcon: ({ symbol, size }: { symbol: string; size?: string }) => <span data-token-icon={symbol} data-size={size} />,
 }))
@@ -76,6 +83,7 @@ function borrowSession(lp: Record<string, bigint> = {}) {
   ]
   const rates: Record<string, number> = { "pool-weth-usdc": 3.9, "pool-usdc-usdt": 4.4 }
   return {
+    positionsLoaded: true,
     state: { accounts: { [WALLET]: { walletLpBalancesUsd6: lp, collateralPositions: [] } } },
     marketSummaries: pools,
     getBorrowableAssetsForMarket: (id: string) => [{ id: "gho", symbol: "GHO", borrowApr: rates[id] ?? 9 }],
@@ -92,6 +100,7 @@ beforeEach(() => {
   state.tokens = []
   state.holdings = []
   state.borrow = borrowSession()
+  state.lend = { positionsLoaded: true }
   state.loaded = true
   state.points = 0
   state.mode = null
@@ -202,11 +211,12 @@ describe("For you", () => {
       expect(token.querySelector("[data-token-icon]")).not.toBeNull()
       const wash = mark.querySelector("[data-for-you-wash]")!
       expect(wash.className).toMatch(/blur-\[\d{2}px\]/)
-      // Style 2, Corner halo (Josue, 5 Dec): the halo stays in the corner of a white card with a faint shadow.
+      // Style 2, Corner halo (Josue, 5 Dec): the halo stays in the corner of a white card with a faint shadow; the card
+      // is a tile of the gray panel (the page's white, a step above the panel in dark).
       expect(wash.className).toContain("-right-16")
       expect(wash.className).toContain("-top-16")
       const surface = card.querySelector("a")!.className.split(" ")
-      expect(surface).toContain("bg-white")
+      expect(surface).toEqual(expect.arrayContaining(["bg-background", "dark:bg-surface-raised"]))
       expect(surface).not.toContain("bg-card")
       expect(surface.some((name) => name.startsWith("shadow-["))).toBe(true)
       expect(wash.querySelector("[data-token-icon]")).not.toBeNull()
@@ -229,6 +239,28 @@ describe("For you", () => {
     expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/loop")
     expect(cardOf("umbrella")?.querySelector("a")?.getAttribute("href")).toBe("/umbrella")
     expect(cardOf("swap")?.querySelector("a")?.getAttribute("href")).toBe("/swap")
+  })
+
+  // Josue (21 Dec 2026): on a refresh the strip showed generic cards, then swapped to the wallet's own.
+  it("holds the placeholders until the wallet's balances and positions are in, then draws its own cards once", () => {
+    state.holdings = [{ symbol: "USDC", balance: 500, valueUsd: 500 }]
+    for (const pending of [
+      () => (state.loaded = false),
+      () => (state.borrow = { ...borrowSession(), positionsLoaded: false }),
+      () => (state.lend = { positionsLoaded: false }),
+    ]) {
+      pending()
+      render(<ForYouSection />)
+      expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+      expect(screen.queryAllByRole("article")).toHaveLength(0)
+      cleanup()
+      state.loaded = true
+      state.borrow = borrowSession()
+      state.lend = { positionsLoaded: true }
+    }
+    render(<ForYouSection />)
+    expect(screen.queryByTestId("for-you-card-skeleton")).toBeNull()
+    expect(cards()).toHaveLength(3)
   })
 
   // C40 (Josue, 8 Dec 2026): on a new network every supply APY is 0%, so a wallet with one lend deposit saw only the
@@ -273,20 +305,18 @@ describe("For you", () => {
     expect(cardOf("rewards")!.querySelector("[data-for-you-rate]")?.textContent).toBe("1,250")
   })
 
-  it("opens the notifications panel from Show more, and leaves an open panel open", () => {
-    const opened = vi.fn()
-    const trigger = document.createElement("button")
-    trigger.setAttribute("data-header-trigger", "notifications")
-    trigger.setAttribute("aria-expanded", "false")
-    trigger.addEventListener("click", opened)
-    document.body.appendChild(trigger)
-
-    render(<ForYouSection />)
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }))
-    expect(opened).toHaveBeenCalledTimes(1)
-
-    trigger.setAttribute("aria-expanded", "true")
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }))
-    expect(opened).toHaveBeenCalledTimes(1)
+  // 21 Dec (Josue): no "For you" title or "Show more"; the cards sit in one gray panel, the same while they load.
+  it("draws its cards in one gray panel with no title or Show more, loading or not", () => {
+    for (const loading of [true, false]) {
+      state.loading = loading
+      render(<ForYouSection />)
+      const section = screen.getByTestId("portfolio2-for-you")
+      expect(section.getAttribute("aria-label")).toBe("For you")
+      expect(section.className.split(" ")).toEqual(expect.arrayContaining(["bg-card", "rounded-radius-lg", "p-3.5"]))
+      expect(screen.queryByRole("heading", { level: 2 })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+      expect(section.querySelectorAll("li")).toHaveLength(3)
+      cleanup()
+    }
   })
 })

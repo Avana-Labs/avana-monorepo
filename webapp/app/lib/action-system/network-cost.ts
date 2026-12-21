@@ -6,6 +6,7 @@ import { chainRpcUrl } from "@/app/lib/web3/target-chain"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatActionNetworkFee } from "./formatters"
+import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 
 /**
  * The "Network cost" row of an action's summary (A12, Josue 3 Dec 2026): what the network charges to settle the
@@ -157,10 +158,11 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
           },
         )
     void read()
-    const timer = window.setInterval(() => void read(), GAS_PRICE_REFRESH_MS)
+    // A hidden tab reads no gas price; it reads again the moment it shows.
+    const stop = everyWhileVisible(() => void read(), GAS_PRICE_REFRESH_MS)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      stop()
     }
   }, [chainId, enabled])
   return gasPrice

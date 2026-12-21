@@ -18,7 +18,7 @@ export function compactFigure(amount: number): string {
   for (const [suffix, scale] of [["B", 1e9], ["M", 1e6], ["K", 1e3]] as const) {
     if (abs >= Math.max(scale, 10_000)) {
       const cut = Math.floor((abs / scale) * 100 + 1e-6) / 100
-      return `${sign}${cut.toLocaleString("en-US", { maximumFractionDigits: 2 })}${suffix}`
+      return `${sign}${cut.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix}`
     }
   }
   return `${sign}${(Math.floor(abs * 100 + 1e-6) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`

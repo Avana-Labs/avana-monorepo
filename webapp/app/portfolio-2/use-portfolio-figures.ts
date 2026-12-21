@@ -5,7 +5,7 @@ import { isAddress } from "viem"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { formatApy } from "@/app/lib/format"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { weakestAccount } from "./borrow-groups"
 import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
@@ -34,12 +34,13 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
+  const sandbox = useIsSandbox()
   const loopsOutside = useMemo(() => {
     const accountsWithDebt = new Set(
       borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)),
     )
-    return loopsOutsideBorrow(loops.rows, accountsWithDebt)
-  }, [borrow.groups, loops.rows])
+    return loopsOutsideBorrow(loops.rows, accountsWithDebt, !sandbox)
+  }, [borrow.groups, loops.rows, sandbox])
 
   const figures = useMemo<PortfolioFigures>(() => {
     const debts = [
@@ -79,12 +80,13 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, stakeUsd, summary])
 
-  // One number only on a chain (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella
-  // parts are all in, and this device's last full figures until then. The Sandbox's figures are its own, at once.
+  // One number only (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
+  // in. On a chain, this device's last full figures stand in until then. The Sandbox keeps no copy (its wallet is the
+  // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0 (21 Dec).
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
   const settled = summary.ready && umbrella.loaded && !loops.loading
-  const steady = useSteadyFigures(scope, figures, settled)
+  const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
 
   return { summary, lend, borrow, loops, wallet, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
 }

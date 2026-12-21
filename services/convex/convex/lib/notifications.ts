@@ -111,6 +111,9 @@ const INTENT_LABELS: Readonly<Record<string, string>> = {
   claimRewards: "Rewards claim",
 };
 
+/** The in-app receipt page of a transaction (the webapp's `transactionReceiptPath`). */
+export const txReceiptHref = (txHash: string) => `/transactions/${encodeURIComponent(txHash.toLowerCase())}`;
+
 /** The dedupe key a transaction's outcome shares between the intent tracker and the import. */
 export const txDedupeKey = (txHashOrId: string, outcome: "confirmed" | "failed" | "dropped") => `tx:${txHashOrId}:${outcome}`;
 
@@ -134,6 +137,7 @@ export function intentNotice(
     kind: "tx",
     title: outcome === "confirmed" ? "Transaction confirmed" : "Transaction failed",
     body,
+    href: txReceiptHref(i.txHash),
     dedupeKey: txDedupeKey(i.txHash, outcome),
   };
 }
@@ -184,7 +188,7 @@ export async function notifyForLog(
       kind: "liquidation",
       title: "Position liquidated",
       body: "One of your borrow positions was liquidated. Open your positions to see what remains.",
-      href: "/dashboard",
+      href: "/portfolio",
       dedupeKey: `liquidation:${log.txHash}`,
       at: log.at,
     });
@@ -194,5 +198,5 @@ export async function notifyForLog(
   if (!notice) return;
   const covered = await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", wallet).eq("chainId", log.chainId).eq("txHash", log.txHash)).first();
   if (covered) return;
-  await notify(ctx, { wallet, category: notice.category, kind: "tx", title: notice.title, body: notice.body, dedupeKey: txDedupeKey(log.txHash, "confirmed"), at: log.at });
+  await notify(ctx, { wallet, category: notice.category, kind: "tx", title: notice.title, body: notice.body, href: txReceiptHref(log.txHash), dedupeKey: txDedupeKey(log.txHash, "confirmed"), at: log.at });
 }

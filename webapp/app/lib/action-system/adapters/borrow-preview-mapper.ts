@@ -230,13 +230,8 @@ export function mapBorrowTransactionPreviewToActionUi(
               },
             ]
           : []),
-        {
-          id: "net-balance",
-          label: "Position equity",
-          value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-          before: formatActionUsd(netBalanceUsd(preview, "before")),
-          after: formatActionUsd(netBalanceUsd(preview, "after")),
-        },
+        // No "Position equity" row: the borrowed tokens land in the wallet, so equity does not fall by the debt
+        // (it read as borrowing losing money). Total debt above shows the new debt.
         {
           id: "net-collateral",
           label: "Net collateral",
@@ -366,7 +361,10 @@ export function mapBorrowSupplyPreviewToActionUi(
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
   const maxPledgeUsd = options.walletBalanceUsd ?? 0
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
-  const pledgeUsd = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
+  const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
+  // Shown cut to whole cents, as the Pledge field fills it (`pledgeFillAmount`): a $9,999.996 LP filled 9,999.99 while
+  // the button rounded it to $10,000.00. Cut from whole USD6 units so a float product cannot lose a cent.
+  const pledgeUsd = Math.floor(Math.round(pledgeUsdRaw * 1_000_000) / 10_000) / 100
   const exceedsBalance = maxPledgeUsd > 0 && options.amountUsd > maxPledgeUsd
   const blockedReason = preview.allowed
     ? exceedsBalance
@@ -379,7 +377,7 @@ export function mapBorrowSupplyPreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed: preview.allowed && !exceedsBalance,
-    amountLabel: formatActionUsd(pledgeUsd),
+    amountLabel: formatActionUsd(pledgeUsd, { exact: true }),
     // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
     // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
     amountValue: formatActionInputAmount(pledgeUsd, 2),
@@ -387,7 +385,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
-    amountUsd: pledgeUsd,
+    amountUsd: pledgeUsdRaw,
     amountUsdLabel: formatActionApproxUsd(pledgeUsd),
     rateLabel: "Collateral factor",
     rateValue: formatActionPercent(options.collateralFactorPct),
@@ -434,7 +432,7 @@ export function mapBorrowSupplyPreviewToActionUi(
       ]),
     ],
     // The fee is taken on the LP's dollar value (what the router charges), not on the typed amount.
-    platformFeeLabel: formatActionFeeSummary("pledge", pledgeUsd),
+    platformFeeLabel: formatActionFeeSummary("pledge", pledgeUsdRaw),
     risk: null,
     blockedReason,
     validationErrors: preview.validationErrors,
@@ -474,6 +472,9 @@ export function mapBorrowRemovePreviewToActionUi(
     // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
     amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
+    // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above
+    // names the pair.
+    amountUnitLabel: "%",
     // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount (#32).
     assetLabel: options.poolLabel ?? "LP",
     assetSymbol: options.collateralSymbol ?? "LP",

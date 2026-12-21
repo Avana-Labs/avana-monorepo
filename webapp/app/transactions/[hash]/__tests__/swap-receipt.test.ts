@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest"
 import {
   inferLegacyDebtAssetId,
+  storedReceiptData,
   swapTransactionToReceiptData,
-  toReceiptData,
-} from "@/app/transactions/[hash]/synthetic-transaction-client"
+} from "@/app/lib/transactions/stored-receipt-view"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
-import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
+// Every stored transaction opens the receipt its action ended on: one small receipt, "<Verb> successful", the action's
+// token (a pool's or a Loop's two), the amount row and the hash; no Value, fee, block, date or barcode rows.
 describe("swapTransactionToReceiptData", () => {
-  it("maps canonical swap metadata to the shared receipt", () => {
+  it("reads as the swap page's receipt", () => {
     const transaction: SwapTransactionRecord = {
       id: "swap-1",
       walletId: "wallet-1",
@@ -31,18 +32,21 @@ describe("swapTransactionToReceiptData", () => {
     }
 
     expect(swapTransactionToReceiptData(transaction)).toMatchObject({
-      title: "Swap ETH for USDC",
+      title: "Swap successful",
+      description: "0.001 ETH swapped for 1.925 USDC.",
+      symbol: "ETH",
       amountRowLabel: "Sold",
       amountLabel: "0.001 ETH",
       rateLabel: "Received",
       rateValue: "1.925 USDC",
       hash: "0xswap123",
       quoteId: "quote-1",
+      compact: true,
     })
   })
 })
 
-describe("toReceiptData — stored swap row (no in-session history)", () => {
+describe("storedReceiptData — a stored swap row (no in-session history)", () => {
   const swapRow = {
     at: 1_700_000_001_000,
     syntheticTxHash: "0xswap123",
@@ -56,55 +60,30 @@ describe("toReceiptData — stored swap row (no in-session history)", () => {
     swapOutputAmount: 1.925,
     swapProvider: "Avana mock router",
     swapQuoteId: "quote-1",
-    swapNetworkFeeUsd: 0.24,
-    swapMinOutputAmount: 1.915,
-    swapPriceImpactPct: 0.08,
-    swapSlippageBps: 50,
   }
 
-  it("renders the full swap breakdown from the stored row alone", () => {
-    const data = toReceiptData(swapRow)
+  it("reads Swap successful, Sold and Received, in the small receipt", () => {
+    const data = storedReceiptData(swapRow)
     expect(data).toMatchObject({
-      title: "Swap ETH for USDC",
+      title: "Swap successful",
+      symbol: "ETH",
       amountRowLabel: "Sold",
       amountLabel: "0.001 ETH",
       rateLabel: "Received",
       rateValue: "1.925 USDC",
-      marketValue: "Avana mock router",
-      // The platform fee is Avana's swap fee; the stored network fee is the Network cost row.
-      platformFeeUsd: frontendFeeUsd("swap", 3.21),
-      networkCostLabel: "~ $0.24",
       hash: "0xswap123",
-      quoteId: "quote-1",
+      compact: true,
     })
-    expect(data.metrics).toEqual([
-      { id: "minimum-received", label: "Minimum received", value: "1.915 USDC" },
-      { id: "price-impact", label: "Price impact", value: "0.08%" },
-      { id: "slippage", label: "Max slippage", value: "0.50%" },
-    ])
+    expect(data.metrics).toBeUndefined()
   })
 
-  it("uses the failure summary and omits economics for a failed swap row", () => {
-    const data = toReceiptData({
-      at: 1_700_000_001_000,
-      syntheticTxHash: "0xfail",
-      amountUsd: 0,
-      product: "swap",
-      kind: "swap",
-      status: "failed",
-      swapInputSymbol: "ETH",
-      swapOutputSymbol: "USDC",
-      swapInputAmount: 0.001,
-      swapOutputAmount: 0,
-    })
-    expect(data.description).toBe("Swap did not complete.")
-    expect(data.metrics).toBeUndefined()
-    // Falls back to a hash-derived network cost when none was stored.
-    expect(data.networkCostLabel).toMatch(/^~ \$\d+\.\d{2}$/)
+  it("marks a failed swap failed with its summary", () => {
+    const data = storedReceiptData({ ...swapRow, status: "failed", swapOutputAmount: 0 })
+    expect(data).toMatchObject({ tone: "failed", statusLabel: "Failed", title: "Swap", description: "Swap did not complete." })
   })
 })
 
-describe("toReceiptData — simulated (non-swap) row", () => {
+describe("storedReceiptData — every other action", () => {
   const baseRow = {
     at: 1_700_000_002_000,
     syntheticTxHash: "sim_lend_abc123",
@@ -114,51 +93,96 @@ describe("toReceiptData — simulated (non-swap) row", () => {
     status: "success",
     marketSlug: "usdc",
   }
+  const prices: Record<string, number> = { USDC: 1, GHO: 1, WETH: 2_000 }
+  const priceOf = (symbol: string) => prices[symbol.toUpperCase()]
 
-  it("records the same front-end fee the action's review showed", () => {
-    expect(toReceiptData(baseRow).platformFeeUsd).toBeCloseTo(frontendFeeUsd("deposit", 1000), 9)
+  it("reads a deposit as Deposit successful with its token and amount", () => {
+    expect(storedReceiptData({ ...baseRow, tokenAmount: 1000 }, priceOf)).toMatchObject({
+      title: "Deposit successful",
+      description: "1,000 USDC processed.",
+      symbol: "USDC",
+      amountRowLabel: "Deposit",
+      amountLabel: "1,000 USDC",
+      compact: true,
+    })
   })
 
-  it("derives a real token symbol from the market slug when no asset is stored", () => {
-    const data = toReceiptData(baseRow)
-    expect(data.symbol).toBe("USDC")
-    expect(data.title).toBe("Deposit USDC")
+  it("turns dollars into the token at today's price when no token amount was stored", () => {
+    const data = storedReceiptData({ ...baseRow, kind: "withdraw", assetId: "weth", marketSlug: "weth" }, priceOf)
+    expect(data).toMatchObject({ title: "Withdraw successful", symbol: "WETH", amountLabel: "0.5 WETH" })
   })
 
-  it("uppercases the lowercase market label", () => {
-    expect(toReceiptData(baseRow).marketValue).toBe("USDC")
-  })
-
-  it("prefers the explicit asset id over the market slug for the symbol", () => {
-    const data = toReceiptData({ ...baseRow, assetId: "weth", marketSlug: "usdc" })
-    expect(data.symbol).toBe("WETH")
-    expect(data.marketValue).toBe("USDC")
-  })
-
-  it("names a Sandbox Multiply transaction a Loop", () => {
-    expect(toReceiptData({ ...baseRow, product: "multiply", kind: "multiply", marketSlug: "wsteth-eth" }).title).toBe(
-      "Loop WSTETH-ETH",
+  // The owner's report (21 Dec): a Loop's receipt showed a grey "USD" circle for "USDC-GHO".
+  it("shows a Loop's two tokens, its leverage and Loop successful", () => {
+    const data = storedReceiptData(
+      { ...baseRow, product: "multiply", kind: "multiply", marketSlug: "usdc-gho", multiplierAfter: 3 },
+      priceOf,
     )
+    expect(data).toMatchObject({
+      title: "Loop successful",
+      description: "Your loop on USDC / GHO now runs at 3.00x.",
+      symbol: "USDC",
+      pairSymbol: "GHO",
+      amountRowLabel: "Loop",
+      marketValue: "USDC / GHO",
+    })
+    expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "close", marketSlug: "usdc-gho" })).toMatchObject({
+      title: "Close successful",
+      description: "USDC / GHO loop closed.",
+    })
   })
 
-  // A6: Borrow's fee claim reads "Collect fees", as in Activity; Umbrella's and Rewards' claims share the "claim" kind
-  // and keep "Claim" (empty-states spec, decision 10).
-  it("names a Borrow fee claim Collect fees", () => {
-    const data = toReceiptData({ ...baseRow, product: "borrow", kind: "claim", assetId: "usdc", marketSlug: "uni-v3-weth-usdc" })
-    expect(data.title).toBe("Collect fees USDC")
-    expect(data.amountRowLabel).toBe("Collect fees")
+  it("names a pledge by its pool's two tokens", () => {
+    const data = storedReceiptData({ ...baseRow, product: "borrow", kind: "deposit", marketSlug: "weth-usdc" })
+    expect(data).toMatchObject({ title: "Pledge successful", symbol: "WETH", pairSymbol: "USDC" })
   })
 
-  it.each(["umbrella", "rewards"])("keeps Claim for a %s claim", (product) => {
-    const data = toReceiptData({ ...baseRow, product, kind: "claim", assetId: "gho" })
-    expect(data.title).toBe("Claim GHO")
-    expect(data.amountRowLabel).toBe("Claim")
+  // A6: Borrow's fee claim reads "Collect fees", as in Activity; Umbrella's and Rewards' claims keep "Claim".
+  it("names a Borrow fee claim Collect fees and keeps Umbrella's Claim", () => {
+    expect(storedReceiptData({ ...baseRow, product: "borrow", kind: "claim", marketSlug: "weth-usdc" }).title).toBe(
+      "Collect fees successful",
+    )
+    expect(storedReceiptData({ ...baseRow, product: "umbrella", kind: "claim", assetId: "gho", marketSlug: "gho" }, priceOf)).toMatchObject({
+      title: "Claim successful",
+      symbol: "GHO",
+      amountLabel: "1,000 GHO",
+    })
+  })
+
+  it("reads an Umbrella mirror row by its kind, and a cooldown as started", () => {
+    const { product: _product, ...mirror } = baseRow
+    expect(storedReceiptData({ ...mirror, kind: "umbrella_startCooldown", marketSlug: "gho" }, priceOf)).toMatchObject({
+      title: "Cooldown started",
+      symbol: "GHO",
+    })
+  })
+
+  it("reads a redemption as Redeem successful with its discount", () => {
+    const data = storedReceiptData({
+      ...baseRow,
+      product: "rewards",
+      kind: "redeem",
+      marketSlug: null,
+      redeemPoints: 1_000,
+      redeemBps: 2,
+      redeemEndsAt: Date.UTC(2027, 0, 20),
+    })
+    expect(data).toMatchObject({
+      title: "Redeem successful",
+      amountLabel: "1,000 PTS",
+      rateLabel: "Fee discount",
+      rateValue: "2 bps off",
+    })
   })
 
   it("recovers the debt asset for legacy borrow and repay receipts", () => {
     const legacy = { product: "borrow", kind: "repay", marketSlug: "aero-slipstream-bluechip-cbbtc-usdc" }
     expect(inferLegacyDebtAssetId(legacy)).toBe("usdc")
-    expect(toReceiptData({ ...baseRow, ...legacy }).title).toBe("Repay USDC")
+    expect(storedReceiptData({ ...baseRow, ...legacy }, priceOf)).toMatchObject({
+      title: "Repay successful",
+      symbol: "USDC",
+      amountLabel: "1,000 USDC",
+    })
     expect(inferLegacyDebtAssetId({ ...legacy, kind: "deposit" })).toBeUndefined()
   })
 })

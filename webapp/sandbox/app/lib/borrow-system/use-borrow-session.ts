@@ -103,6 +103,7 @@ type ConvexBorrowWalletData = {
       debtIndexRay: string
       borrowRateWad: string
       principalBorrowedUsd6: string
+      priceAtBorrowUsd6?: string
     }>
   }>
   transactions: Array<{
@@ -436,6 +437,8 @@ export function useBorrowSession({
               debtIndexRay,
               borrowRateWad: BigInt(debt.borrowRateWad),
               principalBorrowedUsd6: reconciledPrincipal ?? BigInt(debt.principalBorrowedUsd6),
+              // Keeps the debt in token units across reloads (1 stETH borrowed reads 1 stETH owed).
+              priceAtBorrowUsd6: debt.priceAtBorrowUsd6 ? BigInt(debt.priceAtBorrowUsd6) : undefined,
               openedAt: debtOpenedAt(debt.marketSlug),
             })
           }

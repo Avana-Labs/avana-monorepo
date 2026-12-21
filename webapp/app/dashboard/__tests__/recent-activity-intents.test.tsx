@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,
   indexed: [] as unknown[],
   sandbox: false,
+  loading: false,
   queryArgs: [] as unknown[],
 }))
 
@@ -31,7 +32,7 @@ vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/activity/use-wallet-activity", () => ({
   useWalletActivity: () => ({
     rows: state.indexed,
-    isLoading: false,
+    isLoading: state.loading,
     isLoadingMore: false,
     hasMore: false,
     loadMore: vi.fn(),
@@ -92,11 +93,40 @@ beforeEach(() => {
   state.intents = undefined
   state.indexed = []
   state.sandbox = false
+  state.loading = false
   state.queryArgs = []
   push.mockClear()
   resetIntentTokenHintsForTests()
 })
 afterEach(() => cleanup())
+
+describe("Activity: loading", () => {
+  // Portfolio's rail loads as one piece with Hot markets above it: skeleton rows, never a "Loading…" box.
+  it("draws skeleton rows the size of real rows while the feed loads", () => {
+    state.loading = true
+    render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[]} walletId={WALLET} pageSize={6} rowSize="large" />
+      </DisplayPreferencesProvider>,
+    )
+    const rows = screen.getAllByTestId("activity-rail-row-loading")
+    expect(rows).toHaveLength(6)
+    expect(screen.getByTestId("activity-rail-loading")).toHaveAttribute("aria-hidden", "true")
+    expect(screen.queryByText(/Loading/)).toBeNull()
+    for (const loadingRow of rows) expect(loadingRow.children).toHaveLength(3)
+  })
+
+  // Sandbox: the engine's rows arrive after the indexed feed settles; until then the rail never reads "No recent activity".
+  it("keeps the skeleton rows while the seed rows load", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[]} loading walletId={WALLET} pageSize={6} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.getAllByTestId("activity-rail-row-loading")).toHaveLength(6)
+    expect(screen.queryByText("No recent activity.")).toBeNull()
+  })
+})
 
 describe("Activity: in-flight transactions are rows (QA F-050)", () => {
   it("shows a sent transaction no row shows yet as Pending, opening its in-app receipt, with a live announcement", () => {

@@ -37,6 +37,7 @@ import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
@@ -408,7 +409,7 @@ export function SwapPageClient({
       const received = result.transaction.outputAmount || executionQuote.estimatedOutputAmount
       setSuccessUi({
         quoteId: executionQuote.id,
-        title: t("Swap successful."),
+        title: t("Swap successful"),
         description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: result.receipt.hash,
         receiptChainId: SWAP_CHAIN_ID,
@@ -679,6 +680,9 @@ export function SwapPageClient({
   )
 }
 
+/** Settings → Hide balances: the wallet's balance reads as dots; Max and the % chips still fill the real amount. */
+const BALANCE_MASK = "••••"
+
 function SwapAssetField({
   label,
   amount,
@@ -706,6 +710,7 @@ function SwapAssetField({
   readOnly?: boolean
 }) {
   const { t } = useTranslation()
+  const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const asset = SWAP_ASSETS.find((item) => item.id === assetId)
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
@@ -749,7 +754,7 @@ function SwapAssetField({
             onClick={onBalanceClick}
             className="max-w-[12rem] shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
-            Balance: <span className="text-foreground">{balanceLabel}</span>
+            Balance: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
           </button>
         ) : null}
       </div>

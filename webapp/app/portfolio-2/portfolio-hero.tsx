@@ -12,11 +12,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
-import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
-import { PortfolioComboChart } from "./chart/portfolio-combo-chart"
+import { rangeLine, rangeStart, valueAt, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
+import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
@@ -37,23 +37,48 @@ export type PortfolioFigures = {
   spokeCount: number
 }
 
-function useDisplayName(): string | null {
-  if (!hasConvexClient) return null
+/** The wallet's chosen name, and whether it is still being read (the greeting waits for it, never adds it later). */
+type DisplayName = { name: string | null; loading: boolean }
+const NO_NAME: DisplayName = { name: null, loading: false }
+
+function useDisplayName(): DisplayName {
+  if (!hasConvexClient) return NO_NAME
   return useDisplayNameWithConvex()
 }
 
-function useDisplayNameWithConvex(): string | null {
-  const { isAuthenticated } = useConvexAuth()
+function useDisplayNameWithConvex(): DisplayName {
+  const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
-  const profile = useQuery(api.wallet.profiles.getMine, isAuthenticated && walletId ? {} : "skip") as
+  const asked = isAuthenticated && Boolean(walletId)
+  const profile = useQuery(api.wallet.profiles.getMine, asked ? {} : "skip") as
     | { preferences?: { name?: string } }
     | null
     | undefined
-  return profile?.preferences?.name ?? null
+  return { name: profile?.preferences?.name ?? null, loading: isLoading || (asked && profile === undefined) }
 }
 
-/** UX25 (Josue, 5 Dec): Net value, Supplied and Borrowed; no Health factor line. */
-const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed"]
+/**
+ * The line tabs: Net value, Supplied and Borrowed, and Health while the dashed health factor line draws (21 Dec, Josue:
+ * four lines, three tabs). Each tab carries its line's mark, so the legend reads without hovering.
+ */
+const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "healthFactor"]
+
+/** A tab's legend mark: its line's coloured dot, or for the dashed health factor line a short dash. */
+function LineMark({ id }: { id: ComboLineId }) {
+  if (id === "healthFactor") {
+    return (
+      <span
+        aria-hidden
+        data-line-mark={id}
+        className="w-3.5 shrink-0 border-t-2 border-dashed"
+        style={{ borderColor: COMBO_LINE_COLORS[id] }}
+      />
+    )
+  }
+  return (
+    <span aria-hidden data-line-mark={id} className="size-2 shrink-0 rounded-full" style={{ background: COMBO_LINE_COLORS[id] }} />
+  )
+}
 
 /** The combined chart's lines; the health factor draws only where there is one (with debt). */
 const ALL_LINES: readonly ComboLineId[] = ["netValue", "healthFactor", "supplied", "borrowed"]
@@ -94,26 +119,36 @@ export function PortfolioHero({
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const guest = useTransactAccess() === "guest"
   const displayName = useDisplayName()
+  // One ready signal for the whole hero (21 Dec, Josue: no $0.00, no fake wave, then a swap): until the wallet's figures
+  // and its chart's history are both in, the greeting, balance, summary and chart are skeletons of their own size.
+  const pending = figuresPending || historyPending
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
   // The greeting follows the visitor's clock, which the server does not know (check 118: the server's "Good afternoon"
   // against the browser's "Good evening" threw React #418 on every load). It is drawn once the page has hydrated.
   const hydrated = useHydrated()
   const greeting = useMemo(
-    () => (hydrated ? heroGreeting(guest ? null : displayName, greetingNow, t) : "\u00a0"),
-    [displayName, greetingNow, guest, hydrated, t],
+    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t) : "\u00a0"),
+    [displayName.name, greetingNow, guest, hydrated, t],
   )
+  const greetingPending = pending || (!guest && displayName.loading)
   // Every line shows until a tab picks one; tapping that tab again shows them all.
-  const [picked, setPicked] = useState<ComboLineId | null>(null)
+  const [pickedLine, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
+  // The summary under the balance follows the hovered point; null (live figures) on leave.
+  const [hoverSummary, setHoverSummary] = useState<SummaryFigures | null>(null)
 
   const labels: Record<ComboLineId, string> = {
     netValue: t("Net value"),
     supplied: t("Supplied"),
     borrowed: t("Borrowed"),
-    healthFactor: t("Health factor"),
+    healthFactor: t("Health"),
   }
-  const metrics = METRICS
+  // Health only while there is a health factor to draw (with debt, now or in the history).
+  const hasHealth = figures.lowestHealthFactor != null || history.healthFactor.length > 0
+  const metrics = hasHealth ? METRICS : METRICS.filter((id) => id !== "healthFactor")
+  const picked = pickedLine && metrics.includes(pickedLine) ? pickedLine : null
+  const marks = Object.fromEntries(metrics.map((id) => [labels[id], <LineMark key={id} id={id} />]))
 
   // The detail pages' hero chart, one line at a time (its metric tabs): every range ends on today's figure, and a line
   // with nothing recorded yet runs flat at it, so the chart always draws.
@@ -147,36 +182,44 @@ export function PortfolioHero({
   return (
     <section>
       <div
-        aria-busy={historyPending || undefined}
+        aria-busy={pending || undefined}
         data-testid="portfolio2-hero-chart"
       >
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
-          // C43: the detail pages' loading wave until the history is in, never a flat line at today's figure.
-          loading={historyPending || figuresPending}
-          valuePending={figuresPending}
+          // C43: a loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
+          // the detail pages' wave (21 Dec).
+          loading={pending}
+          loadingLook="skeleton"
+          valuePending={pending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.
           balanceVariant="stat"
           // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} pending={figuresPending} />}
+          aside={<PortfolioHeroSummary figures={hoverSummary ?? figures} hidden={!showDollarAmounts} pending={pending} />}
           // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
           // markets; the summary ends level with the metric tabs.
           // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
           controlsOverChart
-          asideTitle={<h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`}>{greeting}</h1>}
+          asideTitle={
+            <h1 className={`mb-1.5 truncate ${SECTION_TITLE_CLASS}`} data-testid="portfolio2-greeting">
+              {/* The greeting's own words laid out under the bar, so it takes their exact size. */}
+              {greetingPending ? <SkeletonText>{t("Good afternoon")}</SkeletonText> : greeting}
+            </h1>
+          }
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
+          metricTabMarks={marks}
           // No tab is active while every line shows.
           activeMetricTab={picked ? labels[picked] : ""}
           onMetricTabChange={(label) => {
             const id = metrics.find((line) => labels[line] === label) ?? null
-            setPicked((current) => (current === id ? null : id))
+            setPicked(picked === id ? null : id)
           }}
           renderPlot={({ range, height, footerInset, onScrub }) => {
             const { series, domain } = seriesFor(range)
@@ -188,6 +231,7 @@ export function PortfolioHero({
                 hidden={!showDollarAmounts}
                 formatUsd={(value) => formatChartValue("usd", value)}
                 onHover={onScrub}
+                onHoverTime={(time) => setHoverSummary(time == null ? null : summaryAtTime(series, time, figures))}
                 height={height}
                 footerInset={footerInset}
               />
@@ -198,6 +242,21 @@ export function PortfolioHero({
 
     </section>
   )
+}
+
+type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd" | "availableToBorrowUsd">
+
+/**
+ * The summary at a hovered time: Supplied and Borrowed read their lines' points (the same step value the chart's dots
+ * show). The history keeps no borrow capacity, so Available to borrow is derived: today's capacity share of the supply
+ * ((borrowed + available) / supplied) applied to the hovered supply, less the hovered debt, never below 0.
+ */
+export function summaryAtTime(series: ComboSeries, time: number | null, live: SummaryFigures): SummaryFigures {
+  if (time == null) return live
+  const suppliedUsd = valueAt(series.supplied, time) ?? live.suppliedUsd
+  const borrowedUsd = valueAt(series.borrowed, time) ?? live.borrowedUsd
+  const share = live.suppliedUsd > 0 ? (live.borrowedUsd + live.availableToBorrowUsd) / live.suppliedUsd : 0
+  return { suppliedUsd, borrowedUsd, availableToBorrowUsd: Math.max(0, suppliedUsd * share - borrowedUsd) }
 }
 
 /** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
@@ -221,7 +280,7 @@ function PortfolioHeroSummary({
   hidden,
   pending = false,
 }: {
-  figures: PortfolioFigures
+  figures: SummaryFigures
   hidden: boolean
   pending?: boolean
 }) {

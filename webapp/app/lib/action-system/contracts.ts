@@ -131,6 +131,8 @@ export type ActionSuccessUi = {
     marketValue: string
     /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana Platform Fee" row. */
     platformFeeUsd?: number
+    /** The pair ("USDC / GHO") whose icons head the receipt even when the amount is in one token (a Loop's debt moved). */
+    iconPair?: string
   }
 }
 

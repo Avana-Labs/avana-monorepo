@@ -91,6 +91,10 @@ type PreparedTurn = {
   memory?: boolean
 }
 
+/** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
+const PROTOCOL_EXPLAIN_PATTERN =
+  /\b(who can|how long|cooldown|what do i get|how does|how do(?:es)? \w+(?: \w+)? work|fees?|umbrella|liquidat(?:e|es|ed|or|ors))\b/i
+
 type PrefetchedTurnData = {
   toolName: FinancialToolName | AaveModelTool | "search_avana_knowledge"
   financialKind?: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]
@@ -392,6 +396,12 @@ export const generateTurn = internalAction({
       stopWhen: stepCountIs(ASK_AI_CONFIG.maxToolSteps),
       tools: turnTools,
     })
+    // A position question that also asks how Avana works gets the matching docs (below). The docs search starts now,
+    // beside the position read, instead of waiting for it.
+    const explainDocs =
+      PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
+        ? searchAvanaKnowledge(turn.prompt, 3)
+        : undefined
     try {
       if (aaveTool) {
         // Resolve the routed read's arguments from the prompt and run it here so the turn
@@ -537,6 +547,18 @@ export const generateTurn = internalAction({
           sources: payload.sources as AskAISource[],
         }
       }
+      // A position question that also asks how Avana works ("who can liquidate my position", "how long is my
+      // Umbrella cooldown") answered from the position read alone, with tools off, said it had no verified details.
+      // The matching docs ride along with the read.
+      if (prefetched && prefetched.toolName !== "search_avana_knowledge" && explainDocs) {
+        const docs = await explainDocs
+        if (docs.status === "available")
+          prefetched = {
+            ...prefetched,
+            modelContext: { data: prefetched.modelContext, avanaDocs: docs.text.slice(0, 4_000) },
+            sources: [...(prefetched.sources ?? []), ...(docs.sources as AskAISource[])],
+          }
+      }
       const result = await turnAgent.streamText<typeof turnTools>(
         ctx,
         { threadId: turn.threadId, userId: turn.ownerSubject },
@@ -558,7 +580,7 @@ export const generateTurn = internalAction({
           activeTools: (prefetched ? [] : route.tools) as unknown as (keyof typeof turnTools)[],
           providerOptions: {
             openai: {
-              ...askAIRequestPolicy(),
+              ...askAIRequestPolicy(process.env, route.modelTier),
             },
           },
           // Force the selected read for the FIRST step only. A named tool left forced after

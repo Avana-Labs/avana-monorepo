@@ -753,13 +753,15 @@ jobs:
           path: contracts/dependencies
           key: soldeer-${{ hashFiles('contracts/soldeer.lock') }}
 
-      - name: Cache fork RPC responses for the pinned blocks
+      - name: Restore fork RPC responses for the pinned blocks
         if: steps.ready.outputs.ready == 'true'
-        # Keyed on the file that holds both pins, so a new Ethereum or Base block starts a fresh cache.
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        # Keyed on the file that holds both pins, so a new Ethereum or Base block starts a fresh cache. The newest
+        # save of this pin wins: every run adds what it fetched, so repeat runs read the RPC provider almost never.
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.foundry/cache/rpc
-          key: rpc-${{ hashFiles('contracts/test/utils/fixtures/ForkConstants.sol') }}
+          key: rpc-${{ hashFiles('contracts/test/utils/fixtures/ForkConstants.sol') }}-${{ github.run_id }}
+          restore-keys: rpc-${{ hashFiles('contracts/test/utils/fixtures/ForkConstants.sol') }}-
 
       - if: steps.ready.outputs.ready == 'true'
         run: |
@@ -796,6 +798,15 @@ jobs:
             echo "No test/hostile/ folder: the hostile-component tests did not run."
             echo "Hostile-component tests: not run (no test/hostile/ folder)." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Save fork RPC responses, even when a fork test failed
+        # actions/cache saves only after a green job; three failed long runs on 19 Dec refetched ~3.5M QuickNode
+        # credits of mainnet state each time because nothing was ever saved.
+        if: ${{ !cancelled() && steps.ready.outputs.ready == 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.foundry/cache/rpc
+          key: rpc-${{ hashFiles('contracts/test/utils/fixtures/ForkConstants.sol') }}-${{ github.run_id }}
 
       - name: Did any fork test run
         id: result

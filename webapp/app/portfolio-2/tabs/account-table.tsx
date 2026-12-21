@@ -31,8 +31,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AssetCell } from "@/app/components/asset-cell"
 import { RowActionContent } from "@/app/components/row-action-content"
-import { ActionIcon } from "@/app/components/action-icon"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 
 // Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's
 // accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip,
@@ -307,8 +306,8 @@ export function AccountHealthFigure({ value, caption }: { value: number | null |
 }
 
 /**
- * A row's action, as /lend's Deposit and /borrow's Pledge buttons: the table chip, split into its label, a thin
- * divider and its action icon (RowActionContent).
+ * A row's action, as /lend's Deposit and /borrow's Pledge buttons: the table chip, its action icon before its label
+ * (RowActionContent), and with a `menu` the row's "⋯" menu beside it.
  */
 export function AccountAction({
   href,
@@ -327,48 +326,13 @@ export function AccountAction({
   label: string
   primary?: boolean
   /**
-   * The pool's other actions (Pledge, Remove, Collect): the chip's icon then opens them in a small menu, named
-   * `menuLabel` for screen readers, while the label keeps its own link (#23).
+   * The row's other actions (Repay, Pledge, Remove, Collect; Deleverage, Close): a "⋯" button beside the chip opens
+   * them (RowMoreMenu), named `menuLabel` for screen readers.
    */
-  menu?: readonly { label: string; href: string }[]
+  menu?: readonly RowMoreItem[]
   menuLabel?: string
 }) {
-  if (menu?.length) {
-    return (
-      <Button
-        asChild
-        size="table"
-        variant={primary ? "table-primary" : "table-secondary"}
-        className={cn(ROW_BUTTON_CLASS, "gap-0 px-0")}
-      >
-        <span className="inline-flex items-center" data-row-action="">
-          <ActionSheetLink href={href} className="inline-flex h-full items-center pl-3.5 pr-3.5">
-            {label}
-          </ActionSheetLink>
-          <span aria-hidden="true" data-row-action-divider="" className="h-3.5 w-px shrink-0 bg-current opacity-30" />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={menuLabel ?? label}
-                className="inline-flex h-full items-center pl-3.5 pr-3.5 focus-visible:outline-none"
-              >
-                <ActionIcon label={icon} className="size-3.5 shrink-0" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {menu.map((item) => (
-                <DropdownMenuItem key={item.href} asChild>
-                  <ActionSheetLink href={item.href}>{item.label}</ActionSheetLink>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
-      </Button>
-    )
-  }
-  return (
+  const button = (
     <Button
       asChild
       size="table"
@@ -379,6 +343,13 @@ export function AccountAction({
         <RowActionContent label={label} action={icon} />
       </ActionSheetLink>
     </Button>
+  )
+  if (!menu?.length) return button
+  return (
+    <span className="inline-flex items-center gap-2">
+      {button}
+      <RowMoreMenu items={menu} label={menuLabel ?? label} />
+    </span>
   )
 }
 

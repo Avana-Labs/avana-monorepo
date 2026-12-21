@@ -18,7 +18,15 @@ const stakeAbi = parseAbi([
 ])
 
 /** A wallet's stake in one Umbrella reserve, in the staked asset's own units. */
-export type UmbrellaStake = { id: string; symbol: string; amount: number; inCooldown: boolean }
+export type UmbrellaStake = {
+  id: string
+  symbol: string
+  amount: number
+  inCooldown: boolean
+  /** The cooldown's end and its withdrawal window's end, ms; absent with no cooldown (and on older device copies). */
+  cooldownEndsAt?: number
+  windowEndsAt?: number
+}
 
 /** One stake token per reserve, however many Spokes it covers. */
 export function stakeTokens(deployments: readonly UmbrellaDeployment[]): UmbrellaDeployment[] {
@@ -55,6 +63,12 @@ export async function readUmbrellaStakes(deployments: readonly UmbrellaDeploymen
         symbol,
         amount: Number(formatUnits(assets, decimals)),
         inCooldown: BigInt(cooldown.amount) > 0n,
+        ...(BigInt(cooldown.amount) > 0n
+          ? {
+              cooldownEndsAt: Number(cooldown.endOfCooldown) * 1000,
+              windowEndsAt: (Number(cooldown.endOfCooldown) + Number(cooldown.withdrawalWindow)) * 1000,
+            }
+          : {}),
       }
     }),
   )

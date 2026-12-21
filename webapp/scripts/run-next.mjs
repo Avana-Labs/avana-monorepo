@@ -287,6 +287,10 @@ child = spawn(process.execPath, [nextBin, mode, ...forwardArgs], {
   env: {
     ...process.env,
     AVANA_NEXT_DIST_DIR: config.distDir,
+    // The build's type check needs about 3.8 GB, right at Node's 4 GB default; give it room unless a heap is already set.
+    ...(mode === "build" && !/max-old-space-size/.test(process.env.NODE_OPTIONS ?? "")
+      ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim() }
+      : {}),
   },
 })
 

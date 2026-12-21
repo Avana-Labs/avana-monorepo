@@ -8,6 +8,10 @@ import {
   CircleArrowUp,
   CircleArrowOutDownRight,
   CircleArrowOutUpLeft,
+  Coins,
+  Info,
+  Layers3,
+  Search,
   EnteringGeoFence,
   Gift,
   LayerSendBackward,
@@ -34,6 +38,8 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   claim: Gift,
   // A pool's fee claim reads "Collect fees" (Umbrella keeps "Claim"); same icon.
   "collect fees": Gift,
+  collect: Coins,
+  details: ArrowUpRight,
   cooldown: Circle,
   unstake: Unlock,
   remove: LayerSendBackward,
@@ -43,6 +49,11 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   "review risk": AlertTriangle,
   // A wallet LP no market accepts yet: its row asks for support for its pool.
   "request support": LifeBuoy,
+  // A list row's "⋯" menu: its market page, every market of the asset, the asset's info, getting its LP.
+  view: Info,
+  markets: Search,
+  about: Info,
+  "get lp": Layers3,
 }
 
 function actionIconFor(label: string): LucideIcon | undefined {

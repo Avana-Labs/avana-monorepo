@@ -12,6 +12,7 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
+import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
@@ -59,6 +60,8 @@ type MarketHeroChartProps = {
   metricTabs?: readonly string[]
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
+  /** A legend mark before a tab's label, keyed by the label (Portfolio: each line's coloured dot, so tab and line link). */
+  metricTabMarks?: Readonly<Record<string, ReactNode>>
   chartTone?: "positive" | "negative" | "neutral"
   balanceVariant?: HeroBalanceVariant
   balanceClassName?: string
@@ -104,6 +107,11 @@ type MarketHeroChartProps = {
    * 2026: one loading look).
    */
   loading?: boolean
+  /**
+   * How `loading` looks: the detail pages' drifting wave (the default), or calm skeleton bars where the plot and the
+   * balance's change line will be (Portfolio, 21 Dec: no fake wave before the wallet's own chart).
+   */
+  loadingLook?: "wave" | "skeleton"
   /** The balance is not complete yet: it reads as a gray pill until it is. */
   valuePending?: boolean
   /**
@@ -134,6 +142,7 @@ export function MarketHeroChart({
   metricTabs,
   activeMetricTab,
   onMetricTabChange,
+  metricTabMarks,
   chartTone,
   balanceVariant = "default",
   balanceClassName,
@@ -148,6 +157,7 @@ export function MarketHeroChart({
   asideTitle,
   controlsOverChart = false,
   loading = false,
+  loadingLook = "wave",
   valuePending = false,
   renderPlot,
 }: MarketHeroChartProps) {
@@ -217,6 +227,7 @@ export function MarketHeroChart({
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
       delta={loading ? undefined : deltaText}
+      deltaPending={loading && loadingLook === "skeleton"}
       deltaTone={tone}
       meta={meta}
       hidden={hideValue}
@@ -248,6 +259,7 @@ export function MarketHeroChart({
           tabs={metricTabs}
           activeTab={activeMetricTab ?? metricTabs[0]}
           onTabChange={onMetricTabChange}
+          marks={metricTabMarks}
         />
       ) : (
         <span />
@@ -262,7 +274,16 @@ export function MarketHeroChart({
       <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
       {loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
-          <ChartSkeleton />
+          {loadingLook === "skeleton" ? (
+            // The plot's own box, clear of the controls over its foot, so nothing moves when the chart lands.
+            <Skeleton
+              data-testid="hero-chart-pending"
+              className="absolute inset-x-0 top-2 rounded-[10px]"
+              style={{ bottom: footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0 }}
+            />
+          ) : (
+            <ChartSkeleton />
+          )}
         </div>
       ) : renderPlot ? (
         renderPlot({
@@ -331,25 +352,38 @@ function ChartMetricSelector({
   tabs,
   activeTab,
   onTabChange,
+  marks,
 }: {
   tabs: readonly string[]
   activeTab: string
   onTabChange?: (tab: string) => void
+  marks?: Readonly<Record<string, ReactNode>>
 }) {
   return (
-    <div className="inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5">
+    <div
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
+        // Marked tabs never wrap a label; where a language's labels outgrow a phone's row, the tabs scroll instead.
+        marks && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+      )}
+    >
       {tabs.map((tab) => {
         const active = tab === activeTab
+        const mark = marks?.[tab]
         return (
           <button
             key={tab}
             type="button"
             onClick={() => onTabChange?.(tab)}
-            className={[
+            className={cn(
               CHART_TAB_CLASS,
+              // A marked tab keeps to its label's width with the mark, so four still fit beside the ranges (on a phone,
+              // a notch smaller).
+              mark && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
-            ].join(" ")}
+            )}
           >
+            {mark}
             {tab}
           </button>
         )

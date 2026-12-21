@@ -1,0 +1,217 @@
+/**
+ * The notifications drawer's words, composed from the digest's fields (services/convex lib/digest.ts, and the Sandbox
+ * engine's `wallet/notifications:digest`). Every sentence is one translation key with named slots, so word order can
+ * change per language; names, pairs and amounts fill the slots and are never translated.
+ */
+
+import type { Digest, DigestItem } from "@/convex/lib/digest"
+import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
+
+export type { Digest, DigestItem } from "@/convex/lib/digest"
+
+type T = (key: string) => string
+type Formatters = { money: (usd: number) => string; when: (at: number) => string }
+
+/** Fills `{slot}`s of an already translated sentence. */
+export function fill(sentence: string, slots: Record<string, string>): string {
+  return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => slots[name] ?? whole)
+}
+
+export const pct = (value: number) => `${value.toFixed(2)}%`
+export const hf = (value: number) => value.toFixed(2)
+
+/** The alert levels a position can take in Things to watch, safest first. */
+export const POSITION_ALERT_PRESETS = [
+  { below: 2, label: "Safe" },
+  { below: 1.5, label: "Balanced" },
+  { below: 1.25, label: "Tight" },
+] as const
+
+/** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */
+export function greeting(name: string | null, hour: number, t: T): string {
+  const part = dayPartFromLocalHour(hour)
+  const evening = part === "evening" || part === "late"
+  const morning = part === "morning"
+  if (!name) return evening ? t("Good evening") : morning ? t("Good morning") : t("Good afternoon")
+  const sentence = evening ? t("Good evening, {name}") : morning ? t("Good morning, {name}") : t("Good afternoon, {name}")
+  return fill(sentence, { name })
+}
+
+/** The brief's sentences, in reading order; empty when there is nothing worth saying. */
+export function briefLines(d: Digest, t: T, f: Formatters): string[] {
+  const lines: string[] = []
+  const { brief } = d
+  if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
+    lines.push(fill(t("In the last 24 hours your positions earned about {amount}."), { amount: f.money(brief.earnedUsd) }))
+  } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
+    const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
+    lines.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
+  }
+  if (brief.best) lines.push(fill(t("{subject} is your best performer at {rate} APY."), { subject: brief.best.subject, rate: pct(brief.best.apyPct) }))
+  for (const move of brief.rateMoves) lines.push(rateMoveLine(move, t))
+  return lines
+}
+
+export function rateMoveLine(move: DigestItem, t: T): string {
+  const up = (move.ratePct ?? 0) > (move.prevRatePct ?? 0)
+  const key =
+    move.side === "borrow"
+      ? up
+        ? "{subject} borrow rate is up to {rate} (was {prev})."
+        : "{subject} borrow rate is down to {rate} (was {prev})."
+      : up
+        ? "{subject} supply rate is up to {rate} (was {prev})."
+        : "{subject} supply rate is down to {rate} (was {prev})."
+  return fill(t(key), { subject: move.subject, rate: pct(move.ratePct ?? 0), prev: pct(move.prevRatePct ?? 0) })
+}
+
+/** Whether an item is about a loop (its button lowers leverage) rather than a Borrow market (its button repays). */
+const isLoop = (item: DigestItem) => item.positionKey?.startsWith("loop:") ?? false
+
+export type ItemCopy = { title: string; body: string; button: string; tone: "danger" | "warning" | "neutral" | "good" }
+
+export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
+  const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
+  switch (item.kind) {
+    case "liquidation-risk":
+      return {
+        title: t("Close to liquidation"),
+        body: fill(t("{subject} is at {hf} health. Liquidation starts at 1.00."), { subject: item.subject, hf: health }),
+        button: t(isLoop(item) ? "Deleverage" : "Repay now"),
+        tone: "danger",
+      }
+    case "health-low":
+      return {
+        title: t("Below your alert level"),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 1.5) }),
+        button: t(isLoop(item) ? "Deleverage" : "Repay now"),
+        tone: "warning",
+      }
+    case "cooldown-ready":
+      return {
+        title: t("Cooldown complete"),
+        body:
+          item.endsAt !== undefined
+            ? fill(t("{amount} of {subject} can be withdrawn. The window closes {when}."), { amount: f.money(item.amountUsd ?? 0), subject: item.subject, when: f.when(item.endsAt) })
+            : fill(t("{amount} of {subject} can be withdrawn."), { amount: f.money(item.amountUsd ?? 0), subject: item.subject }),
+        button: t("Withdraw now"),
+        tone: "good",
+      }
+    case "rewards-ready":
+      return { title: t("Rewards ready"), body: t("Your points can be redeemed for lower fees."), button: t("Redeem points"), tone: "good" }
+    case "tx-pending":
+      return { title: t("Transaction pending"), body: t("It is still waiting to be included in a block."), button: t("View receipt"), tone: "warning" }
+    case "tx-failed":
+      return { title: t("Transaction failed"), body: t("It did not go through. No funds moved except the gas fee."), button: t("View receipt"), tone: "danger" }
+    case "earn-idle":
+      return {
+        title: fill(t("{subject} could earn {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
+        body: fill(t("You hold {amount} of {subject} that is not earning yet."), { amount: f.money(item.amountUsd ?? 0), subject: item.subject }),
+        button: t("Supply now"),
+        tone: "neutral",
+      }
+    case "loop-fit":
+      return {
+        title: fill(t("Loop {subject} up to {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
+        body: t("You already hold the collateral for this loop."),
+        button: t("View loop"),
+        tone: "neutral",
+      }
+    case "rate-move":
+      return { title: item.subject, body: rateMoveLine(item, t), button: t("View market"), tone: "neutral" }
+    case "position":
+    default:
+      return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
+  }
+}
+
+/** The critical banner's sentence: personal when the wallet saved a name. */
+export function criticalLine(item: DigestItem, name: string | null, t: T): string {
+  const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
+  return name
+    ? fill(t("{name}, can you look at this? Your {subject} position is at {hf} health."), { name, subject: item.subject, hf: health })
+    : fill(t("Can you look at this? Your {subject} position is at {hf} health."), { subject: item.subject, hf: health })
+}
+
+/** Where a health factor sits on the bar: 1.00 at the left, 3.00 and above at the right. */
+export function healthBarPosition(value: number): number {
+  return Math.min(1, Math.max(0, (value - 1) / 2))
+}
+
+/** The icon row for an item: the subject's tokens, under the category the icon resolver reads. */
+export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | "borrow" | "loop" | "rewards" | "positions"; body: string } {
+  const category =
+    item.kind === "rewards-ready"
+      ? "rewards"
+      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position"
+        ? "positions"
+        : item.kind === "loop-fit"
+          ? "loop"
+          : item.side === "borrow"
+            ? "borrow"
+            : "earn"
+  const kind = item.kind === "liquidation-risk" ? "liquidation-risk" : item.kind === "health-low" ? "health" : item.kind === "tx-failed" ? "tx-failed" : "tx"
+  return { kind, category, body: item.subject.replace("/", " / ") }
+}
+
+/** Every key this module translates, for the locale files. */
+export const DIGEST_PHRASES = [
+  "Good morning",
+  "Good afternoon",
+  "Good evening",
+  "Good morning, {name}",
+  "Good afternoon, {name}",
+  "Good evening, {name}",
+  "In the last 24 hours your positions earned about {amount}.",
+  "Your positions are worth {value}, up {change} in the last 24 hours.",
+  "Your positions are worth {value}, down {change} in the last 24 hours.",
+  "{subject} is your best performer at {rate} APY.",
+  "{subject} borrow rate is up to {rate} (was {prev}).",
+  "{subject} borrow rate is down to {rate} (was {prev}).",
+  "{subject} supply rate is up to {rate} (was {prev}).",
+  "{subject} supply rate is down to {rate} (was {prev}).",
+  "Close to liquidation",
+  "{subject} is at {hf} health. Liquidation starts at 1.00.",
+  "Deleverage",
+  "Repay now",
+  "Below your alert level",
+  "{subject} is at {hf} health, under your {level} alert.",
+  "Cooldown complete",
+  "{amount} of {subject} can be withdrawn. The window closes {when}.",
+  "{amount} of {subject} can be withdrawn.",
+  "Withdraw now",
+  "Rewards ready",
+  "Your points can be redeemed for lower fees.",
+  "Redeem points",
+  "Transaction pending",
+  "It is still waiting to be included in a block.",
+  "View receipt",
+  "Transaction failed",
+  "It did not go through. No funds moved except the gas fee.",
+  "{subject} could earn {rate}",
+  "You hold {amount} of {subject} that is not earning yet.",
+  "Supply now",
+  "Loop {subject} up to {rate}",
+  "You already hold the collateral for this loop.",
+  "View loop",
+  "View market",
+  "Health {hf}",
+  "View position",
+  "{name}, can you look at this? Your {subject} position is at {hf} health.",
+  "Can you look at this? Your {subject} position is at {hf} health.",
+  "Needs you",
+  "Things to watch",
+  "Nothing needs you right now.",
+  "{left} of {limit} Ask AI questions left today.",
+  "Alert me below",
+  "Safe",
+  "Balanced",
+  "Tight",
+  "Preview",
+  "Preview alert",
+  "Stop preview",
+  "Dismiss",
+  "Connect a wallet to see what needs you.",
+  "Liquidation {hf}",
+  "Your alert",
+] as const

@@ -13,7 +13,8 @@ import { formatPercent } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
-function formatTokenQuantity(value: number, symbol: string) {
+export function formatTokenQuantity(value: number, symbol: string) {
+  if (!Number.isFinite(value)) return `— ${symbol}`
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
   const unit = compactUnit(value, 2)
   if (unit) return `${(value / unit.divisor).toFixed(2)}${unit.suffix} ${symbol}`

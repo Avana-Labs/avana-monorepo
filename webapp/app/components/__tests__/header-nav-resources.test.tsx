@@ -63,7 +63,7 @@ describe("Resources links in Settings", () => {
       expect(link).toHaveAttribute("target", "_blank")
       expect(link.querySelector("svg")).not.toBeNull()
     }
-    expect(screen.getByRole("link", { name: "Explorer" })).toHaveAttribute("href", "https://etherscan.io")
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "https://avana.cc")
   })
 
   it("sits in the Settings sections that the gear panel and the phone menu both render", () => {

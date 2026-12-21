@@ -90,61 +90,78 @@ function renderLoopTab() {
   )
 }
 
-// P23: the Loop tab's positions in the /borrow list table, with Loop's own columns.
+// lp-row-final: the Loop tab's loops in the Portfolio's LP table, sharing Borrow's row, card, bar and sentence.
 describe("Portfolio 2 Loop tab", () => {
-  it("lists every loop in one table under its header row, riskiest first, with no group card", () => {
+  it("lists every loop under Asset, Collateral and Net APY, riskiest first, with no group card", () => {
     renderLoopTab()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
-    const cells = within(tables[0]!).getAllByRole("columnheader")
-    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
-    const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
-    // M1: the columns that fit the page's main column whole; the leverage sits under the net APY.
-    expect(headers).toEqual(["#", "Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
-    // C49: a phone's one figure is picked from the column's menu, Net APY first.
-    expect(cells[3]!.querySelector("[data-testid=phone-figure-menu]")?.textContent).toBe("Net APY")
+    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     // Riskiest first: health 1.80 before 2.70.
     expect(rows[0]!.textContent).toContain("USDC / USDT")
     expect(rows[1]!.textContent).toContain("WETH / USDC")
-    expect(rows.map((row) => row.textContent).join(" ")).toContain("2.0×")
+    // Two lines: the pair, then the venue's logo and the loop's kind; the collateral over its debt; the net APY over
+    // its leverage.
+    const asset = within(rows[0]!).getByTestId("portfolio2-lp-asset")
+    expect(asset.textContent).toContain("Loop")
+    expect(within(asset).getByTestId("portfolio2-venue-icon")).toBeTruthy()
+    expect(within(rows[0]!).getByText("$10,000.00")).toBeTruthy()
+    expect(within(rows[0]!).getByText("Debt $5,000")).toBeTruthy()
+    expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
+    expect(within(rows[0]!).getByText("at 2.0×")).toBeTruthy()
+    expect(rows[0]).not.toHaveTextContent("Fee APR")
   })
 
-  it("ends each loop row on Loop, and opens Loop, Deleverage and its cards with Close under them", () => {
+  it("ends each loop row on one Loop button and a chevron; its card keeps the same button and menu", () => {
     renderLoopTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getByRole("link", { name: /^Loop$/ }).getAttribute("href")).toContain("/actions/loop/loop")
-    expect(within(row).queryByRole("link", { name: /Deleverage/ })).toBeNull()
-    fireEvent.click(within(row).getAllByRole("button")[0]!)
-    const actions = screen.getByTestId("portfolio2-account-actions")
-    expect(within(actions).getByRole("link", { name: /^Loop$/ }).getAttribute("href")).toContain("/actions/loop/loop")
-    expect(within(actions).getByRole("link", { name: /Deleverage/ }).getAttribute("href")).toContain(
-      "/actions/loop/deleverage",
-    )
-    expect(screen.getByRole("heading", { level: 4, name: "Credit Health" })).toBeTruthy()
-    expect(screen.getByRole("heading", { level: 4, name: "Borrowing Power" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Close" }).getAttribute("href")).toContain("/actions/loop/close")
+    expect(within(row).getAllByRole("link")).toHaveLength(1)
+    expect(within(row).getByRole("link", { name: "Loop" }).getAttribute("href")).toContain("/actions/loop/loop")
+    fireEvent.click(row)
+    const card = screen.getByTestId("portfolio2-lp-card")
+    expect(screen.queryByText("Credit Health")).toBeNull()
+    const actions = within(card).getByTestId("portfolio2-account-actions")
+    // The card's buttons only on a phone, where the row has none; from md they are the Loop button's menu.
+    expect(actions.className.split(/\s+/)).toContain("md:hidden")
+    expect(within(actions).getByRole("link", { name: "Loop" })).toBeTruthy()
+    expect(within(row).getByRole("button", { name: /^Manage / })).toBeTruthy()
+    expect(within(actions).getByRole("button", { name: /^Manage / })).toBeTruthy()
   })
 
-  // M1: no width scrolls the table. Below sm a loop keeps its Asset and its net APY, right-aligned with the
-  // position's value under it; the collateral and health factor come back from sm; from xl the row ends on Loop.
-  it("fits its loops whole at every width: on a phone, #, the asset, then the net APY", () => {
+  // The table never scrolls: on a phone each loop stacks as a card.
+  it("stacks its loops as cards on a phone, the button giving way to the chevron", () => {
     renderLoopTab()
     const table = screen.getAllByRole("table")[0]!
-    expect(table.className).toContain("!min-w-0")
-    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
-    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[0]).toContain("sm:max-xl:hidden")
-    expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-sm:text-right")
-    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[4]).toContain("max-sm:hidden")
-    expect(headers[5]).toContain("max-xl:hidden")
+    expect(table.className.split(/\s+/)).toContain("max-md:block")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).queryByText(/^Position \$/)).toBeNull()
-    expect(within(row).getByText(/^at \d\.\d×$/).className).toContain("max-sm:hidden")
+    expect(row.className).toContain("max-md:flex")
+    expect(within(row).getByRole("link", { name: "Loop" }).closest(".max-md\\:hidden")).not.toBeNull()
+  })
+
+  // $10,000 collateral, $5,000 GHO debt at 5%, 0.79% fee APR, 90% collateral factor, no liquidation threshold reported.
+  it("fills the loop's card and bases its sentence's net on the deposit", () => {
+    renderLoopTab()
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const card = screen.getByTestId("portfolio2-lp-card")
+    const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
+    expect(cell("Health").textContent).toBe("1.80Moderate")
+    expect(cell("Leverage").textContent).toBe("2.0×")
+    // $5,000 of the $9,000 limit.
+    expect(cell("Used").textContent).toBe("$5,00055.6%")
+    expect(cell("Fee APR").textContent).toBe("+0.79%")
+    expect(cell("Borrow APR").textContent).toBe("\u22125.00%")
+    // No threshold reported: the bar draws no tick, and the legend says so with a dash.
+    expect(within(card).queryByTestId("portfolio2-lp-bar-tick")).toBeNull()
+    expect(card).toHaveTextContent("Liquidation at —")
+    expect(card).toHaveTextContent("Debt 50% of collateral")
+    // $79 earned, $250 paid, over the $5,000 deposit: −3.42%.
+    expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
+      "Each year you earn $79.00 in fees and pay $250.00 in interest: net \u22123.42% on your deposit.",
+    )
   })
 
   it("opens on four figures, as the Earn tab does: equity, net APR, collateral and the lowest health factor", () => {

@@ -17,6 +17,8 @@ export type HomeCollateralPool = {
   name: string
   venue: string
   category: string
+  /** The pool's fee tier as its market lists it ("0.05%"); absent where the market names none. */
+  feeTier?: string
   collateralUsd: number
   /** This pool's own pledged LP; `collateralUsd` is the credit shared across its group. */
   ownCollateralUsd?: number

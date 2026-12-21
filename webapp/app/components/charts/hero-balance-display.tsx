@@ -91,7 +91,8 @@ export function HeroBalanceDisplay({
   className,
   valueMorph = false,
   valuePending = false,
-}: HeroBalanceDisplayProps & { valueMorph?: boolean; valuePending?: boolean }) {
+  deltaPending = false,
+}: HeroBalanceDisplayProps & { valueMorph?: boolean; valuePending?: boolean; deltaPending?: boolean }) {
   return (
     <div className={cn("space-y-1.5", className)}>
       {label ? (
@@ -129,7 +130,16 @@ export function HeroBalanceDisplay({
         </MaybeHereFigure>
         {valueSuffix}
       </div>
-      {hidden ? (
+      {deltaPending ? (
+        // The change line's place while the history loads: an unseen line of its own type holds its exact height under
+        // the bar, so the figures under it never move when it lands.
+        <div className="relative flex items-center" data-testid="hero-delta-pending">
+          <span aria-hidden className="invisible text-[13px] tabular-nums">
+            0
+          </span>
+          <Skeleton className="absolute left-0 h-3 w-28 rounded-xs" />
+        </div>
+      ) : hidden ? (
         <span className="text-[13px] text-muted-foreground">••••••••</span>
       ) : delta === undefined ? null : (
         <HeroDeltaText

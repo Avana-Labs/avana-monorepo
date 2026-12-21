@@ -1243,6 +1243,8 @@ export default defineSchema({
     debtIndexRay: v.string(),
     borrowRateWad: v.string(),
     principalBorrowedUsd6: v.string(),
+    /** The debt token's USD6 price at borrow: USD ÷ this is the debt in token units. Absent on older rows. */
+    priceAtBorrowUsd6: v.optional(v.string()),
     updatedAt: v.number(),
   })
     .index("by_wallet", ["wallet"])
@@ -1434,6 +1436,8 @@ export default defineSchema({
     readIds: v.array(v.string()),
     readThrough: v.number(),
     clearedThrough: v.number(),
+    /** Until when the drawer's "Preview alert" shows the critical banner on the riskiest position. */
+    previewUntil: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_wallet", ["wallet"]),
 

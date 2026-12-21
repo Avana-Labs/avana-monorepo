@@ -53,8 +53,8 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     // The Featured cards' figure (#28): without swap fees yet it is the borrow cost at the quoted leverage.
     apy: pct(market.netApyAtMax),
     apyLabel: "Net APY",
-    // The leverage the Net APY is quoted at (the target health factor's), not the liquidation edge.
-    partnerRewards: `${(market.targetLeverage ?? maxLeverage).toFixed(2)}x`,
+    // The market's achievable max multiple; the Net APY stays quoted at its own (capped) leverage.
+    partnerRewards: `${maxLeverage.toFixed(2)}x`,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),
@@ -66,6 +66,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     ...(market.poolMarketLabel ? { poolMarketLabel: market.poolMarketLabel } : {}),
     ...(market.poolFeeTier ? { poolFeeTier: market.poolFeeTier } : {}),
     tvlUsd: market.tvlUsd,
+    poolSlug: market.poolSlug,
   }
 }
 

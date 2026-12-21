@@ -81,6 +81,7 @@ import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenI
 import {
   pledgeAmountUsd6,
   pledgeFillAmount,
+  debtUnitPriceUsd6,
   repayMaxFillAmount,
   repayUsdForTokenAmount,
   resolveClaimPositions,
@@ -89,7 +90,8 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
-import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { grantMarketLp, testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { chainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
@@ -606,7 +608,7 @@ export function BorrowActionPageClient({
   // async preview) so the "Outstanding debt" hint and Max show on the empty step too.
   const repayDebtHint = useMemo(() => {
     if (kind !== "repay" || !debtPosition) return null
-    const priceUsd = usd6ToNumber(session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n)
+    const priceUsd = usd6ToNumber(debtUnitPriceUsd6(session.state, debtPosition))
     const debtUsd = usd6ToNumber(currentDebtValueUsd6(debtPosition))
     const maxTokens = priceUsd > 0 ? debtUsd / priceUsd : debtUsd
     const symbol = session.state.assets[debtPosition.assetId]?.symbol
@@ -718,6 +720,22 @@ export function BorrowActionPageClient({
       () => setLpMint({ marketId, state: "failed" }),
     )
   }, [getLp, marketId])
+  // The testnet's Get LP: the faucet mints this market's LP to a funded wallet (no "No LP yet" dead end, 20 Dec 2026).
+  const faucetLpMarket = useMemo(
+    () => (lpSource === "faucet" && walletId ? chainBorrowRefs(walletId)?.markets?.find((m) => m.poolSlug === marketId) : undefined),
+    [lpSource, walletId, marketId],
+  )
+  const handleFaucetLp = useCallback(() => {
+    if (!faucetLpMarket || !walletId || !marketId) return
+    setLpMint({ marketId, state: "pending" })
+    grantMarketLp(walletId, faucetLpMarket).then(
+      () => {
+        setLpMint(null)
+        setLpRefresh((n) => n + 1)
+      },
+      () => setLpMint({ marketId, state: "failed" }),
+    )
+  }, [faucetLpMarket, walletId, marketId])
   const lpMintState = lpMint?.marketId === marketId ? lpMint.state : null
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
@@ -732,6 +750,17 @@ export function BorrowActionPageClient({
     },
     [session.state.accounts, supplyItems, walletId],
   )
+
+  // The wallet holds this pair's LP on another Spoke of the venue: Pledge opens on that LP instead of "No LP yet" (S3).
+  const samePairItemId = useMemo(() => {
+    if (!lpMissing) return null
+    const name = session.state.markets[marketId]?.display.name?.trim().toLowerCase()
+    const match = supplyItems.find((item) => session.state.markets[item.id]?.display.name?.trim().toLowerCase() === name)
+    return match?.id ?? null
+  }, [lpMissing, marketId, session.state.markets, supplyItems])
+  useEffect(() => {
+    if (samePairItemId) selectSupplyMarket(samePairItemId)
+  }, [samePairItemId, selectSupplyMarket])
 
   const assetSymbol = useMemo(() => {
     if (kind === "remove" || kind === "supply") {
@@ -1064,7 +1093,7 @@ export function BorrowActionPageClient({
     }
 
     if (kind === "repay") {
-      const repay = debtPosition ? repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount) : null
+      const repay = debtPosition ? repayUsdForTokenAmount(session.state, debtPosition, safeAmount) : null
       if (safeAmount <= 0 || !debtPosition || !repay) {
         setPreviewUi(null)
         return undefined
@@ -1358,7 +1387,7 @@ export function BorrowActionPageClient({
       } else if (kind === "repay") {
         if (!debtPosition) throw new Error("No debt selected")
         // Typed amount is a debt-token quantity; the engine repays a USD value.
-        const repay = repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount)
+        const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount)
         if (!repay) throw new Error("Missing repay-asset price")
         intent = session.createIntent({
           type: "repay",
@@ -1435,7 +1464,7 @@ export function BorrowActionPageClient({
           walletBalanceUsd,
         })
       } else if (kind === "repay" && debtPosition) {
-        const repay = repayUsdForTokenAmount(session.state, debtPosition.assetId, safeAmount)
+        const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount)
         if (!repay) throw new Error("Missing repay-asset price")
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
@@ -1600,7 +1629,7 @@ export function BorrowActionPageClient({
     if (kind === "repay" && debtPosition) {
       const debtUsd6 = currentDebtValueUsd6(debtPosition)
       if (debtUsd6 <= 0n) return
-      setAmount(repayMaxFillAmount(debtUsd6, session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n))
+      setAmount(repayMaxFillAmount(debtUsd6, debtUnitPriceUsd6(session.state, debtPosition)))
       return
     }
     if (kind === "supply") {
@@ -1810,13 +1839,20 @@ export function BorrowActionPageClient({
         { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {
-            ...(lpSource === "faucet" && walletFunded ? { reason: t(STATUS_LINES.noLp) } : {}),
+            ...(lpSource === "faucet" && walletFunded && !faucetLpMarket ? { reason: t(STATUS_LINES.noLp) } : {}),
             // Get LP that failed is worth running again: the button reads "Try again" and runs it.
-            retry: lpMintState === "failed" && lpSource === "venue-pools" && getLp ? handleGetLp : null,
+            retry:
+              lpMintState === "failed" && lpSource === "venue-pools" && getLp
+                ? handleGetLp
+                : lpMintState === "failed" && lpSource === "faucet" && walletFunded && faucetLpMarket
+                  ? handleFaucetLp
+                  : null,
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
-              lpMintState === "failed" && lpSource === "venue-pools" && getLp
+              lpMintState === "failed" && (lpSource === "venue-pools" ? getLp : lpSource === "faucet" && walletFunded && faucetLpMarket)
                 ? null
+                : lpSource === "faucet" && walletFunded && faucetLpMarket
+                ? { label: t("Get LP"), onSelect: handleFaucetLp, pending: lpMintState === "pending" }
                 : lpSource === "faucet" && walletFunded
                 ? null
                 : lpSource === "faucet"

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -63,13 +63,14 @@ describe("SwapPageClient", () => {
     expect(screen.getByLabelText("Buy")).toBeInTheDocument()
   })
 
-  it("searches supported assets in the receive picker", async () => {
+  it("lists the supported assets in the receive picker, with no search field", async () => {
     await import("../swap-asset-picker-dialog")
     renderSwap()
 
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-    fireEvent.change(await screen.findByLabelText("Search tokens"), { target: { value: "chain" } })
-    fireEvent.click(screen.getByText("Chainlink").closest("button")!)
+    const dialog = await screen.findByRole("dialog", { name: "Select a token" })
+    expect(within(dialog).queryByRole("textbox")).toBeNull()
+    fireEvent.click(within(dialog).getByText("Chainlink").closest("button")!)
 
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("LINK")
   })

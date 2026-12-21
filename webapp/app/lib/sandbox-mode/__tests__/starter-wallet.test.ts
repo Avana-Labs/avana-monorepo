@@ -3,7 +3,13 @@ import { beforeAll, describe, expect, it } from "vitest"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import { starterHistoryAt, starterUnpledgedLpIndex } from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
+import {
+  selectStarterMarkets,
+  STARTER_LIQUID_TOKENS,
+  STARTER_PLEDGED_POOLS,
+  starterPledgedUsd,
+  starterHistoryAt,
+} from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
 import { resolveProductRuntimeScope } from "@sandbox/app/lib/avana-session/product-runtime-scope"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
@@ -11,20 +17,44 @@ import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 let engine: SandboxEngine
 
+const seedRows = (): any[] => (Array.isArray(seed) ? seed : Object.values(seed as object).flat()).filter(Boolean)
+
 beforeAll(async () => {
   engine = await bootEngine({ seed: seed as never, wallet: SANDBOX_WALLET })
 }, 60_000)
 
 describe("Sandbox starter wallet", () => {
-  it("holds one unpledged starter LP to Pledge, besides pledged collateral to Borrow against", async () => {
+  it("holds about half of every Borrow pool table as wallet LP, some also pledged", async () => {
     const buckets = (await engine.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })) as any
     const unpledged = buckets.borrow.filter((row: any) => row.state === "poolAvailable")
     const pledged = buckets.borrow.filter((row: any) => row.state === "collateral")
-    expect(unpledged).toHaveLength(1)
-    expect(unpledged[0].valueUsd).toBeGreaterThan(0)
-    expect(unpledged[0].amount).toBeGreaterThan(0)
-    expect(pledged.length).toBeGreaterThan(0)
-    expect(pledged.map((row: any) => row.marketId)).not.toContain(unpledged[0].marketId)
+    expect(pledged).toHaveLength(STARTER_PLEDGED_POOLS)
+    for (const row of unpledged) expect(row.valueUsd).toBeGreaterThan(0)
+    const held = new Set(unpledged.map((row: any) => row.marketId))
+    const groups = new Map<string, string[]>()
+    for (const pool of seedRows().filter((row) => row.scope === "pool")) {
+      groups.set(pool.spokeId, [...(groups.get(pool.spokeId) ?? []), pool.slug])
+    }
+    for (const [spoke, slugs] of groups) {
+      expect(slugs.filter((slug) => held.has(slug)).length, spoke).toBe(Math.ceil(slugs.length / 2))
+    }
+  })
+
+  it("holds about half the Earn assets in the wallet", async () => {
+    const lend = seedRows().filter((row) => row.scope === "lend").map((row) => row.slug)
+    const held = STARTER_LIQUID_TOKENS.filter((token) => lend.includes(token.id))
+    expect(held.length).toBeGreaterThanOrEqual(Math.floor(lend.length / 2))
+    expect(held.length).toBeLessThanOrEqual(Math.ceil(lend.length / 2) + 1)
+  })
+
+  it("picks every second pool and Loop by slug, and every Earn market", () => {
+    const markets = ["p-a", "p-b", "p-c", "q-a", "q-b", "m-a", "m-b"].map((slug) => ({
+      slug,
+      scope: slug.startsWith("m") ? "multiply" : "pool",
+      spokeId: slug[0],
+    }))
+    const picked = selectStarterMarkets([...markets, { slug: "usdc", scope: "lend" }]).map((m) => m.slug)
+    expect(picked.sort()).toEqual(["m-a", "p-a", "p-c", "q-a", "usdc"])
   })
 
   // The sixth starter Loop was dated a day after the claim: every starter leg sits before it, in order.
@@ -44,11 +74,10 @@ describe("Sandbox starter wallet", () => {
     expect(resolveProductRuntimeScope("/rewards")).toMatchObject({ walletSession: true, rewards: true })
   })
 
-  it("seeds an unpledged LP only when another leg stays pledged", () => {
-    expect(starterUnpledgedLpIndex(8)).toBe(7)
-    expect(starterUnpledgedLpIndex(2)).toBe(1)
-    expect(starterUnpledgedLpIndex(1)).toBe(-1)
-    expect(starterUnpledgedLpIndex(0)).toBe(-1)
+  it("pledges half of the first pools' LP and keeps the rest in the wallet", () => {
+    expect(starterPledgedUsd(0, 1, 100)).toBe(100)
+    expect(starterPledgedUsd(0, 45, 100)).toBe(50)
+    expect(starterPledgedUsd(STARTER_PLEDGED_POOLS, 45, 100)).toBe(0)
   })
 
   it("stakes only in the listed Umbrella reserves (GHO, USDC, USDT)", async () => {

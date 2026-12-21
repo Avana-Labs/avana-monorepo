@@ -8,6 +8,7 @@ import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { useAppSettings, type AlertSettings } from "@/app/lib/settings/app-settings"
 import { addReadIds, NOTIFICATION_FEED_LIMIT, withLocalReads, type NotificationRow } from "./notification-feed"
 
 /** The backend's cap on ids per `markRead` call. */
@@ -62,6 +63,17 @@ export function markReadOptimistically(store: OptimisticLocalStore, { wallet, id
   }
 }
 
+/**
+ * Settings → Alerts for the Sandbox engine's feed, which builds the feed on every read and so applies them itself (it
+ * takes them as an argument: a change re-reads the feed at once). On a chain the backend reads them from the wallet
+ * profile when it writes a notification, and its `list` takes no such argument.
+ */
+export function useSandboxAlertArgs(): { alerts?: AlertSettings } {
+  const sandbox = useIsSandbox()
+  const { alerts } = useAppSettings()
+  return useMemo(() => (sandbox ? { alerts } : {}), [alerts, sandbox])
+}
+
 export type NotificationFeed = {
   /** The wallet the feed belongs to: the signed-in wallet on a chain, always the Sandbox wallet in Sandbox. */
   wallet: string | null
@@ -78,9 +90,10 @@ export function useNotificationFeed(): NotificationFeed {
   const { authedWallet, isSignedIn } = useSiweAuth()
   // The Sandbox wallet is always connected, so the Sandbox never asks to connect one.
   const wallet = sandbox ? SANDBOX_WALLET_ADDRESS : isSignedIn && authedWallet ? authedWallet : null
+  const alerts = useSandboxAlertArgs()
   const served = useSharedQuery(
     api.wallet.notifications.list,
-    wallet ? { wallet, limit: NOTIFICATION_FEED_LIMIT } : "skip",
+    wallet ? { wallet, limit: NOTIFICATION_FEED_LIMIT, ...alerts } : "skip",
   ) as NotificationRow[] | null | undefined
   const local = useSyncExternalStore(
     subscribe,

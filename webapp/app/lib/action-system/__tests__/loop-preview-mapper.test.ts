@@ -121,16 +121,17 @@ describe("loop preview mappers", () => {
 
   // SQ4: a 1.5x → 3.8x loop on a held USDC/GHO position led Review and the receipt with "Collateral $40,201.10", beside
   // 74,536.76 GHO of debt, while Portfolio showed the $101,157.04 the loop left.
-  it("leads a loop on a held position with the collateral it leaves, or the collateral it adds", () => {
+  it("leads a loop on a held position with the debt it adds, or the collateral it adds", () => {
     const held = loopPreviewFixture({
       before: { ...preview.before, collateralValueUsd: 40_201.1, debtValueUsd: 13_400.5, leverage: 1.5 },
       after: { ...preview.after, collateralValueUsd: 101_157.04, debtValueUsd: 74_536.76, leverage: 3.8 },
     })
     const mapped = mapLoopPreviewToActionUi(held, options)
     const raised = withLoopExistingPositionAmount(mapped, held, null, identity)
-    expect(raised.amountTitle).toBe("Total collateral")
-    expect(raised.amountValue).toBe("$101,157.04")
-    expect(raised.amountUsd).toBe(101_157.04)
+    // S11: the collateral it leaves is the first row; the headline is the debt added (74,536.76 − 13,400.50).
+    expect(raised.amountTitle).toBe("Debt added")
+    expect(raised.amountValue).toBe("$61,136.26")
+    expect(raised.amountUsd).toBeCloseTo(61_136.26, 2)
     expect(raised.metrics).toBe(mapped.metrics)
 
     const topUp = withLoopExistingPositionAmount(mapped, held, 5_000, identity)

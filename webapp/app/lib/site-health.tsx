@@ -103,28 +103,39 @@ function useVisibleNow(intervalMs: number): number {
   return now
 }
 
+/** Failed chain checks in a row before the footer says Degraded: one rate-limited read during a faucet burst flipped it (S6). */
+export const CHAIN_FAILURES_BEFORE_DEGRADED = 2
+
 /**
- * Whether the active chain failed its last check, read through the client the wallet's balances and positions use;
- * checked again at each `now`. A chain without an RPC on this network has nothing to read, so it never fails.
+ * Whether the active chain failed its last checks (`CHAIN_FAILURES_BEFORE_DEGRADED` in a row), read through the client
+ * the wallet's balances and positions use; checked again at each `now`, and once more soon after a first failure. A
+ * chain without an RPC on this network has nothing to read, so it never fails.
  */
 function useChainUnreachable(enabled: boolean, now: number): boolean {
   const chainId = chainIds()[useActiveChainKey()]
-  const [result, setResult] = useState<{ chainId: number; failed: boolean } | null>(null)
+  const [result, setResult] = useState<{ chainId: number; failures: number } | null>(null)
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (result?.failures !== 1) return
+    const timer = window.setTimeout(() => setRetry((n) => n + 1), 10_000)
+    return () => window.clearTimeout(timer)
+  }, [result])
   useEffect(() => {
     const client = enabled ? chainPublicClient(chainId) : null
     if (!client) return
     let cancelled = false
     client.getBlockNumber().then(
       () => {
-        if (!cancelled) setResult({ chainId, failed: false })
+        if (!cancelled) setResult({ chainId, failures: 0 })
       },
       () => {
-        if (!cancelled) setResult({ chainId, failed: true })
+        if (!cancelled)
+          setResult((prev) => ({ chainId, failures: (prev?.chainId === chainId ? prev.failures : 0) + 1 }))
       },
     )
     return () => {
       cancelled = true
     }
-  }, [enabled, chainId, now])
-  return enabled && result?.chainId === chainId && result.failed
+  }, [enabled, chainId, now, retry])
+  return enabled && result?.chainId === chainId && result.failures >= CHAIN_FAILURES_BEFORE_DEGRADED
 }

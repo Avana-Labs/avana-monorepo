@@ -20,7 +20,7 @@ import {
   tokens,
   usd,
 } from "@avana/services-common/views";
-import { chainMarketKey, feeTierLabel } from "./format.ts";
+import { chainMarketKey } from "./format.ts";
 import type { MarketSnapshotRow, PageContent, PoolBorrowable, AllocationRow, InterestRateModel, Visual } from "./uiTypes.ts";
 
 export type WithSlug<T> = T & { readonly slug: string };

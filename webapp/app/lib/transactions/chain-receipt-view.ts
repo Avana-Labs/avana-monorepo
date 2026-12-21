@@ -1,14 +1,13 @@
 import { formatUnits, type Address, type Hex } from "viem"
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
-import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 import type { ReceiptActionKind } from "./decode-action"
-import { shortAddress, type ResolvedAction, type ResolvedAmount } from "./resolve-action"
+import type { ResolvedAction, ResolvedAmount } from "./resolve-action"
 
 /**
- * The chain-mode receipt in the shape the Sandbox receipt already renders (`TransactionReceipt`), so both modes look
- * the same: the action and its amounts in the card, the transaction's own facts (confirmations, addresses, gas) in
- * the rows below it.
+ * The chain-mode receipt in the one receipt every action ends on (`ActionSuccessStage`, compact): "<Verb> successful",
+ * the action's token (a pool's two), its amount and, for a swap, what it received, and the hash. The transaction's own
+ * facts (confirmations, addresses, gas) are one click away on the block explorer.
  */
 
 /** What the chain says about the transaction itself, whatever it did. */
@@ -69,11 +68,8 @@ export function chainReceiptView(input: {
   /** The kind named from the calldata while the logs are not there yet (a pending transaction). */
   pendingKind?: ReceiptActionKind
   priceOf: (symbol: string) => number | undefined
-  formatUsd: (usd: number) => string
-  nativeSymbol?: string
-}): { data: TransactionReceiptData; details: ActionMetricRow[] } {
-  const { facts, action, priceOf, formatUsd } = input
-  const nativeSymbol = input.nativeSymbol ?? "ETH"
+}): TransactionReceiptData {
+  const { facts, action, priceOf } = input
   const kind = action?.kind ?? input.pendingKind ?? "transaction"
   const verb = VERB[kind]
   const amounts = action?.amounts ?? []
@@ -103,7 +99,7 @@ export function chainReceiptView(input: {
     amountLabel = `#${action.nft.tokenId}`
   }
 
-  const data: TransactionReceiptData = {
+  return {
     tone: facts.status === "pending" ? "pending" : facts.status === "reverted" ? "failed" : "confirmed",
     statusLabel: facts.status === "pending" ? "Pending" : facts.status === "reverted" ? "Failed" : "Confirmed",
     title,
@@ -113,8 +109,11 @@ export function chainReceiptView(input: {
         : facts.status === "reverted"
           ? "The transaction reverted."
           : swap
-            ? `${labelOf(first)} swapped for ${labelOf(second)}`
-            : null,
+            ? `${labelOf(first)} swapped for ${labelOf(second)}.`
+            : confirmed && amountLabel
+              ? // Every action's own receipt: "<amount> processed." (mapBorrowSuccessToActionUi).
+                `${amountLabel} processed.`
+              : null,
     symbol: showsPair ? pair[0] : (first?.token.symbol ?? ""),
     ...(showsPair ? { pairSymbol: pair[1] } : {}),
     amountRowLabel,
@@ -127,25 +126,6 @@ export function chainReceiptView(input: {
     block: facts.blockNumber === null ? null : Number(facts.blockNumber),
     dateMs: facts.timestampMs,
     hash: facts.hash,
+    compact: true,
   }
-
-  const details: ActionMetricRow[] = []
-  if (facts.confirmations !== null) {
-    details.push({ id: "confirmations", label: "Confirmations", value: facts.confirmations.toLocaleString("en-US") })
-  }
-  details.push({ id: "from", label: "From", value: shortAddress(facts.from) })
-  if (facts.to) details.push({ id: "to", label: "To", value: shortAddress(facts.to) })
-  if (action?.market?.spoke) details.push({ id: "spoke", label: "Spoke", value: shortAddress(action.market.spoke) })
-  if (facts.gasUsed !== null) details.push({ id: "gas-used", label: "Gas used", value: facts.gasUsed.toLocaleString("en-US") })
-  if (facts.feeWei !== null) {
-    const native = Number(formatUnits(facts.feeWei, 18))
-    const price = priceOf(nativeSymbol) ?? priceOf(`W${nativeSymbol}`)
-    const fee = formatTokenAmount(native, nativeSymbol)
-    details.push({
-      id: "network-fee",
-      label: "Network fee",
-      value: price === undefined ? fee : `${fee} (${formatUsd(native * price)})`,
-    })
-  }
-  return { data, details }
 }

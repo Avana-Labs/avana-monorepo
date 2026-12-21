@@ -1,14 +1,27 @@
 "use client"
 
-import Link from "next/link"
-import { useMemo, useState } from "react"
-import { ArrowLeft } from "@/app/components/icons"
+import { useCallback, useMemo, useState } from "react"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
-import { RecentActivity } from "@/app/dashboard/recent-activity"
+import {
+  inferActivityTokenSymbol,
+  inferActivityTokenSymbols,
+  kindLabel,
+  RecentActivity,
+} from "@/app/dashboard/recent-activity"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { MarketFiltersBar, MarketFiltersEmptyState } from "@/app/lib/ui/market-filters"
+import {
+  buildAssetOptions,
+  EMPTY_MARKET_FILTERS,
+  matchesMarketFilters,
+  type FilterableItem,
+  type FilterOption,
+  type MarketFilterState,
+} from "@/app/lib/markets/filters"
+import { PAGE_TITLE_CLASS, TAB_CLASS, TAB_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 /** The full page's rows a page. */
 export const ACTIVITY_PAGE_ROWS = 20
@@ -27,19 +40,68 @@ export function activityRowMatches(filter: ActivityFilterId, row: Pick<Portfolio
   return row.product === filter
 }
 
+/** A row's tokens: a pool's pair, else its one token. */
+function rowSymbols(row: PortfolioActivityRow): string[] {
+  return inferActivityTokenSymbols(row) ?? [inferActivityTokenSymbol(row)]
+}
+
+/** A row as the shared filter bar reads it: no chain (the feed is one network's), its action as the "market". */
+export function activityFilterItem(row: PortfolioActivityRow): FilterableItem {
+  return {
+    chains: [],
+    hub: "",
+    markets: [kindLabel(row)],
+    assets: rowSymbols(row).map((symbol) => symbol.toUpperCase()),
+  }
+}
+
+/** The search: the row's labels, its action and its tokens. */
+export function activityRowSearchMatches(row: PortfolioActivityRow, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  return [row.primaryLabel, row.secondaryLabel, kindLabel(row), ...rowSymbols(row)].join(" ").toLowerCase().includes(q)
+}
+
+const NO_ROWS: readonly PortfolioActivityRow[] = []
+
 /**
- * The wallet's whole Activity: the Portfolio rail's rows (same feed, same receipts), twenty a page under the numbered
- * pager, filtered by product.
+ * The wallet's whole Activity, a page of its own like Rewards: the title, the product tabs, the Earn and Borrow pages'
+ * filter bar (actions, assets, a search), then the Portfolio rail's rows under their day, twenty a page.
  */
 export function ActivityPageClient() {
   const { t } = useTranslation()
   const { rows, walletId } = useSessionActivityRows()
-  const [filter, setFilter] = useState<ActivityFilterId>("all")
-  const rowFilter = useMemo(
-    () => (filter === "all" ? undefined : (row: PortfolioActivityRow) => activityRowMatches(filter, row)),
-    [filter],
+  const [tab, setTab] = useState<ActivityFilterId>("all")
+  const [filters, setFilters] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
+  const [search, setSearch] = useState("")
+  const [feedRows, setFeedRows] = useState<readonly PortfolioActivityRow[]>(NO_ROWS)
+  const onFeedRows = useCallback((next: readonly PortfolioActivityRow[]) => setFeedRows(next), [])
+
+  // The options and their counts come from the chosen tab's rows.
+  const tabRows = useMemo(() => feedRows.filter((row) => activityRowMatches(tab, row)), [feedRows, tab])
+  const filterItems = useMemo(() => tabRows.map(activityFilterItem), [tabRows])
+  const actionOptions = useMemo<FilterOption[]>(() => {
+    const labels = [...new Set(tabRows.map((row) => kindLabel(row)))].sort((a, b) => a.localeCompare(b, "en"))
+    return labels.map((label) => ({ id: label, label }))
+  }, [tabRows])
+  const assetOptions = useMemo(
+    () => buildAssetOptions(tabRows.flatMap((row) => rowSymbols(row).map((symbol) => ({ symbol })))),
+    [tabRows],
   )
-  const filters: { id: ActivityFilterId; label: string }[] = [
+
+  const narrowed = tab !== "all" || search.trim() !== "" || filters.markets.length > 0 || filters.assets.length > 0
+  const rowFilter = useMemo(
+    () =>
+      narrowed
+        ? (row: PortfolioActivityRow) =>
+            activityRowMatches(tab, row) &&
+            matchesMarketFilters(activityFilterItem(row), filters) &&
+            activityRowSearchMatches(row, search)
+        : undefined,
+    [filters, narrowed, search, tab],
+  )
+
+  const tabs: { id: ActivityFilterId; label: string }[] = [
     { id: "all", label: t("All") },
     { id: "swap", label: t("Swap") },
     { id: "lend", label: t("Earn") },
@@ -49,27 +111,55 @@ export function ActivityPageClient() {
   ]
 
   return (
-    <section aria-labelledby="activity-page-title" data-testid="activity-page">
-      <Link
-        href="/portfolio"
-        className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden className="size-4" />
-        {t("Portfolio")}
-      </Link>
-      <h1 id="activity-page-title" className={SECTION_TITLE_CLASS}>
-        {t("Activity")}
-      </h1>
-      <UnderlineTabStrip
-        items={filters}
-        value={filter}
-        onChange={setFilter}
-        ariaLabel={t("Activity filters")}
-        className="mt-4"
-        listClassName="w-max gap-6"
+    <section aria-labelledby="activity-page-title" data-testid="activity-page" className="flex flex-col gap-6">
+      <div>
+        <h1 id="activity-page-title" className={cn(PAGE_TITLE_CLASS, "mb-6")}>
+          {t("Activity")}
+        </h1>
+        <UnderlineTabStrip
+          items={tabs}
+          value={tab}
+          onChange={setTab}
+          ariaLabel={t("Activity filters")}
+          listClassName={TAB_LIST_CLASS}
+          tabClassName={TAB_CLASS}
+        />
+      </div>
+      <MarketFiltersBar
+        items={filterItems}
+        value={filters}
+        onChange={setFilters}
+        marketOptions={actionOptions}
+        assetOptions={assetOptions}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={t("Search activity")}
+        showChains={false}
+        marketsTitle="Actions"
       />
-      <div className="mt-2">
-        <RecentActivity rows={rows} walletId={walletId} pageSize={ACTIVITY_PAGE_ROWS} filter={rowFilter} />
+      <div className="overflow-hidden rounded-radius-md border border-border">
+        <RecentActivity
+          rows={rows}
+          walletId={walletId}
+          pageSize={ACTIVITY_PAGE_ROWS}
+          filter={rowFilter}
+          groupByDate
+          onFeedRows={onFeedRows}
+          emptyState={
+            feedRows.length > 0 ? (
+              <MarketFiltersEmptyState
+                message={t("No activity matches these filters.")}
+                onClear={() => {
+                  setFilters(EMPTY_MARKET_FILTERS)
+                  setSearch("")
+                  setTab("all")
+                }}
+              />
+            ) : (
+              <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No recent activity.")}</p>
+            )
+          }
+        />
       </div>
     </section>
   )

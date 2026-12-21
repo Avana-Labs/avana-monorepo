@@ -2,20 +2,22 @@
 
 import Link from "next/link"
 import { Check, X } from "@/app/components/icons"
-import { getHealthStatus, type HomeCollateralPool } from "@/app/lib/home-view-model"
+import { getHealthStatus } from "@/app/lib/home-view-model"
 import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { heroVenueLabel } from "@/app/components/hero-contract-line"
+import { venueIdentity } from "@/app/lib/detail-page/identity-tones"
+import { formatLpPoolDetail } from "@/app/lib/lend-system/market-labels"
+import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-// The Swap "Select a token" picker's shape (Josue, 17 Dec): its 420 px width and tall list, on every Home pool picker.
-// Mirror the search-command popup exactly so the pickers share its look/feel.
+// The Swap "Select a token" picker's shape (Josue, 17 Dec): its 380 px width, on every Home pool picker. The box fits
+// its rows up to its cap, then the list scrolls (Josue, 21 Dec: no empty block under the last row).
 const PICKER_CONTENT_CLASS =
-  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
+  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
 const SECTION_LABEL_CLASS = "px-3 pb-1 pt-3 text-[14px] font-normal leading-5 text-muted-foreground"
 
@@ -69,18 +71,6 @@ export function PoolPickerDialog({
   // Headers only when both kinds of row are listed.
   const grouped = pledged.length > 0 && inWallet.length > 0
 
-  // Rows with the same pair ("USDC / USDT" three times: a v3 and two v4 LPs) say which is which (#43).
-  const nameCounts = new Map<string, number>()
-  for (const row of rows) nameCounts.set(row.pool.name, (nameCounts.get(row.pool.name) ?? 0) + 1)
-  // The second line names the venue once, then the fee tier when the same pair repeats ("0.30%"), else the Max LTV;
-  // never the venue twice or an internal market id ("#et-1-1").
-  const detailLine = (pool: HomeCollateralPool) => {
-    const fee = (nameCounts.get(pool.name) ?? 0) > 1 ? pool.category?.match(/\d+(?:\.\d+)?%/)?.[0] : undefined
-    const tail = fee ?? `${t("Max LTV")} ${pool.maxLtv}%`
-    const venue = heroVenueLabel(pool.venue)
-    return venue ? `${venue} · ${tail}` : tail
-  }
-
   const renderRow = (row: CollateralPickerRow) => {
     const { pool } = row
     const isSelected = pool.id === selectedPoolId
@@ -90,6 +80,11 @@ export function PoolPickerDialog({
     const status = getHealthStatus(hf)
     // A pool whose figure is the credit shared across its group (e.g. every Uniswap v2 pool), not LP held in it.
     const sharedCredit = !isWallet && pool.ownCollateralUsd === 0 && pool.collateralUsd > 0
+    // Josue (21 Dec): two short lines, never cut. The pair alone, then the venue's logo and the pool's kind and fee
+    // tier ("v3 · 0.30%", "80/20 weighted"); the Max LTV is on the review step.
+    const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category })
+    const detail = formatLpPoolDetail(label.detail, t)
+    const venueLogo = venueIdentity(pool.venue).logoSrc
 
     return (
       <button
@@ -107,24 +102,28 @@ export function PoolPickerDialog({
       >
         <PairVisual visuals={pool.visuals} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[16px] font-medium leading-6 text-foreground">{pool.name}</span>
-          <span className="truncate text-[13px] leading-5 text-muted-foreground">
-            {detailLine(pool)}
+          <span className="whitespace-nowrap text-[16px] font-medium leading-6 text-foreground">{label.pair}</span>
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted-foreground">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local logo in a fixed box, as the venue chips draw it */}
+            <img src={venueLogo} alt="" aria-hidden width={14} height={14} className="size-3.5 shrink-0 rounded-full object-contain" />
+            {detail}
           </span>
         </div>
-        <div className="flex flex-col items-end">
-          <span className="font-data text-[16px] font-medium leading-6 tabular-nums">
+        <div className="flex shrink-0 flex-col items-end">
+          <span
+            className="whitespace-nowrap font-data text-[16px] font-medium leading-6 tabular-nums"
+            // The credit shared across the pool's group, not LP held in it: said on hover, so the row keeps two lines.
+            title={sharedCredit ? t("Shared credit") : undefined}
+          >
             {known ? compact(row.valueUsd ?? 0) : "—"}
+            {sharedCredit ? <span className="sr-only"> {t("Shared credit")}</span> : null}
           </span>
-          {sharedCredit ? (
-            <span className="text-[11px] leading-4 text-muted-foreground">{t("Shared credit")}</span>
-          ) : null}
           {isWallet ? (
             <span className="text-[11px] font-normal leading-4 text-muted-foreground">{t("Pledge")}</span>
           ) : (
             <span
               className={cn(
-                "inline-flex items-center gap-1 text-[11px] font-normal leading-4",
+                "inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-normal leading-4",
                 known ? status.textClass : "text-muted-foreground",
               )}
             >
@@ -153,13 +152,8 @@ export function PoolPickerDialog({
           </button>
         </div>
 
-        <div
-          // An empty list fits its one line instead of a tall blank panel.
-          className={cn(
-            rows.length === 0 ? "max-h-[min(560px,calc(100dvh-160px))]" : "h-[min(560px,calc(100dvh-160px))]",
-            "overflow-y-auto px-2 pb-2 pt-1",
-          )}
-        >
+        {/* The list is as tall as its rows, up to the box's cap; then it scrolls. */}
+        <div className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{emptyLabel}</p>
           ) : null}

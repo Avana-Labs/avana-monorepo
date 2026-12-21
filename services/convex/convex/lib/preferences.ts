@@ -21,7 +21,13 @@ export const alertSettingsValidator = v.object({
   rewardsReady: v.boolean(),
   rateChanges: v.boolean(),
   transactionUpdates: v.boolean(),
+  /** Per-position alert levels the wallet set in the notifications drawer: position key and health factor. */
+  positions: v.optional(v.array(v.object({ key: v.string(), below: v.number() }))),
 });
+
+/** Per-position alert levels kept per wallet, and the longest position key. */
+export const MAX_POSITION_ALERTS = 50;
+export const POSITION_ALERT_KEY_MAX = 120;
 
 export interface AlertSettings {
   readonly healthFactorBelow: number;
@@ -29,6 +35,7 @@ export interface AlertSettings {
   readonly rewardsReady: boolean;
   readonly rateChanges: boolean;
   readonly transactionUpdates: boolean;
+  readonly positions?: Array<{ key: string; below: number }>;
 }
 
 export const DEFAULT_ALERTS: AlertSettings = { healthFactorBelow: 1.5, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true };
@@ -91,8 +98,28 @@ export function sanitizeStoredPreferences<T extends { slippageBps?: number; dead
     if (Number.isFinite(out.deadlineMinutes)) out.deadlineMinutes = clampInt(out.deadlineMinutes, DEADLINE_MINUTES_RANGE.min, DEADLINE_MINUTES_RANGE.max);
     else delete out.deadlineMinutes;
   }
-  if (out.alerts) out.alerts = { ...out.alerts, healthFactorBelow: healthThreshold(out.alerts.healthFactorBelow) };
+  if (out.alerts) {
+    const { positions, ...rest } = out.alerts;
+    const kept = positions ? sanitizePositionAlerts(positions) : undefined;
+    out.alerts = { ...rest, healthFactorBelow: healthThreshold(rest.healthFactorBelow), ...(kept ? { positions: kept } : {}) };
+  }
   return out;
+}
+
+/** Per-position alert levels: known thresholds, short keys, one entry per key, at most 50. */
+export function sanitizePositionAlerts(list: ReadonlyArray<{ readonly key: string; readonly below: number }>): Array<{ key: string; below: number }> {
+  const seen = new Map<string, number>();
+  for (const { key, below } of list) {
+    const k = typeof key === "string" ? key.trim() : "";
+    if (!k || k.length > POSITION_ALERT_KEY_MAX || !Number.isFinite(below)) continue;
+    seen.set(k, healthThreshold(below));
+  }
+  return [...seen].slice(-MAX_POSITION_ALERTS).map(([key, below]) => ({ key, below }));
+}
+
+/** The alert level of one position: its own when set, else the wallet's. */
+export function positionAlertBelow(alerts: AlertSettings, key: string): number {
+  return alerts.positions?.find((p) => p.key === key)?.below ?? alerts.healthFactorBelow;
 }
 
 /** The wallet's manual slippage in bps, or null for Auto (0 or absent). */

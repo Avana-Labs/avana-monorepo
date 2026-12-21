@@ -363,14 +363,20 @@ export function withLoopExistingPositionAmount(
   t: Translate,
 ): ActionPreviewUi {
   const adding = addUsd != null && addUsd > 0
+  // A leverage-only change leads with what it changes, the debt it adds; the collateral it leaves is the first row
+  // below ("Total collateral $40.2K → $58.84K"). Leading with the collateral read as the loop's size (Sepolia run S11).
+  const debtAddedUsd = preview.allowed ? preview.after.debtValueUsd - preview.before.debtValueUsd : 0
+  const leadsWithDebt = !adding && debtAddedUsd > 0
   const amountUsd = adding
     ? addUsd
-    : preview.allowed
-      ? preview.after.collateralValueUsd
-      : preview.before.collateralValueUsd
+    : leadsWithDebt
+      ? debtAddedUsd
+      : preview.allowed
+        ? preview.after.collateralValueUsd
+        : preview.before.collateralValueUsd
   return {
     ...ui,
-    amountTitle: t(adding ? "Add collateral" : "Total collateral"),
+    amountTitle: t(adding ? "Add collateral" : leadsWithDebt ? "Debt added" : "Total collateral"),
     amountLabel: exactUsd(amountUsd),
     amountValue: exactUsd(amountUsd),
     amountUsd,

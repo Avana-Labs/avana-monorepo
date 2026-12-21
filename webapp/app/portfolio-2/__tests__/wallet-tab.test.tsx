@@ -297,9 +297,11 @@ describe("Portfolio 2 WalletTab", () => {
     // The band markets are read once the wallet holds an LP.
     expect(state.queryArgs).toContainEqual({})
     const row = rowWith("WETH / USDC")
-    // The venue and the range in plain words, so same-pair rows read apart.
-    expect(within(row).getByText(/Full range/)).toBeTruthy()
-    expect(within(row).getByText(/Uniswap/)).toBeTruthy()
+    // Two lines (lp-row-final): the pair, then the venue's logo and the pool's kind with its range, so same-pair rows
+    // read apart.
+    const asset = within(row).getByTestId("portfolio2-lp-asset")
+    expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
+    expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
     expect(within(row).getByText("75%")).toBeTruthy()
     expect(within(row).getByText("0.35%")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
@@ -307,14 +309,12 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
       "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
     )
-    // The pledged LP belongs to the Borrow tab. P32: the pools are the Portfolio's one table, as the tokens are.
+    // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    // Each header's label from sm (a phone figure's header also holds its menu, C49).
-    const labelOf = (cell: Element) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent
-    expect(within(tables[1]!).getAllByRole("columnheader").map(labelOf)).toEqual([
-      "#",
+    // The LP table: no # column.
+    expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Pool",
       "LTV",
       "Risk premium",
@@ -323,28 +323,26 @@ describe("Portfolio 2 WalletTab", () => {
     ])
   })
 
-  // P32: the pools are the tokens' table: on a phone the pool and its value over its range status, LTV and risk
-  // premium from sm, Pledge from xl, and below xl the row's tap opens Pledge.
-  it("fits its pools to a phone like its tokens: the pool, then the value over its range status", () => {
+  // lp-row-final: the pool's two lines whole on one line each; below md the row stacks as a card whose tap opens
+  // Pledge, its button giving way.
+  it("draws its pools' two lines whole, and stacks them as cards on a phone", () => {
     state.balances = [usdc, lp()]
     state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
     state.bands = [band()]
     renderTab()
     const table = screen.getAllByRole("table")[1]!
-    expect(table.className.split(/\s+/)).toContain("!min-w-0")
-    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[0]).toContain("max-xl:hidden")
-    expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-sm:hidden")
-    expect(headers[4]).toContain("max-sm:text-right")
-    expect(headers[5]).toContain("max-xl:hidden")
+    expect(table.className.split(/\s+/)).toContain("max-md:block")
     const row = rowWith("WETH / USDC")
     expect(row.className).toContain("h-[66px]")
-    expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    expect(within(row).getByText(/Full range/).className).toContain("text-[13px]")
+    expect(row.className).toContain("max-md:flex")
+    const pair = within(row).getByText("WETH / USDC")
+    expect(pair.className).toContain("text-[15px]")
+    expect(pair.className).toContain("whitespace-nowrap")
+    expect(pair.className).not.toContain("truncate")
+    expect(within(row).getByText("v3 · Full range").parentElement!.className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")
-    expect(pledge.closest("td")?.className).toContain("max-xl:hidden")
+    expect(pledge.closest("td")?.className).toContain("max-md:hidden")
     expect(within(row).getByRole("link", { name: "Pledge WETH / USDC LP" }).getAttribute("href")).toBe(
       pledge.getAttribute("href"),
     )
@@ -379,7 +377,7 @@ describe("Portfolio 2 WalletTab", () => {
     ]
     renderTab()
     const row = rowWith("WETH / USDC")
-    expect(within(row).getByText("Uniswap V3 · Not supported yet")).toBeTruthy()
+    expect(within(row).getByText("Not supported yet")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Request support" }).getAttribute("href")).toMatch(/^\/support-center\?message=/)
     expect(within(row).queryByRole("link", { name: "Pledge" })).toBeNull()
   })
@@ -423,6 +421,8 @@ describe("wallet tab model", () => {
     expect(walletPoolFacts(lpRow, { markets: { "weth-usdc-full": { display: { venue: "Aerodrome Slipstream" }, listPremiumBps: 120 } }, bands: [band()] })).toEqual({
       marketId: "weth-usdc-full",
       venue: "Aerodrome Slipstream",
+      marketName: null,
+      feeTier: null,
       range: { kind: "full", lowerPct: 0, upperPct: 0 },
       inRange: true,
       ltvPct: 75,

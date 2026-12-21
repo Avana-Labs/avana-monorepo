@@ -16,7 +16,22 @@
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
-import { getMultiplyMarketById } from "@sandbox/app/lib/multiply-system/catalog"
+import { readPointsLedger } from "../sandbox/rewards"
+import { SANDBOX_REDEMPTION } from "../sandbox/rewardsPoints"
+import {
+  catalogMultiplyNetApyPct,
+  getMultiplyMarketById,
+  MULTIPLY_MARKET_CATALOG,
+} from "@sandbox/app/lib/multiply-system/catalog"
+import {
+  criticalOf,
+  DIGEST_PERIOD_MS,
+  finishDigest,
+  positionItems,
+  STUCK_TX_MS,
+  type Digest,
+  type DigestItem,
+} from "@/convex/lib/digest"
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions"
 
@@ -109,6 +124,56 @@ const HOUR_MS = 3_600_000
 export const HEALTH_ALERT_BELOW = 1.5
 export const LIQUIDATION_RISK_BELOW = 1.05
 const REARM_MARGIN = 0.1
+
+/**
+ * Settings → Alerts, as the app passes them to `list` and `unreadCount` (the backend reads the same fields from the
+ * wallet profile, lib/notifications.ts `alertAllowed`): the health alert level, and which kinds show. Health alerts and
+ * cooldowns always show.
+ */
+export type FeedAlerts = {
+  /** Per-position alert levels set in the drawer's Things to watch. */
+  positions?: ReadonlyArray<{ key: string; below: number }>
+  healthFactorBelow: number
+  liquidationRisk: boolean
+  rewardsReady: boolean
+  rateChanges: boolean
+  transactionUpdates: boolean
+}
+
+export const DEFAULT_FEED_ALERTS: FeedAlerts = {
+  healthFactorBelow: HEALTH_ALERT_BELOW,
+  liquidationRisk: true,
+  rewardsReady: true,
+  rateChanges: false,
+  transactionUpdates: true,
+}
+
+const alertsValidator = v.optional(
+  v.object({
+    healthFactorBelow: v.number(),
+    liquidationRisk: v.boolean(),
+    rewardsReady: v.boolean(),
+    rateChanges: v.boolean(),
+    transactionUpdates: v.boolean(),
+    positions: v.optional(v.array(v.object({ key: v.string(), below: v.number() }))),
+  }),
+)
+
+function alertAllowed(kind: string, alerts: FeedAlerts): boolean {
+  switch (kind) {
+    case "tx":
+    case "tx-failed":
+      return alerts.transactionUpdates
+    case "liquidation-risk":
+      return alerts.liquidationRisk
+    case "rewards-ready":
+      return alerts.rewardsReady
+    case "rate-change":
+      return alerts.rateChanges
+    default:
+      return true
+  }
+}
 
 /** The backend's `list` limits and unread cap. */
 const DEFAULT_LIMIT = 50
@@ -310,14 +375,18 @@ const NOTHING_NOTIFIED: Notified = { health: false, risk: false }
  * The backend's alert rule (alerts.ts `nextHealthState`): each alert fires when health crosses below its level, and
  * fires again only after health has recovered past the level plus the margin.
  */
-export function stepHealthAlerts(prev: Notified, hf: number): { next: Notified; health: boolean; risk: boolean } {
+export function stepHealthAlerts(
+  prev: Notified,
+  hf: number,
+  threshold: number = HEALTH_ALERT_BELOW,
+): { next: Notified; health: boolean; risk: boolean } {
   const next = { ...prev }
   let health = false
   let risk = false
-  if (hf < HEALTH_ALERT_BELOW) {
+  if (hf < threshold) {
     health = !prev.health
     next.health = true
-  } else if (hf >= HEALTH_ALERT_BELOW + REARM_MARGIN) next.health = false
+  } else if (hf >= threshold + REARM_MARGIN) next.health = false
   if (hf < LIQUIDATION_RISK_BELOW) {
     risk = !prev.risk
     next.risk = true
@@ -343,7 +412,7 @@ function healthItem(id: string, kind: "health" | "liquidation-risk", body: strin
  * own account (credit-engine `calculateMarketCreditMetrics`), so one market's low health is not hidden by another's
  * on the same Spoke. A snapshot written before markets were recorded falls back to its Spokes.
  */
-function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames): FeedItem[] {
+function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames, threshold: number): FeedItem[] {
   const items: FeedItem[] = []
   const notified = new Map<string, Notified>()
   for (const snapshot of [...snapshots].sort((a, b) => a.at - b.at)) {
@@ -362,7 +431,7 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
     for (const account of accounts) {
       seen.add(account.key)
       const hf = healthOf(account.healthFactorWad)
-      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf)
+      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf, threshold)
       notified.set(account.key, step.next)
       const body = line(account.name, hf.toFixed(2))
       if (step.health) items.push(healthItem(`health:${account.key}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
@@ -377,11 +446,13 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
 }
 
 /** Loop alerts from each open loop's health after its last action. */
-function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames): FeedItem[] {
+function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: FeedAlerts): FeedItem[] {
   const items: FeedItem[] = []
   for (const loop of loops) {
-    if (loop.status !== "open" || typeof loop.healthFactor !== "number" || loop.healthFactor >= HEALTH_ALERT_BELOW) continue
-    const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW ? "liquidation-risk" : "health"
+    if (loop.status !== "open" || typeof loop.healthFactor !== "number") continue
+    if (loop.healthFactor >= alerts.healthFactorBelow && loop.healthFactor >= LIQUIDATION_RISK_BELOW) continue
+    // With Liquidation risk off, a loop that low still gets the health alert, as the backend sends both.
+    const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW && alerts.liquidationRisk ? "liquidation-risk" : "health"
     const body = line(names.market("multiply", loop.marketSlug) ?? loop.marketSlug, loop.healthFactor.toFixed(2))
     items.push(healthItem(`${kind}:loop:${loop.marketSlug}:${loop.lastUpdatedAt}`, kind, body, "/loop", loop.lastUpdatedAt))
   }
@@ -419,18 +490,21 @@ function starterHistory(startAt: number): FeedItem[] {
   ]
 }
 
-/** Every item of the wallet's feed at `now`; `applyFeedState` orders them and applies the read marks. */
-export function buildFeed(records: FeedRecords, now: number): FeedItem[] {
+/**
+ * Every item of the wallet's feed at `now` that the wallet's alert settings let through; `applyFeedState` orders them
+ * and applies the read marks.
+ */
+export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts = DEFAULT_FEED_ALERTS): FeedItem[] {
   const startAt = sessionStartAt(records.transactions)
   const items: FeedItem[] = [
     ...records.transactions.flatMap((tx) => transactionItem(tx, records.names) ?? []),
     ...cooldownItems(records.tranches, now),
-    ...borrowHealthItems(records.riskSnapshots, records.names),
-    ...loopHealthItems(records.loops, records.names),
+    ...borrowHealthItems(records.riskSnapshots, records.names, alerts.healthFactorBelow),
+    ...loopHealthItems(records.loops, records.names, alerts),
     ...(startAt === null ? [] : starterHistory(startAt)),
   ]
   return items
-    .filter((item) => item.createdAt <= now)
+    .filter((item) => item.createdAt <= now && alertAllowed(item.kind, alerts))
     .map((item) => ({ ...item, readByDefault: item.readByDefault ?? (startAt !== null && item.createdAt <= startAt) }))
 }
 
@@ -535,9 +609,9 @@ async function readState(ctx: Ctx, wallet: string) {
     .unique()
 }
 
-async function readRows(ctx: Ctx, wallet: string) {
+async function readRows(ctx: Ctx, wallet: string, alerts?: FeedAlerts) {
   const [records, state] = await Promise.all([readRecords(ctx, wallet), readState(ctx, wallet)])
-  return { rows: applyFeedState(buildFeed(records, Date.now()), state), state }
+  return { rows: applyFeedState(buildFeed(records, Date.now(), alerts), state), state }
 }
 
 async function writeState(ctx: MutationCtx, wallet: string, current: { _id: string } | null, next: FeedState) {
@@ -558,10 +632,11 @@ export const list = query({
     category: v.optional(v.string()),
     search: v.optional(v.string()),
     limit: v.optional(v.number()),
+    alerts: alertsValidator,
   },
   handler: async (ctx, args): Promise<NotificationRow[]> => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const { rows } = await readRows(ctx, wallet)
+    const { rows } = await readRows(ctx, wallet, args.alerts)
     const requested = Number.isFinite(args.limit) ? Math.floor(args.limit as number) : DEFAULT_LIMIT
     const limit = Math.min(Math.max(requested, 1), MAX_LIMIT)
     const needle = args.search?.trim().toLowerCase().slice(0, 100) ?? ""
@@ -576,10 +651,10 @@ export const list = query({
 })
 
 export const unreadCount = query({
-  args: { wallet: v.string() },
+  args: { wallet: v.string(), alerts: alertsValidator },
   handler: async (ctx, args): Promise<number> => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const { rows } = await readRows(ctx, wallet)
+    const { rows } = await readRows(ctx, wallet, args.alerts)
     return Math.min(rows.filter((row) => !row.read).length, UNREAD_CAP)
   },
 })
@@ -628,5 +703,333 @@ export const clearAll = mutation({
     const now = Date.now()
     await writeState(ctx, wallet, state, { readIds: [], readThrough: now, clearedThrough: now })
     return { deleted: rows.length }
+  },
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The drawer's digest (services/convex lib/digest.ts), from the Sandbox wallet's simulated positions: a brief of what
+// they earned over the last day, the items that need the visitor, what to watch (each borrow and loop with its health,
+// and opportunities for what the wallet holds) and the critical moment. `previewCritical` shows that moment on demand.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** How long "Preview alert" keeps the critical banner up. */
+export const PREVIEW_CRITICAL_MS = 10 * 60 * 1000
+/** The scripted health a preview shows, so it reads like the real moment (labelled Preview, never stored). */
+export const PREVIEW_HEALTH_FACTOR = 1.08
+/** A held token worth less than this is not an opportunity. */
+const IDLE_MIN_USD = 50
+/** A Lend rate below this is not worth suggesting. */
+const IDLE_MIN_APY_PCT = 2
+/** A daily Lend rate move this large (points, or share of itself) is worth a line in the brief. */
+const RATE_MOVE_PP = 0.25
+const RATE_MOVE_RELATIVE = 0.15
+
+const usd6 = (value: string | undefined) => {
+  const n = Number(value ?? 0) / 1_000_000
+  return Number.isFinite(n) ? n : 0
+}
+
+export type DigestPosition = {
+  key: string
+  subject: string
+  href: string
+  healthFactor: number | null
+  at: number
+}
+
+export type DigestInputs = {
+  now: number
+  name: string | null
+  alerts: FeedAlerts
+  /** Open Lend supplies: value, rate and page. */
+  supplies: ReadonlyArray<{ subject: string; slug: string; valueUsd: number; apyPct: number }>
+  /** Open loops: equity and net rate. */
+  loops: ReadonlyArray<{ subject: string; slug: string; equityUsd: number; netApyPct: number | null }>
+  /** Borrow markets and loops with debt, with their live health. */
+  positions: readonly DigestPosition[]
+  tranches: readonly FeedTranche[]
+  transactions: ReadonlyArray<FeedTransaction & { syntheticTxHash?: string }>
+  /** Plain wallet holdings by symbol, in USD. */
+  holdings: ReadonlyArray<{ symbol: string; valueUsd: number }>
+  /** Lend markets by symbol with today's and yesterday's supply rate. */
+  lendRates: ReadonlyArray<{ symbol: string; slug: string; apyPct: number; prevApyPct: number | null }>
+  previewUntil: number
+  /**
+   * Whether the wallet's available points reach one redemption step (services/convex lib/redemption.ts
+   * `checkRewardsReady`). Unset: the item follows the history alone, as before.
+   */
+  rewardsRedeemable?: boolean
+}
+
+const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
+  alerts.positions?.find((p) => p.key === key)?.below ?? alerts.healthFactorBelow
+
+/** The digest of the Sandbox wallet from its records (pure, so tests can feed it). */
+export function buildDigest(input: DigestInputs): Digest {
+  const { now, alerts } = input
+  const since = now - DIGEST_PERIOD_MS
+
+  const { needs, watch } = positionItems(
+    input.positions.map((p) => ({ ...p, alertBelow: positionAlertLevel(alerts, p.key) })),
+  )
+
+  for (const tranche of input.tranches) {
+    if (tranche.status === "consumed" || tranche.status === "expired" || now < tranche.endsAt) continue
+    const windowEndsAt = (tranche as FeedTranche & { windowEndsAt?: number }).windowEndsAt
+    if (windowEndsAt !== undefined && now >= windowEndsAt) continue
+    needs.push({
+      id: `cooldown-ready:${tranche.id}`,
+      kind: "cooldown-ready",
+      // The withdrawal window closes; one closing soon ranks above a fresh one.
+      urgency: windowEndsAt !== undefined && windowEndsAt - now < DIGEST_PERIOD_MS ? 80 : 60,
+      subject: symbolOf(tranche.marketId) ?? tranche.marketId,
+      href: "/umbrella",
+      at: tranche.endsAt,
+      amountUsd: Number(tranche.amountUsd6) / 1_000_000,
+      ...(windowEndsAt !== undefined ? { endsAt: windowEndsAt } : {}),
+    })
+  }
+
+  const claimed = input.transactions.some((tx) => tx.product === "rewards" && tx.status === "success")
+  // A redemption is written to its own table, not the history, so the points balance decides when it is known: the
+  // item read "Rewards ready" after a redemption had left the wallet below one step.
+  const ready = input.rewardsRedeemable ?? !claimed
+  if (alerts.rewardsReady && ready && input.transactions.length > 0) {
+    needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
+  }
+
+  for (const tx of input.transactions) {
+    if (tx.intentId?.startsWith("seed-")) continue
+    const href = `/transactions/${encodeURIComponent(tx.syntheticTxHash ?? tx.id)}`
+    if (tx.status === "pending" && now - tx.at > STUCK_TX_MS) {
+      needs.push({ id: `tx-pending:${tx.id}`, kind: "tx-pending", urgency: 70, subject: "", action: tx.kind, href, at: tx.at })
+    } else if (tx.status === "failed" && tx.at > since) {
+      needs.push({ id: `tx-failed:${tx.id}`, kind: "tx-failed", urgency: 50, subject: "", action: tx.kind, href, at: tx.at })
+    }
+  }
+
+  // Opportunities: a held token Lend pays for, and a loop on a held token.
+  const ratesBySymbol = new Map(input.lendRates.map((r) => [r.symbol.toUpperCase(), r]))
+  const supplied = new Set(input.supplies.map((s) => s.slug))
+  const idle = input.holdings
+    .filter((h) => h.valueUsd >= IDLE_MIN_USD)
+    .flatMap((h) => {
+      const rate = ratesBySymbol.get(h.symbol.toUpperCase())
+      return rate && rate.apyPct >= IDLE_MIN_APY_PCT ? [{ h, rate }] : []
+    })
+    .sort((a, b) => b.h.valueUsd * b.rate.apyPct - a.h.valueUsd * a.rate.apyPct)
+    .slice(0, 2)
+  for (const { h, rate } of idle) {
+    watch.push({
+      id: `earn-idle:${rate.slug}`,
+      kind: "earn-idle",
+      urgency: supplied.has(rate.slug) ? 15 : 25,
+      subject: h.symbol.toUpperCase(),
+      href: `/lend/markets/${rate.slug}`,
+      at: now,
+      amountUsd: h.valueUsd,
+      ratePct: rate.apyPct,
+    })
+  }
+  const held = new Set(input.holdings.filter((h) => h.valueUsd >= IDLE_MIN_USD).map((h) => h.symbol.toUpperCase()))
+  const looped = new Set(input.loops.map((l) => l.slug))
+  const loopFit = MULTIPLY_MARKET_CATALOG.filter(
+    (m) => held.has(m.collateralAsset.symbol.toUpperCase()) && !looped.has(m.id) && m.ui.status === "active",
+  ).sort((a, b) => b.economics.estimatedMaxApy - a.economics.estimatedMaxApy)[0]
+  if (loopFit) {
+    watch.push({
+      id: `loop-fit:${loopFit.id}`,
+      kind: "loop-fit",
+      urgency: 20,
+      subject: `${loopFit.collateralAsset.symbol}/${loopFit.borrowAsset.symbol}`,
+      href: `/loop/markets/${loopFit.id}`,
+      at: now,
+      // The catalog keeps rates as fractions.
+      ratePct: loopFit.economics.estimatedMaxApy * 100,
+    })
+  }
+
+  // The brief: a day's interest at today's rates, the best performer, and moves on rates the wallet earns.
+  const earned =
+    input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
+    input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
+  const performers = [
+    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/lend/markets/${s.slug}`, weight: s.valueUsd })),
+    ...input.loops.flatMap((l) =>
+      l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: `/loop/markets/${l.slug}`, weight: l.equityUsd }],
+    ),
+  ].filter((p) => p.weight > 0 && Number.isFinite(p.apyPct))
+  const best = performers.sort((a, b) => b.apyPct - a.apyPct)[0] ?? null
+  const rateMoves: DigestItem[] = []
+  for (const s of input.supplies) {
+    const rate = input.lendRates.find((r) => r.slug === s.slug)
+    if (!rate || rate.prevApyPct === null) continue
+    const delta = rate.apyPct - rate.prevApyPct
+    const moved = Math.abs(delta) >= RATE_MOVE_PP || (rate.prevApyPct > 0 && Math.abs(delta) / rate.prevApyPct >= RATE_MOVE_RELATIVE)
+    if (!moved) continue
+    rateMoves.push({
+      id: `rate-move:${rate.slug}:supply`,
+      kind: "rate-move",
+      urgency: delta < 0 ? 30 : 20,
+      subject: s.subject,
+      href: `/lend/markets/${rate.slug}`,
+      at: now,
+      side: "supply",
+      ratePct: rate.apyPct,
+      prevRatePct: rate.prevApyPct,
+    })
+  }
+  rateMoves.sort((a, b) => b.urgency - a.urgency)
+
+  const finished = finishDigest({
+    name: input.name,
+    brief: {
+      periodMs: DIGEST_PERIOD_MS,
+      netValueUsd: null,
+      changeUsd: null,
+      earnedUsd: input.supplies.length + input.loops.length > 0 ? earned : null,
+      best: best ? { subject: best.subject, apyPct: best.apyPct, href: best.href } : null,
+      rateMoves: rateMoves.slice(0, 2),
+    },
+    needs,
+    watch,
+  })
+  if (finished.critical || now >= input.previewUntil) return finished
+  // The preview: the riskiest real position, marked so the banner says it is a preview.
+  const riskiest = [...finished.needs, ...finished.watch]
+    .filter((i) => typeof i.healthFactor === "number")
+    .sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))[0]
+  return {
+    ...finished,
+    critical: riskiest
+      ? { ...riskiest, kind: "liquidation-risk", healthFactor: PREVIEW_HEALTH_FACTOR, preview: true }
+      : (criticalOf(finished.needs) ?? null),
+  }
+}
+
+function lastDays(rows: ReadonlyArray<{ day: string; supplyApyPct: number }>) {
+  const sorted = [...rows].sort((a, b) => (a.day < b.day ? 1 : -1))
+  return { today: sorted[0]?.supplyApyPct ?? null, yesterday: sorted[1]?.supplyApyPct ?? null }
+}
+
+async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): Promise<DigestInputs> {
+  const now = Date.now()
+  const [records, state, positions, balances, lendMarkets, profile, points] = await Promise.all([
+    readRecords(ctx, wallet),
+    readState(ctx, wallet),
+    ctx.db
+      .query("positions")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db
+      .query("walletBalances")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db.query("lendMarkets").collect(),
+    ctx.db
+      .query("walletProfiles")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .unique(),
+    readPointsLedger(ctx, wallet, now),
+  ])
+  const open = positions.filter((p) => p.status === "open")
+  const lendRates = await Promise.all(
+    lendMarkets.map(async (m) => {
+      const rows = await ctx.db
+        .query("lendDailyStats")
+        .withIndex("by_slug_day", (q) => q.eq("slug", m.slug))
+        .order("desc")
+        .take(2)
+      const { today, yesterday } = lastDays(rows)
+      return { symbol: m.symbol, slug: m.slug, apyPct: today ?? 0, prevApyPct: yesterday }
+    }),
+  )
+  const supplies = open
+    .filter((p) => p.product === "lend" && usd6(p.suppliedUsd6) > 0)
+    .map((p) => {
+      const rate = lendRates.find((r) => r.slug === p.marketSlug)
+      return {
+        subject: records.names.market("lend", p.marketSlug) ?? symbolOf(p.marketSlug) ?? p.marketSlug,
+        slug: p.marketSlug,
+        valueUsd: usd6(p.suppliedUsd6),
+        apyPct: p.supplyApyPct ?? rate?.apyPct ?? 0,
+      }
+    })
+  const loopRows = open.filter((p) => p.product === "multiply")
+  const liveLoopsBySlug = new Map(records.loops.map((l) => [l.marketSlug, l]))
+  const loops = loopRows.map((p) => {
+    const collateral = p.collateralValueUsd ?? 0
+    const debt = p.debtValueUsd ?? 0
+    return {
+      subject: records.names.market("multiply", p.marketSlug) ?? p.marketSlug,
+      slug: p.marketSlug,
+      equityUsd: Math.max(0, collateral - debt),
+      netApyPct: catalogMultiplyNetApyPct(p.marketSlug, collateral, debt),
+    }
+  })
+  // Borrow health per market from the latest risk snapshot; loops from their live health.
+  const latest = [...records.riskSnapshots].sort((a, b) => b.at - a.at)[0]
+  const digestPositions: DigestPosition[] = []
+  for (const m of latest?.markets ?? []) {
+    if (m.healthFactorWad === null) continue
+    digestPositions.push({
+      key: `market:${m.marketSlug}`,
+      subject: records.names.market("pool", m.marketSlug) ?? m.marketSlug,
+      href: `/borrow/markets/${m.marketSlug}`,
+      healthFactor: healthOf(m.healthFactorWad),
+      at: latest!.at,
+    })
+  }
+  for (const p of loopRows) {
+    const live = liveLoopsBySlug.get(p.marketSlug)
+    const hf = live?.healthFactor
+    if (typeof hf !== "number") continue
+    digestPositions.push({
+      key: `loop:${p.marketSlug}`,
+      subject: records.names.market("multiply", p.marketSlug) ?? p.marketSlug,
+      href: `/loop/markets/${p.marketSlug}`,
+      healthFactor: hf,
+      at: p.lastUpdatedAt,
+    })
+  }
+  const holdings = balances
+    .filter((b) => (b.assetKind ?? "wallet") === "wallet" && b.sourceType === "wallet")
+    .map((b) => ({ symbol: b.symbol ?? symbolOf(b.assetId) ?? b.assetId, valueUsd: usd6(b.valueUsd6) }))
+  const preferences = (profile as { preferences?: { name?: string } } | null)?.preferences
+  return {
+    now,
+    name: preferences?.name ?? null,
+    alerts,
+    supplies,
+    loops,
+    positions: digestPositions,
+    tranches: records.tranches,
+    transactions: records.transactions,
+    holdings,
+    lendRates,
+    previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
+    rewardsRedeemable: points.sinceMs !== null && points.summary.availablePoints >= SANDBOX_REDEMPTION.pointsPerStep,
+  }
+}
+
+/** The drawer's digest for the Sandbox wallet. */
+export const digest = query({
+  args: { wallet: v.string(), alerts: alertsValidator },
+  handler: async (ctx, args): Promise<Digest> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    return buildDigest(await readDigestInputs(ctx, wallet, args.alerts ?? DEFAULT_FEED_ALERTS))
+  },
+})
+
+/** Shows the critical banner on the riskiest position for ten minutes, so the Sandbox can show what it looks like. */
+export const previewCritical = mutation({
+  args: { wallet: v.string(), on: v.boolean() },
+  handler: async (ctx, args): Promise<{ previewUntil: number }> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const current = await readState(ctx, wallet)
+    const previewUntil = args.on ? Date.now() + PREVIEW_CRITICAL_MS : 0
+    if (current) await ctx.db.patch(current._id, { previewUntil, updatedAt: Date.now() })
+    else await ctx.db.insert("notificationState", { wallet, readIds: [], readThrough: 0, clearedThrough: 0, previewUntil, updatedAt: Date.now() })
+    return { previewUntil }
   },
 })

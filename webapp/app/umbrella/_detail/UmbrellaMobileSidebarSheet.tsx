@@ -1,5 +1,6 @@
 "use client"
 
+import { X } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { UmbrellaActionKind } from "@/app/lib/umbrella/session"
@@ -35,18 +36,16 @@ export function UmbrellaMobileSidebarSheet({
         <DialogDescription className="sr-only">
           {t("Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.")}
         </DialogDescription>
-        <div className="flex items-center justify-between border-b border-border px-4 py-3 max-md:pt-6 md:-mx-4 md:-mt-4">
-          <div>
-            <div className="text-[14px] font-semibold">Umbrella</div>
-            <div className="text-[11px] text-muted-foreground">{t("Stake, claim, cooldown, unstake")}</div>
-          </div>
+        {/* Like every action page: the name and a plain close icon, no subtitle, no bordered Close button, no rule. */}
+        <div className="flex items-center justify-between px-4 pb-1 pt-3 max-md:pt-6 md:px-0 md:pt-0">
+          <div className="text-[18px] font-medium">Umbrella</div>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label={t("Close umbrella actions")}
-            className="h-8 rounded-radius-sm border border-border bg-surface-raised px-3 text-[12px] font-medium hover:bg-surface-hover"
+            className="-mr-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           >
-            {t("Close")}
+            <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 md:px-0 md:pt-0">

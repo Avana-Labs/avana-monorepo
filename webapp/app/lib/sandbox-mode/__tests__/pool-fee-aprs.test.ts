@@ -46,7 +46,8 @@ describe("Sandbox pool fee APRs", () => {
       const row = loopMarketToRow(market)
       expect(row.swapFeeApr, slug).toBe(`${(market.swapFeeApr * 100).toFixed(2)}%`)
       expect(row.apy, slug).toBe(row.swapFeeApr)
-      expect(row.partnerRewards, slug).toBe("1.00x")
+      // The Max multiple column shows the market's achievable multiple, not the 1x the Net APY is quoted at.
+      expect(Number.parseFloat(row.partnerRewards ?? "0"), slug).toBeGreaterThan(1)
     }
     expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("34.80%")
     expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.40%")

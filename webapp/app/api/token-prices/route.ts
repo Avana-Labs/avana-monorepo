@@ -23,5 +23,9 @@ export async function GET(req: Request) {
   if (!ID_PATTERN.test(ids)) return Response.json({ error: "invalid ids" }, { status: 400 })
   const { status, body } = await fetchCurrentPrices(ids)
   if (status !== 200) return Response.json(body, { status })
-  return Response.json(body, { headers: { "Cache-Control": "public, max-age=60" } })
+  // The CDN keeps one copy per id list for every visitor, so the function runs about once a minute, not once per load.
+  const cdn = "public, s-maxage=60, stale-while-revalidate=300"
+  return Response.json(body, {
+    headers: { "Cache-Control": "public, max-age=60", "CDN-Cache-Control": cdn, "Vercel-CDN-Cache-Control": cdn },
+  })
 }

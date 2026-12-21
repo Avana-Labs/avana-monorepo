@@ -12,6 +12,7 @@ import {
   sharedUsdDomain,
   stepPath,
   valueAt,
+  valueOnLine,
   type ComboLineId,
   type ComboSeries,
   type PlotBox,
@@ -68,6 +69,7 @@ export function PortfolioComboChart({
   hidden,
   formatUsd,
   onHover,
+  onHoverTime,
   height = COMBO_CHART_HEIGHT,
   footerInset = 0,
 }: {
@@ -77,6 +79,8 @@ export function PortfolioComboChart({
   hidden: boolean
   formatUsd: (value: number) => string
   onHover?: (hover: ComboHover) => void
+  /** The hovered time (ms), or null on leave, so the hero's summary can follow the same point. */
+  onHoverTime?: (time: number | null) => void
   height?: number
   /** Room kept free at the foot for controls laid over the chart. */
   footerInset?: number
@@ -120,22 +124,43 @@ export function PortfolioComboChart({
 
   const hoverTime = hoverX == null ? null : domain.min + (hoverX / width) * (domain.max - domain.min)
 
+  // One update per frame: pointer events arrive faster than the screen draws, and each one re-rendered every path.
+  const frame = useRef<number | null>(null)
+  const pendingX = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (frame.current != null) cancelAnimationFrame(frame.current)
+  }, [])
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
-    setHoverX(x)
-    const time = domain.min + (x / Math.max(rect.width, 1)) * (domain.max - domain.min)
-    const near = nearest(series.netValue, time)
-    onHover?.(near ? { value: near.value, label: near.label } : null)
+    pendingX.current = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
+    const rectWidth = Math.max(rect.width, 1)
+    if (frame.current != null) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null
+      const x = pendingX.current
+      if (x == null) return
+      setHoverX(x)
+      const time = domain.min + (x / rectWidth) * (domain.max - domain.min)
+      const near = nearest(series.netValue, time)
+      const value = valueOnLine(series.netValue, time)
+      // The header reads the same figure as the dot on the line, with the nearest point's time.
+      onHover?.(near && value != null ? { value, label: near.label } : null)
+      onHoverTime?.(near && value != null ? time : null)
+    })
   }
   const leave = () => {
+    pendingX.current = null
+    if (frame.current != null) cancelAnimationFrame(frame.current)
+    frame.current = null
     setHoverX(null)
     onHover?.(null)
+    onHoverTime?.(null)
   }
 
   const dots = hoverTime == null ? [] : visible.flatMap((id) => {
     const points = id === "healthFactor" ? model.health.points : series[id]
-    const value = valueAt(points, hoverTime)
+    // Net value and health factor are drawn as straight lines, Supplied and Borrowed as steps: read each as drawn.
+    const value = id === "netValue" || id === "healthFactor" ? valueOnLine(points, hoverTime) : valueAt(points, hoverTime)
     if (value == null) return []
     const yDomain = id === "netValue" ? model.net.domain : id === "healthFactor" ? model.health.domain : model.supplied.domain
     return [{ id, value, y: scaleY(value, yDomain.min, yDomain.max, box[id]) }]
@@ -146,7 +171,7 @@ export function PortfolioComboChart({
     pillDot == null || hidden
       ? null
       : pillDot.id === "healthFactor"
-        ? (valueAt(series.healthFactor, hoverTime!) ?? pillDot.value).toFixed(2)
+        ? (valueOnLine(series.healthFactor, hoverTime!) ?? pillDot.value).toFixed(2)
         : formatUsd(pillDot.value)
 
   const fade = hoverX != null

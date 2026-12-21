@@ -20,7 +20,7 @@ const startAnalysis = vi.fn(async () => {
   calls.push("startAnalysis")
   return "eligible"
 })
-const claim = vi.fn(async (_args: { wallet: string; useExistingFunds?: boolean }) => {
+const claim = vi.fn(async (_args: { wallet: string; useExistingFunds?: boolean; network?: string }) => {
   calls.push("finishSetup")
   return { status: "done", allocatedUsd: 0 }
 })
@@ -168,7 +168,7 @@ describe("testnet onboarding: one click", () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     fireEvent.click(enterButton())
 
-    await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true }))
+    await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true, network: "ethereum-sepolia" }))
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
     expect(grant).toHaveBeenCalledWith(
       "/api/faucet/grant",

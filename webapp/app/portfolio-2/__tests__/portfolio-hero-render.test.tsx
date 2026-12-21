@@ -51,10 +51,14 @@ const figures = (overrides: Partial<PortfolioFigures> = {}): PortfolioFigures =>
   ...overrides,
 })
 
-function renderHero(history: ComboSeries, overrides: Partial<PortfolioFigures> = {}) {
+function renderHero(
+  history: ComboSeries,
+  overrides: Partial<PortfolioFigures> = {},
+  pending: { figuresPending?: boolean; historyPending?: boolean } = {},
+) {
   return render(
     <DisplayPreferencesProvider>
-      <PortfolioHero figures={figures(overrides)} history={history} />
+      <PortfolioHero figures={figures(overrides)} history={history} {...pending} />
     </DisplayPreferencesProvider>,
   )
 }
@@ -87,13 +91,21 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
   })
 
-  // UX25 (Josue, 5 Dec): no Health factor line, with or without debt.
-  it("switches lines with the chart's own metric tabs: net value, supplied and borrowed only", () => {
+  // 21 Dec (Josue: four lines, three tabs): Health joins the tabs while the dashed health factor line draws, and each
+  // tab carries its line's mark, a dot in the line's colour or the health factor's dash.
+  it("switches lines with the chart's own metric tabs, Health only with debt, each tab marked as its line", () => {
     renderHero(EMPTY)
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health"])
+    const marks = chart.props?.metricTabMarks as Record<string, ReactElement>
+    cleanup()
+    const view = render(<>{Object.values(marks)}</>)
+    const drawn = Array.from(view.container.querySelectorAll<HTMLElement>("[data-line-mark]"))
+    expect(drawn.map((mark) => mark.getAttribute("data-line-mark"))).toEqual(["netValue", "supplied", "borrowed", "healthFactor"])
+    expect(drawn[1]!.style.background).toBe("rgb(139, 92, 246)")
+    expect(drawn[3]!.className).toContain("border-dashed")
   })
 
   it("draws every line in one combined plot, and a tab shows only its line until tapped again", () => {
@@ -112,6 +124,9 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.activeMetricTab).toBe("Supplied")
     act(() => onTab()("Supplied"))
     expect(chart.props?.activeMetricTab).toBe("")
+    act(() => onTab()("Health"))
+    expect(chart.props?.activeMetricTab).toBe("Health")
+    expect(shown()).toBe("healthFactor")
   })
 
   it("drops the health factor line without debt", () => {
@@ -126,6 +141,24 @@ describe("Portfolio 2 hero", () => {
     renderHero(EMPTY)
     const feed = chart.props?.feed as ChartFeed
     expect(feed.rangeData["1M"].map((entry) => entry.value)).toEqual([1_100, 1_100])
+  })
+
+  // Josue (21 Dec 2026): a refresh painted $0.00, no greeting and a fake wave, then the wallet's figures. Until the
+  // figures and the history are both in, every part of the hero is a calm skeleton; then all of it renders at once.
+  it("shows one loading frame of calm skeletons until both the figures and the history are in", () => {
+    for (const pending of [{ figuresPending: true }, { historyPending: true }]) {
+      renderHero(EMPTY, { netValueUsd: 0, suppliedUsd: 0, borrowedUsd: 0, availableToBorrowUsd: 0 }, pending)
+      expect(chart.props?.loading).toBe(true)
+      expect(chart.props?.loadingLook).toBe("skeleton")
+      expect(chart.props?.valuePending).toBe(true)
+      const heading = screen.getByRole("heading", { level: 1 })
+      expect(heading.querySelector(".skeleton-shimmer")).not.toBeNull()
+      cleanup()
+    }
+    renderHero(EMPTY)
+    expect(chart.props?.loading).toBe(false)
+    expect(chart.props?.valuePending).toBe(false)
+    expect(screen.getByRole("heading", { level: 1 }).querySelector(".skeleton-shimmer")).toBeNull()
   })
 
   it("greets by the time of day", () => {
@@ -207,9 +240,10 @@ describe("Portfolio 2's vertical rhythm", () => {
   })
 
   // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
-  // action's small round icon.
+  // action's small round icon. 21 Dec (Josue): neither sits in a gray panel; only For you does.
   it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
     expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../activity-rail.tsx")).not.toContain("PANEL_SURFACE_CLASS")
     expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })
 

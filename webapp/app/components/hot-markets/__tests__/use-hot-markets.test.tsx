@@ -92,7 +92,10 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
 vi.mock("@/app/lib/prices/token-prices-context", () => ({ useCanonicalPriceFor: () => () => undefined }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("../use-umbrella-markets", () => ({
-  useUmbrellaMarkets: () => [{ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25e6, active: true }],
+  useUmbrellaMarkets: () => ({
+    markets: [{ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25e6, active: true }],
+    loading: false,
+  }),
 }))
 
 import { useHotMarkets } from "../use-hot-markets"
@@ -182,11 +185,39 @@ describe("useHotMarkets on a chain", () => {
   })
 })
 
+const sandboxSessions = (loaded: boolean) => ({
+  lend: {
+    positionsLoaded: loaded,
+    state: {
+      markets: {
+        usdc: { asset: { symbol: "USDC" }, totalApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
+      },
+    },
+  },
+  borrow: {
+    positionsLoaded: loaded,
+    marketSummaries: [
+      { id: "p1", name: "WBTC / USDC", venue: "Uniswap v2", aprMax: 9.8, tvlUsd: 2e6, constituents: [{ symbol: "WBTC" }, { symbol: "USDC" }] },
+    ],
+  },
+  loop: { markets: [], marketsLoaded: loaded },
+})
+
 describe("useHotMarkets in Sandbox", () => {
+  // Josue (21 Dec 2026): a refresh listed the seed catalog's markets, then swapped to the hydrated ones.
+  it("holds its rows until the Sandbox's sessions have hydrated", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(false)
+    const { result } = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    expect(result.current.loading).toBe(true)
+  })
+
   it("ranks the Sandbox's own sessions, reading only Lend's sparklines from its runtime", async () => {
     state.mode = "sandbox"
     state.sessions = {
       lend: {
+        positionsLoaded: true,
         state: {
           markets: {
             usdc: { asset: { symbol: "USDC" }, totalApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
@@ -194,11 +225,12 @@ describe("useHotMarkets in Sandbox", () => {
         },
       },
       borrow: {
+        positionsLoaded: true,
         marketSummaries: [
           { id: "p1", name: "WBTC / USDC", venue: "Uniswap v2", aprMax: 9.8, tvlUsd: 2e6, constituents: [{ symbol: "WBTC" }, { symbol: "USDC" }] },
         ],
       },
-      loop: { markets: [] },
+      loop: { markets: [], marketsLoaded: true },
     }
     const { result } = renderHook(() => useHotMarkets())
     await act(async () => {})

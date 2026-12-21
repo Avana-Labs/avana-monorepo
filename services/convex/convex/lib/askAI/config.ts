@@ -11,17 +11,22 @@ export const ASK_AI_CONFIG = {
   openAIServiceTier: "default",
   contextWindowTokens: 1_050_000,
   maxInputCharacters: 2_000,
-  maxOutputTokens: 900,
+  // Counts the reasoning tokens too (medium effort): 900 cut long answers mid-sentence ("which range from 2.").
+  maxOutputTokens: 2_400,
   // No topP: both tiers are reasoning models, and @ai-sdk/openai's responses
   // model sets `top_p: undefined` for a reasoning model whose effort is not
   // "none" (openai-responses-language-model.ts), so it never reached OpenAI —
   // it only produced an "unsupported feature" warning on every turn.
   reasoningEffort: "medium",
+  // The fast tier (greetings, prices, pools, how Avana works) thinks briefly: medium effort held every answer back
+  // several seconds before its first word, then the whole reply landed at once.
+  fastReasoningEffort: "low",
   textVerbosity: "medium",
   maxToolSteps: 5,
   recentMessageLimit: 8,
   ragResultLimit: 6,
-  streamThrottleMs: 250,
+  // How often streamed words are written for the client to show; lower reads as live typing.
+  streamThrottleMs: 150,
   limits: {
     messagesPerDay: 20,
     minimumMessageIntervalMs: 5_000,
@@ -35,8 +40,10 @@ export const ASK_AI_CONFIG = {
   },
   freshness: {
     tokenPriceStaleAfterMs: 20 * 60 * 1_000,
-    poolMetricsStaleAfterMs: 30 * 60 * 1_000,
-    aaveMarketStaleAfterMs: 20 * 60 * 1_000,
+    // Past the ingest cadence (crons.ts: DeFi Llama hourly, Aave every 30 minutes) plus a run's own time: at 30 and
+    // 20 minutes the cached pools and Aave rates read as stale for part of every cycle and Ask AI had no rates.
+    poolMetricsStaleAfterMs: 90 * 60 * 1_000,
+    aaveMarketStaleAfterMs: 45 * 60 * 1_000,
   },
 } as const
 

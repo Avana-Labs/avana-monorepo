@@ -14,7 +14,7 @@ describe("Ask AI Agent configuration", () => {
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("web search only for genuinely recent public events")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("deterministic tools")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("search_avana_knowledge")
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Redirect only clearly unrelated requests")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Never write the poem, story, or other off-topic content")
   })
 
   test("only proposes actions for the wallet to confirm and does not promise forecasts", () => {
@@ -25,8 +25,9 @@ describe("Ask AI Agent configuration", () => {
 
   test("uses one full Avana persona with bounded output and standard transport", () => {
     expect(ASK_AI_CONFIG.openAIServiceTier).toBe("default")
-    expect(ASK_AI_CONFIG.maxOutputTokens).toBe(900)
+    expect(ASK_AI_CONFIG.maxOutputTokens).toBe(2_400)
     expect(ASK_AI_CONFIG.reasoningEffort).toBe("medium")
+    expect(ASK_AI_CONFIG.fastReasoningEffort).toBe("low")
     expect(ASK_AI_CONFIG.textVerbosity).toBe("medium")
     expect(ASK_AI_CONFIG.recentMessageLimit).toBeLessThanOrEqual(8)
     expect(ASK_AI_CONFIG.streamThrottleMs).toBeLessThanOrEqual(250)

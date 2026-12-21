@@ -99,7 +99,15 @@ async function getSearchResults(
     visual: pool.visuals,
   }))
 
-  const borrowResults = hydratedAssets.map((asset) => ({
+  // One row per asset as it reads: each Spoke lists USDC as its own asset with the same name, figures and rate, and
+  // search showed seven identical USDC rows (Sepolia run, 20 Dec 2026).
+  const seenBorrow = new Set<string>()
+  const borrowResults = hydratedAssets.filter((asset) => {
+    const key = `${asset.symbol}|${asset.subtitle}|${Math.round(asset.availableUsd)}|${asset.borrowApr}`
+    if (seenBorrow.has(key)) return false
+    seenBorrow.add(key)
+    return true
+  }).map((asset) => ({
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,

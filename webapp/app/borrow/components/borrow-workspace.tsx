@@ -50,9 +50,11 @@ const BORROW_MARKETS_PAGE_SIZE = 12
 type BorrowWorkspaceProps = {
   pageData: BorrowWorkspaceData
   initialIsDesktop?: boolean
+  /** The chain filter's picks, so the Trending carousel above shows the same chain. */
+  onChainsChange?: (chains: readonly string[]) => void
 }
 
-export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWorkspaceProps) {
+export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsChange }: BorrowWorkspaceProps) {
   const { t } = useTranslation()
   const router = useRouter()
   const isDesktop = useMediaQuery("(min-width: 768px)", initialIsDesktop, true)
@@ -61,6 +63,10 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const searchParams = useSearchParams()
   const [filters, setFilters] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
   const [search, setSearch] = useState(() => searchParams?.get("q") ?? "")
+  const filterChains = filters.chains
+  useEffect(() => {
+    onChainsChange?.(filterChains)
+  }, [filterChains, onChainsChange])
 
   // Keep the search in sync with the URL when a header mega-menu "View all" changes the query on
   // this same page; the #markets hash on the link handles scrolling to this list.

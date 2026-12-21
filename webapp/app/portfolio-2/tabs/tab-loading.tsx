@@ -24,6 +24,7 @@ import {
   type AccountTableColumn,
 } from "./account-table"
 import { SpokeGroupSection } from "./group-primitives"
+import { LP_ACTION_PX, LpTable, type LpTableColumn } from "./lp-table"
 
 /**
  * A Portfolio 2 tab while the wallet's positions load: the tab's own frame (its four figures, its list headings and
@@ -46,7 +47,7 @@ function makeInert(node: HTMLElement | null) {
  * A Spoke group as the Borrow tab draws it: its title (venue icon and name) over its account table, with the tab's own
  * column headings and two rows.
  */
-function SpokeGroupLoading({ columns }: { columns: readonly AccountTableColumn[] }) {
+function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
   return (
     <SpokeGroupSection
       header={
@@ -57,13 +58,8 @@ function SpokeGroupLoading({ columns }: { columns: readonly AccountTableColumn[]
           </span>
         </div>
       }
-      collapsedSummary={null}
     >
-      <AccountTable columns={columns}>
-        {[0, 1].map((index) => (
-          <AccountRowLoading key={index} cellCount={columns.length} />
-        ))}
-      </AccountTable>
+      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.chipAndChevron} />
     </SpokeGroupSection>
   )
 }
@@ -107,17 +103,74 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
   )
 }
 
-/** The Earn and Wallet tabs: their figures (the ones the loaded tab shows), then their first table, with three rows. */
+/** The LP tables' row picture (LpTableRow): the pair and its detail line, two-line figures, the button and chevron. */
+function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: boolean }) {
+  return (
+    <tr
+      className={cn(
+        TABLE_ROW_CLASS,
+        "max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-6 max-md:gap-y-2 max-md:border-b max-md:border-border max-md:px-1 max-md:py-3",
+      )}
+      data-testid="portfolio2-account-row-loading"
+    >
+      <td className="py-2 pl-4 pr-3 max-md:w-full max-md:p-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="min-w-0">
+            <div className={TABLE_CELL_CLASS}>
+              <Bar className="w-24" />
+            </div>
+            <div className={TABLE_CAPTION_CLASS}>
+              <Bar className="w-20" />
+            </div>
+          </div>
+        </div>
+      </td>
+      {Array.from({ length: cellCount }, (_, cell) => (
+        <td key={cell} className="px-3 py-2 max-md:p-0">
+          <div className={TABLE_CELL_CLASS}>
+            <Bar className="w-20" />
+          </div>
+          <div className={TABLE_CAPTION_CLASS}>
+            <Bar className="w-14" />
+          </div>
+        </td>
+      ))}
+      <td className="py-2 pl-0 pr-4 text-right max-md:hidden">
+        <span className="inline-flex items-center justify-end gap-1.5">
+          <Skeleton className="h-7 w-[88px] rounded-radius-control" />
+          {chevron ? <Skeleton className="size-7 rounded-radius-sm" /> : null}
+        </span>
+      </td>
+    </tr>
+  )
+}
+
+/** An LP table (Borrow's accounts, Loop's loops) while it loads: its own header strip over two grey rows. */
+function LpTableLoading({ columns, actionPx }: { columns: readonly LpTableColumn[]; actionPx: number }) {
+  return (
+    <LpTable columns={columns} actionPx={actionPx}>
+      {[0, 1].map((index) => (
+        <LpRowLoading key={index} cellCount={columns.length} chevron={actionPx === LP_ACTION_PX.chipAndChevron} />
+      ))}
+    </LpTable>
+  )
+}
+
+/** The Earn, Wallet and Loop tabs: their figures (the ones the loaded tab shows), then their first table. */
 export function ListTabLoading({
   stats,
   heading,
   columns,
+  lpColumns,
   onRetry,
 }: {
   stats: readonly string[]
   heading: string
   /** The first table's value columns, as the tab draws them. */
-  columns: readonly AccountTableColumn[]
+  columns?: readonly AccountTableColumn[]
+  /** Instead of `columns`: the first table is an LP table (Loop's loops), drawn with these columns. */
+  lpColumns?: readonly LpTableColumn[]
   onRetry: () => void
 }) {
   const { t } = useTranslation()
@@ -131,25 +184,29 @@ export function ListTabLoading({
         </div>
         <section>
           <ListHeading title={t(heading)} note={<Bar className="w-24" />} />
-          <AccountTable columns={columns}>
-            {[0, 1, 2].map((index) => (
-              <AccountRowLoading key={index} cellCount={columns.length} />
-            ))}
-          </AccountTable>
+          {lpColumns ? (
+            <LpTableLoading columns={lpColumns} actionPx={LP_ACTION_PX.chipAndChevron} />
+          ) : (
+            <AccountTable columns={columns ?? []}>
+              {[0, 1, 2].map((index) => (
+                <AccountRowLoading key={index} cellCount={columns?.length ?? 0} />
+              ))}
+            </AccountTable>
+          )}
         </section>
       </div>
     </DashboardLoading>
   )
 }
 
-/** The Borrow tab: its four figures, then one Spoke group, its table under the tab's own columns. */
+/** The Borrow tab: its four figures, then one Spoke group, its LP table under the tab's own columns. */
 export function SpokeTabLoading({
   onRetry,
   columns,
   stats,
 }: {
   onRetry: () => void
-  columns: readonly AccountTableColumn[]
+  columns: readonly LpTableColumn[]
   /** The tab's four figures, as it opens on them. */
   stats?: readonly [string, string, string, string]
 }) {

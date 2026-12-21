@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { loopsOutsideBorrow } from "./loop-groups"
@@ -14,6 +15,7 @@ export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): n
   const sessions = useOptionalAvanaSessions()
   const loop = sessions?.loop
   const borrow = sessions?.borrow
+  const sandbox = useIsSandbox()
   return useMemo(() => {
     if (!loop || !borrow || !walletId) return 0
     // The Portfolio's loop rows (buildDashboardLoopRows) without the Loop tab's imports, which the header must not load.
@@ -27,9 +29,9 @@ export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): n
     const data = borrow.state.accounts[walletId] ? buildPortfolioBorrowData(borrow.state, walletId) : null
     const debts = (data?.debtPositions as DebtRowContext[] | undefined) ?? []
     const withDebt = new Set(debts.filter((debt) => debt.borrowedUsd > 0).map((debt) => debt.pool.id))
-    const outside = loopsOutsideBorrow(rows, withDebt)
+    const outside = loopsOutsideBorrow(rows, withDebt, !sandbox)
     return outside.collateralUsd - outside.debtUsd
-  }, [borrow, loop, walletId])
+  }, [borrow, loop, sandbox, walletId])
 }
 
 /**

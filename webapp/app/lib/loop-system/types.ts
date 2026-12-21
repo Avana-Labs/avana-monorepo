@@ -173,6 +173,8 @@ export type LoopMarketRow = {
   poolMarketLabel?: string
   poolFeeTier?: string
   tvlUsd?: number
+  /** The Borrow pool's slug (LoopMarket.poolSlug): the key of the wallet's LP in the session's Loop positions. */
+  poolSlug?: string
 }
 
 /** A Loop market's Net APY at max leverage over time (percent, oldest first), ending at the current value. */

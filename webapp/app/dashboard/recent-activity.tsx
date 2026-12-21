@@ -15,6 +15,7 @@ import {
 import { useIntentTokenHints } from "@/app/lib/activity/intent-token-hints"
 import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
@@ -47,7 +48,7 @@ const LP_INTENT_KINDS: ReadonlySet<string> = new Set(["pledge", "addCollateral",
  * The feed's kind names, the ones Portfolio's rail rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
  * shares with Umbrella's reward claim (`activityKindLabelKey`).
  */
-function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
+export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
   if (row.product === "borrow" && LP_KIND_LABELS[row.kind]) return LP_KIND_LABELS[row.kind]!
   return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? row.kind
 }
@@ -341,6 +342,22 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   return `${Math.floor(totalHours / 24)}d`
 }
 
+/** A day's key and heading for the grouped feed: "Today", "Yesterday", else its date ("Dec 18, 2026"). */
+function dayGroup(iso: string, t: (key: string) => string, nowMs: number = Date.now()) {
+  const at = new Date(iso)
+  const key = `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`
+  const today = new Date(nowMs)
+  const yesterday = new Date(nowMs - 86_400_000)
+  const same = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  const label = same(at, today)
+    ? t("Today")
+    : same(at, yesterday)
+      ? t("Yesterday")
+      : at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  return { key, label }
+}
+
 /**
  * Compact Activity feed for the dashboard sidebar (and mobile stack).
  * Seed rows cover live session actions; Convex `getActivity` paginates the
@@ -348,6 +365,7 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
  */
 export function RecentActivity({
   rows: seedRows,
+  loading = false,
   walletId,
   pageSize,
   maxRows,
@@ -355,10 +373,21 @@ export function RecentActivity({
   variant = "rail",
   pager = "numbered",
   filter,
+  groupByDate = false,
+  onFeedRows,
+  emptyState,
 }: {
+  /** Paged mode: the rows under their day (the Activity page), its date in a left column from md, a heading above on a phone. */
+  groupByDate?: boolean
+  /** Every merged row before `filter` (the Activity page builds its filter options from them). */
+  onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
+  /** Shown in place of "No recent activity." once loaded (the Activity page's filtered-out state). */
+  emptyState?: React.ReactNode
   /** Only the rows this keeps (the full Activity page's product filter); in-flight rows show unfiltered only. */
   filter?: (row: PortfolioActivityRow) => boolean
   rows: PortfolioActivityRow[]
+  /** The seed rows are still loading (Sandbox's engine): skeleton rows, never "No recent activity" for a moment. */
+  loading?: boolean
   walletId?: string | null
   /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
   pageSize?: number
@@ -378,6 +407,7 @@ export function RecentActivity({
   pager?: "numbered" | "plain"
 }) {
   const panel = variant === "panel"
+  const listClass = panel ? "flex flex-col" : "divide-y divide-border"
   const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -387,14 +417,16 @@ export function RecentActivity({
   // The wallet's indexed activity (services/convex: the last 30 days, then older pages on "Show more") merged with
   // the rows the session passes in.
   const activity = useWalletActivity(walletId)
-  const isLoadingConvex = activity.isLoading
+  const isLoadingConvex = activity.isLoading || loading
   const isLoadingMore = activity.isLoadingMore
   const hasMore = activity.hasMore
 
-  const sortedRows = React.useMemo(() => {
-    const merged = mergeActivityRows(activity.rows, seedRows)
-    return filter ? merged.filter(filter) : merged
-  }, [activity.rows, filter, seedRows])
+  const mergedRows = React.useMemo(() => mergeActivityRows(activity.rows, seedRows), [activity.rows, seedRows])
+  React.useEffect(() => onFeedRows?.(mergedRows), [mergedRows, onFeedRows])
+  const sortedRows = React.useMemo(
+    () => (filter ? mergedRows.filter(filter) : mergedRows),
+    [filter, mergedRows],
+  )
   // Indexed rows carry block times, so their ages run on the chain's clock; the session's rows carry the wall clock's.
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
@@ -446,6 +478,18 @@ export function RecentActivity({
     if (paged && onLastPage && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX) activity.loadMore()
   }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
+  const grouped = paged && groupByDate
+  const dateGroups = React.useMemo(() => {
+    if (!grouped) return [{ key: "all", label: null as string | null, items: shownItems }]
+    const groups: { key: string; label: string | null; items: FeedItem[] }[] = []
+    for (const item of shownItems) {
+      const day = dayGroup(item.row.at, t)
+      const last = groups.at(-1)
+      if (last?.key === day.key) last.items.push(item)
+      else groups.push({ ...day, items: [item] })
+    }
+    return groups
+  }, [grouped, shownItems, t])
 
   const priceFor = useCanonicalPriceFor()
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row, priceFor) : MASK)
@@ -491,23 +535,59 @@ export function RecentActivity({
         {pendingAnnouncement}
       </p>
       {isLoadingConvex && !feed.length ? (
-        <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
-          {t("Loading")}…
-        </div>
+        // Calm skeleton rows the size of real ones while the feed loads, as Hot markets above draws (not a "Loading…" box).
+        <ul
+          aria-hidden
+          data-testid="activity-rail-loading"
+          className={listClass}
+        >
+          {Array.from({ length: Math.min(6, Math.max(4, pageSize ?? maxRows ?? 6)) }, (_, index) => (
+            <li key={index}>
+              <div
+                data-testid="activity-rail-row-loading"
+                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3")}
+              >
+                <Skeleton className={cn("shrink-0 rounded-full", listRow.icon)} />
+                <div className="min-w-0 space-y-1.5">
+                  <Skeleton className="h-3.5 w-28 rounded-xs" />
+                  <Skeleton className="h-3 w-12 rounded-xs" />
+                </div>
+                <Skeleton className="h-3.5 w-14 rounded-xs" />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : feed.length && (paged || capped) ? (
         // Paged: compact rows (the icon, "Supply WBTC" over its age, the amount), then the numbered pager with the shown
         // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
         // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
-          <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
-            {shownItems.map((item) => {
+          {dateGroups.map((group) => (
+          <div
+            key={group.key}
+            data-testid={grouped ? "activity-date-group" : undefined}
+            className={cn(
+              grouped &&
+                "border-b border-border last:border-b-0 md:grid md:grid-cols-[148px_minmax(0,1fr)] md:items-start",
+            )}
+          >
+          {group.label ? (
+            <h3 className="px-3 pb-1 pt-4 text-[13px] font-medium text-muted-foreground md:px-[18px] md:pt-[18px]">
+              {group.label}
+            </h3>
+          ) : null}
+          <ul aria-label={group.label ?? t("Activity")} className={listClass}>
+            {group.items.map((item) => {
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
               // A reverted transaction says so, with its hash as the row's figure.
               const failed = item.row.status === "failed"
-              const age = formatRelativeTime(
-                item.row.at,
-                item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
-              )
+              // Under a day's heading a row shows its time ("3:42 PM"), not an age beside the date.
+              const age = grouped
+                ? new Date(item.row.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                : formatRelativeTime(
+                    item.row.at,
+                    item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
+                  )
               const open = () => (item.type === "intent" ? openIntent(item.row) : openReceipt(item.row.txHash))
               const pair = item.type === "activity" ? inferActivityTokenSymbols(item.row) : null
               const title =
@@ -592,6 +672,8 @@ export function RecentActivity({
               )
             })}
           </ul>
+          </div>
+          ))}
           {paged && pager === "plain" ? (
             <TablePager
               page={pagination.page}
@@ -792,8 +874,12 @@ export function RecentActivity({
             </div>
           ) : null}
         </div>
+      ) : emptyState ? (
+        emptyState
       ) : (
-        <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <div
+          className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground"
+        >
           {t("No recent activity.")}
         </div>
       )}

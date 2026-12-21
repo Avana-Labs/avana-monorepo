@@ -31,4 +31,9 @@ describe("loopsOutsideBorrow", () => {
     expect(outside.debtUsd).toBe(3_000)
     expect(outside.collateralUsd).toBe(9_000)
   })
+
+  it("counts no loop outside the Borrow accounts on a chain, where each loop sits in one (Sepolia counted its debt twice)", () => {
+    const outside = loopsOutsideBorrow([loop("weth-usdc", 1_346, 3_306)], new Set(), true)
+    expect(outside).toEqual({ debtUsd: 0, collateralUsd: 0, debts: [] })
+  })
 })

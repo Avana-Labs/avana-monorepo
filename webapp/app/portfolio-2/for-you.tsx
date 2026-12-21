@@ -2,22 +2,25 @@
 
 import Link from "next/link"
 import { useMemo } from "react"
-import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
+import { isAddress } from "viem"
+import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
 import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
 import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import {
+  useBorrowSessionContextOptional,
+  useLendSessionContextOptional,
+} from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
@@ -45,12 +48,6 @@ const RETURN_HREF = "/portfolio"
 const HOT_PRODUCTS: readonly HotMarketProduct[] = ["lend", "loop", "umbrella"]
 const HOT_MARKET_COUNT = 100
 
-/** Opens the header's notifications panel through its trigger, as the drawer's gear opens Settings; an open panel stays open. */
-function openNotificationsPanel() {
-  const trigger = document.querySelector<HTMLElement>('[data-header-trigger="notifications"]')
-  if (trigger && trigger.getAttribute("aria-expanded") !== "true") trigger.click()
-}
-
 /** A market is offered only when every token of its icon has a real icon (never the letter fallback). */
 function hasTokenIcon(symbol: string): boolean {
   return Boolean(getTokenIconMeta(symbol).iconUrl)
@@ -68,6 +65,8 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   const mode = useNetworkMode()
   const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0)
   const borrow = useBorrowSessionContextOptional()
+  const lend = useLendSessionContextOptional()
+  const undeployed = useNetworkModeUndeployed()
 
   const offers = useMemo(() => {
     const out: ForYouOffer[] = []
@@ -162,7 +161,14 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
     [holdings, loaded, mode, rewards?.availablePoints],
   )
 
-  return { offers, loading: hot.loading, wallet }
+  // One ready signal (21 Dec, Josue: generic cards, then the wallet's own): the cards wait for the markets, the wallet's
+  // balances, its Lend and Borrow positions and its points, so they are drawn once, for this wallet. A guest has no
+  // positions or points to wait for.
+  const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
+  const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
+  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
+
+  return { offers, loading, wallet }
 }
 
 /** The networks whose wallets the faucet funds: Sandbox and the testnets (onboarding opens Sandbox on Sepolia). */
@@ -185,15 +191,9 @@ export function ForYouSection() {
   }, [offers, wallet])
 
   return (
-    <section aria-labelledby="for-you-title" data-testid="portfolio2-for-you">
-      <div className="mb-2 flex h-6 items-center justify-between gap-3">
-        <h2 id="for-you-title" className={SECTION_TITLE_CLASS}>
-          {t("For you")}
-        </h2>
-        <button type="button" onClick={openNotificationsPanel} className="text-[13px] text-brand hover:underline">
-          {t("Show more")}
-        </button>
-      </div>
+    // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
+    // keeps the panel's size.
+    <section aria-label={t("For you")} data-testid="portfolio2-for-you" className={PANEL_SURFACE_CLASS}>
       <ul className={STRIP_CLASS}>
         {loading
           ? Array.from({ length: FOR_YOU_CARD_COUNT }, (_, index) => (
@@ -211,9 +211,9 @@ export function ForYouSection() {
   )
 }
 
-/** Learn's phone row (a swipe row of 260px cards through the page gutter), then three across from md. */
+/** Learn's phone row (a swipe row of 260px cards out to the panel's edges), then three across from md. */
 const STRIP_CLASS =
-  "-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:snap-none md:grid-cols-3 md:overflow-visible md:px-0"
+  "-mx-3.5 flex snap-x snap-mandatory scroll-px-3.5 gap-3 overflow-x-auto overscroll-x-contain px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:snap-none md:grid-cols-3 md:overflow-visible md:px-0"
 const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
 
 /**
@@ -223,8 +223,9 @@ const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
 const CARD_CLASS = cn(
   HIGHLIGHT_CARD_CLASS,
   "group relative isolate flex h-full flex-col overflow-hidden rounded-[12px] p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
-  // Style 2, Corner halo (Josue, 5 Dec): a white card lifted by a faint shadow; the dark theme keeps its card fill.
-  "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:bg-card dark:shadow-none",
+  // Style 2, Corner halo (Josue, 5 Dec): a white card lifted by a faint shadow; in dark, a tile a step above the panel.
+  PANEL_TILE_CLASS,
+  "shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:shadow-none",
 )
 
 /**

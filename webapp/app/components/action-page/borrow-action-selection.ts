@@ -9,10 +9,27 @@ type BorrowSession = ReturnType<typeof useBorrowSessionContext>
  * The Repay input and its Max are debt-token quantities, but the engine repays a USD value.
  * The preview, the submitted intent and the receipt all convert here so they cannot drift.
  */
-export function repayUsdForTokenAmount(state: BorrowSession["state"], assetId: string, tokenAmount: number) {
-  const priceUsd = usd6ToNumber(state.assets[assetId]?.snapshot.priceUsd6 ?? 0n)
+export function repayUsdForTokenAmount(
+  state: BorrowSession["state"],
+  position: DebtUnitPosition,
+  tokenAmount: number,
+) {
+  const priceUsd = usd6ToNumber(debtUnitPriceUsd6(state, position))
   if (!(priceUsd > 0)) return null
   return { priceUsd, amountUsd: tokenAmount * priceUsd }
+}
+
+type DebtUnitPosition = { assetId: string; priceAtBorrowUsd6?: bigint }
+
+/**
+ * The USD6 the engine books per debt token: the price captured at borrow. The engine keeps debt as USD at that price
+ * plus interest, so dividing by it gives the debt in token units (1 stETH borrowed reads 1 stETH owed, whatever the
+ * price does since). Positions stored before the price was kept fall back to the live price.
+ */
+export function debtUnitPriceUsd6(state: BorrowSession["state"], position: DebtUnitPosition): bigint {
+  const atBorrow = position.priceAtBorrowUsd6
+  if (atBorrow && atBorrow > 0n) return atBorrow
+  return state.assets[position.assetId]?.snapshot.priceUsd6 ?? 0n
 }
 
 /**

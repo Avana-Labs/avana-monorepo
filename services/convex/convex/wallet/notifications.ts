@@ -11,6 +11,12 @@ import { internalMutation, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
+import { txReceiptHref } from "../lib/notifications.ts";
+import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
+import { healthPositionKey } from "../alerts.ts";
+import { sharesToAddedAssets, usdOf } from "../lib/holders.ts";
+import { rayToApyPct } from "@avana/services-common/views";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -122,6 +128,110 @@ export const clearAll = mutation({
     const rows = await ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w)).take(WRITE_BATCH);
     for (const n of rows) await ctx.db.delete(n._id);
     return { deleted: rows.length };
+  },
+});
+
+const USD8 = 100_000_000;
+const usd8 = (s: string) => (/^\d{1,40}$/.test(s) ? Number(BigInt(s)) / USD8 : 0);
+/** Reads per table a digest makes at most: it is computed on every read, so it stays small. */
+const DIGEST_READS = 50;
+
+/**
+ * The notifications drawer's digest for the wallet (lib/digest.ts), from what the backend already holds: the keeper's
+ * health reports and the indexed positions (Borrow accounts and their alert levels), the rewards alert state, the
+ * wallet's own intents (stuck and failed transactions), the rate-change notifications of the last day and the
+ * portfolio snapshots (value and its 24-hour change) and the Lend supplies (a day of interest, the best performer). Confirmed transactions are left to Activity.
+ */
+export const digest = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, { wallet }): Promise<Digest> => {
+    const w = await requireWalletSession(ctx, wallet);
+    const now = Date.now();
+    const since = now - DIGEST_PERIOD_MS;
+    const [profile, watched, positions, rewards, intents, recent, snapshots, shares] = await Promise.all([
+      ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique(),
+      ctx.db.query("healthWatch").withIndex("by_wallet", (q) => q.eq("wallet", w)).take(DIGEST_READS),
+      ctx.db.query("positions").withIndex("by_wallet", (q) => q.eq("wallet", w)).take(DIGEST_READS),
+      ctx.db.query("rewardAlerts").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique(),
+      ctx.db.query("intents").withIndex("by_wallet", (q) => q.eq("wallet", w)).order("desc").take(DIGEST_READS),
+      ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w).gt("createdAt", since)).order("desc").take(DIGEST_READS * 2),
+      ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", w).gt("day", since - DIGEST_PERIOD_MS)).order("desc").take(DIGEST_READS * 4),
+      // The wallet's Lend supplies, as the indexer folds them (shareBalances): the brief's earned figure and best performer.
+      ctx.db.query("shareBalances").withIndex("by_holder", (q) => q.eq("holder", w)).take(DIGEST_READS),
+    ]);
+    const alerts = alertSettingsFor(profile);
+
+    // Borrow accounts: the keeper reports those below 2; one it does not report is healthier than that.
+    const hfByKey = new Map(watched.map((r) => [healthPositionKey(r.chainId, r.spoke, r.proxy), { hf: r.healthFactor, at: r.updatedAt }]));
+    const accounts = [];
+    for (const p of positions) {
+      if (usd8(p.debtUsd8) <= 0) continue;
+      const key = healthPositionKey(p.chainId, p.spoke, p.proxy);
+      const market = await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", p.chainId).eq("integrationId", p.integrationId).eq("marketId", p.marketId)).unique();
+      const seen = hfByKey.get(key);
+      accounts.push({
+        key,
+        subject: market?.symbol ?? "Borrow",
+        href: market ? `/borrow/markets/${market.slug}` : "/borrow",
+        healthFactor: seen?.hf ?? null,
+        alertBelow: positionAlertBelow(alerts, key),
+        at: seen?.at ?? p.updatedAt ?? now,
+      });
+    }
+    const { needs, watch } = positionItems(accounts);
+
+    if (rewards?.notified) needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: rewards.updatedAt });
+    for (const i of intents) {
+      const href = txReceiptHref(i.txHash);
+      if (i.open && i.status === "pending" && now - i.submittedAt > STUCK_TX_MS) {
+        needs.push({ id: `tx-pending:${i.txHash}`, kind: "tx-pending", urgency: 70, subject: "", action: i.kind, href, at: i.submittedAt });
+      } else if ((i.status === "failed" || i.status === "dropped") && i.updatedAt > since) {
+        needs.push({ id: `tx-failed:${i.txHash}`, kind: "tx-failed", urgency: 50, subject: "", action: i.kind, href, at: i.updatedAt });
+      }
+    }
+
+    // Rate moves: the newest per asset side, a move that cost the wallet first.
+    const moves = new Map<string, DigestItem>();
+    for (const n of recent) {
+      if (n.kind !== "rate-change") continue;
+      const m = rateMoveOf(n);
+      if (m && !moves.has(m.id)) moves.set(m.id, m);
+    }
+    const rateMoves = [...moves.values()].sort((a, b) => b.urgency - a.urgency || b.at - a.at);
+
+    const supplies = [];
+    for (const b of shares) {
+      if (b.side !== "supply" || b.shares === "0") continue;
+      const reserve = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", b.chainId).eq("spoke", b.spoke).eq("reserveId", b.reserveId)).unique();
+      if (!reserve) continue;
+      const asset = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", reserve.chainId).eq("hub", reserve.hub).eq("assetId", reserve.assetId)).unique();
+      if (!asset) continue;
+      const units = sharesToAddedAssets(BigInt(b.shares), asset.added, asset.addedShares);
+      supplies.push({
+        subject: reserve.slug.split("-").pop()!.toUpperCase(),
+        href: `/lend/markets/${asset.slug}`,
+        valueUsd: usdOf(units, reserve.decimals, reserve.debtPrice),
+        apyPct: rayToApyPct(asset.supplyRateRay),
+      });
+    }
+    const { earnedUsd, best } = supplyBrief(supplies);
+
+    const latest = snapshots[0];
+    const dayAgo = snapshots.find((s) => s.day <= since);
+    const name = profile?.preferences?.name ?? null;
+    return finishDigest({
+      name,
+      brief: {
+        periodMs: DIGEST_PERIOD_MS,
+        netValueUsd: latest ? latest.netValueUsd : null,
+        changeUsd: latest && dayAgo ? latest.netValueUsd - dayAgo.netValueUsd : null,
+        earnedUsd,
+        best,
+        rateMoves: rateMoves.slice(0, 2),
+      },
+      needs,
+      watch,
+    });
   },
 });
 

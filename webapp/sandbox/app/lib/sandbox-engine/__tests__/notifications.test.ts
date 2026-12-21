@@ -5,7 +5,9 @@ import { SandboxEngine } from "../runtime/engine"
 import { appendServerRiskSnapshot } from "../sandbox/transactions"
 import {
   applyFeedState,
+  buildDigest,
   buildFeed,
+  DEFAULT_FEED_ALERTS,
   liveLoopHealthFactor,
   stepHealthAlerts,
   type FeedNames,
@@ -230,6 +232,30 @@ describe("Sandbox notification feed", () => {
     ])
   })
 
+  it("follows Settings → Alerts: the health level and which kinds show", () => {
+    const alerts = { ...DEFAULT_FEED_ALERTS }
+    const kinds = (records: FeedRecords, a: typeof alerts) => buildFeed(records, NOW, a).map((item) => item.kind)
+    // Transaction updates and Rewards ready off: only cooldowns and health alerts remain.
+    expect(new Set(kinds(starterRecords(), { ...alerts, transactionUpdates: false, rewardsReady: false }))).toEqual(new Set(["cooldown"]))
+    // A loop at 1.8 is above the default 1.5 but below a level of 2.
+    const loop = starterRecords({
+      transactions: [],
+      tranches: [],
+      loops: [{ marketSlug: "aave-gho", status: "open", healthFactor: 1.8, openedAt: START, lastUpdatedAt: NOW - HOUR }],
+    })
+    expect(kinds(loop, alerts)).not.toContain("health")
+    expect(kinds(loop, { ...alerts, healthFactorBelow: 2 })).toContain("health")
+    // Liquidation risk off hides that alert; the health alert still shows.
+    const risky = starterRecords({
+      transactions: [],
+      tranches: [],
+      loops: [{ marketSlug: "aave-gho", status: "open", healthFactor: 1.02, openedAt: START, lastUpdatedAt: NOW - HOUR }],
+    })
+    expect(kinds(risky, alerts)).toContain("liquidation-risk")
+    expect(kinds(risky, { ...alerts, liquidationRisk: false })).toEqual(["health"])
+    expect(stepHealthAlerts({ health: false, risk: false }, 1.8, 2).health).toBe(true)
+  })
+
   it("applies single reads, Mark all read and Clear All", () => {
     const items = buildFeed(starterRecords(), NOW)
     const unread = (state: Parameters<typeof applyFeedState>[1]) =>
@@ -275,6 +301,21 @@ describe("Sandbox notification functions", () => {
     ...row,
   })
 
+  it("serves the digest, and previewCritical puts the riskiest position up as a preview", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({
+      riskSnapshots: [{ wallet: WALLET, at: NOW - 1000, spokes: [], markets: [{ marketSlug: "wbtc-usdc", healthFactorWad: "1800000000000000000" }] }],
+      markets: [{ scope: "pool", slug: "wbtc-usdc", symbol: "WBTC/USDC", name: "WBTC/USDC", chainId: 1, createdAt: 0 }],
+    })
+    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET }) as Promise<{ critical: { preview?: boolean; subject: string } | null; watch: Array<{ subject: string }> }>
+    expect((await digest()).critical).toBeNull()
+    expect((await digest()).watch.map((w) => w.subject)).toContain("WBTC/USDC")
+    await engine.runMutation("wallet/notifications:previewCritical", { wallet: WALLET, on: true })
+    expect((await digest()).critical).toMatchObject({ subject: "WBTC/USDC", preview: true, healthFactor: 1.08 })
+    await engine.runMutation("wallet/notifications:previewCritical", { wallet: WALLET, on: false })
+    expect((await digest()).critical).toBeNull()
+  })
+
   it("serves list, unreadCount, markRead, markAllRead and clearAll under the backend's names", async () => {
     let now = NOW
     vi.spyOn(Date, "now").mockImplementation(() => now)
@@ -310,6 +351,17 @@ describe("Sandbox notification functions", () => {
       ledgerRow({ intentId: "supply-2", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 40, at: now }),
     )
     expect(await list()).toEqual([expect.objectContaining({ title: "Supply confirmed", body: "USDC · $40.00", read: false })])
+  })
+
+  it("takes the app's alert settings on list and unreadCount", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({
+      transactions: [ledgerRow({ intentId: "withdraw-1", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 500, at: NOW - 60_000 })],
+    })
+    const off = { ...DEFAULT_FEED_ALERTS, transactionUpdates: false }
+    expect(await engine.runQuery("wallet/notifications:list", { wallet: WALLET, limit: 100, alerts: off })).toEqual([])
+    expect(await engine.runQuery("wallet/notifications:unreadCount", { wallet: WALLET, alerts: off })).toBe(0)
+    expect(await engine.runQuery("wallet/notifications:unreadCount", { wallet: WALLET })).toBe(1)
   })
 
   it("alerts on a loop from its live health, not the figure stored when it opened", async () => {
@@ -394,5 +446,48 @@ describe("Sandbox notification functions", () => {
     await expect(
       engine.runQuery("wallet/notifications:list", { wallet: "0x00000000000000000000000000000000000000b0" }),
     ).rejects.toThrow(/WALLET_MISMATCH/)
+  })
+})
+
+describe("buildDigest", () => {
+  const NOW = 1_800_000_000_000
+  const base = {
+    now: NOW,
+    name: null,
+    alerts: DEFAULT_FEED_ALERTS,
+    supplies: [{ subject: "USDC", slug: "usdc", valueUsd: 10_000, apyPct: 3.65 }],
+    loops: [],
+    positions: [
+      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/markets/wbtc-usdc", healthFactor: 1.07, at: NOW },
+      { key: "loop:x", subject: "X", href: "/loop/markets/x", healthFactor: 2.4, at: NOW },
+    ],
+    tranches: [{ id: "t1", marketId: "umbrella:gho", amountUsd6: "500000000", startedAt: NOW - 9e8, endsAt: NOW - 1000, status: "ready", updatedAt: NOW }],
+    transactions: [],
+    holdings: [{ symbol: "USDT", valueUsd: 800 }],
+    lendRates: [
+      { symbol: "USDC", slug: "usdc", apyPct: 3.65, prevApyPct: 4.4 },
+      { symbol: "USDT", slug: "usdt", apyPct: 4, prevApyPct: 4 },
+    ],
+    previewUntil: 0,
+  }
+
+  it("briefs a day's interest, the best performer and a rate move, and sorts needs by urgency", () => {
+    const d = buildDigest(base)
+    expect(d.brief.earnedUsd).toBeCloseTo(1, 5)
+    expect(d.brief.best?.subject).toBe("USDC")
+    expect(d.brief.rateMoves[0]).toMatchObject({ subject: "USDC", ratePct: 3.65, prevRatePct: 4.4 })
+    expect(d.needs.map((n) => n.kind)).toEqual(["health-low", "cooldown-ready"])
+    expect(d.critical).toMatchObject({ subject: "WBTC/USDC" })
+    expect(d.critical?.preview).toBeUndefined()
+    expect(d.watch.map((w) => w.kind)).toContain("earn-idle")
+    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/lend/markets/usdt")
+  })
+
+  it("follows a per-position alert level, and previews the riskiest position on demand", () => {
+    const calm = { ...base, positions: [{ ...base.positions[0]!, healthFactor: 1.4 }], alerts: { ...DEFAULT_FEED_ALERTS, positions: [{ key: "market:wbtc-usdc", below: 1.25 }] } }
+    expect(buildDigest(calm).needs.some((n) => n.kind === "health-low")).toBe(false)
+    expect(buildDigest(calm).critical).toBeNull()
+    const preview = buildDigest({ ...calm, previewUntil: NOW + 1000 })
+    expect(preview.critical).toMatchObject({ subject: "WBTC/USDC", preview: true, healthFactor: 1.08 })
   })
 })

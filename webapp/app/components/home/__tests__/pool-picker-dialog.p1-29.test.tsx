@@ -134,4 +134,39 @@ describe("PoolPickerDialog", () => {
     expect(screen.getByText(empty)).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Browse all markets" })).toBeNull()
   })
+
+  // Josue (21 Dec): two short lines, never cut: the pair alone, then the venue's logo and "v3 · 0.30%" or the weights;
+  // no Max LTV, and the box as tall as its rows.
+  it("names each row by its pair, then a short pool line with the venue's logo", () => {
+    render(
+      <PoolPickerDialog
+        open
+        onOpenChange={() => undefined}
+        selectedPoolId=""
+        onSelect={() => undefined}
+        mode="claim"
+        rows={[
+          {
+            ...row({ id: "weth-usdc", name: "WETH / USDC" }),
+            pool: { ...pool, id: "weth-usdc", venue: "Uniswap v3 Blue-Chip LPs", category: "Uniswap v3 Blue-Chip LPs 0.30%" },
+          },
+          {
+            ...row({ id: "weth-aave" }),
+            pool: { ...pool, id: "weth-aave", name: "80/20 WETH/AAVE", venue: "Balancer Weighted LPs", category: "Balancer Weighted LPs 0.30%" },
+          },
+        ]}
+      />,
+    )
+    const dialog = screen.getByRole("dialog", { name: "Collect fees" })
+    expect(dialog.textContent).not.toContain("Max LTV")
+    expect(dialog.textContent).not.toContain("Blue-Chip")
+    const uni = within(dialog).getByRole("button", { name: /WETH \/ USDC/ })
+    expect(uni).toHaveTextContent("v3 · 0.30%")
+    expect(uni.querySelector("img")).not.toBeNull()
+    const weighted = within(dialog).getByRole("button", { name: /WETH \/ AAVE/ })
+    expect(weighted).toHaveTextContent("80/20 weighted")
+    expect(weighted.textContent).not.toContain("80/20 WETH")
+    expect(dialog.querySelector(".truncate")).toBeNull()
+    expect(dialog.innerHTML).not.toMatch(/\bh-\[min\(/)
+  })
 })

@@ -22,21 +22,27 @@ export function readFiguresCopy<T extends object>(scope: string): T | null {
  * One number only (Josue, 17 Dec: the headline read $0, $698, $4,128, then $218,025 as each part arrived). The figures
  * are shown once every part is in (`settled`). Until then the page keeps the last full figures: this visit's, else the
  * device's copy of them, replaced once. With neither, null: the page shows its loading frame, never a partial sum.
+ * `keepCopy: false` (the Sandbox) neither reads nor writes the device's copy: only this visit's figures stand in.
  */
-export function useSteadyFigures<T extends object>(scope: string | null, figures: T, settled: boolean): T | null {
+export function useSteadyFigures<T extends object>(
+  scope: string | null,
+  figures: T,
+  settled: boolean,
+  { keepCopy = true }: { keepCopy?: boolean } = {},
+): T | null {
   const last = useRef<{ scope: string; figures: T } | null>(null)
   const [copy, setCopy] = useState<{ scope: string; figures: T } | null>(null)
 
   useEffect(() => {
-    if (!scope) return
+    if (!scope || !keepCopy) return
     const stored = readFiguresCopy<T>(scope)
     setCopy(stored ? { scope, figures: stored } : null)
-  }, [scope])
+  }, [keepCopy, scope])
 
   useEffect(() => {
-    if (!scope || !settled) return
+    if (!scope || !keepCopy || !settled) return
     safeSetItem(copyKey(scope), JSON.stringify(figures))
-  }, [figures, scope, settled])
+  }, [figures, keepCopy, scope, settled])
 
   if (!scope) return figures
   if (settled) {

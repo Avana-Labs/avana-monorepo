@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FEED_PHRASES } from "@sandbox/app/lib/sandbox-engine/wallet/notifications"
 import {
   addReadIds,
+  displayNotificationBody,
   MAX_LOCAL_READS,
   notificationIcon,
   relativeTime,
@@ -15,6 +16,27 @@ const marked = (key: string) => `«${key}»`
 function row(id: string, read = false): NotificationRow {
   return { id, category: "earn", kind: "tx", title: id, body: "", createdAt: 0, read }
 }
+
+describe("notification bodies under Settings", () => {
+  const euro = (usd: number) => `€${(usd * 0.9).toFixed(2)}`
+  it("shows dollar figures in the chosen currency", () => {
+    expect(displayNotificationBody("WBTC · $54,543.62", { exact: euro, hide: false })).toBe("WBTC · €49089.26")
+    expect(displayNotificationBody("1 ETH → 1,485.01 USDC", { exact: euro, hide: false })).toBe("1 ETH → 1,485.01 USDC")
+  })
+
+  it("hides balances and token amounts, never health factors, rates or words", () => {
+    const hidden = (body: string) => displayNotificationBody(body, { exact: euro, hide: true })
+    expect(hidden("WBTC · $54,543.62")).toBe("WBTC · ••••")
+    expect(hidden("1 ETH → 1,485.01 USDC")).toBe("•••• ETH → •••• USDC")
+    expect(hidden("0.5 wstETH → 0.6 ETH")).toBe("•••• wstETH → •••• ETH")
+    expect(hidden("WETH/USDC · 1.31")).toBe("WETH/USDC · 1.31")
+    expect(hidden("AAVE / GHO · 1.5× → 2.5×")).toBe("AAVE / GHO · 1.5× → 2.5×")
+    expect(hidden("A borrow position's health factor is 1.02. At 1.00 it can be liquidated.")).toBe(
+      "A borrow position's health factor is 1.02. At 1.00 it can be liquidated.",
+    )
+    expect(hidden("USDC supply rate rose from 3.20% to 4.10%.")).toBe("USDC supply rate rose from 3.20% to 4.10%.")
+  })
+})
 
 describe("notification text", () => {
   it("has a translation key for every phrase the Sandbox feed writes", () => {

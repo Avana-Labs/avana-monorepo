@@ -125,6 +125,14 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
   const holdings = useGrantHoldings(entered ? wallet : null)
+  // Gas and tokens are in: the user may enter while the LP positions finish in the background (Sepolia run S1).
+  const tokensLanded = Boolean(holdings?.gas && holdings?.tokens)
+  const landedResolve = useRef<(() => void) | null>(null)
+  const landedNow = useRef(false)
+  useEffect(() => {
+    landedNow.current = tokensLanded
+    if (tokensLanded) landedResolve.current?.()
+  }, [tokensLanded])
 
   const enter = useCallback(async () => {
     if (!wallet || running.current) return
@@ -150,8 +158,16 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       await completeAnalysis({ wallet })
       // The wallet is marked done only once the faucet funded it: a done wallet skips this page for good, so an
       // unfunded one would never see it again. The button says why it stopped.
-      if ((await granted) !== "funded") return
-      const result = (await finishSetup({ wallet, useExistingFunds: true })) as { status?: string } | null
+      // The faucet's answer or the gas and tokens landing, whichever comes first: the LP positions keep arriving
+      // behind the site-wide funding toast.
+      const landed = new Promise<"landed">((resolve) => {
+        landedResolve.current = () => resolve("landed")
+        if (landedNow.current) resolve("landed")
+      })
+      const first = await Promise.race([granted, landed])
+      landedResolve.current = null
+      if (first !== "funded" && first !== "landed") return
+      const result = (await finishSetup({ wallet, useExistingFunds: true, network: mode ?? undefined })) as { status?: string } | null
       if (result?.status !== "done") {
         setFailure({ reason: SETUP_NOT_FINISHED, signIn: false })
         return
@@ -164,7 +180,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       running.current = false
       setBusy(false)
     }
-  }, [beginAnalysis, completeAnalysis, finishSetup, wallet])
+  }, [beginAnalysis, completeAnalysis, finishSetup, mode, wallet])
 
   // Enter at once after sign-in when the click was made before it, or when a reload interrupted a started click.
   const autoEntered = useRef(false)
@@ -180,7 +196,8 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const setupDone = setupFinished || step === "done"
   // Start once the setup is done and the funds are in the wallet, or the faucet has answered that it sent them (a row
   // it could not fill stays unchecked).
-  const complete = entered && setupDone && grant !== "failed" && (holdsWholeGrant(holdings) || grant === "funded")
+  const complete =
+    entered && setupDone && (tokensLanded || (grant !== "failed" && (holdsWholeGrant(holdings) || grant === "funded")))
   const shownFailure = failure ?? (grant === "failed" && !complete ? GRANT_FAILED : null)
 
   return (

@@ -8,7 +8,9 @@ import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 
-const SKELETON_NAV_ROW = "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-normal text-foreground"
+// Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
+const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
+const SKELETON_NAV_ICON = "size-[18px] shrink-0 text-foreground/70"
 
 // A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a
 // click made before the page is ready is never lost (17 Dec: "the first click did nothing").
@@ -71,20 +73,18 @@ export function AskAILoadingBody() {
       {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey (B1d). */}
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 lg:flex">
         <div className={SKELETON_NAV_ROW}>
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">
-            <Plus className="size-3.5" />
-          </span>
+          <Plus className={SKELETON_NAV_ICON} />
           New chat
         </div>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "search")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-search">
-          <Search className="size-4 shrink-0" />
+          <Search className={SKELETON_NAV_ICON} />
           Search
         </button>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "checkins")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-checkins">
-          <CalendarClock className="size-4 shrink-0" />
+          <CalendarClock className={SKELETON_NAV_ICON} />
           Check-ins
         </button>
-        <div className="mt-4 space-y-2.5 px-2.5">
+        <div className="mt-7 space-y-3 px-2.5">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-4 w-32" />
@@ -148,14 +148,14 @@ export function AskAILoadingBody() {
         </div>
       </section>
       {/* The right panel's place and sections (Environment, Your position, Suggested), in grey until they load. */}
-      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-6 border-l border-border/40 px-4 pt-5 max-lg:hidden">
+      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-5 border-l border-border/40 px-5 pt-6 max-lg:hidden">
         {[4, 2, 2].map((rows, section) => (
-          <div key={section} className="space-y-3">
-            <Skeleton className="h-3 w-24" />
+          <div key={section} className="space-y-4">
+            <Skeleton className="h-3.5 w-24" />
             {Array.from({ length: rows }, (_, row) => (
               <div key={row} className="flex items-center gap-2.5">
-                <Skeleton className="size-6 shrink-0 rounded-full" />
-                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="size-4 shrink-0 rounded" />
+                <Skeleton className="h-3.5 flex-1" />
               </div>
             ))}
           </div>

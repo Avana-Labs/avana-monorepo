@@ -294,9 +294,10 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect((screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement).value).toBe("please deposit 1 GHO")
   })
 
-  it("draws a waveform people can see: 12 px and up for speech, 40 px at full volume", () => {
-    expect(waveBarHeight(0.07)).toBe(19)
-    expect(waveBarHeight(0.5)).toBe(32)
-    expect(waveBarHeight(1)).toBe(40)
+  it("draws thin bars on a row of dots: a 2 px dot in silence, up to 20 px at full volume", () => {
+    expect(waveBarHeight(0)).toBe(2)
+    expect(waveBarHeight(0.07)).toBe(8)
+    expect(waveBarHeight(0.5)).toBe(15)
+    expect(waveBarHeight(1)).toBe(20)
   })
 })

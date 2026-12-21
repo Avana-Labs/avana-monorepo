@@ -7,6 +7,7 @@ import {
   sharedUsdDomain,
   stepPath,
   valueAt,
+  valueOnLine,
 } from "../chart/combo-chart-model"
 import { repayToReachHealthFactor, roundUpSignificant, yearlyEarningsUsd } from "../for-you-model"
 
@@ -115,6 +116,19 @@ describe("repay nudge", () => {
   it("computes yearly earnings", () => {
     expect(yearlyEarningsUsd(12_000, 5.22)).toBeCloseTo(626.4)
     expect(yearlyEarningsUsd(-1, 5)).toBe(0)
+  })
+})
+
+describe("crosshair on a straight line", () => {
+  it("reads the value on the drawn line between points, not the previous point's", () => {
+    const line = [
+      { time: 0, value: 100, label: "" },
+      { time: 10, value: 200, label: "" },
+    ]
+    expect(valueOnLine(line, 5)).toBe(150)
+    expect(valueOnLine(line, -1)).toBe(100)
+    expect(valueOnLine(line, 99)).toBe(200)
+    expect(valueOnLine([], 5)).toBeNull()
   })
 })
 
