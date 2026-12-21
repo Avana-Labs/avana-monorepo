@@ -31,3 +31,15 @@ describe("walletGasPrice", () => {
     expect(walletGasPrice({ gasPrice: 7n })).toBe(7n)
   })
 })
+
+describe("gas price polling", () => {
+  // A hidden tab read the gas price every minute through the paid node; it now goes through everyWhileVisible.
+  it("polls only while the tab is visible, for the gas price and the status feed", async () => {
+    const { readFileSync } = await import("node:fs")
+    for (const file of ["app/lib/action-system/network-cost.ts", "app/lib/status-page.ts"]) {
+      const src = readFileSync(file, "utf8")
+      expect(src).toContain("everyWhileVisible(")
+      expect(src).not.toMatch(/setInterval\(/)
+    }
+  })
+})

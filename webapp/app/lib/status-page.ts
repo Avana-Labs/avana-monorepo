@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import type { SiteHealth } from "@/app/lib/site-health"
 import { SITE_LINKS } from "@/app/components/site-chrome/site-links"
+import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 
 /** The public status page's JSON feed (Better Stack, CORS open): the same state status.avana.cc shows. */
 export const STATUS_PAGE_FEED = `${SITE_LINKS.status}/index.json`
@@ -43,10 +44,10 @@ export function useStatusPageHealth(enabled: boolean): SiteHealth | null {
       }
     }
     void read()
-    const id = setInterval(read, POLL_MS)
+    const stop = everyWhileVisible(() => void read(), POLL_MS)
     return () => {
       live = false
-      clearInterval(id)
+      stop()
     }
   }, [enabled])
   return health
