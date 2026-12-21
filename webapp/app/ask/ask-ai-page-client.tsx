@@ -751,7 +751,9 @@ export function AskAIPageClient({
                 : message.status === "failed"
                   ? { type: "incomplete", reason: "error" }
                   : { type: "complete", reason: "stop" },
-            metadata: assistantMetadata(),
+            // A streamed reply's id changes when it is saved (stream:… → its message id); its key does not, so the
+            // thread keeps the same reply on screen and its words keep playing out instead of landing all at once.
+            metadata: { ...assistantMetadata(), custom: { renderKey: message.key } },
           },
         ]
       return []
