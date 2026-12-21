@@ -91,13 +91,21 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
   })
 
-  // UX25 (Josue, 5 Dec): no Health factor line, with or without debt.
-  it("switches lines with the chart's own metric tabs: net value, supplied and borrowed only", () => {
+  // 21 Dec (Josue: four lines, three tabs): Health joins the tabs while the dashed health factor line draws, and each
+  // tab carries its line's mark, a dot in the line's colour or the health factor's dash.
+  it("switches lines with the chart's own metric tabs, Health only with debt, each tab marked as its line", () => {
     renderHero(EMPTY)
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health"])
+    const marks = chart.props?.metricTabMarks as Record<string, ReactElement>
+    cleanup()
+    const view = render(<>{Object.values(marks)}</>)
+    const drawn = Array.from(view.container.querySelectorAll<HTMLElement>("[data-line-mark]"))
+    expect(drawn.map((mark) => mark.getAttribute("data-line-mark"))).toEqual(["netValue", "supplied", "borrowed", "healthFactor"])
+    expect(drawn[1]!.style.background).toBe("rgb(139, 92, 246)")
+    expect(drawn[3]!.className).toContain("border-dashed")
   })
 
   it("draws every line in one combined plot, and a tab shows only its line until tapped again", () => {
@@ -116,6 +124,9 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.activeMetricTab).toBe("Supplied")
     act(() => onTab()("Supplied"))
     expect(chart.props?.activeMetricTab).toBe("")
+    act(() => onTab()("Health"))
+    expect(chart.props?.activeMetricTab).toBe("Health")
+    expect(shown()).toBe("healthFactor")
   })
 
   it("drops the health factor line without debt", () => {
@@ -228,10 +239,10 @@ describe("Portfolio 2's vertical rhythm", () => {
     expect(client).not.toContain("PortfolioSwitchLink")
   })
 
-  // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
-  // action's small round icon.
+  // The chart stays compact; Hot markets keeps its large rows beside it, in its gray panel (21 Dec), and Activity's
+  // rows open on the action's small round icon.
   it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
-    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" surface="panel" />')
     expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })
 

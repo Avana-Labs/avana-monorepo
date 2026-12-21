@@ -16,7 +16,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
-import { PortfolioComboChart } from "./chart/portfolio-combo-chart"
+import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
@@ -57,8 +57,28 @@ function useDisplayNameWithConvex(): DisplayName {
   return { name: profile?.preferences?.name ?? null, loading: isLoading || (asked && profile === undefined) }
 }
 
-/** UX25 (Josue, 5 Dec): Net value, Supplied and Borrowed; no Health factor line. */
-const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed"]
+/**
+ * The line tabs: Net value, Supplied and Borrowed, and Health while the dashed health factor line draws (21 Dec, Josue:
+ * four lines, three tabs). Each tab carries its line's mark, so the legend reads without hovering.
+ */
+const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "healthFactor"]
+
+/** A tab's legend mark: its line's coloured dot, or for the dashed health factor line a short dash. */
+function LineMark({ id }: { id: ComboLineId }) {
+  if (id === "healthFactor") {
+    return (
+      <span
+        aria-hidden
+        data-line-mark={id}
+        className="w-3.5 shrink-0 border-t-2 border-dashed"
+        style={{ borderColor: COMBO_LINE_COLORS[id] }}
+      />
+    )
+  }
+  return (
+    <span aria-hidden data-line-mark={id} className="size-2 shrink-0 rounded-full" style={{ background: COMBO_LINE_COLORS[id] }} />
+  )
+}
 
 /** The combined chart's lines; the health factor draws only where there is one (with debt). */
 const ALL_LINES: readonly ComboLineId[] = ["netValue", "healthFactor", "supplied", "borrowed"]
@@ -113,16 +133,20 @@ export function PortfolioHero({
   )
   const greetingPending = pending || (!guest && displayName.loading)
   // Every line shows until a tab picks one; tapping that tab again shows them all.
-  const [picked, setPicked] = useState<ComboLineId | null>(null)
+  const [pickedLine, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
 
   const labels: Record<ComboLineId, string> = {
     netValue: t("Net value"),
     supplied: t("Supplied"),
     borrowed: t("Borrowed"),
-    healthFactor: t("Health factor"),
+    healthFactor: t("Health"),
   }
-  const metrics = METRICS
+  // Health only while there is a health factor to draw (with debt, now or in the history).
+  const hasHealth = figures.lowestHealthFactor != null || history.healthFactor.length > 0
+  const metrics = hasHealth ? METRICS : METRICS.filter((id) => id !== "healthFactor")
+  const picked = pickedLine && metrics.includes(pickedLine) ? pickedLine : null
+  const marks = Object.fromEntries(metrics.map((id) => [labels[id], <LineMark key={id} id={id} />]))
 
   // The detail pages' hero chart, one line at a time (its metric tabs): every range ends on today's figure, and a line
   // with nothing recorded yet runs flat at it, so the chart always draws.
@@ -188,11 +212,12 @@ export function PortfolioHero({
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
+          metricTabMarks={marks}
           // No tab is active while every line shows.
           activeMetricTab={picked ? labels[picked] : ""}
           onMetricTabChange={(label) => {
             const id = metrics.find((line) => labels[line] === label) ?? null
-            setPicked((current) => (current === id ? null : id))
+            setPicked(picked === id ? null : id)
           }}
           renderPlot={({ range, height, footerInset, onScrub }) => {
             const { series, domain } = seriesFor(range)

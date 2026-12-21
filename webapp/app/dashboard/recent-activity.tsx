@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/activity/intent-rows"
 import { useIntentTokenHints } from "@/app/lib/activity/intent-token-hints"
 import { ChevronRight } from "@/app/components/icons"
+import { PANEL_TILE_CLASS, PANEL_TILE_HOVER_CLASS } from "@/app/components/card-surface-tokens"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -372,9 +373,10 @@ export function RecentActivity({
   rowSize?: keyof typeof LIST_ROW_SIZES
   /**
    * "panel" (the header's account panel, H18): the capped rows with no rule between them, the amount as the muted
-   * caption under the title and the age on the right.
+   * caption under the title and the age on the right. "tiles" (Portfolio's rail in its gray panel, 21 Dec): the rail's
+   * rows, each a white rounded tile with the panel showing between them.
    */
-  variant?: "rail" | "panel"
+  variant?: "rail" | "panel" | "tiles"
   /**
    * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail, UX6):
    * the detail pages' transaction table pager, the current page between ‹ and ›.
@@ -382,6 +384,9 @@ export function RecentActivity({
   pager?: "numbered" | "plain"
 }) {
   const panel = variant === "panel"
+  const tiles = variant === "tiles"
+  const listClass = panel ? "flex flex-col" : tiles ? "space-y-1.5" : "divide-y divide-border"
+  const rowSurface = tiles ? cn("rounded-[10px]", PANEL_TILE_CLASS) : undefined
   const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -499,13 +504,13 @@ export function RecentActivity({
         <ul
           aria-hidden
           data-testid="activity-rail-loading"
-          className={panel ? "flex flex-col" : "divide-y divide-border"}
+          className={listClass}
         >
           {Array.from({ length: Math.min(6, Math.max(4, pageSize ?? maxRows ?? 6)) }, (_, index) => (
             <li key={index}>
               <div
                 data-testid="activity-rail-row-loading"
-                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3")}
+                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3", rowSurface)}
               >
                 <Skeleton className={cn("shrink-0 rounded-full", listRow.icon)} />
                 <div className="min-w-0 space-y-1.5">
@@ -522,7 +527,7 @@ export function RecentActivity({
         // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
         // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
-          <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
+          <ul aria-label={t("Activity")} className={listClass}>
             {shownItems.map((item) => {
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
               // A reverted transaction says so, with its hash as the row's figure.
@@ -556,6 +561,8 @@ export function RecentActivity({
                       "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
                       listRow.row,
                       panel ? "px-4 py-2" : "px-3",
+                      rowSurface,
+                      tiles && PANEL_TILE_HOVER_CLASS,
                     )}
                   >
                     {pair ? (
@@ -816,7 +823,12 @@ export function RecentActivity({
           ) : null}
         </div>
       ) : (
-        <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <div
+          className={cn(
+            "px-4 py-8 text-center text-[13px] text-muted-foreground",
+            tiles ? rowSurface : "rounded-radius-md border border-border",
+          )}
+        >
           {t("No recent activity.")}
         </div>
       )}

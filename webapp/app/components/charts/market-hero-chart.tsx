@@ -60,6 +60,8 @@ type MarketHeroChartProps = {
   metricTabs?: readonly string[]
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
+  /** A legend mark before a tab's label, keyed by the label (Portfolio: each line's coloured dot, so tab and line link). */
+  metricTabMarks?: Readonly<Record<string, ReactNode>>
   chartTone?: "positive" | "negative" | "neutral"
   balanceVariant?: HeroBalanceVariant
   balanceClassName?: string
@@ -140,6 +142,7 @@ export function MarketHeroChart({
   metricTabs,
   activeMetricTab,
   onMetricTabChange,
+  metricTabMarks,
   chartTone,
   balanceVariant = "default",
   balanceClassName,
@@ -256,6 +259,7 @@ export function MarketHeroChart({
           tabs={metricTabs}
           activeTab={activeMetricTab ?? metricTabs[0]}
           onTabChange={onMetricTabChange}
+          marks={metricTabMarks}
         />
       ) : (
         <span />
@@ -348,25 +352,38 @@ function ChartMetricSelector({
   tabs,
   activeTab,
   onTabChange,
+  marks,
 }: {
   tabs: readonly string[]
   activeTab: string
   onTabChange?: (tab: string) => void
+  marks?: Readonly<Record<string, ReactNode>>
 }) {
   return (
-    <div className="inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5">
+    <div
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
+        // Marked tabs never wrap a label; where a language's labels outgrow a phone's row, the tabs scroll instead.
+        marks && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+      )}
+    >
       {tabs.map((tab) => {
         const active = tab === activeTab
+        const mark = marks?.[tab]
         return (
           <button
             key={tab}
             type="button"
             onClick={() => onTabChange?.(tab)}
-            className={[
+            className={cn(
               CHART_TAB_CLASS,
+              // A marked tab keeps to its label's width with the mark, so four still fit beside the ranges (on a phone,
+              // a notch smaller).
+              mark && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
-            ].join(" ")}
+            )}
           >
+            {mark}
             {tab}
           </button>
         )

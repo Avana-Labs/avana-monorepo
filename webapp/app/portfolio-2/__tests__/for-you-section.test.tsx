@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -211,11 +211,12 @@ describe("For you", () => {
       expect(token.querySelector("[data-token-icon]")).not.toBeNull()
       const wash = mark.querySelector("[data-for-you-wash]")!
       expect(wash.className).toMatch(/blur-\[\d{2}px\]/)
-      // Style 2, Corner halo (Josue, 5 Dec): the halo stays in the corner of a white card with a faint shadow.
+      // Style 2, Corner halo (Josue, 5 Dec): the halo stays in the corner of a white card with a faint shadow; the card
+      // is a tile of the gray panel (the page's white, a step above the panel in dark).
       expect(wash.className).toContain("-right-16")
       expect(wash.className).toContain("-top-16")
       const surface = card.querySelector("a")!.className.split(" ")
-      expect(surface).toContain("bg-white")
+      expect(surface).toEqual(expect.arrayContaining(["bg-background", "dark:bg-surface-raised"]))
       expect(surface).not.toContain("bg-card")
       expect(surface.some((name) => name.startsWith("shadow-["))).toBe(true)
       expect(wash.querySelector("[data-token-icon]")).not.toBeNull()
@@ -304,20 +305,18 @@ describe("For you", () => {
     expect(cardOf("rewards")!.querySelector("[data-for-you-rate]")?.textContent).toBe("1,250")
   })
 
-  it("opens the notifications panel from Show more, and leaves an open panel open", () => {
-    const opened = vi.fn()
-    const trigger = document.createElement("button")
-    trigger.setAttribute("data-header-trigger", "notifications")
-    trigger.setAttribute("aria-expanded", "false")
-    trigger.addEventListener("click", opened)
-    document.body.appendChild(trigger)
-
-    render(<ForYouSection />)
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }))
-    expect(opened).toHaveBeenCalledTimes(1)
-
-    trigger.setAttribute("aria-expanded", "true")
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }))
-    expect(opened).toHaveBeenCalledTimes(1)
+  // 21 Dec (Josue): no "For you" title or "Show more"; the cards sit in one gray panel, the same while they load.
+  it("draws its cards in one gray panel with no title or Show more, loading or not", () => {
+    for (const loading of [true, false]) {
+      state.loading = loading
+      render(<ForYouSection />)
+      const section = screen.getByTestId("portfolio2-for-you")
+      expect(section.getAttribute("aria-label")).toBe("For you")
+      expect(section.className.split(" ")).toEqual(expect.arrayContaining(["bg-card", "rounded-radius-lg", "p-3.5"]))
+      expect(screen.queryByRole("heading", { level: 2 })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+      expect(section.querySelectorAll("li")).toHaveLength(3)
+      cleanup()
+    }
   })
 })
