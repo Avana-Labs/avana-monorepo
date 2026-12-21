@@ -100,6 +100,12 @@ const GLOBAL_FNS = new Set([
   "multiply.tokenParameters.listTokens",
 ])
 
+/** The Borrow and Lend lists are parts of the whole list, which the file holds once (they were half of its size). */
+const LIST_SCOPES: Record<string, readonly MarketScope[]> = {
+  "markets.listBorrowMarketSnapshots": ["pool", "asset"],
+  "markets.listLendMarketSnapshots": ["lend"],
+}
+
 let globalsPromise: Promise<Record<string, any>> | null = null
 function loadGlobals() {
   globalsPromise ??= import("./snapshot/globals.json").then((m: any) => m.default ?? m)
@@ -234,7 +240,10 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
   // its live /api/fx-rates feed instead of overriding it with stale rates.
   if (key === "fx.getFxRates") return null
   if (GLOBAL_FNS.has(key)) {
-    const value = (await loadGlobals())[key] ?? null
+    const globals = await loadGlobals()
+    const scopes = LIST_SCOPES[key]
+    if (scopes) return globals["markets.listMarketSnapshots"].filter((row: any) => scopes.includes(row.scope))
+    const value = globals[key] ?? null
     return key === "prices.getPriceSnapshot" || key === "prices.getPriceStatus" ? restampPrices(key, value) : value
   }
 

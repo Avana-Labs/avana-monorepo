@@ -14,6 +14,7 @@ import { AVANA_ASSET_SYMBOLS } from "@sandbox/app/lib/sandbox-data/avana-assets"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 import globals from "@sandbox/app/lib/sandbox-data/snapshot/globals.json"
 import { MARKET_SNAPSHOT_LOADERS } from "@sandbox/app/lib/sandbox-data/snapshot"
+import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
@@ -68,11 +69,14 @@ describe("Sandbox seed: assets", () => {
 
   // Every Sandbox market stays listed (Josue, 3 Dec 2026); removing one needs his explicit say-so. Only the starter
   // wallet's own history keeps to Avana's assets (the starter wallet test below).
-  it("keeps every Sandbox Lend market and Loop listed, in the seed, its snapshots and the catalogs", () => {
+  it("keeps every Sandbox Lend market and Loop listed, in the seed, its snapshots and the catalogs", async () => {
     const g = globals as unknown as Record<string, SeedMarket[]>
     expect(MARKETS.filter((market) => market.scope === "lend").length).toBeGreaterThanOrEqual(31)
     expect(MARKETS.filter((market) => market.scope === "multiply").length).toBeGreaterThanOrEqual(20)
-    expect(g["markets.listLendMarketSnapshots"]!.length).toBeGreaterThanOrEqual(31)
+    const lists = await Promise.all(["Borrow", "Lend"].map((product) => resolveSnapshotQuery(`markets:list${product}MarketSnapshots`)))
+    expect(lists[0].length).toBeGreaterThanOrEqual(153)
+    expect(lists[1].length).toBeGreaterThanOrEqual(31)
+    expect(new Set(lists[1].map((row: SeedMarket) => row.scope))).toEqual(new Set(["lend"]))
     expect(g["markets.listMultiplyMarketSnapshots"]!.length).toBeGreaterThanOrEqual(20)
     expect(LEND_ASSET_GROUPS.flatMap((group) => group.rows).length).toBeGreaterThanOrEqual(31)
     expect(MULTIPLY_MARKET_CATALOG.length).toBeGreaterThanOrEqual(20)
