@@ -96,7 +96,7 @@ describe("Portfolio 2 Borrow tab", () => {
         <BorrowTab groups={groups} loaded />
       </DisplayPreferencesProvider>,
     )
-    expect(screen.queryByText(byText("No debt"))).toBeNull()
+    expect(screen.queryByTestId("health-chip")).toBeNull()
     expect(screen.getAllByRole("table").length).toBeGreaterThan(0)
   })
 

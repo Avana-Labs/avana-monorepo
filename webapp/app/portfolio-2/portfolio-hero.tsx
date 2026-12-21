@@ -10,6 +10,7 @@ import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provide
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
@@ -263,9 +264,10 @@ export function summaryAtTime(series: ComboSeries, time: number | null, live: Su
 function SummaryRow({ label, value, pending = false }: { label: string; value: string; pending?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5">
-      <dt className="truncate text-muted-foreground">{label}</dt>
-      <dd className="mb-0 shrink-0 text-foreground">
-        {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : value}
+      {/* The label is never cut: a long amount shrinks beside it (S7-98). */}
+      <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</dt>
+      <dd className="mb-0 min-w-0 text-right text-foreground">
+        {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : <FitFigure value={value} />}
       </dd>
     </div>
   )
