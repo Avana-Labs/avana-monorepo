@@ -1,7 +1,6 @@
 "use client"
 
-import { useState } from "react"
-import dynamic from "next/dynamic"
+import { useEffect, useRef, useState } from "react"
 import { MoreHorizontal } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 
@@ -23,6 +22,7 @@ export const ROW_MORE_TRIGGER =
   "ml-3 grid size-8 shrink-0 place-items-center rounded-md text-foreground transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-70"
 
 const loadPanel = () => import("./row-more-menu-panel").then((mod) => mod.RowMoreMenuPanel)
+type PanelComponent = Awaited<ReturnType<typeof loadPanel>>
 
 type Props = {
   items: readonly RowMoreItem[]
@@ -57,23 +57,30 @@ function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open
  * Earn, Borrow, Loop and Portfolio, at every width. Portalled (never cut by the table); Radix gives it Escape, outside
  * click and arrow keys. Radix loads on first hover, focus or click, like the header's menus.
  */
-const Panel = dynamic(loadPanel, {
-  ssr: false,
-  // Same button while the chunk lands (hover already preloaded it, so this is rare).
-  loading: () => <PlainTrigger items={[]} label="" />,
-})
-
 export function RowMoreMenu(props: Props) {
-  // Hover and focus only preload; the swap happens on click, so keyboard focus never lands on a removed button.
-  const [opened, setOpened] = useState(false)
+  // Hover and focus only preload; the swap happens on click, so keyboard focus never lands on a removed button. The
+  // named button stays until the menu has loaded, so the first click always opens it (S7-39); if the load fails, the
+  // next click tries again.
+  const [Panel, setPanel] = useState<PanelComponent | null>(null)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   if (props.items.length === 0) return null
-  if (!opened) {
+  if (!Panel) {
     return (
       <PlainTrigger
         {...props}
         onIntent={(open) => {
-          void loadPanel()
-          if (open) setOpened(true)
+          loadPanel().then(
+            (panel) => {
+              if (open && mounted.current) setPanel(() => panel)
+            },
+            () => undefined,
+          )
         }}
       />
     )

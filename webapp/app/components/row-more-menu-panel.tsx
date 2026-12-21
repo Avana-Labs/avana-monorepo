@@ -16,14 +16,14 @@ const PANEL =
   "z-50 w-[248px] overflow-hidden rounded-xl border border-border/60 bg-popover py-1.5 text-popover-foreground shadow-[0_8px_24px_-6px_rgba(16,24,40,0.12),0_2px_6px_-2px_rgba(16,24,40,0.06)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.5)]"
 /** Aave's menu row: 32px, plain weight, a thin outline icon 10px before the label, a soft hover fill. */
 const ITEM =
-  "mx-1.5 flex h-8 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-foreground/80 outline-none data-[highlighted]:bg-muted/60 data-[highlighted]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg]:[stroke-width:1.75]"
+  "mx-1.5 flex min-h-8 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-foreground/80 outline-none data-[highlighted]:bg-muted/60 data-[highlighted]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg]:[stroke-width:1.75]"
 const DIVIDER = "my-1.5 h-px bg-border/60"
 
 function ItemLink({ item }: { item: RowMoreItem }) {
   const body = (
     <>
       <ActionIcon label={item.icon} />
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <span className="min-w-0 flex-1">{item.label}</span>
     </>
   )
   return (
