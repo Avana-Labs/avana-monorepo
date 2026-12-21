@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
-import { useLoopsOutsideEquityUsd } from "./use-loops-outside-equity"
+import { useLoopsOutsideEquity } from "./use-loops-outside-equity"
 
 export type PortfolioNetValue = {
   netValueUsd: number
@@ -20,21 +20,23 @@ export type PortfolioNetValue = {
 export function usePortfolioNetValue(walletId: string | null | undefined): PortfolioNetValue {
   const summary = useDashboardPortfolioSummary(walletId ?? undefined)
   const sandbox = useIsSandbox()
-  const published = useSyncExternalStore(subscribe, () => publishedUsd, () => null)
+  const handed = useSyncExternalStore(subscribe, () => published, () => null)
   const direct = useBesideSummaryUsd(walletId)
   // The header sits above the Sandbox's own sessions, so there it reads the part they published; a page reads its own.
-  const beside = sandbox && published != null ? published : direct.usd
-  return { netValueUsd: summary.netValueUsd + beside, ready: summary.ready && direct.loaded }
+  const beside = sandbox && handed ? handed : direct
+  return { netValueUsd: summary.netValueUsd + beside.usd, ready: summary.ready && beside.loaded }
 }
+
+type BesideSummary = { usd: number; loaded: boolean }
 
 /** What the wallet holds beside the dashboard summary's parts: its Umbrella stakes and the loops outside Borrow. */
-function useBesideSummaryUsd(walletId: string | null | undefined): { usd: number; loaded: boolean } {
+function useBesideSummaryUsd(walletId: string | null | undefined): BesideSummary {
   const umbrella = useUmbrellaStakes()
-  const loopEquityUsd = useLoopsOutsideEquityUsd(walletId)
-  return { usd: umbrella.totalUsd + loopEquityUsd, loaded: umbrella.loaded }
+  const loops = useLoopsOutsideEquity(walletId)
+  return { usd: umbrella.totalUsd + loops.usd, loaded: umbrella.loaded && loops.loaded }
 }
 
-let publishedUsd: number | null = null
+let published: BesideSummary | null = null
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -46,10 +48,10 @@ function subscribe(listener: () => void) {
 
 /** Mounted inside the Sandbox's sessions: hands the header the parts it cannot read itself. */
 export function SandboxNetValuePublisher({ walletId }: { walletId: string }) {
-  const { usd } = useBesideSummaryUsd(walletId)
+  const { usd, loaded } = useBesideSummaryUsd(walletId)
   useEffect(() => {
-    publishedUsd = usd
+    published = { usd, loaded }
     for (const listener of [...listeners]) listener()
-  }, [usd])
+  }, [loaded, usd])
   return null
 }

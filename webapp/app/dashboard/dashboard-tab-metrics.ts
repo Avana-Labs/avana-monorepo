@@ -284,6 +284,23 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
   }
 }
 
+/**
+ * Deposits at today's token price, the one value every surface shows for them. The session's own `suppliedUsd` keeps
+ * the price of its last read, which left net value $2,280 under the Supplied figure beside it.
+ */
+export function repriceLendInvestments<T extends PortfolioLendTabData>(
+  data: T,
+  priceFor: (symbol: string) => number | undefined,
+): T {
+  return {
+    ...data,
+    investments: data.investments.map((investment) => {
+      const price = priceFor(investment.symbol)
+      return price !== undefined ? { ...investment, suppliedUsd: investment.balance * price } : investment
+    }),
+  }
+}
+
 /** One active loop, as the Loop Balance and the My Loops table read it. */
 export type LoopBalanceRow = {
   /** Groups NFTs of one account: they all report the account's debt and health factor. */

@@ -48,7 +48,8 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
+  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
+    usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -61,6 +62,7 @@ export function Portfolio2Client() {
       lowestHealthFactor: figures.lowestHealthFactor,
     },
     historyLabel,
+    figuresSettled,
   )
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own

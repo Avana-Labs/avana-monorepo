@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
-import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { buildLendBalanceMetrics, repriceLendInvestments } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardLendLive } from "@/app/dashboard/use-dashboard-lend-live"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -55,16 +55,10 @@ export function usePortfolioLendData() {
   const lendSession = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
   const live = useDashboardLendLive(walletId, lendSession)
-  const data = useMemo<PortfolioLendTabData>(() => {
-    const base = live ?? EMPTY_LEND_TAB
-    return {
-      ...base,
-      investments: base.investments.map((inv) => {
-        const price = priceFor(inv.symbol)
-        return price !== undefined ? { ...inv, suppliedUsd: inv.balance * price } : inv
-      }),
-    }
-  }, [live, priceFor])
+  const data = useMemo<PortfolioLendTabData>(
+    () => repriceLendInvestments(live ?? EMPTY_LEND_TAB, priceFor),
+    [live, priceFor],
+  )
   return { data, loaded: Boolean(live), lendSession, walletId }
 }
 

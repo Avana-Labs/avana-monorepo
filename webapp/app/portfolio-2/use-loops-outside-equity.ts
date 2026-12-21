@@ -9,14 +9,18 @@ import { loopsOutsideBorrow } from "./loop-groups"
 
 /**
  * The equity of the Sandbox's loops that its Borrow accounts do not hold, as the Portfolio hero adds it to net value
- * (`use-net-value.ts`, S12). Zero outside the session providers.
+ * (`use-net-value.ts`, S12). Zero outside the session providers. `loaded` is false until the Sandbox's loops are read,
+ * so net value never shows without them; a chain counts none here, so it waits for nothing.
  */
-export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): number {
+export function useLoopsOutsideEquity(walletId: string | null | undefined): { usd: number; loaded: boolean } {
   const sessions = useOptionalAvanaSessions()
   const loop = sessions?.loop
   const borrow = sessions?.borrow
   const sandbox = useIsSandbox()
-  return useMemo(() => {
+  const loaded =
+    !sandbox ||
+    (sessions != null && (!loop || (loop.marketsLoaded && (loop.markets.length === 0 || loop.positionsLoaded))))
+  const usd = useMemo(() => {
     if (!loop || !borrow || !walletId) return 0
     // The Portfolio's loop rows (buildDashboardLoopRows) without the Loop tab's imports, which the header must not load.
     const rows = loop.positions.flatMap((position) => {
@@ -32,4 +36,5 @@ export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): n
     const outside = loopsOutsideBorrow(rows, withDebt, !sandbox)
     return outside.collateralUsd - outside.debtUsd
   }, [borrow, loop, sandbox, walletId])
+  return { usd, loaded }
 }

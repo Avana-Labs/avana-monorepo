@@ -91,7 +91,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const settled = netValue.ready && !loops.loading
   const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
 
-  return { summary, lend, borrow, loops, wallet, unpledged, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
+  return { summary, lend, borrow, loops, wallet, unpledged, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null, figuresSettled: settled }
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   lendYieldGeneratedPct,
   projectLendPortfolioEarningsUsd,
   projectLendSimpleEarningsUsd,
+  repriceLendInvestments,
 } from "@/app/dashboard/dashboard-tab-metrics"
 import type { PortfolioLendTabData, PortfolioSupplyPosition } from "@/app/lib/data/providers/portfolio"
 
@@ -139,5 +140,20 @@ describe("lendYieldGeneratedPct", () => {
 
   it("returns 0 when principal is zero", () => {
     expect(lendYieldGeneratedPct(10, [{ suppliedUsd: 10, principalUsd: 0 }])).toBe(0)
+  })
+})
+
+// S7-16: Net value read $2,279 under the sum of the parts drawn beside it: Supplied was at today's price, it was not.
+describe("repriceLendInvestments", () => {
+  it("counts a deposit at today's token price, and keeps the stored figure where there is no price", () => {
+    const data: PortfolioLendTabData = {
+      ...emptyTab,
+      investments: [
+        investment({ id: "a", symbol: "TSLA", balance: 86, suppliedUsd: 31_488 }),
+        investment({ id: "b", symbol: "NEW", balance: 10, suppliedUsd: 50 }),
+      ],
+    }
+    const priced = repriceLendInvestments(data, (symbol) => (symbol === "TSLA" ? 392.65 : undefined))
+    expect(priced.investments.map((entry) => entry.suppliedUsd)).toEqual([86 * 392.65, 50])
   })
 })
