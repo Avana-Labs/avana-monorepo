@@ -41,6 +41,7 @@ import {
   type ForYouWallet,
 } from "./for-you-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
+import { useSteadyFigures } from "./use-steady-figures"
 
 const RETURN_HREF = "/portfolio"
 
@@ -182,20 +183,30 @@ function isFaucetNetwork(mode: NetworkModeId | null): boolean {
 export function ForYouSection() {
   const { t } = useTranslation()
   const { offers, loading, wallet } = useForYouOffers()
-  const cards = useMemo(() => {
+  const live = useMemo(() => {
     const personal: ForYouCard[] = FOR_YOU_PRODUCTS.flatMap((product) => {
       const offer = pickForYouOffer(offers, product, hasTokenIcon, HOT_MARKET_MIN_TVL_USD)
       return offer ? [{ kind: "offer" as const, offer }] : []
     })
     return fillForYouCards(personal, forYouFallbacks(offers, wallet, hasTokenIcon, HOT_MARKET_MIN_TVL_USD))
   }, [offers, wallet])
+  // S7-96: the cards waited 6.9 s for the slowest read on every visit. This wallet's last cards stand in until the
+  // live ones are in, as the hero's figures do; only a first visit on a device shows the loading frame.
+  const mode = useNetworkMode()
+  const { walletId } = useAvanaIdentity()
+  const latest = useMemo(() => ({ cards: live }), [live])
+  const shown = useSteadyFigures(`for-you:${mode ?? "none"}:${walletId}`, latest, !loading, {
+    // The Sandbox's wallet is the tab's own: another tab's cards would name balances this one does not hold.
+    keepCopy: mode !== null && mode !== "sandbox",
+  })
+  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
 
   return (
     // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
     // keeps the panel's size.
     <section aria-label={t("For you")} data-testid="portfolio2-for-you" className={PANEL_SURFACE_CLASS}>
       <ul className={STRIP_CLASS}>
-        {loading
+        {!cards
           ? Array.from({ length: FOR_YOU_CARD_COUNT }, (_, index) => (
               <li key={index} className={SLOT_CLASS}>
                 <ForYouCardSkeleton />
@@ -281,7 +292,7 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
     held?.kind === "token"
       ? holdsText(t, held.symbol, held.balance, showAmounts)
       : held?.kind === "lp"
-        ? t("With your {pair} LP").replace("{pair}", held.pair)
+        ? t("Your {pair} LP").replace("{pair}", held.pair)
         : offer.product === "borrow"
           ? t("Lowest borrow rate")
           : t("Highest APY")
@@ -405,7 +416,7 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
 /**
  * One card, figure first: the rate (or, with none to quote, the action's name) in brand cyan over its label, the token
  * faded into the top-right corner, then at the foot the market's 32px logo beside its name over why it suits the
- * wallet, each on one line. The whole card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
+ * wallet, whole (they wrap, never cut: S7-75). The whole card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
  */
 function ForYouCardView({ card }: { card: ForYouCard }) {
   const { t } = useTranslation()
@@ -430,8 +441,8 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
           <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">
-            <h3 className="mb-0 truncate text-[14px] font-normal leading-5 text-foreground">{view.name}</h3>
-            <p className="mb-0 truncate text-[12px] leading-4 text-muted-foreground">{view.reason}</p>
+            <h3 className="mb-0 break-words text-[14px] font-normal leading-5 text-foreground">{view.name}</h3>
+            <p className="mb-0 break-words text-[12px] leading-4 text-muted-foreground">{view.reason}</p>
           </div>
         </div>
       </Link>

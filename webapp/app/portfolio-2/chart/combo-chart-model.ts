@@ -16,15 +16,18 @@ const RANGE_SPAN_MS: Record<ChartRangeOption, number | null> = {
   All: null,
 }
 
-/**
- * The points inside the range ending at `nowMs`. The last point before the range is kept and moved to the range's
- * start, so the line starts at the left edge with the value it held then, and the x axis stays the range's own.
- */
+/** The points inside the range ending at `nowMs` (`pointsSince` its start). */
 export function pointsInRange(points: readonly ChartPoint[], range: ChartRangeOption, nowMs: number): ChartPoint[] {
   const span = RANGE_SPAN_MS[range]
+  return pointsSince(points, span == null ? Number.NEGATIVE_INFINITY : nowMs - span)
+}
+
+/**
+ * The points from `start` on. The last point before it is kept and moved to it, so the line starts at the left edge
+ * with the value it held then.
+ */
+export function pointsSince(points: readonly ChartPoint[], start: number): ChartPoint[] {
   const sorted = [...points].filter((point) => Number.isFinite(point.value)).sort((a, b) => a.time - b.time)
-  if (span == null) return sorted
-  const start = nowMs - span
   const firstInside = sorted.findIndex((point) => point.time >= start)
   const kept = firstInside === -1 ? sorted.slice(-1) : sorted.slice(Math.max(0, firstInside - 1))
   return kept.map((point, index) => (index === 0 && point.time < start ? { ...point, time: start } : point))
@@ -44,28 +47,58 @@ export function rangeStart(range: ChartRangeOption, nowMs: number, histories: re
   return earliest < nowMs ? earliest : nowMs - RANGE_SPAN_MS["1M"]!
 }
 
+/** A new wallet's first day under this share of today's value is its gas, before the funds it opened with. */
+const FUNDED_SHARE = 0.05
+
 /**
- * One line of the chart over the shown range: its recorded points in the range, ending on today's live value. A line
- * with nothing recorded yet (a new wallet on a chain, before its first daily snapshot) is drawn flat at today's value
- * from the range's start, so the chart always draws; without a live value either (no debt, no health factor), no line.
- * A history that starts inside the range is drawn from the range's start at `before` (a balance is 0 before its first
- * record), so a new wallet reads as a flat line then the step up, not five points in the last pixels (17 Dec).
+ * The net value's points from the wallet's first real one on (S7-16): the empty wallet before it was funded, and its
+ * gas alone on its first day, are not a value it moved from, so the day's change can never read as the whole balance.
+ * A small balance held for longer than a day is history and stays.
+ */
+export function fundedPoints(points: readonly ChartPoint[], today: number | null): ChartPoint[] {
+  const sorted = [...points].filter((point) => Number.isFinite(point.value)).sort((a, b) => a.time - b.time)
+  const held = sorted.slice(sorted.findIndex((point) => point.value > 0))
+  if (!held.some((point) => point.value > 0)) return []
+  const floor = (today ?? 0) * FUNDED_SHARE
+  if (held[0]!.value >= floor) return held
+  const funded = held.findIndex((point) => point.value >= floor)
+  if (funded === -1) return (sorted.at(-1)?.time ?? 0) - held[0]!.time < DAY_MS ? [] : held
+  return held[funded]!.time - held[0]!.time < DAY_MS ? held.slice(funded) : held
+}
+
+/**
+ * Where the chart's lines start (S7-119): the range's start, or the main line's first real point when that is later,
+ * so a wallet of a few hours fills the chart with those hours instead of a climb from nothing squeezed at the right.
+ */
+export function chartStart(
+  range: ChartRangeOption,
+  nowMs: number,
+  main: readonly ChartPoint[],
+  others: readonly (readonly ChartPoint[])[] = [],
+): number {
+  const start = rangeStart(range, nowMs, main.length > 0 ? [main] : others)
+  const lines = main.length > 0 ? [main] : others.filter((points) => points.length > 0)
+  if (lines.length === 0) return start
+  const first = Math.min(...lines.map((points) => pointsSince(points, start)[0]?.time ?? start))
+  return first < nowMs ? Math.max(start, first) : start
+}
+
+/**
+ * One line of the chart from `start`: its recorded points, ending on today's live value. A line with nothing recorded
+ * yet (a new wallet on a chain, before its first snapshot) is drawn flat at today's value, so the chart always draws;
+ * without a live value either (no debt, no health factor), no line. A history that starts later than `start` begins at
+ * its first point: nothing is drawn before it.
  */
 export function rangeLine(
   history: readonly ChartPoint[],
   today: number | null,
-  range: ChartRangeOption,
   start: number,
   nowMs: number,
   label: (time: number) => string,
-  before: number | null = null,
 ): ChartPoint[] {
   const live = today != null && Number.isFinite(today) ? [{ time: nowMs, value: today, label: label(nowMs) }] : []
-  const recorded = pointsInRange(history, range, nowMs)
-  if (recorded.length > 0) {
-    const lead = before != null && recorded[0]!.time > start ? [{ time: start, value: before, label: label(start) }] : []
-    return [...lead, ...recorded, ...live]
-  }
+  const recorded = pointsSince(history, start)
+  if (recorded.length > 0) return [...recorded, ...live]
   return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
 }
 

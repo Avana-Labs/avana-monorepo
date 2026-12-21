@@ -279,7 +279,7 @@ export function LpTableRow({
 }
 
 /** A usage level's tag and bar colours: the health bands' own (Safe green to At risk red). */
-function usageClasses(level: UsageLevel) {
+export function usageClasses(level: UsageLevel) {
   const band = HEALTH_BANDS.find((entry) => entry.id === level) ?? HEALTH_BANDS[0]!
   return {
     text: band.status.textClass,

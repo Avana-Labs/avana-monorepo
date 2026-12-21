@@ -6,7 +6,7 @@ import {
   type ChartRangeData,
   type ChartValueFormat,
 } from "@/app/components/charts/types"
-import { rangeLine, rangeStart } from "./combo-chart-model"
+import { chartStart, fundedPoints, rangeLine } from "./combo-chart-model"
 
 /**
  * One Portfolio line as the detail pages' hero chart (`MarketHeroChart`) takes it: every range's points, ending on
@@ -28,9 +28,10 @@ export function portfolioChartFeed({
   meta?: string
 }): ChartFeed {
   const rangeData = {} as ChartRangeData
+  const points = fundedPoints(history, today)
   for (const range of CHART_RANGE_OPTIONS) {
     const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
-    rangeData[range] = rangeLine(history, today, range, rangeStart(range, nowMs, [history]), nowMs, label, 0)
+    rangeData[range] = rangeLine(points, today, chartStart(range, nowMs, points), nowMs, label)
   }
   return {
     // The chart works its headline out from the points; these are its resting fallbacks.

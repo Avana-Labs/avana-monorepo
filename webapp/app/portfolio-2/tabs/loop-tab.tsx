@@ -7,7 +7,6 @@ import { AssetPairIcons } from "@/app/components/asset-cell"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
-  loopCollateralSymbol,
   loopPairLabel,
   loopPositionActionHref,
   type DashboardLoopRow,
@@ -29,6 +28,8 @@ import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { cn } from "@/lib/utils"
 import { groupLoopsBySpoke, loopEquityUsd, loopsNetApyPct } from "../loop-groups"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { loopKindKey, lpAccountFigures, usageLevel, yearlyCashflow } from "../lp-account-model"
@@ -54,6 +55,7 @@ import {
   shortPct,
   type LpTableColumn,
 } from "./lp-table"
+import { PhoneList, PhoneListRow, PhonePositionCard, useIsPhone } from "./phone-list"
 import { ListTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio?tab=loop"
@@ -113,12 +115,12 @@ function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "available", label: t("Available"), px: 150 },
     { id: "leverage", label: t("Max leverage"), px: 108 },
-    { id: "apr", label: t("Net APR"), px: 104 },
+    { id: "apr", label: t("Net APY"), px: 104 },
   ]
 }
 
 /** The Loop tab's four figures, which its loading frame names too. */
-export const LOOP_TAB_STATS = ["Equity", "Net APR", "Total collateral", "Lowest health factor"] as const
+export const LOOP_TAB_STATS = ["Equity", "Net APY", "Total collateral", "Lowest health factor"] as const
 
 /** The Loop tab's totals over every loop: what its four figures show. */
 export function loopTabTotals(rows: readonly DashboardLoopRow[]) {
@@ -140,6 +142,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
   const undeployed = useNetworkModeUndeployed()
+  const phone = useIsPhone()
   // Signed out: $0 figures and no dashes.
   const guest = useTransactAccess() === "guest"
   if (loops.loading && !undeployed)
@@ -158,12 +161,13 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   const rows = [...loops.rows].sort((left, right) => health(left) - health(right))
   return (
     <div className="space-y-8">
-      <div className={TAB_STATS_GRID_CLASS}>
+      {/* A phone shows the totals only over two loops or more: with one they repeat its card. */}
+      <div className={cn(TAB_STATS_GRID_CLASS, rows.length < 2 && "max-md:hidden")}>
         <TabStat label={t("Equity")} value={m(summary(totals.equityUsd))} />
         <TabStat
-          label={t("Net APR")}
+          label={t("Net APY")}
           value={totals.netApyPct != null ? formatApy(totals.netApyPct) : guest ? formatApy(0) : "—"}
-          tone={totals.netApyPct != null ? "positive" : undefined}
+          tone={totals.netApyPct == null ? undefined : totals.netApyPct < 0 ? "negative" : "positive"}
         />
         <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
         <TabStat
@@ -173,11 +177,17 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
       </div>
 
       {/* 64px between the tables, as the Borrow tab spaces its groups. */}
-      <div className="space-y-16">
+      <div className="space-y-16 max-md:space-y-10">
         <section>
           <ListHeading title={t("My loops")} />
           {rows.length === 0 ? (
-            <EmptyList text={t("No open loops yet.")} />
+            <EmptyList text={t("No open loops.")} />
+          ) : phone ? (
+            <ul className="divide-y divide-border">
+              {rows.map((row) => (
+                <LoopAccountRow key={row.position.id} row={row} phone />
+              ))}
+            </ul>
           ) : (
             <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
               {rows.map((row) => (
@@ -190,27 +200,51 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
         {loops.available.length > 0 ? (
           <section>
             <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
+            {phone ? (
+              <PhoneList assetLabel={t("Market")} figureLabel={t("Net APY")}>
+                {loops.available.map((row) => {
+                  const netPct = row.market.netApyAtMax * 100
+                  return (
+                    <PhoneListRow
+                      key={row.market.id}
+                      testId="portfolio2-loop-available"
+                      href={loopMarketHref(row.market)}
+                      linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
+                      icon={<LoopPairIcon market={row.market} />}
+                      title={row.market.pairLabel}
+                      venue={loopVenue(row.market)}
+                      detail={t("{amount} available · up to {leverage}×")
+                        .replace("{amount}", m(summary(row.valueUsd)))
+                        .replace("{leverage}", row.market.maxLeverage.toFixed(1))}
+                      figure={signedPct(netPct)}
+                      figureToneClassName={netClass(netPct)}
+                    />
+                  )
+                })}
+              </PhoneList>
+            ) : (
             <LpTable
               columns={availableColumns(t)}
               assetLabel={t("Market")}
-              actionLabel={t("Open")}
+              actionLabel={t("Loop")}
               actionPx={LP_ACTION_PX.chip}
             >
               {loops.available.map((row) => {
                 const href = loopMarketHref(row.market)
                 const available = showDollarAmounts ? exact(row.valueUsd) : MASK
+                const netPct = row.market.netApyAtMax * 100
                 return (
                   <LpTableRow
                     key={row.market.id}
                     testId="portfolio2-loop-available"
                     href={href}
-                    linkLabel={`${t("Open")} ${loopPairLabel(row.market)}`}
+                    linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
                     asset={
                       <LpAssetCell
-                        icon={<TokenIcon symbol={loopCollateralSymbol(row.market)} size="md" />}
-                        pair={loopPairLabel(row.market)}
+                        icon={<LoopPairIcon market={row.market} />}
+                        pair={row.market.pairLabel}
                         venue={loopVenue(row.market)}
-                        detail={t(loopKindKey(row.market))}
+                        detail={loopDetail(row.market, t)}
                       />
                     }
                     cells={[
@@ -218,19 +252,20 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       <LpFigure key="leverage" label={t("Max leverage")} value={`${row.market.maxLeverage.toFixed(1)}×`} />,
                       <LpFigure
                         key="apr"
-                        label={t("Net APR")}
-                        value={formatApy(row.market.netApyAtMax * 100)}
-                        toneClassName="text-success"
+                        label={t("Net APY")}
+                        value={signedPct(netPct)}
+                        toneClassName={netClass(netPct)}
                         caption={
                           row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined
                         }
                       />,
                     ]}
-                    action={<AccountAction href={href} label={t("Open")} primary />}
+                    action={<AccountAction href={href} icon="loop" label={t("Loop")} primary />}
                   />
                 )
               })}
             </LpTable>
+            )}
           </section>
         ) : null}
       </div>
@@ -243,12 +278,29 @@ function loopVenue(market: DashboardLoopRow["market"]): string {
   return market.poolVenue?.trim() || "Uniswap v4"
 }
 
+/** The pool's two coins, DS1's 32px overlapped pair. */
+function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
+  return (
+    <AssetPairIcons
+      first={<TokenIcon symbol={market.token0.symbol} size="md" />}
+      second={<TokenIcon symbol={market.token1.symbol} size="md" />}
+    />
+  )
+}
+
+/** A loop's second line: its kind, and the coin it borrows when that is not one of the pair (S7-94). */
+function loopDetail(market: DashboardLoopRow["market"], t: (key: string) => string): string {
+  const kind = t(loopKindKey(market))
+  if (loopPairLabel(market) === market.pairLabel) return kind
+  return `${kind} · ${t("borrows {symbol}").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))}`
+}
+
 /**
  * One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then
  * one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee
  * and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close.
  */
-function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
+function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?: boolean }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -280,7 +332,32 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
     borrowAprPct,
     baseUsd: loopEquityUsd(row),
   })
-  const pair = loopPairLabel(market)
+  const pair = market.pairLabel
+  if (phone) {
+    // S7-122: the Borrow card's design; its third figure is what the loop earns.
+    return (
+      <PhonePositionCard
+        icon={<LoopPairIcon market={market} />}
+        title={pair}
+        venue={loopVenue(market)}
+        detail={`${loopDetail(market, t)} · ${position.leverage.toFixed(1)}×`}
+        healthFactor={position.healthFactor}
+        figures={[
+          { label: t("Collateral"), value: m(exact(position.collateralValueUsd)) },
+          { label: t("Debt"), value: m(exact(position.debtValueUsd)) },
+          { label: t("Net APY"), value: signedPct(row.netApyPct), toneClassName: netClass(row.netApyPct) },
+        ]}
+        usage={figures}
+        liquidationThresholdPct={liquidationThresholdPct}
+        main={{ label: "Loop", href: loopPositionActionHref(row, "loop", RETURN_HREF) }}
+        more={[
+          { label: "Deleverage", href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
+          { label: "Close", href: loopPositionActionHref(row, "close", RETURN_HREF) },
+        ]}
+        manageLabel={t("Manage {name}").replace("{name}", pair)}
+      />
+    )
+  }
   // From md the row's one button: Loop, and its icon opens Deleverage and Close (no buttons in the card).
   const rowLoop = (
     <AccountAction
@@ -299,16 +376,10 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
     <LpTableRow
       asset={
         <LpAssetCell
-          icon={
-            // DS1's 32px overlapped pair.
-            <AssetPairIcons
-              first={<TokenIcon symbol={market.token0.symbol} size="md" />}
-              second={<TokenIcon symbol={market.token1.symbol} size="md" />}
-            />
-          }
+          icon={<LoopPairIcon market={market} />}
           pair={pair}
           venue={loopVenue(market)}
-          detail={t(loopKindKey(market))}
+          detail={loopDetail(market, t)}
         />
       }
       toggleLabel={t("Show details for {name}").replace("{name}", pair)}
@@ -323,7 +394,7 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
           key="net"
           label={t("Net APY")}
           value={formatApy(row.netApyPct)}
-          toneClassName="text-success"
+          toneClassName={netClass(row.netApyPct)}
           caption={`${t("at")} ${position.leverage.toFixed(1)}×`}
         />,
       ]}

@@ -12,13 +12,12 @@ import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
-import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { usePublishedLoopEquityUsd } from "@/app/portfolio-2/use-loops-outside-equity"
+import { usePortfolioNetValue } from "@/app/portfolio-2/use-net-value"
 import { portfolioChartFeed } from "@/app/portfolio-2/chart/portfolio-feed"
 import {
   seededSandboxHistory,
@@ -199,11 +198,9 @@ export function resetSettledTotalsForTests(): void {
  * settled sum is remembered for the next open.
  */
 function usePanelTotal(walletId: string, walletAddress?: string | null): number | undefined {
-  const summary = useDashboardPortfolioSummary(walletId)
-  // The Sandbox's loops outside its Borrow accounts, added as the Portfolio hero and Ask AI add them (S12).
-  const loopEquity = usePublishedLoopEquityUsd(useIsSandbox())
-  const netValueUsd = summary.netValueUsd + loopEquity
-  const settled = useSettledValue(netValueUsd, summary.ready)
+  // The one net value, as the Portfolio hero and Ask AI show it (SM-8: this left out the Umbrella stake).
+  const { netValueUsd, ready } = usePortfolioNetValue(walletId)
+  const settled = useSettledValue(netValueUsd, ready)
   const remembered = useRememberedTotal(walletId)
   useEffect(() => {
     if (!settled) return

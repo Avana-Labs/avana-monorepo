@@ -48,7 +48,7 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const { lend, borrow, loops, wallet, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
+  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -113,7 +113,7 @@ export function Portfolio2Client() {
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
-                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} />
+                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} unpledged={unpledged.pools} />
               ) : (
                 <LoopTab loops={loops} />
               )}

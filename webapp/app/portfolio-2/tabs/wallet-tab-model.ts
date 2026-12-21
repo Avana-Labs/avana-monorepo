@@ -11,7 +11,7 @@ import { getSwapAsset } from "@/app/lib/swap-system/catalog"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 
-/** The Wallet tab's totals: its tokens, its unpledged LPs, and the two together (the "Wallet balance" stat). */
+/** The Wallet tab's totals: its tokens, its unpledged LPs, and the two together (the "Tokens + LPs" stat, S7-08). */
 export type WalletTabFigures = { tokensUsd: number; poolsUsd: number; balanceUsd: number }
 
 /** A row nothing prices (a failed or zero feed) counts for nothing, as on the current Portfolio. */

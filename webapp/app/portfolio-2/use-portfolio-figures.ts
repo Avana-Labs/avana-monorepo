@@ -12,9 +12,11 @@ import { loopKindLabel, loopsOutsideBorrow } from "./loop-groups"
 import type { PortfolioFigures } from "./portfolio-hero"
 import { usePortfolioLendData } from "./tabs/earn-tab"
 import { usePortfolioLoops } from "./tabs/loop-tab"
+import { usePortfolioNetValue } from "./use-net-value"
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
 import { useSteadyFigures } from "./use-steady-figures"
+import { useUnpledgedPools } from "./unpledged-pools"
 
 /**
  * The Portfolio's data and its hero figures (net value, supplied, borrowed, lowest health factor...), read once so the
@@ -22,13 +24,13 @@ import { useSteadyFigures } from "./use-steady-figures"
  */
 export function usePortfolioFigures(walletId: string | null | undefined) {
   const summary = useDashboardPortfolioSummary(walletId ?? undefined)
+  const netValue = usePortfolioNetValue(walletId)
   const lend = usePortfolioLendData()
   const lendMetrics = buildLendBalanceMetrics(lend.data)
   const borrow = usePortfolioBorrow()
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
-  // The wallet's Umbrella stakes count in Net value, in Sandbox and on a chain (#105: Net value was short of the tabs'
-  // sum by exactly the stake; 17 Dec: the Sepolia headline left out a 100 GHO stake).
+  const unpledged = useUnpledgedPools(walletId)
   const umbrella = useUmbrellaStakes()
   const stakeUsd = umbrella.totalUsd
 
@@ -62,9 +64,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     const loopHf = riskyLoop?.position.healthFactor ?? null
     const loopIsLowest = loopHf != null && (borrowHf == null || loopHf < borrowHf)
     return {
-      // Plus the equity of loops the Borrow accounts do not hold (the Sandbox's): Borrowed counts their debt, so Net
-      // value must count their collateral too (14 Dec 2026: the Sandbox's net value left out $250K of loop equity).
-      netValueUsd: summary.netValueUsd + stakeUsd + loopsOutside.collateralUsd - loopsOutside.debtUsd,
+      netValueUsd: netValue.netValueUsd,
       netApyPct: summary.hasNetApy ? summary.netApyPct : null,
       suppliedUsd: lendMetrics.totalSuppliedUsd,
       suppliedApyPct: lendMetrics.totalSuppliedUsd > 0 ? lendMetrics.netApyPct : null,
@@ -76,19 +76,22 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
         ? `${loopKindLabel(riskyLoop!.market)} · ${riskyLoop!.market.pairLabel}`
         : (weakest?.group.venue ?? null),
       availableToBorrowUsd: borrow.groups.reduce((sum, group) => sum + group.availableUsd, 0),
+      pledgedUsd: borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0),
+      stakedUsd: stakeUsd,
+      lpBorrowUsd: unpledged.borrowUsd,
       spokeCount: borrow.groups.length,
     }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debtUsd, loopsOutside.debts, stakeUsd, summary])
+  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
 
   // One number only (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
   // in. On a chain, this device's last full figures stand in until then. The Sandbox keeps no copy (its wallet is the
   // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0 (21 Dec).
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
-  const settled = summary.ready && umbrella.loaded && !loops.loading
+  const settled = netValue.ready && !loops.loading
   const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
 
-  return { summary, lend, borrow, loops, wallet, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
+  return { summary, lend, borrow, loops, wallet, unpledged, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null }
 }
 
 /**

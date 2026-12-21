@@ -7,6 +7,7 @@ const WALLET = "0x1111222233334444555566667777888899990000"
 const state = vi.hoisted(() => ({
   sandbox: false,
   netValueUsd: 110,
+  stakeUsd: 0,
   ready: true,
   pathname: "/portfolio",
   snapshots: undefined as unknown,
@@ -34,6 +35,9 @@ vi.mock("@/app/dashboard/use-dashboard-portfolio-summary", () => ({
     walletBalanceUsd: 0,
     ready: state.ready,
   }),
+}))
+vi.mock("@/app/lib/umbrella/use-umbrella-stakes", () => ({
+  useUmbrellaStakes: () => ({ rows: [], totalUsd: state.stakeUsd, loaded: true }),
 }))
 vi.mock("@/app/lib/activity/use-session-activity-rows", () => ({
   useSessionActivityRows: () => ({ walletId: "0x1111222233334444555566667777888899990000", rows: [] }),
@@ -92,6 +96,7 @@ beforeEach(() => {
   Object.assign(state, {
     sandbox: false,
     netValueUsd: 110,
+    stakeUsd: 0,
     ready: true,
     pathname: "/portfolio",
     snapshots: storedDay(100),
@@ -197,6 +202,14 @@ describe("account panel data", () => {
 
 // AN-11: the panel's total never shows a partial sum, and it is the same whatever page it opens on.
 describe("account panel total", () => {
+  // SM-8 (P0): the sheet read $13,095.29 less than Portfolio, the Umbrella stake.
+  it("counts the Umbrella stake, as Portfolio and Ask AI do", () => {
+    state.stakeUsd = 13_095.29
+    const { value, list } = slots()
+    renderSettled(list)
+    expect(value).toHaveTextContent("$13,205.29")
+  })
+
   it("holds a fixed-size placeholder until every input has arrived and the total has held still", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     state.ready = false

@@ -157,7 +157,7 @@ describe("For you", () => {
     expect(headline("lend")).toContain("USDC")
     expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
     expect(cardOf("borrow")).toHaveTextContent("4.40%")
-    expect(cardOf("borrow")).toHaveTextContent("With your {pair} LP".replace("{pair}", "USDC/USDT"))
+    expect(cardOf("borrow")).toHaveTextContent("Your {pair} LP".replace("{pair}", "USDC/USDT"))
     expect(headline("loop")).toContain("USDC/USDT")
   })
 
@@ -185,11 +185,11 @@ describe("For you", () => {
     expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
   })
 
-  it("keeps the name and the reason on one line each", () => {
+  it("keeps the name and the reason whole, never cut (S7-75)", () => {
     render(<ForYouSection />)
     for (const card of cards()) {
-      expect(card.querySelector("h3")?.className).toContain("truncate")
-      expect(card.querySelector("h3 + p")?.className).toContain("truncate")
+      expect(card.querySelector("h3")?.className).not.toContain("truncate")
+      expect(card.querySelector("h3 + p")?.className).not.toContain("truncate")
     }
   })
 
@@ -274,7 +274,7 @@ describe("For you", () => {
     state.borrow = borrowSession({ "pool-usdc-usdt": 1_000_000n })
     render(<ForYouSection />)
     expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["borrow", "loop", "umbrella"])
-    expect(cardOf("borrow")).toHaveTextContent("With your {pair} LP".replace("{pair}", "USDC/USDT"))
+    expect(cardOf("borrow")).toHaveTextContent("Your {pair} LP".replace("{pair}", "USDC/USDT"))
     expect(cardOf("loop")!.querySelector("[data-for-you-rate]")?.textContent).toBe("Loop")
     expect(headline("loop")).toBe("USDC/USDT")
     expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/actions/loop/loop?market=loop-usdc-usdt&return=%2Fportfolio")
@@ -318,5 +318,18 @@ describe("For you", () => {
       expect(section.querySelectorAll("li")).toHaveLength(3)
       cleanup()
     }
+  })
+
+  // S7-96 (Josue): every visit waited for the slowest read before a card showed.
+  it("shows this wallet's last cards at once on the next visit, then the live ones", () => {
+    state.mode = "sepolia"
+    render(<ForYouSection />)
+    const before = cards().map((card) => card.textContent)
+    cleanup()
+    state.loading = true
+    render(<ForYouSection />)
+    expect(screen.queryByTestId("for-you-card-skeleton")).toBeNull()
+    expect(cards().map((card) => card.textContent)).toEqual(before)
+    window.localStorage.clear()
   })
 })

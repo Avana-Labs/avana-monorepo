@@ -164,10 +164,11 @@ describe("Portfolio 2 Loop tab", () => {
     )
   })
 
-  it("opens on four figures, as the Earn tab does: equity, net APR, collateral and the lowest health factor", () => {
+  it("opens on four figures, as the Earn tab does: equity, net APY, collateral and the lowest health factor", () => {
     renderLoopTab()
-    for (const label of ["Equity", "Net APR", "Total collateral", "Lowest health factor"]) {
-      expect(screen.getByText(label)).toBeTruthy()
+    for (const label of ["Equity", "Net APY", "Total collateral", "Lowest health factor"]) {
+      // Net APY is a column too: one name for the figure everywhere (S7-94).
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
     // Equity is collateral less debt over every loop: (10,000 - 5,000) + (30,000 - 9,000).
     expect(screen.getByText("Lowest health factor").parentElement!.textContent).toContain("1.80")

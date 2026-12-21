@@ -62,8 +62,8 @@ export function FitFigure({ value, className, ...rest }: { value: string; classN
       )
     }
     measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    observer?.observe(element)
     // The app's own typeface can land after the first paint, and it is not the fallback's width.
     let live = true
     void document.fonts?.ready.then(() => {
@@ -76,7 +76,7 @@ export function FitFigure({ value, className, ...rest }: { value: string; classN
     })
     return () => {
       live = false
-      observer.disconnect()
+      observer?.disconnect()
     }
   }, [value])
 
