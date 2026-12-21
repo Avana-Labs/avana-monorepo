@@ -2200,7 +2200,7 @@ const dict: TranslationDictionary = {
   "Account": "アカウント",
   "Active fee discounts": "有効な手数料割引",
   "Alerts": "アラート",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "トークンごとにAvanaルーターを一度だけ承認すると、以降の操作は署名なしの1トランザクションになります。オフ：操作ごとにパーミットに署名します。",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "パーミットに署名する代わりに、操作ごとの正確な金額をトランザクションで承認します。無制限の承認は行いません。オフ：操作ごとにパーミットに署名します。",
   "Clear All": "すべて消去",
   "Compact numbers": "数値を短縮表示",
   "Connect a wallet to get notifications.": "通知を受け取るにはウォレットを接続してください。",

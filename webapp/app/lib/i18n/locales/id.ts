@@ -2175,7 +2175,7 @@ const dict: TranslationDictionary = {
   "Account": "Akun",
   "Active fee discounts": "Diskon biaya aktif",
   "Alerts": "Peringatan",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "Setujui router Avana sekali per token; setelah itu setiap aksi adalah satu transaksi tanpa tanda tangan. Mati: tanda tangani permit untuk setiap aksi.",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "Setujui jumlah persis setiap aksi dalam satu transaksi, bukan menandatangani permit. Tidak pernah persetujuan tanpa batas. Mati: tanda tangani permit untuk setiap aksi.",
   "Clear All": "Hapus semua",
   "Compact numbers": "Angka ringkas",
   "Connect a wallet to get notifications.": "Hubungkan dompet untuk menerima notifikasi.",

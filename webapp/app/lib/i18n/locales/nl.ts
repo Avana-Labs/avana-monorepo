@@ -2180,7 +2180,7 @@ const dict: TranslationDictionary = {
   "Account": "Accountgegevens",
   "Active fee discounts": "Actieve kostenkortingen",
   "Alerts": "Meldingen",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "Keur de Avana-routers één keer per token goed; daarna is elke actie één transactie zonder handtekening. Uit: onderteken voor elke actie een permit.",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "Keur per actie precies het bedrag goed in een transactie in plaats van een permit te ondertekenen. Nooit een onbeperkte goedkeuring. Uit: onderteken voor elke actie een permit.",
   "Clear All": "Alles wissen",
   "Compact numbers": "Compacte getallen",
   "Connect a wallet to get notifications.": "Verbind een wallet om meldingen te ontvangen.",

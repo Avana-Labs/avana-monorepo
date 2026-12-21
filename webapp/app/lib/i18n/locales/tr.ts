@@ -2173,7 +2173,7 @@ const dict: TranslationDictionary = {
   "Account": "Hesap",
   "Active fee discounts": "Etkin ücret indirimleri",
   "Alerts": "Uyarılar",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "Avana yönlendiricilerini token başına bir kez onaylayın; ardından her işlem imzasız tek bir işlemdir. Kapalı: her işlem için bir izin imzalarsınız.",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "İzin imzalamak yerine her işlemin tam tutarını bir işlemle onaylayın. Asla sınırsız onay yok. Kapalı: her işlem için bir izin imzalarsınız.",
   "Clear All": "Tümünü temizle",
   "Compact numbers": "Kısaltılmış sayılar",
   "Connect a wallet to get notifications.": "Bildirim almak için bir cüzdan bağlayın.",

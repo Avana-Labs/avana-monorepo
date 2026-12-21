@@ -376,7 +376,7 @@ export function SettingsSections() {
         <SwitchRow
           label={t("One approval per token")}
           hint={t(
-            "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.",
+            "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.",
           )}
           checked={settings.oneApprovalPerToken}
           onChange={(oneApprovalPerToken) => setAppSettings({ oneApprovalPerToken })}

@@ -2141,7 +2141,7 @@ const dict: TranslationDictionary = {
   "Account": "الحساب",
   "Active fee discounts": "خصومات الرسوم النشطة",
   "Alerts": "التنبيهات",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "وافق على موجّهات Avana مرة واحدة لكل رمز؛ بعدها تكون كل عملية معاملة واحدة بلا توقيع. عند الإيقاف: توقّع تصريحًا لكل عملية.",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "وافق على المبلغ الدقيق لكل عملية في معاملة بدلًا من توقيع تصريح. لا موافقة غير محدودة أبدًا. عند الإيقاف: توقّع تصريحًا لكل عملية.",
   "Clear All": "مسح الكل",
   "Compact numbers": "أرقام مختصرة",
   "Connect a wallet to get notifications.": "اربط محفظة لتلقي الإشعارات.",

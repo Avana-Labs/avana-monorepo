@@ -2165,7 +2165,7 @@ const dict: TranslationDictionary = {
   "Account": "खाता",
   "Active fee discounts": "सक्रिय शुल्क छूट",
   "Alerts": "अलर्ट",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "हर टोकन के लिए Avana राउटर को एक बार मंज़ूरी दें; फिर हर कार्रवाई बिना हस्ताक्षर के एक लेनदेन होगी। बंद: हर कार्रवाई के लिए परमिट पर हस्ताक्षर करें।",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "परमिट पर हस्ताक्षर करने के बजाय हर कार्रवाई की सटीक राशि एक लेनदेन में मंज़ूर करें। कभी असीमित मंज़ूरी नहीं। बंद: हर कार्रवाई के लिए परमिट पर हस्ताक्षर करें।",
   "Clear All": "सब साफ़ करें",
   "Compact numbers": "संक्षिप्त संख्याएँ",
   "Connect a wallet to get notifications.": "सूचनाएँ पाने के लिए वॉलेट कनेक्ट करें।",

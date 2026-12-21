@@ -2185,7 +2185,7 @@ const dict: TranslationDictionary = {
   "Account": "账户",
   "Active fee discounts": "生效中的手续费折扣",
   "Alerts": "提醒",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "每个代币只需批准一次 Avana 路由器，之后每次操作都是一笔无需签名的交易。关闭：每次操作都签署一个许可。",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "以交易批准每次操作的确切金额，而不是签署许可。绝不进行无限额批准。关闭：每次操作都签署一个许可。",
   "Clear All": "全部清除",
   "Compact numbers": "紧凑数字",
   "Connect a wallet to get notifications.": "连接钱包以接收通知。",

@@ -2136,7 +2136,7 @@ const dict: TranslationDictionary = {
   "Account": "계정",
   "Active fee discounts": "적용 중인 수수료 할인",
   "Alerts": "알림 설정",
-  "Approve the Avana routers once per token; then each action is one transaction with no signature. Off: sign a permit for each action.": "토큰마다 Avana 라우터를 한 번만 승인하면 이후 모든 작업이 서명 없는 트랜잭션 하나로 처리됩니다. 끄면: 작업마다 퍼밋에 서명합니다.",
+  "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.": "퍼밋에 서명하는 대신 작업마다 정확한 금액을 트랜잭션으로 승인합니다. 무제한 승인은 절대 하지 않습니다. 끄면: 작업마다 퍼밋에 서명합니다.",
   "Clear All": "모두 지우기",
   "Compact numbers": "숫자 축약",
   "Connect a wallet to get notifications.": "알림을 받으려면 지갑을 연결하세요.",
