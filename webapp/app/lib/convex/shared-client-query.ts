@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useMemo, useSyncExternalStore } from "react"
+import { getFunctionName, makeFunctionReference } from "convex/server"
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server"
 import { getSiweConvexClient } from "./siwe-convex-provider"
 
@@ -18,11 +19,14 @@ export function useSharedQuery<Query extends QueryRef>(
   args: FunctionArgs<Query> | "skip",
 ): FunctionReturnType<Query> | undefined {
   const key = args === "skip" ? "skip" : JSON.stringify(args)
+  // `api.x.y` is a new object on every access, so the watch is keyed on the function's name: keyed on the reference, every
+  // render dropped the subscription and asked the server again.
+  const name = getFunctionName(query)
   const watch = useMemo(() => {
     if (key === "skip") return null
     const client = getSiweConvexClient()
-    return client ? client.watchQuery(query, JSON.parse(key) as FunctionArgs<Query>) : null
-  }, [key, query])
+    return client ? client.watchQuery(makeFunctionReference<"query">(name) as Query, JSON.parse(key) as FunctionArgs<Query>) : null
+  }, [key, name])
 
   const subscribe = useCallback((onChange: () => void) => (watch ? watch.onUpdate(onChange) : () => undefined), [watch])
   const read = useCallback(() => {
