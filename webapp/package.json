@@ -30,7 +30,7 @@
     "analyze": "ANALYZE=1 node scripts/run-next.mjs build",
     "dev:clean": "npm run clean && npm run dev",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "node --max-old-space-size=6144 ../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "security:check": "node scripts/security-check.mjs",
