@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { EXPORT_SCHEMA_VERSION, type HistoryPage } from "@avana/services-common/export";
 import { PageRejected as HistoryRejected, validateHistoryPage } from "@avana/export";
+import { closeHistoryPage } from "../../indexer/src/lib/history.ts";
 import { type BlockTime, resolveBlockTimes } from "../convex/lib/exportPage.ts";
 import { datedRows } from "../convex/wallet/history.ts";
 import type { WalletActivityRow } from "../convex/wallet/activity.ts";
@@ -52,8 +53,27 @@ describe("wallet history checks", () => {
 
   it("rejects a page above the requested block or a cursor outside the page", () => {
     expect(() => validateHistoryPage(page(), 1, WALLET, 150n)).toThrow(/above the requested/);
-    expect(() => validateHistoryPage(page({ next: { before: "100" } }), 1, WALLET, null)).toThrow(/cursor/);
     expect(() => validateHistoryPage(page({ next: { before: "300" } }), 1, WALLET, null)).toThrow(/cursor/);
+    // Above its oldest record: that record would be served twice.
+    expect(() => validateHistoryPage(page({ next: { before: "121" } }), 1, WALLET, null)).toThrow(/cursor/);
+    // At its own bound: the read would never end.
+    expect(() => validateHistoryPage(page({ records: [], next: { before: "200" } }), 1, WALLET, 200n)).toThrow(/cursor/);
+  });
+
+  it("accepts every page the indexer closes, also one whose dropped block is far below the last record (S7-121)", () => {
+    // 100 records or more: the page is full, so its oldest block (12) is dropped and the next page starts with it.
+    const rows = [20, 15, 12, 12].map((block, i) => ({ ...record(block, 9 - i), blockNumber: BigInt(block) }));
+    const closed = closeHistoryPage(rows, 4);
+    const served = page({
+      before: "21",
+      records: closed.rows.map((row) => ({ ...row, blockNumber: String(row.blockNumber) })),
+      next: { before: String(closed.next) },
+    });
+    expect(served.records.map((r) => r.blockNumber)).toEqual(["20", "15"]);
+    expect(served.next).toEqual({ before: "13" });
+    expect(() => validateHistoryPage(served, 1, WALLET, null)).not.toThrow();
+    // One block fills the page: it is served whole and the next page starts below it.
+    expect(() => validateHistoryPage(page({ before: "21", records: [record(12, 3), record(12, 2)], next: { before: "12" } }), 1, WALLET, null)).not.toThrow();
   });
 });
 
