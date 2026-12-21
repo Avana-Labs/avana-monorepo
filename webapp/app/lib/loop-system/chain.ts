@@ -25,6 +25,8 @@ import { buildPull, NO_PULL, planRouterPull, type RouterChain, type RouterPull, 
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
+import { REVERT_REASONS, revertKind, revertReason } from "@/app/lib/routers/revert-reason"
 import { approveCall } from "@/app/lib/routers/pull"
 import { lpVaultNftPermit, NO_NFT_PERMIT } from "@/app/lib/routers/permits"
 import type { PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
@@ -167,6 +169,18 @@ type MarketChainRefs = {
 }
 
 function marketRefs(refs: ChainBorrowRefs, market: LoopMarket): MarketChainRefs | null {
+/** Whether an account, an LP or a market row is of `market`: its id on the same integration and chain. */
+function sameMarket(
+  row: { chainId: number; marketId: string; integrationId?: number },
+  market: { chainId: number; marketId: string; integrationId: number },
+) {
+  return (
+    row.chainId === market.chainId &&
+    row.marketId === market.marketId &&
+    (row.integrationId === undefined || row.integrationId === market.integrationId)
+  )
+}
+
   const refsNoAccount = marketRefsNoAccount(refs, market)
   return refsNoAccount?.account ? (refsNoAccount as MarketChainRefs) : null
 }
@@ -176,14 +190,10 @@ function marketRefsNoAccount(
   refs: ChainBorrowRefs,
   market: LoopMarket,
 ): (Omit<MarketChainRefs, "account"> & { account: ChainBorrowAccountRef | null }) | null {
-  const account =
-    refs.accounts.find(
-      (a) =>
-        a.chainId === market.chainId &&
-        a.marketId === market.marketId &&
-        (a.integrationId === undefined || a.integrationId === market.integrationId),
-    ) ?? null
-  const spoke = account?.spoke ?? refs.markets?.find((m) => m.chainId === market.chainId && m.marketId === market.marketId)?.spoke
+  // Market ids repeat across integrations (Uniswap v3 and v4 each have a market 37), so an id alone names another
+  // venue's Spoke, and the pledge's fee was then paid in a reserve this market's Spoke does not have.
+  const account = refs.accounts.find((a) => sameMarket(a, market)) ?? null
+  const spoke = account?.spoke ?? refs.markets?.find((m) => sameMarket(m, market))?.spoke
   if (!spoke) return null
   const reserve = refs.debtReserves.find(
     (r) =>
@@ -336,7 +346,7 @@ function unpledgedLoopPositions(
 ): LoopPosition[] {
   const seen = new Set(pledged.map((p) => p.id))
   return (deps.lps?.(wallet) ?? []).flatMap((lp): LoopPosition[] => {
-    const market = markets.find((m) => m.chainId === lp.chainId && m.bands.some((band) => band.marketId === lp.marketId))
+    const market = markets.find((m) => m.chainId === lp.chainId && m.integrationId === lp.integrationId && m.bands.some((band) => band.marketId === lp.marketId))
     const id = loopPositionId(lp.chainId, lp.marketId, lp.positionKey)
     if (!market || seen.has(id) || lp.valueUsd6 <= 0n) return []
     seen.add(id)
@@ -591,7 +601,7 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   // An LP NFT still in the wallet is pledged by the same batch as the loop (B1q): the quote runs as if pledged.
   const walletLp =
     deps.lps?.(intent.walletId).find(
-      (lp) => lp.chainId === market.chainId && lp.marketId === market.marketId && lower(lp.positionKey) === lower(parsed.positionKey),
+      (lp) => sameMarket(lp, market) && lower(lp.positionKey) === lower(parsed.positionKey),
     ) ?? null
   const chainRefs = refs ? marketRefsNoAccount(refs, market) : null
   const chain = deps.chain(market.chainId)
@@ -802,6 +812,20 @@ function loopFeeLeg(action: string, basisUnits: bigint, ctx: QuoteContext): Loop
 
 /** Mid price of the pool in other-token per debt-token (whole tokens). */
 function midOtherPerDebt(ctx: QuoteContext) {
+/**
+ * What the wallet is missing for the action's app fees, as the form's reason; null when it holds them. The simulation
+ * runs without the loop's fee, so a wallet that could not pay it passed the quote and failed at Confirm. `returned` is
+ * the debt token the action pays the wallet before the fee is taken.
+ */
+async function loopFeeShortfall(ctx: QuoteContext, fee: LoopFeeLeg | null, returned: bigint): Promise<string | null> {
+  const { debt } = ctx.market
+  const pledgeFee = ctx.pledge && lower(ctx.pledge.call.feeToken) === lower(debt.address) ? ctx.pledge.call.fee : 0n
+  const needed = pledgeFee + (fee?.amount ?? 0n)
+  if (needed <= 0n) return null
+  const balance = await walletBalance(ctx.chain, ctx.account, debt.address)
+  return balance === null || balance + returned >= needed ? null : feeNeededMessage(needed, debt.decimals, debt.symbol)
+}
+
   const raw = (Number(ctx.pool.sqrtPriceX96) / 2 ** 96) ** 2
   const scale = 10 ** (ctx.pool.debtDecimals - ctx.pool.otherDecimals)
   return (ctx.pool.debtIsToken0 ? raw : 1 / raw) * scale
@@ -898,6 +922,9 @@ async function previewGrow(
 
   const target = loopTarget(intent, market)
   const legRouting = routing
+  const feeShort = await loopFeeShortfall(ctx, loopFeeLeg("loop", quote.totals.borrowed, ctx), 0n)
+  if (feeShort) return { ...base, validationErrors: [feeShort] }
+
     ? { routes: routing.routes, sqrtPriceX96: ctx.pool.sqrtPriceX96, limitBps: slippageBps * Math.max(1, quote.steps.length) }
     : null
   const looseSteps = quote.steps.map((step) => ({
@@ -1005,12 +1032,12 @@ const TOO_LITTLE_RECEIVED = ["0x39d35496", "0x8b063d73"] as const
 /** Shown when a loop's swap legs move the route pools past their minimum output. */
 export const LOOP_PRICE_IMPACT_TOO_HIGH = "The price impact of this change is too high. Lower the target."
 
-/** The reason a simulated loop was rejected: an unreachable leverage or a too-deep swap named as such, else generic. */
+/** The reason a simulated loop or unwind was refused: an unreachable leverage, a too-deep swap, or what the revert names. */
 function loopRejection(error: unknown): string {
   if (error instanceof LoopQuoteError) return error.message
   if (revertedWith(error, HEALTH_FACTOR_BELOW_THRESHOLD)) return LOOP_LEVERAGE_TOO_HIGH
   if (TOO_LITTLE_RECEIVED.some((selector) => revertedWith(error, selector))) return LOOP_PRICE_IMPACT_TOO_HIGH
-  return "The chain rejected this loop at current prices. Lower the target or try again."
+  return revertReason(error)
 }
 
 /** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */
@@ -1132,7 +1159,7 @@ async function previewUnwind(
   const legRouting = routing ? { routes: routing.routes, sqrtPriceX96: ctx.pool.sqrtPriceX96, limitBps: slippageBps } : null
   const loose = looseUnwindParams(quote, ctx.pool, market.minHealthFactor, ctx.deadline, slippageBps)
   const first = await simulateLoopCall(ctx, loopRouterCall(kind, ctx.refs.adapter, target, { params: loose }, legRouting))
-  if (!first.ok) return { ...base, validationErrors: ["The chain rejected this unwind at current prices. Try again."] }
+  if (!first.ok) return { ...base, validationErrors: [loopRejection(first.error)] }
   const simulated = decodeFunctionResult({ abi: avanaBorrowRouterAbi, functionName: kind, data: first.data })
   const params = tightenUnwindParams(
     quote,
@@ -1146,7 +1173,7 @@ async function previewUnwind(
   )
   const call = loopRouterCall(kind, ctx.refs.adapter, target, { params }, legRouting)
   const check = await simulateLoopCall(ctx, call)
-  if (!check.ok) return { ...base, validationErrors: ["The chain rejected this unwind at current prices. Try again."] }
+  if (!check.ok) return { ...base, validationErrors: [loopRejection(check.error)] }
 
   const debtUnitUsd = ctx.prices.debtUsd / 10 ** market.debt.decimals
   const finalHf = hfFromWad(simulated.healthFactor)
@@ -1155,6 +1182,9 @@ async function previewUnwind(
   const fee = loopFeeLeg(kind, simulated.repaid, ctx)
   const after = snapshot(
     {
+  // The unwind returns the debt token it did not need before the router takes the fee.
+  const feeShort = await loopFeeShortfall(ctx, fee, simulated.refundedDebt)
+  if (feeShort) return { ...base, validationErrors: [feeShort] }
       collateralValueUsd: kind === "close" ? 0 : Math.max(0, ctx.position.collateralValueUsd - removedUsd),
       debtValueUsd: Number(simulated.finalDebt) * debtUnitUsd,
       healthFactor: finalHf,
@@ -1337,6 +1367,7 @@ export async function executeLoopReviewed(
       recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
     if (reviewed.pledge) {
       // The pledge goes first: in the wallet's batch with the loop (one confirmation), else as its own transaction.
+    const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
       const { adapter, call: pledgeCall } = reviewed.pledge
       const deadline = BigInt(reviewed.deadline)
       const nft = await lpVaultNftPermit({
@@ -1354,7 +1385,8 @@ export async function executeLoopReviewed(
         wallet,
         spender: reviewed.router,
         permit2: routers.permit2,
-        legs: borrowRouterLegs(pledgeCall),
+        // In a batch the pledge's approval covers the loop's fee too: one approval, not two of the same token.
+        legs: [...borrowRouterLegs(pledgeCall), ...(wallet.batch ? feeLegs : [])],
         deadline,
         ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
         onApproval: record("approve"),
@@ -1374,7 +1406,7 @@ export async function executeLoopReviewed(
       wallet,
       spender: reviewed.router,
       permit2: routers.permit2,
-      legs: reviewed.fee ? [{ token: reviewed.fee.token, amount: fee }] : [],
+      legs: reviewed.pledge && wallet.batch ? [] : feeLegs,
       deadline: BigInt(reviewed.deadline),
       ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
       onApproval: record("approve"),
@@ -1398,6 +1430,10 @@ export async function executeLoopReviewed(
   } catch (error) {
     if (error instanceof LoopQuoteExpiredError || error instanceof RouterCallRejectedError) {
       return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "Quote expired", expired: true })
+    // A refusal a new quote cannot change (no fee balance, a paused market) says so instead of "Quote expired".
+    const kind = error instanceof RouterCallRejectedError ? revertKind(error.cause) : null
+    if (kind && kind !== "price" && kind !== "health" && kind !== "expired")
+      return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: REVERT_REASONS[kind] })
     }
     if (isUserRejection(error))
       return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "You rejected the transaction." })

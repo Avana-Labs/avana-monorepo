@@ -285,13 +285,13 @@ describe("loop preview mappers", () => {
     expect(ui.blockedCta).toBe("Too many loop steps")
   })
 
-  it("names a chain rejection on the CTA instead of a price problem", () => {
+  it("names the missing fee token on the CTA (S7-113)", () => {
     const rejected = loopPreviewFixture({
       allowed: false,
-      validationErrors: ["The chain rejected this loop at current prices. Lower the target or try again."],
+      validationErrors: ["You need 1.98 GHO in your wallet for the fee."],
     })
     const ui = mapLoopPreviewToActionUi(rejected, options)
-    expect(ui.blockedCta).toBe("Rejected by the chain")
+    expect(ui.blockedCta).toBe("Insufficient GHO")
     expect(
       primaryCtaLabel({
         stage: "configure",
@@ -300,7 +300,7 @@ describe("loop preview mappers", () => {
         blockedCta: ui.blockedCta,
         isValid: false,
       }),
-    ).toBe("Rejected by the chain")
+    ).toBe("Insufficient GHO")
     expect(blockedCtaLabel(ui.blockedReason!).label).not.toBe("Price unavailable")
   })
 

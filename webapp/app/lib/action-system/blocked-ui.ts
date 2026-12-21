@@ -1,6 +1,11 @@
+import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
+import { revertCta } from "@/app/lib/routers/revert-reason"
+
 type BlockedCta = {
   /** Short, button-sized label describing why the action can't proceed. */
   label: string
+  /** The token `{symbol}` in the label names, when it is not the one the action spends (its fee's). */
+  symbol?: string
 }
 
 /**
@@ -10,6 +15,10 @@ type BlockedCta = {
  * `symbol` is the asset the action spends, used for balance messages.
  */
 export function blockedCtaLabel(reason: string, options?: { symbol?: string }): BlockedCta {
+  const fee = parseFeeNeeded(reason)
+  if (fee) return { label: "Insufficient {symbol}", symbol: fee.symbol }
+  const refused = revertCta(reason)
+  if (refused) return { label: refused }
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 

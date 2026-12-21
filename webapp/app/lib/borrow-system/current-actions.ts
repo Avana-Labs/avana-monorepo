@@ -3,7 +3,8 @@ import { encodeFunctionData, isAddress, maxUint256, parseAbi, zeroAddress, type 
 import { quoteFee, quotePerToken } from "@/convex/lib/fees"
 import { frontendFeeAmount, frontendFeeRules, type FeeAction, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import type { NftPermit } from "@/app/lib/routers/permits"
-import type { PullLeg, RouterPull } from "@/app/lib/routers/pull"
+import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
+import type { PullLeg, RouterPull, RouterReads } from "@/app/lib/routers/pull"
 import type { TransactionIntent, TransactionMetricsSnapshot } from "./contracts"
 import type { BorrowExecutionDeps } from "./chain-execution"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -125,11 +126,43 @@ function valueOf(units: bigint, reserve: ChainDebtReserveRef) {
  * zero.
  */
 export function lpValueFee(rules: FeeRules, action: "pledge" | "withdrawCollateral", valueUsd6: bigint, reserves: readonly ChainDebtReserveRef[]) {
-  const priced = reserves
+  const reserve = feeReserves(reserves)[0] ?? reserves[0]
+  if (!reserve) throw new CurrentActionError("Choose a debt asset for this market.")
+  return lpValueFeeIn(rules, action, valueUsd6, reserve)
+}
+
+/** The debt reserves an LP-value fee can be paid in, USDC first. */
+const feeReserves = (reserves: readonly ChainDebtReserveRef[]) =>
+  reserves
     .filter((r) => r.priceUsd8)
     .sort((a, b) => Number(b.assetSlug.endsWith("usdc")) - Number(a.assetSlug.endsWith("usdc")))
-  const reserve = priced[0] ?? reserves[0]
-  if (!reserve) throw new CurrentActionError("Choose a debt asset for this market.")
+
+/**
+ * `lpValueFee` in a reserve the wallet can pay: USDC, else another debt asset of the market's Spoke (GHO). When it
+ * holds none of them, the reason names the fee and its token instead of a failed transaction.
+ */
+async function payableLpValueFee(
+  chain: RouterReads,
+  wallet: Address,
+  rules: FeeRules,
+  action: "pledge" | "withdrawCollateral",
+  valueUsd6: bigint,
+  reserves: readonly ChainDebtReserveRef[],
+) {
+  const first = lpValueFee(rules, action, valueUsd6, reserves)
+  if (first.fee === 0n) return first
+  const options = feeReserves(reserves)
+  const balances = await Promise.all(options.map((r) => walletBalance(chain, wallet, r.asset as Address)))
+  for (const [i, reserve] of options.entries()) {
+    const quoted = lpValueFeeIn(rules, action, valueUsd6, reserve)
+    // An unread balance leaves the answer to the simulation.
+    if (balances[i] === null || balances[i]! >= quoted.fee) return quoted
+  }
+  const reserve = options[0]!
+  throw new CurrentActionError(feeNeededMessage(first.fee, reserve.decimals, (reserve.assetSlug.split("-").at(-1) ?? "").toUpperCase()))
+}
+
+function lpValueFeeIn(rules: FeeRules, action: "pledge" | "withdrawCollateral", valueUsd6: bigint, reserve: ChainDebtReserveRef) {
   const fee =
     reserve.priceUsd8 && valueUsd6 > 0n
       ? quoteFee(rules, {
@@ -277,7 +310,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         npm: lp.npm as Address,
         tokenId: lp.tokenId,
         lpVault,
-        ...lpValueFee(rules, "pledge", creditUsd, reserves),
+        ...(await payableLpValueFee(chain, wallet, rules, "pledge", creditUsd, reserves)),
       }
       break
     }
@@ -401,7 +434,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         positionKey: position.key,
         liquidity,
         minAmounts: [amount0Min, amount1Min],
-        ...lpValueFee(rules, "withdrawCollateral", removedUsd, reserves),
+        ...(await payableLpValueFee(chain, wallet, rules, "withdrawCollateral", removedUsd, reserves)),
       }
       break
     }

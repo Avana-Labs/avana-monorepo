@@ -13,6 +13,7 @@ import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chai
 import type { TransactionIntent } from "@/app/lib/borrow-system/contracts"
 import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
 import { RAY } from "@/app/lib/borrow-system/model"
+import { REVERT_UNKNOWN } from "@/app/lib/routers/revert-reason"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
@@ -263,6 +264,51 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
+  it("batches a pledge and borrow with the pledge's fee inside the pledge, no plain transfer out (S7-54)", async () => {
+    const { deps } = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const batches: { to: Address; data: Hex }[][] = []
+    const single = await deps.wallet()
+    const batching: BorrowWallet = {
+      ...single,
+      batch: {
+        queued: [],
+        sendCalls: async (calls) => (batches.push([...calls]), "batch-1"),
+        waitForCalls: async () => ({ status: "success", hashes: [HASH] }),
+      },
+    }
+    const r = await executeBorrowOnChain(
+      { ...deps, wallet: async () => batching, refs: () => ({ ...refs, feeRecipients: [{ chainId: 31337, recipient: RISK }] }) as ChainBorrowRefs },
+      intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }),
+    )
+    expect(r.result.status).toBe("success")
+    // NFT approval, the fee's exact approval, the pledge, the borrow.
+    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER, BORROW_ROUTER])
+    expect(batches[0]!.some((c) => c.data.startsWith("0xa9059cbb"))).toBe(false)
+  })
+
+  it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
+    const GHO = getAddress("0x00000000000000000000000000000000000000e9")
+    const both = {
+      ...refs,
+      debtReserves: [...refs.debtReserves, { ...refs.debtReserves[0]!, reserveId: "0", asset: GHO, assetSlug: "stable-gho", decimals: 18 }],
+    }
+    const pledge = intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n })
+    const run = async (gho: bigint) => {
+      const { deps, sent } = harness({ routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+      const chain = deps.chain()
+      const readContract = (async (call: { functionName: string; address: Address }) =>
+        call.functionName === "balanceOf" ? (call.address === GHO ? gho : 0n) : chain.readContract(call as never)) as never
+      const r = await executeBorrowOnChain({ ...deps, refs: () => both, chain: () => ({ ...chain, readContract }) }, pledge)
+      return { r, sent }
+    }
+    const paid = await run(100n * 10n ** 18n)
+    expect(paid.r.result.status).toBe("success")
+    expect(routerCall(paid.sent).args.slice(3, 5)).toEqual([0n, 50n * 10n ** 18n])
+    const short = await run(0n)
+    expect(short.sent).toEqual([])
+    expect(short.r.result.error).toBe("You need 50 USDC in your wallet for the fee.")
+  })
+
   it("skips the NFT permit when the LPVault is already approved", async () => {
     const { deps, sent, signed } = harness({ nftApproved: true, routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
@@ -307,7 +353,7 @@ describe("executeBorrowOnChain through the borrow router", () => {
   it("sends nothing when the simulation of the router call fails", async () => {
     const { deps, sent } = harness({ simulationFails: true })
     const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
-    expect(r.result).toMatchObject({ status: "failed", error: "The chain rejected this action. Review the position and try again." })
+    expect(r.result).toMatchObject({ status: "failed", error: REVERT_UNKNOWN })
     expect(sent).toEqual([])
   })
 

@@ -1,3 +1,6 @@
+import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
+import { revertCta } from "@/app/lib/routers/revert-reason"
+
 type Translate = (key: string) => string
 
 /**
@@ -64,10 +67,6 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("Your accounts are still loading.")
     case "This leverage would leave the health factor below the market's minimum at current prices. Lower the target.":
       return t("This leverage would leave the health factor below the market's minimum at current prices. Lower the target.")
-    case "The chain rejected this loop at current prices. Lower the target or try again.":
-      return t("The chain rejected this loop at current prices. Lower the target or try again.")
-    case "The chain rejected this unwind at current prices. Try again.":
-      return t("The chain rejected this unwind at current prices. Try again.")
     case "The loop borrows more than the market can lend. Lower the target.":
       return t("The loop borrows more than the market can lend. Lower the target.")
     case "The quote could not be read from the chain. Try again.":
@@ -94,8 +93,14 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("No route for GHO into this pool's tokens is available right now. Try again shortly.")
     case "Avana's routers are not available on this network yet.":
       return t("Avana's routers are not available on this network yet.")
-    default:
+    default: {
+      const fee = parseFeeNeeded(message)
+      if (fee)
+        return t("You need {amount} {symbol} in your wallet for the fee.")
+          .replace("{amount}", fee.amount)
+          .replace("{symbol}", fee.symbol)
       return t(message)
+    }
   }
 }
 
@@ -104,10 +109,13 @@ export function translateLoopMessage(t: Translate, message: string): string {
  * under the form; the button names the cause instead of a generic block.
  */
 export function loopBlockedCta(t: Translate, reason: string | undefined): string {
+  const fee = parseFeeNeeded(reason)
+  if (fee) return t("Insufficient {symbol}").replace("{symbol}", fee.symbol)
+  const refused = revertCta(reason)
+  if (refused) return t(refused)
   const r = (reason ?? "").toLowerCase()
   if (r.includes("no route for gho")) return t("No route available")
   if (r.includes("health factor below the market")) return t("Leverage too high")
-  if (r.includes("rejected this")) return t("Rejected by the chain")
   if (r.includes("could not be read")) return t("Quote unavailable")
   if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")
   if (r.includes("already at the market's maximum")) return t("At max leverage")

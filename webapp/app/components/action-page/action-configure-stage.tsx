@@ -14,6 +14,7 @@ import {
   actionSummaryRows,
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
+import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -472,7 +473,7 @@ export function ActionConfigureStage({
       {isConfigureVisibleStage(stage) ? (
         <ActionMainButton
           state={buttonState}
-          vars={{ symbol: assetSymbol }}
+          vars={{ symbol: (blockedReason && blockedCtaLabel(blockedReason).symbol) || assetSymbol }}
           secondary={
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }

@@ -1,12 +1,13 @@
 import type { Hex, Log } from "viem"
 import { isBatchUnsupported } from "./atomic-batch"
 import type { AtomicBatch, RouterCall, RouterChain, RouterWallet } from "./pull"
+import { revertReason } from "./revert-reason"
 import { reportWalletStep } from "./wallet-steps"
 
-/** The chain refused the router call in simulation, before the wallet was asked to send it. */
+/** The chain refused the router call in simulation, before the wallet was asked to send it: its message says why. */
 export class RouterCallRejectedError extends Error {
   constructor(readonly cause?: unknown) {
-    super("The chain rejected this action. Review the position and try again.")
+    super(revertReason(cause))
     this.name = "RouterCallRejectedError"
   }
 }

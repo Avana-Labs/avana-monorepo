@@ -246,10 +246,9 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     if (plan.pledge) {
       // Home Borrow with a wallet LP: the pledge goes first, in the wallet's batch with the borrow (one confirmation),
       // as Loop sends an unpledged NFT; a wallet without batches sends it as its own transaction first.
-      const pledgeFee = plainFeeTransfer(plan.pledge, wallet.batch ? feeRecipient : undefined)
-      if (pledgeFee) wallet.batch!.queued.push(pledgeFee.transfer)
-      const pledgeCall = pledgeFee ? pledgeFee.call : plan.pledge
-      if (pledgeCall.kind !== "pledge") throw new CurrentActionError("Select an eligible LP position.")
+      // Its fee stays inside the pledge call: a plain transfer out next to the borrow's tokens coming in was netted in
+      // the wallet's preview, which showed less received than borrowed (S7-54).
+      const pledgeCall = plan.pledge
       const pledgeNft = await lpVaultNftPermit({
         chain,
         wallet,

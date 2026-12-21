@@ -357,6 +357,21 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
       .filter((c) => c.to === ROUTER)
       .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
     expect(names).toEqual(["pledge", "loop"])
+
+    // With a fee on both, the token is approved once for their sum: 4 calls, not 5.
+    batches.length = 0
+    const approving: LoopExecutionDeps = {
+      ...batchDeps,
+      chain: () => ({
+        ...chain,
+        readContract: (async (call: { functionName: string }) => (call.functionName === "allowance" ? 0n : chain.readContract(call as never))) as never,
+      }),
+    }
+    const fee = { action: "loop", token: USDC, amount: 30n, usd: 0 }
+    await executeLoopReviewed(approving, intent, { ...reviewed, fee, pledge: { ...pledge, call: { ...pledge.call, fee: 12n } } })
+    const approvals = batches[0]!.filter((c) => c.to === USDC)
+    expect(approvals).toHaveLength(1)
+    expect(BigInt(`0x${approvals[0]!.data.slice(-64)}`)).toBe(42n)
     // The quote check simulated the pledge and the loop together.
     expect(simulateCalls).toHaveBeenCalled()
   })
