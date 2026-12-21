@@ -37,6 +37,7 @@ export function SortHeaderButton({
   onClick,
   hint,
   truncate = false,
+  wrap = false,
 }: {
   label: ReactNode
   active: boolean
@@ -44,7 +45,10 @@ export function SortHeaderButton({
   onClick: () => void
   hint?: string
   truncate?: boolean
+  /** Let a long label (a translation) break onto a second line instead of an ellipsis; the column keeps its width. */
+  wrap?: boolean
 }) {
+  const fit = truncate || wrap
   const button = (
     <button
       type="button"
@@ -53,19 +57,26 @@ export function SortHeaderButton({
         // A 32px touch area (not 44): a taller one would reach into the first row, which opens a market.
         "tap-area-y relative inline-flex items-center gap-1 whitespace-nowrap transition-colors [--tap-min:32px] hover:text-foreground",
         active && "text-foreground",
-        truncate && "min-w-0 max-w-full",
+        fit && "min-w-0 max-w-full",
+        wrap && "whitespace-normal",
       )}
     >
-      {truncate ? <span className="min-w-0 truncate">{label}</span> : label}
+      {wrap ? (
+        <span className="line-clamp-2 min-w-0 break-words leading-tight">{label}</span>
+      ) : truncate ? (
+        <span className="min-w-0 truncate">{label}</span>
+      ) : (
+        label
+      )}
       {active ? (
-        <span aria-hidden className={cn("text-[11px]", truncate && "shrink-0")}>
+        <span aria-hidden className={cn("text-[11px]", fit && "shrink-0")}>
           {direction === "asc" ? "↑" : "↓"}
         </span>
       ) : null}
     </button>
   )
   return hint ? (
-    <TableHeaderHint hint={hint} className={truncate ? "min-w-0 max-w-full" : undefined}>
+    <TableHeaderHint hint={hint} className={fit ? "min-w-0 max-w-full" : undefined}>
       {button}
     </TableHeaderHint>
   ) : (

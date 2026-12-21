@@ -290,14 +290,14 @@ function LoanAssetsSection({
     })
   }, [assets, sortDirection, sortKey])
 
-  const sortHeader = (key: typeof sortKey, label: string, hint?: string, truncate?: boolean) => (
+  const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
       label={label}
       hint={hint}
       active={sortKey === key}
       direction={sortDirection}
       onClick={() => toggleSort(key)}
-      truncate={truncate}
+      wrap={wrap}
     />
   )
 

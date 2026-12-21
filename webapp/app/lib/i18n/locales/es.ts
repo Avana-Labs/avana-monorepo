@@ -2152,7 +2152,7 @@ const dict: TranslationDictionary = {
   "Activity History": "Historial de actividad",
   "No {venue} {pair} positions in this wallet": "No hay posiciones {pair} de {venue} en esta billetera",
   "Pool TVL": "TVL del pool",
-  "Fee APR (24h)": "APR de comisiones (24 h)",
+  "Fee APR (24h)": "APR de comisión (24 h)",
   "24h": "24 h",
   "Log out": "Cerrar sesión",
   "You're in Sandbox mode": "Estás en modo Sandbox",
