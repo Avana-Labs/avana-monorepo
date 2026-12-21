@@ -164,12 +164,13 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
     // The account's other actions open from the "more" button beside Borrow, never as buttons in the card.
     expect(within(row).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
-    const chevron = within(row).getByRole("button", { name: "Show details for WETH / USDC" })
-    expect(chevron.getAttribute("aria-expanded")).toBe("false")
+    // No chevron in the row: it ends on Borrow and ⋯; the row itself opens its card, and the header's chevron all.
+    expect(within(row).queryByTestId("portfolio2-lp-chevron")).toBeNull()
+    expect(row.getAttribute("aria-label")).toBe("Show details for WETH / USDC")
+    expect(row.getAttribute("aria-expanded")).toBe("false")
     expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
-    fireEvent.click(chevron)
-    expect(chevron.getAttribute("aria-expanded")).toBe("true")
-    expect(chevron.querySelector("svg")!.getAttribute("class")).toContain("rotate-180")
+    fireEvent.click(row)
+    expect(row.getAttribute("aria-expanded")).toBe("true")
     const card = screen.getByTestId("portfolio2-lp-card")
     // Its own card in the header strip's light grey, no tall Credit Health or Borrowing Power cards inside it.
     expect(card.className).toContain("bg-table-header")
@@ -188,7 +189,7 @@ describe("Portfolio 2 Borrow tab", () => {
   // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
   it("fills the card: health, collateral factor, used, fee and borrow APR, the bar and the year's sentence", () => {
     renderBorrowTab()
-    fireEvent.click(screen.getByRole("button", { name: "Show details for WETH / USDC" }))
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.74Watch")
@@ -218,7 +219,7 @@ describe("Portfolio 2 Borrow tab", () => {
         <BorrowTab groups={groups} loaded />
       </DisplayPreferencesProvider>,
     )
-    fireEvent.click(screen.getByRole("button", { name: "Show details for WETH / USDC" }))
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
     const borrowApr = within(card).getByText("Borrow APR").closest("div")!.querySelector("dd")!
     expect(borrowApr.textContent).toBe("4.85%")

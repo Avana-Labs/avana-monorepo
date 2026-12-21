@@ -121,7 +121,7 @@ describe("Portfolio 2 Loop tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
     expect(within(row).getByRole("link", { name: "Loop" }).getAttribute("href")).toContain("/actions/loop/loop")
-    fireEvent.click(within(row).getByRole("button", { name: /^Show details for / }))
+    fireEvent.click(row)
     const card = screen.getByTestId("portfolio2-lp-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     const actions = within(card).getByTestId("portfolio2-account-actions")
@@ -139,13 +139,13 @@ describe("Portfolio 2 Loop tab", () => {
     expect(table.className.split(/\s+/)).toContain("max-md:block")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("max-md:flex")
-    expect(within(row).getByRole("link", { name: "Loop" }).closest("span.max-md\\:hidden")).not.toBeNull()
+    expect(within(row).getByRole("link", { name: "Loop" }).closest(".max-md\\:hidden")).not.toBeNull()
   })
 
   // $10,000 collateral, $5,000 GHO debt at 5%, 0.79% fee APR, 90% collateral factor, no liquidation threshold reported.
   it("fills the loop's card and bases its sentence's net on the deposit", () => {
     renderLoopTab()
-    fireEvent.click(screen.getAllByRole("button", { name: /^Show details for / })[0]!)
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.80Moderate")

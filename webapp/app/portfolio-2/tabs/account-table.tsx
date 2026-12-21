@@ -346,7 +346,7 @@ export function AccountAction({
   )
   if (!menu?.length) return button
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-2">
       {button}
       <RowMoreMenu items={menu} label={menuLabel ?? label} />
     </span>

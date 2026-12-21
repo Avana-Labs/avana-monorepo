@@ -1,6 +1,7 @@
 "use client"
 
-import { useId, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { HoverActionGroup } from "@/app/components/market-table-primitives"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ChevronDown } from "@/app/components/icons"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
@@ -28,6 +29,12 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
  * own grey card under the row. Below md each row stacks as a card: the asset and its chevron, then its figures, each
  * under its label.
  */
+
+/**
+ * The header strip's expand-all chevron: each press bumps `version` and sets `open`, and every account row follows it
+ * (a row's own tap still opens or closes it alone).
+ */
+const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
 /** A value column: its header and its width (px, padding included) from md. */
 export type LpTableColumn = { id: string; label: ReactNode; px: number }
@@ -61,7 +68,9 @@ export function LpTable({
   children: ReactNode
 }) {
   const { t } = useTranslation()
+  const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
   return (
+    <LpExpandAllContext.Provider value={expandAll}>
     <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
         <col />
@@ -78,13 +87,26 @@ export function LpTable({
               {column.label}
             </th>
           ))}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-0 pr-4")}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-0 pr-4 text-right")}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
+            {/* Rows end on their button and ⋯ as /lend, /borrow and /loop do; this one chevron opens or closes every
+                account's card (a row's tap opens its own). */}
+            <button
+              type="button"
+              aria-expanded={expandAll.open}
+              aria-label={expandAll.open ? t("Hide details") : t("Show details")}
+              onClick={() => setExpandAll((current) => ({ open: !current.open, version: current.version + 1 }))}
+              data-testid="portfolio2-lp-chevron"
+              className="ml-auto grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronDown className={cn("size-5 transition-transform", expandAll.open && "rotate-180")} strokeWidth={2.2} />
+            </button>
           </th>
         </tr>
       </thead>
       <tbody className="max-md:block">{children}</tbody>
     </table>
+    </LpExpandAllContext.Provider>
   )
 }
 
@@ -177,9 +199,26 @@ export function LpTableRow({
   const linkRef = useRef<HTMLAnchorElement | null>(null)
   const expandable = card != null
   const toggle = () => setOpen((value) => !value)
+  const expandAll = useContext(LpExpandAllContext)
+  useEffect(() => {
+    if (expandAll && expandAll.version > 0) setOpen(expandAll.open)
+  }, [expandAll])
   return (
     <>
       <tr
+        aria-expanded={expandable ? open : undefined}
+        aria-controls={expandable && open ? cardId : undefined}
+        aria-label={expandable ? toggleLabel : undefined}
+        tabIndex={expandable ? 0 : undefined}
+        onKeyDown={
+          expandable
+            ? (event) => {
+                if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
+                event.preventDefault()
+                toggle()
+              }
+            : undefined
+        }
         className={cn(ROW_CLASS, (expandable || href) && "cursor-pointer")}
         onClick={expandable ? toggle : href ? () => linkRef.current?.click() : undefined}
         data-testid={testId}
@@ -222,23 +261,10 @@ export function LpTableRow({
           )}
           onClick={(event) => event.stopPropagation()}
         >
-          <span className="inline-flex items-center justify-end gap-1.5">
-            {/* Stacked, an account's button sits in its card. */}
-            {action ? <span className={cn("inline-flex", expandable && "max-md:hidden")}>{action}</span> : null}
-            {expandable ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={cardId}
-                aria-label={toggleLabel}
-                onClick={toggle}
-                data-testid="portfolio2-lp-chevron"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} strokeWidth={2.2} />
-              </button>
-            ) : null}
-          </span>
+          {/* Stacked, an account's button sits in its card. The same faded-at-rest group as the market tables. */}
+          {action ? (
+            <HoverActionGroup className={cn("gap-2", expandable && "max-md:hidden")}>{action}</HoverActionGroup>
+          ) : null}
         </td>
       </tr>
       {expandable && open ? (
