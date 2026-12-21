@@ -27,7 +27,8 @@ import { SANDBOX_OPENING_PREFIX, sandboxAddingPosition } from "../loop-opening"
  */
 
 const MULTIPLY_SEED = buildConvexMultiplySessionSeed(SANDBOX_WALLET)
-const MARKET = "eth-gho"
+// A Loop the starter wallet does not hold (it holds every second Loop by slug).
+const MARKET = "eth-usdt"
 
 let engine: SandboxEngine
 let prices: SandboxPriceRow[]

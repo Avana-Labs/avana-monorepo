@@ -3,9 +3,10 @@ export const STARTER_EQUITY_USD = 1_000_000
 
 export const STARTER_BUCKETS = {
   liquid: { amountUsd: 100_000, count: 12 },
-  collateral: { amountUsd: 350_000, count: 8 },
+  // Every starter-eligible pool and Loop (half of each table, see selectStarterMarkets) is held.
+  collateral: { amountUsd: 350_000, count: 40 },
   lend: { amountUsd: 300_000, count: 8 },
-  multiply: { amountUsd: 250_000, count: 6 },
+  multiply: { amountUsd: 250_000, count: 10 },
 } as const
 
 export type StarterMarket = {

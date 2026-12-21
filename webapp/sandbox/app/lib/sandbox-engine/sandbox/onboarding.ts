@@ -22,8 +22,7 @@ import {
   buildStarterLiquidTokenLegs,
   STARTER_EQUITY_USD,
 } from "./starterAllocation"
-import { SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
-import { isAvanaAsset, isAvanaPair } from "../../sandbox-data/avana-assets"
+import { getRegistryToken } from "../../tokens/registry"
 
 const STARTER_MULTIPLY_MULTIPLIER = 1.5
 import { seedUmbrellaWallet, UMBRELLA_ONBOARDING_TOKEN_PRICES } from "./umbrella"
@@ -113,13 +112,28 @@ const DAY_MS = 24 * HOUR_MS
  * dated over the previous weeks (tokens first, then pledges, deposits and loops, a few hours
  * apart), so the Activity feed shows a history like a chain wallet's instead of one burst.
  */
+/** How many starter LPs are pledged as collateral; the rest sit in the wallet, ready to Pledge. */
+export const STARTER_PLEDGED_POOLS = 8
+
 /**
- * The starter collateral leg seeded as an unpledged LP in the wallet (the last one), so a new wallet has an LP to
- * Pledge; -1 when there are fewer than two legs, so at least one LP is pledged and Borrow works from the start.
+ * Whether starter collateral leg `index` is seeded as an unpledged LP in the wallet. The first STARTER_PLEDGED_POOLS
+ * are pledged (Borrow works from the start); the rest are wallet LPs, so about half the Borrow pools show a balance.
+ * With fewer than two legs the one LP is pledged; with up to STARTER_PLEDGED_POOLS legs only the last is unpledged.
  */
-export function starterUnpledgedLpIndex(collateralLegCount: number): number {
-  return collateralLegCount >= 2 ? collateralLegCount - 1 : -1
+export function isStarterUnpledgedLp(index: number, collateralLegCount: number): boolean {
+  if (collateralLegCount < 2) return false
+  if (collateralLegCount <= STARTER_PLEDGED_POOLS) return index === collateralLegCount - 1
+  return index >= STARTER_PLEDGED_POOLS
 }
+
+/**
+ * The wallet tokens a starter wallet holds: about half of the Earn assets (16 of 31), plus LINK and WETH for Swap, so
+ * Earn shows both held and not-held rows. Ids are the lend market ids the Wallet balance column reads.
+ */
+export const STARTER_LIQUID_TOKENS: readonly { id: string; symbol: string }[] = [
+  "USDC", "USDT", "GHO", "EURC", "frxUSD", "ETH", "stETH", "cbETH", "rETH", "WBTC", "cbBTC", "AAVE", "UNI", "ARB",
+  "NVDA", "AAPL", "LINK", "WETH",
+].map((symbol) => ({ id: symbol.toLowerCase(), symbol }))
 
 export function starterHistoryAt(now: number, bucket: "asset" | "pool" | "lend" | "multiply", index: number): number {
   const startDaysAgo = { asset: 21, pool: 16, lend: 10, multiply: 5 }[bucket]
@@ -154,17 +168,21 @@ async function getOrSeedConfig(ctx: MutationCtx) {
  * changes (new lend assets, new collateral pools) — the cached singleton is otherwise kept
  * forever and newly seeded markets never become grantable.
  */
-export const STARTER_CATALOG_VERSION = 4
+export const STARTER_CATALOG_VERSION = 5
 
 /**
- * Whether a market may go in a starter wallet: its supplies, loops and pledged pools name only Avana's assets (C3), so
- * the history the wallet opens with (Activity, notifications) shows nothing Avana does not list. Liquid legs come from
- * the swap catalog, not from these markets.
+ * The markets a starter wallet may hold: every second Borrow pool and every second Loop (sorted by slug), so about half
+ * of each table shows a position and half does not. Every Earn market is eligible. (The old "Avana assets only" rule
+ * was dropped by the owner: a Sandbox wallet should see both states on every page.)
  */
-export function isStarterMarket(market: { scope: string; name: string; symbol: string }): boolean {
-  if (market.scope === "lend") return isAvanaAsset(market.symbol)
-  if (market.scope === "pool" || market.scope === "multiply") return isAvanaPair(market.name)
-  return true
+export function selectStarterMarkets<T extends { scope: string; slug: string }>(markets: readonly T[]): T[] {
+  const halfOf = (scope: string) =>
+    markets
+      .filter((market) => market.scope === scope)
+      .slice()
+      .sort((left, right) => left.slug.localeCompare(right.slug))
+      .filter((_, index) => index % 2 === 0)
+  return [...markets.filter((market) => market.scope !== "pool" && market.scope !== "multiply"), ...halfOf("pool"), ...halfOf("multiply")]
 }
 
 type StarterCatalogRow = {
@@ -199,7 +217,7 @@ async function getOrSeedStarterCatalog(ctx: MutationCtx): Promise<StarterCatalog
     ctx.db.query("markets").collect(),
   ])
   const livePrice = new Map(priceRows.map((row) => [row.symbol, row.priceUsd]))
-  const rows = markets.filter(isStarterMarket).map((market) => {
+  const rows = selectStarterMarkets(markets).map((market) => {
     const symbol = market.symbol.toLowerCase()
     return {
       slug: market.slug,
@@ -587,7 +605,7 @@ export const claim = mutation({
       const key = symbol.toLowerCase()
       const live = livePriceBySymbol.get(key)
       if (live && Number.isFinite(live) && live > 0) return live
-      const fallback = SANDBOX_TOKEN_PRICE_USD[key] ?? fallbackUsd
+      const fallback = SANDBOX_TOKEN_PRICE_USD[key] ?? fallbackUsd ?? getRegistryToken(key)?.priceUsd
       return fallback && Number.isFinite(fallback) && fallback > 0 ? fallback : 1
     }
 
@@ -604,7 +622,7 @@ export const claim = mutation({
     // catalog and render as "Unsupported asset". Preserve the planner's EXACT liquid dollar total
     // so the $1M grand total and the other buckets are unchanged.
     const liquidTargetUsd = allocation.liquid.reduce((sum, leg) => sum + leg.amountUsd, 0)
-    const liquidTokens = SWAP_ENGINE_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
+    const liquidTokens = STARTER_LIQUID_TOKENS
     const liquidLegs = buildStarterLiquidTokenLegs(
       liquidTokens,
       (token) => resolveGrantPriceUsd(token.symbol, SANDBOX_TOKEN_PRICE_USD[token.id]),
@@ -655,13 +673,12 @@ export const claim = mutation({
       })
     }
 
-    const unpledgedIndex = starterUnpledgedLpIndex(allocation.collateral.length)
     for (const [index, leg] of allocation.collateral.entries()) {
       const amountUsd6 = Math.round(leg.amountUsd * 1_000_000).toString()
       const hash = `${syntheticTxHash}-pool-${index}`
       const market = marketBySlug.get(leg.marketSlug)
       const priceUsd = await liveLegPriceUsd("pool", leg.marketSlug, market?.symbol)
-      const unpledged = index === unpledgedIndex
+      const unpledged = isStarterUnpledgedLp(index, allocation.collateral.length)
       productBorrowRows.push({
         marketId: leg.marketSlug,
         poolId: leg.marketSlug,
@@ -896,8 +913,11 @@ export const claim = mutation({
       receiptHashes.push(...seedResult.receiptHashes)
     }
     const liquidValueUsd = allocation.liquid.reduce((sum, leg) => sum + leg.amountUsd, 0)
-    const pledgedLegs = allocation.collateral.filter((_, index) => index !== unpledgedIndex)
-    const unpledgedLpUsd = allocation.collateral[unpledgedIndex]?.amountUsd ?? 0
+    const collateralCount = allocation.collateral.length
+    const pledgedLegs = allocation.collateral.filter((_, index) => !isStarterUnpledgedLp(index, collateralCount))
+    const unpledgedLpUsd = allocation.collateral
+      .filter((_, index) => isStarterUnpledgedLp(index, collateralCount))
+      .reduce((sum, leg) => sum + leg.amountUsd, 0)
     const collateralValueUsd = pledgedLegs.reduce((sum, leg) => sum + leg.amountUsd, 0)
     const lendValueUsd = allocation.lend.reduce((sum, leg) => sum + leg.amountUsd, 0)
     const multiplyEquityUsd = allocation.multiply.reduce((sum, leg) => sum + leg.amountUsd, 0)
@@ -912,7 +932,7 @@ export const claim = mutation({
       ),
     )
     const availableToBorrowUsd = allocation.collateral.reduce((sum, leg, index) => {
-      if (index === unpledgedIndex) return sum
+      if (isStarterUnpledgedLp(index, collateralCount)) return sum
       const cfPct = collateralPools[index]?.maxLtvPct ?? 70
       return sum + leg.amountUsd * (cfPct / 100)
     }, 0)
