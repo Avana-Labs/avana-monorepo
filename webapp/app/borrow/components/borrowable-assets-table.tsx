@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu } from "@/app/components/row-more-menu"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -202,6 +203,10 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       >
         <RowActionContent label={t("Borrow")} action="borrow" />
       </Button>
+      <RowMoreMenu
+        label={t("Details")}
+        items={[{ label: t("Details"), icon: "details", href: borrowAssetDetailPath(asset.id) }]}
+      />
       </HoverActionGroup>
     </td>
     </tr>

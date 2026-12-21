@@ -8,6 +8,7 @@ import {
   CircleArrowUp,
   CircleArrowOutDownRight,
   CircleArrowOutUpLeft,
+  Coins,
   EnteringGeoFence,
   Gift,
   LayerSendBackward,
@@ -34,6 +35,8 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   claim: Gift,
   // A pool's fee claim reads "Collect fees" (Umbrella keeps "Claim"); same icon.
   "collect fees": Gift,
+  collect: Coins,
+  details: ArrowUpRight,
   cooldown: Circle,
   unstake: Unlock,
   remove: LayerSendBackward,

@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -289,6 +290,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           <RowActionContent label={t("Pledge")} action="pledge" />
         </Button>
       ) : null}
+      <RowMoreMenu
+        label={t("Details")}
+        items={[{ label: t("Details"), icon: "details", href: borrowMarketDetailPath(pool.id) }]}
+      />
       </HoverActionGroup>
     </td>
     </tr>

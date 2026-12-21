@@ -116,7 +116,7 @@ describe("Portfolio 2 Loop tab", () => {
     expect(rows[0]).not.toHaveTextContent("Fee APR")
   })
 
-  it("ends each loop row on one Loop button and a chevron; its card ends on Deleverage and Close", () => {
+  it("ends each loop row on one Loop button and a chevron; its card keeps the same button and menu", () => {
     renderLoopTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
@@ -129,10 +129,7 @@ describe("Portfolio 2 Loop tab", () => {
     expect(actions.className.split(/\s+/)).toContain("md:hidden")
     expect(within(actions).getByRole("link", { name: "Loop" })).toBeTruthy()
     expect(within(row).getByRole("button", { name: /^Manage / })).toBeTruthy()
-    expect(within(actions).getByRole("link", { name: "Deleverage" }).getAttribute("href")).toContain(
-      "/actions/loop/deleverage",
-    )
-    expect(within(actions).getByRole("link", { name: "Close" }).getAttribute("href")).toContain("/actions/loop/close")
+    expect(within(actions).getByRole("button", { name: /^Manage / })).toBeTruthy()
   })
 
   // The table never scrolls: on a phone each loop stacks as a card.

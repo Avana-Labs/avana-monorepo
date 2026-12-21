@@ -95,12 +95,12 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(getAllByRole("button", { name: "Borrow" }).length).toBeGreaterThan(0)
   })
 
-  // The list tables' row buttons read as one split button: the label, a thin divider, then the action's icon.
-  it("ends the row on Borrow, then a divider and the borrow icon, named Borrow alone", () => {
+  // The list tables' row buttons read as one split button: the action's icon, then its label.
+  it("ends the row on Borrow, its borrow icon first, named Borrow alone", () => {
     const { getByRole } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
     const button = getByRole("button", { name: "Borrow" })
     expect(button.textContent).toBe("Borrow")
-    expect(button.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    expect(button.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
     const borrow = render(<ActionIcon label="borrow" className="size-3.5 shrink-0" />).container.innerHTML
     expect(button.querySelector("svg")?.outerHTML).toBe(borrow)
   })

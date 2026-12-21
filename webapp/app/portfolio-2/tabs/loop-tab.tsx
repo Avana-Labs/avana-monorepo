@@ -277,9 +277,6 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
     borrowAprPct,
     baseUsd: loopEquityUsd(row),
   })
-  const loop = (
-    <AccountAction href={loopPositionActionHref(row, "loop", RETURN_HREF)} label={t("Loop")} primary />
-  )
   const pair = loopPairLabel(market)
   // From md the row's one button: Loop, and its icon opens Deleverage and Close (no buttons in the card).
   const rowLoop = (
@@ -290,8 +287,8 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
       primary
       menuLabel={t("Manage {name}").replace("{name}", pair)}
       menu={[
-        { label: t("Deleverage"), href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
-        { label: t("Close"), href: loopPositionActionHref(row, "close", RETURN_HREF) },
+        { label: t("Deleverage"), icon: "deleverage", href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
+        { label: t("Close"), icon: "close", href: loopPositionActionHref(row, "close", RETURN_HREF) },
       ]}
     />
   )
@@ -363,15 +360,8 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
               net: <b className={netClass(cashflow.netPct)}>{signedPct(cashflow.netPct)}</b>,
             },
           )}
-          actions={
-            <>
-              {/* Only on a phone (the row has no button there): Loop leads, Deleverage and Close follow. */}
-              {loop}
-              <AccountAction href={loopPositionActionHref(row, "deleverage", RETURN_HREF)} label={t("Deleverage")} />
-              {/* Closing unwinds the whole loop. */}
-              <AccountAction href={loopPositionActionHref(row, "close", RETURN_HREF)} label={t("Close")} />
-            </>
-          }
+          // Only on a phone (the row has no button there): the same Loop and "⋯" menu (Close unwinds the whole loop).
+          actions={rowLoop}
         />
       }
     />

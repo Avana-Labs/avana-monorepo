@@ -207,13 +207,11 @@ describe("Loop markets table columns and row action", () => {
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Loop")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    // The list tables' split button: the label first (no leading icon), then a divider and the loop icon, both hidden
-    // from assistive tech so the button is named "Loop".
+    // The list tables' row button: the loop icon (hidden from assistive tech) in front of the label "Loop".
     expect(screen.getByRole("button", { name: "Loop" })).toBe(button)
     const content = button.firstElementChild
-    expect(content?.firstElementChild?.textContent).toBe("Loop")
-    expect(content?.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
-    const icon = content?.lastElementChild
+    expect(content?.lastElementChild?.textContent).toBe("Loop")
+    const icon = content?.firstElementChild
     expect(icon?.tagName.toLowerCase()).toBe("svg")
     expect(icon?.outerHTML).toBe(
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,

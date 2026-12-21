@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu } from "@/app/components/row-more-menu"
 import {
   DesktopTableSurface,
   HoverActionGroup,
@@ -274,6 +275,7 @@ function AssetRowView({
         >
           <RowActionContent label={t("Deposit")} action="deposit" />
         </Button>
+        <RowMoreMenu label={t("Details")} items={[{ label: t("Details"), icon: "details", href: detailHref }]} />
         </HoverActionGroup>
       ) : null}
     </td>

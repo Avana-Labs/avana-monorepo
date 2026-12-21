@@ -17,19 +17,15 @@ function iconMarkup(action: string): string {
   return markup
 }
 
-// The list tables' row buttons (Earn, Borrow, Loop and Portfolio) read as one compact split button: the label, a thin
-// divider, then the action's icon.
+// The list tables' row buttons (Earn, Borrow, Loop and Portfolio) read as Aave's: the action's icon, then the label.
 describe("RowActionContent", () => {
-  it("draws the label, then a 1px by 14px divider in the text colour at 30%, then the 14px icon, 14px apart", () => {
+  it("draws the 14px icon, then the label, 6px apart", () => {
     const { container } = render(<RowActionContent label="Deposit" action="deposit" />)
     const content = container.firstElementChild
-    expect(classesOf(content)).toEqual(expect.arrayContaining(["inline-flex", "items-center", "gap-3.5"]))
-    const [label, divider, icon] = Array.from(content?.children ?? [])
-    expect(content?.children).toHaveLength(3)
+    expect(classesOf(content)).toEqual(expect.arrayContaining(["inline-flex", "items-center", "gap-1.5"]))
+    const [icon, label] = Array.from(content?.children ?? [])
+    expect(content?.children).toHaveLength(2)
     expect(label?.textContent).toBe("Deposit")
-    expect(divider?.getAttribute("aria-hidden")).toBe("true")
-    expect(divider?.textContent).toBe("")
-    expect(classesOf(divider)).toEqual(expect.arrayContaining(["w-px", "h-3.5", "bg-current", "opacity-30", "shrink-0"]))
     expect(icon?.tagName.toLowerCase()).toBe("svg")
     expect(icon?.getAttribute("aria-hidden")).toBe("true")
     expect(classesOf(icon)).toContain("size-3.5")
@@ -53,7 +49,7 @@ describe("RowActionContent", () => {
     expect(button.querySelector("svg")).not.toBeNull()
     const link = screen.getByRole("link", { name: "Withdraw" })
     expect(link.textContent).toBe("Withdraw")
-    expect(link.querySelector("[data-row-action-divider]")).not.toBeNull()
+    expect(link.querySelector("[data-row-action] > svg")).not.toBeNull()
   })
 
   it("takes the icon from the action's English name, whatever language the label is in", () => {

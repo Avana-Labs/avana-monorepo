@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, ChevronRight, Search } from "@/app/components/icons"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
+import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
@@ -583,6 +584,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
           >
             <RowActionContent label={t("Loop")} action="loop" />
           </Button>
+          <RowMoreMenu label={t("Details")} items={[{ label: t("Details"), icon: "details", href: row.href }]} />
         </HoverActionGroup>
       </div>
     </td>

@@ -32,8 +32,11 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
 /** A value column: its header and its width (px, padding included) from md. */
 export type LpTableColumn = { id: string; label: ReactNode; px: number }
 
-/** The row buttons' column: a table chip (88px) and, on an account, the 28px chevron, then the cell's padding. */
-export const LP_ACTION_PX = { chip: 104, chipAndChevron: 138 } as const
+/**
+ * The row buttons' column: a table chip (88px) and, on an account, its 32px "more" button and the 32px chevron, then
+ * the cell's padding.
+ */
+export const LP_ACTION_PX = { chip: 104, chipAndChevron: 180 } as const
 
 const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 pl-4 pr-3"
@@ -230,9 +233,9 @@ export function LpTableRow({
                 aria-label={toggleLabel}
                 onClick={toggle}
                 data-testid="portfolio2-lp-chevron"
-                className="grid size-7 shrink-0 place-items-center rounded-radius-sm border border-border bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+                <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} strokeWidth={2.2} />
               </button>
             ) : null}
           </span>

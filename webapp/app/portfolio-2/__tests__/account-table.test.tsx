@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -147,16 +147,38 @@ describe("Portfolio table columns at 1440 and 1280", () => {
 })
 
 // The Portfolio's row buttons (Swap, Pledge, Withdraw, Deposit, Borrow, Repay, Loop, Open, Unstake...) read as the list
-// tables' split button: the label, a thin divider, then the action's icon.
+// tables' split button: the action's icon, then its label.
 describe("AccountAction", () => {
-  it("ends on its action's icon after a divider, named by its label alone", () => {
+  it("leads with its action's icon, named by its label alone", () => {
     render(<AccountAction href="/actions/lend/withdraw" icon="withdraw" label="Withdraw" />)
     const link = screen.getByRole("link", { name: "Withdraw" })
     expect(link.getAttribute("href")).toBe("/actions/lend/withdraw")
     expect(link.textContent).toBe("Withdraw")
-    expect(link.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    expect(link.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
     const { container } = render(<ActionIcon label="withdraw" className="size-3.5 shrink-0" />)
     expect(link.querySelector("svg")?.outerHTML).toBe(container.innerHTML)
+  })
+
+  it("opens the row's other actions, each with its icon, from the more button beside it", () => {
+    render(
+      <AccountAction
+        href="/actions/loop/loop"
+        icon="loop"
+        label="Loop"
+        primary
+        menuLabel="Manage WETH / USDC"
+        menu={[
+          { label: "Deleverage", icon: "deleverage", href: "/actions/loop/deleverage" },
+          { label: "Close", icon: "close", href: "/actions/loop/close" },
+        ]}
+      />,
+    )
+    const more = screen.getByRole("button", { name: "Manage WETH / USDC" })
+    fireEvent.pointerDown(more, { button: 0, ctrlKey: false, pointerType: "mouse" })
+    const items = screen.getAllByRole("menuitem")
+    expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close"])
+    expect(items[1]!.getAttribute("href")).toBe("/actions/loop/close")
+    for (const item of items) expect(item.querySelector("svg")).not.toBeNull()
   })
 
   it("keeps the label alone for an action with no icon name", () => {

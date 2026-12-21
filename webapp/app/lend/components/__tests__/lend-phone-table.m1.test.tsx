@@ -93,13 +93,13 @@ describe("Lend table on phones", () => {
   })
 })
 
-// The list tables' row buttons read as one split button: the label, a thin divider, then the action's icon.
+// The list tables' row buttons read as one split button: the action's icon, then its label.
 describe("Lend table's row button", () => {
-  it("ends the row on Deposit, then a divider and the deposit icon, named Deposit alone", () => {
+  it("ends the row on Deposit, its deposit icon first, named Deposit alone", () => {
     const { table } = renderTable()
     const button = within(table).getByRole("button", { name: "Deposit" })
     expect(button.textContent).toBe("Deposit")
-    expect(button.querySelector("[data-row-action-divider]")?.getAttribute("aria-hidden")).toBe("true")
+    expect(button.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
     const deposit = render(<ActionIcon label="deposit" className="size-3.5 shrink-0" />).container.innerHTML
     expect(button.querySelector("svg")?.outerHTML).toBe(deposit)
   })

@@ -151,8 +151,8 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    // The split button (Borrow, then its menu's icon) at the table chip's size.
-    const borrow = within(row).getByRole("link", { name: "Borrow" }).closest("[data-row-action]")!
+    // The Borrow button (its icon, then its label) at the table chip's size.
+    const borrow = within(row).getByRole("link", { name: "Borrow" })
     expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
   })
@@ -163,7 +163,7 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
     expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
-    // 21 Dec (Josue): the account's other actions open from the Borrow button's icon, never as buttons in the card.
+    // The account's other actions open from the "more" button beside Borrow, never as buttons in the card.
     expect(within(row).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
     const chevron = within(row).getByRole("button", { name: "Show details for WETH / USDC" })
     expect(chevron.getAttribute("aria-expanded")).toBe("false")
@@ -177,17 +177,11 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card.className).toContain("rounded-radius-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
-    // Its buttons only on a phone, where the row has none: Borrow, Repay, then the pool's own.
+    // Only on a phone, where the row has none: the same Borrow button and "more" menu.
     const actions = within(card).getByTestId("portfolio2-account-actions")
     expect(actions.className.split(/\s+/)).toContain("md:hidden")
-    expect(within(actions).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Borrow",
-      "Repay",
-      "Pledge",
-      "Remove",
-      "Collect",
-    ])
-    expect(within(actions).getByRole("link", { name: "Repay" }).getAttribute("href")).toContain("/actions/borrow/repay?market=c")
+    expect(within(actions).getAllByRole("link").map((link) => link.textContent)).toEqual(["Borrow"])
+    expect(within(actions).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
     fireEvent.click(row)
     expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
   })

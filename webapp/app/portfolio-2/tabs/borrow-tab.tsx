@@ -234,9 +234,9 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   })
   const visuals = pool.visuals.map(homeVisualToBorrowVisual)
   const unpriced = supply?.priceUnavailable === true
-  const borrow = <AccountAction href={borrowMoreHref(block.accountId)} label={t("Borrow")} primary />
   const menuHrefs = poolMenuHrefs(block.accountId)
-  // From md the row's one button: Borrow, and its icon opens the account's other actions (no buttons in the card).
+  // The row's one button, Borrow, and its "⋯" menu of the account's other actions: in the row from md, in the
+  // card on a phone (the same pair at every width).
   const rowBorrow = (
     <AccountAction
       href={borrowMoreHref(block.accountId)}
@@ -245,10 +245,10 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
       primary
       menuLabel={t("Manage {name}").replace("{name}", label.pair)}
       menu={[
-        ...(debt ? [{ label: t("Repay"), href: repayHref(debt) }] : []),
-        { label: t("Pledge"), href: menuHrefs.pledge },
-        { label: t("Remove"), href: menuHrefs.remove },
-        { label: t("Collect"), href: menuHrefs.collect },
+        ...(debt ? [{ label: t("Repay"), icon: "repay", href: repayHref(debt) }] : []),
+        { label: t("Pledge"), icon: "pledge", href: menuHrefs.pledge },
+        { label: t("Remove"), icon: "remove", href: menuHrefs.remove },
+        { label: t("Collect"), icon: "collect", href: menuHrefs.collect },
       ]}
     />
   )
@@ -330,16 +330,8 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
             />
           }
           summary={summaryText}
-          actions={
-            <>
-              {/* Only on a phone (the row has no button there): Borrow leads, the other actions follow. */}
-              {borrow}
-              {debt ? <AccountAction href={repayHref(debt)} label={t("Repay")} /> : null}
-              <AccountAction href={menuHrefs.pledge} label={t("Pledge")} />
-              <AccountAction href={menuHrefs.remove} label={t("Remove")} />
-              <AccountAction href={menuHrefs.collect} label={t("Collect")} />
-            </>
-          }
+          // Only on a phone (the row has no button there): the same Borrow and "⋯" menu.
+          actions={rowBorrow}
         />
       }
     />
