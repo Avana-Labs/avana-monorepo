@@ -10,6 +10,7 @@ import {
 import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { chainName } from "@/app/lib/chains"
+import { withDebtReserveFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { assetIdSymbol, titleIconUrl } from "@/app/lib/detail-page/title-icon"
 
 /**
@@ -116,11 +117,19 @@ function category(value: string | undefined, symbol: string): BorrowAssetRecord[
   return "crypto"
 }
 
+/**
+ * A CDP Spoke's name as Borrow writes it. The listing names the Spokes of the pools whose hook sets their fee after the
+ * Loop product ("Uniswap v4 Loop Stable"), which says nothing on Borrow; what tells such a pool from the plain pool of
+ * the same pair is its fee: "Uniswap v4 Dynamic Stable".
+ */
+export const borrowSpokeName = (name: string): string => name.trim().replace(/\bLoop\b/, "Dynamic")
+
 /** A collateral market as services/convex reports it. Fields it does not report stay empty. */
 export function borrowMarketFromSnapshot(
-  snap: ConvexMarketSnapshot,
+  row: ConvexMarketSnapshot,
   related: readonly ConvexMarketSnapshot[],
 ): BorrowMarketRecord {
+  const snap = withPoolFixture(row)
   const visuals = pairVisuals(snap)
   const cf = wadFromPct(snap.maxLtvPct)
   const spokeId = snap.spokeId ?? ""
@@ -141,9 +150,10 @@ export function borrowMarketFromSnapshot(
       liquidationThresholdWad: wadFromPct(snap.liquidationThresholdPct ?? snap.maxLtvPct),
       riskScoreWad: 0n,
     },
+    ...(snap.fixture ? { fixture: true } : {}),
     listPremiumBps: finite(snap.premiumBps),
     ...(snap.hubId ? { hubId: snap.hubId.toLowerCase(), hubLabel: snap.hubLabel?.trim() || snap.hubId } : {}),
-    ...(snap.spokeName?.trim() ? { spokeName: snap.spokeName.trim() } : {}),
+    ...(snap.spokeName?.trim() ? { spokeName: borrowSpokeName(snap.spokeName) } : {}),
     reserveFactorPct: finite(snap.reserveFactorPct),
     relations: {
       supportedBorrowAssetIds: related
@@ -183,9 +193,10 @@ function sameSpokeOrChain(asset: ConvexMarketSnapshot, pool: ConvexMarketSnapsho
 
 /** A CDP Spoke debt reserve as services/convex reports it. */
 export function borrowAssetFromSnapshot(
-  snap: ConvexMarketSnapshot,
+  row: ConvexMarketSnapshot,
   related: readonly ConvexMarketSnapshot[],
 ): BorrowAssetRecord {
+  const snap = withDebtReserveFixture(row)
   // A debt reserve's slug is scoped to its Spoke ("uni-v3-stable:dai"): its token is the part after the colon.
   const symbol = snap.symbol?.trim() || assetIdSymbol(snap.slug)
   const borrowed = usd6(snap.borrowedUsd)
@@ -207,6 +218,7 @@ export function borrowAssetFromSnapshot(
         : visualFor(symbol),
     },
     borrowConfig: { baseBorrowAprWad: wadFromPct(snap.borrowAprPct) },
+    ...(snap.fixture ? { fixture: true } : {}),
     reserveFactorPct: finite(snap.reserveFactorPct),
     snapshot: {
       // 0 when the price snapshot has no price for the token: the action pages treat it as unpriced.
@@ -216,6 +228,7 @@ export function borrowAssetFromSnapshot(
       ...(snap.hubAssetKey ? { hubAssetKey: snap.hubAssetKey, hubLiquidityUsd6: usd6(snap.hubLiquidityUsd ?? 0) } : {}),
       totalBorrowedUsd6: borrowed,
       totalDebtSharesUsd6: borrowed,
+      ...(finite(snap.utilizationPct) !== undefined ? { utilizationPct: snap.utilizationPct } : {}),
     },
     detail: { about: snap.description ?? "", faqs: [] },
     analytics: { utilization: emptySeries("Utilization", "pct"), supplyBorrow: {} },

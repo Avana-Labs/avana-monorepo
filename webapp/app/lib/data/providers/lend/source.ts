@@ -16,8 +16,6 @@ import {
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
 import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
-import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { withLendMarketsPreview } from "@/app/lib/preview-series"
 import type { LendPageData } from "./types"
 
 export type LendPageSource = {
@@ -36,14 +34,12 @@ const WALLET_ID = "guest-wallet"
 
 type LendSystemState = ReturnType<typeof emptyLendSystemState>
 
-/** The page from its market rows (with Preview figures off Sandbox), then the featured cards' sparklines. */
+/** The page from its market rows, then the featured cards' sparklines. */
 async function lendPageFromState(
   state: LendSystemState,
-  sandbox: boolean,
   sparklines: (slugs: readonly string[]) => ReturnType<typeof fetchLendSparklines>,
 ): Promise<LendPageData> {
-  // Preview (M34): a chain's market nobody borrows from yet shows its preview supply APY and utilization.
-  const page = buildLendPageData(WALLET_ID, sandbox ? state : withLendMarketsPreview(state))
+  const page = buildLendPageData(WALLET_ID, state)
   return withFeaturedSparklines(page, await sparklines(page.featuredSequence))
 }
 
@@ -53,7 +49,7 @@ const live = createMarketPageSource({
   fetchSnapshots: fetchLendMarketSnapshots,
   mergeSnapshots: mergeConvexLendSnapshots,
   walletId: WALLET_ID,
-  readPageData: async (state) => lendPageFromState(state, await isSandboxRequest(), fetchLendSparklines),
+  readPageData: async (state) => lendPageFromState(state, fetchLendSparklines),
 })
 
 export const liveLendPageSource: LendPageSource = {
@@ -63,13 +59,11 @@ export const liveLendPageSource: LendPageSource = {
       // The network mode is read here, outside the cross-request cache (which cannot read cookies).
       const { client, scopeKey } = await scopedPublicConvexClient()
       if (!client) return live.getPageData(context)
-      const sandbox = await isSandboxRequest()
-      const keyParts = ["lend-page-v1", scopeKey]
+      const keyParts = ["lend-page-v2", scopeKey]
       const cached = unstable_cache(
         async () =>
           lendPageFromState(
             mergeConvexLendSnapshots(emptyLendSystemState(WALLET_ID), await readLendMarketSnapshots(client)),
-            sandbox,
             (slugs) => readLendSparklines(client, slugs),
           ),
         keyParts,

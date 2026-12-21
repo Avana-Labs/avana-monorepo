@@ -34,6 +34,7 @@ import {
 } from "@/app/lib/detail-page/live-detail-helpers"
 import { QUICK_STAT_ALIASES } from "@/app/lib/detail-page/live-quick-stats"
 import { injectSiloedMarketQuickStats, overlayHeroIdentity } from "@/app/lib/detail-page/siloed-market-overlay"
+import { fixtureUtilizationPct, withoutFixtureStats } from "@/app/lib/market-fixtures"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
 import {
   aboutContractAddressLabelForSalt,
@@ -426,7 +427,9 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
       risk: (risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT,
       interestRateModel: interestRateModel
         ? {
-            utilizationPct: interestRateModel.utilizationPct,
+            utilizationPct:
+              fixtureUtilizationPct(snap.chainId, record.symbol, interestRateModel.utilizationPct) ??
+              interestRateModel.utilizationPct,
             borrowAprPct: interestRateModel.borrowAprPct,
             optimalUtilizationPct: interestRateModel.optimalUtilizationPct,
             slopeBelowOptimalPct: interestRateModel.slopeBelowOptimalPct,
@@ -473,7 +476,7 @@ export function applyPoolPreloadedOverlays(
     overlays.quickStats != null
       ? syncQuickStatsRiskPremium(
           injectPoolOraclePrice(
-            mergeConvexQuickStats(detail.quickStats, overlays.quickStats),
+            mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
             canonicalPriceMap(),
             detail.row.visuals[0].symbol,
             detail.row.visuals[1].symbol,
@@ -505,7 +508,10 @@ export function applyAssetPreloadedOverlays(
 ): AssetDetail {
   const quickStats =
     overlays.quickStats != null
-      ? injectBaselinePrice(mergeConvexQuickStats(detail.quickStats, overlays.quickStats), overlays.baselinePriceSymbol)
+      ? injectBaselinePrice(
+          mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+          overlays.baselinePriceSymbol,
+        )
       : detail.quickStats
   return {
     ...detail,

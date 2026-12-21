@@ -172,8 +172,9 @@ export function spokeBorrowableFromRecord(asset: BorrowAssetRecord): SpokeBorrow
     subtitle: asset.display.subtitle,
     borrowApr: fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100,
     totalBorrowedUsd: borrowed,
-    utilization: total > 0 ? (borrowed / total) * 100 : 0,
+    utilization: asset.snapshot.utilizationPct ?? (total > 0 ? (borrowed / total) * 100 : 0),
     availableUsd: available,
+    ...(asset.fixture ? { fixture: true } : {}),
     hasWalletBalance: false,
     visual: {
       symbol: asset.display.visual.symbol,

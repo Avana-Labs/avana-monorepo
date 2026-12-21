@@ -19,13 +19,7 @@ import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-mode
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import {
-  PREVIEW_HISTORY_ARGS,
-  hotMarketPreviewSlugs,
-  readPreviewSpans,
-  withHotMarketPreviewLines,
-  withHotMarketsPreview,
-} from "@/app/lib/preview-series"
+import { fixtureLine, marketFixturesOn } from "@/app/lib/market-fixtures"
 import {
   lendSessionCandidate,
   loopCandidate,
@@ -141,7 +135,13 @@ function useConvexChainRows(enabled: boolean): ChainRows {
  * source is in: in the Sandbox, until its sessions have hydrated, never their seed catalog's markets (21 Dec, Josue: a
  * refresh listed other markets, then swapped).
  */
-function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: readonly LoopMarket[]; loading: boolean } {
+function useHotMarketCandidates(): {
+  candidates: HotMarketCandidate[]
+  loops: readonly LoopMarket[]
+  /** The rows are a test network's, whose trends may be stand-ins (lib/market-fixtures). */
+  testNetwork: boolean
+  loading: boolean
+} {
   const sandbox = useNetworkMode() === "sandbox"
   const undeployed = useNetworkModeUndeployed()
   const lend = useLendSessionContextOptional()
@@ -168,7 +168,19 @@ function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: re
   }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loops, priceFor, sandbox, umbrella])
   const sessionsLoading =
     sandbox && Boolean((lend && !lend.positionsLoaded) || (borrow && !borrow.positionsLoaded) || (loop && !loop.marketsLoaded))
-  return { candidates, loops, loading: (sandbox ? sessionsLoading : chain.loading) || umbrellaLoading }
+  const testNetwork = !sandbox && (chain.snapshots ?? []).some((row) => marketFixturesOn(row.chainId))
+  return { candidates, loops, testNetwork, loading: (sandbox ? sessionsLoading : chain.loading) || umbrellaLoading }
+}
+
+/**
+ * A test network's row whose rate is a stand-in, or whose stored history has not moved, draws the stand-in line ending
+ * at its own rate instead of a level line beside "0.00%".
+ */
+function withFixtureTrend(market: HotMarket): HotMarket {
+  const series = market.series ?? []
+  if (!market.fixture && series.some((value) => Math.abs(value - series[0]!) >= 0.005)) return market
+  const { values } = fixtureLine(market.id, market.apyPct, 0)
+  return { ...market, series: values, changePct: (values.at(-1) ?? 0) - (values[0] ?? 0) }
 }
 
 /**
@@ -183,7 +195,7 @@ export function useHotMarkets(
   minTvlUsd = HOT_MARKET_MIN_TVL_USD,
 ): HotMarketsState {
   const sandbox = useNetworkMode() === "sandbox"
-  const { candidates, loops, loading } = useHotMarketCandidates()
+  const { candidates, loops, testNetwork, loading } = useHotMarketCandidates()
   // A caller's inline array is a new one on every render: rank on its contents.
   const productsKey = products.join(",")
   const options = useMemo(
@@ -194,62 +206,28 @@ export function useHotMarkets(
     () => candidates.filter((candidate) => options.products.includes(candidate.product)),
     [candidates, options],
   )
-  const spans = usePreviewSpans(wanted, loops)
-  // Preview (M34): on a chain, a Loop or Borrow market with under 14 days of history shows its preview and skips the
-  // TVL floor, a Lend market earning nothing yet shows its preview rate, and no 0% market is listed (lib/preview-series).
+  // A chain's market that earns nothing yet is never a hot one.
   const shown = useMemo(
-    () => (sandbox ? wanted : withHotMarketsPreview(wanted, loops, spans.spans)),
-    [loops, sandbox, spans.spans, wanted],
+    () => (sandbox ? wanted : wanted.filter((candidate) => candidate.apyPct > 0)),
+    [sandbox, wanted],
   )
   const ranked = useMemo(() => rankHotMarkets(shown, options), [shown, options])
   const { series, loading: seriesLoading } = useHotMarketSeries(ranked, loops)
   const markets = useMemo(() => {
     const rows = rankHotMarkets(
       shown.map((candidate) => {
-        const extra = candidate.preview ? undefined : series.get(`${candidate.product}:${candidate.id}`)
+        const extra = series.get(`${candidate.product}:${candidate.id}`)
         return extra ? { ...candidate, series: extra } : candidate
       }),
       options,
     )
-    // Preview (M34): a chain's row whose history has not moved yet draws the preview line to its own rate.
-    return sandbox ? rows : withHotMarketPreviewLines(rows)
-  }, [options, sandbox, series, shown])
+    return testNetwork ? rows.map(withFixtureTrend) : rows
+  }, [options, series, shown, testNetwork])
   // The rows wait for their first trends too, so a level placeholder line never turns into the real one. Only the first:
   // a later read (the ranking moved) keeps the rows on screen.
   const trendsShown = useRef(false)
-  if (!loading && !spans.loading && !seriesLoading) trendsShown.current = true
-  return { markets, loading: loading || spans.loading || (seriesLoading && !trendsShown.current) }
-}
-
-type PreviewSpans = { spans: ReadonlyMap<string, number>; loading: boolean }
-const NO_SPANS: ReadonlyMap<string, number> = new Map()
-const NO_PREVIEW_SPANS: PreviewSpans = { spans: NO_SPANS, loading: false }
-
-/**
- * Preview (M34): the history span of each Loop and Borrow market on a chain, read once (lib/preview-series). Read for
- * every candidate, not the ranked rows: a market in its preview window is ranked by its preview.
- */
-function usePreviewSpans(candidates: readonly HotMarketCandidate[], loops: readonly LoopMarket[]): PreviewSpans {
-  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
-  if (!hasConvexClient) return NO_PREVIEW_SPANS
-  return usePreviewSpansWithConvex(candidates, loops)
-}
-
-function usePreviewSpansWithConvex(candidates: readonly HotMarketCandidate[], loops: readonly LoopMarket[]): PreviewSpans {
-  const sandbox = useNetworkMode() === "sandbox"
-  const convex = useConvex()
-  const slugs = sandbox ? [] : [...new Set(hotMarketPreviewSlugs(candidates, loops))]
-  const spans = useReadOnce<ReadonlyMap<string, number>>(
-    slugs.length
-      ? () =>
-          readPreviewSpans(slugs, (slug) =>
-            convex.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
-          )
-      : null,
-    `spans:${slugs.join(",")}`,
-    NO_SPANS,
-  )
-  return { spans: spans ?? NO_SPANS, loading: slugs.length > 0 && spans === undefined }
+  if (!loading && !seriesLoading) trendsShown.current = true
+  return { markets, loading: loading || (seriesLoading && !trendsShown.current) }
 }
 
 const NO_SERIES = new Map<string, number[]>()

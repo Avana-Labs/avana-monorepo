@@ -109,7 +109,6 @@ function FeaturedLoopCard({
       data-carousel-card
       data-featured-card={market.marketId}
       data-series-seeded={market.series.seeded ? "true" : undefined}
-      data-preview={market.preview ? "true" : undefined}
       href={market.href}
       prefetch={false}
       tabIndex={interactive ? undefined : -1}
@@ -145,8 +144,6 @@ function FeaturedLoopCard({
           </div>
           <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">
             {t("Net APY")}
-            {/* Preview (M34): the figure is the market's preview until it has 14 days of history (Josue, 17 Dec). */}
-            {market.preview ? <span data-preview-label=""> · {t("Preview")}</span> : null}
           </div>
         </div>
       </div>

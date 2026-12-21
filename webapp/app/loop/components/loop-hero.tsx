@@ -22,10 +22,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
       label: t("Avg Net APY"),
       value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`,
       sensitive: false,
-      // Preview (M34): some market's figure in the average is its preview (lib/preview-series).
-      preview: metrics.preview === true,
     },
-    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false, preview: false },
+    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
   ]
 
   return (

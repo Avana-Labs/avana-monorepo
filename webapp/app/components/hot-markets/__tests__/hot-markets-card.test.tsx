@@ -153,26 +153,14 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(card.querySelectorAll(".truncate, .text-ellipsis, .line-clamp-1")).toHaveLength(0)
   })
 
-  // M34: one small muted label on the card while a row shows its preview; each row keeps to one line (P17).
-  it("labels the card Preview while a row shows its preview, and not otherwise", () => {
+  // S7-20
+  it("never says Preview", () => {
     state.result = {
-      markets: [
-        { ...market("pool", 29.6), product: "borrow", name: "WETH/USDC", iconSymbols: ["WETH", "USDC"], preview: true },
-        market("usdc", 5.22),
-      ],
+      markets: [{ ...market("pool", 29.6), product: "borrow", name: "WETH/USDC", iconSymbols: ["WETH", "USDC"], fixture: true }, market("usdc", 5.22)],
       loading: false,
     }
     render(<HotMarketsCard />)
-    const card = screen.getByTestId("hot-markets")
-    expect(card.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
-    const rows = within(card).getAllByRole("link")
-    expect(rows.map((row) => row.getAttribute("data-preview"))).toEqual(["true", null])
-    expect(rows[0]?.querySelector("[data-hot-market-name]")?.textContent).toBe("WETH/USDC")
-    cleanup()
-
-    state.result = { markets: [market("usdc", 5.22)], loading: false }
-    render(<HotMarketsCard />)
-    expect(screen.getByTestId("hot-markets").querySelector("[data-preview-label]")).toBeNull()
+    expect(screen.getByTestId("hot-markets").textContent).not.toMatch(/preview/i)
   })
 
   it("shows no change line for a change that rounds to 0.00%", () => {

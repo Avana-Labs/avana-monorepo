@@ -1,6 +1,5 @@
 import "server-only"
-import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { withLendMarketPreview } from "@/app/lib/preview-series"
+import { withLendFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { requestCache as cache } from "@/app/lib/detail-page/request-cache"
 import { fetchLendDetailHydration } from "@/app/lib/lend-system/market-hydration-server"
@@ -115,7 +114,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   // Supply hero and quick stats are loaded on the page.
   const hydration = await fetchLendDetailHydration(slug, `/lend/markets/${id}`)
   const {
-    snapshot,
+    snapshot: row,
     transactions,
     risk,
     content,
@@ -126,16 +125,15 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
     supplyBorrow,
   } = hydration ?? {}
   // The page exists only for a Hub asset services/convex reports.
-  if (!snapshot) return null
-  const reported = lendMarketFromSnapshot({ ...snapshot, scope: "lend" }, 1, Date.now())
-  // Preview (M34): a chain's market nobody borrows from yet shows its preview supply APY, as the Earn list does.
-  const market = (await isSandboxRequest()) ? reported : withLendMarketPreview(reported)
+  if (!row) return null
+  const snapshot = withLendFixture(row)
+  const market = lendMarketFromSnapshot({ ...row, scope: "lend" }, 1, Date.now())
   const detail = buildLendMarketDetail(market, {
     suppliedUsd: snapshot.suppliedUsd,
     borrowedUsd: snapshot.borrowedUsd,
     availableUsd: snapshot.availableUsd,
     utilizationPct: snapshot.utilizationPct,
-    supplyApyPct: market.preview ? market.supplyApy * 100 : snapshot.supplyApyPct,
+    supplyApyPct: snapshot.supplyApyPct,
     borrowAprPct: snapshot.borrowAprPct,
   })
 
@@ -204,7 +202,10 @@ export function applyLendPreloadedOverlays(
 ): LendMarketDetail {
   const quickStats =
     overlays.quickStats != null
-      ? injectBaselinePrice(mergeConvexQuickStats(detail.quickStats, overlays.quickStats), overlays.baselinePriceSymbol)
+      ? injectBaselinePrice(
+          mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+          overlays.baselinePriceSymbol,
+        )
       : detail.quickStats
   return {
     ...detail,

@@ -36,18 +36,11 @@ describe("Loop Featured carousel", () => {
     expect(paths[0]).toMatch(/^M0,64\.000L198,[\d.]+L396,8\.000$/)
   })
 
-  // M34: a market under 14 days of history shows its preview line and figure with a small muted label.
-  it("labels a preview card under its Net APY, and only that card", () => {
-    const preview = { ...card("p", true, [12.2, 12.4, 12.1]), preview: true }
-    const { container } = render(<LoopFeatured markets={[preview, card("r", false, [20, 24, 31.5])]} />)
-    const cards = [...container.querySelectorAll("[data-featured-card]")].filter(
-      (node) => !node.closest('[aria-hidden="true"]'),
-    )
-    expect(cards[0]!.getAttribute("data-preview")).toBe("true")
-    expect(cards[0]!.querySelector("[data-preview-label]")?.textContent).toContain("Preview")
-    expect(cards[0]!.textContent).toContain("12.10%")
-    expect(cards[1]!.getAttribute("data-preview")).toBeNull()
-    expect(cards[1]!.querySelector("[data-preview-label]")).toBeNull()
+  // S7-20
+  it("never says Preview", () => {
+    const { container } = render(<LoopFeatured markets={[{ ...card("p", true, [12.2, 12.4, 12.1]), fixture: true }]} />)
+    expect(container.textContent).toContain("12.10%")
+    expect(container.textContent).not.toMatch(/preview/i)
   })
 
   it("renders nothing without featured markets", () => {

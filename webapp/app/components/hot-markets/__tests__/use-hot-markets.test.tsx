@@ -8,12 +8,11 @@ const state = vi.hoisted(() => ({
   subscribed: [] as Array<{ name: string; args: unknown }>,
   readOnce: [] as string[],
   sessions: null as unknown,
-  spanDays: null as number | null,
 }))
 
 const SNAPSHOT_ROWS = [
-  { scope: "lend", slug: "usdc", symbol: "USDC", hubLabel: "Ethereum Hub", supplyApyPct: 5.22, suppliedUsd: 2e6, tvlUsd: 2e6 },
-  { scope: "pool", slug: "weth-usdc", visuals: [{ symbol: "WETH" }, { symbol: "USDC" }], supplyApyPct: 14.2, suppliedUsd: 0, tvlUsd: 3e6 },
+  { chainId: 11155111, scope: "lend", slug: "usdc", symbol: "USDC", hubLabel: "Ethereum Hub", supplyApyPct: 5.22, suppliedUsd: 2e6, tvlUsd: 2e6 },
+  { chainId: 11155111, scope: "pool", slug: "weth-usdc", visuals: [{ symbol: "WETH" }, { symbol: "USDC" }], supplyApyPct: 14.2, suppliedUsd: 0, tvlUsd: 3e6 },
 ]
 const LOOP_ROWS = [
   {
@@ -42,24 +41,12 @@ const LOOP_ROWS = [
   },
 ]
 
-/** A market's daily TVL series (`markets.getPoolHeroSeries`) whose stored days start `days` before today. */
-const daySeries = (days: number) => ({
-  id: "x",
-  label: "tvl",
-  points: Array.from({ length: days + 1 }, (_, index) => ({
-    t: new Date(Date.UTC(2026, 11, 3) - (days - index) * 86_400_000).toISOString().slice(0, 10),
-    v: 1 + index,
-  })),
-})
-
 const rowsFor = (name: string) =>
   name === "loop:markets"
     ? LOOP_ROWS
     : name === "markets:listMarketSnapshots"
       ? SNAPSHOT_ROWS
-      : name === "markets:getPoolHeroSeries" && state.spanDays !== null
-        ? daySeries(state.spanDays)
-        : []
+      : []
 
 vi.mock("convex/react", () => ({
   useQueries: () => ({}),
@@ -98,6 +85,7 @@ vi.mock("../use-umbrella-markets", () => ({
   }),
 }))
 
+import { fixtureFeeAprPct } from "@/app/lib/market-fixtures"
 import { useHotMarkets } from "../use-hot-markets"
 
 beforeEach(() => {
@@ -107,7 +95,6 @@ beforeEach(() => {
     subscribed: [],
     readOnce: [],
     sessions: null,
-    spanDays: null,
   })
 })
 afterEach(() => cleanup())
@@ -142,37 +129,27 @@ describe("useHotMarkets on a chain", () => {
     expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
   })
 
-  // M34: until a market has 14 days of history, its Loop or Borrow row shows a preview built from configured rates.
-  it("shows a young Loop and Borrow market's preview line and APY, listed by the APY shown", async () => {
-    state.spanDays = 3
-    const { result } = renderHook(() => useHotMarkets())
-    await act(async () => {})
-    await act(async () => {})
-    expect(state.readOnce).toContain("markets:getPoolHeroSeries")
-    const markets = result.current.markets
-    const loop = markets.find((entry) => entry.product === "loop")
-    const borrow = markets.find((entry) => entry.product === "borrow")
-    expect(loop?.preview).toBe(true)
-    expect(borrow?.preview).toBe(true)
-    // WETH/USDC's configured fee APR (the Sandbox pool table), not the pool's 14.2% of the last 24 h.
-    expect(borrow?.apyPct).toBeCloseTo(29.6, 9)
-    expect(borrow?.series?.at(-1)).toBeCloseTo(29.6, 9)
-    // A Lend market keeps its own rate; with no move stored yet it draws the preview line to it.
-    const lend = markets.find((entry) => entry.product === "lend")
-    expect(lend?.preview).toBe(true)
-    expect(lend?.series?.at(-1)).toBeCloseTo(lend!.apyPct, 9)
-    const apys = markets.map((entry) => entry.apyPct)
-    expect([...apys].sort((a, b) => b - a)).toEqual(apys)
+  // S7-93: on a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
+  it("shows the test network's fee APR and a line that ends on it, in APY order", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on")
+    try {
+      const { result } = renderHook(() => useHotMarkets())
+      await act(async () => {})
+      await act(async () => {})
+      const borrow = result.current.markets.find((entry) => entry.product === "borrow")
+      expect(borrow?.apyPct).toBeCloseTo(fixtureFeeAprPct(11155111, "WETH", "USDC")!, 9)
+      expect(borrow?.series?.at(-1)).toBeCloseTo(borrow!.apyPct, 9)
+      const apys = result.current.markets.map((entry) => entry.apyPct)
+      expect([...apys].sort((a, b) => b - a)).toEqual(apys)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
-  it("keeps real data for a market with 14 days of history", async () => {
-    state.spanDays = 14
+  it("shows the chain's own fee APR with the switch off", async () => {
     const { result } = renderHook(() => useHotMarkets())
     await act(async () => {})
     await act(async () => {})
-    const kept = result.current.markets.filter((entry) => entry.product === "loop" || entry.product === "borrow")
-    expect(kept).toHaveLength(2)
-    expect(kept.some((entry) => entry.preview)).toBe(false)
     expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBe(14.2)
   })
 

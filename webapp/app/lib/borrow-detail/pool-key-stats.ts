@@ -95,8 +95,8 @@ export function poolPageKeyStatistics(
     pledgedUsd?: number | null
     borrowedUsd?: number | null
     borrowCapacity?: string | null
-    /** Preview (M34): the pool's preview Fee APR (percent) while the list shows it; shown labelled. */
-    previewFeeAprPct?: number | null
+    /** The Fee APR (percent) the list shows, when it is not the pool's indexed one (lib/market-fixtures). */
+    feeAprPct?: number | null
   } = {},
 ): QuickStat[] {
   const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
@@ -108,8 +108,7 @@ export function poolPageKeyStatistics(
     .map((stat) => {
       if (stat.id === "totalPledged" && charted(options.pledgedUsd)) return { ...stat, value: formatCompactUsd(options.pledgedUsd) }
       if (stat.id === "totalBorrowed" && charted(options.borrowedUsd)) return { ...stat, value: formatCompactUsd(options.borrowedUsd) }
-      if (stat.id === "feeApr24h" && finite(options.previewFeeAprPct))
-        return { ...stat, value: formatPct(options.previewFeeAprPct, 2), preview: true }
+      if (stat.id === "feeApr24h" && finite(options.feeAprPct)) return { ...stat, value: formatPct(options.feeAprPct, 2) }
       return stat
     })
   const capacity = options.borrowCapacity?.trim()

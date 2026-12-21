@@ -88,16 +88,6 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
   }
 }
 
-/** Preview (M34): the Supply APY stat at the market's preview figure, marked, while the market shows its preview. */
-export function withLendPreviewSupplyApy(
-  stats: readonly QuickStat[],
-  market: Pick<LendMarket, "supplyApy" | "preview">,
-): QuickStat[] {
-  return stats.map((stat) =>
-    market.preview && stat.id === "supplyApy" ? { ...stat, value: formatPct(market.supplyApy * 100, 2), preview: true } : stat,
-  )
-}
-
 /** Keep the risk card's Supply APY metric equal to the headline quick stat. */
 export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: QuickStat[]): RiskAssessment {
   const headline = quickStats.find((stat) => stat.id === "supplyApy")?.value

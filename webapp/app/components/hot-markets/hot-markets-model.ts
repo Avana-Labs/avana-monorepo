@@ -33,7 +33,9 @@ export type HotMarketCandidate = {
   /** The token (Lend, Umbrella) or pair (Borrow pool, Loop) the row's icon shows, as the market lists show it. */
   iconSymbols?: readonly string[]
   href: string
-  /** Preview (M34): the trend and APY are the market's preview (`lib/preview-series`), not its history yet. */
+  /** Its rate is a test network's stand-in (lib/market-fixtures): no trend is stored, and it skips the TVL floor. */
+  fixture?: boolean
+  /** @deprecated Never set; kept until portfolio-2/for-you.tsx stops reading it. */
   preview?: boolean
 }
 
@@ -85,8 +87,7 @@ export function rankHotMarkets(
       if (!wanted.has(market.product)) return false
       if (!market.active || market.depegged) return false
       if (!Number.isFinite(market.apyPct) || market.apyPct < 0) return false
-      // Preview (M34): a new chain's market in its preview window is listed whatever its TVL (lib/preview-series).
-      return market.preview === true || market.tvlUsd >= minTvlUsd
+      return market.fixture === true || market.tvlUsd >= minTvlUsd
     })
     .sort(byApy)
     .filter((market) => {

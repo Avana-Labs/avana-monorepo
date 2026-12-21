@@ -6,6 +6,7 @@ import type {
   LoopMarketRow as ServerLoopMarketRow,
 } from "@/convex/lib/loop"
 import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
+import { fixtureFeeAprPct } from "@/app/lib/market-fixtures"
 import { LOOP_ACTION_MAX_LEVERAGE } from "./leverage-limits"
 import { loopHeadline } from "./read-model"
 import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
@@ -103,7 +104,8 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   })
   const collateralFactor = row.maxLtvPct / 100
   const maxLeverage = loopMaxLeverageFromLtv(collateralFactor)
-  const swapFeeApr = row.swapFeeAprPct / 100
+  const fixtureFeeApr = fixtureFeeAprPct(row.chainId, row.pair.symbols[0], row.pair.symbols[1])
+  const swapFeeApr = (fixtureFeeApr ?? row.swapFeeAprPct) / 100
   const seen = new Set<number>()
   return row.borrow.flatMap((reserve): LoopMarket[] => {
     const index = reserve.asset ? tokens.indexOf(lower(reserve.asset)) : -1
@@ -125,7 +127,9 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         lower(entry.symbol) === lower(debtToken.symbol) &&
         (!borrow.pool?.spoke || !entry.spokeId || lower(entry.spokeId) === lower(borrow.pool.spoke)),
     )
-    const borrowApy = (asset ? asset.borrowApr : reserve.borrowApyPct) / 100
+    // The row's own rate (the drawn rate with this market's collateral risk), so every page that builds this market
+    // reads one borrow cost, whichever Borrow figures it holds. The asset's rate only fills a row without one.
+    const borrowApy = (reserve.borrowApyPct > 0 ? reserve.borrowApyPct : (asset?.borrowApr ?? 0)) / 100
     // Loop lists only the three categories; a pair borrowing an unrelated own token (WETH/USDC borrowing USDC) is not one.
     const category = loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol)
     if (!category) return []
@@ -172,6 +176,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         minHealthFactor: LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
         maxLeverage,
         swapFeeApr,
+        ...(fixtureFeeApr != null ? { fixture: true } : {}),
         donations24hUsd: row.donations24hUsd,
         ...headlineOf(swapFeeApr, borrowApy, collateralFactor, category, maxLeverage),
         tvlUsd: borrow.pool?.tvlUsd ?? row.tvlUsd,

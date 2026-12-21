@@ -54,8 +54,8 @@ function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
     pledgedUsd: detail.heroFeed?.rangeData.All.at(-1)?.value,
     borrowedUsd: detail.heroBorrowedFeed?.rangeData.All.at(-1)?.value,
     borrowCapacity: about.governanceParameters?.parameters.find((parameter) => parameter.id === "borrowCapacity")?.value,
-    // Preview (M34): the list's preview Fee APR, labelled.
-    previewFeeAprPct: detail.row.previewFeeApr ? (detail.row.aprMin + detail.row.aprMax) / 2 : null,
+    // A test network's stand-in Fee APR, the list's own figure.
+    feeAprPct: detail.row.fixture ? (detail.row.aprMin + detail.row.aprMax) / 2 : null,
   })
 }
 

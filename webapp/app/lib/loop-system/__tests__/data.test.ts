@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
   LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
   loopFeeModeOf,
-  loopRangeOf,
   loopMarketsFromRow,
   loopMarketSlug,
   parseLoopMarketSlug,
@@ -21,7 +20,7 @@ import {
   loopFeeModeLabel,
 } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
-import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 
 const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
@@ -130,24 +129,12 @@ describe("loop markets from services/convex", () => {
       assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
     }).find((entry) => entry.debt.symbol === "USDT")
     expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
-    expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
+    // The rate is the market's own (its collateral premium included), the one the review and Portfolio use.
+    expect(usdt!.debt.borrowApy).toBeCloseTo(0.06, 9)
   })
 
-  it("labels the Full range and Custom band markets of a pool apart", () => {
-    const identity = (key: string) => key
-    expect(
-      translateLoopRangeLabel(identity, loopRangeOf({ kind: "full-range", band: { lower: -887272, upper: 887272 } })),
-    ).toBe("Full range")
-    expect(
-      translateLoopRangeLabel(identity, loopRangeOf({ kind: "custom-range", band: { lower: -101, upper: 100 } })),
-    ).toBe("Custom ±1.0%")
-    expect(
-      translateLoopRangeLabel(
-        identity,
-        loopRangeOf({ kind: "custom-range", band: { lower: -206900, upper: -185616 } }),
-      ),
-    ).toBe("Custom −65.5% / +189.8%")
-    expect(translateLoopMarketTitle(identity, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
+  it("names a market by its pool and the debt it borrows", () => {
+    expect(translateLoopMarketTitle((key) => key, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
   })
 
   it("round-trips the market slug", () => {

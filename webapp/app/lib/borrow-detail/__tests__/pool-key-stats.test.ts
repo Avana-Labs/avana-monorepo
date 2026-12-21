@@ -77,14 +77,11 @@ describe("Borrow pool Key Statistics", () => {
     )
   })
 
-  // Preview (M34): a new chain's pool shows the list's preview Fee APR, marked; a real figure is left alone.
-  it("on the page: the preview Fee APR replaces the 24h figure and is marked", () => {
-    const stats = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, { ...source, feeApr24hPct: 0 }), { previewFeeAprPct: 8 })
-    expect(stats.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "8.00%", preview: true })
-    expect(stats.filter((s) => s.preview).map((s) => s.id)).toEqual(["feeApr24h"])
-    const real = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), { previewFeeAprPct: null })
+  it("on the page: a test network's fee APR replaces the 24h figure, a missing one leaves it alone", () => {
+    const stats = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, { ...source, feeApr24hPct: 0 }), { feeAprPct: 8 })
+    expect(stats.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "8.00%" })
+    const real = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), { feeAprPct: null })
     expect(real.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "12.35%" })
-    expect(real.some((s) => s.preview)).toBe(false)
   })
 })
 

@@ -135,6 +135,7 @@ export function buildLoopMarketDetail(
   // The pool's own figures (swap fees, donations, fee policy) are read once, from the canonical band.
   const doc = bandDocs.find((entry) => entry.slug === market.poolSlug) ?? bandDocs[0]!
   const pool = borrow.pool ?? null
+  const swapFeeApr30d = market.fixture ? market.swapFeeApr : doc.swapFeeApr30dPct / 100
   return {
     id: market.id,
     market,
@@ -150,14 +151,14 @@ export function buildLoopMarketDetail(
     ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
     ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
     cashflow: {
-      swapFeeApr: doc.swapFeeApr30dPct / 100,
+      swapFeeApr: swapFeeApr30d,
       borrowApr: market.debt.borrowApy,
       donationsUsd30d: doc.donations30dUsd,
       swapFeesUsd30d: null,
       donationsUnverified30d: doc.donatesUnverified30d,
     },
     transactions: executionRows(bandDocs, market),
-    swapFeeApr30d: doc.swapFeeApr30dPct / 100,
+    swapFeeApr30d,
     feeConfig: doc.feeConfig,
     row: loopMarketToRow(market),
     pool,
