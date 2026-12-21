@@ -178,10 +178,15 @@ export function useBorrowSession({
   const initialDebts = useMemo(() => selectInitialBorrowDebts(state, walletId), [state, walletId])
   const walletSnapshot = useMemo(() => selectWalletBorrowSnapshot(state, walletId), [state, walletId])
 
-  const getBorrowableAssetsForMarket = useCallback(
-    (marketId?: string) => selectBorrowableAssets(state, walletId, marketId),
-    [state, walletId],
-  )
+  // Each market's list once per state: For you and the Loop catalog ask for all 80 again at every render around them.
+  const getBorrowableAssetsForMarket = useMemo(() => {
+    const known = new Map<string | undefined, ReturnType<typeof selectBorrowableAssets>>()
+    return (marketId?: string) => {
+      let assets = known.get(marketId)
+      if (!assets) known.set(marketId, (assets = selectBorrowableAssets(state, walletId, marketId)))
+      return assets
+    }
+  }, [state, walletId])
 
   const lastReceipt = transactionReceipts[0] ?? null
   // Nothing wallet-specific loads yet, so the session is ready as soon as it mounts.

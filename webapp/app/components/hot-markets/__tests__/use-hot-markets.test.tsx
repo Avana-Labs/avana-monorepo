@@ -131,6 +131,14 @@ describe("useHotMarkets on a chain", () => {
     expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
   })
 
+  it("reads no stored trend for a caller that draws none", async () => {
+    const { result } = renderHook(() => useHotMarkets(["lend", "loop", "umbrella"], 100, 0, false))
+    expect(result.current.loading).toBe(false)
+    await act(async () => {})
+    expect(state.readOnce).toEqual([])
+    expect(result.current.markets).toHaveLength(3)
+  })
+
   // S7-93: on a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
   it("shows the test network's fee APR and a line that ends on it, in APY order", async () => {
     vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on")

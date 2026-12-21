@@ -116,8 +116,13 @@ function useHotMarketCandidates(): {
   const { markets: umbrella, loading: umbrellaLoading } = useUmbrellaMarkets()
   const priceFor = useCanonicalPriceFor()
   const loops = sandbox ? (loop?.markets ?? NO_LOOPS) : chain.loops
+  const sessionsLoading =
+    sandbox && Boolean((lend && !lend.positionsLoaded) || (borrow && !borrow.positionsLoaded) || (loop && !loop.marketsLoaded))
+  const loading = (sandbox ? sessionsLoading : chain.loading) || umbrellaLoading
   const candidates = useMemo(() => {
     const out: HotMarketCandidate[] = []
+    // Nothing shows them before every source is in: ranking each part as it arrived was the page's work ten times over.
+    if (loading) return out
     if (sandbox) {
       for (const [slug, market] of Object.entries(lend?.state.markets ?? {})) {
         out.push(lendSessionCandidate(slug, market, priceFor))
@@ -129,11 +134,9 @@ function useHotMarketCandidates(): {
     for (const market of loops) out.push(loopCandidate(market, priceFor))
     for (const market of umbrella) out.push(umbrellaCandidate(market, priceFor))
     return out
-  }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loops, priceFor, sandbox, umbrella])
-  const sessionsLoading =
-    sandbox && Boolean((lend && !lend.positionsLoaded) || (borrow && !borrow.positionsLoaded) || (loop && !loop.marketsLoaded))
+  }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loading, loops, priceFor, sandbox, umbrella])
   const testNetwork = !sandbox && (chain.snapshots ?? []).some((row) => marketFixturesOn(row.chainId))
-  return { candidates, loops, testNetwork, loading: (sandbox ? sessionsLoading : chain.loading) || umbrellaLoading }
+  return { candidates, loops, testNetwork, loading }
 }
 
 /**
@@ -151,12 +154,14 @@ function withFixtureTrend(market: HotMarket): HotMarket {
  * The top active markets by APY: every product by default (Loop, Borrow pools, Umbrella and Lend, each product's best
  * first), or only `products`. Trend lines come from each product's existing series: the Borrow pool rows' trend,
  * Lend's 24 h supply-APY sparklines, Loop's stored rate history. `minTvlUsd` lowers the TVL floor for a caller that
- * applies its own (Portfolio 2's For you).
+ * applies its own (Portfolio 2's For you). `trends` off for a caller that draws no lines (For you, too): it then reads
+ * no history and waits for none.
  */
 export function useHotMarkets(
   products: readonly HotMarketProduct[] = HOT_MARKET_PRODUCTS,
   limit = HOT_MARKET_LIMIT,
   minTvlUsd = HOT_MARKET_MIN_TVL_USD,
+  trends = true,
 ): HotMarketsState {
   const sandbox = useNetworkMode() === "sandbox"
   const { candidates, loops, testNetwork, loading } = useHotMarketCandidates()
@@ -176,8 +181,9 @@ export function useHotMarkets(
     [sandbox, wanted],
   )
   const ranked = useMemo(() => rankHotMarkets(shown, options), [shown, options])
-  const { series, loading: seriesLoading } = useHotMarketSeries(ranked, loops)
+  const { series, loading: seriesLoading } = useHotMarketSeries(trends ? ranked : NO_MARKETS, loops, trends)
   const markets = useMemo(() => {
+    if (!trends) return ranked
     const rows = rankHotMarkets(
       shown.map((candidate) => {
         const extra = series.get(`${candidate.product}:${candidate.id}`)
@@ -186,7 +192,7 @@ export function useHotMarkets(
       options,
     )
     return testNetwork ? rows.map(withFixtureTrend) : rows
-  }, [options, series, shown, testNetwork])
+  }, [options, ranked, series, shown, testNetwork, trends])
   // The rows wait for their first trends too, so a level placeholder line never turns into the real one. Only the first:
   // a later read (the ranking moved) keeps the rows on screen.
   const trendsShown = useRef(false)
@@ -194,6 +200,7 @@ export function useHotMarkets(
   return { markets, loading: loading || (seriesLoading && !trendsShown.current) }
 }
 
+const NO_MARKETS: HotMarket[] = []
 const NO_SERIES = new Map<string, number[]>()
 const NO_SPARKLINES: SparklineRow[] = []
 const NO_RATES: LoopRateHistory[] = []
@@ -232,9 +239,10 @@ function useSandboxReferenceSeries(sandbox: boolean): { reference: ReferenceSeri
 function useHotMarketSeries(
   ranked: readonly HotMarket[],
   loops: readonly LoopMarket[],
+  trends: boolean,
 ): { series: Map<string, number[]>; loading: boolean } {
   const sandbox = useNetworkMode() === "sandbox"
-  const { reference, loading: referenceLoading } = useSandboxReferenceSeries(sandbox)
+  const { reference, loading: referenceLoading } = useSandboxReferenceSeries(sandbox && trends)
   const { series: stored, loading: storedLoading } = useStoredSeries(ranked, loops, sandbox)
   const series = useMemo(() => {
     const out = new Map(stored)
