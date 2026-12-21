@@ -230,13 +230,8 @@ export function mapBorrowTransactionPreviewToActionUi(
               },
             ]
           : []),
-        {
-          id: "net-balance",
-          label: "Position equity",
-          value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-          before: formatActionUsd(netBalanceUsd(preview, "before")),
-          after: formatActionUsd(netBalanceUsd(preview, "after")),
-        },
+        // No "Position equity" row: the borrowed tokens land in the wallet, so equity does not fall by the debt
+        // (it read as borrowing losing money). Total debt above shows the new debt.
         {
           id: "net-collateral",
           label: "Net collateral",

@@ -182,7 +182,7 @@ describe("Borrow summaries", () => {
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       always: ["Borrow APR", "Total debt", "Avana Platform Fee", "Network cost"],
-      more: ["Market", "Borrowing power", "LTV", "Position equity", "Net collateral"],
+      more: ["Market", "Borrowing power", "LTV", "Net collateral"],
     })
   })
 
@@ -388,7 +388,7 @@ describe("summary surface", () => {
   it("draws plain rows: no fill, no band per row, a thin line on each side of Show more", () => {
     const preview = mapBorrowTransactionPreviewToActionUi(
       borrowPreview(snapshot(0n, 74_243_330_000n), snapshot(10_000_000_000n, 64_243_330_000n)),
-      { symbol: "USDC", priceUsd: 1, marketLabel: "WETH / USDC", ratePct: 5, balanceLabel: "Available", balanceUsd: 74_243, maxBorrowUsd: 74_243, amountUsd: 10_000 },
+      { symbol: "USDC", priceUsd: 1, marketLabel: "WETH / USDC", ratePct: 5, balanceLabel: "Available", balanceUsd: 74_243, maxBorrowUsd: 74_243, amountUsd: 10_000, liquidationThresholdPct: 85 },
     )
     render(<ActionSummary rows={actionSummaryRows(withNetwork(preview))} more={<span>Extra</span>} />)
     fireEvent.click(screen.getByTestId("action-summary-more-toggle"))
