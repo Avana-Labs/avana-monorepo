@@ -8,7 +8,7 @@ import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { criticalOf, positionItems, rateMoveOf } from "../../convex/lib/digest"
+import { criticalOf, positionItems, rateMoveOf, supplyBrief } from "../../convex/lib/digest"
 import { positionAlertBelow, sanitizePositionAlerts, DEFAULT_ALERTS } from "../../convex/lib/preferences"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -33,6 +33,17 @@ describe("digest helpers", () => {
     const m = rateMoveOf({ _id: "x", body: "GHO borrow rate rose from 4.00% to 6.50%.", href: "/borrow", createdAt: 5 })
     expect(m).toMatchObject({ kind: "rate-move", subject: "GHO", side: "borrow", prevRatePct: 4, ratePct: 6.5 })
     expect(rateMoveOf({ _id: "y", body: "Something else", createdAt: 5 })).toBeNull()
+  })
+
+  test("Lend supplies give the brief a day of interest and the best performer", () => {
+    expect(supplyBrief([])).toEqual({ earnedUsd: null, best: null })
+    const brief = supplyBrief([
+      { subject: "USDC", href: "/lend/markets/usdc", valueUsd: 3650, apyPct: 4 },
+      { subject: "WETH", href: "/lend/markets/weth", valueUsd: 1000, apyPct: 2 },
+      { subject: "DAI", href: "/lend/markets/dai", valueUsd: 0, apyPct: 9 },
+    ])
+    expect(brief.earnedUsd).toBeCloseTo((3650 * 0.04 + 1000 * 0.02) / 365, 9)
+    expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/lend/markets/usdc" })
   })
 
   test("per-position levels are bounded and fall back to the wallet's", () => {

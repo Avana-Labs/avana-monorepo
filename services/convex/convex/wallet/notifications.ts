@@ -11,10 +11,12 @@ import { internalMutation, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
-import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, finishDigest, positionItems, rateMoveOf } from "../lib/digest.ts";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
 import { txReceiptHref } from "../lib/notifications.ts";
 import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
 import { healthPositionKey } from "../alerts.ts";
+import { sharesToAddedAssets, usdOf } from "../lib/holders.ts";
+import { rayToApyPct } from "@avana/services-common/views";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -138,7 +140,7 @@ const DIGEST_READS = 50;
  * The notifications drawer's digest for the wallet (lib/digest.ts), from what the backend already holds: the keeper's
  * health reports and the indexed positions (Borrow accounts and their alert levels), the rewards alert state, the
  * wallet's own intents (stuck and failed transactions), the rate-change notifications of the last day and the
- * portfolio snapshots (value and its 24-hour change). Confirmed transactions are left to Activity.
+ * portfolio snapshots (value and its 24-hour change) and the Lend supplies (a day of interest, the best performer). Confirmed transactions are left to Activity.
  */
 export const digest = query({
   args: { wallet: v.string() },
@@ -146,7 +148,7 @@ export const digest = query({
     const w = await requireWalletSession(ctx, wallet);
     const now = Date.now();
     const since = now - DIGEST_PERIOD_MS;
-    const [profile, watched, positions, rewards, intents, recent, snapshots] = await Promise.all([
+    const [profile, watched, positions, rewards, intents, recent, snapshots, shares] = await Promise.all([
       ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique(),
       ctx.db.query("healthWatch").withIndex("by_wallet", (q) => q.eq("wallet", w)).take(DIGEST_READS),
       ctx.db.query("positions").withIndex("by_wallet", (q) => q.eq("wallet", w)).take(DIGEST_READS),
@@ -154,6 +156,8 @@ export const digest = query({
       ctx.db.query("intents").withIndex("by_wallet", (q) => q.eq("wallet", w)).order("desc").take(DIGEST_READS),
       ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w).gt("createdAt", since)).order("desc").take(DIGEST_READS * 2),
       ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", w).gt("day", since - DIGEST_PERIOD_MS)).order("desc").take(DIGEST_READS * 4),
+      // The wallet's Lend supplies, as the indexer folds them (shareBalances): the brief's earned figure and best performer.
+      ctx.db.query("shareBalances").withIndex("by_holder", (q) => q.eq("holder", w)).take(DIGEST_READS),
     ]);
     const alerts = alertSettingsFor(profile);
 
@@ -195,6 +199,23 @@ export const digest = query({
     }
     const rateMoves = [...moves.values()].sort((a, b) => b.urgency - a.urgency || b.at - a.at);
 
+    const supplies = [];
+    for (const b of shares) {
+      if (b.side !== "supply" || b.shares === "0") continue;
+      const reserve = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", b.chainId).eq("spoke", b.spoke).eq("reserveId", b.reserveId)).unique();
+      if (!reserve) continue;
+      const asset = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", reserve.chainId).eq("hub", reserve.hub).eq("assetId", reserve.assetId)).unique();
+      if (!asset) continue;
+      const units = sharesToAddedAssets(BigInt(b.shares), asset.added, asset.addedShares);
+      supplies.push({
+        subject: reserve.slug.split("-").pop()!.toUpperCase(),
+        href: `/lend/markets/${asset.slug}`,
+        valueUsd: usdOf(units, reserve.decimals, reserve.debtPrice),
+        apyPct: rayToApyPct(asset.supplyRateRay),
+      });
+    }
+    const { earnedUsd, best } = supplyBrief(supplies);
+
     const latest = snapshots[0];
     const dayAgo = snapshots.find((s) => s.day <= since);
     const name = profile?.preferences?.name ?? null;
@@ -204,8 +225,8 @@ export const digest = query({
         periodMs: DIGEST_PERIOD_MS,
         netValueUsd: latest ? latest.netValueUsd : null,
         changeUsd: latest && dayAgo ? latest.netValueUsd - dayAgo.netValueUsd : null,
-        earnedUsd: null,
-        best: null,
+        earnedUsd,
+        best,
         rateMoves: rateMoves.slice(0, 2),
       },
       needs,

@@ -48,7 +48,7 @@ export interface DigestBrief {
   readonly periodMs: number;
   readonly netValueUsd: number | null;
   readonly changeUsd: number | null;
-  /** Interest and rewards earned in the window, where the backend can tell (Sandbox). */
+  /** A day of interest at today's rates on the wallet's supplies (Sandbox: Lend and loops; a chain: Lend). */
   readonly earnedUsd: number | null;
   readonly best: { readonly subject: string; readonly apyPct: number; readonly href: string } | null;
   readonly rateMoves: readonly DigestItem[];
@@ -102,6 +102,20 @@ export function positionItems(
     }
   }
   return { needs, watch };
+}
+
+/**
+ * The brief's day of interest and best performer from the wallet's Lend supplies (value and supply APY each): a day
+ * of interest at today's rates, as the Sandbox brief counts it. No supply: neither is known.
+ */
+export function supplyBrief(
+  supplies: ReadonlyArray<{ subject: string; href: string; valueUsd: number; apyPct: number }>,
+): Pick<DigestBrief, "earnedUsd" | "best"> {
+  const held = supplies.filter((s) => s.valueUsd > 0 && Number.isFinite(s.apyPct));
+  if (held.length === 0) return { earnedUsd: null, best: null };
+  const earnedUsd = held.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365;
+  const top = [...held].sort((a, b) => b.apyPct - a.apyPct)[0]!;
+  return { earnedUsd, best: { subject: top.subject, apyPct: top.apyPct, href: top.href } };
 }
 
 /** The lowest-health need below the critical level, if any. */

@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback } from "react"
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
+import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { makeFunctionReference } from "convex/server"
 import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
@@ -8,7 +9,10 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { getAppSettings, setAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
-import type { Digest } from "./notification-digest"
+import { usePriceFor } from "@/app/lib/prices/token-prices-context"
+import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
+import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
+import type { Digest, DigestItem } from "./notification-digest"
 import { useSandboxAlertArgs } from "./use-notification-feed"
 
 /** The Sandbox engine's preview switch (wallet/notifications.ts there); a chain backend has no such function. */
@@ -47,6 +51,16 @@ export function useNotificationDigest(): NotificationDigest {
     | undefined
   const quota = served && Number.isFinite(served.limit) && served.limit > 0 ? { used: served.used, limit: served.limit } : null
 
+  // Convex has no Umbrella data: a chain wallet's finished cooldowns come from the stake read the Portfolio already
+  // makes (stake-read.ts), shared by every caller and read again only on tab focus.
+  const stakes = useChainUmbrellaStakes(!sandbox && wallet && isAddress(wallet) ? (wallet as Address) : null)
+  const priceFor = usePriceFor()
+  const merged = useMemo(() => {
+    if (!digest || stakes.length === 0) return digest
+    const ready = cooldownReadyItems(stakes, Date.now(), priceFor)
+    return ready.length === 0 ? digest : { ...digest, needs: [...ready, ...digest.needs] }
+  }, [digest, priceFor, stakes])
+
   const setPositionAlert = useCallback((key: string, below: HealthFactorAlert) => {
     const current = getAppSettings().alerts.positions ?? []
     setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
@@ -58,5 +72,77 @@ export function useNotificationDigest(): NotificationDigest {
     [wallet],
   )
 
-  return { wallet, sandbox, digest, quota, setPositionAlert, ...(sandbox ? { previewCritical } : {}) }
+  return { wallet, sandbox, digest: merged, quota, setPositionAlert, ...(sandbox ? { previewCritical } : {}) }
+}
+
+/** A finished cooldown whose withdrawal window is still open needs the wallet; one closing within a day ranks higher. */
+export function cooldownReadyItems(
+  stakes: readonly UmbrellaStake[],
+  now: number,
+  priceFor: (symbol: string) => number | undefined,
+): DigestItem[] {
+  const day = 24 * 60 * 60 * 1000
+  return stakes.flatMap((stake): DigestItem[] => {
+    const { cooldownEndsAt, windowEndsAt } = stake
+    if (!stake.inCooldown || cooldownEndsAt === undefined || now < cooldownEndsAt) return []
+    if (windowEndsAt !== undefined && now >= windowEndsAt) return []
+    const price = priceFor(stake.symbol)
+    return [
+      {
+        id: `cooldown-ready:${stake.id}:${cooldownEndsAt}`,
+        kind: "cooldown-ready",
+        urgency: windowEndsAt !== undefined && windowEndsAt - now < day ? 80 : 60,
+        subject: stake.symbol,
+        href: "/umbrella",
+        at: cooldownEndsAt,
+        ...(price ? { amountUsd: stake.amount * price } : {}),
+        ...(windowEndsAt !== undefined ? { endsAt: windowEndsAt } : {}),
+      },
+    ]
+  })
+}
+
+const NO_STAKES: UmbrellaStake[] = []
+let stakeStore: { account: Address | null; stakes: UmbrellaStake[] } = { account: null, stakes: NO_STAKES }
+const stakeListeners = new Set<() => void>()
+/** The last chain read started, so the drawer, bell and banner mounting together read once. */
+let lastStakeRead = { account: null as Address | null, at: 0 }
+const setStakes = (account: Address, stakes: UmbrellaStake[]) => {
+  stakeStore = { account, stakes }
+  for (const listener of stakeListeners) listener()
+}
+const subscribeStakes = (listener: () => void) => {
+  stakeListeners.add(listener)
+  return () => stakeListeners.delete(listener)
+}
+
+/** One shared Umbrella stake read for the chrome's digest callers: this device's copy first, then the chain. */
+function useChainUmbrellaStakes(account: Address | null): UmbrellaStake[] {
+  const store = useSyncExternalStore(subscribeStakes, () => stakeStore, () => stakeStore)
+  useEffect(() => {
+    if (!account) return
+    const deployments = chainUmbrellaDeployments()
+    if (deployments.length === 0) return
+    if (stakeStore.account !== account) setStakes(account, readStakesCopy(account) ?? NO_STAKES)
+    let live = true
+    const read = () => {
+      if (document.hidden) return
+      const now = Date.now()
+      if (lastStakeRead.account === account && now - lastStakeRead.at < 5_000) return
+      lastStakeRead = { account, at: now }
+      void import("@/app/lib/umbrella/stake-read")
+        .then(({ readUmbrellaStakes }) => readUmbrellaStakes(deployments, account))
+        .then((stakes) => {
+          if (live) setStakes(account, stakes)
+        })
+        .catch(() => undefined)
+    }
+    read()
+    document.addEventListener("visibilitychange", read)
+    return () => {
+      live = false
+      document.removeEventListener("visibilitychange", read)
+    }
+  }, [account])
+  return account && store.account === account ? store.stakes : NO_STAKES
 }
