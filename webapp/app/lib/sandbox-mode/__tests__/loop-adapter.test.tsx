@@ -76,6 +76,24 @@ function revisionsPersistence() {
   }
 }
 
+// S7-110: the forms read "Open a loop" and "Swap for ETH" for a moment, for a wallet that holds both.
+describe("before the Sandbox wallet is read", () => {
+  const session = (state: object) => ({ state: { markets: {}, positions: {}, ...state } }) as never
+  const market = { poolSlug: MARKET } as never
+
+  it("knows no loops and no budget, then answers once the wallet fills", async () => {
+    const view = renderHook(({ multiply }) => useSandboxLoopAdapter(multiply, prices), {
+      initialProps: { multiply: session({ walletBalancesUsd: { [SANDBOX_WALLET]: {} } }) },
+    })
+    expect(view.result.current.openingBudgetUsd!(SANDBOX_WALLET, market)).toBeNull()
+    await expect(view.result.current.readPositions(SANDBOX_WALLET, [])).rejects.toThrow("still loading")
+
+    view.rerender({ multiply: session({ walletBalancesUsd: { [SANDBOX_WALLET]: { [MARKET]: 5_556 } } }) })
+    expect(view.result.current.openingBudgetUsd!(SANDBOX_WALLET, market)).toBe(5_556)
+    await expect(view.result.current.readPositions(SANDBOX_WALLET, [])).resolves.toEqual([])
+  })
+})
+
 async function mountStack() {
   const rendered = renderHook(() => useStack())
   await waitFor(() => expect(rendered.result.current.multiply.isHydrated).toBe(true))
