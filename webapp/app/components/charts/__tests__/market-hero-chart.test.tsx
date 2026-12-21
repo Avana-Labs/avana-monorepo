@@ -60,7 +60,7 @@ describe("zero-baseline market history", () => {
     const rangeData = Object.fromEntries(Object.keys(feed.rangeData).map((key) => [key, points])) as ChartFeed["rangeData"]
     setActiveCurrency("USD")
     const { getByText, queryByText } = render(<MarketHeroChart feed={{ ...feed, rangeData }} />)
-    expect(getByText(formatChartValue("usdCompact", 1_400_000), { selector: "span.tabular-nums" })).toBeInTheDocument()
+    expect(getByText(formatChartValue("usdCompact", 1_400_000), { selector: "span.tabular-nums > span" })).toBeInTheDocument()
     expect(queryByText(/\(0\.00%\)/)).toBeNull()
   })
 })
