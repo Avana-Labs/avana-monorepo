@@ -111,3 +111,24 @@ describe("SwapAssetPickerDialog with Hide balances", () => {
     expect(option.textContent).toContain("••••")
   })
 })
+
+// Josue (21 Dec): no search (a few dozen tokens), the five quick picks spread across the width, and a narrow box whose
+// value column sits near the names, each name on one line.
+describe("SwapAssetPickerDialog layout", () => {
+  it("has no search field, spreads the quick picks and keeps each name whole", () => {
+    const assets = [
+      asset("eth", "ETH", "Ether"),
+      asset("usdc", "USDC", "USD Coin"),
+      asset("wbtc", "WBTC", "Wrapped Bitcoin"),
+    ]
+    renderPicker(assets, [{ assetId: "wbtc", amount: 1 }])
+    const dialog = screen.getByRole("dialog")
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(dialog.className).toContain("max-w-[380px]")
+    const pick = screen.getByRole("button", { name: "Pick ETH" })
+    expect(pick.parentElement?.className).toContain("justify-evenly")
+    const name = screen.getByText("Wrapped Bitcoin")
+    expect(name.className).toContain("whitespace-nowrap")
+    expect(name.className).not.toContain("truncate")
+  })
+})

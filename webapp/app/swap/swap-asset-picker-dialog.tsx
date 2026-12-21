@@ -1,7 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Search, Wallet, X } from "@/app/components/icons"
+import { Wallet, X } from "@/app/components/icons"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { SwapAsset, UserAssetBalance } from "@/app/lib/swap-system"
@@ -11,7 +10,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenAmount } from "@/app/lib/format"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
-import { searchTokens } from "@/app/lib/token-search"
 
 export function SwapAssetPickerDialog({
   open,
@@ -38,33 +36,21 @@ export function SwapAssetPickerDialog({
   const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const hidden = (text: string) => (showDollarAmounts ? text : "••••")
   const canonicalPriceFor = useCanonicalPriceFor()
-  const [query, setQuery] = useState("")
   const valueOf = (asset: SwapAsset) => {
     const amount = balances.find((item) => item.assetId === asset.id && item.sourceType === "wallet")?.amount ?? 0
     const usd = amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
-  const filteredAssets = useMemo(() => {
-    // Best match first (ETH before Tether USD for "eth").
-    return searchTokens(
-      assets.filter((asset) => asset.id !== excludedAssetId),
-      query,
-      (asset) => asset,
-    )
-  }, [assets, excludedAssetId, query])
-  // Uniswap's picker: the tokens you hold first (largest USD value on top), then the rest.
-  // While searching, the best match stays on top; otherwise the largest holding is.
-  const searching = Boolean(query.trim())
-  const owned = filteredAssets
-    .filter((asset) => valueOf(asset).amount > 0)
-    .sort((a, b) => (searching ? 0 : valueOf(b).usd - valueOf(a).usd))
-  const others = filteredAssets.filter((asset) => valueOf(asset).amount <= 0)
+  // Josue (21 Dec): no search; the app lists a few dozen tokens. Uniswap's order: the tokens you hold first (largest
+  // USD value on top), then the rest.
+  const listed = assets.filter((asset) => asset.id !== excludedAssetId)
+  const owned = listed.filter((asset) => valueOf(asset).amount > 0).sort((a, b) => valueOf(b).usd - valueOf(a).usd)
+  const others = listed.filter((asset) => valueOf(asset).amount <= 0)
   const quickPicks = quickPickAssets(assets, excludedAssetId, 5)
 
   const choose = (assetId: string) => {
     onSelect(assetId)
     onOpenChange(false)
-    setQuery("")
   }
 
   const row = (asset: SwapAsset) => {
@@ -80,12 +66,13 @@ export function SwapAssetPickerDialog({
         className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-field-bottom"
       >
         <SwapAssetIcon asset={asset} className="size-10" />
+        {/* The name on one line, never cut ("Wrapped Bitcoin"); the box is narrow, so the value sits close to it. */}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-medium leading-6 text-foreground">{asset.name}</span>
-          <span className="block truncate text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
+          <span className="block whitespace-nowrap text-[16px] font-medium leading-6 text-foreground">{asset.name}</span>
+          <span className="block whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
         </span>
         {amount > 0 ? (
-          <span className="text-right">
+          <span className="shrink-0 whitespace-nowrap text-right">
             <span className="block font-data text-[16px] font-medium leading-6 text-foreground">
               {hidden(exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)))}
             </span>
@@ -98,14 +85,9 @@ export function SwapAssetPickerDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        onOpenChange(nextOpen)
-        if (!nextOpen) setQuery("")
-      }}
-    >
-      <DialogContent className="max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Josue (21 Dec): 380 px, so the value column sits near the names; the list fits its rows up to the cap. */}
+      <DialogContent className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
@@ -119,32 +101,10 @@ export function SwapAssetPickerDialog({
         </div>
         <DialogDescription className="sr-only">{t(title)}</DialogDescription>
 
-        <div className="px-4">
-          <div className="flex h-12 items-center gap-2.5 rounded-radius-lg bg-field-bottom px-3.5">
-            <Search className="size-5 shrink-0 text-muted-foreground" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                // Enter picks the top match, as Uniswap's search does.
-                if (event.key !== "Enter" || !query.trim()) return
-                const top = filteredAssets[0]
-                if (!top) return
-                event.preventDefault()
-                choose(top.id)
-              }}
-              placeholder={t("Search tokens")}
-              aria-label={t("Search tokens")}
-              className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
-            />
-          </div>
-        </div>
-
-        <div role="listbox" aria-label={t("Tokens")} className="h-[min(500px,calc(100dvh-220px))] overflow-y-auto px-2 pb-2 pt-3">
-          {!query && quickPicks.length > 0 ? (
-            // Josue (17 Dec): five bare token icons, bigger, no symbol text and no gray card behind them.
-            <div className="flex flex-wrap gap-3 px-3 pb-3">
+        <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
+          {quickPicks.length > 0 ? (
+            // Josue (17 Dec, 21 Dec): five bare token icons, bigger, spread evenly across the width; no gray card.
+            <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (
                 <button
                   key={asset.id}
@@ -154,7 +114,7 @@ export function SwapAssetPickerDialog({
                   title={asset.symbol}
                   className="rounded-full transition-transform hover:scale-110"
                 >
-                  <SwapAssetIcon asset={asset} className="size-10" />
+                  <SwapAssetIcon asset={asset} className="size-12" />
                 </button>
               ))}
             </div>
@@ -173,9 +133,6 @@ export function SwapAssetPickerDialog({
               <div className="px-3 pb-1 pt-3 text-[14px] text-muted-foreground">{t("All tokens")}</div>
               {others.map(row)}
             </>
-          ) : null}
-          {filteredAssets.length === 0 ? (
-            <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No tokens found.")}</div>
           ) : null}
         </div>
       </DialogContent>
