@@ -52,14 +52,29 @@ export async function loadServerTokenPrices(): Promise<Record<string, number>> {
  * matches what the engine shows once it runs; the captured snapshot only when the provider is unreachable.
  */
 async function readSandboxTokenPrices(snapshot: () => Promise<Record<string, number> | null>) {
+  let prices: Record<string, number> | null = null
   try {
     const { fetchLiveTokenPrices } = await import("@sandbox/app/lib/prices/server-snapshot")
-    const live = await fetchLiveTokenPrices()
-    if (live) return live
+    prices = await fetchLiveTokenPrices()
   } catch (error) {
     reportServerFetchFailure("readSandboxTokenPrices", error)
   }
-  return snapshot()
+  prices ??= await snapshot()
+  return withSandboxStockPrices(prices)
+}
+
+/**
+ * Tokenized stocks (GOOGL, AAPL, SPCX…) have no oracle quote: the client overlays live ones later, so the server seed
+ * takes the registry baseline the Sandbox engine values them at. Without it the Lend list priced them NaN.
+ */
+async function withSandboxStockPrices(prices: Record<string, number> | null): Promise<Record<string, number> | null> {
+  const { registryBaselinePrices } = await import("@sandbox/app/lib/tokens/registry")
+  const out: Record<string, number> = { ...(prices ?? {}) }
+  for (const [symbol, price] of Object.entries(registryBaselinePrices())) {
+    const key = symbol.toLowerCase()
+    if (!(key in out) && Number.isFinite(price) && price > 0) out[key] = price
+  }
+  return Object.keys(out).length > 0 ? out : null
 }
 
 async function readServerTokenPrices(

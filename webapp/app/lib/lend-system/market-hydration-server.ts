@@ -6,6 +6,7 @@ import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/de
 import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey } from "@/app/lib/convex/server-client"
+import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 
 /**
  * Server-side Convex fetchers for the lend detail page. Every fetcher degrades to `null`/`[]`
@@ -89,7 +90,9 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
       reserveFactorPct: row.reserveFactorPct,
       rewardsApyPct: row.rewardsApyPct,
-      assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd,
+      // Then the server price seed (layout's loadServerTokenPrices): Sandbox stocks (GOOGL, AAPL…) are priced there but
+      // not in the oracle snapshot, and without a price their token amounts read NaN.
+      assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd ?? canonicalPriceUsd(row.symbol),
       priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
       suppliedUsd: row.suppliedUsd,
       borrowedUsd: row.borrowedUsd,
