@@ -16,17 +16,17 @@ describe("cron chains", () => {
   });
 
   it("samples every 5 min, pulls every 60 s and tracks intents every 12 s, on Ethereum and Base", () => {
-    expect([SAMPLE_SECONDS, PULL_SECONDS]).toEqual([300, 60]);
+    expect([SAMPLE_SECONDS, PULL_SECONDS]).toEqual([300, 180]);
     expect(cronChains({ [CHAIN_IDS_ENV]: "1,8453" })).toEqual([
-      { chainId: 1, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
-      { chainId: 8453, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "47 * * * *" },
+      { chainId: 1, sampleSeconds: 300, pullSeconds: 180, intentSeconds: 12, merklCron: "17 * * * *" },
+      { chainId: 8453, sampleSeconds: 300, pullSeconds: 180, intentSeconds: 12, merklCron: "47 * * * *" },
     ]);
   });
 
   it("schedules Sepolia and Base Sepolia when the test deployment names them", () => {
     expect(cronChains({ [CHAIN_IDS_ENV]: "11155111, 84532" })).toEqual([
-      { chainId: 11155111, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "17 * * * *" },
-      { chainId: 84532, sampleSeconds: 300, pullSeconds: 60, intentSeconds: 12, merklCron: "47 * * * *" },
+      { chainId: 11155111, sampleSeconds: 300, pullSeconds: 180, intentSeconds: 12, merklCron: "17 * * * *" },
+      { chainId: 84532, sampleSeconds: 300, pullSeconds: 180, intentSeconds: 12, merklCron: "47 * * * *" },
     ]);
     expect(cronChainIds({ [CHAIN_IDS_ENV]: "84532" })).toEqual([84532]);
   });

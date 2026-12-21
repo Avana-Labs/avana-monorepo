@@ -37,11 +37,14 @@ export const pull = internalAction({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
     // A chain without a deployments row is skipped (crons.ts), before its RPC variables are read.
-    if (!(await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment) return;
+    // The state is read once and again only after a page was applied: a run with nothing new is one query.
+    const state = () => ctx.runQuery(internal.ingest.apply.state, { chainId });
+    const first = await state();
+    if (!first.deployment) return;
+    let { checkpoint } = first;
     const client = rpcClient(chainId);
     const exp = exportClient();
     for (let i = 0; i < PAGES_PER_RUN; i++) {
-      const { checkpoint } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
       // The export first: a run with nothing new (most minutes) reads no block from the RPC at all.
       const page = await exp.pages(chainId, checkpoint ? BigInt(checkpoint.throughBlock) : null);
       if (!page) break;
@@ -52,17 +55,21 @@ export const pull = internalAction({
       const tip = await client.getBlock({ blockNumber: BigInt(page.toBlock) });
       if (tip.hash !== page.toBlockHash) throw new Error(`ingest ${chainId}: toBlock ${page.toBlock} hash differs from RPC`);
       const { applied } = await ctx.runMutation(internal.ingest.apply.applyPage, { chainId, page });
+      ({ checkpoint } = await state());
       if (!applied) break; // another run moved the checkpoint
     }
     // Series rows imported under another series schema version are re-imported from the first bucket.
-    await ctx.runMutation(internal.ingest.apply.resetSeriesCursor, { chainId, version: SERIES_SCHEMA_VERSION });
+    if (checkpoint && checkpoint.seriesSchemaVersion !== SERIES_SCHEMA_VERSION) {
+      await ctx.runMutation(internal.ingest.apply.resetSeriesCursor, { chainId, version: SERIES_SCHEMA_VERSION });
+      ({ checkpoint } = await state());
+    }
     for (let i = 0; i < PAGES_PER_RUN; i++) {
-      const { checkpoint } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
       if (!checkpoint) return;
       const page = await exp.series(chainId, checkpoint.seriesThroughTime);
       if (!page) return;
       const { applied } = await ctx.runMutation(internal.ingest.apply.applySeriesPage, { chainId, page });
       if (!applied) return;
+      ({ checkpoint } = await state());
     }
   },
 });

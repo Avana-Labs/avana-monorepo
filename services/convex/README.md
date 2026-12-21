@@ -128,7 +128,7 @@ Each page's activity feed shows its own events and none twice: the Lend page the
 
 ## Scheduled pull
 
-A Convex cron runs `ingest/pull.pull` for each chain every 60 s; the export serves finalized blocks only. The chains are those of the deployment variable `AVANA_CHAIN_IDS` (comma-separated chain IDs; `1,8453` on the production deployment, `11155111,84532` on the test deployment), and every per-chain cron (the pull, the sampler, Merkl) follows it (`convex/lib/cronChains.ts`). A deployment without `AVANA_CHAIN_IDS`, such as a development deployment, schedules no cron at all. Crons are read when the functions are pushed: a changed list takes effect at the next push. The action:
+A Convex cron runs `ingest/pull.pull` for each chain every 3 minutes; the export serves finalized blocks only, and Ethereum finalizes every 6.4 minutes. The chains are those of the deployment variable `AVANA_CHAIN_IDS` (comma-separated chain IDs; `1,8453` on the production deployment, `11155111,84532` on the test deployment), and every per-chain cron (the pull, the sampler, Merkl) follows it (`convex/lib/cronChains.ts`). A deployment without `AVANA_CHAIN_IDS`, such as a development deployment, schedules no cron at all. Crons are read when the functions are pushed: a changed list takes effect at the next push. The action:
 
 1. Reads the checkpoint `(throughBlock, throughBlockHash)`.
 2. Checks that `throughBlockHash` is still the hash of `throughBlock` over Convex's own RPC (not the indexer's). A mismatch goes to [reorg rebuild](#reorg-rebuild).

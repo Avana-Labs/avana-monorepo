@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Schedules: current values and the export pull every 60 s per chain, and the 30-day log retention daily; expired
+// Schedules: current values every 5 minutes and the export pull every 3 per chain, and the 30-day log retention daily; expired
 // SIWE sessions daily; the previous UTC day's liquidation and revenue rollups at 00:30; Merkl incentives and market
 // risk scores hourly; every 5 minutes a check that each chain with open transaction intents has its tracker running
 // (the tracker itself runs about once a block only while intents are open, intents.ts). Chains are those with a
