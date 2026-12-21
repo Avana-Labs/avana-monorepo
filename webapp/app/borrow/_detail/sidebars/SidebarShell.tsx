@@ -12,7 +12,7 @@ import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { LoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
-import { LOOP_ACTION_MIN_LEVERAGE, LOOP_ACTION_SLIDER_STEP, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
+import { LOOP_ACTION_MIN_LEVERAGE, LOOP_ACTION_SLIDER_STEP, LOOP_DEFAULT_LEVERAGE, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
 import { transactAccessCtaLabel, useTransactAccess } from "@/app/lib/transact-access"
 
 /**
@@ -166,7 +166,7 @@ const EMPTY_PILL = " "
  * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
  * replaces the shell finds it there (T3).
  */
-export function SidebarShellPanel({ children }: { children: ReactNode; actionLabel: string }) {
+export function SidebarShellPanel({ children, button }: { children: ReactNode; button?: string }) {
   useEffect(() => {
     preloadProductSessionRuntime()
   }, [])
@@ -179,7 +179,7 @@ export function SidebarShellPanel({ children }: { children: ReactNode; actionLab
         <div className="mx-auto flex w-full flex-1 flex-col max-w-none gap-4 px-0 pb-0">
           <div className="flex min-h-0 flex-1 flex-col gap-1">
             {children}
-            <SidebarShellButton />
+            <SidebarShellButton button={button} />
           </div>
         </div>
       </div>
@@ -214,23 +214,29 @@ export function SidebarShellAmountCard({
       unitLabel={first ? undefined : EMPTY_PILL}
       variant={variant}
       readOnly
-      // The page's card holds an input here (40px), the inset debt card a read-only amount, as this copy.
-      holdInputHeight={variant === "raised"}
     />
   )
 }
 
 /**
- * The main button as the panel draws it while its data loads (ActionLoadingPanel, A13): the action's verb on the grey
- * disabled button, or, for a viewer who can't transact yet, the brand access button ("Enter the testnet", as
- * ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
+ * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx, S7-103): the
+ * words the form opens on ("Enter amount", or `button`) on the grey disabled button, or, for a viewer who can't transact
+ * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
-function SidebarShellButton() {
+function SidebarShellButton({ button }: { button?: string }) {
   const accessLabel = transactAccessCtaLabel(useTransactAccess())
   return (
     <div style={{ pointerEvents: "none" }} aria-disabled="true">
-      <ActionMainButton state={accessLabel ? { kind: "step", label: accessLabel } : { kind: "blocked", reason: "" }} />
+      <ActionMainButton 
+        state={
+          accessLabel
+            ? { kind: "step", label: accessLabel }
+            : button
+              ? { kind: "blocked", reason: button }
+              : { kind: "input" }
+        }
+      />
     </div>
   )
 }
@@ -246,7 +252,7 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Lend actions"
         className={LEND_RAIL_TOP}
       >
-        <SidebarShellPanel actionLabel="Deposit">
+        <SidebarShellPanel>
           <SidebarShellAmountCard label="Deposit" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -314,13 +320,14 @@ function useLoopShellShape(path: string): LoopShellShape | null {
 }
 
 /**
- * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt), and the
- * leverage ruler when this page's sidebar showed one before any input (an open loop). A first visit has no ruler: the
- * page shows it only once there is collateral to loop (C32, Josue 7 Dec 2026: the shell's ruler flashed and went).
+ * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt) and the leverage
+ * ruler, which the form always shows (S7-103): at this page's own range when it is known, else at rest without figures,
+ * as the waiting form draws it (LoopLoadingPanel). A Sandbox loop opens on a typed amount, a real one on its leverage.
  * `pair` and `debt` are the market's tokens, when known.
  */
 export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]; debt?: string }) {
   const shape = useLoopShellShape(usePathname() ?? "")
+  const sandbox = useIsSandbox()
   return (
     <div className={SIDEBAR_CLASS}>
       <DetailRailFrame
@@ -330,13 +337,13 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
         ariaLabel="Loop actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel actionLabel="Loop">
+        <SidebarShellPanel button={sandbox ? undefined : "Adjust leverage"}>
           <SidebarShellAmountCard label={shape?.adding ? "Add collateral" : "Collateral"} symbols={pair} />
           <div>
             <SidebarShellAmountCard label="Debt" symbols={debt ? [debt] : []} variant="inset" />
           </div>
-          {shape?.ruler ? (
-            <div>
+          <div>
+            {shape?.ruler ? (
               <ActionLeverageRuler
                 value={String(shape.ruler.min)}
                 onChange={noop}
@@ -345,8 +352,16 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
                 step={shape.ruler.step}
                 label="Leverage"
               />
-            </div>
-          ) : null}
+            ) : (
+              <ActionLeverageRuler
+                pending
+                value={sandbox ? String(LOOP_DEFAULT_LEVERAGE) : "1"}
+                onChange={noop}
+                max={2.2}
+                label="Leverage"
+              />
+            )}
+          </div>
         </SidebarShellPanel>
       </DetailRailFrame>
     </div>
@@ -365,7 +380,7 @@ export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
         ariaLabel="Pool actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel actionLabel="Pledge">
+        <SidebarShellPanel>
           <SidebarShellAmountCard label="Pledge" symbols={pair} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -384,7 +399,7 @@ export function AssetSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Asset actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel actionLabel="Borrow">
+        <SidebarShellPanel>
           <SidebarShellAmountCard label="Borrow" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>

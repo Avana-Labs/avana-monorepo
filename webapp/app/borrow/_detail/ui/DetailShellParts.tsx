@@ -152,7 +152,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
  * 1.5 line height; the copy does the same.
  */
 export const HERO_FIGURE_CLASS =
-  "text-foreground text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
+  "min-w-0 text-foreground text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
 
 /** Every detail hero draws its chart 310px tall (MarketHeroChart height={310}). */
 const CHART_HEIGHT = 310
@@ -269,8 +269,8 @@ export function HeroChartPlaceholder({
           )}
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-            <span className="tabular-nums text-[15px] font-normal">
+          <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+            <span className="min-w-0 tabular-nums text-[15px] font-normal">
               <TextBar className="h-[1em] w-28" />
             </span>
           </div>
