@@ -152,6 +152,9 @@ const SELECT_CLASS =
 const NUMBER_INPUT_CLASS =
   "h-7 w-16 rounded-md border border-border bg-background px-2 text-end text-[12px] tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-[invalid=true]:border-destructive"
 
+/** The wallet profile keeps the first 10 characters of a name (services/convex wallet/profiles.ts), so the field stops there. */
+const DISPLAY_NAME_MAX = 10
+
 function DisplayNameRow() {
   const { t } = useTranslation()
   const { authedWallet, isSignedIn } = useSiweAuth()
@@ -194,7 +197,7 @@ function DisplayNameRow() {
   const save = async () => {
     setSaving(true)
     try {
-      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name: draft.trim().slice(0, 32) } })
+      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name: draft.trim().slice(0, DISPLAY_NAME_MAX) } })
       setEditing(false)
     } finally {
       setSaving(false)
@@ -209,7 +212,7 @@ function DisplayNameRow() {
       <input
         id={id}
         autoFocus
-        maxLength={32}
+        maxLength={DISPLAY_NAME_MAX}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {

@@ -36,6 +36,15 @@ describe("wallet profiles", () => {
     )
   })
 
+  test("an empty name clears the saved one", async () => {
+    const t = convexTest(schema, modules)
+    const asUser = t.withIdentity({ subject: WALLET })
+    await asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { name: "Deb", currency: "EUR" } })
+    await asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { name: "  " } })
+    const preferences = (await asUser.query(api.wallet.profiles.getMine, {}))?.preferences
+    expect(preferences).toEqual({ currency: "EUR" })
+  })
+
   test("refuses a save with a field the preferences do not hold", async () => {
     const t = convexTest(schema, modules)
     const asUser = t.withIdentity({ subject: WALLET })

@@ -25,9 +25,8 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   const sanitized = { ...preferences }
 
   if (typeof sanitized.name === "string") {
-    const name = sanitized.name.trim().slice(0, 10)
-    if (name) sanitized.name = name
-    else delete sanitized.name
+    // An empty name is kept here so the merge below replaces the saved one; `withoutEmptyName` then drops it.
+    sanitized.name = sanitized.name.trim().slice(0, 10)
   }
   if (typeof sanitized.language === "string") {
     const language = sanitized.language.trim().slice(0, 12)
@@ -47,6 +46,13 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   }
 
   return sanitized
+}
+
+/** A cleared name leaves the profile without one, the same as never set. */
+function withoutEmptyName(preferences: Preferences): Preferences {
+  const out = { ...preferences }
+  if (out.name === "") delete out.name
+  return out
 }
 
 export const getMine = query({
@@ -81,7 +87,7 @@ export const savePreferences = mutation({
     if (existing) {
       await ctx.db.patch(existing._id, {
         authSubject: existing.authSubject ?? authSubject ?? undefined,
-        preferences: { ...existing.preferences, ...incoming },
+        preferences: withoutEmptyName({ ...existing.preferences, ...incoming }),
         updatedAt: now,
       })
       return "updated" as const
@@ -90,7 +96,7 @@ export const savePreferences = mutation({
     await ctx.db.insert("walletProfiles", {
       wallet,
       authSubject: authSubject ?? undefined,
-      preferences: incoming,
+      preferences: withoutEmptyName(incoming),
       createdAt: now,
       updatedAt: now,
     })
