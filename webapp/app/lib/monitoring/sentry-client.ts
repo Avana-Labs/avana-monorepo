@@ -2,9 +2,10 @@
  * Lazy browser error reporting: the Sentry SDK, sending to Better Stack (which ingests Sentry
  * events by DSN) through the same-origin tunnel at /monitoring (app/monitoring/route.ts). The SDK
  * is tens of KB gzipped; a static import puts download, parse and `init()` on every page's
- * critical path ahead of hydration, so it loads on idle after `load` instead, and not at all when
- * reporting is off (local builds). Errors thrown in the gap are buffered by two plain listeners
- * and replayed once `init` completes.
+ * critical path ahead of hydration, and even at idle its start-up held up the page's first seconds. So it loads when
+ * there is something to report: an error, or, for the one visit in ten whose speed is traced, the page's idle time. Not
+ * at all when reporting is off (local builds). Errors before that are buffered by two plain listeners and replayed once
+ * `init` completes.
  */
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { isSentryEnabled } from "@/app/lib/monitoring/sentry-enabled"
@@ -16,6 +17,10 @@ type SentryModule = typeof import("./sentry-sdk")
 let modulePromise: Promise<SentryModule> | null = null
 let loaded: SentryModule | null = null
 const earlyErrors: unknown[] = []
+/** The share of visits whose page loads are traced. */
+const TRACED_VISITS = 0.1
+let traced = false
+let pageLoaded = false
 const reportedCspSources = new Set<string>()
 
 function onCspViolation(event: SecurityPolicyViolationEvent) {
@@ -39,10 +44,17 @@ function onCspViolation(event: SecurityPolicyViolationEvent) {
 
 function onEarlyError(event: ErrorEvent) {
   earlyErrors.push(event.error ?? new Error(event.message))
+  reportEarlyErrors()
 }
 
 function onEarlyRejection(event: PromiseRejectionEvent) {
   earlyErrors.push(event.reason)
+  reportEarlyErrors()
+}
+
+/** Once the page has loaded, the first error brings the SDK in; one before that waits for `load`. */
+function reportEarlyErrors() {
+  if (pageLoaded && earlyErrors.length > 0) void loadSentry().catch(() => undefined)
 }
 
 function loadSentry(): Promise<SentryModule> {
@@ -66,8 +78,8 @@ function loadSentry(): Promise<SentryModule> {
       // navigation, errors or not, and nothing reads release health in Better Stack (S7-109).
       integrations: (defaults) => defaults.filter((integration) => integration.name !== "BrowserSession"),
 
-      // Sampled at 10% in production to bound trace volume; raise locally if needed.
-      tracesSampleRate: isProd ? 0.1 : 0,
+      // The visits are sampled before the SDK loads (TRACED_VISITS): those are traced whole, the others not at all.
+      tracesSampleRate: isProd && traced ? 1 : 0,
       beforeSendTransaction: redactSentryEvent,
 
       ignoreErrors: [
@@ -122,7 +134,7 @@ export function onRouterTransitionStart(href: string, navigationType: string) {
   loaded?.captureRouterTransitionStart(href, navigationType)
 }
 
-/** Call once at startup: buffer early errors, then load the SDK off the critical path. */
+/** Call once at startup: buffers errors, and loads the SDK for the first one or for a traced visit. */
 export function scheduleSentryLoad() {
   if (typeof window === "undefined" || !isSentryEnabled()) return
   window.addEventListener("error", onEarlyError)
@@ -130,7 +142,12 @@ export function scheduleSentryLoad() {
   // Anonymous EvalError stacks omit the caller. The browser's CSP event provides
   // its source location without allowing eval or suppressing the original error.
   window.addEventListener("securitypolicyviolation", onCspViolation)
-  const start = () => scheduleIdle(() => void loadSentry().catch(() => undefined), 4000)
+  traced = Math.random() < TRACED_VISITS
+  const start = () => {
+    pageLoaded = true
+    if (traced) scheduleIdle(() => void loadSentry().catch(() => undefined), 4000)
+    else reportEarlyErrors()
+  }
   if (document.readyState === "complete") start()
   else window.addEventListener("load", start, { once: true })
 }
