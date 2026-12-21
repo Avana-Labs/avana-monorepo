@@ -183,7 +183,7 @@ const POINT_AWARDS = "sandboxPointAwards"
 const REDEMPTIONS = "sandboxRedemptions"
 
 /** What the wallet's points are worked out from: its history, its seeded referrals and its Rewards page actions. */
-async function readPointsLedger(ctx: Pick<QueryCtx, "db">, wallet: string, nowMs: number) {
+export async function readPointsLedger(ctx: Pick<QueryCtx, "db">, wallet: string, nowMs: number) {
   const [transactions, firstActivity, profile, questAwards, redemptionRows] = await Promise.all([
     ctx.db
       .query("transactions")

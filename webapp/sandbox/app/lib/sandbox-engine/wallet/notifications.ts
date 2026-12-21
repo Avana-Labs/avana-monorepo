@@ -16,6 +16,8 @@
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
+import { readPointsLedger } from "../sandbox/rewards"
+import { SANDBOX_REDEMPTION } from "../sandbox/rewardsPoints"
 import {
   catalogMultiplyNetApyPct,
   getMultiplyMarketById,
@@ -752,6 +754,11 @@ export type DigestInputs = {
   /** Lend markets by symbol with today's and yesterday's supply rate. */
   lendRates: ReadonlyArray<{ symbol: string; slug: string; apyPct: number; prevApyPct: number | null }>
   previewUntil: number
+  /**
+   * Whether the wallet's available points reach one redemption step (services/convex lib/redemption.ts
+   * `checkRewardsReady`). Unset: the item follows the history alone, as before.
+   */
+  rewardsRedeemable?: boolean
 }
 
 const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
@@ -784,7 +791,10 @@ export function buildDigest(input: DigestInputs): Digest {
   }
 
   const claimed = input.transactions.some((tx) => tx.product === "rewards" && tx.status === "success")
-  if (alerts.rewardsReady && !claimed && input.transactions.length > 0) {
+  // A redemption is written to its own table, not the history, so the points balance decides when it is known: the
+  // item read "Rewards ready" after a redemption had left the wallet below one step.
+  const ready = input.rewardsRedeemable ?? !claimed
+  if (alerts.rewardsReady && ready && input.transactions.length > 0) {
     needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
   }
 
@@ -904,7 +914,7 @@ function lastDays(rows: ReadonlyArray<{ day: string; supplyApyPct: number }>) {
 
 async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): Promise<DigestInputs> {
   const now = Date.now()
-  const [records, state, positions, balances, lendMarkets, profile] = await Promise.all([
+  const [records, state, positions, balances, lendMarkets, profile, points] = await Promise.all([
     readRecords(ctx, wallet),
     readState(ctx, wallet),
     ctx.db
@@ -920,6 +930,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
       .query("walletProfiles")
       .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
       .unique(),
+    readPointsLedger(ctx, wallet, now),
   ])
   const open = positions.filter((p) => p.status === "open")
   const lendRates = await Promise.all(
@@ -997,6 +1008,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     holdings,
     lendRates,
     previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
+    rewardsRedeemable: points.sinceMs !== null && points.summary.availablePoints >= SANDBOX_REDEMPTION.pointsPerStep,
   }
 }
 
