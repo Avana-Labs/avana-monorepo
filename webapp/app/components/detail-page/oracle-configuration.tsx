@@ -11,7 +11,8 @@ import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 // The 13px list text and 12px caption: the size this layout was drawn at (the table cell class is now the list pages'
 // 15px), so it matches the page's other detail tables (lib/ui/detail-table.ts).
 import { LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
@@ -114,11 +115,11 @@ const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "A
 /** What the Updates column's "24h / 0.25%" means. */
 const UPDATES_HELP = "The feed updates at least this often, or sooner when the price moves by this much."
 
-/** A table cell's text: the Portfolio 2 list text, on one line. */
-const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 truncate px-2 align-middle")
+/** A table cell's text: the Portfolio 2 list text, wrapping when a language needs more room (SM-15: never cut). */
+const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 break-words px-2 align-middle")
 const HEAD_CLASS = cn(
   STAT_LABEL_CLASS,
-  "h-8 truncate border-b border-border/60 px-2 text-left align-middle font-normal",
+  "h-8 break-words border-b border-border/60 px-2 text-left align-middle font-normal",
 )
 
 function Label({ text, help }: { text: string; help: string }) {
@@ -140,16 +141,15 @@ function PriceFigure({ value, unit, loading }: { value: number | null; unit: str
     <>
       <div
         className={cn(
-          "mt-2 truncate whitespace-nowrap text-foreground",
+          "mt-2 min-w-0 text-foreground",
           STAT_VALUE_CLASS,
-          statValueSizeClass(loading ? "" : text),
+          "text-[20px]",
         )}
-        title={loading ? undefined : text}
       >
         {loading ? (
           <Skeleton className="inline-block h-[1em] w-24 rounded-xs align-middle" />
         ) : value != null ? (
-          text
+          <FitFigure value={text} />
         ) : (
           t("Not read yet")
         )}
@@ -186,7 +186,7 @@ function ProviderValue({ provider }: { provider: string }) {
           <img src="/avana-icon-32.png" alt="" width={16} height={16} className="size-4 rounded-full" />
         )}
       </span>
-      <span className="truncate">{t(provider)}</span>
+      <span className="min-w-0 break-words">{t(provider)}</span>
     </span>
   )
 }
@@ -203,13 +203,13 @@ function FeedName({ feed }: { feed: OracleFeed }) {
         className="inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
         data-testid="oracle-feed-link"
       >
-        <span className="truncate">{feed.pair}</span>
+        <span className="min-w-0 break-words">{feed.pair}</span>
         <ArrowUpRight className="size-3 shrink-0" aria-hidden />
       </a>
     )
   }
   return (
-    <span className="truncate" title={feed.address ?? undefined}>
+    <span className="min-w-0 break-words" title={feed.address ?? undefined}>
       {feed.pair}
     </span>
   )
@@ -304,7 +304,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
                 <Fragment key={label}>
                   <div className="min-w-0">
                     <dt className={STAT_LABEL_CLASS}>{t(label)}</dt>
-                    <dd className={cn(LIST_TEXT_CLASS, "mt-0.5 min-w-0 truncate")}>{cell(value)}</dd>
+                    <dd className={cn(LIST_TEXT_CLASS, "mt-0.5 min-w-0 break-words")}>{cell(value)}</dd>
                   </div>
                 </Fragment>
               ))}
