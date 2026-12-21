@@ -336,7 +336,11 @@ export function borrowSelectItemsForMarket(
       // can be borrowed under it. The Spoke's long name cut off mid-word ("GHO on Uniswap v3 Blue-…").
       sublabel:
         (symbolCount.get(asset.symbol) ?? 0) > 1 && spokeName
-          ? spokeName
+          ? // "Uniswap v2 LPs", not "GHO on Uniswap v2 LPs" under "GHO".
+            [asset.symbol, asset.name].reduce(
+              (label, word) => (label.toLowerCase().startsWith(`${word.toLowerCase()} on `) ? label.slice(word.length + 4) : label),
+              spokeName,
+            )
           : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
       trailingLabel: `${asset.borrowApr.toFixed(2)}% APR`,
       ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
