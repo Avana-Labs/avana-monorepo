@@ -20,7 +20,7 @@ const TITLE_ROW_CLASS = {
   wide: "flex min-w-0 translate-y-1 items-baseline gap-3 whitespace-nowrap",
 } as const
 
-export const HERO_TITLE_CLASS = "min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground"
+export const HERO_TITLE_CLASS = "min-w-0 break-words text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground"
 
 /** The dot between a Loop title's pair and its debt ("USDC / GHO · Borrow GHO", translateLoopMarketTitle). */
 const TITLE_PART_SEPARATOR = " · "

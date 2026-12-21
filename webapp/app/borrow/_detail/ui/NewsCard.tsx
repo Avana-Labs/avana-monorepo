@@ -43,7 +43,7 @@ export function NewsCard({ items, title = "Protocol Parameters", plain = false, 
           plain ? "flex items-center justify-between gap-3" : "flex items-center justify-between gap-3 px-4 py-3"
         }
       >
-        <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
+        <h2 className={cn("min-w-0 break-words", SECTION_TITLE_CLASS)}>
           {t(title)}
         </h2>
         {viewAllHref ? (

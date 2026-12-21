@@ -419,7 +419,7 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
         }
       >
         <h2
-          className={cn("truncate", SECTION_TITLE_CLASS)}
+          className={cn("min-w-0 break-words", SECTION_TITLE_CLASS)}
         >
           {t(title)}
         </h2>

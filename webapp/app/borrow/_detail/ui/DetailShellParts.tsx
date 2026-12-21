@@ -382,7 +382,7 @@ export function DetailAboutPlaceholder({ statistics, title }: { statistics?: Det
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           {/* The page's own heading when the name is known (a row or an earlier visit named it). */}
-          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>{title ?? <TextBar flush className="h-[1em] w-56" />}</h2>
+          <h2 className={cn("min-w-0 break-words", SECTION_TITLE_CLASS)}>{title ?? <TextBar flush className="h-[1em] w-56" />}</h2>
         </div>
         <div className="text-[15px] leading-[1.6] text-muted-foreground md:text-[16px]">
           {ABOUT_LINE_WIDTHS.map((width, index) => (

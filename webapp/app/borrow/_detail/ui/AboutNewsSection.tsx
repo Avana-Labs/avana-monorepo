@@ -112,7 +112,7 @@ export function AboutNewsSection({
           {hideParameters ? null : (
             <section aria-label={t(newsTitle)} className="space-y-5">
               <div className="flex items-center justify-between gap-3">
-                <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
+                <h2 className={cn("min-w-0 break-words", SECTION_TITLE_CLASS)}>
                   {t(newsTitle)}
                 </h2>
                 {governanceUrl ? (
