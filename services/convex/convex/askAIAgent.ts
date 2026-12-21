@@ -170,7 +170,8 @@ function exactPricePayload(payload: unknown, prompt: string) {
   return exactPrice ? { markets: [], providerData: [exactPrice] } : payload
 }
 
-function compactPortfolioContext(payload: unknown) {
+/** What the model reads of a portfolio: every product the wallet uses, or it says a stake or a loop is not there. */
+export function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
   const record = payload as Record<string, unknown>
   // A Sandbox portfolio is already small (its snapshot is bounded at enqueue) and its note must reach the model.
@@ -190,6 +191,8 @@ function compactPortfolioContext(payload: unknown) {
     totals: record.totals,
     lend: compactRows(record.lend),
     borrow: compactRows(record.borrow),
+    umbrella: compactRows(record.umbrella),
+    loops: Array.isArray(record.loops) ? record.loops.slice(0, 30) : [],
     liquid: compactRows(record.liquid),
     asOf: record.asOf,
   }

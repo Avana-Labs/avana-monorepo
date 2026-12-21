@@ -397,22 +397,11 @@ export function Composer({
   onCancel: () => void | Promise<void>
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  // Hands-free (Josue, 17 Dec): a message that was spoken sends itself after a pause, and when its answer shows an
-  // action card the mic opens again by itself to hear "yes" or "no". Typing at any point takes over.
+  // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
+  // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
-  const blockedRef = useRef(false)
-  blockedRef.current = disabled || running
-  const voice = useVoiceInput({
-    value,
-    onChange,
-    onAutoSend: (text) => {
-      // Still answering, or out of chats: the words stay in the input for the user to send.
-      if (blockedRef.current || !text.trim()) return
-      sentByVoiceRef.current = true
-      onChange("")
-      void onSend(text.trim())
-    },
-  })
+  const submittingRef = useRef(false)
+  const voice = useVoiceInput({ value, onChange })
   const voiceRef = useRef(voice)
   voiceRef.current = voice
   useEffect(() => {
@@ -430,8 +419,12 @@ export function Composer({
     if (voice.recording && el) el.scrollTop = el.scrollHeight
   }, [value, voice.recording])
   const submit = async () => {
+    // A second press while the last words are still being written must not send the message twice.
+    if (submittingRef.current) return
     const spoken = voice.recording
+    submittingRef.current = true
     const prompt = (spoken ? await voice.stop() : value).trim()
+    submittingRef.current = false
     if (!prompt || disabled || running) return
     sentByVoiceRef.current = spoken
     onChange("")
@@ -484,7 +477,7 @@ export function Composer({
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
             {voice.recording ? (
-              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
+              <div className="pointer-events-auto ml-auto flex items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"

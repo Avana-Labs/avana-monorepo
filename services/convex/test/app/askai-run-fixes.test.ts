@@ -11,7 +11,7 @@ import {
   stressedValueFactor,
   type SandboxSnapshot,
 } from "../../convex/lib/askAI/sandboxSnapshot"
-import { scopeMarketReference } from "../../convex/askAIAgent"
+import { compactPortfolioContext, scopeMarketReference } from "../../convex/askAIAgent"
 
 /** The run wallet on 17 Dec: one $1,500 USDC/USDT pledge with $49.98 GHO owed, health factor 27.01, a 100 GHO stake. */
 const wallet: SandboxSnapshot = {
@@ -185,5 +185,19 @@ describe("market answers stay on this network", () => {
     const aave = scoped.providerData.find((row) => row.source === "aave") as { reference?: string }
     expect(aave.reference).toMatch(/reference/)
     expect(scoped.providerData.some((row) => row.source === "defillama")).toBe(false)
+  })
+})
+
+describe("what the model reads of a connected wallet's portfolio", () => {
+  it("keeps Umbrella stakes and loops (it said a 100 GHO stake was not there, 21 Dec)", () => {
+    const context = compactPortfolioContext({
+      lend: [],
+      borrow: [],
+      liquid: [],
+      umbrella: [{ symbol: "GHO", amount: 100, valueUsd: 99.96, state: "staked, in cooldown" }],
+      loops: [{ pair: "USDC / USDe", debtUsd: 10 }],
+    }) as { umbrella: unknown[]; loops: unknown[] }
+    expect(context.umbrella).toEqual([expect.objectContaining({ symbol: "GHO", state: "staked, in cooldown" })])
+    expect(context.loops).toHaveLength(1)
   })
 })

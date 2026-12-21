@@ -9,16 +9,12 @@ import {
   ChevronRight,
   FlaskConical,
   Gauge,
-  HandCoins,
-  HeartPulse,
   Landmark,
   Mic,
   MoreHorizontal,
   PiggyBank,
   Plug,
   Repeat,
-  Sparkles,
-  TrendingUp,
   Umbrella,
   Wallet,
   X,
@@ -57,8 +53,8 @@ export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
 // Side-panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
 const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-[14px] leading-5 text-foreground"
-const ROW_CLASS = `${ROW_BASE} min-h-11 lg:min-h-9 transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none`
-const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9`
+// On a short desktop window the rows and gaps tighten so the whole column fits without scrolling (Josue, 21 Dec).
+const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9 lg:[@media(max-height:900px)]:min-h-7`
 const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
 const ROW_VALUE_CLASS = "ml-auto shrink-0 truncate text-[13px] tabular-nums text-muted-foreground"
 
@@ -81,26 +77,12 @@ function useWalletAmount() {
   return (value: number) => (hidden ? ASK_AI_AMOUNT_MASK : compactUsd(value))
 }
 
-/** A suggestion's icon, by what it asks: every row starts with the same 16px muted icon, so the rows line up. */
-function PromptIcon({ prompt }: { prompt: string }) {
-  const Icon = /\brepay\b/i.test(prompt)
-    ? HandCoins
-    : /\bhealth\b/i.test(prompt)
-      ? HeartPulse
-      : /\bumbrella\b/i.test(prompt)
-        ? Umbrella
-        : /\b(earn|earning|supply)\b/i.test(prompt)
-          ? TrendingUp
-          : Sparkles
-  return <Icon aria-hidden className={ROW_ICON_CLASS} />
-}
-
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     // S42: sections like a chat app's right panel: a readable title, 36px rows, a thin divider between sections.
-    <section className="border-t border-border/50 px-3 py-3 first:border-t-0 first:pt-0">
+    <section className="border-t border-border/50 px-3 py-3 first:border-t-0 first:pt-0 lg:[@media(max-height:900px)]:py-1.5">
       {title ? (
-        <h3 className="flex h-8 items-center px-2 text-[13px] font-medium leading-5 text-foreground">{title}</h3>
+        <h3 className="flex h-8 items-center px-2 text-[13px] font-medium leading-5 text-foreground lg:[@media(max-height:900px)]:h-7">{title}</h3>
       ) : null}
       <div className="flex flex-col">{children}</div>
     </section>
@@ -134,7 +116,7 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 
 type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | "supply" }
 
-/** The wallet's figures, positions, suggested prompts and recent activity, from the portfolio's own hooks. */
+/** The wallet's figures and positions, from the portfolio's own hooks. */
 /** Below half a cent a row reads "$0.00": interest dust left after a full repay is not a position (B1z14). */
 const DUST_USD = 0.005
 
@@ -190,28 +172,6 @@ export function usePositionSummary() {
 
 export function positionQuestion(row: PositionRow) {
   return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} supply doing?`
-}
-
-export function suggestedPrompts({
-  debts,
-  supplies,
-  healthFactor,
-}: {
-  debts: PositionRow[]
-  supplies: PositionRow[]
-  healthFactor: number | null
-}): string[] {
-  const prompts: string[] = []
-  const topDebt = [...debts].sort((a, b) => b.usd - a.usd)[0]
-  const topSupply = [...supplies].sort((a, b) => b.usd - a.usd)[0]
-  // A question, not a fixed "Repay 100 WBTC": a set amount can be far above the debt or the wallet.
-  if (topDebt) prompts.push(`How do I repay my ${topDebt.symbol} debt?`)
-  if (topDebt && healthFactor != null && Number.isFinite(healthFactor)) prompts.push("Raise my health factor")
-  if (topSupply) prompts.push(`What am I earning on ${topSupply.symbol}?`)
-  if (!topDebt && !topSupply) prompts.push("Supply 100 GHO", "Where can I earn the most?")
-  // A question, not a fixed "Stake 100 GHO": it stays true after a stake (#35).
-  prompts.push("How does Umbrella staking work?")
-  return [...new Set(prompts)].slice(0, 4)
 }
 
 /** Whether a wallet session is mounted: a guest's Ask AI has none (product-runtime-providers.tsx). */
@@ -310,13 +270,9 @@ function EnvironmentSection() {
   )
 }
 
-export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
+export function AskAIPositionContent() {
   const { t } = useTranslation()
   if (!useHasAvanaSession()) {
-    const ask = (prompt: string) => {
-      composeAskAI(prompt)
-      onAsk?.(prompt)
-    }
     return (
       <div className="flex flex-col pb-3" data-testid="ask-ai-position">
         <EnvironmentSection />
@@ -325,35 +281,10 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
             {t("Connect a wallet to see your position here.")}
           </p>
         </Section>
-        <SuggestedSection prompts={suggestedPrompts({ debts: [], supplies: [], healthFactor: null })} onAsk={ask} />
       </div>
     )
   }
-  return <SessionPositionContent onAsk={onAsk} />
-}
-
-function SuggestedSection({ prompts, onAsk }: { prompts: string[]; onAsk: (prompt: string) => void }) {
-  const { t } = useTranslation()
-  return (
-    <Section title={t("Suggested")}>
-      {prompts.map((prompt) => (
-        <button
-          key={prompt}
-          type="button"
-          className={cn(ROW_CLASS, "group/suggested")}
-          onClick={() => onAsk(prompt)}
-          data-testid="ask-ai-suggested"
-        >
-          <PromptIcon prompt={prompt} />
-          <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
-          <ChevronRight
-            aria-hidden
-            className="size-4 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/suggested:opacity-100"
-          />
-        </button>
-      ))}
-    </Section>
-  )
+  return <SessionPositionContent />
 }
 
 const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
@@ -364,26 +295,22 @@ const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
   umbrella: Umbrella,
 }
 
-function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
+function SessionPositionContent() {
   const { t } = useTranslation()
-  const { walletId, figures, groups, debts, supplies } = usePositionSummary()
+  const { walletId, figures, groups } = usePositionSummary()
   const amount = useWalletAmount()
-  const ask = (prompt: string) => {
-    composeAskAI(prompt)
-    onAsk?.(prompt)
-  }
   const hf = figures.lowestHealthFactor
   const hasDebt = figures.borrowedUsd >= DUST_USD
   const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
-      {/* S41 (Josue): the figures first, untitled; then Environment, Settings, every position, Suggested. */}
+      {/* S41 (Josue): the figures first, untitled; then Environment, Settings, every position. */}
       <Section>
         {walletId ? (
           // S42: one quiet card: the health factor large over a thin bar, then Net value / Supplied / Borrowed.
-          <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5">
+          <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5 lg:[@media(max-height:900px)]:py-2.5">
             {hasDebt ? (
-              <div className="pb-3.5">
+              <div className="pb-3.5 lg:[@media(max-height:900px)]:pb-2.5">
                 <span className="text-[13px] leading-5 text-muted-foreground">{t("Health factor")}</span>
                 <div
                   className={cn("mt-0.5 text-[30px] font-medium leading-9 tracking-[-0.02em] tabular-nums", tone.text)}
@@ -433,7 +360,6 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
           ))}
         </Section>
       ) : null}
-      <SuggestedSection prompts={suggestedPrompts({ debts, supplies, healthFactor: hf })} onAsk={ask} />
     </div>
   )
 }
@@ -476,7 +402,7 @@ function SessionPositionChip({ className }: { className?: string }) {
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <SheetContent title={t("Your position")}>
-          <AskAIPositionContent onAsk={() => setOpen(false)} />
+          <AskAIPositionContent />
         </SheetContent>
       </Dialog>
     </>

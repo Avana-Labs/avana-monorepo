@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("@/app/lib/settings/app-settings", () => ({ useAppSettings: () => ({ askAiVoice: true }) }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))
+const backend = vi.hoisted(() => ({ action: vi.fn(), on: false }))
+vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => (backend.on ? backend : null) }))
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
 import { useState } from "react"
@@ -61,7 +63,12 @@ beforeEach(() => {
   }
   Object.assign(window, { AudioContext: FakeCtx })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  backend.on = false
+  backend.action.mockReset()
+  delete (window as unknown as Record<string, unknown>).MediaRecorder
+})
 
 describe("Ask AI voice", () => {
   it("helpers join, read and map errors", () => {
@@ -91,14 +98,6 @@ describe("Ask AI voice", () => {
     expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
   })
 
-  it("X discards the spoken words and restores the input", async () => {
-    render(<Harness initial="draft" />)
-    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
-    act(() => FakeRecognition.last.onresult?.({ results: [result("never mind", false)] }))
-    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-cancel")))
-    expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("draft")
-  })
-
   it("send stops and hands over the final text", async () => {
     const onSend = vi.fn()
     render(<Harness onSend={onSend} />)
@@ -106,6 +105,69 @@ describe("Ask AI voice", () => {
     act(() => FakeRecognition.last.onresult?.({ results: [result("supply 5 ETH", true)] }))
     await act(async () => fireEvent.click(screen.getByTestId("send")))
     expect(onSend).toHaveBeenCalledWith("supply 5 ETH")
+  })
+
+  describe("the server's transcript", () => {
+    beforeEach(() => {
+      backend.on = true
+      class FakeRecorder {
+        state = "inactive"
+        mimeType = "audio/webm"
+        ondataavailable: ((e: { data: Blob }) => void) | null = null
+        onstop: (() => void) | null = null
+        start() {
+          this.state = "recording"
+        }
+        stop() {
+          this.state = "inactive"
+          this.ondataavailable?.({ data: new Blob(["x"]) })
+          this.onstop?.()
+        }
+      }
+      Object.assign(window, { MediaRecorder: FakeRecorder })
+      Blob.prototype.arrayBuffer ??= async () => new ArrayBuffer(1)
+    })
+    const say = async (text: string, onSend: (t: string) => void) => {
+      render(<Harness onSend={onSend} />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      act(() => FakeRecognition.last.onresult?.({ results: [result(text, true)] }))
+      await act(async () => fireEvent.click(screen.getByTestId("send")))
+    }
+
+    it("replaces the browser's misheard words", async () => {
+      backend.action.mockResolvedValue({ text: "Does Aave have the best rate?" })
+      const onSend = vi.fn()
+      await say("does a a v e have the best rate", onSend)
+      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Does Aave have the best rate?"))
+    })
+
+    it("keeps recording when the browser's speech service fails, and writes the recording", async () => {
+      backend.action.mockResolvedValue({ text: "Stake 100 GHO in Umbrella" })
+      const onSend = vi.fn()
+      render(<Harness onSend={onSend} />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      act(() => {
+        FakeRecognition.last.onerror?.({ error: "audio-hiccup" })
+        FakeRecognition.last.onend?.()
+      })
+      expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+      await act(async () => fireEvent.click(screen.getByTestId("send")))
+      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Stake 100 GHO in Umbrella"))
+    })
+
+    it.each([[{ error: "Voice limit reached for today." }], [{ text: "" }]])("keeps the browser's words on %j", async (answer) => {
+      backend.action.mockResolvedValue(answer)
+      const onSend = vi.fn()
+      await say("supply 5 ETH", onSend)
+      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("supply 5 ETH"))
+    })
+
+    it("writes the message even when the browser caught almost none of it", async () => {
+      backend.action.mockResolvedValue({ text: "Pledge my USDC/USDT LP and borrow 10 USDC against it, please." })
+      const onSend = vi.fn()
+      await say("pledge", onSend)
+      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Pledge my USDC/USDT LP and borrow 10 USDC against it, please."))
+    })
   })
 
   it("labels the button when the mic is denied", async () => {
