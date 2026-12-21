@@ -4,6 +4,7 @@ import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyAssetPreloadedOverlays, getAssetDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { normalizeBorrowAssetRouteId } from "@/app/lib/borrow-routes"
+import { withUtilizationFeedFixture } from "@/app/lib/market-fixtures"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
@@ -52,7 +53,15 @@ export default async function BorrowAssetPage({ params }: PageProps) {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
     baselinePriceSymbol: detailBase.hero.symbol,
   })
-  const detailWithFeeds = { ...detail, ...feeds }
+  const detailWithFeeds = {
+    ...detail,
+    ...feeds,
+    heroUtilizationFeed: withUtilizationFeedFixture(feeds.heroUtilizationFeed, {
+      fixture: detail.row.fixture,
+      symbol: detail.hero.symbol,
+      utilizationPct: detail.row.utilization,
+    }),
+  }
   const canonicalUrl = `${SITE_URL}/borrow/assets/${assetId}`
   return (
     <PageTransition>

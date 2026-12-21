@@ -34,6 +34,7 @@ describe("fetchLendMarketSnapshots", () => {
         availableUsd: 90,
         utilizationPct: 10,
         supplyApyPct: 1,
+        borrowAprPct: 5.2,
       },
     ]
     queries.prices = { prices: [], status: { invalidAfterMs: 0 } }
@@ -49,5 +50,11 @@ describe("fetchLendMarketSnapshots", () => {
       hubId: "0xfca00efc152761b68fd1e00276d2694bb08952dd",
       hubLabel: "Avana Ethereum Hub",
     })
+  })
+
+  it("keeps the borrow rate, which a test network's supply APY is computed from (S7-101)", async () => {
+    const { fetchLendMarketSnapshots } = await import("../market-hydration-server")
+    const [row] = await fetchLendMarketSnapshots()
+    expect(row!.borrowAprPct).toBe(5.2)
   })
 })

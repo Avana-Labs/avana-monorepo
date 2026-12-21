@@ -34,7 +34,7 @@ import {
 } from "@/app/lib/detail-page/live-detail-helpers"
 import { QUICK_STAT_ALIASES } from "@/app/lib/detail-page/live-quick-stats"
 import { injectSiloedMarketQuickStats, overlayHeroIdentity } from "@/app/lib/detail-page/siloed-market-overlay"
-import { fixtureUtilizationPct, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import { fixtureUtilizationPct, withRiskFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
 import {
   aboutContractAddressLabelForSalt,
@@ -354,7 +354,8 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
       // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the
       // cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
-      risk: convexRisk ?? EMPTY_RISK_ASSESSMENT,
+      // The row is about one of the assets this market can borrow; services/convex does not name it.
+      risk: withRiskFixture(convexRisk ?? EMPTY_RISK_ASSESSMENT, snap.chainId, poolBorrowables[0]?.symbol),
       borrowableAssets: mapConvexBorrowables(poolBorrowables),
       // Never fabricate liquidation KPIs: without rows the card renders its empty state.
       liquidationRisk: liquidationRisk?.stats?.length ? [...liquidationRisk.stats] : [],
@@ -424,7 +425,7 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
       historicalUtilization: (historicalUtilization as typeof detail.historicalUtilization | null) ?? EMPTY_SERIES,
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       allocation: (allocationWithCf as typeof detail.allocation | null) ?? [],
-      risk: (risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT,
+      risk: withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, snap.chainId, record.symbol),
       interestRateModel: interestRateModel
         ? {
             utilizationPct:

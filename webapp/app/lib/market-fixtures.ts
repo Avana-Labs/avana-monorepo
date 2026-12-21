@@ -1,3 +1,4 @@
+import type { ChartFeed, ChartPoint } from "@/app/components/charts/types"
 import { poolPairKey } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
 import { categorizeMarket } from "@/app/lib/markets/category"
@@ -12,6 +13,7 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  *   1. a pool's fee APR (`FIXTURE_FEE_APR`, one figure per pair on Borrow, Loop and Portfolio);
  *   2. a Hub asset's utilization, until its real one reaches `REAL_UTILIZATION_PCT` (one figure per token on Earn,
  *      Borrow and Loop), with the liquidity, borrowed amount and supply APY that follow from it;
+ *      (its page's charts and Risk Module row included);
  *   3. the line of a trend that has no history (`fixtureLine`).
  * Nothing else is invented: borrow rates, deposits, pledges, prices, limits, health factors and positions are the
  * chain's. Every other rate is computed from these by the app's own formulas (`loopNetApy` for a Loop), so a list and
@@ -184,6 +186,71 @@ export function withDebtReserveFixture<Row extends ReserveRow & { hubLiquidityUs
     availableUsd: row.availableUsd * left,
     ...(row.hubLiquidityUsd != null ? { hubLiquidityUsd: row.hubLiquidityUsd * left } : {}),
     fixture: true,
+  }
+}
+
+/** One day's utilization `days` before now: `endPct` now, and a slow wave of about ±8% of it before, fixed per token. */
+function utilizationPctAt(symbol: string, endPct: number, days: number): number {
+  const phase = (seedOf(symbol.trim().toUpperCase()) % 628) / 100
+  const wave = (d: number) => 0.6 * Math.sin((2 * Math.PI * d) / 23 + phase) + 0.4 * Math.sin((2 * Math.PI * d) / 9 + 2 * phase)
+  return Math.min(100, Math.max(0, endPct * (1 + 0.05 * (wave(Math.max(0, days)) - wave(0)))))
+}
+
+const timeOf = (t: string) => Date.parse(t.includes("T") ? t : `${t}T00:00:00Z`)
+const lastOf = <T,>(items: readonly T[]): T | undefined => items[items.length - 1]
+
+type HistorySeries = { points: { t: string; v: number }[]; aggregate?: number }
+
+/**
+ * An Earn market's borrowed and utilization charts at the utilization its page shows (S7-101: they read $0 and 0%
+ * beside "61.80%"): drawn over its real deposits, day by day, ending at the page's own figures.
+ */
+export function withLendHistoryFixture<S extends HistorySeries, H extends { supplied: S; borrowed: S; utilization: S }>(
+  history: H,
+  row: { fixture?: boolean; symbol?: string; slug: string; suppliedUsd: number; borrowedUsd: number; utilizationPct: number },
+): H {
+  const end = lastOf(history.supplied.points)
+  if (!row.fixture || !end) return history
+  const at = (t: string) =>
+    utilizationPctAt(row.symbol ?? row.slug, row.utilizationPct, (timeOf(end.t) - timeOf(t)) / (DAY_SECONDS * 1_000))
+  const { points } = history.supplied
+  return {
+    ...history,
+    borrowed: { ...history.borrowed, points: points.map(({ t, v }) => ({ t, v: (v * at(t)) / 100 })), aggregate: row.borrowedUsd },
+    utilization: { ...history.utilization, points: points.map(({ t }) => ({ t, v: at(t) })), aggregate: row.utilizationPct },
+  }
+}
+
+/** A debt reserve's utilization chart (its Hub's) at the utilization its page shows. Its borrowed chart stays real. */
+export function withUtilizationFeedFixture(feed: ChartFeed | undefined, row: { fixture?: boolean; symbol: string; utilizationPct: number }): ChartFeed | undefined {
+  if (!feed || !row.fixture) return feed
+  // Each range ends at the page's figure: the hourly points run to now, the daily ones stop at midnight.
+  const drawn = (points: ChartPoint[]) =>
+    points.map((point) => ({
+      ...point,
+      value: utilizationPctAt(row.symbol, row.utilizationPct, (lastOf(points)!.time - point.time) / (DAY_SECONDS * 1_000)),
+    }))
+  return {
+    ...feed,
+    headlineValue: `${row.utilizationPct.toFixed(2)}%`,
+    rangeData: Object.fromEntries(Object.entries(feed.rangeData).map(([range, points]) => [range, drawn(points)])) as ChartFeed["rangeData"],
+  }
+}
+
+/** The Risk Module's "Debt reserve utilization" row at the utilization the token's own page shows. */
+export function withRiskFixture<F extends { id: string; value: string | null }, R extends { factors?: readonly F[] }>(
+  risk: R,
+  chainId: number | undefined,
+  symbol: string | undefined,
+): R {
+  if (!risk.factors) return risk
+  return {
+    ...risk,
+    factors: risk.factors.map((factor) => {
+      if (factor.id !== "debtLiquidity" || factor.value === null) return factor
+      const utilizationPct = fixtureUtilizationPct(chainId, symbol, Number.parseFloat(factor.value))
+      return utilizationPct == null ? factor : { ...factor, value: `${utilizationPct.toFixed(2)}%` }
+    }),
   }
 }
 

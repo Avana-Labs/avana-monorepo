@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { emptyLendSystemState, mergeConvexLendSnapshots } from "@/app/lib/lend-system/market-hydration"
 import { buildLendPageData } from "@/app/lib/lend-system/read-model"
-import { fixtureUtilizationPct, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
+import {
+  fixtureUtilizationPct,
+  withLendFixture,
+  withLendHistoryFixture,
+  withoutFixtureStats,
+  withRiskFixture,
+  withUtilizationFeedFixture,
+} from "@/app/lib/market-fixtures"
 
 const snap = (symbol: string, supplyApyPct: number, utilizationPct: number, chainId = 11155111) => ({
   slug: symbol.toLowerCase(),
@@ -55,5 +63,41 @@ describe("Earn markets on a test network (S7-09)", () => {
     const stats = [{ id: "supplyApy" }, { id: "utilization" }, { id: "borrowApy" }]
     expect(withoutFixtureStats(stats, { fixture: true })).toEqual([{ id: "borrowApy" }])
     expect(withoutFixtureStats(stats, {})).toBe(stats)
+  })
+
+  // S7-101: the page read 61.80% on its rate card, 0.00% on its chart and 0.00% in its Risk Module.
+  describe("one utilization on the whole page", () => {
+    const days = ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
+    const flat = (id: string, v: number) => ({ id, label: id, aggregate: v, points: days.map((t) => ({ t, v })) })
+    const history = { supplied: flat("supplied", 1_000_000), borrowed: flat("borrowed", 0), utilization: flat("utilization", 0) }
+
+    it("on the charts: they end at the page's figures, and borrowed is the utilization of each day's deposits", () => {
+      const row = withLendFixture(snap("USDT", 0, 0))
+      const shown = withLendHistoryFixture(history, row)
+      expect(shown.supplied).toBe(history.supplied)
+      expect(shown.utilization.aggregate).toBe(row.utilizationPct)
+      expect(shown.utilization.points.at(-1)!.v).toBeCloseTo(row.utilizationPct, 9)
+      expect(shown.borrowed.points.at(-1)!.v).toBeCloseTo(row.borrowedUsd, 3)
+      shown.utilization.points.forEach((point, index) => {
+        expect(point.v).toBeGreaterThan(40)
+        expect(shown.borrowed.points[index]!.v).toBeCloseTo(point.v * 10_000, 3)
+      })
+      expect(withLendHistoryFixture(history, withLendFixture(snap("USDT", 3, 61)))).toBe(history)
+    })
+
+    it("on a Borrow asset's chart, on every range", () => {
+      const hours = ["2026-12-21T09:00:00Z", "2026-12-21T17:00:00Z"].map((t) => ({ t, v: 0 }))
+      const feed = buildHeroFeedFromConvexSeries(history.utilization.points, "percent", hours)!
+      const shown = withUtilizationFeedFixture(feed, { fixture: true, symbol: "USDT", utilizationPct: 61.8 })!
+      expect(shown.headlineValue).toBe("61.80%")
+      for (const points of Object.values(shown.rangeData)) expect(points.at(-1)!.value).toBeCloseTo(61.8, 9)
+      expect(withUtilizationFeedFixture(feed, { symbol: "USDT", utilizationPct: 0 })).toBe(feed)
+    })
+
+    it("in the Risk Module", () => {
+      const risk = { factors: [{ id: "debtLiquidity", value: "0.00%" }, { id: "capacityUsed", value: "12.00%" }] }
+      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["61.80%", "12.00%"])
+      expect(withRiskFixture(risk, 1, "USDT")).toEqual(risk)
+    })
   })
 })

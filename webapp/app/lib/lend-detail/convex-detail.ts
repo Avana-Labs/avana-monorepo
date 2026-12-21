@@ -1,5 +1,5 @@
 import "server-only"
-import { withLendFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import { withLendFixture, withLendHistoryFixture, withRiskFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { requestCache as cache } from "@/app/lib/detail-page/request-cache"
 import { fetchLendDetailHydration } from "@/app/lib/lend-system/market-hydration-server"
@@ -153,12 +153,18 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
         siloedMarket,
       ),
       // Hero feed is assigned by the page from the public history cache.
-      supplyBorrow: (supplyBorrow as typeof detail.supplyBorrow | null) ?? detail.supplyBorrow,
+      supplyBorrow: withLendHistoryFixture(
+        (supplyBorrow as typeof detail.supplyBorrow | null) ?? detail.supplyBorrow,
+        snapshot,
+      ),
       // The client overlays the wallet's own session transactions on top of this.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       // Single-source Supply APY: the risk metric is realigned to the headline value Key
       // Statistics shows, so the page never renders two different rates.
-      risk: alignRiskSupplyApyMetric((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, detail.quickStats),
+      risk: alignRiskSupplyApyMetric(
+        withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
+        detail.quickStats,
+      ),
       utilizationPct: headline.utilizationPct,
       borrowAprPct: headline.borrowAprPct,
       // Without the services/convex rate curve the IRM card shows its empty state.
