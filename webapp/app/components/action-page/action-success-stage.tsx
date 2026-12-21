@@ -10,6 +10,7 @@ import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receip
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
+import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
@@ -121,6 +122,13 @@ export function ActionSuccessStage({
       (success.compactReceipt ?? true) ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
+
+  // The Activity row for this hash opens this same receipt (/transactions/[hash]).
+  const remembered = hash ? JSON.stringify(data) : null
+  useEffect(() => {
+    if (!hash || !remembered) return
+    rememberReceipt(hash, JSON.parse(remembered) as TransactionReceiptData)
+  }, [hash, remembered])
 
   return (
     <div data-testid="action-success-stage" className="space-y-4">

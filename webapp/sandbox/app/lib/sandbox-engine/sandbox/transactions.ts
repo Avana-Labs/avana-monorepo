@@ -2426,6 +2426,62 @@ export const getWalletSwapTransactions = query({
   },
 })
 
+/** A demo fixture written as the session opens (`seed-…`): not the visitor's own action. */
+const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
+
+/**
+ * When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures, else
+ * its last starter row. `seededAt` is 0 without fixtures.
+ */
+function sessionStart(transactions: ReadonlyArray<{ intentId?: string; at?: number }>) {
+  const seededAt = transactions.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+  const startAt =
+    seededAt ||
+    transactions
+      .filter((t) => typeof t.intentId === "string" && t.intentId.startsWith("onboarding-"))
+      .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
+  return { seededAt, startAt }
+}
+
+/** Receipt hashes of the feed's rows that have no transaction row: the starter swap, a seeded cooldown, a redemption. */
+const STARTER_SWAP_HASH_PREFIX = "sim-starter-swap-"
+const COOLDOWN_HASH_PREFIX = "sim-cooldown-"
+const REDEMPTION_HASH_PREFIX = "sim-redeem-"
+
+/**
+ * The filled swap a new wallet opens with (notifications `starterHistory`: "2,500 USDC → 2,497.10 USDT", nine hours
+ * before the session opened), as a stored swap row, so its Activity row opens the same receipt a swap does.
+ */
+function starterSwapRow(startAt: number) {
+  return {
+    syntheticTxHash: `${STARTER_SWAP_HASH_PREFIX}${startAt.toString(36)}`,
+    at: startAt - 9 * 60 * 60 * 1000,
+    product: "swap",
+    kind: "swap",
+    status: "success",
+    amountUsd: 2_500,
+    swapInputSymbol: "USDC",
+    swapOutputSymbol: "USDT",
+    swapInputAmount: 2_500,
+    swapOutputAmount: 2_497.1,
+    simulated: true,
+  }
+}
+
+/** The hash of the Umbrella transaction that started this cooldown (written at the same time), if the visitor did. */
+function cooldownTransactionHash(
+  transactions: ReadonlyArray<{ product: string; kind: string; marketSlug?: string; at: number; syntheticTxHash: string }>,
+  tranche: { marketId: string; startedAt: number },
+): string | undefined {
+  return transactions.find(
+    (t) =>
+      t.product === "umbrella" &&
+      t.kind === "startCooldown" &&
+      t.marketSlug === tranche.marketId &&
+      t.at === tranche.startedAt,
+  )?.syntheticTxHash
+}
+
 /** Merged wallet activity feed: product transactions + sandbox activity, newest first. */
 export const getActivity = query({
   args: { wallet: v.string(), limit: v.optional(v.number()) },
@@ -2446,38 +2502,30 @@ export const getActivity = query({
     // wallet's history there (its loops, pledges and supplies), so it is here too; only the demo fixtures written as
     // the session opens (`seed-…`) are not the visitor's. A cooldown is listed from its tranche, as the notifications
     // do, which covers the seeded one and the visitor's own alike, so its transaction row is not listed twice.
-    const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
     // The Umbrella log's rows written with the fixtures (the seeded stakes) are not the visitor's either: the log
     // lists from when the fixtures were written.
     const allTxs = await ctx.db
       .query("transactions")
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .collect()
-    const seededAt = allTxs.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
-    // When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures,
-    // else its last starter row. The filled swap the notifications open with (`starterHistory`) is listed from it.
-    const startAt =
-      seededAt ||
-      allTxs
-        .filter((t) => typeof t.intentId === "string" && t.intentId.startsWith("onboarding-"))
-        .reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
-    const starterSwapItems =
-      startAt > 0
-        ? [
-            {
-              source: "history" as const,
-              id: `history:${startAt}:fill`,
-              product: "swap",
-              kind: "swap",
-              status: "success",
-              amountUsd: 2_500,
-              // The token it bought, as a real swap row names it (its label's last token).
-              marketSlug: "usdt",
-              hash: "",
-              at: startAt - 9 * 60 * 60 * 1000,
-            },
-          ]
-        : []
+    const { seededAt, startAt } = sessionStart(allTxs)
+    const starterSwap = startAt > 0 ? starterSwapRow(startAt) : null
+    const starterSwapItems = starterSwap
+      ? [
+          {
+            source: "history" as const,
+            id: `history:${startAt}:fill`,
+            product: "swap",
+            kind: "swap",
+            status: "success",
+            amountUsd: starterSwap.amountUsd,
+            // The token it sold, as every swap row is named ("Swap USDC"), and its receipt (STARTER_SWAP_HASH_PREFIX).
+            marketSlug: starterSwap.swapInputSymbol.toLowerCase(),
+            hash: starterSwap.syntheticTxHash,
+            at: starterSwap.at,
+          },
+        ]
+      : []
     const transactionItems = txs
       .filter((t) => !isSeedFixture(t) && !(t.product === "umbrella" && t.kind === "startCooldown"))
       .map((t) => ({
@@ -2524,7 +2572,8 @@ export const getActivity = query({
         status: "success",
         amountUsd: r.points,
         marketSlug: null,
-        hash: "",
+        // Its receipt is read from the redemption itself (getTransactionByHash).
+        hash: `${REDEMPTION_HASH_PREFIX}${String(r._id)}`,
         at: r.startsAt,
       }))
 
@@ -2540,7 +2589,8 @@ export const getActivity = query({
       status: "success",
       amountUsd: Number(tranche.amountUsd6) / 1e6,
       marketSlug: tranche.marketId,
-      hash: "",
+      // The cooldown's own transaction when the visitor started it (its receipt); a seeded one is read from the tranche.
+      hash: cooldownTransactionHash(allTxs, tranche) ?? `${COOLDOWN_HASH_PREFIX}${String(tranche._id)}`,
       at: tranche.startedAt,
     }))
     const identity = (item: { hash: string; product: string; kind: string; marketSlug: string | null }) =>
@@ -2583,6 +2633,63 @@ export const getTransactionByHash = query({
         if (assetId) return { ...transaction, assetId }
       }
       return transaction
+    }
+
+    // The feed's rows with no transaction row (getActivity): each is read from its own record.
+    if (args.hash.startsWith(STARTER_SWAP_HASH_PREFIX)) {
+      const allTxs = await ctx.db
+        .query("transactions")
+        .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
+        .collect()
+      const { startAt } = sessionStart(allTxs)
+      const starterSwap = startAt > 0 ? starterSwapRow(startAt) : null
+      return starterSwap?.syntheticTxHash === args.hash ? starterSwap : null
+    }
+    if (args.hash.startsWith(COOLDOWN_HASH_PREFIX)) {
+      const id = args.hash.slice(COOLDOWN_HASH_PREFIX.length)
+      const tranche = (
+        await ctx.db
+          .query("umbrellaCooldownTranches")
+          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+          .collect()
+      ).find((row) => String(row._id) === id)
+      return tranche
+        ? {
+            syntheticTxHash: args.hash,
+            at: tranche.startedAt,
+            product: "umbrella",
+            kind: "startCooldown",
+            status: "success",
+            amountUsd: Number(tranche.amountUsd6) / 1e6,
+            marketSlug: tranche.marketId,
+            assetId: tranche.marketId,
+            simulated: true,
+          }
+        : null
+    }
+    if (args.hash.startsWith(REDEMPTION_HASH_PREFIX)) {
+      const id = args.hash.slice(REDEMPTION_HASH_PREFIX.length)
+      const redemption = (
+        (await ctx.db
+          .query("sandboxRedemptions")
+          .filter((q) => q.eq(q.field("wallet"), wallet))
+          .collect()) as Array<{ _id: string; points: number; bps: number; startsAt: number; endsAt: number }>
+      ).find((row) => String(row._id) === id)
+      return redemption
+        ? {
+            syntheticTxHash: args.hash,
+            at: redemption.startsAt,
+            product: "rewards",
+            kind: "redeem",
+            status: "success",
+            // The points spent, as the feed lists them.
+            amountUsd: redemption.points,
+            redeemPoints: redemption.points,
+            redeemBps: redemption.bps,
+            redeemEndsAt: redemption.endsAt,
+            simulated: true,
+          }
+        : null
     }
 
     return ctx.db

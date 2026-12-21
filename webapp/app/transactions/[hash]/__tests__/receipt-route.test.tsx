@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
 import TransactionPage from "../page"
 import { SANDBOX_RECEIPT_TIMEOUT_MS } from "../synthetic-transaction-client"
+import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
 
 const HASH = `0x${"ab".repeat(32)}` as Hex
 const WALLET: Address = "0x7000000000000000000000000000000000000001"
@@ -131,6 +132,7 @@ beforeEach(() => {
   state.deployments = undefined
   state.sandboxRow = undefined
   state.client = null
+  resetRememberedReceiptsForTests()
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
 })
 afterEach(() => {
@@ -149,9 +151,31 @@ describe("/transactions/[hash] in Sandbox", () => {
       marketSlug: "usdc",
     }
     await renderPage("sim_lend_abc")
-    expect(screen.getByText("Deposit USDC")).toBeInTheDocument()
+    // The receipt the deposit ended on: "Deposit successful", in the small receipt (no Value, block or date rows).
+    expect(screen.getByText("Deposit successful")).toBeInTheDocument()
+    expect(screen.queryByText("Block")).toBeNull()
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
+  })
+
+  it("opens the very receipt the action showed when this browser kept it, without asking the engine", async () => {
+    rememberReceipt("sim-multiply-multiply-abc", {
+      title: "Loop successful",
+      description: "Your loop on USDC / GHO now runs at 3.00x.",
+      symbol: "GHO",
+      amountRowLabel: "Debt added",
+      amountLabel: "1,234.5 GHO",
+      rateLabel: "Borrow APR",
+      rateValue: "5.20%",
+      hash: "sim-multiply-multiply-abc",
+      hashHref: "/transactions/sim-multiply-multiply-abc",
+      compact: true,
+    })
+    await renderPage("sim-multiply-multiply-abc")
+    expect(screen.getByText("Loop successful")).toBeInTheDocument()
+    expect(screen.getByText("Debt added")).toBeInTheDocument()
+    expect(screen.getByText("Borrow APR")).toBeInTheDocument()
+    expect(screen.queryByTestId("receipt-loading")).toBeNull()
   })
 
   it("says Not found for a hash the Sandbox engine does not have", async () => {
@@ -182,12 +206,9 @@ describe("/transactions/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    expect(receipt).toHaveTextContent("1,000 USDC")
-    expect(receipt).toHaveTextContent("$1,000.00")
-    expect(screen.getByTestId("metric-confirmations")).toHaveTextContent("6")
-    expect(screen.getByTestId("metric-from")).toHaveTextContent("0x7000…0001")
-    expect(screen.getByTestId("metric-gas-used")).toHaveTextContent("150,000")
-    expect(screen.getByTestId("metric-network-fee")).toHaveTextContent("0.0003 ETH")
+    expect(receipt).toHaveTextContent("1,000 USDC processed.")
+    // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
+    expect(screen.queryByTestId("metric-confirmations")).toBeNull()
 
     const explorer = screen.getByTestId("receipt-explorer-link")
     expect(explorer).toHaveAttribute("href", `https://sepolia.etherscan.io/tx/${HASH}`)
@@ -195,6 +216,24 @@ describe("/transactions/[hash] on a chain", () => {
     expect(explorer).toHaveTextContent("View on Etherscan")
     expect(explorer.className).toMatch(/\bbg-brand\b/)
     expect(explorer.className).toMatch(/\btext-brand-foreground\b/)
+  })
+
+  it("opens the receipt the action showed for a mined hash, with the Etherscan button", async () => {
+    state.mode = "ethereum-sepolia"
+    state.deployments = [{ chainId: 11155111, explorerUrl: "https://sepolia.etherscan.io" }]
+    state.client = chainClient({ minedAt: () => 100n })
+    rememberReceipt(HASH.toUpperCase().replace("0X", "0x"), {
+      title: "Loop successful",
+      symbol: "GHO",
+      amountRowLabel: "Debt added",
+      amountLabel: "500 GHO",
+      hash: HASH,
+      compact: true,
+    })
+    await renderPage(HASH)
+    expect(screen.getByText("Loop successful")).toBeInTheDocument()
+    expect(screen.getByText("Debt added")).toBeInTheDocument()
+    expectEtherscanButton()
   })
 
   it("hides the explorer button on Anvil and still shows the receipt", async () => {
