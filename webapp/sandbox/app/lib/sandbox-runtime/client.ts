@@ -150,7 +150,10 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     // Offline or upstream down: the seeded / last-known quotes stay in place.
     const refreshPrices = () => refreshLivePrices(engine).catch(() => undefined)
     void whenIdle(FIRST_REFRESH_IDLE_TIMEOUT_MS).then(refreshPrices)
-    window.setInterval(refreshPrices, PRICE_REFRESH_MS)
+    // A hidden tab skips the refresh (no price or stock request while nobody looks); the next visible tick catches up.
+    window.setInterval(() => {
+      if (document.visibilityState !== "hidden") void refreshPrices()
+    }, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     return engine
   })()
