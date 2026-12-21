@@ -5,6 +5,7 @@
  */
 
 import type { Digest, DigestItem } from "@/convex/lib/digest"
+import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 
 export type { Digest, DigestItem } from "@/convex/lib/digest"
 
@@ -26,10 +27,11 @@ export const POSITION_ALERT_PRESETS = [
   { below: 1.25, label: "Tight" },
 ] as const
 
-/** Morning before noon, afternoon before 6 pm, evening after (the visitor's own clock). */
+/** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */
 export function greeting(name: string | null, hour: number, t: T): string {
-  const evening = hour < 5 || hour >= 18
-  const morning = !evening && hour < 12
+  const part = dayPartFromLocalHour(hour)
+  const evening = part === "evening" || part === "late"
+  const morning = part === "morning"
   if (!name) return evening ? t("Good evening") : morning ? t("Good morning") : t("Good afternoon")
   const sentence = evening ? t("Good evening, {name}") : morning ? t("Good morning, {name}") : t("Good afternoon, {name}")
   return fill(sentence, { name })
