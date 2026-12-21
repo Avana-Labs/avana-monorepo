@@ -71,7 +71,7 @@ export async function refreshPoolBalances(ctx: ActionCtx, client: PublicClient, 
     const [a, b] = [reads[i * 2], reads[i * 2 + 1]];
     return a?.status === "success" && b?.status === "success" ? [{ pool: p.pool, balance0: a.result!.toString(10), balance1: b.result!.toString(10) }] : [];
   });
-  await ctx.runMutation(internal.poolBalances.store, { chainId: dep.chainId, blockNumber: blockNumber.toString(10), rows });
+  if (rows.length > 0) await ctx.runMutation(internal.poolBalances.store, { chainId: dep.chainId, blockNumber: blockNumber.toString(10), rows });
 }
 
 export const store = internalMutation({
@@ -82,7 +82,7 @@ export const store = internalMutation({
       const row = { chainId, ...r, blockNumber, updatedAt };
       const existing = await ctx.db.query("poolBalances").withIndex("by_pool", (q) => q.eq("chainId", chainId).eq("pool", r.pool)).unique();
       if (!existing) await ctx.db.insert("poolBalances", row);
-      else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+      else if (needsWrite(existing, row, Infinity)) await ctx.db.replace(existing._id, row);
     }
   },
 });

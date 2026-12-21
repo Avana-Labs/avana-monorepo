@@ -4,12 +4,14 @@
 
 import { v } from "convex/values";
 import { type QueryCtx, query } from "./_generated/server";
+import { once } from "./lib/shareReads.ts";
+import { allDeployments } from "./model.ts";
 
 async function listMarkets(ctx: QueryCtx, chainId: number | undefined, spoke: string | undefined) {
     const markets = chainId === undefined
-      ? await ctx.db.query("markets").collect()
+      ? await once(ctx, "markets", () => ctx.db.query("markets").collect())
       : await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect();
-    const deployments = await ctx.db.query("deployments").collect();
+    const deployments = await allDeployments(ctx);
     const integrations = new Map(deployments.flatMap((d) => (d.integrations ?? []).map((i) => [`${d.chainId}:${i.integrationId}`, i] as const)));
     return markets.filter((m) => spoke === undefined || m.spoke === spoke.toLowerCase()).map((market) => {
       const ref = integrations.get(`${market.chainId}:${market.integrationId}`);
@@ -29,8 +31,12 @@ export const list = query({
  */
 export const listLite = query({
   args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
-  handler: async (ctx, { chainId, spoke }) =>
-    (await listMarkets(ctx, chainId, spoke)).map((m) => {
+  handler: async (ctx, { chainId, spoke }) => (await listMarkets(ctx, chainId, spoke)).map(liteMarket),
+});
+
+type ListedMarket = Awaited<ReturnType<typeof listMarkets>>[number];
+
+function liteMarket(m: ListedMarket) {
       const x = m as typeof m & { lpVault?: string; riskModule?: string; integrationKind?: string };
       return {
         chainId: x.chainId, integrationId: x.integrationId, marketId: x.marketId, slug: x.slug, name: x.name, symbol: x.symbol,
@@ -40,8 +46,7 @@ export const listLite = query({
         suppliedUsd8: x.suppliedUsd8, ltvBps: x.ltvBps, collateralFactorBps: x.collateralFactorBps, maxLiquidationBonusBps: x.maxLiquidationBonusBps,
         lpVault: x.lpVault, riskModule: x.riskModule, integrationKind: x.integrationKind,
       };
-    }),
-});
+}
 
 /**
  * Only what the wallet balance reader needs (webapp `BalanceMarket`): every connected page loads this list, so it
@@ -49,8 +54,10 @@ export const listLite = query({
  */
 export const listForWallet = query({
   args: { chainId: v.number() },
-  handler: async (ctx, { chainId }) =>
-    (await listMarkets(ctx, chainId, undefined)).map((m) => {
+  handler: async (ctx, { chainId }) => (await listMarkets(ctx, chainId, undefined)).map(walletMarket),
+});
+
+function walletMarket(m: ListedMarket) {
       const x = m as typeof m & { lpVault?: string; riskModule?: string; integrationKind?: string };
       return {
         marketId: x.marketId, slug: x.slug, name: x.name, symbol: x.symbol, tokens: x.tokens, tickLower: x.tickLower, tickUpper: x.tickUpper,
@@ -58,8 +65,13 @@ export const listForWallet = query({
         acceptedPrice: x.acceptedPrice, collateralFactorBps: x.collateralFactorBps, lpVault: x.lpVault, riskModule: x.riskModule,
         integrationKind: x.integrationKind, pool: x.pool,
       };
-    }),
-});
+}
+
+/** `listLite` of every chain and `listForWallet` of one, from one read of the table. */
+export async function readMarketLists(ctx: QueryCtx, chainId: number) {
+  const all = await listMarkets(ctx, undefined, undefined);
+  return { lite: all.map(liteMarket), wallet: all.filter((m) => m.chainId === chainId).map(walletMarket) };
+}
 
 /**
  * One market by `integrationId` and `marketId` (each integration's RiskModule numbers its own markets from 1). Without

@@ -6,7 +6,7 @@
 
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { loadWorld } from "../model.ts";
+import { loadValues } from "../model.ts";
 import { LOOP_EVENT_KINDS, LOOP_STEP_KINDS, type WalletActivityRow, loopActivityRow, walletActivityRow } from "../wallet/activity.ts";
 import type { IngestedLog } from "./activity.ts";
 
@@ -28,7 +28,7 @@ export function activityRowOf(d: Doc<"walletActivity">): WalletActivityRow {
 export async function recordWalletActivity(ctx: MutationCtx, logs: readonly IngestedLog[]): Promise<number> {
   const mine = logs.filter((l) => l.wallet);
   if (mine.length === 0) return 0;
-  const w = await loadWorld(ctx);
+  const w = await loadValues(ctx);
   const explorers = new Map((await ctx.db.query("deployments").collect()).map((d) => [d.chainId, d.explorerUrl]));
   const explorerOf = (c: number) => explorers.get(c);
   const loopOf = new Map<string, { loop: IngestedLog; step: IngestedLog } | null>();

@@ -38,9 +38,9 @@ export const pull = internalAction({
   handler: async (ctx, { chainId }) => {
     // A chain without a deployments row is skipped (crons.ts), before its RPC variables are read.
     // The state is read once and again only after a page was applied: a run with nothing new is one query.
-    const state = () => ctx.runQuery(internal.ingest.apply.state, { chainId });
+    const state = () => ctx.runQuery(internal.ingest.apply.progress, { chainId });
     const first = await state();
-    if (!first.deployment) return;
+    if (!first.listed) return;
     let { checkpoint } = first;
     const client = rpcClient(chainId);
     const exp = exportClient();

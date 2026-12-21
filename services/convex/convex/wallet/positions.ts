@@ -6,7 +6,7 @@
 
 import { v } from "convex/values";
 import { query, type QueryCtx } from "../_generated/server";
-import { type World, loadWorld, priceAsset, symbolOf } from "../model.ts";
+import { type World, allDeployments, loadValues, priceAsset, symbolOf } from "../model.ts";
 import { getSessionWallet } from "../walletAuth";
 
 export const listForWallet = query({
@@ -40,11 +40,13 @@ export const borrowAccounts = query({
 
 export const borrowCatalog = query({
   args: {},
-  handler: async (ctx) => {
-    const { accounts: _accounts, ...catalog } = await borrowContext(ctx, []);
-    return catalog;
-  },
+  handler: (ctx) => readBorrowCatalog(ctx),
 });
+
+export async function readBorrowCatalog(ctx: QueryCtx) {
+  const { accounts: _accounts, ...catalog } = await borrowContext(ctx, []);
+  return catalog;
+}
 
 export const borrowAccountPointers = query({
   args: { wallet: v.string() },
@@ -95,7 +97,7 @@ export const borrowPrincipal = query({
 });
 
 async function borrowContext(ctx: QueryCtx, rows: readonly AccountRow[]) {
-  const [w, deployments] = await Promise.all([loadWorld(ctx), ctx.db.query("deployments").collect()]);
+  const [w, deployments] = await Promise.all([loadValues(ctx), allDeployments(ctx)]);
   const adapters = deployments.flatMap((d) => (d.integrations ?? []).map((x) => ({
     chainId: d.chainId, integrationId: x.integrationId, aaveAdapter: x.aaveAdapter,
     lpVault: x.lpVault, riskModule: x.riskModule,

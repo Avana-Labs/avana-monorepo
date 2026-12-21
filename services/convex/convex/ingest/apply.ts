@@ -39,6 +39,15 @@ export const state = internalQuery({
   }),
 });
 
+/** Where the import stands, without the chain's large deployment row: `listed` is false for a chain that has none. */
+export const progress = internalQuery({
+  args: { chainId: v.number() },
+  handler: async (ctx, { chainId }) => {
+    const checkpoint = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    return { checkpoint, listed: checkpoint !== null || (await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique()) !== null };
+  },
+});
+
 async function contentSlug(ctx: MutationCtx, scope: "lend" | "asset" | "pool" | "spoke" | "token" | "hub", chainId: number, key: string): Promise<string | null> {
   return (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", scope).eq("chainId", chainId).eq("key", key)).unique())?.slug ?? null;
 }
@@ -49,8 +58,6 @@ async function contentSlug(ctx: MutationCtx, scope: "lend" | "asset" | "pool" | 
  * every refresh while the values mostly do not. A changed value is written at once.
  */
 export const UNCHANGED_REWRITE_MS = 10 * 60_000;
-// Keep the observed price time inside the public price freshness window while sampling is healthy.
-const PRICE_REWRITE_MS = 4 * 60_000;
 
 /**
  * Significant digits a large integer value (an amount, an index, a rate, a price) is compared at. Interest accrual moves
@@ -112,21 +119,57 @@ export function keptPrice<K extends "priceUsd8" | "debtPrice">(
   return { [field]: existing[field], priceStaleSince: existing.priceStaleSince ?? now } as KeptPrice<K>;
 }
 
+/** The name of each row of a snapshot, for the rows a run found changed. */
+export const snapshotKeys = {
+  hub: (h: { hub: string }) => `hub ${h.hub}`,
+  hubAsset: (a: { hub: string; assetId: string }) => `asset ${a.hub}:${a.assetId}`,
+  slice: (x: { hub: string; assetId: string; spoke: string }) => `slice ${x.hub}:${x.assetId}:${x.spoke}`,
+  reserve: (r: { spoke: string; reserveId: string }) => `reserve ${r.spoke}:${r.reserveId}`,
+  market: (m: { integrationId: number; marketId: string }) => `market ${m.integrationId}:${m.marketId}`,
+};
+
+/** The rows of `after` that differ from `before`, whatever the block they were read at. */
+export function changedRows(before: ChainSnapshot, after: ChainSnapshot): string[] {
+  const rowsOf = (s: ChainSnapshot): [string, string][] => {
+    const text = (row: object) => JSON.stringify(row, (k, x) => (k === "blockNumber" || k === "timestamp" ? undefined : x));
+    return [
+      ...s.hubs.map((r): [string, string] => [snapshotKeys.hub(r), text(r)]),
+      ...s.hubAssets.map((r): [string, string] => [snapshotKeys.hubAsset(r), text(r)]),
+      ...s.slices.map((r): [string, string] => [snapshotKeys.slice(r), text(r)]),
+      ...s.spokeReserves.map((r): [string, string] => [snapshotKeys.reserve(r), text(r)]),
+      ...s.markets.map((r): [string, string] => [snapshotKeys.market(r), text(r)]),
+    ];
+  };
+  const known = new Map(rowsOf(before));
+  return rowsOf(after).flatMap(([key, text]) => (known.get(key) === text ? [] : [key]));
+}
+
 /**
  * Writes the current rows of one snapshot: Hubs (a Hub recorded since the last run is inserted), Hub assets, slices,
- * reserves and markets. Rows of reserves and slices that left the chain's views are removed. An existing row is replaced only when `needsWrite` says so.
+ * reserves and markets. With `changed` (`changedRows`) only those rows are read and compared; without it all are, and
+ * the rows of reserves and slices that left the chain's views are removed. An existing row is replaced only when
+ * `needsWrite` says so.
  */
 export const applySnapshot = internalMutation({
-  args: { snapshot: v.any() },
-  handler: async (ctx, { snapshot }) => {
-    const s = snapshot as ChainSnapshot;
+  args: { snapshot: v.any(), changed: v.optional(v.array(v.string())) },
+  handler: async (ctx, { snapshot, changed }) => {
+    const all = snapshot as ChainSnapshot;
+    const only = changed && new Set(changed);
+    const due = <R>(rows: readonly R[], key: (row: R) => string) => (only ? rows.filter((r) => only.has(key(r))) : rows);
+    const s = {
+      ...all,
+      hubAssets: due(all.hubAssets, snapshotKeys.hubAsset),
+      slices: due(all.slices, snapshotKeys.slice),
+      spokeReserves: due(all.spokeReserves, snapshotKeys.reserve),
+      markets: due(all.markets, snapshotKeys.market),
+    };
     const now = Date.now();
     const symbol = async (token: string) => (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", s.chainId).eq("key", token)).unique())?.symbol ?? token.slice(2, 8);
-    const labels = new Map(s.hubs.map((h) => [h.hub, hubLabel(h.label, h.hub)]));
+    const labels = new Map(all.hubs.map((h) => [h.hub, hubLabel(h.label, h.hub)]));
     const labelOf = (hub: string) => labels.get(hub as `0x${string}`) ?? hubLabel(null, hub);
-    const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", s.chainId)).unique();
+    const deployment = s.markets.length > 0 ? await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", s.chainId)).unique() : null;
     const kindOf = new Map((deployment?.integrations ?? []).map((x) => [x.integrationId, x.kind]));
-    for (const h of s.hubs) {
+    for (const h of due(all.hubs, snapshotKeys.hub)) {
       const slug = (await contentSlug(ctx, "hub", s.chainId, h.hub)) ?? defaultSlug.hub(s.chainId, labelOf(h.hub));
       const row = { ...h, lendAssetIds: [...h.lendAssetIds], lendSpokes: [...h.lendSpokes], cdpSpokes: [...h.cdpSpokes], slug, updatedAt: now };
       const existing = await ctx.db.query("hubs").withIndex("by_key", (q) => q.eq("chainId", h.chainId).eq("hub", h.hub)).unique();
@@ -141,12 +184,14 @@ export const applySnapshot = internalMutation({
       const price = keptPrice(priceFailed, existing, "priceUsd8", now);
       const row = { ...fields, ...price, lendReserves: [...a.lendReserves], slug, updatedAt: now };
       if (existing) {
-        if (needsWrite(existing, row, PRICE_REWRITE_MS)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssets", row);
     }
-    const keepSlices = new Set(s.slices.map((x) => `${x.hub}:${x.assetId}:${x.spoke}`));
-    const slices = await ctx.db.query("hubAssetSpokes").withIndex("by_key", (q) => q.eq("chainId", s.chainId)).collect();
-    for (const old of slices.filter((x) => !keepSlices.has(`${x.hub}:${x.assetId}:${x.spoke}`))) await ctx.db.delete(old._id);
+    if (!only) {
+      const kept = new Set([...all.slices.map(snapshotKeys.slice), ...all.spokeReserves.map(snapshotKeys.reserve)]);
+      for (const old of await ctx.db.query("hubAssetSpokes").withIndex("by_key", (q) => q.eq("chainId", s.chainId)).collect()) if (!kept.has(snapshotKeys.slice(old))) await ctx.db.delete(old._id);
+      for (const old of await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", s.chainId)).collect()) if (!kept.has(snapshotKeys.reserve(old))) await ctx.db.delete(old._id);
+    }
     for (const sl of s.slices) {
       const row = { ...sl, updatedAt: now };
       const existing = await ctx.db.query("hubAssetSpokes").withIndex("by_key", (q) => q.eq("chainId", sl.chainId).eq("hub", sl.hub).eq("assetId", sl.assetId).eq("spoke", sl.spoke)).unique();
@@ -154,14 +199,13 @@ export const applySnapshot = internalMutation({
         if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssetSpokes", row);
     }
-    const keepReserves = new Set(s.spokeReserves.map((r) => `${r.spoke}:${r.reserveId}`));
-    const reserves = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", s.chainId)).collect();
-    for (const old of reserves.filter((r) => !keepReserves.has(`${r.spoke}:${r.reserveId}`))) await ctx.db.delete(old._id);
-    // Default slugs per (Spoke, Hub, token): the same token drawn from two Hubs on one Spoke gets two pages.
-    const defaults = assetSlugs(
+    // Default slugs per (Spoke, Hub, token), over every reserve: the same token drawn from two Hubs on one Spoke gets two
+    // pages. Asked only for a row that has no slug yet, or when all rows are written.
+    let defaultSlugs: ReturnType<typeof assetSlugs> | null = null;
+    const defaults = async () => (defaultSlugs ??= assetSlugs(
       s.chainId,
       await Promise.all(
-        s.spokeReserves.map(async (r) => ({
+        all.spokeReserves.map(async (r) => ({
           key: `${r.spoke}:${r.reserveId}`,
           spokeLabel: (await contentSlug(ctx, "spoke", s.chainId, r.spoke)) ?? `spoke-${r.spoke.slice(2, 8)}`,
           hubLabel: labelOf(r.hub),
@@ -169,10 +213,10 @@ export const applySnapshot = internalMutation({
           asset: r.asset,
         })),
       ),
-    );
+    ));
     for (const r of s.spokeReserves) {
-      const slug = (await contentSlug(ctx, "asset", s.chainId, `${r.spoke}:${r.reserveId}`)) ?? defaults.get(`${r.spoke}:${r.reserveId}`)!;
       const existing = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", r.chainId).eq("spoke", r.spoke).eq("reserveId", r.reserveId)).unique();
+      const slug = (await contentSlug(ctx, "asset", s.chainId, `${r.spoke}:${r.reserveId}`)) ?? (only && existing ? existing.slug : (await defaults()).get(`${r.spoke}:${r.reserveId}`)!);
       const { priceFailed, ...fields } = r;
       const price = keptPrice(priceFailed, existing, "debtPrice", now);
       const row = { ...fields, ...price, slug, updatedAt: now };
@@ -200,7 +244,7 @@ export const applySnapshot = internalMutation({
         .withIndex("by_key", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
         .unique();
       if (existing) {
-        if (needsWrite(existing, row, PRICE_REWRITE_MS)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("markets", row);
     }
   },

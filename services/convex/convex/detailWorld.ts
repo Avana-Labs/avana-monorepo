@@ -4,7 +4,7 @@ import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { PageScope } from "./lib/uiTypes.ts";
 import { hubAssetKey } from "./lib/pages.ts";
-import { asRows, withVisuals, type World } from "./model.ts";
+import { asRows, checkedRows, withVisuals, type World } from "./model.ts";
 
 /** Detail joins stay within the selected chain and Spoke. Prices retain all Hub candidates on that chain. */
 export async function loadDetailWorld(
@@ -130,14 +130,15 @@ export async function loadDetailWorld(
       ),
     )
   ).flat();
-  const assets = asRows.hubAssets(hubAssets);
+  const samples = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", chainId)).collect();
+  const assets = checkedRows(asRows.hubAssets(hubAssets), samples);
   const hubRows = asRows.hubs(hubs);
   return {
     hubs: hubRows,
     hubAssets: assets,
     slices: asRows.slices(slices),
     reserves: asRows.reserves(reserves),
-    markets: asRows.markets(markets),
+    markets: checkedRows(asRows.markets(markets), samples),
     debts: asRows.debts(debts),
     content: withVisuals(contentRows, visualRows),
     assetsByKey: new Map(assets.map((a) => [hubAssetKey(a), a])),

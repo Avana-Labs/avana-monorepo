@@ -20,7 +20,7 @@ import { decodeRecord } from "../lib/activity.ts";
 import { type BlockRef, type BlockTime, resolveBlockTimes } from "../lib/exportPage.ts";
 import { exportClient } from "../lib/exportClient.ts";
 import { rpcClient } from "../lib/rpc.ts";
-import { loadWorld } from "../model.ts";
+import { loadValues } from "../model.ts";
 import { type WalletActivityRow, olderActivityRow } from "./activity.ts";
 import { requireWalletSession } from "../walletAuth";
 
@@ -105,7 +105,7 @@ export const olderRows = internalQuery({
     const dep = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (!dep) return [];
     const res = resolver(ctx, dep, await lendSpokesOf(ctx, dep));
-    const w = await loadWorld(ctx);
+    const w = await loadValues(ctx);
     const out: OlderRowCandidate[] = [];
     for (const r of records as readonly ExportRecord[]) {
       if (await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", r.key)).unique()) continue;

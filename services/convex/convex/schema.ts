@@ -759,8 +759,37 @@ export default defineSchema({
     priorityFeeWei: dec,
     nativeUsd8: dec,
     blockNumber: dec,
+    /** That block's time, seconds. */
+    blockTime: v.optional(v.number()),
+    /** The time of the chain's last completed sample: every price of the chain was found true then. */
     updatedAt: v.number(),
   }).index("by_chain", ["chainId"]),
+
+  /** Where the sampler (ingest/sampler.ts) stands on a chain: what it must watch for a change since its last block. */
+  chainSamples: defineTable({
+    chainId: v.number(),
+    blockNumber: dec,
+    /** The contracts whose logs can change a remembered view. */
+    watched: v.array(address),
+    /** Logs already acted on in the last blocks, which the next run reads again (`blockHash:logIndex`). */
+    seen: v.array(v.string()),
+    nativeUsd8: dec,
+    /** The last read of every view, and the last read of what changes without a log, ms. */
+    fullAt: v.number(),
+    slowAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_chain", ["chainId"]),
+
+  /** The sampler's remembered views as packed text (`packAnswers`), the prices and totals apart from the settings. */
+  sampleAnswers: defineTable({ chainId: v.number(), live: v.boolean(), part: v.number(), body: v.string() }).index("by_part", ["chainId", "live", "part"]),
+
+  /** The published edge copies (edgeSnapshot.ts): each file's content and time, and the settings its index carries. */
+  edgeCopies: defineTable({
+    key: v.literal("edge"),
+    files: v.array(v.object({ path: v.string(), hash: v.string(), at: v.number() })),
+    config: v.any(),
+    checkedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   // ---- App features (moved from the web app's former backend): token prices for tokens outside the protocol,
   // FX, support requests, wallet preferences, the SIWE route rate limiter and Ask AI. ----

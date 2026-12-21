@@ -5,11 +5,11 @@
 // no Hub lists) takes its DefiLlama price (`tokenPrices`, by symbol, from the token's mainnet counterpart), for display
 // only.
 
-import { query } from "./_generated/server";
-import { loadWorld, priceAsset, symbolOf } from "./model.ts";
+import { query, type QueryCtx } from "./_generated/server";
+import { checkedRows, loadWorld, priceAsset, symbolOf } from "./model.ts";
 import { classifyPriceStatus } from "./tokenPrices.ts";
 
-/** Prices older than this are shown as stale; the sampler refreshes every 30 s. */
+/** Prices the sampler checked longer ago than this are shown as stale; it runs every 5 minutes. */
 const STALE_AFTER_MS = 5 * 60_000;
 const INVALID_AFTER_MS = 30 * 60_000;
 
@@ -45,9 +45,9 @@ export function mergePriceRows<P extends { symbol: string }, E extends { symbol:
   return out;
 }
 
-export const getPriceSnapshot = query({
-  args: {},
-  handler: async (ctx) => {
+export const getPriceSnapshot = query({ args: {}, handler: (ctx) => readPriceSnapshot(ctx) });
+
+export async function readPriceSnapshot(ctx: QueryCtx) {
     const w = await loadWorld(ctx);
     const now = Date.now();
     const status = (updatedAt: number) => (now - updatedAt > INVALID_AFTER_MS ? ("invalid" as const) : now - updatedAt > STALE_AFTER_MS ? ("stale" as const) : ("fresh" as const));
@@ -86,13 +86,12 @@ export const getPriceSnapshot = query({
     // Freshness is the protocol's: the external rows refresh on their own 10-minute cron and carry their own status.
     const updatedAt = protocol.length > 0 ? Math.min(...protocol.map((p) => p.updatedAt)) : null;
     return { prices, status: { updatedAt, staleAfterMs: STALE_AFTER_MS, invalidAfterMs: INVALID_AFTER_MS, count: prices.length } };
-  },
-});
+}
 
 export const getPriceStatus = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("hubAssets").collect();
+    const rows = checkedRows(await ctx.db.query("hubAssets").collect(), await ctx.db.query("chainGas").collect());
     return { updatedAt: rows.length > 0 ? Math.max(...rows.map((r) => r.updatedAt)) : null, staleAfterMs: STALE_AFTER_MS, count: rows.length };
   },
 });
