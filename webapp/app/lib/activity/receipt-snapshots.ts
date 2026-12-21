@@ -1,6 +1,6 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 
 /**
@@ -85,6 +85,18 @@ export function useRememberedReceipt(hash: string): RememberedReceipt | null {
   if (!stored) return null
   const { savedAt: _savedAt, ...receipt } = stored
   return receipt
+}
+
+/** The USD amount of the receipt this browser showed for a hash: an in-flight Activity row's figure. */
+export function useRememberedReceiptUsd(): (hash: string) => number | undefined {
+  const receipts = useSyncExternalStore(subscribe, read, () => EMPTY)
+  return useCallback(
+    (hash: string) => {
+      const usd = receipts[receiptKey(hash)]?.amountUsd
+      return typeof usd === "number" && Number.isFinite(usd) && usd !== 0 ? Math.abs(usd) : undefined
+    },
+    [receipts],
+  )
 }
 
 /** Test hook: forget every remembered receipt. */

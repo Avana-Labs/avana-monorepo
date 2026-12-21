@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import schema from "../../convex/schema";
 import { api, internal } from "../../convex/_generated/api";
 import { LOCK_MS } from "../../convex/faucetGrants";
+import { ammProtocolOf } from "../../convex/ingest/apply";
+import { fixtureMarkets } from "@avana/services-common/fixtures";
 
 const modules = import.meta.glob("../../convex/**/*.*s");
 const WALLET = "0x00000000000000000000000000000000000000A1";
@@ -40,6 +42,29 @@ describe("faucetGrants", () => {
     const page = await t.query(api.wallet.activity.listForWallet, { wallet: WALLET, paginationOpts: { numItems: 10, cursor: null } });
     expect(page.page.map((r) => [r.kind, r.tokenAmountLabel ?? null])).toEqual(expect.arrayContaining([["grant", "100 USDC"], ["grant", null]]));
     expect(page.page).toHaveLength(2);
+  });
+
+  test("an LP grant names its pair and its value, and the backfill corrects a row stored before it did", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 1));
+    const steps = [
+      {
+        step: "Uniswap v4 LP",
+        detail: "USDC / DAI (market 3:1), full range, Uniswap v4: minted to the wallet, unpledged; up to 1000 USDC + 1000.1 DAI ($1,000 each) on ticks [-10, 10]",
+        txHash: `0x${"ef".repeat(32)}`,
+      },
+    ];
+    await t.mutation(api.faucetGrants.finish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(1), outcome: { status: "done", steps } });
+    const rows = () => t.query(api.wallet.activity.listForWallet, { wallet: WALLET, paginationOpts: { numItems: 10, cursor: null } });
+    expect((await rows()).page).toMatchObject([{ kind: "grant", tokenSymbol: "USDC/DAI LP", amountUsd: 2_000 }]);
+    // As a row from an earlier version stands in the table.
+    await t.run(async (ctx) => {
+      const row = (await ctx.db.query("walletActivity").collect())[0]!;
+      await ctx.db.patch(row._id, { tokenSymbol: "Uniswap v4 LP", amountLabel: "—", amountUsd: undefined });
+    });
+    expect(await t.mutation(internal.faucetGrants.backfillGrantActivity, {})).toEqual({ written: 1 });
+    expect((await rows()).page).toMatchObject([{ kind: "grant", tokenSymbol: "USDC/DAI LP", amountUsd: 2_000 }]);
+    expect(await t.mutation(internal.faucetGrants.backfillGrantActivity, {})).toEqual({ written: 0 });
   });
 
   test("claims a wallet once, records the grant, and answers the record after", async () => {
@@ -119,6 +144,14 @@ describe("faucetGrants", () => {
       markets: [],
       external: [{ group: "token", name: "USDC", address: a, standIn: true }],
     });
+    // Once indexed, a market carries its band, its Spoke (its Borrow section) and whether it takes pledges now.
+    const marketRow = await t.run((ctx) =>
+      ctx.db.insert("markets", { ...fixtureMarkets[0]!, chainId: CHAIN_ID, integrationId: 1, marketId: "1", slug: "pool", spoke: a, bandLower: -101, bandUpper: 100, tickLower: -101, tickUpper: 100, ammProtocol: ammProtocolOf("uniswap-v3"), active: true, paused: false, frozen: false, updatedAt: 0 } as never),
+    );
+    const markets = async () => (await t.query(api.faucetGrants.chainManifest, { secret, chainId: CHAIN_ID }))!.markets;
+    expect(await markets()).toMatchObject([{ marketId: "1", bandLower: -101, bandUpper: 100, spoke: a, open: true }]);
+    await t.run((ctx) => ctx.db.patch(marketRow, { frozen: true } as never));
+    expect(await markets()).toMatchObject([{ marketId: "1", open: false }]);
   });
 
   test("refuses a caller without the secret, and bad arguments", async () => {
@@ -141,7 +174,7 @@ describe("faucetGrants", () => {
     vi.setSystemTime(new Date("2026-12-08T00:00:00Z"));
     const t = convexTest(schema, modules);
     const failed = [...STEPS, { step: "Loop LP", detail: "429", failed: true }];
-    const reclaimArgs = (n: number, kind: "lines" | "gas") => ({ secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(n), kind, everyMs: 86_400_000 });
+    const reclaimArgs = (n: number, kind: "lines" | "lp" | "gas") => ({ secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(n), kind, everyMs: 86_400_000 });
     // Nothing granted yet: nothing to re-claim.
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(1, "lines"))).toEqual({ state: "none" });
     await t.mutation(api.faucetGrants.claim, claimArgs(WALLET, 2));
@@ -159,6 +192,14 @@ describe("faucetGrants", () => {
     expect(await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(6), steps: STEPS, gasRefilled: false })).toEqual({ finished: true });
     // Nothing failed any more.
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(7, "lines"))).toEqual({ state: "none" });
+    // "Get LP" adds one market's LP to such a wallet all the same.
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(11, "lp"))).toMatchObject({ state: "claimed", record: { steps: STEPS } });
+    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(11), steps: STEPS, gasRefilled: false });
+    // A failed gas or stake line is re-run like any other.
+    await t.mutation(api.faucetGrants.reclaim, reclaimArgs(12, "lp"));
+    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(12), steps: [...STEPS, { step: "stake GHO", detail: "Network is busy", failed: true }], gasRefilled: false });
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(13, "lines"))).toMatchObject({ state: "claimed" });
+    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(13), steps: STEPS, gasRefilled: false });
 
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "claimed" });
     await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(8), steps: STEPS, gasRefilled: true });

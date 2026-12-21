@@ -36,6 +36,29 @@ describe("mapWalletActivityRows", () => {
     expect(rows[0]!.secondaryLabel).toContain("GHO")
   })
 
+  it("shows a loop's own transaction once: the LP it removed on the way is not a second row (S7-77)", () => {
+    const page = { scope: "pool" as const, slug: "usdc-usde" }
+    const at = "2026-12-21T14:35:00Z"
+    const tx = `0x${"7".repeat(64)}`
+    const rows = mapWalletActivityRows([
+      { id: "close", at, kind: "close", amountUsd: 1977.48, tokenAmountLabel: "1,977.48 USDC", tokenSymbol: "USDC", txHash: tx, chainId: 1, page },
+      { id: "remove", at, kind: "withdraw", amountUsd: 2400, txHash: tx, chainId: 1, page },
+      { id: "other", at, kind: "withdraw", amountUsd: 10, txHash: `0x${"8".repeat(64)}`, chainId: 1, page },
+    ])
+    expect(rows.map((row) => row.id)).toEqual(["close", "other"])
+  })
+
+  it("names a faucet grant by what it sent", () => {
+    const rows = mapWalletActivityRows([
+      { id: "g1", at: "2026-12-21T14:35:00Z", kind: "grant", tokenAmountLabel: "0.05 ETH", tokenSymbol: "ETH", chainId: 1 },
+      { id: "g2", at: "2026-12-21T14:35:00Z", kind: "grant", tokenSymbol: "USDC/DAI LP", amountUsd: 2000, chainId: 1 },
+    ])
+    expect(rows.map((row) => [row.primaryLabel, row.amountUsd, row.tokenAmountLabel])).toEqual([
+      ["ETH", undefined, "0.05 ETH"],
+      ["USDC / DAI LP", 2000, undefined],
+    ])
+  })
+
   it("maps pool-page events to borrow rows with the session mapper's kinds, signs and labels", () => {
     const rows = mapWalletActivityRows(
       [

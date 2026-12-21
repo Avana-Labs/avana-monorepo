@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import {
+  activityRowTitle,
   inferActivityTokenSymbol,
   inferActivityTokenSymbols,
   kindLabel,
@@ -26,17 +27,26 @@ import { cn } from "@/lib/utils"
 /** The full page's rows a page. */
 export const ACTIVITY_PAGE_ROWS = 20
 
-export type ActivityFilterId = "all" | "swap" | "lend" | "borrow" | "loop" | "rewards"
+export type ActivityFilterId = "all" | "swap" | "lend" | "borrow" | "loop" | "umbrella" | "rewards"
 
 /** Loop actions are Borrow-product rows named by their kind. */
 const LOOP_KINDS: ReadonlySet<string> = new Set(["loop", "deleverage", "closeLoop", "close"])
 
-/** Whether a row belongs under a filter: its product, with a pool's rows under Borrow and a loop's under Loop. */
+/** Umbrella actions are Earn-product rows named by their kind; its reward claim is the one Earn claim. */
+const UMBRELLA_KINDS: ReadonlySet<string> = new Set(["stake", "unstake", "startCooldown"])
+
+/**
+ * Whether a row belongs under a filter: its product, with a pool's rows under Borrow, a loop's under Loop and Umbrella's
+ * under Umbrella. Every action is under exactly one tab; test funds the faucet sent are under All only.
+ */
 export function activityRowMatches(filter: ActivityFilterId, row: Pick<PortfolioActivityRow, "product" | "kind">): boolean {
   if (filter === "all") return true
   const loop = LOOP_KINDS.has(row.kind)
+  const umbrella = UMBRELLA_KINDS.has(row.kind) || (row.kind === "claim" && row.product === "lend")
   if (filter === "loop") return loop
-  if (filter === "borrow") return !loop && (row.product === "borrow" || row.product === "pool")
+  if (filter === "umbrella") return umbrella
+  if (umbrella) return false
+  if (filter === "borrow") return !loop && row.kind !== "grant" && (row.product === "borrow" || row.product === "pool")
   return row.product === filter
 }
 
@@ -59,7 +69,8 @@ export function activityFilterItem(row: PortfolioActivityRow): FilterableItem {
 export function activityRowSearchMatches(row: PortfolioActivityRow, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
-  return [row.primaryLabel, row.secondaryLabel, kindLabel(row), ...rowSymbols(row)].join(" ").toLowerCase().includes(q)
+  // A grant's tokens are the ones it names: an icon standing in for an unknown token is not a match.
+  return [activityRowTitle(row, (key) => key), row.primaryLabel, row.secondaryLabel, ...(row.kind === "grant" ? [] : rowSymbols(row))].join(" ").toLowerCase().includes(q)
 }
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []
@@ -107,6 +118,7 @@ export function ActivityPageClient() {
     { id: "lend", label: t("Earn") },
     { id: "borrow", label: t("Borrow") },
     { id: "loop", label: t("Loop") },
+    { id: "umbrella", label: t("Umbrella") },
     { id: "rewards", label: t("Rewards") },
   ]
 

@@ -126,10 +126,14 @@ export const finish = mutation({
   },
 });
 
+/** A line of a grant that sends something: a failed one is worth a re-run (the web app's onboarding/grant-lines.ts). */
+const isGrantLine = (name: string) => name === "gas" || name.startsWith("token ") || name.startsWith("stake ") || name.endsWith(" LP");
+
 /**
- * Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when its token or LP lines
- * failed (the web app re-runs only those), "gas" for a "Get gas" refill, no sooner than `everyMs` after the last one.
- * "none": no granted row (or, for "lines", nothing failed); "wait": the next refill is allowed at `until`.
+ * Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when lines of it failed (the web
+ * app re-runs only those), "lp" to add one market's LP ("Get LP": the grant gives about half of them), "gas" for a "Get
+ * gas" refill, no sooner than `everyMs` after the last one. "none": no granted row (or, for "lines", nothing failed);
+ * "wait": the next refill is allowed at `until`.
  */
 export const reclaim = mutation({
   args: {
@@ -137,7 +141,7 @@ export const reclaim = mutation({
     chainId: v.number(),
     wallet: v.string(),
     claimId: v.string(),
-    kind: v.union(v.literal("lines"), v.literal("gas")),
+    kind: v.union(v.literal("lines"), v.literal("lp"), v.literal("gas")),
     everyMs: v.number(),
   },
   handler: async (ctx, { secret, chainId, wallet, claimId, kind, everyMs }) => {
@@ -148,7 +152,7 @@ export const reclaim = mutation({
     const now = Date.now();
     const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
     if (!row || row.grantedAt === undefined || (row.status !== "done" && row.status !== "pending")) return { state: "none" as const };
-    if (kind === "lines" && !(row.steps ?? []).some((s) => s.failed && (s.step.startsWith("token ") || s.step.endsWith(" LP")))) {
+    if (kind === "lines" && !(row.steps ?? []).some((s) => s.failed && isGrantLine(s.step))) {
       return { state: "none" as const };
     }
     if (kind === "gas" && row.gasRefilledAt !== undefined && now - row.gasRefilledAt < Math.max(0, everyMs)) {
@@ -195,8 +199,8 @@ export const recorded = query({
 
 /**
  * What a grant's LP lines read from the chain's release manifest, as the deployment row keeps it: the integrations'
- * LPVaults, the markets with their bands (from `markets`; a market not indexed yet is left out) and the `external`
- * list. Null for a chain with no deployment.
+ * LPVaults, the markets with their bands (from `markets`; a market not indexed yet is left out), their Spoke (their
+ * Borrow section) and whether they take pledges now, and the `external` list. Null for a chain with no deployment.
  */
 export const chainManifest = query({
   args: { secret: v.string(), chainId: v.number() },
@@ -221,6 +225,8 @@ export const chainManifest = query({
         tokens: m.tokens,
         bandLower: indexed.bandLower,
         bandUpper: indexed.bandUpper,
+        spoke: indexed.spoke,
+        open: indexed.active && !indexed.paused && !indexed.frozen,
       });
     }
     return {
@@ -232,7 +238,7 @@ export const chainManifest = query({
   },
 });
 
-/** Writes the Activity rows of grants finished before grants wrote them (each row once); run by hand after a deploy. */
+/** Writes or corrects the Activity rows of finished grants (a second run changes none); run by hand after a deploy. */
 export const backfillGrantActivity = internalMutation({
   args: {},
   handler: async (ctx) => {

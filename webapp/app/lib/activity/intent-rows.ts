@@ -1,3 +1,4 @@
+import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-rows"
 
 /**
@@ -31,6 +32,8 @@ export type IntentActivityRow = {
   txHash: string
   /** The kind the Activity rows give the same action (`supply` for a Lend deposit), or the intent's own. */
   kind: string
+  /** The product the Activity rows give the same action, so its tab lists it; an approval takes its action's. */
+  product?: PortfolioActivityRow["product"]
   /** English label, translated where it is shown. */
   label: string
   status: InFlightStatus
@@ -48,9 +51,34 @@ export type IntentToken = { symbol: string; pairSymbol?: string; amountLabel?: s
 const ACTIVITY_KIND: Readonly<Record<string, string>> = {
   deposit: "supply",
   withdrawCollateral: "withdraw",
+  repayWithCollateral: "repay",
   claimFees: "claim",
   cooldown: "startCooldown",
   claimRewards: "claim",
+}
+
+/** The product of each intent kind (`INTENT_KINDS` in services/convex): the tab its row belongs to. */
+const PRODUCT: Readonly<Record<string, PortfolioActivityRow["product"]>> = {
+  supply: "lend",
+  deposit: "lend",
+  withdraw: "lend",
+  pledge: "borrow",
+  addCollateral: "borrow",
+  withdrawCollateral: "borrow",
+  borrow: "borrow",
+  repay: "borrow",
+  repayWithCollateral: "borrow",
+  closeAccount: "borrow",
+  claimFees: "borrow",
+  loop: "pool",
+  deleverage: "pool",
+  close: "pool",
+  swap: "swap",
+  // Umbrella's rows are Earn-product rows named by their kind, as the Sandbox engine's are.
+  stake: "lend",
+  unstake: "lend",
+  cooldown: "lend",
+  claimRewards: "lend",
 }
 
 /**
@@ -72,6 +100,7 @@ const LABEL: Readonly<Record<string, string>> = {
   loop: "Loop",
   deleverage: "Deleverage",
   close: "Close",
+  closeAccount: "Close",
   stake: "Stake",
   unstake: "Unstake",
   startCooldown: "Cooldown",
@@ -93,6 +122,23 @@ function inFlight(intent: WalletIntent): boolean {
   // A reverted approval is not an action of its own: the action it was sent for says what failed.
   if (intent.status === "failed") return intent.kind !== "approve"
   return KEPT_INTENTS.has(intent.kind) && (intent.status === "confirmed" || intent.status === "indexed")
+}
+
+/** An in-flight row as an Activity row, so the Activity page's tabs, filters and search read both alike. */
+export function intentAsActivityRow(row: IntentActivityRow): PortfolioActivityRow {
+  const { token } = row
+  return {
+    id: row.id,
+    at: row.at,
+    product: row.product ?? "wallet",
+    kind: row.kind as PortfolioActivityRow["kind"],
+    status: row.status === "failed" ? "failed" : row.status === "pending" ? "pending" : "confirmed",
+    ...(token?.amountLabel ? { tokenAmountLabel: token.amountLabel } : {}),
+    primaryLabel: token ? (token.pairSymbol ? `${token.symbol} / ${token.pairSymbol}` : token.symbol) : row.label,
+    secondaryLabel: "",
+    ...(token && !token.pairSymbol ? { marketId: token.symbol.toLowerCase() } : {}),
+    txHash: row.txHash,
+  }
 }
 
 const lower = (hash: string) => hash.toLowerCase()
@@ -125,6 +171,7 @@ export function mergeInFlightIntents(
       chainId: intent.chainId,
       txHash: intent.txHash,
       kind,
+      ...(PRODUCT[intent.kind] ? { product: PRODUCT[intent.kind] } : {}),
       label: intentLabel(intent.kind),
       status: (intent.status === "indexed" ? "confirmed" : intent.status) as InFlightStatus,
       at: new Date(intent.submittedAt).toISOString(),
@@ -142,20 +189,20 @@ const CLOCK_SKEW_MS = 60_000
 /**
  * The in-flight rows with their tokens: a row's own, from the receipt this browser showed for its hash; an approval
  * (which has no receipt of its own) takes the token of the action it was sent for, the first row with a token sent
- * after it within ten minutes. `others` are the Activity rows' times and tokens.
+ * after it within ten minutes, with that action's product. `others` are the Activity rows' times, tokens and products.
  */
 export function withIntentTokens(
   rows: readonly IntentActivityRow[],
   hints: Readonly<Record<string, IntentToken>>,
-  others: readonly { at: string; token: IntentToken | null }[],
+  others: readonly { at: string; token: IntentToken | null; product?: PortfolioActivityRow["product"] }[],
 ): IntentActivityRow[] {
   const own = rows.map((row) => {
     const hint = hints[lower(row.txHash)]
     return hint?.symbol ? { ...row, token: hint } : row
   })
   const candidates = [
-    ...own.flatMap((row) => (row.token && row.kind !== "approve" ? [{ at: Date.parse(row.at), token: row.token }] : [])),
-    ...others.flatMap((other) => (other.token?.symbol ? [{ at: Date.parse(other.at), token: other.token }] : [])),
+    ...own.flatMap((row) => (row.token && row.kind !== "approve" ? [{ at: Date.parse(row.at), token: row.token, product: row.product }] : [])),
+    ...others.flatMap((other) => (other.token?.symbol ? [{ at: Date.parse(other.at), token: other.token, product: other.product }] : [])),
   ]
     .filter((candidate) => Number.isFinite(candidate.at))
     .sort((a, b) => a.at - b.at)
@@ -163,6 +210,7 @@ export function withIntentTokens(
     if (row.token || row.kind !== "approve") return row
     const at = Date.parse(row.at)
     const next = candidates.find((candidate) => candidate.at >= at - CLOCK_SKEW_MS && candidate.at - at <= APPROVAL_FOLLOW_MS)
-    return next ? { ...row, token: { symbol: next.token.symbol } } : row
+    if (!next) return row
+    return { ...row, token: { symbol: next.token.symbol }, ...(next.product ? { product: next.product } : {}) }
   })
 }
