@@ -2,6 +2,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { networkLabel } from "@/app/lib/chains"
 import { calculateMarketCreditMetrics, currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
 import { getWalletLpBalanceUsd } from "@/app/lib/borrow-system/wallet-lp-balances"
@@ -313,30 +314,32 @@ export function borrowSelectItemsForMarket(
     marketId && session.state.accounts[walletId] && session.state.markets[marketId]
       ? Number(calculateMarketCreditMetrics(session.state, walletId, marketId).availableCreditUsd6) / 1e6
       : null
+  // A symbol listed more than once (the same asset in two Spokes) names its Spoke so the rows tell apart.
+  const symbolCount = new Map<string, number>()
+  for (const asset of assets) symbolCount.set(asset.symbol, (symbolCount.get(asset.symbol) ?? 0) + 1)
   return assets.map((asset) => {
-    // Show the asset's OWN available liquidity — a genuinely per-asset figure.
-    // The account's borrowing power is a single global cap (identical across every
-    // asset) and is surfaced separately in the configure step, so pinning it here
-    // made every row read the same "$X available".
+    // The asset's OWN available liquidity, capped by what this position can still borrow when one is open: a
+    // per-asset figure. Shown under the rate: every row read the same "Available to borrow $45.8K" (Josue, 21 Dec).
     const marketLiquidityUsd = assetAvailableUsd(session.state, asset.id)
     const liquidityUsd =
       positionRoomUsd == null ? marketLiquidityUsd : Math.min(positionRoomUsd, marketLiquidityUsd ?? Number.POSITIVE_INFINITY)
-    // The same asset is borrowable in several spokes (USD Coin appeared twice for guests), so
-    // name the spoke. "liquidity" because "available" read as the wallet's own borrow limit.
     const spokeId = session.state.assets[asset.id]?.spokeId ?? asset.id.split(":")[0]
+    const spokeName =
+      spokeNameOf(session, spokeId) ||
+      (/^[a-z0-9-]+$/.test(session.state.assets[asset.id]?.contextLabel ?? "") ? "" : session.state.assets[asset.id]?.contextLabel) ||
+      (spokeId ? networkLabel(spokeId) : "")
     return {
       id: asset.id,
       name: asset.name,
       symbol: asset.symbol,
-      // The Spoke's own name ("Uniswap v4 Stable"); a bare chain key from the snapshot read "ethereum" (B8).
+      // Laid out as Withdraw: the asset's kind under its name ("Stable · Core"), the cost in bold on the right, what
+      // can be borrowed under it. The Spoke's long name cut off mid-word ("GHO on Uniswap v3 Blue-…").
       sublabel:
-        spokeNameOf(session, spokeId) ||
-        (/^[a-z0-9-]+$/.test(session.state.assets[asset.id]?.contextLabel ?? "") ? "" : session.state.assets[asset.id]?.contextLabel) ||
-        (spokeId ? networkLabel(spokeId) : asset.symbol),
-      trailingLabel:
-        liquidityUsd != null
-          ? `Available to borrow ${formatActionUsd(liquidityUsd, { compact: true })}`
-          : `${asset.borrowApr.toFixed(2)}% APR`,
+        (symbolCount.get(asset.symbol) ?? 0) > 1 && spokeName
+          ? spokeName
+          : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
+      trailingLabel: `${asset.borrowApr.toFixed(2)}% APR`,
+      ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
     }
   })
 }
