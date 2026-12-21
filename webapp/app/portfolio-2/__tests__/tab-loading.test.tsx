@@ -82,12 +82,13 @@ describe("Portfolio 2 tab placeholders", () => {
     const headings = Array.from(tab.querySelectorAll("th")).map(
       (cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent,
     )
-    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
+    // The LP table's columns (lp-row-final): the health is in each account's card, not a column.
+    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)
     expect(rows[0]!.className).toBe("h-[66px]")
-    // One cell per column: the #, the asset, three figures and the row button.
-    expect(rows[0]!.querySelectorAll("td")).toHaveLength(6)
+    // One cell per column: the #, the asset, two figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
   })
 
   it("offers Try again when the load takes long", async () => {

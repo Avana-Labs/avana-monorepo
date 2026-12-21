@@ -2581,6 +2581,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "Likuiditas {pair} di {venue} dapat dijaminkan sebagai agunan di Avana pada {chain}. Anda meminjam aset Hub dengan jaminan itu hingga LTV maksimum pasar, sementara posisi tetap mendapatkan bagiannya dari biaya swap pool. Posisi mencakup semua harga, jadi selalu mendapatkan biaya; risiko utamanya adalah likuidasi, jika nilai posisi turun di bawah ambang likuidasi. Oracle LP Avana menilai posisi pada harga wajar dari feed kedua token, dalam pita pasar.",
   "LP token": "Token LP",
+  "Show details for {name}": "Lihat detail {name}",
+  "Debt {amount}": "Utang {amount}",
+  "Debt {percent} of collateral": "Utang {percent} dari jaminan",
+  "Borrow limit {percent}": "Batas pinjaman {percent}",
+  "Liquidation at {percent}": "Likuidasi di {percent}",
+  "Fee APR": "APR biaya",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Setiap tahun Anda mendapat {earn} dari biaya dan membayar {pay} bunga: bersih {net} atas jaminan Anda.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Setiap tahun Anda mendapat {earn} dari biaya dan membayar {pay} bunga: bersih {net} atas setoran Anda.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Setiap tahun Anda mendapat {earn} dari biaya, tanpa bunga yang harus dibayar.",
+  "Stable loop": "Loop stabil",
+  "Blue-chip loop": "Loop blue-chip",
+  "Smart loop": "Loop pintar",
 }
 
 export default dict

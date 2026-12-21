@@ -21,6 +21,11 @@ export type BorrowAccountBlock = {
   collateralUsd: number
   borrowedUsd: number
   availableUsd: number
+  /**
+   * Without debt, the lowest borrow APR the account's market quotes (percent): what its card shows, greyed, as the
+   * rate a borrow would pay. Undefined while the market's assets are not read.
+   */
+  quoteBorrowAprPct?: number
 }
 
 /** The accounts on one Spoke, with the Spoke's totals and the health factor of its weakest account. */

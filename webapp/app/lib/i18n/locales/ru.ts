@@ -2586,6 +2586,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "Ликвидность {pair} на {venue} можно внести в залог на Avana в сети {chain}. Вы занимаете активы Hub под неё до максимального LTV рынка, а позиция продолжает получать свою долю комиссий за свопы в пуле. Позиция охватывает любую цену, поэтому всегда приносит комиссии; главный риск — ликвидация, если стоимость позиции упадёт ниже порога ликвидации. LP-оракул Avana оценивает позицию по справедливой цене из фидов обоих токенов в пределах диапазона рынка.",
   "LP token": "LP-токен",
+  "Show details for {name}": "Подробнее о {name}",
+  "Debt {amount}": "Долг {amount}",
+  "Debt {percent} of collateral": "Долг: {percent} залога",
+  "Borrow limit {percent}": "Лимит займа {percent}",
+  "Liquidation at {percent}": "Ликвидация при {percent}",
+  "Fee APR": "APR комиссий",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "За год вы зарабатываете {earn} на комиссиях и платите {pay} процентов: чистыми {net} на ваш залог.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "За год вы зарабатываете {earn} на комиссиях и платите {pay} процентов: чистыми {net} на ваш депозит.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "За год вы зарабатываете {earn} на комиссиях, без процентов к оплате.",
+  "Stable loop": "Стабильный цикл",
+  "Blue-chip loop": "Цикл голубых фишек",
+  "Smart loop": "Умный loop",
 }
 
 export default dict

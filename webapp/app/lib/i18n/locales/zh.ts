@@ -2587,6 +2587,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{venue} 上的 {pair} 流动性可以在 {chain} 上的 Avana 抵押为担保品。你可以据此借入 Hub 资产，最高至市场的最大 LTV，同时该头寸继续赚取其在池子兑换手续费中的份额。该头寸覆盖所有价格，因此始终赚取手续费；主要风险是清算，即头寸价值跌破清算阈值时。Avana 的 LP 预言机根据两个代币的喂价以公允价格为头寸估值，并保持在市场区间内。",
   "LP token": "LP 代币",
+  "Show details for {name}": "查看 {name} 的详情",
+  "Debt {amount}": "债务 {amount}",
+  "Debt {percent} of collateral": "债务占抵押品的 {percent}",
+  "Borrow limit {percent}": "借款上限 {percent}",
+  "Liquidation at {percent}": "清算线 {percent}",
+  "Fee APR": "手续费 APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "每年您可赚取 {earn} 手续费，支付 {pay} 利息：抵押品净收益 {net}。",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "每年您可赚取 {earn} 手续费，支付 {pay} 利息：存款净收益 {net}。",
+  "Each year you earn {earn} in fees, with no interest to pay.": "每年您可赚取 {earn} 手续费，无需支付利息。",
+  "Stable loop": "稳定循环",
+  "Blue-chip loop": "蓝筹循环",
+  "Smart loop": "智能循环",
 }
 
 export default dict

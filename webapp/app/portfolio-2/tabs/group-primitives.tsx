@@ -11,7 +11,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /** The chip's soft fill per health band, in the band's own color, as the app's other tinted status pills use. */
-const BAND_FILL: Readonly<Record<string, string>> = {
+export const BAND_FILL: Readonly<Record<string, string>> = {
   safe: "bg-emerald-500/10",
   moderate: "bg-amber-500/10",
   watch: "bg-orange-500/10",
@@ -113,21 +113,28 @@ export function SpokeGroupSection({
   )
 }
 
-const VENUE_ICON_PX = 22
+const VENUE_ICON_PX = { md: 22, sm: 16 } as const
 
 /**
  * The logo of the DEX a group's positions come from (Uniswap, Aerodrome...), read from its venue label. A venue no
- * DEX matches gets its first letter in a plain circle, so every header keeps the same shape.
+ * DEX matches gets its first letter in a plain circle, so every header keeps the same shape. `sm` is the 16px logo an
+ * LP row's second line starts with.
  */
-export function VenueIcon({ venue }: { venue: string }) {
+export function VenueIcon({ venue, size = "md" }: { venue: string; size?: keyof typeof VENUE_ICON_PX }) {
   const market = borrowMarketForSpoke(venue)
   const src = market ? BORROW_MARKET_OPTIONS.find((option) => option.id === market)?.iconSrc : undefined
+  const px = VENUE_ICON_PX[size]
+  const box = size === "sm" ? "size-4" : "size-[22px]"
   if (!src) {
     return (
       <span
         aria-hidden
         data-testid="portfolio2-venue-icon"
-        className="grid size-[22px] shrink-0 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground"
+        className={cn(
+          "grid shrink-0 place-items-center rounded-full bg-muted text-muted-foreground",
+          box,
+          size === "sm" ? "text-[9px]" : "text-[10px]",
+        )}
       >
         {venue.trim()[0]?.toUpperCase() ?? "?"}
       </span>
@@ -136,13 +143,13 @@ export function VenueIcon({ venue }: { venue: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a tiny local logo in a fixed box, as the market filters draw it
     <img
-      src={sizedLocalIconSrc(src, VENUE_ICON_PX)}
+      src={sizedLocalIconSrc(src, px)}
       alt=""
       aria-hidden
       data-testid="portfolio2-venue-icon"
-      width={VENUE_ICON_PX}
-      height={VENUE_ICON_PX}
-      className="size-[22px] shrink-0 rounded-full object-contain"
+      width={px}
+      height={px}
+      className={cn("shrink-0 rounded-full object-contain", box)}
     />
   )
 }

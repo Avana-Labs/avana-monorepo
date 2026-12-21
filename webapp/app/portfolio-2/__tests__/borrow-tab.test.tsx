@@ -13,6 +13,7 @@ function pool(id: string, collateralUsd: number) {
     id,
     name: id === "c" ? "WETH / USDC" : `${id.toUpperCase()} / USDT`,
     venue: "Uniswap v3",
+    feeTier: "0.30%",
     category: "lp",
     collateralUsd,
     maxLtv: 70,
@@ -78,56 +79,70 @@ const byText = (text: string) => (_: string, element: Element | null) =>
   element?.tagName === "SPAN" && element.textContent === text
 
 describe("Portfolio 2 Borrow tab", () => {
-  it("heads each Spoke with its DEX logo and a health pill named by its band", () => {
+  it("heads each Spoke with its DEX logo and its debt, compact", () => {
     renderBorrowTab()
     const logos = screen.getAllByTestId("portfolio2-venue-icon")
-    // The riskiest Spoke (Slipstream) comes first.
-    expect(logos.map((logo) => logo.getAttribute("src"))).toEqual([
-      expect.stringContaining("aero"),
-      expect.stringContaining("uni"),
-    ])
-    expect(screen.getByText(byText("Health 1.74 · Watch"))).toBeTruthy()
-    expect(screen.getByText(byText("Lowest health 2.11 · Moderate"))).toBeTruthy()
+    // The riskiest Spoke (Slipstream) comes first; each row's second line starts with its venue's logo too.
+    expect(logos[0]!.getAttribute("src")).toContain("aero")
+    const pills = screen.getAllByTestId("portfolio2-group-debt").map((pill) => pill.textContent)
+    expect(pills).toEqual(["Debt $8.9K", "Debt $7.0K"])
+    // The health moved into each account's card: no health pill on the group.
+    expect(screen.queryByText(byText("Lowest health 2.11 · Moderate"))).toBeNull()
   })
 
-  it("opens an account's Credit Health and Borrowing Power cards under its row", () => {
-    renderBorrowTab()
-    expect(screen.queryByText("Credit Health")).toBeNull()
-    expect(screen.queryByText("Borrowing Power")).toBeNull()
-
-    const row = screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" })
-    expect(row.getAttribute("aria-expanded")).toBe("false")
-    fireEvent.click(row)
-    expect(row.getAttribute("aria-expanded")).toBe("true")
-    expect(screen.getByRole("heading", { level: 4, name: "Credit Health" })).toBeTruthy()
-    expect(screen.getByRole("heading", { level: 4, name: "Borrowing Power" })).toBeTruthy()
-    fireEvent.click(row)
-    expect(screen.queryByText("Credit Health")).toBeNull()
+  it("says No debt on a Spoke that owes nothing", () => {
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.getByTestId("health-chip").textContent).toBe("No debt")
+    expect(screen.queryByTestId("portfolio2-group-debt")).toBeNull()
   })
 
-  // P23: each Spoke's accounts in the /borrow list table: its header strip, a row per account, its actions.
-  it("lists each Spoke's accounts in the /borrow table, under its header row", () => {
+  // lp-row-final: Asset, Collateral and Debt; no # and no Health factor column.
+  it("lists each Spoke's accounts under Asset, Collateral and Debt", () => {
     renderBorrowTab()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    const cells = within(tables[0]!).getAllByRole("columnheader")
-    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
-    const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
-    // M1: the columns that fit the page's main column whole; the room to borrow sits under the collateral.
-    expect(headers).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
-    // C49: a phone's one figure is picked from the column's menu, Debt first.
-    expect(cells[3]!.querySelector("[data-testid=phone-figure-menu]")?.textContent).toBe("Debt")
+    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    expect(headers).toEqual(["Asset", "Collateral", "Debt", "Quick actions"])
     // No card around a Spoke's group: its title, then the table's header strip, as Earn's "My deposits".
     expect(tables[0]!.closest("section")?.className ?? "").not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
-    // Every group starts open: all three accounts show, each in its own row with its two-line name.
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent("WETH / USDC")
-    expect(rows[0]).toHaveTextContent("Fee APR")
+    // Fee APR moved into the card.
+    expect(rows[0]).not.toHaveTextContent("Fee APR")
   })
 
-  // DS1: every table's size through account-table.tsx: a 34px header strip at 13px, 66px rows at 15px, h-7 row
-  // buttons at 13px, and 32px pair icons.
+  // Exactly two lines, never cut: the pair alone, then the venue's logo and the pool's kind.
+  it("draws an account's asset in two whole lines: the pair, then the venue's logo and the pool detail", () => {
+    renderBorrowTab()
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    const asset = within(row).getByTestId("portfolio2-lp-asset")
+    const lines = asset.querySelectorAll(":scope > span.min-w-0 > span")
+    expect(lines).toHaveLength(2)
+    expect(lines[0]!.textContent).toBe("WETH / USDC")
+    expect(lines[1]!.textContent).toBe("v3 · 0.30%")
+    expect(within(lines[1] as HTMLElement).getByTestId("portfolio2-venue-icon")).toBeTruthy()
+    for (const line of lines) {
+      expect(line.className).toContain("whitespace-nowrap")
+      expect(line.className).not.toMatch(/truncate|break-words/)
+    }
+  })
+
+  // The room to borrow is collateral × collateral factor − debt: $18,240 × 70% − $8,900.
+  it("captions the collateral with what is left to borrow under its collateral factor", () => {
+    renderBorrowTab()
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    const caption = within(row).getByText("$3,868 available")
+    expect(caption.className).not.toContain("truncate")
+    expect(within(row).getByText("$18,240.00")).toBeTruthy()
+    expect(within(row).getByText("$8,900.00")).toBeTruthy()
+  })
+
   it("draws its accounts at the shared table size", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
@@ -136,56 +151,88 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    // The chip (its label link and its menu icon, #23) keeps the h-7 table size.
-    const borrow = within(row).getByRole("link", { name: /Borrow/ }).closest("[data-row-action]")!
+    const borrow = within(row).getByRole("link", { name: "Borrow" })
     expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
-    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[15px]")
   })
 
-  // M1: no width scrolls the table. Below sm an account keeps #, its Asset and its debt, right-aligned, the header's
-  // menu switching to the collateral or health factor (C49); they come back from sm; from xl the row ends on its
-  // Borrow button.
-  it("fits its accounts whole at every width: on a phone, #, the asset, then the debt", () => {
+  // One Borrow button and a chevron; the card opens under the row, from the chevron or the row's tap.
+  it("ends each account row on one Borrow button and a chevron that opens its card", () => {
     renderBorrowTab()
-    const table = screen.getAllByRole("table")[0]!
-    // The table drops its min width, and its columns fit the 732px main column at the page's full width.
-    expect(table.className).toContain("!min-w-0")
-    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(732)
-    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    // The # on phones and from xl; the row button from xl.
-    expect(headers[0]).toContain("sm:max-xl:hidden")
-    expect(headers[0].split(/\s+/)).not.toContain("max-xl:hidden")
-    expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-sm:text-right")
-    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[4]).toContain("max-sm:hidden")
-    expect(headers[5]).toContain("max-xl:hidden")
-    expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
-    expect(table.className).toContain("max-sm:[&_col:nth-child(5)]:hidden")
-    expect(table.className).toContain("sm:max-xl:[&_col:first-child]:hidden")
-    expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).queryByText("Health 1.74")).toBeNull()
-    expect(within(row).getByText(/^GHO · .*APR$/).className).toContain("max-sm:hidden")
-    expect(within(row).getByText(/ available$/)).toBeTruthy()
-    // SQ24: whole dollars, as the borrow form's "Available to borrow" ($18,240 × 70% − $8,900). SW6: never cut, so a
-    // column too narrow for it wraps it rather than ending "av…".
-    const caption = within(row).getByText("$3,868 available")
-    expect(caption.className).toContain("break-words")
-    expect(caption.className).not.toContain("truncate")
+    expect(within(row).getAllByRole("link")).toHaveLength(1)
+    expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    const chevron = within(row).getByRole("button", { name: "Show details for WETH / USDC" })
+    expect(chevron.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
+    fireEvent.click(chevron)
+    expect(chevron.getAttribute("aria-expanded")).toBe("true")
+    expect(chevron.querySelector("svg")!.getAttribute("class")).toContain("rotate-180")
+    const card = screen.getByTestId("portfolio2-lp-card")
+    // Its own grey card, no tall Credit Health or Borrowing Power cards inside it.
+    expect(card.className).toContain("bg-muted")
+    expect(card.className).toContain("rounded-radius-card")
+    expect(screen.queryByText("Credit Health")).toBeNull()
+    expect(screen.queryByText("Borrowing Power")).toBeNull()
+    // Its actions: Borrow only stacked (below md), as the row then has no button; Repay first, then the pool's own.
+    const actions = within(card).getByTestId("portfolio2-account-actions")
+    const borrow = within(actions).getByRole("link", { name: "Borrow" })
+    expect(borrow.closest("span.md\\:hidden")).not.toBeNull()
+    expect(within(actions).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Borrow",
+      "Repay",
+      "Pledge",
+      "Remove",
+      "Collect",
+    ])
+    expect(within(actions).getByRole("link", { name: "Repay" }).getAttribute("href")).toContain("/actions/borrow/repay?market=c")
+    fireEvent.click(row)
+    expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
   })
 
-  it("ends each account row on Borrow, and opens Borrow and Repay with its cards", () => {
+  // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
+  it("fills the card: health, collateral factor, used, fee and borrow APR, the bar and the year's sentence", () => {
     renderBorrowTab()
-    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
-    expect(within(row).queryByRole("link", { name: /Repay/ })).toBeNull()
-    fireEvent.click(within(row).getByRole("button", { name: /Show Credit Health/ }))
-    const actions = screen.getByTestId("portfolio2-account-actions")
-    expect(within(actions).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
-    expect(within(actions).getByRole("link", { name: /Repay/ }).getAttribute("href")).toContain("/actions/borrow/repay?market=c")
+    fireEvent.click(screen.getByRole("button", { name: "Show details for WETH / USDC" }))
+    const card = screen.getByTestId("portfolio2-lp-card")
+    const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
+    expect(cell("Health").textContent).toBe("1.74Watch")
+    expect(cell("Collateral factor").textContent).toBe("70%")
+    // $8,900 of the $12,768 limit: 69.7%.
+    expect(cell("Used").textContent).toBe("$8,90069.7%")
+    expect(cell("Fee APR").textContent).toBe("+10.00%")
+    expect(cell("Borrow APR").textContent).toBe("\u22125.00%")
+    // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
+    expect((within(card).getByTestId("portfolio2-lp-bar-fill") as HTMLElement).style.width).toBe("60.99%")
+    expect((within(card).getByTestId("portfolio2-lp-bar-tick") as HTMLElement).style.left).toBe("87.5%")
+    expect((within(card).getByTestId("portfolio2-lp-bar-zone") as HTMLElement).style.left).toBe("87.5%")
+    expect(card).toHaveTextContent("Debt 48.8% of collateral")
+    expect(card).toHaveTextContent("Borrow limit 70%")
+    expect(card).toHaveTextContent("Liquidation at 80%")
+    // $18,240 × 10% = $1,824 earned, $8,900 × 5% = $445 paid: net 7.56% of the collateral.
+    expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
+      "Each year you earn $1,824 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
+    )
+  })
+
+  it("greys an account's quoted borrow APR and drops the interest from its sentence when it owes nothing", () => {
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+    groups[0]!.accounts[0]!.quoteBorrowAprPct = 4.85
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Show details for WETH / USDC" }))
+    const card = screen.getByTestId("portfolio2-lp-card")
+    const borrowApr = within(card).getByText("Borrow APR").closest("div")!.querySelector("dd")!
+    expect(borrowApr.textContent).toBe("4.85%")
+    expect(borrowApr.querySelector("span")!.className).toContain("text-muted-foreground")
+    expect(within(card).getByText("Health").closest("div")!.textContent).toContain("Safe")
+    expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
+      "Each year you earn $1,824 in fees, with no interest to pay.",
+    )
+    expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
   it("folds a Spoke to its summary line from its header's chevron", () => {
@@ -199,29 +246,6 @@ describe("Portfolio 2 Borrow tab", () => {
     const folded = expand!.closest("section")!
     expect(within(folded).getByRole("link", { name: "Borrow" })).toBeTruthy()
     expect(within(folded).queryByRole("link", { name: "Borrow more" })).toBeNull()
-  })
-
-  // P22: the two cards take the page's own card frame, title, figure and pill, not the current Portfolio's.
-  it("draws Credit Health and Borrowing Power as the page's cards", () => {
-    renderBorrowTab()
-    fireEvent.click(screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" }))
-
-    const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
-    const healthCard = health.closest("section")!
-    expect(healthCard.className).toContain("rounded-radius-card")
-    expect(healthCard.className).toContain("border-border")
-    expect(healthCard.className).toContain("p-4")
-    expect(health.className).toContain("text-[15px]")
-    // The figure in the page's data type, the band in the groups' pill.
-    expect(healthCard.querySelector(".font-data")?.textContent).toBe("1.74")
-    expect(healthCard).toHaveTextContent("Watch")
-
-    const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
-    const powerCard = power.closest("section")!
-    expect(powerCard.className).toContain("rounded-radius-card")
-    expect(power.className).toContain("text-[15px]")
-    expect(powerCard).toHaveTextContent("GOOD")
-    expect(powerCard).toHaveTextContent("Liq. max")
   })
 })
 

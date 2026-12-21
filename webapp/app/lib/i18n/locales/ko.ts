@@ -2542,6 +2542,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{venue}의 {pair} 유동성은 {chain}의 Avana에서 담보로 맡길 수 있습니다. 시장의 최대 LTV까지 Hub 자산을 빌리는 동안에도 포지션은 풀의 스왑 수수료 몫을 계속 얻습니다. 포지션이 모든 가격을 포괄하므로 항상 수수료를 얻으며, 주요 위험은 포지션 가치가 청산 기준 아래로 떨어질 때의 청산입니다. Avana의 LP 오라클은 두 토큰 피드로 포지션을 공정한 가격에 평가하며 시장 밴드 안에서 유지합니다.",
   "LP token": "LP 토큰",
+  "Show details for {name}": "{name} 상세 보기",
+  "Debt {amount}": "부채 {amount}",
+  "Debt {percent} of collateral": "부채: 담보의 {percent}",
+  "Borrow limit {percent}": "차입 한도 {percent}",
+  "Liquidation at {percent}": "청산 기준 {percent}",
+  "Fee APR": "수수료 APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "매년 수수료로 {earn}을 벌고 이자로 {pay}을 냅니다. 담보 대비 순수익은 {net}입니다.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "매년 수수료로 {earn}을 벌고 이자로 {pay}을 냅니다. 예치금 대비 순수익은 {net}입니다.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "매년 수수료로 {earn}을 벌며, 낼 이자는 없습니다.",
+  "Stable loop": "스테이블 루프",
+  "Blue-chip loop": "블루칩 루프",
+  "Smart loop": "스마트 루프",
 }
 
 export default dict

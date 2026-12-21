@@ -2679,6 +2679,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "La liquidez de {pair} en {venue} puede pignorarse como garantía en Avana en {chain}. Pides prestados activos del Hub contra ella hasta el LTV máximo del mercado, mientras la posición sigue ganando su parte de las comisiones de swap del pool. La posición cubre todos los precios, así que siempre gana comisiones; el riesgo principal es la liquidación, si su valor cae por debajo del umbral de liquidación. El oráculo LP de Avana valora la posición a un precio justo con los feeds de ambos tokens, dentro de la banda del mercado.",
   "LP token": "Token LP",
+  "Show details for {name}": "Ver detalles de {name}",
+  "Debt {amount}": "Deuda {amount}",
+  "Debt {percent} of collateral": "Deuda: {percent} del colateral",
+  "Borrow limit {percent}": "Límite de préstamo {percent}",
+  "Liquidation at {percent}": "Liquidación al {percent}",
+  "Fee APR": "APR de comisiones",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Cada año ganas {earn} en comisiones y pagas {pay} en intereses: neto {net} sobre tu colateral.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Cada año ganas {earn} en comisiones y pagas {pay} en intereses: neto {net} sobre tu depósito.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Cada año ganas {earn} en comisiones, sin intereses que pagar.",
+  "Stable loop": "Bucle estable",
+  "Blue-chip loop": "Bucle blue-chip",
+  "Smart loop": "Loop inteligente",
 }
 
 export default dict

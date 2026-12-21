@@ -39,8 +39,8 @@ import {
   selectDashboardWalletValueRows,
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
+import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
@@ -55,6 +55,7 @@ import {
   type AccountTableColumn,
 } from "./account-table"
 import { EmptyList } from "./earn-tab"
+import { LP_ACTION_PX, LpAssetCell, LpFigure, LpTable, LpTableRow, type LpTableColumn } from "./lp-table"
 import { ListTabLoading } from "./tab-loading"
 import {
   livePriceByAssetId,
@@ -99,14 +100,14 @@ function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
 }
 
 /**
- * The pool table's value columns: from sm the LP's LTV and risk premium, and at every width its value over its range
- * status. Below xl the Pledge column gives way, and the row's tap opens Pledge.
+ * The pool table's value columns (lp-row-final's LP table): the LP's LTV and risk premium, and its value over its range
+ * status. Below md each pool stacks as a card whose tap opens Pledge.
  */
-function poolColumns(t: (key: string) => string): AccountTableColumn[] {
+function poolColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "ltv", label: t("LTV"), kind: "compact", showFrom: "sm" },
-    { id: "premium", label: t("Risk premium"), kind: "compact", showFrom: "sm" },
-    { id: "value", label: t("Value"), kind: "metric", showFrom: "phone" },
+    { id: "ltv", label: t("LTV"), px: 80 },
+    { id: "premium", label: t("Risk premium"), px: 112 },
+    { id: "value", label: t("Value"), px: 150 },
   ]
 }
 
@@ -228,16 +229,15 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         {pools.length === 0 ? (
           <EmptyList text={t("No LP positions in this wallet.")} />
         ) : (
-          <AccountTable columns={poolColumns(t)} assetLabel={t("Pool")}>
-            {pools.map((row, index) => (
+          <LpTable columns={poolColumns(t)} assetLabel={t("Pool")} actionPx={LP_ACTION_PX.chip}>
+            {pools.map((row) => (
               <PoolRow
                 key={row.id}
-                index={index}
                 row={row}
                 facts={walletPoolFacts(row, { markets: borrowSession?.state.markets, bands })}
               />
             ))}
-          </AccountTable>
+          </LpTable>
         )}
       </section>
     </section>
@@ -333,75 +333,69 @@ function TokensTable({
   )
 }
 
-/** One unpledged LP: its pair over its range, its LTV and risk premium, its value over its range status, Pledge. */
-function PoolRow({ row, index, facts }: { row: DashboardWalletBalanceRow; index: number; facts: WalletPoolFacts }) {
+/**
+ * One unpledged LP (lp-row-final): its pair over its venue's logo and its pool's kind ("v3 · Full range", "80/20
+ * weighted"), its LTV and risk premium, its value over its range status, then Pledge.
+ */
+function PoolRow({ row, facts }: { row: DashboardWalletBalanceRow; facts: WalletPoolFacts }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const name = readablePoolName(row.name)
-  // The pair alone (Josue, 5 Dec): the Pools table already says these are LPs, and " LP" stacked the name in three lines.
-  // Screen readers still hear "LP" in the row's link.
-  const title = name.replace(/\s*\bLP$/i, "")
-  const linkName = `${title} LP`
   const visuals = lpPairVisuals({ ...row, name })
-  // The venue as the detail pages' chips name it, without its Borrow section's " LPs" ("Uniswap v3 Blue-Chip"): the row
-  // already says LP, and the shorter caption fits the narrower Asset column below xl (SW6).
-  const venue = heroVenueLabel(facts.venue)
   const icon = visuals ? <PairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
+  const venue = facts.venue ?? ""
+  // The range in plain words (#40): two "USDC / USDT" rows read apart by it.
+  const range = facts.range ? (facts.range.kind === "full" ? "Full range" : "Custom range") : null
+  const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range })
+  // The pair alone (Josue, 5 Dec); screen readers still hear "LP" in the row's link.
+  const linkName = `${label.pair} LP`
 
   // An LP NFT no Avana market accepts cannot be pledged: it says so and links to a support request for its pool.
   if (row.unsupportedLp) {
     const href = supportRequestHref(row)
     return (
-      <AccountTableRow
-        index={index}
+      <LpTableRow
         testId="portfolio2-wallet-pool"
         href={href}
         linkLabel={`${t("Request support")} ${linkName}`}
-        icon={icon}
-        title={title}
-        subtitle={[venue, t("Not supported yet")].filter(Boolean).join(" · ")}
+        asset={<LpAssetCell icon={icon} pair={label.pair} venue={venue} detail={t("Not supported yet")} />}
         cells={[
-          <AccountFigure key="ltv" value={DASH} />,
-          <AccountFigure key="premium" value={DASH} />,
-          <AccountFigure key="value" value={DASH} />,
+          <LpFigure key="ltv" label={t("LTV")} value={DASH} />,
+          <LpFigure key="premium" label={t("Risk premium")} value={DASH} />,
+          <LpFigure key="value" label={t("Value")} value={DASH} />,
         ]}
         action={<AccountAction href={href} icon="" label={t("Request support")} />}
       />
     )
   }
 
-  // The venue and the range in plain words (#40): two "USDC / USDT" rows read apart ("Uniswap v4 Loop · Custom range"),
-  // and an uneven band's "Custom −65.5% / +189.8%" was unreadable.
-  const rangeWords = facts.range ? (facts.range.kind === "full" ? t("Full range") : t("Custom range")) : null
-  const subtitle = [venue, rangeWords].filter(Boolean).join(" · ")
   const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
   const href = actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })
   return (
-    <AccountTableRow
-      index={index}
+    <LpTableRow
       testId="portfolio2-wallet-pool"
       href={href}
       linkLabel={`${t("Pledge")} ${linkName}`}
-      icon={icon}
-      title={title}
-      subtitle={subtitle}
+      asset={<LpAssetCell icon={icon} pair={label.pair} venue={venue} detail={formatLpPoolDetail(label.detail, t)} />}
       cells={[
         // Masked with the amounts, as the current Portfolio's LTV and risk premium cells are.
-        <AccountFigure key="ltv" value={facts.ltvPct != null ? m(formatLtvPct(facts.ltvPct)) : DASH} />,
-        <AccountFigure
+        <LpFigure key="ltv" label={t("LTV")} value={facts.ltvPct != null ? m(formatLtvPct(facts.ltvPct)) : DASH} />,
+        <LpFigure
           key="premium"
+          label={t("Risk premium")}
           value={facts.riskPremiumBps != null ? m(formatPercent(facts.riskPremiumBps / 100)) : DASH}
         />,
-        <AccountFigure
+        <LpFigure
           key="value"
+          label={t("Value")}
           // A failed or zero feed: the LP's value is unknown, never "$0.00".
           value={row.priceUnavailable ? t("Price unavailable") : m(exact(row.valueUsd))}
           caption={status}
         />,
       ]}
-      action={<AccountAction href={href} icon="pledge" label={t("Pledge")} primary />}
+      action={<AccountAction href={href} label={t("Pledge")} primary />}
     />
   )
 }

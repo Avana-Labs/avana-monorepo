@@ -2579,6 +2579,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{venue} üzerindeki {pair} likiditesi, {chain} ağında Avana'da teminat olarak yatırılabilir. Karşılığında piyasanın azami LTV'sine kadar Hub varlıkları borç alırsınız; pozisyon bu sırada havuzun swap ücretlerindeki payını kazanmaya devam eder. Pozisyon her fiyatı kapsar, bu yüzden her zaman ücret kazanır; ana risk, değeri tasfiye eşiğinin altına düşerse tasfiyedir. Avana'nın LP oracle'ı pozisyonu iki token beslemesinden adil bir fiyatla, piyasanın bandı içinde değerler.",
   "LP token": "LP token",
+  "Show details for {name}": "{name} ayrıntılarını göster",
+  "Debt {amount}": "Borç {amount}",
+  "Debt {percent} of collateral": "Borç teminatın {percent} kadarı",
+  "Borrow limit {percent}": "Borçlanma limiti {percent}",
+  "Liquidation at {percent}": "Tasfiye: {percent}",
+  "Fee APR": "Ücret APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Her yıl ücretlerden {earn} kazanır ve {pay} faiz ödersiniz: teminatınız üzerinde net {net}.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Her yıl ücretlerden {earn} kazanır ve {pay} faiz ödersiniz: yatırdığınız tutar üzerinde net {net}.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Her yıl ücretlerden {earn} kazanırsınız, ödenecek faiz yok.",
+  "Stable loop": "Stabil döngü",
+  "Blue-chip loop": "Blue-chip döngü",
+  "Smart loop": "Akıllı loop",
 }
 
 export default dict

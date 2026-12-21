@@ -2638,6 +2638,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{pair}-Liquidität auf {venue} kann auf Avana auf {chain} als Sicherheit hinterlegt werden. Du leihst Hub-Assets dagegen bis zum maximalen LTV des Markts, während die Position weiter ihren Anteil an den Swap-Gebühren des Pools verdient. Die Position deckt jeden Preis ab und verdient daher immer Gebühren; das Hauptrisiko ist die Liquidation, wenn ihr Wert unter die Liquidationsschwelle fällt. Avanas LP-Orakel bewertet die Position zu einem fairen Preis aus beiden Token-Feeds, innerhalb des Marktbands.",
   "LP token": "LP-Token",
+  "Show details for {name}": "Details zu {name} anzeigen",
+  "Debt {amount}": "Schulden {amount}",
+  "Debt {percent} of collateral": "Schulden: {percent} der Sicherheiten",
+  "Borrow limit {percent}": "Kreditlimit {percent}",
+  "Liquidation at {percent}": "Liquidation bei {percent}",
+  "Fee APR": "Gebühren-APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Pro Jahr verdienst du {earn} an Gebühren und zahlst {pay} an Zinsen: netto {net} auf deine Sicherheiten.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Pro Jahr verdienst du {earn} an Gebühren und zahlst {pay} an Zinsen: netto {net} auf deine Einlage.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Pro Jahr verdienst du {earn} an Gebühren, ohne Zinsen zu zahlen.",
+  "Stable loop": "Stabiler Loop",
+  "Blue-chip loop": "Blue-Chip-Loop",
+  "Smart loop": "Smart-Loop",
 }
 
 export default dict

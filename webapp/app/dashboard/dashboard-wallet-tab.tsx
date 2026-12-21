@@ -177,7 +177,7 @@ export function formatMemberSince(sinceMs: number): string {
 export type DashboardBorrowMarketMeta = {
   listPremiumBps?: number
   spokeId?: BorrowSpokeId
-  display?: { venue?: string }
+  display?: { venue?: string; feeTier?: string; name?: string }
 }
 
 export type DashboardBorrowMarkets = Readonly<Record<string, DashboardBorrowMarketMeta>>

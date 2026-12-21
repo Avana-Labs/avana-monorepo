@@ -2634,6 +2634,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "A liquidez de {pair} na {venue} pode ser empenhada como garantia na Avana em {chain}. Você toma emprestados ativos do Hub contra ela até o LTV máximo do mercado, enquanto a posição continua ganhando sua parte das taxas de swap do pool. A posição cobre todos os preços, então sempre ganha taxas; o principal risco é a liquidação, se o valor dela cair abaixo do limite de liquidação. O oráculo LP da Avana avalia a posição a um preço justo pelos feeds dos dois tokens, dentro da banda do mercado.",
   "LP token": "Token LP",
+  "Show details for {name}": "Ver detalhes de {name}",
+  "Debt {amount}": "Dívida {amount}",
+  "Debt {percent} of collateral": "Dívida: {percent} do colateral",
+  "Borrow limit {percent}": "Limite de empréstimo {percent}",
+  "Liquidation at {percent}": "Liquidação em {percent}",
+  "Fee APR": "APR de taxas",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Por ano você ganha {earn} em taxas e paga {pay} em juros: líquido {net} sobre seu colateral.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Por ano você ganha {earn} em taxas e paga {pay} em juros: líquido {net} sobre seu depósito.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Por ano você ganha {earn} em taxas, sem juros a pagar.",
+  "Stable loop": "Loop estável",
+  "Blue-chip loop": "Loop blue-chip",
+  "Smart loop": "Loop inteligente",
 }
 
 export default dict

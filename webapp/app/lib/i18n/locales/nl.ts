@@ -2586,6 +2586,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{pair}-liquiditeit op {venue} kan op Avana op {chain} als onderpand worden ingezet. Je leent Hub-assets ertegen tot de maximale LTV van de markt, terwijl de positie haar deel van de swapkosten van de pool blijft verdienen. De positie dekt elke prijs en verdient dus altijd kosten; het grootste risico is liquidatie, als de waarde onder de liquidatiedrempel zakt. Avana's LP-orakel waardeert de positie tegen een eerlijke prijs uit de feeds van beide tokens, binnen de band van de markt.",
   "LP token": "LP-token",
+  "Show details for {name}": "Details van {name} tonen",
+  "Debt {amount}": "Schuld {amount}",
+  "Debt {percent} of collateral": "Schuld {percent} van onderpand",
+  "Borrow limit {percent}": "Leenlimiet {percent}",
+  "Liquidation at {percent}": "Liquidatie bij {percent}",
+  "Fee APR": "Fee-APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Elk jaar verdien je {earn} aan fees en betaal je {pay} aan rente: netto {net} op je onderpand.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Elk jaar verdien je {earn} aan fees en betaal je {pay} aan rente: netto {net} op je inleg.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "Elk jaar verdien je {earn} aan fees, zonder rente te betalen.",
+  "Stable loop": "Stabiele loop",
+  "Blue-chip loop": "Blue-chip-loop",
+  "Smart loop": "Slimme loop",
 }
 
 export default dict

@@ -2571,6 +2571,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "{venue} पर {pair} लिक्विडिटी को {chain} पर Avana में कोलैटरल के रूप में गिरवी रखा जा सकता है। आप इसके बदले बाज़ार के अधिकतम LTV तक Hub एसेट उधार लेते हैं, जबकि पोज़िशन पूल की स्वैप फ़ीस में अपना हिस्सा कमाती रहती है। पोज़िशन हर कीमत को कवर करती है, इसलिए हमेशा फ़ीस कमाती है; मुख्य जोखिम लिक्विडेशन है, अगर उसका मूल्य लिक्विडेशन सीमा से नीचे गिर जाए। Avana का LP ओरेकल दोनों टोकन फ़ीड से पोज़िशन का उचित मूल्य तय करता है, बाज़ार के बैंड के भीतर।",
   "LP token": "LP टोकन",
+  "Show details for {name}": "{name} का विवरण देखें",
+  "Debt {amount}": "ऋण {amount}",
+  "Debt {percent} of collateral": "ऋण संपार्श्विक का {percent}",
+  "Borrow limit {percent}": "उधार सीमा {percent}",
+  "Liquidation at {percent}": "{percent} पर लिक्विडेशन",
+  "Fee APR": "शुल्क APR",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "हर साल आप शुल्क में {earn} कमाते हैं और ब्याज में {pay} चुकाते हैं: आपके संपार्श्विक पर शुद्ध {net}।",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "हर साल आप शुल्क में {earn} कमाते हैं और ब्याज में {pay} चुकाते हैं: आपकी जमा पर शुद्ध {net}।",
+  "Each year you earn {earn} in fees, with no interest to pay.": "हर साल आप शुल्क में {earn} कमाते हैं, कोई ब्याज नहीं चुकाना।",
+  "Stable loop": "स्थिर लूप",
+  "Blue-chip loop": "ब्लू-चिप लूप",
+  "Smart loop": "स्मार्ट लूप",
 }
 
 export default dict

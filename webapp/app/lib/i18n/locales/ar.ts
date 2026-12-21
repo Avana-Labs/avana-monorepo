@@ -2547,6 +2547,18 @@ const dict: TranslationDictionary = {
   "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The position covers every price, so it always earns fees; the key risk is liquidation, if the position's value falls below the liquidation threshold. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
     "يمكن رهن سيولة {pair} على {venue} كضمان على Avana على {chain}. تقترض أصول Hub مقابلها حتى الحد الأقصى لنسبة LTV في السوق، بينما يواصل المركز كسب حصته من رسوم التداول في المجمع. يغطي المركز كل الأسعار، لذا يكسب الرسوم دائمًا؛ والخطر الرئيسي هو التصفية إذا انخفضت قيمة المركز دون حد التصفية. يقيّم أوراكل LP من Avana المركز بسعر عادل من موجزي سعر الرمزين، ضمن نطاق السوق.",
   "LP token": "رمز LP",
+  "Show details for {name}": "عرض تفاصيل {name}",
+  "Debt {amount}": "الدين {amount}",
+  "Debt {percent} of collateral": "الدين {percent} من الضمان",
+  "Borrow limit {percent}": "حد الاقتراض {percent}",
+  "Liquidation at {percent}": "التصفية عند {percent}",
+  "Fee APR": "معدل الرسوم السنوي",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "كل عام تربح {earn} من الرسوم وتدفع {pay} فوائد: الصافي {net} على ضمانك.",
+  "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "كل عام تربح {earn} من الرسوم وتدفع {pay} فوائد: الصافي {net} على إيداعك.",
+  "Each year you earn {earn} in fees, with no interest to pay.": "كل عام تربح {earn} من الرسوم، دون فوائد تدفعها.",
+  "Stable loop": "حلقة مستقرة",
+  "Blue-chip loop": "حلقة الأصول الكبرى",
+  "Smart loop": "حلقة ذكية",
 }
 
 export default dict

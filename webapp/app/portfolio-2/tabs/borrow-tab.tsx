@@ -12,22 +12,34 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor, homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { formatApy } from "@/app/lib/format"
+import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
-import { REPAY_NUDGE_BELOW_HF, repayToReachHealthFactor } from "../for-you-model"
+import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } from "../lp-account-model"
 import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
-import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
+import { AccountAction, type AccountTableColumn } from "./account-table"
+import { GroupFooter, GroupTitle, HealthChip, SpokeGroupSection, StatusPill } from "./group-primitives"
 import {
-  AccountAction,
-  AccountFigure,
-  AccountHealthFigure,
-  AccountTable,
-  AccountTableRow,
-  type AccountTableColumn,
-} from "./account-table"
-import { GroupFooter, GroupTitle, HealthChip, SpokeGroupSection } from "./group-primitives"
+  EARN_CLASS,
+  LP_ACTION_PX,
+  LpAccountCard,
+  LpAssetCell,
+  LpCardCell,
+  LpFigure,
+  LpHealthCell,
+  LpTable,
+  LpTableRow,
+  LpUsageBar,
+  PAY_CLASS,
+  UsageTag,
+  fillSentence,
+  netClass,
+  signedPct,
+  shortPct,
+  type LpTableColumn,
+} from "./lp-table"
 import { SpokeTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
@@ -54,16 +66,23 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
-/**
- * The Borrow table's value columns, which its loading frame draws too (M1). A phone keeps the debt, with the health
- * factor under it; from sm the collateral (over the room left to borrow) and the health factor join it; from xl the
- * row ends on its Borrow button. Every column fits the page's main column whole.
- */
-function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
+/** The Borrow table's loading frame: its value columns, Collateral and Debt (the health is in each account's card). */
+function borrowLoadingColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
     { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
-    { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
+  ]
+}
+
+/**
+ * The Borrow table's value columns (lp-row-final): Asset, Collateral over the room left to borrow, and Debt. Each
+ * holds a figure to the cent of $17,482,961.37 on one line; the Asset column keeps the rest, room for "WETH / WBTC /
+ * USDC" beside its pair.
+ */
+function borrowColumns(t: (key: string) => string): LpTableColumn[] {
+  return [
+    { id: "collateral", label: t("Collateral"), px: 150 },
+    { id: "debt", label: t("Debt"), px: 150 },
   ]
 }
 
@@ -107,7 +126,7 @@ export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; load
   const undeployed = useNetworkModeUndeployed()
   if (!loaded && !undeployed)
     return (
-      <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} stats={BORROW_TAB_STATS} />
+      <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowLoadingColumns(t)} stats={BORROW_TAB_STATS} />
     )
   return (
     <div className="space-y-8">
@@ -129,8 +148,7 @@ export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; load
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact } = useCurrency()
-  const several = group.accounts.length > 1
+  const { exact, compact } = useCurrency()
   // Collapsed, the group's actions go to the account with the most room (Borrow) and the weakest one (Repay), as the
   // rows' own buttons, so the group offers the same actions open and folded.
   const roomiest = [...group.accounts].sort((a, b) => b.availableUsd - a.availableUsd)[0]
@@ -144,7 +162,14 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
       header={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <GroupTitle venue={group.venue} dex={group.dex} />
-          <HealthChip value={group.lowestHealthFactor} lowest={several} />
+          {/* The group's debt, compact ("Debt $9.87M"); each account's health is in its card. */}
+          {group.borrowedUsd > 0 ? (
+            <StatusPill className="bg-brand text-white" dotClassName="bg-white/80" testId="portfolio2-group-debt">
+              {t("Debt {amount}").replace("{amount}", showDollarAmounts ? compact(group.borrowedUsd) : MASK)}
+            </StatusPill>
+          ) : (
+            <HealthChip value={null} />
+          )}
         </div>
       }
       collapsedSummary={
@@ -168,17 +193,21 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
         />
       }
     >
-      <AccountTable columns={borrowColumns(t)}>
-        {group.accounts.map((block, index) => (
-          <BorrowAccountRow key={block.accountId} block={block} index={index} />
+      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
+        {group.accounts.map((block) => (
+          <BorrowAccountRow key={block.accountId} block={block} />
         ))}
-      </AccountTable>
+      </LpTable>
     </SpokeGroupSection>
   )
 }
 
-/** One Borrow account: its pool, collateral, debt, health and room to borrow, then Borrow and Repay. */
-function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: number }) {
+/**
+ * One Borrow account (lp-row-final): its pair over its pool's kind, its collateral over the room left to borrow, its
+ * debt, then one Borrow button and the chevron that opens its card: health, collateral factor, how much of its limit
+ * the debt uses, its fee and borrow APRs, the bar, and a sentence on its year of fees and interest.
+ */
+function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -187,100 +216,123 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
   const pool = supply?.pool ?? block.debts[0]?.pool
   if (!pool) return null
   const debt = block.debts[0]
+  const label = lpPoolLabel({ name: pool.name, venue: pool.venue, feeTier: pool.feeTier })
   const liquidationValueUsd = supply?.liquidationThresholdUsd ?? debt?.liquidationThresholdUsd ?? 0
-  const nudge =
-    block.healthFactor != null && block.healthFactor < REPAY_NUDGE_BELOW_HF && debt
-      ? repayToReachHealthFactor(liquidationValueUsd, block.borrowedUsd)
-      : null
+  // The market's own collateral factor and the account's liquidation threshold (its liquidation value over its
+  // collateral), the figures the Borrowing Power card read.
+  const collateralFactorPct = Number.isFinite(pool.maxLtv) && pool.maxLtv > 0 ? pool.maxLtv : null
+  const liquidationThresholdPct = accountLiquidationThresholdPct(liquidationValueUsd, block.collateralUsd) ?? null
+  const figures = lpAccountFigures({
+    collateralUsd: block.collateralUsd,
+    debtUsd: block.borrowedUsd,
+    collateralFactorPct,
+    liquidationThresholdPct,
+  })
+  const hasDebt = block.borrowedUsd > 0
+  const borrowAprPct = hasDebt
+    ? weightedBorrowAprPct(block.debts.map((row) => ({ usd: row.borrowedUsd, aprPct: row.borrowApr })))
+    : (block.quoteBorrowAprPct ?? null)
+  const feeAprPct = supply?.pairApr ?? pool.pairApr
+  const cashflow = yearlyCashflow({
+    collateralUsd: block.collateralUsd,
+    debtUsd: block.borrowedUsd,
+    feeAprPct,
+    borrowAprPct,
+    baseUsd: block.collateralUsd,
+  })
   const visuals = pool.visuals.map(homeVisualToBorrowVisual)
-  const debtCaption = debt
-    ? `${block.debts.length > 1 ? `${debt.debtAssetSymbol} +${block.debts.length - 1}` : debt.debtAssetSymbol} · ${formatApy(debt.borrowApr)} APR`
-    : undefined
-
+  const unpriced = supply?.priceUnavailable === true
+  const borrow = <AccountAction href={borrowMoreHref(block.accountId)} label={t("Borrow")} primary />
   const menuHrefs = poolMenuHrefs(block.accountId)
-  const borrowWithMenu = (
-    <AccountAction
-      href={borrowMoreHref(block.accountId)}
-      icon="borrow"
-      label={t("Borrow")}
-      primary
-      menuLabel={t("Quick actions")}
-      menu={[
-        // Repay first on a pool with debt (#34): the one action people come back for.
-        ...(debt ? [{ label: t("Repay"), href: repayHref(debt) }] : []),
-        { label: t("Pledge"), href: menuHrefs.pledge },
-        { label: t("Remove"), href: menuHrefs.remove },
-        { label: t("Collect"), href: menuHrefs.collect },
-      ]}
-    />
-  )
+
+  const summaryText = hasDebt
+    ? fillSentence(t("Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral."), {
+        earn: <b className={EARN_CLASS}>{m(summary(cashflow.earnUsd))}</b>,
+        pay: <b className={PAY_CLASS}>{m(summary(cashflow.payUsd))}</b>,
+        net: <b className={netClass(cashflow.netPct)}>{signedPct(cashflow.netPct)}</b>,
+      })
+    : fillSentence(t("Each year you earn {earn} in fees, with no interest to pay."), {
+        earn: <b className={EARN_CLASS}>{m(summary(cashflow.earnUsd))}</b>,
+      })
 
   return (
-    <AccountTableRow
-      index={index}
-      icon={
-        // DS1's 32px overlapped pair.
-        <AssetPairIcons
-          first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
-          second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+    <LpTableRow
+      asset={
+        <LpAssetCell
+          icon={
+            // DS1's 32px overlapped pair.
+            <AssetPairIcons
+              first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+              second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+            />
+          }
+          pair={label.pair}
+          venue={pool.venue}
+          detail={formatLpPoolDetail(label.detail, t)}
         />
       }
-      title={pool.name}
-      subtitle={supply ? `${t("Fee APR")} ${formatApy(supply.pairApr)}` : t("Debt")}
-      detailLabel={t("Show Credit Health for {name}").replace("{name}", pool.name)}
+      toggleLabel={t("Show details for {name}").replace("{name}", label.pair)}
       cells={[
-        <AccountFigure
+        <LpFigure
           key="collateral"
-          value={supply?.priceUnavailable ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          // Whole dollars from $1,000, as the borrow form's "Available to borrow": the cents ran the caption past the
-          // column ("$40,740.12 av…").
-          caption={`${m(summary(block.availableUsd))} ${t("available")}`}
-        />,
-        <AccountFigure
-          key="debt"
-          value={debt ? m(exact(block.borrowedUsd)) : "—"}
-          caption={debtCaption}
-        />,
-        <AccountHealthFigure
-          key="health"
-          value={block.healthFactor}
+          label={t("Collateral")}
+          value={unpriced ? t("Price unavailable") : m(exact(block.collateralUsd))}
+          // Collateral × collateral factor − debt, never below 0: the room the Used tag and the bar leave.
           caption={
-            nudge && debt ? (
-              <span className="text-amber-600">
-                {t("Repay {amount} of {symbol}")
-                  .replace("{amount}", m(exact(nudge.repayUsd)))
-                  .replace("{symbol}", debt.debtAssetSymbol)}
-              </span>
-            ) : undefined
+            unpriced || figures.availableUsd == null
+              ? undefined
+              : `${m(summary(figures.availableUsd))} ${t("available")}`
           }
         />,
+        <LpFigure key="debt" label={t("Debt")} value={hasDebt ? m(exact(block.borrowedUsd)) : "—"} />,
       ]}
-      action={borrowWithMenu}
-      actions={
-        <>
-          {/* The row's own button and its Quick actions menu: below xl this panel is the only way to Pledge, Remove or
-              Collect (375 Portfolio had no Remove, 17 Dec run). */}
-          {borrowWithMenu}
-          {debt ? <AccountAction href={repayHref(debt)} icon="repay" label={t("Repay")} /> : null}
-        </>
-      }
-      detail={
-        <div className="grid gap-3 lg:grid-cols-2">
-          <CreditHealthCard
-            healthFactor={block.healthFactor}
-            help={t(
-              "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.",
-            )}
-          />
-          <BorrowingPowerCard
-            borrowedUsd={block.borrowedUsd}
-            collateralUsd={block.collateralUsd}
-            masked={!showDollarAmounts}
-            dailyInterestUsd={block.debts.reduce((sum, row) => sum + row.dailyInterestUsd, 0)}
-            accruedInterestUsd={block.debts.reduce((sum, row) => sum + row.accruedInterestUsd, 0)}
-            liquidationThresholdPct={accountLiquidationThresholdPct(liquidationValueUsd, block.collateralUsd)}
-          />
-        </div>
+      action={borrow}
+      card={
+        <LpAccountCard
+          cells={
+            <>
+              <LpHealthCell healthFactor={hasDebt ? block.healthFactor : null} />
+              <LpCardCell label={t("Collateral factor")}>{shortPct(collateralFactorPct)}</LpCardCell>
+              <LpCardCell label={t("Used")}>
+                <span>{m(summary(block.borrowedUsd))}</span>
+                {figures.usedPct != null ? (
+                  <UsageTag pct={shortPct(figures.usedPct)} level={usageLevel(figures.usedPct)} />
+                ) : null}
+              </LpCardCell>
+              <LpCardCell label={t("Fee APR")}>
+                <span className="text-success">{signedPct(feeAprPct)}</span>
+              </LpCardCell>
+              <LpCardCell label={t("Borrow APR")}>
+                {borrowAprPct == null ? (
+                  "—"
+                ) : hasDebt ? (
+                  <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowAprPct)}`}</span>
+                ) : (
+                  // No debt: the rate a borrow would pay, greyed and unsigned.
+                  <span className="text-muted-foreground">{formatApy(borrowAprPct)}</span>
+                )}
+              </LpCardCell>
+            </>
+          }
+          bar={
+            <LpUsageBar
+              figures={figures}
+              collateralFactorPct={collateralFactorPct}
+              liquidationThresholdPct={liquidationThresholdPct}
+            />
+          }
+          summary={summaryText}
+          actions={
+            <>
+              {/* Stacked (below md), the row has no button: Borrow leads the card's. */}
+              <span className="md:hidden">{borrow}</span>
+              {debt ? <AccountAction href={repayHref(debt)} label={t("Repay")} /> : null}
+              <AccountAction href={menuHrefs.pledge} label={t("Pledge")} />
+              <AccountAction href={menuHrefs.remove} label={t("Remove")} />
+              <AccountAction href={menuHrefs.collect} label={t("Collect")} />
+            </>
+          }
+        />
       }
     />
   )
