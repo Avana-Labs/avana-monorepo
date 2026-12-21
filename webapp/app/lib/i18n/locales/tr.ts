@@ -2525,6 +2525,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "Sandbox'ı kullan",
   "Voice input": "Sesli giriş",
   "Stop listening": "Dinlemeyi durdur",
+  "Explore": "Keşfet",
   "Reads from": "Okuma kaynağı",
   "Resume": "Devam et",
   "Pause": "Duraklat",

@@ -2532,6 +2532,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "В песочницу",
   "Voice input": "Голосовой ввод",
   "Stop listening": "Остановить",
+  "Explore": "Обзор",
   "Reads from": "Читать из",
   "Resume": "Возобновить",
   "Pause": "Пауза",

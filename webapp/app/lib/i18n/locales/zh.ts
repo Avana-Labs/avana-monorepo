@@ -2536,6 +2536,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "使用沙盒",
   "Voice input": "语音输入",
   "Stop listening": "停止聆听",
+  "Explore": "探索",
   "Reads from": "读取来源",
   "Resume": "继续",
   "Pause": "暂停",

@@ -2552,6 +2552,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "サンドボックスを使う",
   "Voice input": "音声入力",
   "Stop listening": "聞き取りを停止",
+  "Explore": "探索",
   "Reads from": "読み取り元",
   "Resume": "再開",
   "Pause": "一時停止",

@@ -2493,6 +2493,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "استخدم بيئة التجربة",
   "Voice input": "إدخال صوتي",
   "Stop listening": "إيقاف الاستماع",
+  "Explore": "استكشف",
   "Reads from": "القراءة من",
   "Resume": "استئناف",
   "Pause": "إيقاف مؤقت",

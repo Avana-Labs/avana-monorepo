@@ -2585,6 +2585,7 @@ const dict: TranslationDictionary = {
   "Use Sandbox": "Sandbox nutzen",
   "Voice input": "Spracheingabe",
   "Stop listening": "Zuhören beenden",
+  "Explore": "Entdecken",
   "Reads from": "Liest von",
   "Resume": "Fortsetzen",
   "Pause": "Pausieren",
