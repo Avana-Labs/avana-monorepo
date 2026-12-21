@@ -71,10 +71,10 @@ export type RouterChain = RouterReads & {
   /** `eth_call` from `account`: the return data, or the revert. */
   call(args: { account: Address } & RouterCall): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown }>
   /**
-   * `eth_simulateV1` of `calls` in order from `account`: the last call's return data, or the first revert. Null when the
+   * `eth_simulateV1` of `calls` in order from `account`: the last call's return data and the gas of them all, or the first revert. Null when the
    * node cannot simulate a batch.
    */
-  simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown } | null>
+  simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex; gasUsed?: bigint } | { ok: false; error: unknown } | null>
   /**
    * Waits, for a bounded time, until `account` has no transaction of its own left to be mined. A call simulated while
    * one is pending is simulated on the state before it, and can revert on the state after it (check 112).

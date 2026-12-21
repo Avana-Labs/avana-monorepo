@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
   ACTION_GAS_UNITS,
+  gasPriceNow,
   loadSandboxSwapFeeUsd,
   sandboxNetworkCostUsd,
-  walletGasPrice,
 } from "@/app/lib/action-system/network-cost"
 
 describe("Sandbox network cost", () => {
@@ -14,21 +14,19 @@ describe("Sandbox network cost", () => {
     expect(await loadSandboxSwapFeeUsd()).toBe(swapFee)
     expect(sandboxNetworkCostUsd("swap", swapFee)).toBe(swapFee)
     expect(sandboxNetworkCostUsd("loop-open", swapFee)).toBeCloseTo(
-      (swapFee * ACTION_GAS_UNITS["loop-open"]) / 180_000,
+      (swapFee * ACTION_GAS_UNITS["loop-open"]) / ACTION_GAS_UNITS.swap,
     )
   })
 })
 
-describe("walletGasPrice", () => {
-  // 17 Dec: a Sepolia WBTC→LINK swap read "< $0.01" while MetaMask paid 1.5 gwei on 785,692 gas.
-  it("adds the wallet's 1.5 gwei tip when the node suggests ~0", () => {
-    expect(walletGasPrice({ maxFeePerGas: 12n, maxPriorityFeePerGas: 0n })).toBe(10n + 1_500_000_000n)
-  })
-  it("keeps a higher node tip", () => {
-    expect(walletGasPrice({ maxFeePerGas: 12_000_000_000n + 3_000_000_000n, maxPriorityFeePerGas: 3_000_000_000n })).toBe(13_000_000_000n)
+describe("gasPriceNow", () => {
+  // S7-25: a withdraw was sent at 0.05 gwei while a fixed 1.5 gwei tip read 27 times that.
+  it("is the base fee plus the node's own tip, with no floor", () => {
+    expect(gasPriceNow({ maxFeePerGas: 60_000_000n + 1_000n, maxPriorityFeePerGas: 1_000n })).toBe(50_001_000n)
+    expect(gasPriceNow({ maxFeePerGas: 12_000_000_000n + 3_000_000_000n, maxPriorityFeePerGas: 3_000_000_000n })).toBe(13_000_000_000n)
   })
   it("uses a legacy gas price as is", () => {
-    expect(walletGasPrice({ gasPrice: 7n })).toBe(7n)
+    expect(gasPriceNow({ gasPrice: 7n })).toBe(7n)
   })
 })
 
