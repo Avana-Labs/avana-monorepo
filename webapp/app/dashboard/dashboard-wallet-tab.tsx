@@ -66,7 +66,7 @@ import {
   buildDashboardWalletBalanceRows,
   selectDashboardWalletValueRows,
   type DashboardWalletBalanceRow,
-} from "@/app/lib/swap-system"
+} from "@/app/lib/swap-system/wallet-balances"
 import type { UserAssetBalance } from "@/app/lib/swap-system"
 import {
   refreshWalletBalances,

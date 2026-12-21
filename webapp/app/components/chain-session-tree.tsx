@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
-import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { ConvexMarketSnapshotHydrators } from "@/app/lib/avana-session/convex-market-snapshot-hydrators"
 import { ChainBorrowPositionsHydrator } from "@/app/lib/avana-session/chain-borrow-positions-hydrator"
 import { ChainLendPositionsHydrator } from "@/app/lib/avana-session/chain-lend-positions-hydrator"
@@ -14,6 +14,8 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { getSiweConvexClient, SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useConvexSiweAuth, useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useOpenGateAuthBootstrap } from "@/app/lib/siwe/use-open-gate-auth-bootstrap"
+import { RoutersSync } from "@/app/lib/routers/routers-sync"
+import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
 import { GUEST_WALLET_ID } from "@/app/lib/data/wallet/profiles"
 import { isPlaywrightTestMode, shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -53,6 +55,9 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
       {live ? <ChainBorrowPositionsHydrator walletId={walletId} /> : null}
       {live ? <ChainLendPositionsHydrator walletId={walletId} /> : null}
       {live && scope.loopMarkets ? <LoopMarketsHydrator /> : null}
+      {/* Here, not beside the Sandbox's sessions: they bring the CoW and Uniswap code, and the Sandbox fills its own swaps. */}
+      <SwapContractsSync />
+      <RoutersSync />
       {children}
     </AvanaSessionsProvider>
   )

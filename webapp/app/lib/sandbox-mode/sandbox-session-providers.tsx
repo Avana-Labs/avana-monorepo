@@ -9,7 +9,7 @@ import {
 } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
-import { SandboxNetValuePublisher } from "@/app/portfolio-2/use-net-value"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import {
   AvanaIdentityContext,
@@ -32,6 +32,14 @@ import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
 import { sandboxSwapCalls } from "./swap-bridge"
 
 const noop = () => undefined
+/**
+ * Draws nothing: it hands the account sheet its net value, which says "loading" until then. It reads through the whole
+ * dashboard, so it comes once the page has loaded, not with every Sandbox page's first script.
+ */
+const SandboxNetValuePublisher = preloadedComponent<{ walletId: string }>(
+  () => import("@/app/portfolio-2/use-net-value").then((module) => module.SandboxNetValuePublisher),
+  () => null,
+)
 const NO_UNREAD: readonly string[] = []
 
 /**

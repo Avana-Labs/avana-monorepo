@@ -1,30 +1,58 @@
 import { isAddress, zeroAddress, type Address } from "viem"
-import { z } from "zod"
 
-const address = z.custom<Address>((value) => typeof value === "string" && isAddress(value) && value !== zeroAddress)
-const id = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+/** Checked by hand, not with zod: this was the only use of it in Portfolio's and Umbrella's scripts, 103 KB for one record. */
 
-const deployment = z.object({
-  chainId: id.positive(),
-  version: z.string().min(1),
-  umbrella: address,
-  rewardsController: address,
-  stakeToken: address,
+export type UmbrellaDeployment = {
+  chainId: number
+  version: string
+  umbrella: Address
+  rewardsController: Address
+  stakeToken: Address
   /** Aave V4 TokenizationSpoke of the hub asset: stakers stake its supply shares. */
-  tokenizationSpoke: address,
-  hub: address,
-  asset: address,
-  assetId: id,
-  spoke: address,
-  riskModule: address,
-  debtReserveId: id,
-  offsetWallet: address,
-})
+  tokenizationSpoke: Address
+  hub: Address
+  asset: Address
+  assetId: number
+  spoke: Address
+  riskModule: Address
+  debtReserveId: number
+  offsetWallet: Address
+}
 
-export type UmbrellaDeployment = z.infer<typeof deployment>
+function deploymentOf(value: unknown): UmbrellaDeployment {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Umbrella deployment: not a record")
+  const record = value as Record<string, unknown>
+  const fail = (field: string): never => {
+    throw new Error(`Umbrella deployment: invalid ${field}`)
+  }
+  const address = (field: string): Address => {
+    const read = record[field]
+    return typeof read === "string" && isAddress(read) && read !== zeroAddress ? read : fail(field)
+  }
+  const id = (field: string, min = 0): number => {
+    const read = record[field]
+    return typeof read === "number" && Number.isSafeInteger(read) && read >= min ? read : fail(field)
+  }
+  const { version } = record
+  return {
+    chainId: id("chainId", 1),
+    version: typeof version === "string" && version.length > 0 ? version : fail("version"),
+    umbrella: address("umbrella"),
+    rewardsController: address("rewardsController"),
+    stakeToken: address("stakeToken"),
+    tokenizationSpoke: address("tokenizationSpoke"),
+    hub: address("hub"),
+    asset: address("asset"),
+    assetId: id("assetId"),
+    spoke: address("spoke"),
+    riskModule: address("riskModule"),
+    debtReserveId: id("debtReserveId"),
+    offsetWallet: address("offsetWallet"),
+  }
+}
 
 /** Reads the public deployment records produced by the Umbrella deployment script. */
 export function umbrellaDeployments(raw: string): UmbrellaDeployment[] {
   const parsed: unknown = JSON.parse(raw)
-  return z.array(deployment).parse(Array.isArray(parsed) ? parsed : [parsed])
+  return (Array.isArray(parsed) ? parsed : [parsed]).map(deploymentOf)
 }

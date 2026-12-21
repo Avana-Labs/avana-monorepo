@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
-import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 
 vi.mock("next/navigation", () => ({

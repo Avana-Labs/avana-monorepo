@@ -18,13 +18,7 @@ import { createRetry, isRefusal, onActionMined, onReadsDue, sharedReader, startF
 import { chainIds } from "@/app/lib/chains"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { SWAP_ASSETS } from "./catalog"
-import {
-  readChainWallet,
-  type BalanceChainClient,
-  type BalanceMarket,
-  type ManifestToken,
-  type WalletLpPosition,
-} from "./chain-wallet-balances"
+import type { BalanceChainClient, BalanceMarket, ManifestToken, WalletLpPosition } from "./chain-wallet-balances"
 import type { UserAssetBalance } from "./contracts"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
@@ -118,6 +112,9 @@ export function useWalletLpPositions(walletId: string | null | undefined): Walle
   return read === null ? NO_LP_POSITIONS : read?.lpPositions
 }
 
+/** The reader and the ABIs it brings: only a page with a chain wallet loads them, never a guest's or the Sandbox's. */
+const loadWalletReader = () => import("./chain-wallet-balances")
+
 type ChainWalletRead = { rows: UserAssetBalance[]; lpPositions: WalletLpPosition[] }
 
 /** The shared chain read of a wallet on the active chain: null when there is nothing to read, undefined while loading. */
@@ -135,6 +132,10 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
     () => undefined,
   )
 
+  // With the page, not after the two answers below, so the read never waits for its code.
+  useEffect(() => {
+    if (key) void loadWalletReader().catch(() => undefined)
+  }, [key])
   useEffect(() => {
     if (!key || !wallet || contracts === undefined || markets === undefined) return
     return startBalanceReads(key, () => readWallet(chainId, wallet, contracts?.tokens ?? [], markets))
@@ -165,6 +166,7 @@ async function readWallet(
     getLogs: reader.getLogs,
     getBlockNumber: () => noting(reader.getBlockNumber()),
   }
+  const { readChainWallet } = await loadWalletReader()
   const read = await readChainWallet({ client, chainId, wallet, tokens, markets, assets: SWAP_ASSETS })
   return { read, complete }
 }

@@ -36,11 +36,10 @@ vi.mock("@/app/components/action-page/borrow-action-page-client", () => {
   }
 })
 
-vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
+vi.mock("@/app/lib/avana-session/chain-sessions-provider", () => ({
   AvanaSessionsProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useBorrowSessionContext,
-  useRewardsSessionContext: () => ({ applyReferralCode: vi.fn(), hasHydratedStorage: false }),
 }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContext }))
 
 afterEach(cleanup)
 
