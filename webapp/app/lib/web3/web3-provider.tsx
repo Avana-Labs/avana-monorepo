@@ -8,7 +8,7 @@ import { WrongNetworkBannerInner } from "@/app/components/wrong-network-banner-i
 import { useWalletSlots } from "@/app/lib/web3/wallet-slots"
 import type { Chain } from "viem"
 import { WagmiProvider, createConfig, useAccount, useDisconnect } from "wagmi"
-import { READ_MULTICALL_BATCH, readTransport, withMulticall } from "@/app/lib/chain/public-client"
+import { chainTransport, READ_MULTICALL_BATCH, withMulticall } from "@/app/lib/chain/public-client"
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query"
 import { getAccount } from "wagmi/actions"
 import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
@@ -41,10 +41,10 @@ const appOrigin = resolveAppOrigin()
 
 /**
  * ConnectKit's recommended config (Family getDefaultConfig). It wires WalletConnect via
- * the project id, registers the mainstream wallets, and — with coinbaseWalletPreference
- * "smartWalletOnly" — offers the Coinbase Smart Wallet without pulling in the legacy
- * Coinbase Wallet SDK, whose analytics beacon (cca-lite.coinbase.com/metrics) otherwise
- * fires on every navigation even for users who never pick Coinbase. The Aave Account
+ * the project id, registers the mainstream wallets, and offers the Coinbase Smart Wallet
+ * (`smartWalletOnly`) with its telemetry off: the SDK otherwise loads an analytics script on
+ * every page, for people who never pick Coinbase too, whose cookie and blocked beacon
+ * (cca-lite.coinbase.com) fill the browser's Issues tab (S7-108). The Aave Account
  * connector (which preloads an app.family.co iframe) is opt-in and left off.
  */
 /** The app's chains, each naming Multicall3 so the wallet's contract reads can share one call. */
@@ -57,12 +57,12 @@ export const wagmiConfig = createConfig(
     appUrl: appOrigin,
     appIcon: `${appOrigin}/avana-icon.png`,
     walletConnectProjectId,
-    coinbaseWalletPreference: "smartWalletOnly",
+    coinbaseWalletPreference: { options: "smartWalletOnly", telemetry: false },
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
     // SPEED (17 Dec): the wallet's reads (balances, allowances, positions) share one request per frame, as the
     // app's own read client does (lib/chain/public-client): one Multicall3 call inside one JSON-RPC batch.
     chains: WAGMI_CHAINS,
-    transports: Object.fromEntries(WAGMI_CHAINS.map((chain) => [chain.id, readTransport(chain.rpcUrls.default.http[0])])),
+    transports: Object.fromEntries(WAGMI_CHAINS.map((chain) => [chain.id, chainTransport(chain.id, chain.rpcUrls.default.http[0])])),
     batch: { multicall: READ_MULTICALL_BATCH },
     // Hydrate wallet state on the client so static generation is preserved.
     ssr: true,

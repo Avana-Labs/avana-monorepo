@@ -33,11 +33,14 @@ const READ_METHODS = new Set([
 
 /**
  * How long an answer is shared, by method: what cannot change (the chain id, a mined receipt, a numbered block) for an
- * hour; the head, fees and reads at the head for 4 s (a third of a Sepolia block). Every user reading the same thing
- * in that window costs the node one call between them, so the node's bill stays flat as users grow.
+ * hour; a read at a numbered block for a minute (only a replaced block changes it, and pages move on by then); the
+ * head, fees and reads at the head for 4 s (a third of a Sepolia block). Every user reading the same thing in that
+ * window costs the node one call between them, so the node's bill stays flat as users grow.
  */
 const STABLE_MS = 3_600_000
+const NUMBERED_MS = 60_000
 const HEAD_MS = 4_000
+const isNumbered = (tag: unknown) => typeof tag === "string" && tag.startsWith("0x")
 function shareMs(method: string, params: unknown, result: unknown): number {
   // The nonce at "pending" moves the moment a wallet sends: never share it, nor a "latest" answer under its key.
   if (method === "eth_getTransactionCount") return 1_000
@@ -47,8 +50,9 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   if (method === "eth_getBlockByHash") return STABLE_MS
   if (method === "eth_getBlockByNumber") {
     const tag = Array.isArray(params) ? params[0] : undefined
-    return typeof tag === "string" && tag.startsWith("0x") ? STABLE_MS : HEAD_MS
+    return isNumbered(tag) ? STABLE_MS : HEAD_MS
   }
+  if (method === "eth_call" || method === "eth_getBalance") return isNumbered(Array.isArray(params) && params[1]) ? NUMBERED_MS : HEAD_MS
   return HEAD_MS
 }
 
@@ -100,9 +104,14 @@ function allowed(visitor: string, calls: number, now = Date.now()): boolean {
   return v.calls <= CALLS_PER_MINUTE
 }
 
+/** A node that does not have the block asked for yet: the next one may, and this one will in a moment. */
+function isBehind(reply: Reply | null): boolean {
+  return /header not found|unknown block|block not found|after last accepted block/i.test(JSON.stringify(reply?.error ?? "").slice(0, 300))
+}
+
 /** An upstream answer to try the next node for: a rate limit, a server error, or a refusal by plan limits. */
 function unusable(status: number, reply: Reply | null): boolean {
-  if (status === 429 || status >= 500 || status === 401 || status === 403 || reply === null) return true
+  if (status === 429 || status >= 500 || status === 401 || status === 403 || reply === null || isBehind(reply)) return true
   const message = JSON.stringify(reply.error ?? "").slice(0, 300)
   // A node that does not know a method (a free node without eth_simulateV1) hands over to the next one.
   if ((reply.error as { code?: unknown } | undefined)?.code === -32601) return true
@@ -130,8 +139,8 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
         cooling.delete(url)
         return reply!
       }
-      // A node that lacks a method is not down: only failures and rate limits send it to cool down.
-      if ((reply?.error as { code?: unknown } | undefined)?.code !== -32601) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      // A node that lacks a method or a new block is not down: only failures and rate limits send it to cool down.
+      if ((reply?.error as { code?: unknown } | undefined)?.code !== -32601 && !isBehind(reply)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch {
       // This node is down or slow: passed over for a while, and the next one asked.
@@ -156,7 +165,8 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   shared.set(key, entry)
   answer.then(
     (reply) => {
-      if (reply.error !== undefined) entry.until = Date.now() + ERROR_SHARE_MS
+      if (isBehind(reply)) entry.until = 0
+      else if (reply.error !== undefined) entry.until = Date.now() + ERROR_SHARE_MS
       else entry.until = Date.now() + shareMs(method, call.params, reply.result)
     },
     () => shared.delete(key),

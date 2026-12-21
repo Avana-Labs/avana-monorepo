@@ -52,7 +52,7 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
       {live ? <ConvexMarketSnapshotHydrators scope={scope} /> : null}
       {live ? <ChainBorrowPositionsHydrator walletId={walletId} /> : null}
       {live ? <ChainLendPositionsHydrator walletId={walletId} /> : null}
-      {live && scope.loopMarkets ? <LoopMarketsHydrator walletId={walletId} /> : null}
+      {live && scope.loopMarkets ? <LoopMarketsHydrator /> : null}
       {children}
     </AvanaSessionsProvider>
   )

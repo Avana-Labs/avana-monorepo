@@ -106,6 +106,39 @@ describe("browser RPC relay", () => {
     expect(upstream).toHaveBeenCalledTimes(2)
   })
 
+  // S7-107: the page reads at the block that mined an action, and a load-balanced node may not have it for a moment.
+  it("asks the next node for a block the first does not have yet, without setting the first aside", async () => {
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async (url: string) =>
+      url.startsWith("https://free.test")
+        ? new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32000, message: "header not found" } }))
+        : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })),
+    )
+    const at = (id: number) => ({ jsonrpc: "2.0", id, method: "eth_call", params: [{ to: `0x${id}` }, "0x64"] })
+    expect(await (await POST(call(at(1)), ctx)).json()).toMatchObject({ result: "0x1" })
+    await POST(call(at(2)), ctx)
+    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key", "https://free.test/", "https://node.test/key"])
+  })
+
+  it("does not share the refusal of a block no node has yet", async () => {
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32000, message: "header not found" } })))
+    const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "0x64"] }
+    expect(await (await POST(call(body), ctx)).json()).toMatchObject({ error: { code: -32000 } })
+    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })))
+    expect(await (await POST(call(body), ctx)).json()).toMatchObject({ result: "0x1" })
+  })
+
+  it("shares a read at a numbered block for a minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const { POST } = await import("../route")
+    const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "0x64"] }
+    await POST(call(body), ctx)
+    vi.setSystemTime(Date.now() + 50_000)
+    await POST(call(body), ctx)
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
   it("refuses an oversized batch without spending the visitor's minute", async () => {
     const { POST } = await import("../route")
     const big = Array.from({ length: 51 }, (_, i) => ({ jsonrpc: "2.0", id: i, method: "eth_chainId" }))

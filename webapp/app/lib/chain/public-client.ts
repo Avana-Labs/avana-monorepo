@@ -1,5 +1,6 @@
-import { createPublicClient, http, type Chain, type PublicClient } from "viem"
+import { createPublicClient, fallback, http, type Chain, type PublicClient, type Transport } from "viem"
 import { APP_CHAINS } from "@/app/lib/web3/target-chain"
+import { PUBLIC_NODES } from "@/lib/public-nodes.mjs"
 
 /**
  * Multicall3, at the same address on Ethereum, Base, their test networks and the local nodes (services/common
@@ -21,6 +22,44 @@ export const READ_MULTICALL_BATCH = { batchSize: 16_384, wait: READ_BATCH_WAIT_M
 /** A read transport that sends the window's requests as one POST (the relay takes up to 50 a batch). */
 export const readTransport = (url: string | undefined) =>
   http(url, { batch: { wait: READ_BATCH_WAIT_MS, batchSize: 40 } })
+
+/** How long the public node may take before the relay is asked: it answers in well under a second. */
+const PUBLIC_NODE_TIMEOUT_MS = 4_000
+/** A public node that failed or rate limited is passed over this long, so a down node does not slow every read. */
+const PUBLIC_NODE_COOLDOWN_MS = 30_000
+const coolingUntil = new Map<string, number>()
+
+/** A public node's transport, skipped for a while after it is down, slow or over its limit. */
+function publicNode(url: string): Transport {
+  const direct = http(url, { batch: { wait: READ_BATCH_WAIT_MS, batchSize: 40 }, timeout: PUBLIC_NODE_TIMEOUT_MS, retryCount: 0 })
+  return (options) => {
+    const transport = direct({ ...options, timeout: PUBLIC_NODE_TIMEOUT_MS })
+    return {
+      ...transport,
+      request: (async (args: never, requestOptions: never) => {
+        if ((coolingUntil.get(url) ?? 0) > Date.now()) throw new Error("Public node cooling down")
+        try {
+          return await transport.request(args, requestOptions)
+        } catch (error) {
+          // Only a node that did not serve the request rests: a refused call (a revert, an old block) is an answer.
+          const { name, code } = error as { name?: string; code?: number }
+          if (name === "HttpRequestError" || name === "TimeoutError" || code === -32005) coolingUntil.set(url, Date.now() + PUBLIC_NODE_COOLDOWN_MS)
+          throw error
+        }
+      }) as typeof transport.request,
+    }
+  }
+}
+
+/**
+ * How the browser reads a chain: from its keyless public node when it has one, and through the app's relay when that
+ * node fails or lacks what is asked (viem's `fallback`; a revert is an answer and is not asked twice). A visitor's reads
+ * then cost neither the paid node nor a server function. `url` is the relay (`chainRpcUrl`).
+ */
+export function chainTransport(chainId: number, url: string | undefined): Transport {
+  const node = typeof window === "undefined" ? undefined : PUBLIC_NODES[chainId]
+  return node ? fallback([publicNode(node), readTransport(url)], { retryCount: 1 }) : readTransport(url)
+}
 
 const clients = new Map<number, PublicClient>()
 
@@ -49,7 +88,7 @@ export function chainPublicClient(chainId: number): PublicClient | null {
   if (!chain || !url) return null
   const client = createPublicClient({
     chain: withMulticall(chain),
-    transport: readTransport(url),
+    transport: chainTransport(chainId, url),
     // One request per window of reads (see READ_BATCH_WAIT_MS) and one head check per block, not every 4 s.
     batch: { multicall: READ_MULTICALL_BATCH },
     pollingInterval: blockPollMs(chainId),

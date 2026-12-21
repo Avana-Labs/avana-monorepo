@@ -332,18 +332,19 @@ describe("readWalletLpPositions on a Uniswap v4 market", () => {
   it("finds an NFT minted outside Avana in recent windows when the RPC refuses a scan from block 0", async () => {
     const calls: { fromBlock: bigint; toBlock?: bigint }[] = []
     let latest = 120_000n
+    let owned = [transfer(12n)]
     const client: BalanceChainClient = {
       getBalance: async () => 0n,
       getBlockNumber: async () => latest,
       getLogs: (async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock?: bigint }) => {
         calls.push({ fromBlock, toBlock })
         if (fromBlock === 0n) throw new Error("block range exceeds 10000")
-        return toBlock !== undefined && fromBlock <= 119_990n && 119_990n <= toBlock ? [transfer(12n)] : []
+        return toBlock !== undefined && fromBlock <= 119_990n && 119_990n <= toBlock ? owned : []
       }) as unknown as BalanceChainClient["getLogs"],
       readContract: async ({ address, functionName }) => {
         const a = address.toLowerCase()
         if (functionName === "POSITION_MANAGER" && a === V4_VAULT) return V4_NPM
-        if (functionName === "balanceOf" && a === V4_NPM) return 1n
+        if (functionName === "balanceOf" && a === V4_NPM) return BigInt(owned.length)
         if (functionName === "ownerOf" && a === V4_NPM) return WALLET
         if (functionName === "positionInfo" && a === V4_VAULT) return [POOL_ID, -887272, 887272, 1_000_000n]
         if (functionName === "routeOf" && a === RISK) return 1n
@@ -362,10 +363,15 @@ describe("readWalletLpPositions on a Uniswap v4 market", () => {
     expect(windows[0]).toEqual({ fromBlock: 70_001n, toBlock: 75_000n })
     expect(windows.at(-1)).toEqual({ fromBlock: 115_001n, toBlock: 120_000n })
 
-    // The next block reads only the new blocks, and keeps the NFT found before.
+    // The known NFT is the wallet's whole balance: the next block scans nothing.
     calls.length = 0
     latest = 120_003n
     expect((await read()).map((position) => position.tokenId)).toEqual([12n])
-    expect(calls).toEqual([{ fromBlock: 120_001n, toBlock: 120_003n }])
+    expect(calls).toEqual([])
+
+    // One more NFT: only the blocks since the last scan are read, 64 of them again in case one was replaced.
+    owned = [transfer(12n), transfer(13n)]
+    expect((await read()).map((position) => position.tokenId)).toEqual([12n, 13n])
+    expect(calls).toEqual([{ fromBlock: 119_936n, toBlock: 120_003n }])
   })
 })
