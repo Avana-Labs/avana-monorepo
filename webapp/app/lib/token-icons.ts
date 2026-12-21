@@ -339,6 +339,7 @@ const TOKEN_MAP: Record<string, TokenIconMeta> = {
 /** Canonical uppercase symbols → user-facing ticker casing. */
 const DISPLAY_SYMBOL_ALIASES: Record<string, string> = {
   CRVUSD: "crvUSD",
+  FRXUSD: "frxUSD",
   WSTETH: "wstETH",
   STETH: "stETH",
   CBETH: "cbETH",
