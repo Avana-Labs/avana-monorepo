@@ -3,9 +3,11 @@
 // Made-up chart history on Ethereum Sepolia, whose real samples cover only hours (lib/seedHistory.ts builds it). Run
 // once, after the deployment's rows are sampled:
 //   npx convex run seed/sepoliaHistory:run '{"chainId":11155111}'
-// Each charted scope gets daily buckets back 90 days and hourly buckets back 10 days, strictly before its first stored
-// real sample of each resolution, as `live` rows marked `seeded: true` (block 0). A stored row is never touched and the
-// samples imported later continue after them; an import of the same bucket would replace the row with the real one.
+// Each charted scope gets daily buckets back 90 days and hourly buckets back 10 days, strictly before the real sample it
+// joins in each resolution, as `live` rows marked `seeded: true` (block 0). It joins its first real sample, or, when its
+// supply or debt was still under half of today's then, the sample from which it no longer was: the real samples before
+// that one are covered, each kept whole on its row (`real`). No other stored row is touched, and the samples imported
+// later continue after them; an import of the same bucket would replace the row with the real one.
 // Scopes: each Hub asset (the Lend charts; the Borrow asset page's supplied and utilization), the Spoke slice of each
 // CDP debt reserve (the Borrow asset page's borrowed), each market (the Borrow pool and Loop heroes) and each pool whose
 // first real day has swap fees and whose pre-listing history is imported (the Fee APR figures and the Loop rate
@@ -16,16 +18,17 @@
 // stopped run resumes where it stopped; the chain's mark turns done once every scope is marked, and later runs change
 // nothing. Any chain but 11155111, and a deployments row that is not Sepolia's, is refused.
 //   npx convex run seed/sepoliaHistory:remove '{"chainId":11155111}'
-// deletes the rows still marked seeded (an import that replaced one made it real) and the marks.
+// puts the covered real samples back, and deletes the other rows still marked seeded (an import that replaced one made
+// it real) and the marks. The Convex variable MARKET_FIXTURES=off refuses every later `run`; `remove` works either way.
 
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
 import { type StoredPoint, type Values, combineSources } from "../lib/charts.ts";
 import { chainMarketKey, poolSeriesKey } from "../lib/format.ts";
 import { hubAssetKey } from "../lib/pages.ts";
-import { type SeedBucket, type SeedKind, SEED_CHAIN_IDS, poolJoin, seedHubAsset, seedMarket, seedPool, seedRefusal, seedSlice, seedWindow } from "../lib/seedHistory.ts";
+import { type SeedBucket, type SeedKind, SEED_CHAIN_IDS, activeFrom, poolJoin, seedHubAsset, seedMarket, seedPool, seedRefusal, seedSlice, seedWindow } from "../lib/seedHistory.ts";
 import { poolAddressOfKey } from "../poolBalances.ts";
 
 const DAY = 86_400;
@@ -126,6 +129,36 @@ async function firstReal(ctx: MutationCtx, kind: SeedKind, scopeKey: string, res
   return first === undefined ? null : { bucketStart: first, values: combineSources(kind, rows).get(first) ?? {} };
 }
 
+interface Join {
+  readonly hour: First | null;
+  readonly day: First | null;
+  /** True when the scope joins later than its first real sample: the real rows before the join are covered. */
+  readonly covers: boolean;
+}
+
+/** Where a scope joins its real samples (see the file comment). `current` is `metric` on the scope's row now. */
+async function joinOf(ctx: MutationCtx, kind: SeedKind, scopeKey: string, metric: string, current: bigint, now: number): Promise<Join> {
+  const [hour, day] = await Promise.all([firstReal(ctx, kind, scopeKey, "hour"), firstReal(ctx, kind, scopeKey, "day")]);
+  const start = hour?.values ?? day?.values;
+  if (start === undefined || BigInt(start[metric] ?? "0") * 2n >= current) return { hour, day, covers: false };
+  const from = async (resolution: "hour" | "day"): Promise<First> => {
+    const rows = await ctx.db.query("series").withIndex("by_scope", (q) => q.eq("scopeKind", kind).eq("scopeKey", scopeKey).eq("resolution", resolution)).collect();
+    const real = [...combineSources(kind, rows.filter((r) => r.seeded !== true) as StoredPoint[])].map(([bucketStart, values]) => ({ bucketStart, values }));
+    // Without a sample at today's level yet, it joins its row now, at the bucket under way.
+    const under = resolution === "hour" ? 3_600 : DAY;
+    return activeFrom(real, metric, current) ?? { bucketStart: Math.floor(now / under) * under, values: {} };
+  };
+  const [h, d] = await Promise.all([from("hour"), from("day")]);
+  return { hour: h, day: d, covers: true };
+}
+
+/** The values a scope joins at: the joined sample's, or null when there is none or it is still to be stored. */
+const joinValues = (j: Join): Values | undefined => [j.hour?.values, j.day?.values].find((v) => v !== undefined && Object.keys(v).length > 0);
+
+/** A Hub asset joins on what it lent out, or on what it holds while nothing is borrowed. */
+const hubJoinOf = (ctx: MutationCtx, a: Doc<"hubAssets">, now: number) =>
+  BigInt(a.owed) > 0n ? joinOf(ctx, "hubAsset", hubAssetKey(a), "owed", BigInt(a.owed), now) : joinOf(ctx, "hubAsset", hubAssetKey(a), "added", BigInt(a.added), now);
+
 /**
  * Where scopes without a stored real sample stop: the Hub assets' first real hourly sample (every sampled scope is read
  * at the same block, and a Hub asset is listed before anything that uses it), else their first real day, else the
@@ -155,41 +188,50 @@ async function poolHistoryImported(ctx: MutationCtx, t: Extract<Target, { kind: 
 }
 
 /** The buckets one scope gets: none when its real samples already cover the window, or for a pool without real fees. */
-async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: number; readonly now: number }): Promise<SeedBucket[]> {
-  const [hour, day] = await Promise.all([firstReal(ctx, t.kind, t.scopeKey, "hour"), firstReal(ctx, t.kind, t.scopeKey, "day")]);
-  const window = seedWindow({ hour: hour?.bucketStart ?? null, day: day?.bucketStart ?? null }, plan.cutoff, plan.now);
-  const join = hour?.values ?? day?.values;
+async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: number; readonly now: number }): Promise<{ readonly buckets: SeedBucket[]; readonly covers: boolean }> {
+  const windowOf = (j: Pick<Join, "hour" | "day">) => seedWindow({ hour: j.hour?.bucketStart ?? null, day: j.day?.bucketStart ?? null }, plan.cutoff, plan.now);
   switch (t.kind) {
-    case "hubAsset":
-      return seedHubAsset({ scopeKey: t.scopeKey, join: join ?? hubAssetValues(t.asset), rateCurve: t.asset.rateCurve, liquidityFeeBps: t.asset.liquidityFeeBps, window });
+    case "hubAsset": {
+      const j = await hubJoinOf(ctx, t.asset, plan.now);
+      return {
+        buckets: seedHubAsset({ scopeKey: t.scopeKey, join: joinValues(j) ?? hubAssetValues(t.asset), rateCurve: t.asset.rateCurve, liquidityFeeBps: t.asset.liquidityFeeBps, window: windowOf(j) }),
+        covers: j.covers,
+      };
+    }
     case "hubAssetSpoke": {
       // The slice walks with its Hub asset, joined where the Hub asset joins.
       const hubKey = hubAssetKey(t.asset);
-      const [hubHour, hubDay] = await Promise.all([firstReal(ctx, "hubAsset", hubKey, "hour"), firstReal(ctx, "hubAsset", hubKey, "day")]);
+      const hub = await hubJoinOf(ctx, t.asset, plan.now);
       const s = t.slice;
       const current = { added: s.added, addedShares: s.addedShares, owed: s.owed, drawnShares: s.drawnShares, premiumShares: s.premiumShares, deficit: s.deficit, addCap: s.addCap, drawCap: s.drawCap };
-      return seedSlice({ hubKey, hubJoin: hubHour?.values ?? hubDay?.values ?? hubAssetValues(t.asset), join: join ?? current, window });
+      const own = await joinOf(ctx, t.kind, t.scopeKey, "owed", BigInt(s.owed), plan.now);
+      return { buckets: seedSlice({ hubKey, hubJoin: joinValues(hub) ?? hubAssetValues(t.asset), join: joinValues(own) ?? current, window: windowOf(own) }), covers: own.covers };
     }
     case "market": {
       const m = t.market;
       const current = { suppliedUnits: m.suppliedUnits, acceptedPrice: m.acceptedPrice, suppliedUsd8: m.suppliedUsd8, debtUsd8: t.debt.usd8.toString(10), borrowers: String(t.debt.borrowers) };
-      return seedMarket({ scopeKey: t.scopeKey, join: join ?? current, collateralFactorBps: m.collateralFactorBps, window });
+      const j = await joinOf(ctx, t.kind, t.scopeKey, "suppliedUsd8", BigInt(m.suppliedUsd8), plan.now);
+      return { buckets: seedMarket({ scopeKey: t.scopeKey, join: joinValues(j) ?? current, collateralFactorBps: m.collateralFactorBps, window: windowOf(j) }), covers: j.covers };
     }
     case "pool": {
       // A pool joins its real swaps only: without them its fee APR is 0, and its price would be made up too.
-      if (!hour || !(await poolHistoryImported(ctx, t))) return [];
+      const [hour, day] = await Promise.all([firstReal(ctx, "pool", t.scopeKey, "hour"), firstReal(ctx, "pool", t.scopeKey, "day")]);
+      if (!hour || !(await poolHistoryImported(ctx, t))) return { buckets: [], covers: false };
       const firstDay = await ctx.db
         .query("series")
         .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", t.scopeKey).eq("resolution", "hour").gte("bucketStart", hour.bucketStart).lt("bucketStart", hour.bucketStart + DAY))
         .collect();
       const j = poolJoin(combineSources("pool", firstDay.filter((r) => r.seeded !== true)), plan.now);
-      return j ? seedPool({ scopeKey: t.scopeKey, join: j, window }) : [];
+      return { buckets: j ? seedPool({ scopeKey: t.scopeKey, join: j, window: windowOf({ hour, day }) }) : [], covers: false };
     }
   }
 }
 
-/** Inserts the buckets no stored row holds yet; returns how many it wrote and the bound of their starts. */
-async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: readonly SeedBucket[]): Promise<{ readonly written: number; readonly until: number }> {
+/**
+ * Inserts the buckets no stored row holds yet and, when `covers`, writes over the scope's own live rows of the others,
+ * each keeping its real values; returns how many it wrote and the bound of their starts.
+ */
+async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: readonly SeedBucket[], covers: boolean): Promise<{ readonly written: number; readonly until: number }> {
   let written = 0;
   let until = 0;
   for (const resolution of ["hour", "day"] as const) {
@@ -202,9 +244,12 @@ async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: read
       .withIndex("by_scope", (q) => q.eq("scopeKind", t.kind).eq("scopeKey", t.scopeKey).eq("resolution", resolution).gte("bucketStart", from).lt("bucketStart", to))
       .collect();
     const taken = new Set(stored.map((r) => r.bucketStart));
+    const live = new Map(stored.filter((r) => r.source === "live" && r.seeded !== true).map((r) => [r.bucketStart, r]));
     for (const b of list) {
-      if (taken.has(b.bucketStart)) continue;
-      await ctx.db.insert("series", { chainId, scopeKind: t.kind, scopeKey: t.scopeKey, resolution, bucketStart: b.bucketStart, source: "live", blockNumber: "0", values: b.values, seeded: true });
+      const own = live.get(b.bucketStart);
+      if (own && covers) await ctx.db.patch(own._id, { blockNumber: "0", values: b.values, seeded: true, real: { blockNumber: own.blockNumber, values: own.values } });
+      else if (taken.has(b.bucketStart)) continue;
+      else await ctx.db.insert("series", { chainId, scopeKind: t.kind, scopeKey: t.scopeKey, resolution, bucketStart: b.bucketStart, source: "live", blockNumber: "0", values: b.values, seeded: true });
       written++;
       until = Math.max(until, b.bucketStart + 1);
     }
@@ -253,9 +298,9 @@ export const seedBatch = internalMutation({
     let skipped = 0;
     for (const t of all) {
       if (marked.has(markOf(t)) || !wanted.has(t.kind)) continue;
-      const buckets = await planScope(ctx, t, { cutoff, now });
+      const { buckets, covers } = await planScope(ctx, t, { cutoff, now });
       if (writes > 0 && writes + buckets.length + 1 > MAX_WRITES) break;
-      const { written, until } = await write(ctx, chainId, t, buckets);
+      const { written, until } = await write(ctx, chainId, t, buckets, covers);
       await ctx.db.insert("seededHistory", { chainId, key: markOf(t), status: written > 0 ? "seeded" : "skipped", rows: written, ...(written > 0 ? { until } : {}), updatedAt: Date.now() });
       marked.add(markOf(t));
       writes += written + 1;
@@ -292,7 +337,7 @@ export const run = internalAction({
   },
 });
 
-/** Deletes the made-up rows of whole scopes, at most `MAX_WRITES` a call, and their marks; the chain's mark last. */
+/** Deletes the made-up rows of whole scopes (or puts the real sample they cover back), at most `MAX_WRITES` a call, and their marks; the chain's mark last. */
 export const removeBatch = internalMutation({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }): Promise<{ readonly deleted: number; readonly done: boolean }> => {
@@ -305,20 +350,23 @@ export const removeBatch = internalMutation({
       const kind = mark.key.slice(0, split);
       const scopeKey = mark.key.slice(split + 1);
       const until = mark.until;
-      const ids: Id<"series">[] = [];
+      const rowsToClear: Doc<"series">[] = [];
       if (until !== undefined) {
         for (const resolution of ["hour", "day"] as const) {
           const rows = await ctx.db
             .query("series")
             .withIndex("by_scope", (q) => q.eq("scopeKind", kind).eq("scopeKey", scopeKey).eq("resolution", resolution).lt("bucketStart", until))
             .collect();
-          for (const r of rows) if (r.seeded === true) ids.push(r._id);
+          for (const r of rows) if (r.seeded === true) rowsToClear.push(r);
         }
       }
-      if (deleted > 0 && deleted + ids.length + 1 > MAX_WRITES) return { deleted, done: false };
-      for (const id of ids) await ctx.db.delete(id);
+      if (deleted > 0 && deleted + rowsToClear.length + 1 > MAX_WRITES) return { deleted, done: false };
+      for (const r of rowsToClear) {
+        if (r.real) await ctx.db.patch(r._id, { blockNumber: r.real.blockNumber, values: r.real.values, seeded: undefined, real: undefined });
+        else await ctx.db.delete(r._id);
+      }
       await ctx.db.delete(mark._id);
-      deleted += ids.length;
+      deleted += rowsToClear.length;
     }
     const chain = marks.find((m) => m.key === CHAIN_MARK);
     if (chain) await ctx.db.delete(chain._id);

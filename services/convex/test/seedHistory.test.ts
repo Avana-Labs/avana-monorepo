@@ -11,6 +11,7 @@ import {
   RATE_MOVE_BPS,
   SEED_DAYS,
   SUPPLY_WALK,
+  activeFrom,
   ease,
   poolJoin,
   seedHubAsset,
@@ -72,6 +73,17 @@ describe("chain allowlist", () => {
     expect(seedRefusal(11_155_111, null)).toMatch(/no deployments row/);
     expect(seedRefusal(11_155_111, { chainSlug: "ethereum", explorerUrl: "https://etherscan.io" })).toMatch(/not "sepolia"/);
     expect(seedRefusal(11_155_111, { chainSlug: "sepolia", explorerUrl: "https://etherscan.io" })).toMatch(/not a Sepolia explorer/);
+  });
+});
+
+describe("where a scope joins", () => {
+  const at = (bucketStart: number, owed: string) => ({ bucketStart, values: { owed } });
+  it("joins where today's amount began, or at the first sample when nothing is there today", () => {
+    const rows = [at(0, "0"), at(1, "100"), at(2, "0"), at(3, "60"), at(4, "90")];
+    expect(activeFrom(rows, "owed", 100n)?.bucketStart).toBe(3);
+    expect(activeFrom(rows, "owed", 1_000n)).toBeNull();
+    expect(activeFrom(rows, "owed", 0n)?.bucketStart).toBe(0);
+    expect(activeFrom([], "owed", 5n)).toBeNull();
   });
 });
 

@@ -17,7 +17,11 @@
 // - market: collateral walks; debt = loan-to-value × collateral, the ratio walking below 95 % of the collateral factor;
 // - pool: swap fees per hour around the pool's first real day, at its first real price and liquidity;
 // - prices, indexes, accrued fees, deficits, caps and counts keep their join value, and a value that is zero at the
-//   join stays zero.
+//   join stays zero. So a scope joins where its real amount became what it is (`activeFrom`), not at its first sample:
+//   a market nobody had used for its first days would otherwise show 90 flat days and then a step.
+//
+// THE SWITCH: with the Convex variable MARKET_FIXTURES=off nothing here can be written (`seedRefusal`). The web app's
+// half is webapp/app/lib/market-fixtures.ts, whose comment lists how to turn off and how to delete both.
 
 import type { DecimalString } from "@avana/services-common/export";
 import { bucketStart } from "@avana/services-common/series";
@@ -54,6 +58,7 @@ export interface SeedBucket {
  * its deployments row must be Sepolia's.
  */
 export function seedRefusal(chainId: number, deployment: { readonly chainSlug: string; readonly explorerUrl: string } | null): string | null {
+  if (process.env.MARKET_FIXTURES === "off") return "MARKET_FIXTURES is off: this deployment carries no made-up figures";
   const mainnet = MAINNETS[chainId];
   if (mainnet !== undefined) return `chain ${chainId} is ${mainnet} mainnet: made-up history is written on Ethereum Sepolia (11155111) only`;
   if (!SEED_CHAIN_IDS.has(chainId)) return `chain ${chainId} is not Ethereum Sepolia (11155111), the only chain made-up history is written on`;
@@ -165,6 +170,20 @@ export function seedWindow(first: { readonly hour: number | null; readonly day: 
     dayFrom: bucketStart(now - SEED_DAYS * DAY, "day"),
     dayCutoff,
   };
+}
+
+/**
+ * The first of a scope's real buckets (oldest first) from which `metric` stays at half of `current` or more: where the
+ * amount shown today began. Null when no stored bucket has it yet. The scope's first bucket when `current` is zero.
+ */
+export function activeFrom<B extends { readonly values: Values }>(buckets: readonly B[], metric: string, current: bigint): B | null {
+  if (current === 0n) return buckets[0] ?? null;
+  let from: B | null = null;
+  for (let i = buckets.length - 1; i >= 0; i--) {
+    if (big(buckets[i]!.values[metric]) * 2n < current) break;
+    from = buckets[i]!;
+  }
+  return from;
 }
 
 interface Slot {

@@ -292,6 +292,8 @@ export default defineSchema({
      * real sample. Every reader treats it as history; an import of the same bucket replaces it with the real row.
      */
     seeded: v.optional(v.boolean()),
+    /** On a made-up bucket written over a real one (the scope was still empty then): the real one, put back by `remove`. */
+    real: v.optional(v.object({ blockNumber: dec, values: v.record(v.string(), dec) })),
   })
     .index("by_scope", ["scopeKind", "scopeKey", "resolution", "bucketStart"])
     .index("by_bucket", ["scopeKind", "scopeKey", "resolution", "bucketStart", "source"])
