@@ -92,22 +92,26 @@ export function NetworkNotice({
       data-testid="network-notice"
       className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12"
     >
-      <div className="mx-auto flex max-w-[1152px] flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
-        <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
-          {text}
-        </span>
-        {mode === "sandbox" && onTryTestnet ? (
-          <button
-            type="button"
-            onClick={onTryTestnet}
-            data-testid="network-notice-try-testnet"
-            className="tap-area-y relative inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
-            {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
-            <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
-          </button>
-        ) : null}
+      {/* The text and its link wrap together; the close button keeps its own place beside them, never a line of its
+          own (S7-126). */}
+      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 max-sm:flex-1 max-sm:pl-7">
+          <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+            {text}
+          </span>
+          {mode === "sandbox" && onTryTestnet ? (
+            <button
+              type="button"
+              onClick={onTryTestnet}
+              data-testid="network-notice-try-testnet"
+              className="tap-area-y relative inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
+              {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
+              <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
+            </button>
+          ) : null}
+        </div>
         <button
           type="button"
           onClick={onDismiss}

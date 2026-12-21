@@ -77,6 +77,16 @@ describe("the gap under the network notice", () => {
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("hidden")
   })
 
+  // S7-126 (Josue): at 375 the × dropped onto a third line of its own.
+  it("keeps the close button beside the words, outside the part that wraps", () => {
+    renderSlot("sandbox")
+    const close = screen.getByRole("button", { name: "Dismiss" })
+    const words = screen.getByRole("status").parentElement!
+    expect(words.className).toContain("flex-wrap")
+    expect(words.contains(close)).toBe(false)
+    expect(close.parentElement!.className).not.toContain("flex-wrap")
+  })
+
   it("/swap keeps its own layout", () => {
     nav.pathname = "/swap"
     renderSlot("sandbox")
