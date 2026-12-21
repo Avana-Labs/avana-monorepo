@@ -172,8 +172,14 @@ export function resetAppSettingsForTests(): void {
   listeners.clear()
 }
 
+/**
+ * Settings kept on this device only: the wallet profile's preferences validator has no field for them, so a save that
+ * carried them would be refused whole, and a profile never resets them.
+ */
+type DeviceOnlyKey = "askAiVoice" | "askAiMemory"
+
 /** The settings fields of the Convex wallet profile's preferences (slippage 0 is Auto). */
-export type RemoteAppSettings = Omit<AppSettings, "slippageBps"> & { slippageBps: number }
+export type RemoteAppSettings = Omit<AppSettings, "slippageBps" | DeviceOnlyKey> & { slippageBps: number }
 
 const REMOTE_KEYS = [
   "compactNumbers",
@@ -186,11 +192,23 @@ const REMOTE_KEYS = [
 ] as const
 
 export function toRemoteAppSettings(settings: AppSettings): RemoteAppSettings {
-  return { ...settings, slippageBps: settings.slippageBps ?? 0 }
+  const { askAiVoice: _voice, askAiMemory: _memory, ...synced } = settings
+  return { ...synced, slippageBps: settings.slippageBps ?? 0 }
 }
 
-/** The settings a profile holds, or null when it holds none of them yet (then the local ones seed it). */
-export function fromRemoteAppSettings(preferences: Record<string, unknown> | null | undefined): AppSettings | null {
+/**
+ * The settings a profile holds, or null when it holds none of them yet (then the local ones seed it). The device-only
+ * ones keep their value on this device.
+ */
+export function fromRemoteAppSettings(
+  preferences: Record<string, unknown> | null | undefined,
+  device: Pick<AppSettings, DeviceOnlyKey> = getAppSettings(),
+): AppSettings | null {
   if (!preferences || !REMOTE_KEYS.some((key) => preferences[key] !== undefined)) return null
-  return normalizeAppSettings({ ...preferences, slippageBps: preferences.slippageBps === 0 ? null : preferences.slippageBps })
+  return normalizeAppSettings({
+    ...preferences,
+    slippageBps: preferences.slippageBps === 0 ? null : preferences.slippageBps,
+    askAiVoice: device.askAiVoice,
+    askAiMemory: device.askAiMemory,
+  })
 }

@@ -59,6 +59,14 @@ describe("app settings", () => {
     expect(fromRemoteAppSettings({ theme: "dark" })).toBeNull()
     expect(fromRemoteAppSettings({ slippageBps: 0, compactNumbers: false })).toMatchObject({ slippageBps: null, compactNumbers: false })
   })
+
+  it("sends only fields the profile's preferences validator accepts, and keeps device-only ones on a pull", () => {
+    // The Convex validator (services/convex lib/preferences.ts) refuses a save with any other field.
+    const accepted = ["compactNumbers", "slippageBps", "deadlineMinutes", "oneApprovalPerToken", "alerts", "askAiModel", "askAiAaveData"]
+    expect(Object.keys(toRemoteAppSettings({ ...DEFAULT_APP_SETTINGS, askAiVoice: false, askAiMemory: true })).sort()).toEqual(accepted.sort())
+    setAppSettings({ askAiVoice: false, askAiMemory: true })
+    expect(fromRemoteAppSettings({ compactNumbers: false })).toMatchObject({ compactNumbers: false, askAiVoice: false, askAiMemory: true })
+  })
 })
 
 describe("compact numbers", () => {
