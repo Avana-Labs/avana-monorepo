@@ -18,11 +18,15 @@ export const ASK_AI_CONFIG = {
   // "none" (openai-responses-language-model.ts), so it never reached OpenAI —
   // it only produced an "unsupported feature" warning on every turn.
   reasoningEffort: "medium",
+  // The fast tier (greetings, prices, pools, how Avana works) thinks briefly: medium effort held every answer back
+  // several seconds before its first word, then the whole reply landed at once.
+  fastReasoningEffort: "low",
   textVerbosity: "medium",
   maxToolSteps: 5,
   recentMessageLimit: 8,
   ragResultLimit: 6,
-  streamThrottleMs: 250,
+  // How often streamed words are written for the client to show; lower reads as live typing.
+  streamThrottleMs: 150,
   limits: {
     messagesPerDay: 20,
     minimumMessageIntervalMs: 5_000,

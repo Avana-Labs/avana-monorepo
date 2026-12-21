@@ -27,6 +27,7 @@ describe("Ask AI Agent configuration", () => {
     expect(ASK_AI_CONFIG.openAIServiceTier).toBe("default")
     expect(ASK_AI_CONFIG.maxOutputTokens).toBe(2_400)
     expect(ASK_AI_CONFIG.reasoningEffort).toBe("medium")
+    expect(ASK_AI_CONFIG.fastReasoningEffort).toBe("low")
     expect(ASK_AI_CONFIG.textVerbosity).toBe("medium")
     expect(ASK_AI_CONFIG.recentMessageLimit).toBeLessThanOrEqual(8)
     expect(ASK_AI_CONFIG.streamThrottleMs).toBeLessThanOrEqual(250)

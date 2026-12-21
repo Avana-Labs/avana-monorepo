@@ -396,6 +396,12 @@ export const generateTurn = internalAction({
       stopWhen: stepCountIs(ASK_AI_CONFIG.maxToolSteps),
       tools: turnTools,
     })
+    // A position question that also asks how Avana works gets the matching docs (below). The docs search starts now,
+    // beside the position read, instead of waiting for it.
+    const explainDocs =
+      PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
+        ? searchAvanaKnowledge(turn.prompt, 3)
+        : undefined
     try {
       if (aaveTool) {
         // Resolve the routed read's arguments from the prompt and run it here so the turn
@@ -544,8 +550,8 @@ export const generateTurn = internalAction({
       // A position question that also asks how Avana works ("who can liquidate my position", "how long is my
       // Umbrella cooldown") answered from the position read alone, with tools off, said it had no verified details.
       // The matching docs ride along with the read.
-      if (prefetched && prefetched.toolName !== "search_avana_knowledge" && PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt)) {
-        const docs = await searchAvanaKnowledge(turn.prompt, 3)
+      if (prefetched && prefetched.toolName !== "search_avana_knowledge" && explainDocs) {
+        const docs = await explainDocs
         if (docs.status === "available")
           prefetched = {
             ...prefetched,
@@ -574,7 +580,7 @@ export const generateTurn = internalAction({
           activeTools: (prefetched ? [] : route.tools) as unknown as (keyof typeof turnTools)[],
           providerOptions: {
             openai: {
-              ...askAIRequestPolicy(),
+              ...askAIRequestPolicy(process.env, route.modelTier),
             },
           },
           // Force the selected read for the FIRST step only. A named tool left forced after
