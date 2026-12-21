@@ -17,6 +17,22 @@ export type AlertSettings = {
   rewardsReady: boolean
   rateChanges: boolean
   transactionUpdates: boolean
+  /** Per-position alert levels set in the notifications drawer (services/convex lib/preferences.ts). */
+  positions?: PositionAlert[]
+}
+
+export type PositionAlert = { key: string; below: HealthFactorAlert }
+export const MAX_POSITION_ALERTS = 50
+
+function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const kept = new Map<string, HealthFactorAlert>()
+  for (const entry of raw as Array<Record<string, unknown>>) {
+    const key = typeof entry?.key === "string" ? entry.key.trim() : ""
+    const below = HEALTH_FACTOR_ALERT_OPTIONS.find((option) => option === entry?.below)
+    if (key && key.length <= 120 && below !== undefined) kept.set(key, below)
+  }
+  return kept.size ? [...kept].slice(-MAX_POSITION_ALERTS).map(([key, below]) => ({ key, below })) : undefined
 }
 
 export type AppSettings = {
@@ -85,6 +101,7 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
       rewardsReady: bool(alerts.rewardsReady, defaults.alerts.rewardsReady),
       rateChanges: bool(alerts.rateChanges, defaults.alerts.rateChanges),
       transactionUpdates: bool(alerts.transactionUpdates, defaults.alerts.transactionUpdates),
+      ...(positionAlertsOf(alerts.positions) ? { positions: positionAlertsOf(alerts.positions) } : {}),
     },
     askAiModel: model ?? defaults.askAiModel,
     askAiAaveData: bool(input.askAiAaveData, defaults.askAiAaveData),

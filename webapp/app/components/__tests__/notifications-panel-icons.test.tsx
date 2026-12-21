@@ -1,50 +1,68 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { NotificationRow } from "@/app/components/site-chrome/notification-feed"
+import type { Digest } from "@/app/components/site-chrome/notification-digest"
 import { NotificationsPanel } from "@/app/components/site-chrome/notifications-panel"
+import { stillDismissed } from "@/app/components/site-chrome/critical-moment-banner"
 
-const ROWS: NotificationRow[] = [
-  { id: "1", category: "loop", kind: "tx", title: "Loop opened", body: "AAVE / GHO · 1.5×", createdAt: 3, read: false },
-  { id: "2", category: "earn", kind: "tx", title: "Supply confirmed", body: "USDT · $1,000.00", createdAt: 2, read: true },
-  { id: "3", category: "earn", kind: "tx", title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT", createdAt: 1, read: true },
-  { id: "4", category: "rewards", kind: "tx", title: "Rewards claimed", body: "120 AVA", createdAt: 0, read: true },
-  { id: "5", category: "positions", kind: "health", title: "Health factor is low", body: "AAVE / GHO · 1.32", createdAt: 0, read: true },
-]
+const setPositionAlert = vi.fn()
+let digest: Digest
 
-vi.mock("@/app/components/site-chrome/use-notification-feed", () => ({
-  useNotificationFeed: () => ({
+vi.mock("@/app/components/site-chrome/use-notification-digest", () => ({
+  useNotificationDigest: () => ({
     wallet: "0x7000000000000000000000000000000000000001",
-    rows: ROWS,
-    markRead: vi.fn(),
-    markAllRead: vi.fn(),
-    clearAll: vi.fn(),
+    sandbox: true,
+    digest,
+    quota: { used: 3, limit: 20 },
+    setPositionAlert,
   }),
 }))
 vi.mock("@/app/components/site-chrome/push-notifications", () => ({
   usePushNotifications: () => ({ supported: false, state: "idle", enable: vi.fn() }),
 }))
 
+const BRIEF: Digest["brief"] = { periodMs: 86_400_000, netValueUsd: null, changeUsd: null, earnedUsd: 4.2, best: { subject: "USDC", apyPct: 5.1, href: "/lend/markets/usdc" }, rateMoves: [] }
+
 afterEach(() => cleanup())
 
-describe("NotificationsPanel icons", () => {
-  it("draws each notification's real token or pair icon, never the placeholder glyph", () => {
+describe("NotificationsPanel", () => {
+  it("reads brief, needs and watch top to bottom; every item links to its page; a position sets its own alert level", () => {
+    digest = {
+      name: "Josue",
+      brief: BRIEF,
+      needs: [
+        { id: "liquidation-risk:market:wbtc-usdc", kind: "liquidation-risk", urgency: 100, subject: "WBTC/USDC", href: "/borrow/markets/wbtc-usdc", at: 1, healthFactor: 1.04, alertBelow: 1.5, positionKey: "market:wbtc-usdc" },
+        { id: "tx-failed:1", kind: "tx-failed", urgency: 50, subject: "", href: "/transactions/0xabc", at: 1 },
+      ],
+      watch: [{ id: "earn-idle:usdt", kind: "earn-idle", urgency: 25, subject: "USDT", href: "/lend/markets/usdt", at: 1, amountUsd: 900, ratePct: 4 }],
+      critical: null,
+    }
     render(<NotificationsPanel onClose={() => {}} />)
+    expect(screen.getByTestId("notifications-brief").textContent).toMatch(/Josue/)
+    expect(screen.getByText("USDC is your best performer at 5.10% APY.")).toBeTruthy()
+    expect(screen.getByText("17 of 20 Ask AI questions left today.")).toBeTruthy()
     const items = screen.getAllByRole("listitem")
-    expect(items).toHaveLength(ROWS.length)
-    const alts = (item: HTMLElement) => within(item).getAllByRole("img", { hidden: true }).map((image) => image.getAttribute("alt"))
-
-    expect(alts(items[0]!)).toEqual(["AAVE", "GHO"])
-    expect(alts(items[1]!)).toEqual(["USDT"])
-    expect(alts(items[2]!)).toEqual(["USDC", "USDT"])
-    expect(alts(items[3]!)).toEqual(["AVA"])
-    expect(screen.queryAllByTestId("notification-icon-glyph")).toHaveLength(0)
+    expect(items).toHaveLength(3)
+    expect(within(items[0]!).getByRole("link", { name: "Repay now" }).getAttribute("href")).toBe("/borrow/markets/wbtc-usdc")
+    expect(within(items[1]!).getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/transactions/0xabc")
+    expect(within(items[2]!).getByRole("link", { name: "Supply now" }).getAttribute("href")).toBe("/lend/markets/usdt")
+    fireEvent.click(within(items[0]!).getByRole("radio", { name: /2\.00/ }))
+    expect(setPositionAlert).toHaveBeenCalledWith("market:wbtc-usdc", 2)
+    expect(screen.queryAllByTestId("notification-icon-glyph").length).toBeLessThan(3)
   })
 
-  it("keeps the amber badge on a health alert's icon only", () => {
+  it("stays short when nothing needs the visitor", () => {
+    digest = { name: null, brief: { ...BRIEF, earnedUsd: null, best: null }, needs: [], watch: [], critical: null }
     render(<NotificationsPanel onClose={() => {}} />)
-    const badges = screen.getAllByTestId("notification-icon-badge")
-    expect(badges).toHaveLength(1)
-    expect(badges[0]!.closest("[data-testid='notification-icon']")).toHaveAttribute("data-badge", "warning")
-    expect(badges[0]!.querySelector("svg")?.getAttribute("class")).toMatch(/text-amber-500/)
+    expect(screen.getByText("Nothing needs you right now.")).toBeTruthy()
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0)
+  })
+})
+
+describe("critical banner dismissal", () => {
+  const item = { id: "liquidation-risk:a", kind: "liquidation-risk" as const, urgency: 100, subject: "A", href: "/", at: 1, healthFactor: 1.06 }
+  it("holds for the same position until health falls further", () => {
+    expect(stillDismissed(item, { id: "liquidation-risk:a", hf: 1.07 })).toBe(true)
+    expect(stillDismissed({ ...item, healthFactor: 1.04 }, { id: "liquidation-risk:a", hf: 1.07 })).toBe(false)
+    expect(stillDismissed(item, { id: "other", hf: 1.07 })).toBe(false)
   })
 })

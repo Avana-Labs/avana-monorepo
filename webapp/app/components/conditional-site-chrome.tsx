@@ -10,6 +10,11 @@ import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switc
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
 import { NetworkNotConnected, routeNeedsDeployment } from "@/app/components/network-mode/network-not-connected"
 import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
+// Out of first-load JS too: it reads the wallet's digest and paints only when a position is close to liquidation.
+const CriticalMomentBanner = dynamic(
+  () => import("@/app/components/site-chrome/critical-moment-banner").then((mod) => mod.CriticalMomentBanner),
+  { ssr: false },
+)
 
 // Out of every page's first-load JS: it paints nothing on first load (the toast follows a grant a click starts), so it
 // loads after hydration.
@@ -62,6 +67,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       <Header desktopOnly={isActionRoute && pathname !== "/ask"} />
       <WrongNetworkBanner />
       <NetworkSwitchBanner />
+      <CriticalMomentBanner />
       {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's
           full-screen flow on phones (and Ask AI) has its own header, which the strip would sit above: it shows from lg
           only, and Ask AI draws it under its own phone header. */}

@@ -18,7 +18,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { notify } from "./lib/notifications.ts";
 import { checkRewardsReady } from "./lib/redemption.ts";
-import { alertSettingsFor } from "./lib/preferences.ts";
+import { type AlertSettings, alertSettingsFor, positionAlertBelow } from "./lib/preferences.ts";
 import { tryNormalizeWallet } from "./lib/wallet.ts";
 
 /** Below this health factor a liquidation is near. */
@@ -59,6 +59,9 @@ export function nextHealthState(prev: HealthState, hf: number, threshold: number
   return { healthNotified, riskNotified, notifyHealth, notifyRisk };
 }
 
+/** The key a Borrow account's per-position alert level is saved under (the drawer's Things to watch). */
+export const healthPositionKey = (chainId: number, spoke: string, proxy: string) => `${chainId}:${spoke.toLowerCase()}:${proxy.toLowerCase()}`;
+
 const fmt = (hf: number) => hf.toFixed(2);
 
 export const healthAccount = v.object({ spoke: v.string(), proxy: v.string(), healthFactorWad: v.string() });
@@ -69,14 +72,16 @@ export const applyHealth = internalMutation({
   handler: async (ctx, { chainId, block, accounts }): Promise<{ accounts: number; notified: number }> => {
     if (accounts.length > MAX_HEALTH_ACCOUNTS) throw new Error("too many accounts");
     const now = Date.now();
-    const settings = new Map<string, number>();
-    const thresholdOf = async (wallet: string) => {
-      const cached = settings.get(wallet);
-      if (cached !== undefined) return cached;
-      const profile = await ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique();
-      const t = alertSettingsFor(profile).healthFactorBelow;
-      settings.set(wallet, t);
-      return t;
+    const settings = new Map<string, AlertSettings>();
+    // The account's own alert level when the wallet set one in the drawer, else the wallet's.
+    const thresholdOf = async (wallet: string, key: string) => {
+      let s = settings.get(wallet);
+      if (!s) {
+        const profile = await ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique();
+        s = alertSettingsFor(profile);
+        settings.set(wallet, s);
+      }
+      return positionAlertBelow(s, key);
     };
     const reported = new Set<string>();
     let notified = 0;
@@ -90,15 +95,15 @@ export const applyHealth = internalMutation({
       const wallet = account ? tryNormalizeWallet(account.wallet) : null;
       if (!account || !wallet) continue;
       const row = await ctx.db.query("healthWatch").withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique();
-      const next = nextHealthState(row ?? { healthNotified: false, riskNotified: false }, hf, await thresholdOf(wallet));
+      const next = nextHealthState(row ?? { healthNotified: false, riskNotified: false }, hf, await thresholdOf(wallet, healthPositionKey(chainId, spoke, proxy)));
       if (next.notifyHealth) {
         const id = await notify(ctx, {
           wallet,
           category: "positions",
           kind: "health",
           title: "Health factor is low",
-          body: `A borrow position's health factor fell to ${fmt(hf)}, below your alert level of ${fmt(await thresholdOf(wallet))}. Repay or add collateral to lower the risk of liquidation.`,
-          href: "/dashboard",
+          body: `A borrow position's health factor fell to ${fmt(hf)}, below your alert level of ${fmt(await thresholdOf(wallet, healthPositionKey(chainId, spoke, proxy)))}. Repay or add collateral to lower the risk of liquidation.`,
+          href: "/portfolio",
           dedupeKey: `health:${chainId}:${spoke}:${proxy}:${block}`,
           at: now,
         });
@@ -111,7 +116,7 @@ export const applyHealth = internalMutation({
           kind: "liquidation-risk",
           title: "Liquidation risk",
           body: `A borrow position's health factor is ${fmt(hf)}. At 1.00 it can be liquidated. Repay or add collateral now.`,
-          href: "/dashboard",
+          href: "/portfolio",
           dedupeKey: `liquidation-risk:${chainId}:${spoke}:${proxy}:${block}`,
           at: now,
         });
@@ -229,7 +234,7 @@ export const scanRates = internalMutation({
           category: side === "supply" ? ("earn" as const) : ("borrow" as const),
           title: `${symbol} ${what} ${direction}`,
           body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
-          href: side === "supply" ? `/lend/markets/${a.slug}` : "/dashboard",
+          href: side === "supply" ? `/lend/markets/${a.slug}` : "/borrow",
           dedupeKey: `rate:${key}:${now}`,
           at: now,
         };

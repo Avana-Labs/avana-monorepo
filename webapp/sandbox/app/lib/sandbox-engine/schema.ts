@@ -1434,6 +1434,8 @@ export default defineSchema({
     readIds: v.array(v.string()),
     readThrough: v.number(),
     clearedThrough: v.number(),
+    /** Until when the drawer's "Preview alert" shows the critical banner on the riskiest position. */
+    previewUntil: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_wallet", ["wallet"]),
 
