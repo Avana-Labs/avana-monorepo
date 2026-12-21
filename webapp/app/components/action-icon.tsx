@@ -9,8 +9,8 @@ import {
   CircleArrowOutDownRight,
   CircleArrowOutUpLeft,
   Coins,
-  Droplets,
   Info,
+  Layers3,
   Search,
   EnteringGeoFence,
   Gift,
@@ -53,7 +53,7 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   view: Info,
   markets: Search,
   about: Info,
-  "get lp": Droplets,
+  "get lp": Layers3,
 }
 
 function actionIconFor(label: string): LucideIcon | undefined {

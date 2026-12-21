@@ -161,14 +161,13 @@ function FeaturedLoopCard({
               style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%` }}
             />
             <span
-              className="absolute z-20 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1c1c1d] ring-1 ring-white/15"
-              style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%`, top: `${(point.y / GRAPH_HEIGHT) * 100}%` }}
-            >
-              <span
-                className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                style={{ backgroundColor: stroke }}
-              />
-            </span>
+              className="absolute z-20 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
+              style={{
+                left: `${(point.x / GRAPH_WIDTH) * 100}%`,
+                top: `${(point.y / GRAPH_HEIGHT) * 100}%`,
+                backgroundColor: stroke,
+              }}
+            />
           </>
         ) : null}
         <svg viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} preserveAspectRatio="none" className="h-full w-full">

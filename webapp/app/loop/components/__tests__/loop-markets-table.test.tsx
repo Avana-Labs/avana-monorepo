@@ -177,18 +177,20 @@ describe("Loop markets table columns and row action", () => {
       LOOP_COLUMN_CLASS.utilization,
       LOOP_COLUMN_CLASS.action,
     ])
-    // Leverage, Net APY, Borrow APY and Utilization keep no width of their own from sm: they share the rest.
-    for (const shared of [LOOP_COLUMN_CLASS.leverage, LOOP_COLUMN_CLASS.netApy, LOOP_COLUMN_CLASS.borrowApy, LOOP_COLUMN_CLASS.utilization]) {
-      expect(shared).not.toMatch(/\b(sm|md|lg|xl):w-\[/)
-    }
-    // In the 1120px table (xl), the 48px index and the fixed columns leave about 112px for each shared column, as
-    // wide as Fee APR's column within a few pixels: no figure column is much wider than the others.
-    const fixed = 48 + [LOOP_COLUMN_CLASS.collateral, LOOP_COLUMN_CLASS.debt, LOOP_COLUMN_CLASS.feeApr, LOOP_COLUMN_CLASS.action]
-      .map(lgWidth)
-      .reduce((sum, width) => sum + width, 0)
-    const shared = (1120 - fixed) / 4
-    expect(shared).toBeGreaterThanOrEqual(104)
-    expect(Math.abs(lgWidth(LOOP_COLUMN_CLASS.feeApr) - shared)).toBeLessThanOrEqual(16)
+    // From lg every data column has its own width (no auto column soaks up the spare room), and they add up to the
+    // table minus the index and the px action column, so the gaps between columns stay even.
+    const pct = (className: string) => Number(/\b(?:lg|xl):w-\[(\d+)%\]/.exec(className)?.[1] ?? 0)
+    const data = [
+      LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.deposit,
+      LOOP_COLUMN_CLASS.debt,
+      LOOP_COLUMN_CLASS.leverage,
+      LOOP_COLUMN_CLASS.netApy,
+      LOOP_COLUMN_CLASS.utilization,
+    ]
+    for (const column of data) expect(pct(column)).toBeGreaterThan(0)
+    const used = (data.map(pct).reduce((sum, width) => sum + width, 0) / 100) * 1120 + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
+    expect(Math.abs(used - 1120)).toBeLessThanOrEqual(24)
     // The action column, and its header, show from lg with the figure columns; the header row ends on it.
     expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
     const lastHeader = container.querySelector("thead tr")!.lastElementChild!
@@ -265,7 +267,7 @@ describe("Loop markets table on phones", () => {
   // C42 (7 Dec 2026): a phone row is # · pair · one figure its header's menu picks, Net APY first.
   it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
-    expect(LOOP_COLUMN_CLASS.leverage).toBe("hidden sm:table-column")
+    expect(LOOP_COLUMN_CLASS.leverage).toMatch(/^hidden sm:table-column\b/)
     const leverageHeader = container.querySelectorAll("thead th")[3]
     const leverageCell = container.querySelectorAll("tbody tr:first-child td")[4]
     expect(classesOf(leverageHeader!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))

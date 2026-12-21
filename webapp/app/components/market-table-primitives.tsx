@@ -230,6 +230,9 @@ export function ScrollableTable({
     scroller.addEventListener("scroll", measure, { passive: true })
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
     observer?.observe(scroller)
+    // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too,
+    // so stale scroll arrows never sit on a table that fits.
+    if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
     return () => {
       scroller.removeEventListener("scroll", measure)
       observer?.disconnect()
