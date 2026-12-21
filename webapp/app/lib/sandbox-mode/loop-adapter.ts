@@ -1,7 +1,7 @@
 "use client"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Address, Hex } from "viem"
 import type { LoopSessionAdapter } from "@/app/lib/loop-system/use-loop-session"
 import type {
@@ -61,6 +61,8 @@ const NO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address
 const NO_KEY = `0x${"0".repeat(64)}` as Hex
 /** A reviewed call stands for the simulated action; nothing is ever sent to a chain. */
 const SIMULATED_DEADLINE_SECONDS = 600
+/** How long an empty Sandbox wallet is taken as not read yet. */
+const EMPTY_WALLET_WAIT_MS = 600
 /** At or above the market's maximum by less than this, a position has no leverage left to add. */
 const MAX_LEVERAGE_EPSILON = 0.005
 
@@ -283,6 +285,17 @@ export function useSandboxLoopAdapter(
     : ""
   const pricesKey = JSON.stringify((prices ?? []).map((row) => [row.symbol, row.priceUsd]))
   const budgetKey = multiply ? JSON.stringify(multiply.state.walletBalancesUsd?.[SANDBOX_WALLET] ?? {}) : ""
+  // The engine opens on an empty wallet and fills it a moment later: until then "no loops" and "no funds" are not
+  // known, and the forms read "Open a loop" and "Swap for ETH" for a wallet that holds both. A wallet that stays empty
+  // is taken at its word after a short wait.
+  const filled = positionsKey.length > 2 || budgetKey.length > 2
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!multiply || filled || waited) return undefined
+    const timer = setTimeout(() => setWaited(true), EMPTY_WALLET_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [Boolean(multiply), filled, waited])
+  const walletRead = filled || waited
 
   return useMemo<LoopSessionAdapter>(() => {
     const session = () => {
@@ -385,6 +398,8 @@ export function useSandboxLoopAdapter(
         otherSymbol: record.collateralAsset.symbol,
         trade: null,
         platformFee,
+        // The collateral put in is the pool's LP the wallet holds, so the review says it leaves the wallet.
+        pledges: position.opening || (position.addUsd ?? 0) > 0,
         reviewed,
       }
       return { preview, action }
@@ -415,15 +430,18 @@ export function useSandboxLoopAdapter(
       executeTransaction: (intent) => execute(intent),
       readPositions: async (walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]> => {
         const current = latest.current
-        if (!current) return []
+        if (!current || !walletRead) throw new Error("The Sandbox is still loading.")
         return sandboxLoopPositions(current.state, walletId, markets, priceOf)
       },
       readLive: async () => null,
       openingBudgetUsd: (walletId: string, market: LoopMarket) => {
-        const budget = latest.current?.state.walletBalancesUsd?.[walletId.toLowerCase()]?.[market.poolSlug]
+        const budgets = latest.current?.state.walletBalancesUsd?.[walletId.toLowerCase()]
+        // Not read yet: no budget to state, so the form does not ask to swap for a token the wallet may hold.
+        if (!budgets || !walletRead) return null
+        const budget = budgets[market.poolSlug]
         return typeof budget === "number" && Number.isFinite(budget) ? Math.max(0, budget) : 0
       },
     }
     // Rebuilt when the Sandbox positions, prices or wallet budget change, so the Loop session re-reads them.
-  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply)])
+  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply), walletRead])
 }
