@@ -138,6 +138,23 @@ export function translateNotificationText(text: string, t: (key: string) => stri
   }
 }
 
+const USD_AMOUNT = /\$(\d[\d,]*(?:\.\d+)?)/g
+/** A number followed by a token symbol ("1,485.01 USDC", "0.5 wstETH"), not by a word ("1.00 it can be"). */
+const TOKEN_AMOUNT = /\b\d[\d,]*(?:\.\d+)?(?=\s+(?:[A-Z]|[a-z]+[A-Z])[A-Za-z0-9]*\b)/g
+const HIDDEN = "••••"
+
+/**
+ * A notification body as Settings asks for it. The Sandbox writes its bodies with dollar figures ("WBTC · $54,543.62")
+ * and token amounts ("1 ETH → 1,485.01 USDC"): the dollar figures show in the chosen currency, and with Hide balances
+ * on both read as dots. Health factors and percentages are not balances and stay.
+ */
+export function displayNotificationBody(body: string, options: { exact: (usd: number) => string; hide: boolean }): string {
+  const priced = body.replace(USD_AMOUNT, (_match, digits: string) =>
+    options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))),
+  )
+  return options.hide ? priced.replace(TOKEN_AMOUNT, HIDDEN) : priced
+}
+
 /** The rows with the reads made in this tab applied, ahead of the backend's answer (see use-notification-feed.ts). */
 export function withLocalReads(rows: readonly NotificationRow[], readIds: ReadonlySet<string>): NotificationRow[] {
   if (readIds.size === 0) return rows as NotificationRow[]

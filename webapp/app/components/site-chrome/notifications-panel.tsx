@@ -6,7 +6,9 @@ import { Search, Settings, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { NotificationIcon } from "@/app/components/notification-icon"
-import { categoryLabel, relativeTime, translateNotificationText } from "./notification-feed"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import { categoryLabel, displayNotificationBody, relativeTime, translateNotificationText } from "./notification-feed"
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationFeed } from "./use-notification-feed"
 
@@ -48,15 +50,17 @@ export function NotificationsPanel({
     return () => window.clearInterval(id)
   }, [])
 
+  const { exact } = useCurrency()
+  const hide = !(useOptionalDisplayPreferences()?.showDollarAmounts ?? true)
   // The text as shown, so the search matches what the visitor reads.
   const shown = useMemo(
     () =>
       (rows ?? []).map((row) => ({
         row,
         title: translateNotificationText(row.title, t),
-        body: translateNotificationText(row.body, t),
+        body: displayNotificationBody(translateNotificationText(row.body, t), { exact, hide }),
       })),
-    [rows, t],
+    [exact, hide, rows, t],
   )
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
