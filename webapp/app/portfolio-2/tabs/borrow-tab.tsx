@@ -19,7 +19,7 @@ import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } from "../lp-account-model"
 import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
-import { AccountAction, type AccountTableColumn } from "./account-table"
+import { AccountAction } from "./account-table"
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupSection, StatusPill } from "./group-primitives"
 import {
   EARN_CLASS,
@@ -64,14 +64,6 @@ function repayHref(debt: DebtRowContext) {
     ...(debt.id ? { debt: debt.id } : {}),
     return: RETURN_HREF,
   })
-}
-
-/** The Borrow table's loading frame: its value columns, Collateral and Debt (the health is in each account's card). */
-function borrowLoadingColumns(t: (key: string) => string): AccountTableColumn[] {
-  return [
-    { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
-  ]
 }
 
 /**
@@ -126,7 +118,7 @@ export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; load
   const undeployed = useNetworkModeUndeployed()
   if (!loaded && !undeployed)
     return (
-      <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowLoadingColumns(t)} stats={BORROW_TAB_STATS} />
+      <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} stats={BORROW_TAB_STATS} />
     )
   return (
     <div className="space-y-8">
@@ -244,6 +236,22 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   const unpriced = supply?.priceUnavailable === true
   const borrow = <AccountAction href={borrowMoreHref(block.accountId)} label={t("Borrow")} primary />
   const menuHrefs = poolMenuHrefs(block.accountId)
+  // From md the row's one button: Borrow, and its icon opens the account's other actions (no buttons in the card).
+  const rowBorrow = (
+    <AccountAction
+      href={borrowMoreHref(block.accountId)}
+      icon="borrow"
+      label={t("Borrow")}
+      primary
+      menuLabel={t("Manage {name}").replace("{name}", label.pair)}
+      menu={[
+        ...(debt ? [{ label: t("Repay"), href: repayHref(debt) }] : []),
+        { label: t("Pledge"), href: menuHrefs.pledge },
+        { label: t("Remove"), href: menuHrefs.remove },
+        { label: t("Collect"), href: menuHrefs.collect },
+      ]}
+    />
+  )
 
   const summaryText = hasDebt
     ? fillSentence(t("Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral."), {
@@ -286,7 +294,7 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
         />,
         <LpFigure key="debt" label={t("Debt")} value={hasDebt ? m(exact(block.borrowedUsd)) : "—"} />,
       ]}
-      action={borrow}
+      action={rowBorrow}
       card={
         <LpAccountCard
           cells={
@@ -324,8 +332,8 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
           summary={summaryText}
           actions={
             <>
-              {/* Stacked (below md), the row has no button: Borrow leads the card's. */}
-              <span className="md:hidden">{borrow}</span>
+              {/* Only on a phone (the row has no button there): Borrow leads, the other actions follow. */}
+              {borrow}
               {debt ? <AccountAction href={repayHref(debt)} label={t("Repay")} /> : null}
               <AccountAction href={menuHrefs.pledge} label={t("Pledge")} />
               <AccountAction href={menuHrefs.remove} label={t("Remove")} />

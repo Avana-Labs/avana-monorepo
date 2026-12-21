@@ -151,7 +151,8 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
-    const borrow = within(row).getByRole("link", { name: "Borrow" })
+    // The split button (Borrow, then its menu's icon) at the table chip's size.
+    const borrow = within(row).getByRole("link", { name: "Borrow" }).closest("[data-row-action]")!
     expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
   })
@@ -162,6 +163,8 @@ describe("Portfolio 2 Borrow tab", () => {
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
     expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    // 21 Dec (Josue): the account's other actions open from the Borrow button's icon, never as buttons in the card.
+    expect(within(row).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
     const chevron = within(row).getByRole("button", { name: "Show details for WETH / USDC" })
     expect(chevron.getAttribute("aria-expanded")).toBe("false")
     expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
@@ -169,15 +172,14 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(chevron.getAttribute("aria-expanded")).toBe("true")
     expect(chevron.querySelector("svg")!.getAttribute("class")).toContain("rotate-180")
     const card = screen.getByTestId("portfolio2-lp-card")
-    // Its own grey card, no tall Credit Health or Borrowing Power cards inside it.
-    expect(card.className).toContain("bg-muted")
+    // Its own card in the header strip's light grey, no tall Credit Health or Borrowing Power cards inside it.
+    expect(card.className).toContain("bg-table-header")
     expect(card.className).toContain("rounded-radius-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
-    // Its actions: Borrow only stacked (below md), as the row then has no button; Repay first, then the pool's own.
+    // Its buttons only on a phone, where the row has none: Borrow, Repay, then the pool's own.
     const actions = within(card).getByTestId("portfolio2-account-actions")
-    const borrow = within(actions).getByRole("link", { name: "Borrow" })
-    expect(borrow.closest("span.md\\:hidden")).not.toBeNull()
+    expect(actions.className.split(/\s+/)).toContain("md:hidden")
     expect(within(actions).getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Borrow",
       "Repay",

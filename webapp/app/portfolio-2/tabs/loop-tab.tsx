@@ -34,7 +34,7 @@ import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { loopKindKey, lpAccountFigures, usageLevel, yearlyCashflow } from "../lp-account-model"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
-import { AccountAction, type AccountTableColumn } from "./account-table"
+import { AccountAction } from "./account-table"
 import {
   EARN_CLASS,
   LP_ACTION_PX,
@@ -94,14 +94,6 @@ export function usePortfolioLoops() {
   return { rows, groups, available, loading }
 }
 
-/** The Loop tables' loading frame: My loops' value columns. */
-function loopLoadingColumns(t: (key: string) => string): AccountTableColumn[] {
-  return [
-    { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone" },
-  ]
-}
-
 /**
  * My loops' value columns (lp-row-final): Collateral over the loop's debt, and Net APY over its leverage. The health,
  * leverage and rates are in each loop's card.
@@ -155,7 +147,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
       <ListTabLoading
         stats={LOOP_TAB_STATS}
         heading="My loops"
-        columns={loopLoadingColumns(t)}
+        lpColumns={loopColumns(t)}
         onRetry={requestBorrowPositionsRefresh}
       />
     )
@@ -289,6 +281,20 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
     <AccountAction href={loopPositionActionHref(row, "loop", RETURN_HREF)} label={t("Loop")} primary />
   )
   const pair = loopPairLabel(market)
+  // From md the row's one button: Loop, and its icon opens Deleverage and Close (no buttons in the card).
+  const rowLoop = (
+    <AccountAction
+      href={loopPositionActionHref(row, "loop", RETURN_HREF)}
+      icon="loop"
+      label={t("Loop")}
+      primary
+      menuLabel={t("Manage {name}").replace("{name}", pair)}
+      menu={[
+        { label: t("Deleverage"), href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
+        { label: t("Close"), href: loopPositionActionHref(row, "close", RETURN_HREF) },
+      ]}
+    />
+  )
   return (
     <LpTableRow
       asset={
@@ -321,7 +327,7 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
           caption={`${t("at")} ${position.leverage.toFixed(1)}×`}
         />,
       ]}
-      action={loop}
+      action={rowLoop}
       card={
         <LpAccountCard
           cells={
@@ -359,8 +365,8 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
           )}
           actions={
             <>
-              {/* Stacked (below md), the row has no button: Loop leads the card's. */}
-              <span className="md:hidden">{loop}</span>
+              {/* Only on a phone (the row has no button there): Loop leads, Deleverage and Close follow. */}
+              {loop}
               <AccountAction href={loopPositionActionHref(row, "deleverage", RETURN_HREF)} label={t("Deleverage")} />
               {/* Closing unwinds the whole loop. */}
               <AccountAction href={loopPositionActionHref(row, "close", RETURN_HREF)} label={t("Close")} />

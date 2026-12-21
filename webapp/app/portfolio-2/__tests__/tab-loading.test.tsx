@@ -82,13 +82,36 @@ describe("Portfolio 2 tab placeholders", () => {
     const headings = Array.from(tab.querySelectorAll("th")).map(
       (cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent,
     )
-    // The LP table's columns (lp-row-final): the health is in each account's card, not a column.
-    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Quick actions"])
+    // The loaded LP table's own columns (lp-row-final): no #, the health in each account's card, so nothing moves.
+    expect(headings).toEqual(["Asset", "Collateral", "Debt", "Quick actions"])
+    expect(tab.querySelector("[data-testid='portfolio2-lp-table']")).not.toBeNull()
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)
-    expect(rows[0]!.className).toBe("h-[66px]")
-    // One cell per column: the #, the asset, two figures and the row button.
-    expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
+    expect(rows[0]!.className).toMatch(/(^|\s)h-\[66px\](\s|$)/)
+    // One cell per column: the asset, two figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(4)
+  })
+
+  it("draws My loops with the loaded LP table's columns while the loops load", () => {
+    render(
+      <ListTabLoading
+        stats={["A", "B", "C", "D"]}
+        heading="My loops"
+        lpColumns={[
+          { id: "collateral", label: "Collateral", px: 150 },
+          { id: "net", label: "Net APY", px: 112 },
+        ]}
+        onRetry={() => {}}
+      />,
+    )
+    const tab = screen.getByTestId("portfolio2-tab-loading")
+    expect(Array.from(tab.querySelectorAll("th")).map((cell) => cell.textContent)).toEqual([
+      "Asset",
+      "Collateral",
+      "Net APY",
+      "Quick actions",
+    ])
+    expect(screen.getAllByTestId("portfolio2-account-row-loading")[0]!.querySelectorAll("td")).toHaveLength(4)
   })
 
   it("offers Try again when the load takes long", async () => {

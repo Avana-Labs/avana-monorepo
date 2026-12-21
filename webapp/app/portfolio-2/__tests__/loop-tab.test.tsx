@@ -125,8 +125,10 @@ describe("Portfolio 2 Loop tab", () => {
     const card = screen.getByTestId("portfolio2-lp-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     const actions = within(card).getByTestId("portfolio2-account-actions")
-    // Loop only stacked (below md), where the row has no button.
-    expect(within(actions).getByRole("link", { name: "Loop" }).closest("span.md\\:hidden")).not.toBeNull()
+    // The card's buttons only on a phone, where the row has none; from md they are the Loop button's menu.
+    expect(actions.className.split(/\s+/)).toContain("md:hidden")
+    expect(within(actions).getByRole("link", { name: "Loop" })).toBeTruthy()
+    expect(within(row).getByRole("button", { name: /^Manage / })).toBeTruthy()
     expect(within(actions).getByRole("link", { name: "Deleverage" }).getAttribute("href")).toContain(
       "/actions/loop/deleverage",
     )
@@ -140,7 +142,7 @@ describe("Portfolio 2 Loop tab", () => {
     expect(table.className.split(/\s+/)).toContain("max-md:block")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("max-md:flex")
-    expect(within(row).getByRole("link", { name: "Loop" }).closest("span")?.className).toContain("max-md:hidden")
+    expect(within(row).getByRole("link", { name: "Loop" }).closest("span.max-md\\:hidden")).not.toBeNull()
   })
 
   // $10,000 collateral, $5,000 GHO debt at 5%, 0.79% fee APR, 90% collateral factor, no liquidation threshold reported.

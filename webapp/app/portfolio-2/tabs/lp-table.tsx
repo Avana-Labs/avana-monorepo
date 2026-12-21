@@ -300,7 +300,8 @@ export const shortPct = (value: number | null | undefined) =>
 
 /**
  * The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage
- * colour, a black tick at the collateral factor (its borrow limit), and a light red zone from the tick to the end.
+ * colour, a black tick at the collateral factor (its borrow limit), and the liquidation zone in Avana's cyan from the
+ * tick to the end.
  * Under it, the legend: the debt's share of the collateral, the borrow limit, and the liquidation threshold.
  */
 export function LpUsageBar({
@@ -323,7 +324,7 @@ export function LpUsageBar({
         <div className="relative h-2 overflow-hidden rounded-full bg-background">
           {tick != null ? (
             <div
-              className="absolute inset-y-0 right-0 bg-rose-500/25"
+              className="absolute inset-y-0 right-0 bg-brand"
               style={{ left: at(tick) }}
               data-testid="portfolio2-lp-bar-zone"
             />
@@ -355,7 +356,7 @@ export function LpUsageBar({
           {t("Borrow limit {percent}").replace("{percent}", shortPct(collateralFactorPct))}
         </span>
         <span className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
-          <span aria-hidden className="h-2 w-3 rounded-sm bg-rose-500/25" />
+          <span aria-hidden className="h-2 w-3 rounded-sm bg-brand" />
           {t("Liquidation at {percent}").replace("{percent}", shortPct(liquidationThresholdPct))}
         </span>
       </div>
@@ -386,8 +387,9 @@ export function signedPct(value: number | null): string {
 }
 
 /**
- * The account's grey card under its row: one line of figures, the bar, a centred sentence on its year of fees and
- * interest, and the account's other actions at its foot.
+ * The account's card under its row, in the header strip's light grey: one line of figures, the bar, a centred sentence
+ * on its year of fees and interest. On a phone (no row button) the account's actions sit at its foot; from md they are
+ * in the row's button and its menu.
  */
 export function LpAccountCard({
   cells,
@@ -401,7 +403,7 @@ export function LpAccountCard({
   actions?: ReactNode
 }) {
   return (
-    <div className="rounded-radius-card bg-muted px-4 pb-3 pt-3.5" data-testid="portfolio2-lp-card">
+    <div className="rounded-radius-card bg-table-header px-4 pb-3 pt-3.5" data-testid="portfolio2-lp-card">
       <dl className="grid grid-cols-2 gap-x-3 gap-y-3 md:grid-cols-[1fr_1fr_1.25fr_0.9fr_0.9fr]">{cells}</dl>
       {bar}
       <p
@@ -411,7 +413,7 @@ export function LpAccountCard({
         {summary}
       </p>
       {actions ? (
-        <div className="mt-3 flex flex-wrap justify-end gap-2" data-testid="portfolio2-account-actions">
+        <div className="mt-3 flex flex-wrap justify-end gap-2 md:hidden" data-testid="portfolio2-account-actions">
           {actions}
         </div>
       ) : null}
