@@ -146,6 +146,25 @@ export function valueAt(points: readonly ChartPoint[], time: number): number | n
   return found ?? points[0]?.value ?? null
 }
 
+/**
+ * The value on a straight polyline (`linePath`) at a time: interpolated between the two points around it, so a
+ * crosshair dot sits on the drawn line. `valueAt` holds the previous point's value, right for step lines only; on the
+ * net value line the dot left the line and jumped at each point (Josue, 21 Dec: "shaky, not following").
+ */
+export function valueOnLine(points: readonly ChartPoint[], time: number): number | null {
+  if (points.length === 0) return null
+  if (time <= points[0]!.time) return points[0]!.value
+  for (let i = 1; i < points.length; i += 1) {
+    const next = points[i]!
+    if (time <= next.time) {
+      const prev = points[i - 1]!
+      const span = next.time - prev.time
+      return span > 0 ? prev.value + ((time - prev.time) / span) * (next.value - prev.value) : next.value
+    }
+  }
+  return points.at(-1)!.value
+}
+
 /** Which lines have enough history to draw (at least one point). */
 export function availableLines(series: ComboSeries): ComboLineId[] {
   return (Object.keys(series) as ComboLineId[]).filter((id) => series[id].length > 0)
