@@ -61,7 +61,7 @@ function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
 
 type Props = {
   detail: PoolDetail
-  /** The pool's collateral bands (the Collateral bands section). */
+  /** The pair's collateral markets, one per fee tier and range (the Collateral section). */
   bands?: readonly CollateralBand[]
   /** The pool's band market slugs, canonical first. */
   bandSlugs?: readonly string[]
@@ -183,6 +183,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               bands={bands}
               token0Symbol={detail.row.visuals[0].symbol}
               token1Symbol={detail.row.visuals[1].symbol}
+              ownSlug={band.options[0]?.marketId}
             />
             <DeferredDetailContent>
               <RiskSection detail={detail} />

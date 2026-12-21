@@ -168,8 +168,13 @@ export function buildCollateralBands(
       const supplied = usd8(doc.suppliedUsd8)
       const tvlUsd = reported?.tvlUsd ?? doc.tvlUsd ?? figures?.tvlUsd ?? (Number.isFinite(supplied) ? supplied : null)
       const ltv = doc.ltvBps / 10_000
+      // Nothing pledged backs no debt: that is a known $0, not a missing figure.
       const capacityUsedUsd =
-        tvlUsd != null && figures?.capacityFilledPct != null ? (tvlUsd * figures.capacityFilledPct) / 100 : null
+        tvlUsd === 0
+          ? 0
+          : tvlUsd != null && figures?.capacityFilledPct != null
+            ? (tvlUsd * figures.capacityFilledPct) / 100
+            : null
       const [decimals0 = 18, decimals1 = 18] = doc.tokenDecimals
       const tick = options.report?.tick ?? options.currentTick ?? doc.poolTick ?? null
       return {
@@ -197,4 +202,52 @@ export function buildCollateralBands(
         feeTier: feeTierLabel(doc),
       }
     })
+}
+
+const feeOf = (tier: string) => {
+  const fee = Number.parseFloat(tier)
+  return Number.isFinite(fee) ? fee : Number.POSITIVE_INFINITY
+}
+
+/** The pair's fee tiers, lowest first; one empty tier when the markets do not name theirs (the Sandbox). */
+export function bandTiers(bands: readonly CollateralBand[]): string[] {
+  return [...new Set(bands.map((band) => band.feeTier ?? ""))].sort((a, b) => feeOf(a) - feeOf(b))
+}
+
+/**
+ * The market a tier shows for a range kind: the wallet's own, else the active one with the narrowest range (a pool can
+ * list a newer Custom range beside an older, wider one), else any. The tier's other kind when it lists only one.
+ */
+export function tierBand(
+  bands: readonly CollateralBand[],
+  tier: string,
+  kind: CollateralBand["kind"],
+  ownSlug?: string | null,
+): CollateralBand | null {
+  const inTier = bands.filter((band) => (band.feeTier ?? "") === tier)
+  const ofKind = inTier.filter((band) => band.kind === kind)
+  const pool = ofKind.length > 0 ? ofKind : inTier
+  const own = pool.find((band) => band.slug === ownSlug)
+  if (own) return own
+  const width = (band: CollateralBand) => band.tickUpper - band.tickLower
+  return (
+    [...pool].sort(
+      (a, b) => Number(b.status === "active") - Number(a.status === "active") || width(a) - width(b),
+    )[0] ?? null
+  )
+}
+
+/** The market the section opens on: the wallet's own LP's, else the largest tier's larger range (Full range on a tie). */
+export function openingBand(bands: readonly CollateralBand[], ownSlug?: string | null): CollateralBand | null {
+  const own = bands.find((band) => band.slug === ownSlug)
+  if (own) return own
+  const size = (list: readonly CollateralBand[]) => list.reduce((sum, band) => sum + (band.tvlUsd ?? 0), 0)
+  const ofTier = (tier: string) => bands.filter((band) => (band.feeTier ?? "") === tier)
+  const tier = bandTiers(bands).reduce<string | null>(
+    (best, entry) => (best === null || size(ofTier(entry)) > size(ofTier(best)) ? entry : best),
+    null,
+  )
+  if (tier === null) return null
+  const [full, custom] = [tierBand(bands, tier, "full"), tierBand(bands, tier, "custom")]
+  return (custom?.tvlUsd ?? 0) > (full?.tvlUsd ?? 0) ? custom : full
 }
