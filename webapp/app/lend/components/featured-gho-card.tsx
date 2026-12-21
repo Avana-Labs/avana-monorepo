@@ -9,7 +9,8 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { LendFeaturedGho } from "@/app/lib/lend-system/read-model"
-import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /**
@@ -77,12 +78,12 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
           <dl className="flex gap-8">
             <div>
               <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
-              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>{apy}</dd>
+              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>{apy}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className={STAT_LABEL_CLASS}>{t("Deposited")}</dt>
-              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-                {Number.isFinite(supplied) ? compact(supplied) : "—"}
+              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+                <FitFigure value={Number.isFinite(supplied) ? compact(supplied) : "—"} />
               </dd>
             </div>
           </dl>

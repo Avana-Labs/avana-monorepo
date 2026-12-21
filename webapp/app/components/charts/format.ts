@@ -8,13 +8,13 @@ function signOf(value: number): string {
 }
 
 function formatCompactUsd(value: number): string {
-  const { symbol } = getActiveCurrency()
+  const { symbol, zeroDecimal } = getActiveCurrency()
   value = toActive(value)
   const sign = signOf(value)
   const abs = Math.abs(value)
   const unit = compactUnit(abs, 2)
   if (unit) return `${sign}${symbol}${(abs / unit.divisor).toFixed(2)}${unit.suffix}`
-  return `${sign}${symbol}${abs.toFixed(2)}`
+  return `${sign}${symbol}${abs.toFixed(zeroDecimal ? 0 : 2)}`
 }
 
 function formatCompactAxis(value: number): string {
@@ -63,7 +63,10 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
     case "usd":
     default: {
       const active = toActive(value)
-      return `${signOf(active)}${getActiveCurrency().symbol}${Math.abs(active).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const { symbol, zeroDecimal } = getActiveCurrency()
+      // A currency without cents shows none (S7-98: "Rp1,234,567.00"); a unit price keeps them.
+      const digits = zeroDecimal && format !== "price" ? 0 : 2
+      return `${signOf(active)}${symbol}${Math.abs(active).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
     }
   }
 }

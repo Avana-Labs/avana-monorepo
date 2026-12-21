@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
+import { setActiveCurrency } from "@/app/lib/currency/active-rate"
 import { formatChartAxis, formatChartValue } from "@/app/components/charts/format"
 
 /**
@@ -35,5 +36,17 @@ describe("chart compact unit boundaries", () => {
     expect(formatChartAxis("usdCompact", 1_000_000)).toBe("$1.0M")
     expect(formatChartAxis("usdCompact", 999_950_000)).toBe("$1.0B")
     expect(formatChartAxis("usdCompact", -999_950)).toBe("-$1.0M")
+  })
+})
+
+// S7-98: "Rp1,234,567.00" is wider than its box and Indonesia's rupiah has no cents in use.
+describe("chart figures in a currency without cents", () => {
+  afterEach(() => setActiveCurrency("USD"))
+
+  it("shows no decimals, except on a unit price", () => {
+    setActiveCurrency("IDR")
+    expect(formatChartValue("usd", 1_234.5)).not.toMatch(/\.\d\d$/)
+    expect(formatChartValue("usdCompact", 0.01)).not.toMatch(/\./)
+    expect(formatChartValue("price", 1_234.5)).toMatch(/\.\d\d$/)
   })
 })

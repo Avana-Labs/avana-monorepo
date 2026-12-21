@@ -3,7 +3,8 @@
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 type BorrowHeroMetrics = {
@@ -23,8 +24,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
         <div className="min-w-0 space-y-1.5">
           {/* Σ of every market's pledged collateral: the Total Pledged column summed over all sections. */}
           <p className={STAT_LABEL_CLASS}>{t("Total Pledged")}</p>
-          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-            {fc.compact(metrics.totalTvlUsd)}
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure value={fc.compact(metrics.totalTvlUsd)} />
             <NetworkBadge />
           </p>
         </div>
@@ -35,8 +36,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {t("Available Credit")}
             </p>
-            <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-              {fc.compact(metrics.availableCreditUsd)}
+            <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+              <FitFigure value={fc.compact(metrics.availableCreditUsd)} />
             </p>
           </div>
 
@@ -45,8 +46,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {t("Outstanding Loans")}
             </p>
-            <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-              {fc.compact(metrics.outstandingLoansUsd)}
+            <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+              <FitFigure value={fc.compact(metrics.outstandingLoansUsd)} />
             </p>
           </div>
         </div>
@@ -61,8 +62,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
             <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             {t("Available Credit")}
           </p>
-          <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-            {fc.compact(metrics.availableCreditUsd)}
+          <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure value={fc.compact(metrics.availableCreditUsd)} />
           </p>
         </div>
         <div className="min-w-0 space-y-1">
@@ -70,8 +71,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
             <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             {t("Outstanding Loans")}
           </p>
-          <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-            {fc.compact(metrics.outstandingLoansUsd)}
+          <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure value={fc.compact(metrics.outstandingLoansUsd)} />
           </p>
         </div>
       </div>
