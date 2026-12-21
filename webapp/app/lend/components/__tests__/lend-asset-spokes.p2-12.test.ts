@@ -18,8 +18,8 @@ describe("Lend asset table on every viewport", () => {
     const layout = source.match(/const LEND_TABLE_LAYOUT = fittedTableLayout\(\{([\s\S]*?)\}\)\n/)?.[1] ?? ""
     const kinds = [...layout.matchAll(/kind: "([a-zA-Z0-9]+)"/g)].map(([, kind]) => kind)
 
-    // Shared layout: the action column is the fixed single-button kind, not a stretchy share.
+    // Shared layout: the action column is the fixed button-plus-⋯ kind, not a stretchy share.
     expect(kinds).toHaveLength(8)
-    expect(kinds.at(-1)).toBe("action")
+    expect(kinds.at(-1)).toBe("actionMore")
   })
 })
