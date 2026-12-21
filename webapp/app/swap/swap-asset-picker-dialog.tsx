@@ -6,6 +6,7 @@ import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { SwapAsset, UserAssetBalance } from "@/app/lib/swap-system"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -33,6 +34,9 @@ export function SwapAssetPickerDialog({
 }) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
+  // Settings → Hide balances: held tokens still list first, their amounts read as dots.
+  const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
+  const hidden = (text: string) => (showDollarAmounts ? text : "••••")
   const canonicalPriceFor = useCanonicalPriceFor()
   const [query, setQuery] = useState("")
   const valueOf = (asset: SwapAsset) => {
@@ -83,9 +87,9 @@ export function SwapAssetPickerDialog({
         {amount > 0 ? (
           <span className="text-right">
             <span className="block font-data text-[16px] font-medium leading-6 text-foreground">
-              {exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN))}
+              {hidden(exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)))}
             </span>
-            <span className="block font-data text-[13px] leading-5 text-muted-foreground">{formatTokenAmount(amount, asset.symbol)}</span>
+            <span className="block font-data text-[13px] leading-5 text-muted-foreground">{hidden(formatTokenAmount(amount, asset.symbol))}</span>
           </span>
         ) : null}
         {asset.id === selectedAssetId ? <span className="sr-only">{t("Selected")}</span> : null}
