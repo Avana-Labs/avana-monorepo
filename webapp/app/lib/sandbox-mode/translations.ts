@@ -18,8 +18,6 @@ export type SandboxReadContext = {
 
 type Translation = (args: Record<string, any>, ctx: SandboxReadContext) => Promise<unknown> | unknown
 
-const SPARKLINE_POINTS = 24
-
 /** What the rewards reads answer before the engine has (a server render) or when it cannot. */
 const NO_POINTS = {
   earnedPoints: 0,
@@ -33,22 +31,14 @@ const NO_PAGE = { page: [], isDone: true, continueCursor: "" }
 const NO_REFERRALS = { code: null, invited: 0, active: 0, invitees: [] }
 
 export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
-  /** Lend list sparklines: the tail of each market's supply-APY history. */
+  /** Lend list sparklines: the tail of each market's supply-APY history, from the one small file that holds them all. */
   "markets:getLendSparklines": async ({ slugs }, ctx) => {
-    const rows = await Promise.all(
-      ((slugs as string[]) ?? []).map(async (slug) => {
-        const series = await ctx.read("markets:getLendHeroSeries", { slug, metric: "apy", range: "1M" })
-        const points = (series?.points ?? []) as Array<{ t: string; v: number }>
-        const tail = points.slice(-SPARKLINE_POINTS)
-        if (tail.length === 0) return null
-        return {
-          slug,
-          points: tail.map((point) => point.v),
-          timestamps: tail.map((point) => Date.parse(`${point.t}T00:00:00Z`)),
-        }
-      }),
-    )
-    return rows.filter(Boolean)
+    const tails = (await ctx.read("markets:getLendApyTails", {})) as Record<string, Array<{ t: string; v: number }>> | null
+    return ((slugs as string[]) ?? []).flatMap((slug) => {
+      const tail = tails?.[slug]
+      if (!tail?.length) return []
+      return [{ slug, points: tail.map((point) => point.v), timestamps: tail.map((point) => Date.parse(`${point.t}T00:00:00Z`)) }]
+    })
   },
 
   // On-chain deployment reads: Sandbox actions never reach a router or the chain.

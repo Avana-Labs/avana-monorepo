@@ -106,6 +106,14 @@ function loadGlobals() {
   return globalsPromise
 }
 
+/** Every Earn market's last 24 daily supply APYs, in one 21 KB file (scripts/build-sandbox-lend-tails.mjs). */
+export const LEND_APY_TAILS = "markets.getLendApyTails"
+let lendTailsPromise: Promise<Record<string, Array<{ t: string; v: number }>>> | null = null
+function loadLendTails() {
+  lendTailsPromise ??= import("./snapshot/lend-apy-tails.json").then((m: any) => m.default ?? m)
+  return lendTailsPromise
+}
+
 const marketCache = new Map<string, Promise<Record<string, any> | null>>()
 function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
   const key = `${scope}/${slug}`
@@ -202,6 +210,7 @@ export function isSnapshotPath(path: string) {
   const key = snapshotKey(path)
   return (
     GLOBAL_FNS.has(key) ||
+    key === LEND_APY_TAILS ||
     key in HERO_FN ||
     key in PER_MARKET ||
     key === "markets.getMarketSnapshot" ||
@@ -228,6 +237,8 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
     const value = (await loadGlobals())[key] ?? null
     return key === "prices.getPriceSnapshot" || key === "prices.getPriceStatus" ? restampPrices(key, value) : value
   }
+
+  if (key === LEND_APY_TAILS) return loadLendTails()
 
   const heroScope = HERO_FN[key]
   if (heroScope) {
