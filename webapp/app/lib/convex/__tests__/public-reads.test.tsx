@@ -23,6 +23,9 @@ import { useFastQuery } from "../use-fast-query"
 const BASE = "https://store.test"
 let requests: string[]
 let copy: () => Response
+/** The index: the explorers copy, naming each file's time. */
+let index: () => Response
+const INDEX = "/edge/deployments-explorers.json"
 const file = (value: unknown, extra: object = {}) => () => new Response(JSON.stringify({ value, at: Date.now(), ...extra }))
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_EDGE_BLOB_BASE", BASE)
@@ -30,9 +33,10 @@ beforeEach(() => {
   Object.assign(convex, { asked: [], answer: undefined })
   requests = []
   copy = file([{ slug: "usdc" }])
+  index = () => new Response("", { status: 404 })
   vi.stubGlobal("fetch", async (url: string) => {
     requests.push(url.replace(BASE, ""))
-    return copy()
+    return url.endsWith(INDEX) ? index() : copy()
   })
 })
 afterEach(() => {
@@ -40,6 +44,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 it("answers every reader of a published query from one file, and Convex is never asked", async () => {
@@ -51,7 +56,7 @@ it("answers every reader of a published query from one file, and Convex is never
 })
 
 it("reads the fee rules, rates and clocks out of the explorers file, in one request", async () => {
-  copy = file([], { also: { "edge/frontendFee-getConfig.json": { maxBps: 10 }, "edge/fx-getFxRates.json": null } })
+  index = file([], { also: { "edge/frontendFee-getConfig.json": { maxBps: 10 }, "edge/fx-getFxRates.json": null } })
   const { result } = renderHook(() => ({
     explorers: useFastQuery(api.deployments.explorers, {}),
     fees: useFastQuery(api.frontendFee.getConfig, {}),
@@ -65,7 +70,7 @@ it("reads the fee rules, rates and clocks out of the explorers file, in one requ
 it("subscribes to Convex when the copy is missing, old, or an older deployment left a read out of it", async () => {
   for (const failing of [() => new Response("", { status: 404 }), () => new Response(JSON.stringify({ value: [], at: Date.now() - 3_600_000 })), file([])]) {
     resetPublicReads()
-    copy = failing
+    index = failing
     convex.answer = { maxBps: 7 }
     const { result, unmount } = renderHook(() => useFastQuery(api.frontendFee.getConfig, {}))
     await waitFor(() => expect(result.current).toEqual({ maxBps: 7 }))
@@ -80,8 +85,10 @@ it("never asks Convex for the addresses a wallet approves through the copy", asy
   expect(requests).toEqual([])
 })
 
-it("checks once a minute in use, once a sample untouched, never hidden, and keeps the values through one failed check", async () => {
+it("checks the index alone, once a minute in use, once a sample untouched, never hidden, and keeps the values through a failure", async () => {
   vi.useFakeTimers()
+  const written = Date.now()
+  index = () => file([], { files: { "edge/hubAssets-list.json": written } })()
   let visibility = "visible"
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility as DocumentVisibilityState)
   const { result } = renderHook(() => useFastQuery(api.hubAssets.list, {}))
@@ -93,9 +100,9 @@ it("checks once a minute in use, once a sample untouched, never hidden, and keep
     window.dispatchEvent(new Event("pointermove"))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
   }
-  expect(requests).toHaveLength(2)
+  expect(requests).toEqual([INDEX, INDEX])
   expect(result.current).toBe(first)
-  copy = () => new Response("", { status: 500 })
+  index = copy = () => new Response("", { status: 500 })
   await act(() => vi.advanceTimersByTimeAsync(60_000))
   requests = []
   await act(() => vi.advanceTimersByTimeAsync(600_000))
@@ -106,4 +113,33 @@ it("checks once a minute in use, once a sample untouched, never hidden, and keep
   expect(requests).toEqual([])
   // The rows are still on the page, whatever failed since.
   expect(result.current).toBe(first)
+})
+
+it("fetches a file again only when the index names a newer one", async () => {
+  vi.useFakeTimers()
+  let written = Date.now()
+  index = () => file([], { files: { "edge/hubAssets-list.json": written } })()
+  const { result } = renderHook(() => useFastQuery(api.hubAssets.list, {}))
+  await act(() => vi.advanceTimersByTimeAsync(10))
+  // Unchanged for an hour: still good, and never fetched again.
+  await act(() => vi.advanceTimersByTimeAsync(3_600_000))
+  expect(requests.filter((url) => url !== INDEX)).toHaveLength(1)
+  expect(convex.asked).toEqual([])
+  written = Date.now()
+  copy = file([{ slug: "gho" }])
+  await act(() => vi.advanceTimersByTimeAsync(300_000))
+  expect(requests.filter((url) => url !== INDEX)).toHaveLength(2)
+  expect(result.current).toEqual([{ slug: "gho" }])
+})
+
+it("paints a file written hours ago when the index still names it, its prices as fresh as the index", async () => {
+  const written = Date.now() - 6 * 3_600_000
+  const prices = { prices: [{ symbol: "usdc", priceUsd: 1, updatedAt: written - 1_000 }], status: { updatedAt: written - 1_000 } }
+  copy = () => new Response(JSON.stringify({ value: prices, at: written }))
+  index = file([], { files: { "edge/prices-getPriceSnapshot.json": written } })
+  const { result } = renderHook(() => useFastQuery(api.prices.getPriceSnapshot, {}))
+  await waitFor(() => expect(result.current).toBeDefined())
+  expect(Date.now() - result.current!.prices[0]!.updatedAt).toBeLessThan(5_000)
+  expect(Date.now() - result.current!.status.updatedAt!).toBeLessThan(5_000)
+  expect(convex.asked).toEqual([])
 })

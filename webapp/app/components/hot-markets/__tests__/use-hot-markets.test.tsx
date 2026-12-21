@@ -3,7 +3,6 @@ import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
-  pathname: "/lend",
   mode: "ethereum-sepolia" as string,
   subscribed: [] as Array<{ name: string; args: unknown }>,
   readOnce: [] as string[],
@@ -64,7 +63,11 @@ vi.mock("convex/react", () => ({
     },
   }),
 }))
-vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }))
+const copies = vi.hoisted(() => ({ answer: "ready" as "loading" | "ready" }))
+vi.mock("@/app/lib/convex/public-reads", () => ({
+  usePublicRead: (name: string, args: unknown) =>
+    args === null ? null : copies.answer === "ready" ? { status: "ready", value: rowsFor(name) } : { status: "loading" },
+}))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkMode: () => state.mode,
@@ -90,7 +93,6 @@ import { useHotMarkets } from "../use-hot-markets"
 
 beforeEach(() => {
   Object.assign(state, {
-    pathname: "/lend",
     mode: "ethereum-sepolia",
     subscribed: [],
     readOnce: [],
@@ -101,16 +103,16 @@ afterEach(() => cleanup())
 
 // Josue (2 Dec 2026), R9: a list page ranks every kind without hydrating the other products' sessions.
 describe("useHotMarkets on a chain", () => {
-  it("shares the page's market snapshots and reads the Loop markets once on Lend", async () => {
-    const { result } = renderHook(() => useHotMarkets())
+  it("ranks the rows of the pages' CDN copies, asking Convex only for the stored trends", async () => {
+    copies.answer = "loading"
+    const { result, rerender } = renderHook(() => useHotMarkets())
     expect(result.current.loading).toBe(true)
+    copies.answer = "ready"
+    rerender()
     await act(async () => {})
     expect(result.current.loading).toBe(false)
-    expect(state.subscribed.map((entry) => entry.name)).toEqual(
-      expect.arrayContaining(["markets:listMarketSnapshots"]),
-    )
-    expect(state.subscribed.some((entry) => entry.name === "loop:markets")).toBe(false)
-    expect(state.readOnce).toContain("loop:markets")
+    expect(state.subscribed).toEqual([])
+    expect([...new Set(state.readOnce)].sort()).toEqual(["loop:rateHistory", "markets:getLendSparklines"])
     const markets = result.current.markets
     expect(markets.map((entry) => `${entry.product}:${entry.id}`).sort()).toEqual([
       "borrow:weth-usdc",
@@ -151,14 +153,6 @@ describe("useHotMarkets on a chain", () => {
     await act(async () => {})
     await act(async () => {})
     expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBe(14.2)
-  })
-
-  it("shares the Loop page's own Loop subscription", async () => {
-    state.pathname = "/loop"
-    renderHook(() => useHotMarkets())
-    await act(async () => {})
-    expect(state.subscribed.some((entry) => entry.name === "loop:markets")).toBe(true)
-    expect(state.readOnce).not.toContain("loop:markets")
   })
 })
 

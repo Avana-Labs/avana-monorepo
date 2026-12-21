@@ -35,7 +35,7 @@ export const siweConfig: SIWEConfig = {
   getNonce: async () => (getSiweSession() ? NONCE_WHEN_NEEDED : fetchNonce()),
 
   // ConnectKit awaits this, though its type says a plain string.
-  createMessage: (async ({ nonce, address, chainId }) =>
+  createMessage: (async ({ nonce, address, chainId }: Parameters<SIWEConfig["createMessage"]>[0]) =>
     buildSiweMessage({
       address,
       domain: window.location.host,

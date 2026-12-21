@@ -1,7 +1,6 @@
 "use client"
 
 import { useConvex} from "convex/react"
-import { usePathname } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import type { LoopMarketRow as ServerLoopMarketRow, LoopRateHistory } from "@/convex/lib/loop"
@@ -10,9 +9,8 @@ import {
   useLendSessionContextOptional,
   useLoopSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
-import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { type MarketVisualsRow, withMarketVisuals } from "@/app/lib/markets/with-visuals"
+import { withMarketVisuals } from "@/app/lib/markets/with-visuals"
 import { useMarketVisuals } from "@/app/lib/markets/use-market-visuals"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
@@ -48,8 +46,8 @@ export type HotMarketsState = { markets: HotMarket[]; loading: boolean }
 const NO_LOOPS: LoopMarket[] = []
 
 /**
- * A one-time read, again only when `key` changes; undefined until it answers, `fallback` when it fails. Hot markets
- * reads this way whatever the page does not already follow, so a list page gains no live subscription for the card.
+ * A one-time read, again only when `key` changes; undefined until it answers, `fallback` when it fails. The stored
+ * trends are read this way, so a page gains no live subscription for the card.
  */
 function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: T): T | undefined {
   const [result, setResult] = useState<{ key: string; value: T } | null>(null)
@@ -73,15 +71,10 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
 
 type ChainRows = { snapshots: MarketSnapshotRowLike[] | undefined; loops: LoopMarket[]; loading: boolean }
 const NO_CHAIN_ROWS: ChainRows = { snapshots: [], loops: NO_LOOPS, loading: false }
-const NO_SNAPSHOTS: MarketSnapshotRowLike[] = []
-const NO_VISUALS: MarketVisualsRow[] = []
-const NO_LOOP_ROWS: ServerLoopMarketRow[] = []
 
 /**
- * A chain network: the public rows every list page already holds or can read in one go. The market snapshots
- * (`markets.listMarketSnapshots`: Lend markets and Borrow pools) are the query the page's session hydrators follow, so
- * reading it here shares their subscription; the Loop markets (`loop.markets`) are shared where the route follows them
- * (Loop, Portfolio) and read once elsewhere. No product session is hydrated for the card.
+ * A chain network: the public rows of the CDN copies every list page reads (Lend markets and Borrow pools, Loop
+ * markets, icons), so the card asks Convex for nothing. No product session is hydrated for the card.
  */
 function useChainRows(enabled: boolean): ChainRows {
   // `hasConvexClient` is a build-time constant, so every render takes the same branch.
@@ -90,40 +83,11 @@ function useChainRows(enabled: boolean): ChainRows {
 }
 
 function useConvexChainRows(enabled: boolean): ChainRows {
-  const scope = resolveProductRuntimeScope(usePathname())
-  const convex = useConvex()
-  const sharedSnapshots = useFastQuery(
-    api.markets.listMarketSnapshots,
-    enabled && scope.marketSnapshots ? {} : "skip",
-  ) as MarketSnapshotRowLike[] | undefined
-  const onceSnapshots = useReadOnce(
-    enabled && !scope.marketSnapshots
-      ? () => convex.query(api.markets.listMarketSnapshots, {}) as Promise<MarketSnapshotRowLike[]>
-      : null,
-    "snapshots",
-    NO_SNAPSHOTS,
-  )
-  const sharedLoops = useFastQuery(api.loop.markets, enabled && scope.loopMarkets ? {} : "skip") as
-    | ServerLoopMarketRow[]
-    | undefined
-  const onceLoops = useReadOnce(
-    enabled && !scope.loopMarkets ? () => convex.query(api.loop.markets, {}) as Promise<ServerLoopMarketRow[]> : null,
-    "loops",
-    NO_LOOP_ROWS,
-  )
-  const sharedVisuals = useMarketVisuals(enabled && scope.marketSnapshots)
-  const onceVisuals = useReadOnce(
-    enabled && !scope.marketSnapshots
-      ? () => convex.query(api.markets.listMarketVisuals, {}) as Promise<MarketVisualsRow[]>
-      : null,
-    "visuals",
-    NO_VISUALS,
-  )
-  const rawSnapshots = scope.marketSnapshots ? sharedSnapshots : onceSnapshots
-  const visuals = scope.marketSnapshots ? sharedVisuals : onceVisuals
+  const rawSnapshots = useFastQuery(api.markets.listMarketSnapshots, enabled ? {} : "skip") as MarketSnapshotRowLike[] | undefined
+  const loopRows = useFastQuery(api.loop.markets, enabled ? {} : "skip") as ServerLoopMarketRow[] | undefined
+  const visuals = useMarketVisuals(enabled)
   // The icons come apart from the rows (`markets.listMarketVisuals`), so each sample re-sends only the numbers.
   const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])
-  const loopRows = scope.loopMarkets ? sharedLoops : onceLoops
   // The rows alone price a Loop market: each row carries its own borrow rate, collateral factor and swap-fee APR.
   const loops = useMemo(() => (loopRows ? loopMarketsFromRows(loopRows) : NO_LOOPS), [loopRows])
   return { snapshots, loops, loading: enabled && (snapshots === undefined || loopRows === undefined) }

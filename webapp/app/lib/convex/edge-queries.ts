@@ -28,11 +28,11 @@ export const EDGE_QUERIES: ReadonlySet<string> = new Set([
  */
 export const PUBLISHED_READS: ReadonlySet<string> = new Set([
   "markets:listMarketSnapshots",
+  "markets:listMarketVisuals",
   "hubAssets:list",
   "loop:markets",
   "deployments:explorers",
   "prices:getPriceSnapshot",
-  "prices:getPriceStatus",
   "wallet/positions:borrowCatalog",
   "collateralMarkets:listLite",
   "collateralMarkets:listForWallet",
@@ -47,6 +47,7 @@ export const CONFIG_READS: ReadonlySet<string> = new Set([
   "deployments:clocks",
   "frontendFee:getConfig",
   "fx:getFxRates",
+  "prices:getPriceStatus",
 ])
 export const CONFIG_COPY = "deployments:explorers"
 
@@ -57,12 +58,12 @@ export const EDGE_STALE_SECONDS = 300
 
 /**
  * Where a public read's edge copy lives. With NEXT_PUBLIC_EDGE_BLOB_BASE (the public Blob store's address, no key in it)
- * the file Convex writes after each sample (services/convex/convex/edgeSnapshot.ts), served by the nearest Vercel edge;
- * otherwise the /api/q route.
+ * the file Convex writes when the read changes (services/convex/convex/edgeSnapshot.ts), served by the nearest Vercel
+ * edge; otherwise, and for a read Convex does not publish, the /api/q route.
  */
 export function edgeQueryUrl(name: string, args: Record<string, unknown>): string {
   const base = process.env.NEXT_PUBLIC_EDGE_BLOB_BASE?.trim().replace(/\/+$/, "")
-  if (base) return `${base}/${edgeSnapshotPath(name, args)}`
+  if (base && (PUBLISHED_READS.has(name) || CONFIG_READS.has(name))) return `${base}/${edgeSnapshotPath(name, args)}`
   return `/api/q?f=${encodeURIComponent(name)}&a=${encodeURIComponent(stableArgs(args))}`
 }
 
