@@ -66,13 +66,13 @@ export function TokenPickerDialog({
               >
                 <TokenBubble visual={token.visual} />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="whitespace-nowrap text-[16px] font-medium leading-6 text-foreground">{token.name}</span>
+                  <span className="whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{token.name}</span>
                   <span className="whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{token.symbol}</span>
                 </div>
                 {token.balanceLabel ? (
                   <span className="shrink-0 whitespace-nowrap text-right">
                     {token.balanceUsdLabel ? (
-                      <span className="block font-data text-[16px] font-medium leading-6 text-foreground">{token.balanceUsdLabel}</span>
+                      <span className="block font-data text-[15px] font-normal leading-6 text-foreground">{token.balanceUsdLabel}</span>
                     ) : null}
                     <span className="block font-data text-[13px] leading-5 text-muted-foreground">{token.balanceLabel}</span>
                   </span>

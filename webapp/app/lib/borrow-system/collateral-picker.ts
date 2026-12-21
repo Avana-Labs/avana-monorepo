@@ -16,6 +16,8 @@ export type CollateralPickerRow = {
   valueUsd: number | null
   /** The account's health factor: infinite (or null) without debt, null when it cannot be read. */
   healthFactor: number | null
+  /** The pool's hook sets its fee, so it has no tier to tell it from the plain pool of the same pair (S7-47). */
+  dynamicFee?: boolean
 }
 
 export type CollateralPicker = {
@@ -52,6 +54,7 @@ export function buildCollateralPicker({
   feesUsd = {},
   catalog = [],
   marketIds,
+  dynamicFeeIds,
 }: {
   kind: CollateralPickerKind
   /** The wallet's Borrow accounts and their debts, as `useWalletBorrowAccounts` reads them. */
@@ -65,7 +68,10 @@ export function buildCollateralPicker({
   catalog?: readonly HomeCollateralPool[]
   /** Only these markets (an asset page lists the markets that can lend its asset). */
   marketIds?: readonly string[]
+  /** The markets whose pool's hook sets the fee. */
+  dynamicFeeIds?: ReadonlySet<string>
 }): CollateralPicker {
+  const poolFee = (id: string) => (dynamicFeeIds?.has(id) ? { dynamicFee: true } : {})
   const allowed = marketIds ? new Set(marketIds) : null
   const inScope = (id: string) => !allowed || allowed.has(id)
 
@@ -82,6 +88,7 @@ export function buildCollateralPicker({
         source: "pledged",
         valueUsd: supply.priceUnavailable ? null : supply.pool.collateralUsd,
         healthFactor: supply.priceUnavailable ? null : supply.healthFactor,
+        ...poolFee(supply.pool.id),
       }),
     )
     .sort(byValue)
@@ -97,6 +104,7 @@ export function buildCollateralPicker({
         source: "pledged",
         valueUsd: (current?.valueUsd ?? 0) + debt.borrowedUsd,
         healthFactor: current?.healthFactor ?? debt.healthFactor,
+        ...poolFee(debt.pool.id),
       })
     }
     const rows = [...owed.values()].sort(byValue)
@@ -125,7 +133,7 @@ export function buildCollateralPicker({
     .flatMap(([marketId, usd]): CollateralPickerRow[] => {
       const pool = catalogById.get(marketId)
       if (!pool || !(usd > 0) || pledged.has(marketId) || !inScope(marketId)) return []
-      return [{ pool: unpledgedPool(pool), source: "wallet", valueUsd: usd, healthFactor: null }]
+      return [{ pool: unpledgedPool(pool), source: "wallet", valueUsd: usd, healthFactor: null, ...poolFee(marketId) }]
     })
     .sort(byValue)
   const inWallet = new Set(walletRows.map((row) => row.pool.id))
