@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getFunctionName } from "convex/server"
 import type { ConvexReactClient } from "convex/react"
+import { startTransition } from "react"
 import { sameValue } from "@/app/lib/same-value"
 import { applyTogether } from "@sandbox/app/lib/sandbox-runtime/live-reads"
 import { reportSandboxFailure } from "./session-signals"
@@ -75,7 +76,10 @@ class SandboxConvexClient {
     entry.value = value
     entry.error = undefined
     entry.loaded = true
-    for (const listener of [...entry.listeners]) listener()
+    // In small steps, as the Sandbox's own reads (sandbox-runtime/react.tsx).
+    startTransition(() => {
+      for (const listener of [...entry.listeners]) listener()
+    })
   }
 
   private entryFor(name: string, args: Record<string, unknown>): Entry {

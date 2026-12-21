@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { trackEvent } from "@sandbox/app/lib/analytics/track-event"
 import { usePathname } from "next/navigation"
 import { useConvex, useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
@@ -163,7 +163,8 @@ export function ConvexWalletHydrators({
 
   // Each product session rehydrates only when its own inputs change. The 10-minute LP reprice
   // rewrites `productBalances.borrow` for every wallet holding borrow collateral; one shared
-  // effect made that rebuild the lend and multiply sessions too (and re-render their trees).
+  // effect made that rebuild the lend and multiply sessions too (and re-render their trees). Each draws in small steps
+  // (a transition), so a tap never waits for it.
   const liquidRows = useContentStable(productBalances?.liquid)
   const borrowRows = useContentStable(productBalances?.borrow)
   const lendRows = useContentStable(productBalances?.lend)
@@ -201,71 +202,79 @@ export function ConvexWalletHydrators({
 
   useEffect(() => {
     if (!productSession || !borrowRows || !canApplyHydration()) return
-    borrow.hydrateWalletData({
-      ...productSession,
-      borrowBalances: borrowRows.map((row) => ({
-        marketId: row.marketId,
-        assetId: row.assetId,
-        poolId: row.poolId,
-        symbol: row.symbol,
-        amount: row.amount,
-        valueUsd: row.valueUsd,
-        state: row.state,
-      })),
-    })
+    startTransition(() =>
+      borrow.hydrateWalletData({
+        ...productSession,
+        borrowBalances: borrowRows.map((row) => ({
+          marketId: row.marketId,
+          assetId: row.assetId,
+          poolId: row.poolId,
+          symbol: row.symbol,
+          amount: row.amount,
+          valueUsd: row.valueUsd,
+          state: row.state,
+        })),
+      }),
+    )
   }, [borrow.hydrateWalletData, canApplyHydration, productSession, borrowRows])
 
   useEffect(() => {
     if (!productSession || !lendRows || !canApplyHydration()) return
-    lend.hydrateWalletData({
-      ...productSession,
-      lendBalances: lendRows.map((row) => ({
-        marketId: row.marketId,
-        assetId: row.assetId,
-        symbol: row.symbol,
-        amount: row.amount,
-        valueUsd: row.valueUsd,
-        state: row.state,
-        updatedAt: row.updatedAt,
-      })),
-    })
+    startTransition(() =>
+      lend.hydrateWalletData({
+        ...productSession,
+        lendBalances: lendRows.map((row) => ({
+          marketId: row.marketId,
+          assetId: row.assetId,
+          symbol: row.symbol,
+          amount: row.amount,
+          valueUsd: row.valueUsd,
+          state: row.state,
+          updatedAt: row.updatedAt,
+        })),
+      }),
+    )
   }, [lend.hydrateWalletData, canApplyHydration, productSession, lendRows])
 
   useEffect(() => {
     if (!productSession || !multiplyRows || !canApplyHydration()) return
-    multiply.hydrateWalletData({
-      ...productSession,
-      multiplyBalances: multiplyRows.map((row) => ({
-        marketId: row.marketId,
-        assetId: row.assetId,
-        symbol: row.symbol,
-        amount: row.amount,
-        valueUsd: row.valueUsd,
-        state: row.state,
-      })),
-    })
+    startTransition(() =>
+      multiply.hydrateWalletData({
+        ...productSession,
+        multiplyBalances: multiplyRows.map((row) => ({
+          marketId: row.marketId,
+          assetId: row.assetId,
+          symbol: row.symbol,
+          amount: row.amount,
+          valueUsd: row.valueUsd,
+          state: row.state,
+        })),
+      }),
+    )
   }, [multiply.hydrateWalletData, canApplyHydration, productSession, multiplyRows])
 
   // Declared after the three hydrators so it runs after them in the same commit.
   useEffect(() => {
     if (!session || !productSession || !borrowRows || !lendRows || !multiplyRows || !canApplyHydration()) return
-    onWalletHydrated(session.positions)
+    startTransition(() => onWalletHydrated(session.positions))
   }, [onWalletHydrated, canApplyHydration, session, productSession, borrowRows, lendRows, multiplyRows])
 
   useEffect(() => {
     if (productBalances?.liquid && productBalances.liquid.length > 0) {
-      swap.hydrateBalances(
-        productBalances.liquid.map((row) => ({
-          id: `${walletId}:${row.assetId}:liquid`,
-          walletId,
-          assetId: row.assetId,
-          amount: row.amount,
-          sourceType: "wallet" as const,
-        })),
+      startTransition(() =>
+        swap.hydrateBalances(
+          productBalances.liquid.map((row) => ({
+            id: `${walletId}:${row.assetId}:liquid`,
+            walletId,
+            assetId: row.assetId,
+            amount: row.amount,
+            sourceType: "wallet" as const,
+          })),
+        ),
       )
       return
     }
-    if (productBalances?.liquid) swap.hydrateBalances([])
+    if (productBalances?.liquid) startTransition(() => swap.hydrateBalances([]))
   }, [productBalances?.liquid, swap.hydrateBalances, walletId])
 
   return null

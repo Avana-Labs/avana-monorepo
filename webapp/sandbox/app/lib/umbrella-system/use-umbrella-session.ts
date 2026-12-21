@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SESSION_CACHE_VERSION } from "@sandbox/app/lib/session-cache-version"
 import { safeReadParsed, safeRemoveItem, safeSetItem } from "@sandbox/app/lib/safe-local-storage"
 import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
@@ -631,7 +631,7 @@ export function useUmbrellaSession({
 
   useEffect(() => {
     if (remoteState) {
-      setState(stateFromConvex(walletId, remoteState))
+      startTransition(() => setState(stateFromConvex(walletId, remoteState)))
       return
     }
     if (expectsRemoteState) {

@@ -8,7 +8,7 @@
  * Prices come from TokenPricesContext (the shared oracle subscription) —
  * this module must NOT open a second prices query.
  */
-import { useContext, useEffect } from "react"
+import { startTransition, useContext, useEffect } from "react"
 import { useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { ConvexMarketSnapshot } from "@sandbox/app/lib/borrow-system/market-hydration"
@@ -28,10 +28,11 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
   // `scope`, so we partition client-side. Skipped on routes that do not need catalogs.
   const snapshots = useQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
 
+  // Each hydration draws in small steps (a transition): it re-values every row of the page, which held up taps.
   useEffect(() => {
     if (!scope.hydrateBorrowMarkets || !snapshots) return
     const rows = snapshots.filter((row) => row.scope === "pool" || row.scope === "asset")
-    if (rows.length > 0) borrow.hydrateMarketData(rows as ConvexMarketSnapshot[])
+    if (rows.length > 0) startTransition(() => borrow.hydrateMarketData(rows as ConvexMarketSnapshot[]))
   }, [borrow.hydrateMarketData, scope.hydrateBorrowMarkets, snapshots])
 
   useEffect(() => {
@@ -44,13 +45,13 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
           ? { ...row, assetPriceUsd, priceUpdatedAt: priceStatus?.updatedAt ?? undefined }
           : row
       })
-    if (rows.length > 0) lend.hydrateMarketData(rows as LendConvexSnapshot[])
+    if (rows.length > 0) startTransition(() => lend.hydrateMarketData(rows as LendConvexSnapshot[]))
   }, [lend.hydrateMarketData, priceFor, priceStatus?.updatedAt, scope.hydrateLendMarkets, snapshots])
 
   useEffect(() => {
     if (!scope.hydrateMultiplyMarkets || !snapshots) return
     const rows = snapshots.filter((row) => row.scope === "multiply")
-    if (rows.length > 0) multiply.hydrateMarketData(rows as MultiplyConvexSnapshot[])
+    if (rows.length > 0) startTransition(() => multiply.hydrateMarketData(rows as MultiplyConvexSnapshot[]))
   }, [multiply.hydrateMarketData, scope.hydrateMultiplyMarkets, snapshots])
 
   return null
