@@ -1,6 +1,5 @@
 "use client"
 
-import * as React from "react"
 import { cn } from "@/lib/utils"
 import type { RiskLevel } from "@/app/lib/borrow-detail"
 import { riskLevelLabel } from "@/app/lib/borrow-detail"

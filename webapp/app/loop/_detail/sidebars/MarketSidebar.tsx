@@ -1,6 +1,5 @@
 "use client"
 
-import * as React from "react"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveLoopAction } from "@/app/components/action-page/responsive-loop-action"
