@@ -241,7 +241,7 @@ function DirectAssistantMessage({
   const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
   const [helpful, setHelpful] = useState(false)
-  // The copy and feedback row waits until the reply's last word has played out, as in Claude.
+  // The copy and feedback row waits until the reply's last word has played out.
   const [playing, setPlaying] = useState(false)
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
@@ -554,7 +554,7 @@ export function AskAIThread({
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
-  /** Starts a fresh chat from the header, as in Claude (B1z15). */
+  /** Starts a fresh chat from the header (B1z15). */
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
   onArchiveThread?: (threadId: string) => Promise<void>
@@ -657,7 +657,7 @@ export function AskAIThread({
             <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
           </span>
         </button>
-        {/* S41: one thin row like the Claude app: the title, its "…" menu beside it; no New or filter on the right. */}
+        {/* S41: one thin row: the title, its "…" menu beside it; no New or filter on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {title && threadId && renaming ? (
             <form

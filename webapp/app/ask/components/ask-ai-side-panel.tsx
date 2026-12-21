@@ -55,7 +55,7 @@ export function composeAskAI(prompt: string) {
 export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
-// Claude-style panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
+// Side-panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
 const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-[14px] leading-5 text-foreground"
 const ROW_CLASS = `${ROW_BASE} min-h-11 lg:min-h-9 transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none`
 const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9`
@@ -97,7 +97,7 @@ function PromptIcon({ prompt }: { prompt: string }) {
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    // S42: sections like the Claude app's right panel: a readable title, 36px rows, a thin divider between sections.
+    // S42: sections like a chat app's right panel: a readable title, 36px rows, a thin divider between sections.
     <section className="border-t border-border/50 px-3 py-3 first:border-t-0 first:pt-0">
       {title ? (
         <h3 className="flex h-8 items-center px-2 text-[13px] font-medium leading-5 text-foreground">{title}</h3>

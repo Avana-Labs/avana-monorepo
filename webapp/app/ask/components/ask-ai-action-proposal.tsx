@@ -144,7 +144,7 @@ export function AskAIActionProposal({
   // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
   const inline = useMediaQuery("(min-width: 768px)")
   const [inlineOpen, setInlineOpen] = useState(true)
-  // "Done" line once the action's receipt shows, as Claude ends a task with a summary (B1z15).
+  // "Done" line once the action's receipt shows, as a finished task ends with a summary (B1z15).
   const [done, setDone] = useState(false)
   const inlineRef = useRef<HTMLDivElement>(null)
   useEffect(() => {

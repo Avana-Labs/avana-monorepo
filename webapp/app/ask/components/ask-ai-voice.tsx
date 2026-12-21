@@ -424,7 +424,7 @@ export function useVoiceInput({
 
 /**
  * A bar's height in px for a loudness of 0..1: a 2 px dot in silence, rising to the row's full 20 px. A square-root
- * curve, so normal speech fills most of the row. Thin bars on a steady row of dots, like the Claude app's dictation
+ * curve, so normal speech fills most of the row. Thin bars on a steady row of dots, like a dictation
  * (Josue, 21 Dec: the thick bars flickered and came and went).
  */
 export function waveBarHeight(level: number) {
