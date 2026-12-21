@@ -110,7 +110,7 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
 
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className={SECTION_TITLE_CLASS}>Trending</h2>
+          <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
           <div className="flex items-center gap-2.5">
             <CarouselArrowButtons
               canPrev={canPrev}
