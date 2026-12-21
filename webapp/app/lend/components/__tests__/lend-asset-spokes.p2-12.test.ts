@@ -15,7 +15,7 @@ describe("Lend asset table on every viewport", () => {
 
   it("keeps the desktop action column compact instead of leaving excess space on the right", () => {
     const source = readFileSync(resolve(__dirname, "../lend-asset-spokes.tsx"), "utf8")
-    const layout = source.match(/const LEND_TABLE_LAYOUT = fittedTableLayout\(\{([\s\S]*?)\}\)\n/)?.[1] ?? ""
+    const layout = source.match(/const LEND_TABLE_LAYOUT = fittedTableLayout\(\{([\s\S]*?)\}\)\r?\n/)?.[1] ?? ""
     const kinds = [...layout.matchAll(/kind: "([a-zA-Z0-9]+)"/g)].map(([, kind]) => kind)
 
     // Shared layout: the action column is the fixed button-plus-⋯ kind, not a stretchy share.
