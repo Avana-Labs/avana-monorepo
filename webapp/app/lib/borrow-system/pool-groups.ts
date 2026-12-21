@@ -57,7 +57,7 @@ export function canonicalBandSlug(slug: string, docs: readonly BandDoc[]): strin
 }
 
 /**
- * One row per pair on its Spoke (each of its pools' bands). TVL and the wallet's collateral are summed over the bands;
+ * One row per pair on its Spoke (each of its pools' bands, listed in `bandIds`). TVL and the wallet's collateral are summed over the bands;
  * LTV is up to the best band's; the debt reserves (and so the available liquidity) are the Spoke's, shared by the
  * bands; the fee APR and premium are the canonical band's; capacity filled is weighted by TVL. The band label gives way
  * to the pair's fee tiers ("0.01% · 0.05%") when the bands' names give them, else it is dropped.
@@ -72,10 +72,12 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
   return [...groups.values()].map((bandRows) => {
     const bandDocs = bandRows.flatMap((row) => docs.filter((entry) => entry.slug === row.id))
     const feeTiers = pairFeeTiers(bandDocs)
+    const bandSlugs = poolBandSlugs(bandRows[0]!.id, docs)
+    const bandIds = bandSlugs.length > 1 ? { bandIds: bandSlugs } : {}
     if (bandRows.length === 1) {
-      return feeTiers.length > 0 ? { ...bandRows[0]!, feeTier: feeTiers.join(" · ") } : bandRows[0]!
+      return feeTiers.length > 0 ? { ...bandRows[0]!, ...bandIds, feeTier: feeTiers.join(" · ") } : { ...bandRows[0]!, ...bandIds }
     }
-    const canonicalSlug = canonicalBandSlug(bandRows[0]!.id, docs)
+    const canonicalSlug = bandSlugs[0]
     const canonical = bandRows.find((row) => row.id === canonicalSlug) ?? bandRows[0]!
     const tvlUsd = bandRows.reduce((sum, row) => sum + row.tvlUsd, 0)
     const weighted = (pick: (row: BorrowPoolRow) => number | undefined) => {
@@ -93,6 +95,7 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
     return {
       ...canonical,
       id: canonical.id,
+      ...bandIds,
       feeTier: feeTiers.join(" · "),
       tvlUsd,
       ltv: Math.max(...bandRows.map((row) => row.ltv)),

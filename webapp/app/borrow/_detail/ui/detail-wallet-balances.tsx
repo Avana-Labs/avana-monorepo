@@ -31,12 +31,16 @@ export type DetailWalletBalances = {
   loading: boolean
   /** The wallet's balance of a token, by symbol, from the Lend session's wallet read. */
   token: (symbol: string) => DetailWalletTokenBalance
-  /** The USD value of the wallet's LP for a Borrow market (the session's walletLpBalancesUsd6). */
-  lpUsd: (marketId: string) => number
+  /** The wallet's LP read has not landed yet (the Borrow session's own read). */
+  lpLoading: boolean
+  /** The USD value of the wallet's LP in a Borrow market, or in all of a row's band markets (walletLpBalancesUsd6). */
+  lpUsd: (marketIds: string | readonly string[]) => number
+  /** The band market among these that holds the wallet's largest LP; null when it holds none. */
+  lpMarketIn: (marketIds: readonly string[]) => string | null
   /** The wallet supplies to this Lend market (an active position): its row's menu offers Withdraw. */
   hasDeposit: (lendMarketId: string) => boolean
-  /** The wallet has LP pledged in this Borrow market: its row's menu offers Remove and Collect. */
-  pledged: (marketId: string) => boolean
+  /** The first of these band markets the wallet has LP pledged in: its row's menu offers Remove and Collect there. */
+  pledgedIn: (marketIds: readonly string[]) => string | null
   /** The wallet's open debt in this asset (by asset id or symbol), for Repay: its market and debt id. */
   debtIn: (asset: string) => { marketId: string; debtId: string } | null
 }
@@ -75,9 +79,24 @@ export function useDetailWalletBalances(): DetailWalletBalances {
 
   const accounts = borrow?.state.accounts
   const lpUsd = useCallback(
-    (marketId: string) => {
-      const value = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6[marketId] : undefined
-      return value === undefined ? 0 : usd6ToNumber(value)
+    (marketIds: string | readonly string[]) => {
+      const balances = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+      if (!balances) return 0
+      const ids = typeof marketIds === "string" ? [marketIds] : marketIds
+      return usd6ToNumber(ids.reduce((sum, id) => sum + (balances[id] ?? BigInt(0)), BigInt(0)))
+    },
+    [accounts, walletId],
+  )
+
+  const lpMarketIn = useCallback(
+    (marketIds: readonly string[]) => {
+      const balances = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+      let best: string | null = null
+      for (const id of marketIds) {
+        const value = balances?.[id] ?? BigInt(0)
+        if (value > (best === null ? BigInt(0) : balances![best]!)) best = id
+      }
+      return best
     },
     [accounts, walletId],
   )
@@ -92,11 +111,11 @@ export function useDetailWalletBalances(): DetailWalletBalances {
       ),
     [lendPositions, walletId],
   )
-  const pledged = useCallback(
-    (marketId: string) =>
-      (walletId ? accounts?.[walletId]?.collateralPositions : undefined)?.some(
-        (position) => position.marketId === marketId && position.collateralShares > BigInt(0),
-      ) ?? false,
+  const pledgedIn = useCallback(
+    (marketIds: readonly string[]) =>
+      (walletId ? accounts?.[walletId]?.collateralPositions : undefined)?.find(
+        (position) => marketIds.includes(position.marketId) && position.collateralShares > BigInt(0),
+      )?.marketId ?? null,
     [accounts, walletId],
   )
   const debtIn = useCallback(
@@ -114,7 +133,9 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   )
 
   const loading = connected && lend !== null && !lend.positionsLoaded
-  return { connected, loading, token, lpUsd, hasDeposit, pledged, debtIn }
+  // Only a chain session reads the wallet's LPs after the page: the Sandbox's session holds them from the start.
+  const lpLoading = connected && borrow !== null && borrow.lpBalancesLoaded === false
+  return { connected, loading, lpLoading, token, lpUsd, lpMarketIn, hasDeposit, pledgedIn, debtIn }
 }
 
 /**
@@ -152,14 +173,15 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
 export function TableWalletBalanceCell({
   wallet,
   symbol,
-  lpMarketId,
+  lpMarketIds,
 }: {
   wallet: DetailWalletBalances
   symbol?: string
-  lpMarketId?: string
+  /** The band markets of an LP row; their balances are summed. */
+  lpMarketIds?: readonly string[]
 }) {
   const { compact } = useCurrency()
-  if (wallet.loading) {
+  if (lpMarketIds === undefined ? wallet.loading : wallet.lpLoading) {
     return (
       <div className="space-y-1.5" aria-hidden>
         <Skeleton className="h-4 w-20" />
@@ -168,8 +190,8 @@ export function TableWalletBalanceCell({
     )
   }
   if (!wallet.connected) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
-  if (lpMarketId !== undefined) {
-    const usd = wallet.lpUsd(lpMarketId)
+  if (lpMarketIds !== undefined) {
+    const usd = wallet.lpUsd(lpMarketIds)
     return usd > 0 ? (
       <div className={TABLE_CELL_NUMERIC}>{compact(usd)}</div>
     ) : (

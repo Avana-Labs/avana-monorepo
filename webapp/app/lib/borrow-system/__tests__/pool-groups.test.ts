@@ -54,6 +54,9 @@ describe("Borrow pool groups", () => {
     expect(rows[0]).toMatchObject({ tvlUsd: 400, ltv: 90, availableUsd: 1_000, feeTier: "", aprMin: 5 })
     expect(rows[0]!.capacityFilledPct).toBeCloseTo(17.5, 9)
     expect(rows[1]!.feeTier).toBe("Full range")
+    // S7-12: the row names every band market it stands for, so a wallet's LP in any of them counts.
+    expect(rows[0]!.bandIds).toEqual(["full", "custom"])
+    expect(rows[1]!.bandIds).toBeUndefined()
   })
 
   it("gives each band its own Borrow row's figures, and a band without a row its pool's only when asked", () => {
