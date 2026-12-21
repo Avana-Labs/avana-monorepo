@@ -15,7 +15,7 @@ import { api } from "@/convex/_generated/api"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
-import { rangeLine, rangeStart, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
+import { rangeLine, rangeStart, valueAt, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
 import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting } from "./chart/hero-greeting"
@@ -135,6 +135,8 @@ export function PortfolioHero({
   // Every line shows until a tab picks one; tapping that tab again shows them all.
   const [pickedLine, setPicked] = useState<ComboLineId | null>(null)
   const [nowMs] = useState(() => Date.now())
+  // The summary under the balance follows the hovered point; null (live figures) on leave.
+  const [hoverSummary, setHoverSummary] = useState<SummaryFigures | null>(null)
 
   const labels: Record<ComboLineId, string> = {
     netValue: t("Net value"),
@@ -198,7 +200,7 @@ export function PortfolioHero({
           balanceVariant="stat"
           // UX13: the balance and the position summary on the left, the chart with its ranges and tabs on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hidden={!showDollarAmounts} pending={pending} />}
+          aside={<PortfolioHeroSummary figures={hoverSummary ?? figures} hidden={!showDollarAmounts} pending={pending} />}
           // UX22 (Josue, 5 Dec): the greeting is titled as For you is. At the top of the left column, level with Hot
           // markets; the summary ends level with the metric tabs.
           // The line tabs and ranges sit on the chart's foot, its fill fading out under them.
@@ -229,6 +231,7 @@ export function PortfolioHero({
                 hidden={!showDollarAmounts}
                 formatUsd={(value) => formatChartValue("usd", value)}
                 onHover={onScrub}
+                onHoverTime={(time) => setHoverSummary(time == null ? null : summaryAtTime(series, time, figures))}
                 height={height}
                 footerInset={footerInset}
               />
@@ -239,6 +242,21 @@ export function PortfolioHero({
 
     </section>
   )
+}
+
+type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd" | "availableToBorrowUsd">
+
+/**
+ * The summary at a hovered time: Supplied and Borrowed read their lines' points (the same step value the chart's dots
+ * show). The history keeps no borrow capacity, so Available to borrow is derived: today's capacity share of the supply
+ * ((borrowed + available) / supplied) applied to the hovered supply, less the hovered debt, never below 0.
+ */
+export function summaryAtTime(series: ComboSeries, time: number | null, live: SummaryFigures): SummaryFigures {
+  if (time == null) return live
+  const suppliedUsd = valueAt(series.supplied, time) ?? live.suppliedUsd
+  const borrowedUsd = valueAt(series.borrowed, time) ?? live.borrowedUsd
+  const share = live.suppliedUsd > 0 ? (live.borrowedUsd + live.availableToBorrowUsd) / live.suppliedUsd : 0
+  return { suppliedUsd, borrowedUsd, availableToBorrowUsd: Math.max(0, suppliedUsd * share - borrowedUsd) }
 }
 
 /** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
@@ -262,7 +280,7 @@ function PortfolioHeroSummary({
   hidden,
   pending = false,
 }: {
-  figures: PortfolioFigures
+  figures: SummaryFigures
   hidden: boolean
   pending?: boolean
 }) {

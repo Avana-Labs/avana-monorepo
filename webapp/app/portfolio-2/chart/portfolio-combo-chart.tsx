@@ -69,6 +69,7 @@ export function PortfolioComboChart({
   hidden,
   formatUsd,
   onHover,
+  onHoverTime,
   height = COMBO_CHART_HEIGHT,
   footerInset = 0,
 }: {
@@ -78,6 +79,8 @@ export function PortfolioComboChart({
   hidden: boolean
   formatUsd: (value: number) => string
   onHover?: (hover: ComboHover) => void
+  /** The hovered time (ms), or null on leave, so the hero's summary can follow the same point. */
+  onHoverTime?: (time: number | null) => void
   height?: number
   /** Room kept free at the foot for controls laid over the chart. */
   footerInset?: number
@@ -142,6 +145,7 @@ export function PortfolioComboChart({
       const value = valueOnLine(series.netValue, time)
       // The header reads the same figure as the dot on the line, with the nearest point's time.
       onHover?.(near && value != null ? { value, label: near.label } : null)
+      onHoverTime?.(near && value != null ? time : null)
     })
   }
   const leave = () => {
@@ -150,6 +154,7 @@ export function PortfolioComboChart({
     frame.current = null
     setHoverX(null)
     onHover?.(null)
+    onHoverTime?.(null)
   }
 
   const dots = hoverTime == null ? [] : visible.flatMap((id) => {
