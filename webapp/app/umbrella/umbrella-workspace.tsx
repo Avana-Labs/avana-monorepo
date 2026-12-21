@@ -51,7 +51,17 @@ export function UmbrellaWorkspace({
   const linkedId = initialAsset
     ? entries.find((entry) => entry.market?.symbol.toUpperCase() === initialAsset)?.id
     : undefined
-  const selectedId = entries.some((entry) => entry.id === selected) ? selected : (linkedId ?? entries[0]?.id ?? "")
+  const picked = entries.some((entry) => entry.id === selected) ? selected : linkedId
+  const selectedId = picked ?? entries[0]?.id ?? ""
+
+  /** Manage's action opens on the reserve picked, else the first one it can act on (Claim where there are rewards). */
+  function reserveFor(kind: UmbrellaActionKind) {
+    if (picked) return picked
+    const usable = entries.find(({ position }) =>
+      kind === "claim" ? position?.rewards.some((reward) => reward.amount > 0n) : position && position.staked > 0n,
+    )
+    return usable?.id ?? selectedId
+  }
 
   function openAction(id: string, next: UmbrellaActionKind) {
     if (busy) {
@@ -124,7 +134,7 @@ export function UmbrellaWorkspace({
               more={UMBRELLA_MORE_ACTIONS.map(({ kind, label }) => ({
                 key: kind,
                 label,
-                onSelect: () => openAction(selectedId, kind),
+                onSelect: () => openAction(reserveFor(kind), kind),
               }))}
             />
           </MobileDetailActionBar>

@@ -5,7 +5,6 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, HoverActionGroup, SilentActionHeader } from "@/app/components/market-table-primitives"
 import {
-  MarketMobileActionFooter,
   MarketMobileCard,
   MarketMobileCardHeader,
   MarketMobileStatList,
@@ -55,8 +54,10 @@ function Toned({ tone, children }: { tone?: string; children: ReactNode }) {
   return tone ? <span className={tone}>{children}</span> : <>{children}</>
 }
 
-/** A phone card's button: Portfolio 2's h-8 13px row button, across its half of the card. */
-const CARD_BUTTON_CLASS = cn(ROW_BUTTON_CLASS, "w-full")
+/** The asset's name under its reserve, without a testnet token's "Test" ("Test GHO" reads "GHO", S7-59). */
+export function reserveCaption(assetName: string | null | undefined): string | null {
+  return assetName?.replace(/^Test\s+/i, "") || null
+}
 
 /**
  * M36: each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
@@ -206,7 +207,6 @@ export function UmbrellaPositions({
               entry={entry}
               masked={masked}
               onSelectMarket={onSelectMarket}
-              onAction={onAction}
             />
           ))
         )}
@@ -215,17 +215,18 @@ export function UmbrellaPositions({
   )
 }
 
-/** A position on a phone: the table's row as a card, its figures, then Claim and Stake. */
+/**
+ * A position on a phone: the table's row as a card, its figures alone. Its actions are the page's one bottom bar, Stake
+ * and Manage (S7-118): Claim lives in Manage, so no button repeats.
+ */
 function UmbrellaPositionCard({
   entry,
   masked,
   onSelectMarket,
-  onAction,
 }: {
   entry: UmbrellaEntry
   masked: (value: string) => string
   onSelectMarket: (id: string) => void
-  onAction: SelectAction
 }) {
   const { t } = useTranslation()
   const market = entry.market!
@@ -238,7 +239,7 @@ function UmbrellaPositionCard({
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
             name={`${market.symbol} ${t("reserve")}`}
-            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+            caption={reserveCaption(market.assetName)}
           />
         }
         metric={
@@ -269,22 +270,6 @@ function UmbrellaPositionCard({
           valueClassName={TABLE_CELL_NUMERIC_CLASS}
         />
       </MarketMobileStatList>
-      <div onClick={(event) => event.stopPropagation()}>
-        <MarketMobileActionFooter>
-          <Button
-            variant="brand"
-            className={CARD_BUTTON_CLASS}
-            disabled={!position.rewards.some((reward) => reward.amount > 0n)}
-            onClick={() => onAction(entry.id, "claim")}
-          >
-            {/* B2: no leading icon on a card's buttons. */}
-            {t("Claim")}
-          </Button>
-          <Button variant="brand-secondary" className={CARD_BUTTON_CLASS} onClick={() => onAction(entry.id, "stake")}>
-            {t("Stake")}
-          </Button>
-        </MarketMobileActionFooter>
-      </div>
     </MarketMobileCard>
   )
 }
@@ -321,7 +306,7 @@ function UmbrellaPositionRow({
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
             name={`${market.symbol} ${t("reserve")}`}
-            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+            caption={reserveCaption(market.assetName)}
           />
         </button>
       </td>

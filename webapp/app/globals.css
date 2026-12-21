@@ -856,14 +856,6 @@ button,
     will-change: transform, opacity;
   }
 
-  .mobile-bottom-sheet-fullscreen {
-    top: 0;
-    bottom: 0;
-    border-radius: 0;
-    padding-top: 0 !important;
-    max-height: 100dvh;
-  }
-
   .mobile-dialog-sheet {
     opacity: 1;
     transition:

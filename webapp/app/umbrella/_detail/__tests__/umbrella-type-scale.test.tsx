@@ -230,15 +230,14 @@ describe("Umbrella's type scale", () => {
     expect(row?.querySelector('[class*="h-12 w-12"]')).toBeNull()
   })
 
-  it("puts a phone's position card on the same scale, with h-7 13px buttons across the card", () => {
+  it("puts a phone's position card on the same scale, with no buttons of its own (S7-118: the bottom bar has them)", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)
     for (const title of titles) expect(classes(title)).toContain("text-[15px]")
-    const claims = screen.getAllByRole("button", { name: /Claim/ })
-    const card = claims.find((button) => classes(button).includes("w-full"))
-    expect(classes(card)).toEqual(expect.arrayContaining(["h-7", "text-[13px]", "w-full"]))
-    expect(classes(card)).not.toContain("h-11")
+    const table = screen.getByRole("table")
+    const outside = screen.queryAllByRole("button", { name: /Claim|Stake/ }).filter((button) => !table.contains(button))
+    expect(outside).toEqual([])
   })
 
   it("draws a cooldown row on the row scale and keeps M25's status whole", () => {
