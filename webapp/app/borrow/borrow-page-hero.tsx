@@ -6,6 +6,7 @@ import type { BorrowCatalogData } from "@/app/lib/data/providers/borrow"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
+import { borrowPoolFilterItem } from "@/app/lib/markets/filters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
@@ -17,11 +18,21 @@ type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
-function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string, previewLabel: string) {
+function buildHeroCards(
+  pageData: BorrowCatalogData,
+  feeAprLabel: string,
+  previewLabel: string,
+  chains: readonly string[] = [],
+) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
   // rather than the pre-sliced 3-item explore lists. Extra cards are filled from
   // leftover pools so the desktop carousel has enough unique markets to scroll.
-  const catalog = pageData.poolCatalog
+  // One chain picked in the markets filter keeps only that chain's pools (a Solana card under "Base" read as a bug);
+  // All Chains, or several, keep the whole catalog.
+  const onlyChain = chains.length === 1 ? chains[0] : null
+  const catalog = onlyChain
+    ? pageData.poolCatalog.filter((pool) => borrowPoolFilterItem(pool).chains.includes(onlyChain))
+    : pageData.poolCatalog
   const byTvl = [...catalog].sort((a, b) => b.tvlUsd - a.tvlUsd)
 
   const used = new Set<string>()
@@ -94,14 +105,17 @@ function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string, previe
   return cards
 }
 
-export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
+export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCatalogData; chains?: readonly string[] }) {
   // Memoize so the hero cards keep a stable identity across re-renders; rebuilding
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
   const feeAprLabel = t("Fee APR (24h)")
   const previewLabel = t("Preview")
-  const heroCards = useMemo(() => buildHeroCards(pageData, feeAprLabel, previewLabel), [feeAprLabel, pageData, previewLabel])
+  const heroCards = useMemo(
+    () => buildHeroCards(pageData, feeAprLabel, previewLabel, chains),
+    [chains, feeAprLabel, pageData, previewLabel],
+  )
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 
   return (
