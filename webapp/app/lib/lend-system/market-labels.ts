@@ -66,3 +66,68 @@ export function formatLendMarketValueLabel(symbol: string) {
   const meta = getLendMarketMeta(symbol)
   return `${symbol} · ${meta.hubBucket} · ${meta.marketTier}`
 }
+
+/** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */
+export type LpDetailText = { key: string; vars?: Record<string, string> }
+
+/** An LP's two lines: the pair alone, and what kind of pool it is, without the venue's name (its logo says it). */
+export type LpPoolLabel = { pair: string; detail: LpDetailText | null }
+
+const WEIGHTS = /^(\d{1,2}(?:\/\d{1,2})+)\s+/
+
+/** "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. */
+function spacedPair(name: string): string {
+  const bare = name.replace(/\s*\bLP$/i, "").trim()
+  if (!bare.includes("/")) return bare
+  return bare
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" / ")
+}
+
+/**
+ * An LP's pair and pool detail from its market's name, venue and fee tier: "v4 · 0.01% fee tier" on Uniswap, the
+ * weights ("80/20 weighted", taken out of the name) on a Balancer weighted pool, "Stable pool" or "Volatile pool" where
+ * the venue names one, else the fee tier, else nothing. On a Uniswap pool a band's range takes the fee tier's place.
+ */
+export function lpPoolLabel({
+  name,
+  venue,
+  feeTier,
+  range,
+}: {
+  name: string
+  venue: string | null | undefined
+  feeTier?: string | null
+  /** The band's range, as its English translation key ("Full range", "Custom range"). */
+  range?: string | null
+}): LpPoolLabel {
+  const weights = name.trim().match(WEIGHTS)?.[1]
+  const pair = spacedPair(weights ? name.trim().slice(weights.length).trim() : name)
+  const place = (venue ?? "").toLowerCase()
+  const fee = feeTier?.trim() || null
+  if (weights) return { pair, detail: { key: "{weights} weighted", vars: { weights } } }
+  const uniswap = place.match(/uniswap\s*(v\d)/)
+  if (uniswap) {
+    const version = uniswap[1]!
+    if (range) return { pair, detail: { key: "{version} · {range}", vars: { version, range } } }
+    if (fee) return { pair, detail: { key: "{version} · {fee} fee tier", vars: { version, fee } } }
+    return { pair, detail: { key: "{version}", vars: { version } } }
+  }
+  if (/\bstable/.test(place)) return { pair, detail: { key: "Stable pool" } }
+  if (/\bvolatile/.test(place)) return { pair, detail: { key: "Volatile pool" } }
+  if (/\bcorrelated/.test(place)) return { pair, detail: { key: "Correlated pool" } }
+  if (range) return { pair, detail: { key: range } }
+  if (fee) return { pair, detail: { key: "{fee} fee tier", vars: { fee } } }
+  return { pair, detail: null }
+}
+
+/** The pool detail line as text, in the viewer's language: the key translated, each placeholder's value too. */
+export function formatLpPoolDetail(detail: LpDetailText | null, t: (key: string) => string): string {
+  if (!detail) return ""
+  return t(detail.key).replace(/\{(\w+)\}/g, (match, name: string) => {
+    const value = detail.vars?.[name]
+    return value == null ? match : t(value)
+  })
+}
