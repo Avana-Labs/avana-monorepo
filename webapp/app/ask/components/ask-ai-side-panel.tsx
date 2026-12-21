@@ -1,12 +1,32 @@
 "use client"
 
-import { useContext, useEffect, useId, useState, type ReactNode } from "react"
+import { useContext, useEffect, useId, useState, type HTMLAttributes, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { ChevronRight, MoreHorizontal, X } from "lucide-react"
+import {
+  BookOpen,
+  Brain,
+  ChartLine,
+  ChevronRight,
+  FlaskConical,
+  Gauge,
+  HandCoins,
+  HeartPulse,
+  Landmark,
+  Mic,
+  MoreHorizontal,
+  PiggyBank,
+  Plug,
+  Repeat,
+  Sparkles,
+  TrendingUp,
+  Umbrella,
+  Wallet,
+  X,
+  type LucideIcon,
+} from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
-import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -33,8 +53,12 @@ export function composeAskAI(prompt: string) {
 export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
-const ROW_CLASS =
-  "flex min-h-11 lg:min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition hover:bg-muted/70"
+// Claude-style panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
+const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-[14px] leading-5 text-foreground"
+const ROW_CLASS = `${ROW_BASE} min-h-11 lg:min-h-9 transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none`
+const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9`
+const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
+const ROW_VALUE_CLASS = "ml-auto shrink-0 truncate text-[13px] tabular-nums text-muted-foreground"
 
 const usd = (value: number) => formatChartValue("usd", value)
 /** Key figures in a narrow column: $617.7K, not a clipped $617,670.40. */
@@ -49,19 +73,51 @@ const compactUsd = (value: number) =>
     : usd(value)
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
 
-/** A suggestion's token icon, or a blank of the same size so the rows line up. */
+/** A suggestion's icon, by what it asks: every row starts with the same 16px muted icon, so the rows line up. */
 function PromptIcon({ prompt }: { prompt: string }) {
-  const symbol = promptSymbol(prompt)
-  return symbol ? <ActionTokenIcon symbol={symbol} size="sm" /> : <span aria-hidden className="size-7 shrink-0" />
+  const Icon = /\brepay\b/i.test(prompt)
+    ? HandCoins
+    : /\bhealth\b/i.test(prompt)
+      ? HeartPulse
+      : /\bumbrella\b/i.test(prompt)
+        ? Umbrella
+        : /\b(earn|earning|supply)\b/i.test(prompt)
+          ? TrendingUp
+          : Sparkles
+  return <Icon aria-hidden className={ROW_ICON_CLASS} />
 }
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    // S41: plain sections like the Claude app's right panel: a small grey title, rows, a thin divider between sections.
-    <section className="border-t border-border/40 px-2 py-3 first:border-t-0 first:pt-1">
-      {title ? <h3 className="mb-1 px-2 text-[12px] font-normal text-muted-foreground">{title}</h3> : null}
+    // S42: sections like the Claude app's right panel: a readable title, 36px rows, a thin divider between sections.
+    <section className="border-t border-border/50 px-3 py-3 first:border-t-0 first:pt-0">
+      {title ? (
+        <h3 className="flex h-8 items-center px-2 text-[13px] font-medium leading-5 text-foreground">{title}</h3>
+      ) : null}
       <div className="flex flex-col">{children}</div>
     </section>
+  )
+}
+
+/** One panel row: icon, label, and the value on the right. */
+function PanelRow({
+  icon: Icon,
+  label,
+  value,
+  className,
+  ...props
+}: {
+  icon: LucideIcon
+  label: ReactNode
+  value?: ReactNode
+  className?: string
+} & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
+  return (
+    <div className={cn(STATIC_ROW_CLASS, className)} {...props}>
+      <Icon aria-hidden className={ROW_ICON_CLASS} />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {value != null ? <span className={ROW_VALUE_CLASS}>{value}</span> : null}
+    </div>
   )
 }
 
@@ -155,23 +211,15 @@ export function useHasAvanaSession() {
   return useContext(AvanaIdentityContext) !== null
 }
 
-/** "Your position": the panel on lg+, the sheet on phones. Tapping a row or a suggestion fills the composer. */
-/** The token a suggestion acts on ("How do I repay my USDC debt?" → USDC), for its icon. */
-function promptSymbol(prompt: string) {
-  return (
-    prompt.match(/\b([A-Z][A-Za-z0-9]{1,6})\b(?=\s*(?:in|\?|$))/)?.[1] ?? prompt.match(/\b([A-Z]{2,6})\b/)?.[1] ?? null
-  )
-}
-
 /**
  * Where Ask AI's answers come from: the sources its Convex agent really reads (services/convex/convex/askAIAgent.ts,
  * lib/askAI/providers/liveAdapters.ts, askAITools.ts, askAIRag.ts). Positions come from the Sandbox tab's own summary
  * in Sandbox and from the connected wallet's live read elsewhere: the same figures this panel and Portfolio show.
  */
 const SOURCES = [
-  { name: "Aave MCP", note: "Markets, rates" },
-  { name: "DeFi Llama", note: "Pool yields" },
-  { name: "Avana docs", note: "Knowledge" },
+  { name: "Aave MCP", note: "Markets, rates", icon: Plug },
+  { name: "DeFi Llama", note: "Pool yields", icon: ChartLine },
+  { name: "Avana docs", note: "Knowledge", icon: BookOpen },
 ] as const
 
 /**
@@ -191,27 +239,27 @@ function EnvironmentSection() {
   const memoryId = useId()
   const usage = useAskAIContextUsage()
   const positionSource = useIsSandbox()
-    ? { name: "Sandbox engine", note: "Your positions" }
-    : { name: "Wallet", note: "Your positions" }
+    ? { name: "Sandbox engine", note: "Your positions", icon: FlaskConical }
+    : { name: "Wallet", note: "Your positions", icon: Wallet }
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
   return (
     <>
       <Section title={t("Environment")}>
         {[...SOURCES, positionSource].map((source) => (
-          <div
+          <PanelRow
             key={source.name}
-            className="flex min-h-8 items-center gap-3 px-2 text-[13px]"
+            icon={source.icon}
+            label={t(source.name)}
+            value={t(source.note)}
             data-testid="ask-ai-connector"
-          >
-            <span className="min-w-0 flex-1 truncate text-foreground">{t(source.name)}</span>
-            <span className="shrink-0 truncate text-[12px] text-muted-foreground">{t(source.note)}</span>
-          </div>
+          />
         ))}
       </Section>
       <Section title={t("Settings")}>
-        <div className="flex min-h-10 items-center gap-3 px-2 text-[13px]">
-          <label htmlFor={voiceId} className="min-w-0 flex-1 truncate text-foreground">
+        <div className={STATIC_ROW_CLASS}>
+          <Mic aria-hidden className={ROW_ICON_CLASS} />
+          <label htmlFor={voiceId} className="min-w-0 flex-1 truncate">
             {t("Voice input")}
           </label>
           <Switch
@@ -222,8 +270,9 @@ function EnvironmentSection() {
             data-testid="ask-ai-voice-switch"
           />
         </div>
-        <div className="flex min-h-10 items-center gap-3 px-2 text-[13px]">
-          <label htmlFor={memoryId} className="min-w-0 flex-1 truncate text-foreground">
+        <div className={STATIC_ROW_CLASS}>
+          <Brain aria-hidden className={ROW_ICON_CLASS} />
+          <label htmlFor={memoryId} className="min-w-0 flex-1 truncate">
             {t("Memory")}
           </label>
           <Switch
@@ -234,12 +283,14 @@ function EnvironmentSection() {
             data-testid="ask-ai-memory-switch"
           />
         </div>
-        <div className="px-2 pb-1 pt-1" data-testid="ask-ai-context">
-          <div className="flex items-baseline justify-between text-[13px]">
-            <span className="text-foreground">{t("Context")}</span>
-            <span className="tabular-nums text-[12px] text-muted-foreground">{usage ? `${compactTokens(used)} / ${compactTokens(usage.total)}` : "0"}</span>
-          </div>
-          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.06]">
+        <div data-testid="ask-ai-context">
+          <PanelRow
+            icon={Gauge}
+            label={t("Context")}
+            value={usage ? `${compactTokens(used)} / ${compactTokens(usage.total)}` : "0"}
+          />
+          {/* Lined up under the label, not the icon. */}
+          <div className="mb-1 ml-[34px] mr-2 h-1 overflow-hidden rounded-full bg-foreground/[0.06]">
             <span
               className="block h-full rounded-full bg-foreground/50 transition-[width] duration-700"
               style={{ width: `${used > 0 ? Math.max(1, pctUsed) : 0}%` }}
@@ -262,27 +313,47 @@ export function AskAIPositionContent({ onAsk }: { onAsk?: (prompt: string) => vo
       <div className="flex flex-col pb-3" data-testid="ask-ai-position">
         <EnvironmentSection />
         <Section title={t("Your position")}>
-          <p className="px-2 text-[13px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
+          <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">
+            {t("Connect a wallet to see your position here.")}
+          </p>
         </Section>
-        <Section title={t("Suggested")}>
-          {suggestedPrompts({ debts: [], supplies: [], healthFactor: null }).map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              className={ROW_CLASS}
-              onClick={() => ask(prompt)}
-              data-testid="ask-ai-suggested"
-            >
-              <PromptIcon prompt={prompt} />
-              <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
-              <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-            </button>
-          ))}
-        </Section>
+        <SuggestedSection prompts={suggestedPrompts({ debts: [], supplies: [], healthFactor: null })} onAsk={ask} />
       </div>
     )
   }
   return <SessionPositionContent onAsk={onAsk} />
+}
+
+function SuggestedSection({ prompts, onAsk }: { prompts: string[]; onAsk: (prompt: string) => void }) {
+  const { t } = useTranslation()
+  return (
+    <Section title={t("Suggested")}>
+      {prompts.map((prompt) => (
+        <button
+          key={prompt}
+          type="button"
+          className={cn(ROW_CLASS, "group/suggested")}
+          onClick={() => onAsk(prompt)}
+          data-testid="ask-ai-suggested"
+        >
+          <PromptIcon prompt={prompt} />
+          <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/suggested:opacity-100"
+          />
+        </button>
+      ))}
+    </Section>
+  )
+}
+
+const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
+  wallet: Wallet,
+  lend: PiggyBank,
+  borrow: Landmark,
+  loop: Repeat,
+  umbrella: Umbrella,
 }
 
 function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void }) {
@@ -300,30 +371,29 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
       {/* S41 (Josue): the figures first, untitled; then Environment, Settings, every position, Suggested. */}
       <Section>
         {walletId ? (
-          <div className="px-2">
+          // S42: one quiet card: the health factor large over a thin bar, then Net value / Supplied / Borrowed.
+          <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5">
             {hasDebt ? (
-              <div className="pb-3">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[13px] text-muted-foreground">{t("Health factor")}</span>
-                  <span
-                    className={cn("text-[22px] font-medium tabular-nums", tone.text)}
-                    data-testid="ask-ai-position-hf"
-                  >
-                    {hfText(hf)}
-                  </span>
+              <div className="pb-3.5">
+                <span className="text-[13px] leading-5 text-muted-foreground">{t("Health factor")}</span>
+                <div
+                  className={cn("mt-0.5 text-[30px] font-medium leading-9 tracking-[-0.02em] tabular-nums", tone.text)}
+                  data-testid="ask-ai-position-hf"
+                >
+                  {hfText(hf)}
                 </div>
-                <HealthFactorPositionBar value={hf} className="mt-2" heightClassName="h-1.5" />
+                <HealthFactorPositionBar value={hf} className="mt-2.5" heightClassName="h-1" />
               </div>
             ) : null}
-            <dl className="grid grid-cols-3 gap-2 text-[13px]">
+            <dl className={cn("grid grid-cols-3 gap-3", hasDebt && "border-t border-border/50 pt-3")}>
               {[
                 [t("Net value"), figures.netValueUsd],
                 [t("Supplied"), figures.suppliedUsd],
                 [t("Borrowed"), figures.borrowedUsd],
               ].map(([label, value]) => (
                 <div key={label as string} className="min-w-0">
-                  <dt className="truncate text-muted-foreground">{label}</dt>
-                  <dd className="truncate text-[16px] font-medium tabular-nums text-foreground">
+                  <dt className="truncate text-[12px] leading-4 text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 truncate text-[15px] font-medium leading-5 tabular-nums text-foreground">
                     {compactUsd(value as number)}
                   </dd>
                 </div>
@@ -331,37 +401,30 @@ function SessionPositionContent({ onAsk }: { onAsk?: (prompt: string) => void })
             </dl>
           </div>
         ) : (
-          <p className="px-2 text-[13px] text-muted-foreground">{t("Connect a wallet to see your position here.")}</p>
+          <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">
+            {t("Connect a wallet to see your position here.")}
+          </p>
         )}
       </Section>
       <EnvironmentSection />
       {walletId ? (
         <Section title={t("Your positions")}>
           {groups.map((group) => (
-            <div key={group.key} className="flex min-h-8 items-center gap-2.5 px-2 text-[13px]" data-testid="ask-ai-position-row">
-              <span className="min-w-0 flex-1 truncate text-foreground">
-                {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
-              </span>
-              <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{compactUsd(group.usd)}</span>
-            </div>
+            <PanelRow
+              key={group.key}
+              icon={POSITION_GROUP_ICONS[group.key] ?? Wallet}
+              label={
+                <>
+                  {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
+                </>
+              }
+              value={compactUsd(group.usd)}
+              data-testid="ask-ai-position-row"
+            />
           ))}
         </Section>
       ) : null}
-      <Section title={t("Suggested")}>
-        {suggestedPrompts({ debts, supplies, healthFactor: hf }).map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className={ROW_CLASS}
-            onClick={() => ask(prompt)}
-            data-testid="ask-ai-suggested"
-          >
-            <PromptIcon prompt={prompt} />
-            <span className="min-w-0 flex-1 truncate">{t(prompt)}</span>
-            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-          </button>
-        ))}
-      </Section>
+      <SuggestedSection prompts={suggestedPrompts({ debts, supplies, healthFactor: hf })} onAsk={ask} />
     </div>
   )
 }
@@ -467,7 +530,7 @@ export function AskAISidePanel({
       className={cn("relative flex w-[320px] shrink-0 flex-col overflow-hidden border-l border-border/40", className)}
       data-testid="ask-ai-side-panel"
     >
-      <div className="min-h-0 overflow-y-auto pt-3">
+      <div className="min-h-0 overflow-y-auto pt-4">
         <AskAIPositionContent />
       </div>
       <div
