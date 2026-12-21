@@ -3,26 +3,28 @@
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
 import Link from "next/link"
-import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useState } from "react"
+import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
-import { withConfirmedLines, type GrantRowId, type GrantRowStatus, type GrantRows } from "@/app/lib/onboarding/grant-progress"
+import { grantLineLabel } from "@/app/lib/onboarding/grant-lines"
+import { GRANT_ROW_IDS, rowCount, withGrantLines, type GrantRowId, type GrantRowStatus, type GrantRows } from "@/app/lib/onboarding/grant-progress"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
 import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
+import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import styles from "./onboarding-flow.module.css"
 
 /** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
 export type SetupFailure = { reason: string; signIn: boolean }
 
-/** The page around the onboarding: the home page's offsets under the header. */
+/** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen (S7-04). */
 export function OnboardingFrame({ children }: { children: ReactNode }) {
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-10 md:px-8 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[96px]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-10 pt-1 md:px-8 md:pb-12 md:pt-2 lg:min-h-[calc(100dvh-5rem)]">
       {children}
     </section>
   )
@@ -34,18 +36,20 @@ export function OnboardingFrame({ children }: { children: ReactNode }) {
  */
 export function OnboardingCard({ className, children, ...props }: ComponentPropsWithoutRef<"div">) {
   return (
-    <div className={cn("mx-auto w-full max-w-[938px] self-start py-4 text-foreground sm:py-8", className)} {...props}>
+    <div className={cn("mx-auto w-full max-w-[938px] self-start py-2 text-foreground sm:py-3", className)} {...props}>
       {children}
     </div>
   )
 }
 
-const RAIL_CLASS = "mb-9 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-11"
-const TITLE_CLASS = "mt-5 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
+const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
+const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 const PRIMARY_CLASS =
-  "mt-9 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
-const GRANT_LIST_CLASS = "mt-7 max-w-[460px] space-y-3.5"
+  "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
+const SECONDARY_CLASS =
+  "inline-flex min-h-12 items-center justify-center rounded-full bg-field-bottom px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-hover"
+const GRANT_LIST_CLASS = "mt-6 max-w-[460px] space-y-3.5"
 const GRANT_ROW_CLASS = "flex items-center gap-3"
 const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
 const GRANT_LABEL_CLASS = "min-w-0 flex-1 text-[15px] font-medium leading-6"
@@ -132,7 +136,7 @@ function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon:
     { id: "gas", label: t("Test ETH for gas"), icon: <TokenImage symbol="eth" /> },
     {
       id: "tokens",
-      label: t("Test tokens: USDC, USDT, GHO…"),
+      label: t("Test tokens"),
       icon: (
         <span className="flex -space-x-3">
           <TokenImage symbol="usdc" className="size-5 ring-2 ring-background" />
@@ -164,77 +168,155 @@ function GrantStatusIcon({ status }: { status: GrantRowStatus }) {
       <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" />
     )
   }
+  if (status === "failed") return <X aria-hidden="true" className="size-4 shrink-0 text-rose-500" strokeWidth={2.75} />
   return <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-[1.5px] border-muted-foreground/40" />
 }
 
-/** A faucet line's name as the card shows it: "Gas", the token's symbol, or the LP position's name. */
-function grantLineLabel(line: string, t: (key: string) => string): string {
-  if (line === "gas") return t("Gas (ETH)")
-  if (line.startsWith("token ")) return line.slice("token ".length)
-  if (line.endsWith(" LP")) return `${line} ${t("position")}`
-  return line
-}
-
-/** Seconds since `from` (until `to`), ticking once a second while it runs. */
-function useElapsed(from: number, to?: number): number {
+/** Seconds since `from`, ticking once a second. */
+function Elapsed({ from }: { from: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (to) return
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
-  }, [to])
-  return Math.max(0, Math.round(((to ?? now) - from) / 1000))
+  }, [])
+  return <span className="shrink-0 font-data text-[12px] tabular-nums text-muted-foreground">{Math.max(0, Math.round((now - from) / 1000))}s</span>
 }
 
+/** Icons whose file is not named by the token's symbol. */
+const ICON_FILE: Readonly<Record<string, string>> = { link: "chainlink" }
+
+/** A line's token, or an LP's two tokens, in the summary rows' icon column. */
+function LineIcon({ symbols }: { symbols: readonly string[] }) {
+  return (
+    <span aria-hidden="true" className={cn(GRANT_ICON_CLASS, "-space-x-2")}>
+      {symbols.map((symbol) => {
+        const file = symbol.toLowerCase()
+        return <TokenImage key={symbol} symbol={ICON_FILE[file] ?? file} className="size-5 ring-2 ring-background" />
+      })}
+    </span>
+  )
+}
+
+const PHASE_STATUS: Record<GrantLine["phase"], GrantRowStatus> = {
+  queued: "pending",
+  sending: "waiting",
+  sent: "waiting",
+  confirmed: "done",
+  failed: "failed",
+}
+
+/** One line of the grant: its tokens, its name, where it is and how it stands, and its transaction. */
 function GrantLiveLine({ entry, explorerBase }: { entry: GrantLine; explorerBase: string | null }) {
   const { t } = useTranslation()
-  const seconds = useElapsed(entry.startedAt, entry.endedAt)
+  const { name, venue, symbols } = grantLineLabel(entry.line, t)
   const href = entry.txHash && explorerBase ? explorerTxUrl(explorerBase, entry.txHash) : null
   const state =
     entry.phase === "confirmed"
       ? t("Received")
       : entry.phase === "failed"
-        ? t("Not received")
+        ? t(entry.reason ?? "Not received")
         : entry.phase === "sent"
           ? t("Waiting for a block")
-          : t("Sending…")
+          : entry.phase === "sending"
+            ? t("Sending…")
+            : t("Pending")
+  const open = entry.phase === "sending" || entry.phase === "sent"
   return (
-    <li className="flex items-center gap-2 text-[13px]" data-testid="grant-live-line" data-phase={entry.phase}>
-      {entry.phase === "confirmed" ? (
-        <Check aria-hidden className="size-3.5 shrink-0 text-brand" />
-      ) : entry.phase === "failed" ? (
-        <X aria-hidden className="size-3.5 shrink-0 text-rose-500" />
-      ) : (
-        <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand motion-reduce:animate-none" />
-      )}
-      <span className={entry.phase === "confirmed" ? "text-muted-foreground" : "font-medium text-foreground"}>
-        {grantLineLabel(entry.line, t)}
+    <li className="flex min-h-[46px] items-center gap-3 py-1.5" data-testid="grant-live-line" data-phase={entry.phase}>
+      <LineIcon symbols={symbols} />
+      <span className="min-w-0 flex-1">
+        <span className={cn("block", LIST_TEXT_CLASS)}>{name}</span>
+        <span className={cn("block", LIST_CAPTION_CLASS, "mt-0")}>{venue ? `${venue} · ${state}` : state}</span>
       </span>
-      <span className="text-muted-foreground">· {state}</span>
-      <span className="ml-auto font-data text-[12px] text-muted-foreground">{seconds}s</span>
+      {open && entry.startedAt ? <Elapsed from={entry.startedAt} /> : null}
       {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t("View on Etherscan")} className="text-muted-foreground hover:text-foreground">
-          <ExternalLink className="size-3.5" />
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("View on Etherscan")}
+          className="tap-area relative shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ExternalLink aria-hidden className="size-3.5" />
         </a>
       ) : null}
+      <GrantStatusIcon status={PHASE_STATUS[entry.phase]} />
     </li>
   )
 }
 
 /**
- * The faucet's lines as it sends them, each with its state, seconds and transaction (B1b, 15 Dec Sepolia run: a minute
- * behind one "Sending your test funds…" line read as frozen). Empty until the first line arrives.
+ * The faucet's lines, each with its state, seconds and transaction (B1b): about seven rows, the rest scrolls inside the
+ * card (S7-04). The list follows the line being sent, then the first one that failed, until the person scrolls it.
  */
-function GrantLiveLines({ chainId }: { chainId?: number }) {
-  const lines = useGrantLines()
-  if (lines.length === 0) return null
+function GrantLiveLines({ lines, chainId }: { lines: readonly GrantLine[]; chainId?: number }) {
+  const { t } = useTranslation()
+  const list = useRef<HTMLOListElement>(null)
+  const held = useRef(false)
+  const open = lines.findIndex((entry) => entry.phase === "sending" || entry.phase === "sent")
+  const target = open >= 0 ? open : lines.findIndex((entry) => entry.phase === "failed")
+  useEffect(() => {
+    const box = list.current
+    const row = box?.children[target] as HTMLElement | undefined
+    if (!box || !row || held.current) return
+    // The list alone moves, never the page; one row before the target stays in view.
+    const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    box.scrollTo?.({ top: row.offsetTop - row.offsetHeight, behavior: smooth ? "smooth" : "auto" })
+  }, [target])
+  const hold = () => {
+    held.current = true
+  }
   const explorerBase = chainId ? chainExplorerBase(chainId, undefined) : null
   return (
-    <ol aria-live="polite" className="mt-3 space-y-1.5 border-t border-border pt-3" data-testid="grant-live-lines">
+    <ol
+      ref={list}
+      tabIndex={0}
+      aria-label={t("Test tokens and LP positions")}
+      onWheel={hold}
+      onTouchMove={hold}
+      onPointerDown={hold}
+      onKeyDown={hold}
+      className="relative max-h-[340px] divide-y divide-border/60 overflow-y-auto overscroll-contain border-t border-border px-4"
+      data-testid="grant-live-lines"
+    >
       {lines.map((entry) => (
         <GrantLiveLine key={entry.line} entry={entry} explorerBase={explorerBase} />
       ))}
     </ol>
+  )
+}
+
+/** The grant's card: what a wallet receives, one row each with how much of it is in, over the faucet's own lines. */
+function GrantProgressCard({ rows, lines, chainId }: { rows: GrantRows; lines: readonly GrantLine[]; chainId?: number }) {
+  const { t } = useTranslation()
+  const list = useGrantRowList()
+  return (
+    <div className="mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background" data-testid="grant-card">
+      <ul aria-live="polite" className="space-y-3 px-4 py-3.5">
+        {list.map((row) => {
+          const status = rows[row.id]
+          const count = rowCount(lines, row.id)
+          return (
+            <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status={status}>
+              <span aria-hidden="true" className={GRANT_ICON_CLASS}>
+                {row.icon}
+              </span>
+              <span className={cn(GRANT_LABEL_CLASS, status === "pending" ? "text-muted-foreground" : "text-foreground")}>{row.label}</span>
+              {count && count.total > 1 ? (
+                <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">
+                  {count.done}/{count.total}
+                </span>
+              ) : null}
+              <GrantStatusIcon status={status} />
+              <span className="sr-only">
+                {status === "done" ? t("Received") : status === "waiting" ? t("Sending…") : status === "failed" ? t("Not received") : t("Pending")}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {lines.length > 0 ? <GrantLiveLines lines={lines} chainId={chainId} /> : null}
+    </div>
   )
 }
 
@@ -267,18 +349,24 @@ function StillWorking() {
   )
 }
 
-/** The rail's fill while the funds arrive: a fifth at the click, then a share per received row; never full before done. */
-function fundingPct(progress: GrantRows | null): number {
+/** The rail's fill while the funds arrive: a fifth at the click, then a share per received line; never full before done. */
+function fundingPct(progress: GrantRows | null, lines: readonly GrantLine[]): number {
   if (!progress) return 20
-  const ids: GrantRowId[] = ["gas", "tokens", "positions"]
-  const done = ids.filter((id) => progress[id] === "done").length
-  return 20 + Math.round((done / ids.length) * 72)
+  const share =
+    lines.length > 0
+      ? lines.filter((entry) => entry.phase === "confirmed").length / lines.length
+      : GRANT_ROW_IDS.filter((id) => progress[id] === "done").length / GRANT_ROW_IDS.length
+  return 20 + Math.round(share * 72)
 }
+
+/** The rows between the click and the first read. */
+const NOTHING_YET: GrantRows = { gas: "waiting", tokens: "pending", positions: "pending" }
 
 /**
  * The testnet's onboarding, three screens in one place (Josue, 8 Dec 2026): the intro with one button; once clicked, a
  * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
- * that opens the app. A failure brings the intro back with the button naming the fix (its reason in the title).
+ * that opens the app, with the LPs still on their way or missing under it. A failure says why in plain words, keeps the
+ * list of what did arrive, and its button names the fix.
  */
 export function TestnetWelcome({
   mode,
@@ -288,6 +376,7 @@ export function TestnetWelcome({
   onSignIn,
   progress: rawProgress = null,
   complete = false,
+  onRetryMissing,
   noFaucet = false,
   signing = false,
 }: {
@@ -304,6 +393,8 @@ export function TestnetWelcome({
   progress?: GrantRows | null
   /** The setup finished and the funds are in: the done screen opens the app. */
   complete?: boolean
+  /** Asks the faucet again for the lines that did not arrive; given once it has answered with some missing. */
+  onRetryMissing?: () => void
   /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
 }) {
@@ -314,11 +405,13 @@ export function TestnetWelcome({
   const rows = useGrantRowList()
   const screen = complete ? "complete" : (busy || rawProgress) && !failure && !noFaucet ? "entering" : "welcome"
   const liveLines = useGrantLines()
-  const progress = rawProgress ? withConfirmedLines(rawProgress, liveLines) : rawProgress
+  const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
   const activeLine = liveLines.find((entry) => entry.phase === "sending" || entry.phase === "sent")
 
   if (screen === "complete") {
+    const missing = Boolean(onRetryMissing)
+    const arriving = !missing && Boolean(activeLine || liveLines.some((entry) => entry.phase === "queued"))
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state="complete">
         <ProgressRail pct={100} />
@@ -326,10 +419,27 @@ export function TestnetWelcome({
           <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
             <Check aria-hidden="true" className="size-6" strokeWidth={3} />
           </span>
-          <Headline title={`${t("You're now on")} ${networkName}`} line={t("Your test funds are in your wallet.")} />
-          <Link href="/" className={PRIMARY_CLASS}>
-            {t("Enter the platform")}
-          </Link>
+          <Headline
+            title={`${t("You're now on")} ${networkName}`}
+            line={
+              missing
+                ? t("Some LP positions did not arrive. Enter now, or try again.")
+                : arriving
+                  ? t("Your LP positions keep arriving after you enter.")
+                  : t("Your test funds are in your wallet.")
+            }
+          />
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link href="/" className={cn(PRIMARY_CLASS, "mt-0")}>
+              {t("Enter the platform")}
+            </Link>
+            {onRetryMissing ? (
+              <button type="button" onClick={onRetryMissing} className={SECONDARY_CLASS}>
+                {t("Try again")}
+              </button>
+            ) : null}
+          </div>
+          {(missing || arriving) && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
         </div>
       </OnboardingCard>
     )
@@ -338,7 +448,7 @@ export function TestnetWelcome({
   if (screen === "entering") {
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state="entering">
-        <ProgressRail pct={allReceived ? 96 : fundingPct(progress)} cap={allReceived ? 99 : fundingPct(progress) + 22} running />
+        <ProgressRail pct={allReceived ? 96 : fundingPct(progress, liveLines)} cap={allReceived ? 99 : Math.min(96, fundingPct(progress, liveLines) + 22)} running />
         <div key="entering" className={styles.reveal} role="status" aria-busy="true">
           <div className="flex items-center gap-2">
             {network ? <NetworkPill mode={network} /> : null}
@@ -349,29 +459,10 @@ export function TestnetWelcome({
           </div>
           <Headline
             title={t("Setting up your wallet")}
-            line={allReceived ? t("Almost there…") : activeLine ? `${t("Sending")} ${grantLineLabel(activeLine.line, t)}…` : t("Sending your test funds…")}
+            line={allReceived ? t("Almost there…") : activeLine ? `${t("Sending")} ${grantLineLabel(activeLine.line, t).name}…` : t("Sending your test funds…")}
           />
           <StillWorking />
-          <ul aria-live="polite" className={GRANT_LIST_CLASS}>
-            {rows.map((row) => {
-              const status = progress?.[row.id] ?? "pending"
-              return (
-                <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status={status}>
-                  <span aria-hidden="true" className={GRANT_ICON_CLASS}>
-                    {row.icon}
-                  </span>
-                  <span className={cn(GRANT_LABEL_CLASS, status === "done" ? "text-foreground" : "text-muted-foreground")}>
-                    {row.label}
-                  </span>
-                  <GrantStatusIcon status={status} />
-                  <span className="sr-only">
-                    {status === "done" ? t("Received") : status === "waiting" ? t("Sending…") : t("Pending")}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-          <GrantLiveLines chainId={networkMode.chainId} />
+          <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />
         </div>
       </OnboardingCard>
     )
@@ -383,34 +474,27 @@ export function TestnetWelcome({
       <div key="welcome" className={styles.reveal}>
         {network ? <NetworkPill mode={network} /> : null}
         <Headline
-          title={`${t("Welcome to")} ${networkName}`}
-          line={t("Every action is a real transaction with free test tokens.")}
+          title={failure ? t("Not finished yet") : `${t("Welcome to")} ${networkName}`}
+          line={failure ? t(failure.reason) : t("Every action is a real transaction with free test tokens.")}
         />
-        <ul className={GRANT_LIST_CLASS}>
-          {rows.map((row) => {
-            // After a failed grant each row shows whether it arrived: a line the faucet failed reads not received.
-            const status = failure && progress ? progress[row.id] : null
-            return (
-              <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status={status ?? "listed"}>
+        {failure ? null : (
+          <ul className={GRANT_LIST_CLASS}>
+            {rows.map((row) => (
+              <li key={row.id} className={GRANT_ROW_CLASS} data-testid={`grant-row-${row.id}`} data-status="listed">
                 <span aria-hidden="true" className={GRANT_ICON_CLASS}>
                   {row.icon}
                 </span>
-                <span className={cn(GRANT_LABEL_CLASS, status && status !== "done" ? "text-muted-foreground" : "text-foreground")}>
-                  {row.label}
-                </span>
-                {status ? <GrantStatusIcon status={status} /> : null}
-                {status ? <span className="sr-only">{status === "done" ? t("Received") : t("Not received")}</span> : null}
+                <span className={cn(GRANT_LABEL_CLASS, "text-foreground")}>{row.label}</span>
               </li>
-            )
-          })}
-        </ul>
-        {/* The button is the page's only voice: it names what went wrong, and its click fixes it. */}
+            ))}
+          </ul>
+        )}
+        {/* The headline says what went wrong; the button names the fix and makes it. */}
         <button
           type="button"
           data-testid="onboarding-button"
           className={PRIMARY_CLASS}
           disabled={noFaucet || signing}
-          title={failure ? t(failure.reason) : undefined}
           onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
         >
           {noFaucet
@@ -421,6 +505,7 @@ export function TestnetWelcome({
               ? t(failure.signIn ? "Sign in again" : "Try again")
               : t("Enter the testnet")}
         </button>
+        {failure && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
         <p className={cn(TERMS_CLASS, "text-muted-foreground")}>
           {t("By connecting your wallet, you agree to the")}{" "}
           <a

@@ -1,16 +1,17 @@
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
+import { grantLineRow, type GrantLineRow } from "./grant-lines"
 
 /**
  * The onboarding card's three rows: what "Enter the testnet" puts in the wallet, in the order the faucet sends it
  * (gas ETH, then the test tokens, then the LP positions). Each row is checked from the wallet's own balances, never
  * from a timer, so the card shows what has really arrived.
  */
-export const GRANT_ROW_IDS = ["gas", "tokens", "positions"] as const
+export const GRANT_ROW_IDS: readonly GrantLineRow[] = ["gas", "tokens", "positions"]
 
-export type GrantRowId = (typeof GRANT_ROW_IDS)[number]
+export type GrantRowId = GrantLineRow
 
-/** `waiting`: the row whose funds come next (a spinner); `pending`: a later row, or one that is not coming. */
-export type GrantRowStatus = "pending" | "waiting" | "done"
+/** `waiting`: the row whose funds are on their way (a spinner); `pending`: a later row; `failed`: lines of it did not arrive. */
+export type GrantRowStatus = "pending" | "waiting" | "done" | "failed"
 
 export type GrantRows = Record<GrantRowId, GrantRowStatus>
 
@@ -47,14 +48,9 @@ export function holdsWholeGrant(holdings: GrantHoldings | undefined): boolean {
   return holdings !== undefined && GRANT_ROW_IDS.every((id) => holdings[id])
 }
 
-/** The row a failed faucet line belongs to: "Loop LP" and the other LP lines are positions, "token X" lines tokens. */
+/** The rows of the faucet lines that did not arrive. */
 export function missingRows(lines: readonly string[] | undefined): ReadonlySet<GrantRowId> {
-  const rows = new Set<GrantRowId>()
-  for (const line of lines ?? []) {
-    if (line.endsWith(" LP")) rows.add("positions")
-    else if (line.startsWith("token ")) rows.add("tokens")
-  }
-  return rows
+  return new Set((lines ?? []).map(grantLineRow))
 }
 
 /**
@@ -83,31 +79,37 @@ export function grantRows(
   return rows
 }
 
-/** The row a faucet line fills: "… LP" lines are positions, "token …" lines tokens, any other line gas. */
-function lineRow(line: string): GrantRowId {
-  if (line.endsWith(" LP")) return "positions"
-  if (line.startsWith("token ")) return "tokens"
-  return "gas"
+/** A faucet line's phase, as the card's rows count it. */
+type LinePhase = { readonly line: string; readonly phase: string }
+
+const isOpen = (entry: LinePhase) => entry.phase === "queued" || entry.phase === "sending" || entry.phase === "sent"
+
+/** How many of a row's lines arrived, and of how many; null before the faucet named them. */
+export function rowCount(lines: readonly LinePhase[], id: GrantRowId): { done: number; total: number } | null {
+  const own = lines.filter((entry) => grantLineRow(entry.line) === id)
+  return own.length > 0 ? { done: own.filter((entry) => entry.phase === "confirmed").length, total: own.length } : null
 }
 
 /**
- * The rows with the faucet's own confirmations folded in (Sepolia #7): a row whose every line confirmed, once the
- * faucet has moved on to a later row, is done even while the wallet read still lags; the next row then waits.
+ * The rows by the faucet's own lines, once it has named them: they are ahead of the wallet read and know every line. A
+ * row is done when all of its lines arrived, waits while one is on its way, and is failed when it ended with one missing.
+ * A row that was received stays received while a retry sends the missing lines of another (S7-05).
  */
-export function withConfirmedLines(
-  rows: GrantRows,
-  lines: readonly { line: string; phase: string }[],
-): GrantRows {
-  if (lines.length === 0) return rows
+export function withGrantLines(rows: GrantRows, lines: readonly LinePhase[]): GrantRows {
   const next = { ...rows }
-  GRANT_ROW_IDS.forEach((id, index) => {
-    const own = lines.filter((entry) => lineRow(entry.line) === id)
-    const later = lines.some((entry) => GRANT_ROW_IDS.indexOf(lineRow(entry.line)) > index)
-    if (own.length > 0 && later && own.every((entry) => entry.phase === "confirmed")) next[id] = "done"
-  })
-  if (GRANT_ROW_IDS.some((id) => rows[id] === "waiting")) {
-    const firstOpen = GRANT_ROW_IDS.find((id) => next[id] !== "done")
-    for (const id of GRANT_ROW_IDS) if (next[id] !== "done") next[id] = id === firstOpen ? "waiting" : "pending"
+  for (const id of GRANT_ROW_IDS) {
+    const own = lines.filter((entry) => grantLineRow(entry.line) === id)
+    if (own.length === 0) continue
+    if (own.every((entry) => entry.phase === "confirmed")) next[id] = "done"
+    else if (!own.some(isOpen)) next[id] = "failed"
+    else next[id] = own.every((entry) => entry.phase === "queued") ? "pending" : "waiting"
   }
   return next
+}
+
+/** The gas and the tokens are in the wallet, by the faucet's lines: the user can enter while the LPs keep arriving. */
+export function gasAndTokensLanded(lines: readonly LinePhase[]): boolean {
+  const gas = lines.filter((entry) => grantLineRow(entry.line) === "gas")
+  const tokens = lines.filter((entry) => grantLineRow(entry.line) === "tokens")
+  return gas.every((entry) => entry.phase === "confirmed") && tokens.some((entry) => entry.phase === "confirmed") && !tokens.some(isOpen)
 }

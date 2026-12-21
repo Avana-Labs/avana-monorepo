@@ -52,7 +52,9 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
       : funding.status === "funded"
         ? t("Your test funds are in your wallet.")
         : funding.status === "failed"
-          ? t("Test funds could not be sent.")
+          ? funding.partial
+            ? t("Some of your test funds did not arrive.")
+            : t("Test funds could not be sent.")
           : t("This network has no faucet yet.")
   return (
     <div className="flex items-center gap-3">

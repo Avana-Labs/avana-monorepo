@@ -122,7 +122,7 @@ describe("testnet onboarding: one card", () => {
     expect(screen.getByText("Every action is a real transaction with free test tokens.")).toBeInTheDocument()
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Test ETH for gas",
-      "Test tokens: USDC, USDT, GHO…",
+      "Test tokens",
       "LP positions to borrow against",
     ])
     // Before the click the rows only list the grant, and the wallet's balances are not read.
@@ -184,16 +184,15 @@ describe("testnet onboarding: one click", () => {
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
 
-  it("puts the failure on the button: Try again, the real reason in its title, and it runs the setup again", async () => {
+  it("says why it stopped, and Try again runs the setup again", async () => {
     claim.mockRejectedValueOnce(new Error("Connection lost while the request was in flight"))
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
 
     const retry = await screen.findByRole("button", { name: "Try again" })
-    expect(retry).toHaveAttribute("title", "Connection lost while the request was in flight")
-    // No text line on the card: only the button speaks.
-    expect(screen.queryByRole("alert")).toBeNull()
-    expect(screen.queryByRole("status")).toBeNull()
+    // The reason is on the card, where a phone shows it too (S7-03), not in the button's title.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Not finished yet")
+    expect(screen.getByText("Connection lost while the request was in flight")).toBeInTheDocument()
     fireEvent.click(retry)
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(2))
     // The first entry failed at its last step; Try again ran every step again.
@@ -209,10 +208,8 @@ describe("testnet onboarding: one click", () => {
     )
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
-    expect(await screen.findByRole("button", { name: "Try again" })).toHaveAttribute(
-      "title",
-      "Your wallet's setup did not finish. Retry to run it again.",
-    )
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument()
+    expect(screen.getByText("Your wallet's setup did not finish. Retry to run it again.")).toBeInTheDocument()
   })
 
   it("asks an expired session to sign in again instead of retrying the same failure", async () => {
@@ -225,7 +222,7 @@ describe("testnet onboarding: one click", () => {
     fireEvent.click(enterButton())
 
     const signIn = await screen.findByRole("button", { name: "Sign in again" })
-    expect(signIn).toHaveAttribute("title", "Your session has expired. Reconnect your wallet and sign in to continue.")
+    expect(screen.getByText("Your session has expired. Reconnect your wallet and sign in to continue.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
     fireEvent.click(signIn)
     expect(getStarted).toHaveBeenCalledTimes(1)
@@ -237,9 +234,9 @@ describe("testnet onboarding: one click", () => {
     claim.mockResolvedValueOnce({ status: "waitlisted", allocatedUsd: 0 })
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(enterButton())
-    const retry = await screen.findByRole("button", { name: "Try again" })
-    expect(retry).toHaveAttribute("title", "Your wallet's setup did not finish. Retry to run it again.")
-    for (const word of FORBIDDEN) expect(retry.getAttribute("title")).not.toMatch(word)
+    await screen.findByRole("button", { name: "Try again" })
+    const line = screen.getByText("Your wallet's setup did not finish. Retry to run it again.")
+    for (const word of FORBIDDEN) expect(line.textContent).not.toMatch(word)
   })
 
   it("enters at once after sign-in when the click was made before it, once", async () => {
@@ -338,7 +335,7 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
     expect(screen.getByRole("link", { name: "Enter the platform" })).toBeInTheDocument()
   })
 
-  it("says on the button when the funds could not be sent, and its click asks the faucet again", async () => {
+  it("says when the funds could not be sent, and its button asks the faucet again", async () => {
     grant.mockResolvedValueOnce(
       new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: ["ethereum"] }), { status: 500 }),
     )
@@ -346,8 +343,8 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
     fireEvent.click(enterButton())
 
     const retry = await screen.findByRole("button", { name: "Try again" })
-    expect(retry).toHaveAttribute("title", "Test funds could not be sent.")
-    // A failure brings the intro back, each row saying whether it arrived: none did.
+    expect(screen.getByText("Test funds could not be sent.")).toBeInTheDocument()
+    // Each row says whether it arrived: none did.
     expect(statuses()).toEqual(["pending", "pending", "pending"])
     expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
     // An unfunded wallet is never marked done.
@@ -369,6 +366,71 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
     expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
     expect(claim).not.toHaveBeenCalled()
     expect(statuses()).toEqual(["listed", "listed", "listed"])
+  })
+})
+
+describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
+  const V4 = "USDC / DAI · Uniswap v4 LP"
+  const V2 = "USDC / DAI · Uniswap v2 LP"
+  const received = [{ step: "gas", detail: "topped up" }, { step: "token USDC", detail: "sent" }]
+  const missing = { step: V2, detail: "The pool refused it", failed: true }
+  const record = (steps: object[]) => new Response(JSON.stringify({ steps }), { status: 200 })
+
+  it("lets the wallet in with its gas and tokens, names the LP that failed and why, and tries it again there", async () => {
+    grant.mockResolvedValueOnce(record([...received, { step: V4, detail: "minted" }, missing]))
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+
+    expect(await screen.findByRole("link", { name: "Enter the platform" })).toHaveAttribute("href", "/")
+    expect(claim).toHaveBeenCalledTimes(1)
+    expect(statuses()).toEqual(["done", "done", "failed"])
+    expect(row("positions")).toHaveTextContent("1/2")
+    const lines = screen.getAllByTestId("grant-live-line")
+    expect(lines.at(-1)).toHaveTextContent("USDC / DAI LPUniswap v2 · The pool refused it")
+
+    let release: (r: Response) => void = () => undefined
+    grant.mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)))
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    // S7-05: what arrived stays received, only the LP row is sending again; the wallet can still go in.
+    expect(statuses()).toEqual(["done", "done", "waiting"])
+    expect(screen.getByRole("link", { name: "Enter the platform" })).toBeInTheDocument()
+    await act(async () => release(record([...received, { step: V4, detail: "minted" }, { step: V2, detail: "minted" }])))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull())
+    expect(screen.getByText("Your test funds are in your wallet.")).toBeInTheDocument()
+    expect(claim).toHaveBeenCalledTimes(1)
+  })
+
+  it("lets the wallet in as soon as the faucet's lines say gas and tokens landed, before the wallet read", async () => {
+    let push: (event: object) => void = () => undefined
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        push = (event) => controller.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "progress", ...event })}\n`))
+      },
+    })
+    grant.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "application/x-ndjson" } }))
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await act(async () => {
+      for (const line of ["gas", "token USDC", V4]) push({ line, phase: "queued" })
+      push({ line: "gas", phase: "confirmed" })
+      push({ line: V4, phase: "sent", txHash: "0xab" })
+    })
+    expect(claim).not.toHaveBeenCalled()
+    await act(async () => push({ line: "token USDC", phase: "confirmed" }))
+    expect(await screen.findByRole("link", { name: "Enter the platform" })).toBeInTheDocument()
+    // The LP still on its way shows under the button, with no Try again while it runs.
+    expect(screen.getAllByTestId("grant-live-line").at(-1)).toHaveTextContent("Waiting for a block")
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+  })
+
+  it("stops before the app when no token arrived, and says why each line failed", async () => {
+    grant.mockResolvedValueOnce(record([{ step: "gas", detail: "topped up" }, { step: "token USDC", detail: "Faucet is out of stock", failed: true }]))
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument()
+    expect(screen.getByText("Some of your test funds did not arrive.")).toBeInTheDocument()
+    expect(screen.getByText("Faucet is out of stock")).toBeInTheDocument()
+    expect(claim).not.toHaveBeenCalled()
   })
 })
 

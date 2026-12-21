@@ -25,7 +25,7 @@ const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504])
 const TRANSIENT_CODES = new Set([-32005, -32603, -32002, -32004])
 const TRANSIENT_TEXT =
   /\b429\b|too many requests|rate.?limit|request limit|exceeded .*capacity|timed? ?out|timeout|temporar|unavailable|busy|header not found|econnreset|econnrefused|etimedout|socket hang up|fetch failed|network error|bad gateway|gateway/i
-const FINAL_TEXT = /execution reverted|revert|insufficient funds|invalid (argument|params|sender|signature)|intrinsic gas/i
+const FINAL_TEXT = /execution reverted|revert|insufficient funds|invalid (argument|params|sender|signature)|intrinsic gas|waiting for transaction/i
 
 function walk(error: unknown): unknown[] {
   const out: unknown[] = []
@@ -37,7 +37,11 @@ function walk(error: unknown): unknown[] {
   return out
 }
 
-/** True when the error is one a later try may pass: a rate limit, a timeout, a node error or a dropped connection. */
+/**
+ * True when the error is one a later try may pass: a rate limit, a timeout, a node error or a dropped connection. A
+ * receipt that did not come in time is final here: asked again, one slow transaction held a grant for six times its
+ * wait, past the route's 300 s (S7-03).
+ */
 export function isTransientRpcError(error: unknown): boolean {
   const chain = walk(error)
   const text = chain.map((e) => (e instanceof Error ? `${e.message} ${(e as { details?: string }).details ?? ""}` : String(e))).join(" ")
@@ -64,6 +68,22 @@ export async function withRetry<T>(action: () => Promise<T>, options: RetryOptio
       if (attempt >= attempts || !isTransientRpcError(error)) throw error
       await sleep(Math.min(max, base * 2 ** (attempt - 1)))
     }
+  }
+}
+
+/** The RPC with each read answered once: a grant's lines read the same pools, tokens and feeds. A failed read is asked again. */
+export function onceRpc(rpc: Rpc): Rpc {
+  const answers = new Map<string, Promise<unknown>>()
+  return {
+    request(args) {
+      const key = JSON.stringify([args.method, args.params ?? []])
+      const known = answers.get(key)
+      if (known) return known
+      const asked = rpc.request(args)
+      answers.set(key, asked)
+      asked.catch(() => answers.delete(key))
+      return asked
+    },
   }
 }
 

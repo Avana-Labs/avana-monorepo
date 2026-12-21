@@ -1,8 +1,9 @@
 import "server-only"
 import { ConvexHttpClient } from "convex/browser"
-import { createPublicClient, createWalletClient, fallback, http, type Hex, type Transport } from "viem"
+import { createPublicClient, fallback, http, numberToHex, TransactionNotFoundError, TransactionReceiptNotFoundError, type Hex, type Transport } from "viem"
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts"
 import { CHAIN_KEYS, chainIds, type ChainKey } from "@/app/lib/chains"
+import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { REAL_ASSET_CHAIN_IDS, type Rpc } from "./chain"
 import { Faucet } from "./faucet"
 import type { ChainGrantOptions, Minter } from "./grant"
@@ -29,8 +30,14 @@ import { convexGrantStore } from "./store"
 
 const PRIVATE_KEY = /^0x[0-9a-fA-F]{64}$/
 const ETH_AMOUNT = /^\d+(\.\d{1,18})?$/
-/** How long a grant waits for one transaction's receipt. */
-const RECEIPT_TIMEOUT_MS = 120_000
+/**
+ * The faucet's fees. Sepolia's base fee can sit near zero and climb for minutes: with the usual 1.2 times the base fee
+ * and the node's own tip (2 wei, 21 Dec 2026) a mint priced itself out and stayed "Waiting for a block". Twice the base
+ * fee plus a tip, with floors a test network never makes dear.
+ */
+const MIN_TIP_WEI = 50_000_000n
+const MIN_MAX_FEE_WEI = 1_000_000_000n
+const FEES_FOR_MS = 12_000
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -62,24 +69,66 @@ function signer(env: Env): PrivateKeyAccount | null {
   return privateKeyToAccount(key as Hex)
 }
 
+/** The fees a transaction signed now offers. */
+export function faucetFees(baseFee: bigint, tip: bigint): { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint } {
+  const maxPriorityFeePerGas = tip > MIN_TIP_WEI ? tip : MIN_TIP_WEI
+  const twice = baseFee * 2n + maxPriorityFeePerGas
+  return { maxPriorityFeePerGas, maxFeePerGas: twice > MIN_MAX_FEE_WEI ? twice : MIN_MAX_FEE_WEI }
+}
+
 /**
- * The faucet wallet's sends: each transaction is prepared and signed once, then its bytes are sent and sent again on a
- * transient error (retry.ts), so a resend never makes a second transaction; every read is asked again the same way.
+ * The faucet wallet's sends: each transaction is signed once, then its bytes are sent and sent again on a transient
+ * error (retry.ts), so a resend never makes a second transaction; every read is asked again the same way. The gas is the
+ * chain's estimate and a quarter more: the lines of a grant change the pools for each other within one block.
  */
-function minterOn(transport: Transport, rpc: ReturnType<typeof createPublicClient>, account: PrivateKeyAccount): Minter {
-  const wallet = createWalletClient({ account, transport })
+export function minterOn(client: ReturnType<typeof createPublicClient>, chainId: number, account: PrivateKeyAccount): Minter {
+  const rpc = retryingRpc(client as Rpc)
+  let fees: { at: number; value: ReturnType<typeof faucetFees> } | null = null
+  const feesNow = async () => {
+    if (!fees || Date.now() - fees.at > FEES_FOR_MS) {
+      const [block, tip] = await Promise.all([
+        rpc.request({ method: "eth_getBlockByNumber", params: ["latest", false] }) as Promise<{ baseFeePerGas?: Hex }>,
+        rpc.request({ method: "eth_maxPriorityFeePerGas" }).catch(() => "0x0") as Promise<Hex>,
+      ])
+      fees = { at: Date.now(), value: faucetFees(BigInt(block.baseFeePerGas ?? "0x0"), BigInt(tip)) }
+    }
+    return fees.value
+  }
   return {
     address: account.address,
-    nonce: () => withRetry(() => rpc.getTransactionCount({ address: account.address, blockTag: "pending" })),
+    nonce: () => withRetry(() => client.getTransactionCount({ address: account.address, blockTag: "pending" })),
     send: async (tx) => {
-      const request = await withRetry(() =>
-        wallet.prepareTransactionRequest({ account, to: tx.to, data: tx.data, value: tx.value, nonce: tx.nonce, chain: null }),
-      )
-      const signed = await account.signTransaction(request as Parameters<PrivateKeyAccount["signTransaction"]>[0])
-      return sendRawWithRetry(rpc as Rpc, signed)
+      const { to, data, value = 0n, nonce } = tx
+      const estimate = rpc.request({ method: "eth_estimateGas", params: [{ from: account.address, to, value: numberToHex(value), ...(data ? { data } : {}) }] })
+      const [gas, price] = await Promise.all([estimate, feesNow()])
+      const signed = await account.signTransaction({ type: "eip1559", chainId, to, data, value, nonce, gas: (BigInt(gas as Hex) * 5n) / 4n, ...price })
+      return sendRawWithRetry(client as Rpc, signed)
     },
-    confirmed: async (hash) =>
-      (await withRetry(() => rpc.waitForTransactionReceipt({ hash, timeout: RECEIPT_TIMEOUT_MS }))).status === "success",
+    confirmed: async (hash, timeoutMs) => (await withRetry(() => client.waitForTransactionReceipt({ hash, timeout: timeoutMs }))).status === "success",
+    status: async (hash) => {
+      try {
+        return (await withRetry(() => client.getTransactionReceipt({ hash }))).status
+      } catch (error) {
+        if (!(error instanceof TransactionReceiptNotFoundError)) throw error
+      }
+      return withRetry(() => client.getTransaction({ hash })).then(
+        () => "pending" as const,
+        (error: unknown) => {
+          if (error instanceof TransactionNotFoundError) return "unknown" as const
+          throw error
+        },
+      )
+    },
+  }
+}
+
+/** The app's public Umbrella records; none when they are absent or cannot be read, and the grant then stakes nothing. */
+function umbrellaOf(env: Env): UmbrellaDeployment[] {
+  try {
+    return umbrellaDeployments(env.NEXT_PUBLIC_AVANA_UMBRELLA_DEPLOYMENTS || "[]")
+  } catch {
+    console.error("faucet: NEXT_PUBLIC_AVANA_UMBRELLA_DEPLOYMENTS cannot be read; grants stake nothing")
+    return []
   }
 }
 
@@ -101,15 +150,15 @@ export function faucetFromEnv(env: Env = process.env): Faucet | null {
     const list = urls[chain]
     const chainId = ids[chain]
     if (!list || REAL_ASSET_CHAIN_IDS.includes(chainId)) continue
-    const transport = transportOf(list)
-    const rpc = createPublicClient({ transport })
+    const rpc = createPublicClient({ transport: transportOf(list) })
     options[chain] = {
       rpc: retryingRpc(rpc as Rpc),
       chainId,
-      minter: minterOn(transport, rpc, account),
+      minter: minterOn(rpc, chainId, account),
       gasEth: gas || DEFAULT_GAS_ETH[chain],
       tokens: GRANT_TOKENS[chain],
       manifest: () => store.manifest(chainId),
+      umbrella: umbrellaOf(env),
     }
   }
   return Object.keys(options).length > 0 ? new Faucet(options, store) : null

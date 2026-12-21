@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
-import { grantHoldings, grantRows, holdsWholeGrant } from "../grant-progress"
+import { gasAndTokensLanded, grantHoldings, grantRows, holdsWholeGrant, rowCount, withGrantLines } from "../grant-progress"
 
 const WALLET = "0xabc0000000000000000000000000000000000001"
 
@@ -76,16 +76,30 @@ describe("grant rows after the click", () => {
   })
 })
 
-describe("withConfirmedLines", () => {
-  it("marks tokens done once every token line confirmed and the LP lines began", async () => {
-    const { withConfirmedLines } = await import("../grant-progress")
-    const rows = { gas: "done", tokens: "waiting", positions: "pending" } as const
-    const lines = [
-      { line: "gas", phase: "confirmed" },
-      { line: "token USDC", phase: "confirmed" },
-      { line: "Loop LP", phase: "sending" },
-    ]
-    expect(withConfirmedLines(rows, lines)).toEqual({ gas: "done", tokens: "done", positions: "waiting" })
-    expect(withConfirmedLines(rows, lines.slice(0, 2))).toEqual(rows)
+describe("withGrantLines", () => {
+  const rows = { gas: "waiting", tokens: "pending", positions: "pending" } as const
+  const at = (line: string, phase: string) => ({ line, phase })
+
+  it("follows the faucet's own lines, ahead of the wallet read", () => {
+    const lines = [at("gas", "confirmed"), at("token USDC", "confirmed"), at("USDC / DAI · Uniswap v4 LP", "sending"), at("stake GHO", "queued")]
+    expect(withGrantLines(rows, lines)).toEqual({ gas: "done", tokens: "done", positions: "waiting" })
+    expect(withGrantLines(rows, lines.slice(0, 2))).toEqual({ gas: "done", tokens: "done", positions: "pending" })
+    expect(rowCount(lines, "positions")).toEqual({ done: 0, total: 2 })
+    expect(rowCount([], "tokens")).toBeNull()
+  })
+
+  // S7-05: "Try again" put every row back to waiting, though only an LP was missing.
+  it("keeps received rows received while a retry sends the missing LP", () => {
+    const retry = [at("gas", "confirmed"), at("token USDC", "confirmed"), at("Uniswap v2 LP", "queued")]
+    expect(withGrantLines(rows, retry)).toEqual({ gas: "done", tokens: "done", positions: "pending" })
+    expect(withGrantLines(rows, [...retry.slice(0, 2), at("Uniswap v2 LP", "failed")]).positions).toBe("failed")
+  })
+
+  it("lets the wallet in once gas and tokens are there, whatever the LPs do", () => {
+    const gas = at("gas", "confirmed")
+    expect(gasAndTokensLanded([])).toBe(false)
+    expect(gasAndTokensLanded([gas, at("token USDC", "sent"), at("token GHO", "confirmed")])).toBe(false)
+    expect(gasAndTokensLanded([gas, at("token USDC", "failed"), at("token GHO", "confirmed"), at("Loop LP", "failed")])).toBe(true)
+    expect(gasAndTokensLanded([at("gas", "sent"), at("token GHO", "confirmed")])).toBe(false)
   })
 })

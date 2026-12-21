@@ -15,6 +15,8 @@ describe("faucet retry", () => {
     expect(isTransientRpcError(new Error("wrapped", { cause: new Error("fetch failed") }))).toBe(true)
     expect(isTransientRpcError(new Error("execution reverted"))).toBe(false)
     expect(isTransientRpcError(new Error("insufficient funds for gas"))).toBe(false)
+    // S7-03: a receipt that did not come was waited for six times, 120 s each, past the route's 300 s.
+    expect(isTransientRpcError(new Error('Timed out while waiting for transaction with hash "0xab" to be confirmed.'))).toBe(false)
   })
 
   it("asks again with a doubling wait and gives up after the last try", async () => {

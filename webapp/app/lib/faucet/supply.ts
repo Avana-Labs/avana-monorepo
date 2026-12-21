@@ -26,6 +26,7 @@ export interface SupplyTx {
 export class TokenSupply {
   private readonly minted = new Map<Address, boolean>()
   private readonly taken = new Map<Address, bigint>()
+  private readonly stock = new Map<Address, bigint>()
 
   constructor(
     private readonly rpc: Rpc,
@@ -40,6 +41,16 @@ export class TokenSupply {
       this.minted.set(token, mints)
     }
     return mints
+  }
+
+  /** The faucet wallet's stock at the grant's start: read once, since a later read already counts what was sent. */
+  private async stockOf(token: Address): Promise<bigint> {
+    let held = this.stock.get(token)
+    if (held === undefined) {
+      held = await tokenBalance(this.rpc, token, this.faucet)
+      this.stock.set(token, held)
+    }
+    return held
   }
 
   /**
@@ -57,7 +68,7 @@ export class TokenSupply {
         continue
       }
       const want = (take.get(token) ?? 0n) + item.amount
-      const held = (await tokenBalance(this.rpc, token, this.faucet)) - (this.taken.get(token) ?? 0n)
+      const held = (await this.stockOf(token)) - (this.taken.get(token) ?? 0n)
       if (held < want) {
         throw new Error(
           `${item.symbol}: the faucet wallet's stock is ${formatUnits(held < 0n ? 0n : held, item.decimals)}, ` +
