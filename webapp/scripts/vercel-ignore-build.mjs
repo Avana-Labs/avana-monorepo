@@ -56,6 +56,9 @@ const branch = process.env.VERCEL_GIT_COMMIT_REF ?? ""
 // Never gamble on the production deployment.
 if (process.env.VERCEL_ENV === "production") build("production deployment")
 if (branch === "main") build("production branch")
+// Previews of fix branches were most of the Build CPU bill, and CI already checks them: a branch gets a preview only
+// when its name asks for one ("preview/…").
+if (!branch.startsWith("preview/")) skip(`branch ${branch || "(unknown)"} is not main or preview/*`)
 
 let changed
 try {
