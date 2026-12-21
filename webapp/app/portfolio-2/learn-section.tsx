@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { LearnSection as SharedLearnSection, type LearnCard } from "@/app/components/learn-section"
 import { Compass, GraduationCap, Layers3, Repeat, ShieldCheck, Unlock } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -45,7 +46,7 @@ const LEARN_CARDS: readonly LearnCard[] = [
 ]
 
 /** Portfolio's Learn Avana: its six cards in the Learn section it shares with Umbrella (`app/components/learn-section`). */
-export function LearnSection() {
+export const LearnSection = memo(function LearnSection() {
   const { t } = useTranslation()
   return <SharedLearnSection title={t("Learn Avana")} cards={LEARN_CARDS} />
-}
+})

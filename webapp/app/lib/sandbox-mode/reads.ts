@@ -8,6 +8,7 @@ import {
   runSandboxMutation,
   runSandboxQuery,
 } from "@sandbox/app/lib/sandbox-runtime/client"
+import { followChanges } from "@sandbox/app/lib/sandbox-runtime/live-reads"
 import { isSnapshotPath } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { resolveEngineFunction } from "@sandbox/app/lib/sandbox-engine/runtime/registry"
 import { reportSandboxFailure } from "./session-signals"
@@ -68,11 +69,11 @@ export async function sandboxAction(path: string, args: Record<string, unknown> 
   return null
 }
 
-/** Calls `listener` after every engine change (simulated transactions, price refreshes). */
+/** Calls `listener` after the engine changed (simulated transactions, price refreshes). */
 export async function subscribeToSandboxChanges(listener: () => void): Promise<() => void> {
   try {
     const engine = await getSandboxEngine()
-    return engine.subscribe(listener)
+    return followChanges(engine, listener)
   } catch (error) {
     reportSandboxFailure(error)
     return () => undefined

@@ -14,6 +14,8 @@ import {
   type FunctionReference,
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
+import { sameValue } from "@/app/lib/same-value"
+import { applyTogether, followChanges } from "./live-reads"
 import { getSandboxEngine, isLiveReadPath, runSandboxMutation, runSandboxQuery, sandboxClient } from "./client"
 
 type EntryState = { value: any; error: unknown; loaded: boolean }
@@ -33,7 +35,7 @@ function hookEngine() {
   engineHooked = true
   void getSandboxEngine()
     .then((engine) =>
-      engine.subscribe(() => {
+      followChanges(engine, () => {
         for (const entry of entries.values()) {
           if (!isLiveReadPath(entry.path)) continue
           if (entry.listeners.size > 0) load(entry)
@@ -55,10 +57,16 @@ function load(entry: Entry) {
   const ticket = ++entry.inflight
   runSandboxQuery(entry.path, entry.args).then(
     (value) => {
-      if (ticket === entry.inflight) setState(entry, { value, error: undefined, loaded: true })
+      applyTogether(() => {
+        if (ticket !== entry.inflight) return
+        if (entry.state.loaded && !entry.state.error && sameValue(entry.state.value, value)) return
+        setState(entry, { value, error: undefined, loaded: true })
+      })
     },
     (error) => {
-      if (ticket === entry.inflight) setState(entry, { value: undefined, error, loaded: true })
+      applyTogether(() => {
+        if (ticket === entry.inflight) setState(entry, { value: undefined, error, loaded: true })
+      })
     },
   )
 }

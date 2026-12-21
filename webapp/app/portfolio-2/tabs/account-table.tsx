@@ -209,7 +209,9 @@ export function AccountTable({
 }) {
   const { t } = useTranslation()
   const layout = useMemo(() => accountTableLayout(columns.map((column) => column.kind)), [columns])
-  const showFrom = useMemo(() => columns.map((column) => column.showFrom), [columns])
+  // By its content: the callers build `columns` anew each time, and a new shape would draw every row again.
+  const showFromKey = columns.map((column) => column.showFrom).join()
+  const showFrom = useMemo(() => (showFromKey ? showFromKey.split(",") : []) as ColumnShowFrom[], [showFromKey])
   // C49: the value column a phone shows, picked from its header's menu; the one marked "phone" first.
   const [pickedId, setPickedId] = useState<string | null>(null)
   const pickedIndex = columns.findIndex((column) => column.id === pickedId)

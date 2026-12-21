@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import { lpPairVisuals, supportRequestHref } from "@/app/dashboard/dashboard-wallet-tab"
@@ -10,6 +11,7 @@ import { formatPercent } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
 import { readablePoolName } from "@/app/lib/pool-names"
+import { sameValue } from "@/app/lib/same-value"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { PairIcon } from "../list-primitives"
 import { AccountAction } from "./account-table"
@@ -69,9 +71,10 @@ export function PoolsTable({
 
 /**
  * One unpledged LP (lp-row-final): its pair over its venue's logo and its pool's kind ("v3 · Full range", "80/20
- * weighted"), its figures, its value over its range status, then Pledge.
+ * weighted"), its figures, its value over its range status, then Pledge. Drawn again only when what it shows changed: a
+ * wallet can hold 43 of these, and the page above them renders for every part that loads.
  */
-function PoolRow({
+const PoolRow = memo(function PoolRow({
   entry: { row, facts, borrowUsd },
   returnHref,
   showBorrow,
@@ -177,4 +180,4 @@ function PoolRow({
       action={<AccountAction href={href} icon="pledge" label={t("Pledge")} primary />}
     />
   )
-}
+}, sameValue)

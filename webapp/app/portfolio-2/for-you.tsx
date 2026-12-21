@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo } from "react"
+import { memo, useMemo } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -180,7 +180,8 @@ function isFaucetNetwork(mode: NetworkModeId | null): boolean {
 // P33: wireframe 4's For you, with the card's key figure large in brand cyan. C40 (Josue, 8 Dec 2026): always three
 // cards, for every wallet: one per product where it has a market worth offering, then filled from the fallbacks
 // (`forYouFallbacks`). Phones swipe them as Learn's cards; from md, three across.
-export function ForYouSection() {
+// Memoised, as the rail and Learn are: the page renders for every part of its figures that loads.
+export const ForYouSection = memo(function ForYouSection() {
   const { t } = useTranslation()
   const { offers, loading, wallet } = useForYouOffers()
   const live = useMemo(() => {
@@ -220,7 +221,7 @@ export function ForYouSection() {
       </ul>
     </section>
   )
-}
+})
 
 /** Learn's phone row (a swipe row of 260px cards out to the panel's edges), then three across from md. */
 const STRIP_CLASS =

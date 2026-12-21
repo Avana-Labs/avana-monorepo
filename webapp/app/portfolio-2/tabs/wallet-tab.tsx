@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { memo, useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import {
@@ -18,6 +18,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { sameValue } from "@/app/lib/same-value"
 import { umbrellaStakeWalletRow } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import {
@@ -242,56 +243,69 @@ function TokensTable({
   basisFor: (assetId: string) => number | undefined
 }) {
   const { t } = useTranslation()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact, price } = useCurrency()
-  const m = (value: string) => (showDollarAmounts ? value : MASK)
   return (
     <AccountTable
       columns={tokenColumns(t)}
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       actionLabel={t("Swap")}
     >
-      {rows.map((row, index) => {
-        const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
-        const action = tokenRowAction(row, t)
-        return (
-          <AccountTableRow
-            key={row.id}
-            testId="portfolio2-wallet-token"
-            index={index}
-            href={action.href}
-            linkLabel={`${action.label} ${rowTicker(row)}`}
-            icon={<TokenIcon symbol={row.symbol} size="md" />}
-            title={rowTicker(row)}
-            // The name, turning to the unit price while the row is hovered, as the ticker does today.
-            subtitle={
-              <span title={row.name}>
-                {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
-              </span>
-            }
-            cells={[
-              <AccountFigure key="balance" value={m(formatTokenAmount(row.amount))} />,
-              <div key="value">
-                {row.priceUnavailable ? (
-                  // A failed or zero feed: the token's value is unknown, never "$0.00".
-                  <span className={cn(TABLE_CELL_NUMERIC_CLASS, "text-muted-foreground")}>{t("Price unavailable")}</span>
-                ) : (
-                  <ValueWithPnl
-                    row={row}
-                    priceUsdAtClaim={basisFor(row.assetId)}
-                    exact={exact}
-                    showBalance={showDollarAmounts}
-                    valueClassName={WALLET_VALUE_CLASS}
-                    pnlClassName={WALLET_PNL_CLASS}
-                    className="max-sm:items-end"
-                  />
-                )}
-              </div>,
-            ]}
-            action={<AccountAction href={action.href} icon={action.icon} label={action.label} />}
-          />
-        )
-      })}
+      {rows.map((row, index) => (
+        <TokenRow key={row.id} row={row} index={index} unitBasis={basisFor(row.assetId)} />
+      ))}
     </AccountTable>
   )
 }
+
+/** One token, drawn again only when what it shows changed. */
+const TokenRow = memo(function TokenRow({
+  row,
+  index,
+  unitBasis,
+}: {
+  row: DashboardWalletBalanceRow
+  index: number
+  unitBasis: number | undefined
+}) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { exact, price } = useCurrency()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
+  const action = tokenRowAction(row, t)
+  return (
+    <AccountTableRow
+      testId="portfolio2-wallet-token"
+      index={index}
+      href={action.href}
+      linkLabel={`${action.label} ${rowTicker(row)}`}
+      icon={<TokenIcon symbol={row.symbol} size="md" />}
+      title={rowTicker(row)}
+      // The name, turning to the unit price while the row is hovered, as the ticker does today.
+      subtitle={
+        <span title={row.name}>
+          {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
+        </span>
+      }
+      cells={[
+        <AccountFigure key="balance" value={m(formatTokenAmount(row.amount))} />,
+        <div key="value">
+          {row.priceUnavailable ? (
+            // A failed or zero feed: the token's value is unknown, never "$0.00".
+            <span className={cn(TABLE_CELL_NUMERIC_CLASS, "text-muted-foreground")}>{t("Price unavailable")}</span>
+          ) : (
+            <ValueWithPnl
+              row={row}
+              priceUsdAtClaim={unitBasis}
+              exact={exact}
+              showBalance={showDollarAmounts}
+              valueClassName={WALLET_VALUE_CLASS}
+              pnlClassName={WALLET_PNL_CLASS}
+              className="max-sm:items-end"
+            />
+          )}
+        </div>,
+      ]}
+      action={<AccountAction href={action.href} icon={action.icon} label={action.label} />}
+    />
+  )
+}, sameValue)
