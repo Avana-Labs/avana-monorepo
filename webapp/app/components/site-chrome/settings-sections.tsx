@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react"
 import { ChevronRight } from "@/app/components/icons"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
 import { useTheme, type Theme } from "@/app/components/theme-provider"
@@ -155,7 +156,7 @@ const NUMBER_INPUT_CLASS =
 /** The wallet profile keeps the first 10 characters of a name (services/convex wallet/profiles.ts), so the field stops there. */
 const DISPLAY_NAME_MAX = 10
 
-function DisplayNameRow() {
+export function DisplayNameRow() {
   const { t } = useTranslation()
   const { authedWallet, isSignedIn } = useSiweAuth()
   const profile = useSharedQuery(api.wallet.profiles.getMine, isSignedIn && authedWallet ? {} : "skip") as
@@ -172,6 +173,16 @@ function DisplayNameRow() {
     return (
       <Row label={t("Display name")}>
         <span className="text-[12px] text-muted-foreground">{t("Sign in to set")}</span>
+      </Row>
+    )
+  }
+
+  // The stored name is still being read (S7-125): never "Not set", and no field to open. Saved from there, an empty
+  // draft erased the name.
+  if (profile === undefined && !editing) {
+    return (
+      <Row label={t("Display name")}>
+        <Skeleton className="h-4 w-16 rounded-xs" data-testid="display-name-loading" />
       </Row>
     )
   }
@@ -196,9 +207,14 @@ function DisplayNameRow() {
 
   const limit = t("Up to {count} characters").replace("{count}", String(DISPLAY_NAME_MAX))
   const save = async () => {
+    const name = draft.trim().slice(0, DISPLAY_NAME_MAX)
+    if (name === saved) {
+      setEditing(false)
+      return
+    }
     setSaving(true)
     try {
-      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name: draft.trim().slice(0, DISPLAY_NAME_MAX) } })
+      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name } })
       setEditing(false)
     } finally {
       setSaving(false)
