@@ -11,10 +11,10 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readFileSync } from "node:fs";
-import { type PublicClient, createPublicClient, createWalletClient, http } from "viem";
+import { type PublicClient, createPublicClient, createWalletClient, fallback, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { decryptKeystore } from "@avana/services-common/keystore";
-import { FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
+import { FREE_SOURCE_RPC_URL, FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, multicallBatch, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
@@ -170,7 +170,8 @@ async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string
   const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
   // Plain clients, never Multicall3: an OCR2 aggregator answers latestRoundData only to an allowed caller and reverts
   // "No access" for the Multicall3 contract (17:41 UTC 15 Dec, after batching went live).
-  const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
+  // The free node first: the operator's endpoint is paid per call, and answers only what the free one does not.
+  const source = createPublicClient({ transport: fallback([http(FREE_SOURCE_RPC_URL, { retryCount: 1 }), http(c.sourceRpcUrl, { retryCount: 1 })], { retryCount: 0 }) }) as PublicClient;
   log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
   // The source RPC is the operator's endpoint (an API key in its path): never in a log line.
   const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<source RPC>") : m);

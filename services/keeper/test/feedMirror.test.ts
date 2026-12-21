@@ -83,7 +83,8 @@ describe("FeedMirror", () => {
       return [1n, r.answer, r.updatedAt, r.updatedAt, 1n];
     },
   };
-  const source = { readContract: async () => 100_000_000n };
+  const source = { readContract: async ({ functionName, args }: { functionName: string; args: [string[]] }) => (asked.push([functionName, args]), args[0].map(() => 100_000_000n)) };
+  const asked: unknown[] = [];
 
   it("sends a report only to the feed off its source, and once per interval", async () => {
     const sent: { aggregator: Address; args: TransmitArgs }[] = [];
@@ -97,6 +98,14 @@ describe("FeedMirror", () => {
     const [, , obs] = decodeAbiParameters([{ type: "uint32" }, { type: "bytes32" }, { type: "int192[]" }, { type: "int192" }], sent[0]!.args[1]);
     expect(obs[0]).toBe(100_000_000n);
     expect(await mirror.step(1_030_000)).toEqual([]);
+  });
+
+  it("asks an oracle for all its assets in one call", async () => {
+    asked.length = 0;
+    const second = { name: "UNI primary", aggregator: A(0x10), source: { kind: "aaveOracle", oracle: A(0xa0), asset: A(0xa2) } } as const;
+    const mirror = new FeedMirror({ feeds: [...feeds, second], ...C, intervalMs: 0 }, { chain: chain as never, source: source as never, signers, send: async () => "0x01", log: () => {} });
+    expect((await mirror.step(5)).map((o) => o.kind)).toEqual(["updated", "current", "updated"]);
+    expect(asked).toEqual([["getAssetsPrices", [[A(0xa1), A(0xa2)]]]]);
   });
 
   it("reports a failed source as a failed feed and goes on with the next", async () => {
