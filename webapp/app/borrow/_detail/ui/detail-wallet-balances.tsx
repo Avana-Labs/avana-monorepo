@@ -18,7 +18,8 @@ import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { SWAP_ASSETS } from "@/app/lib/swap-system"
+// The catalog file only: the swap-system barrel pulls in the swap session and its quote stack.
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
 /** A wallet's balance of one token: the amount, and its USD value when the token has a price. */
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
