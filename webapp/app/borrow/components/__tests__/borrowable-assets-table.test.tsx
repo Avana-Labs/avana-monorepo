@@ -48,9 +48,9 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const borrowableRow = container.querySelector("tbody tr")
     expect(borrowableRow).not.toBeNull()
     const cells = within(borrowableRow as HTMLElement).getAllByRole("cell")
-    expect(cells[3]).toHaveTextContent("$9.6M")
-    expect(within(cells[3]).queryByRole("img")).not.toBeInTheDocument()
-    expect(within(cells[4]).getByRole("img", { name: "Utilization 62%" })).toBeInTheDocument()
+    expect(cells[4]).toHaveTextContent("$9.6M")
+    expect(within(cells[4]).queryByRole("img")).not.toBeInTheDocument()
+    expect(within(cells[5]).getByRole("img", { name: "Utilization 62%" })).toBeInTheDocument()
   })
 
   // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
@@ -61,10 +61,10 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const headers = [...container.querySelectorAll("thead th")]
     const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-    expect(classesOf(cells[2])).toContain("max-sm:text-right")
-    const phone = () => cells[2]?.querySelector("[data-testid=phone-figure-value]")
+    expect(classesOf(cells[3])).toContain("max-sm:text-right")
+    const phone = () => cells[3]?.querySelector("[data-testid=phone-figure-value]")
     expect(phone()).toHaveClass("sm:hidden")
-    const menu = headers[2]!.querySelector("[data-testid=phone-figure-menu]")!
+    const menu = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Borrows",
@@ -77,7 +77,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
     pickFromMenu(menu, "Borrow APR")
     expect(phone()).toHaveTextContent("3.40%")
 
-    const hiddenBelow = [null, null, null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
+    const hiddenBelow = [null, null, "max-xl:hidden", null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
     hiddenBelow.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)

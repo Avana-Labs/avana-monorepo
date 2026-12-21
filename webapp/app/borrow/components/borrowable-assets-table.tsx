@@ -26,6 +26,7 @@ import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
+import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -89,6 +90,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const router = useRouter()
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const wallet = useDetailWalletBalances()
   const morph = useMorphSource({
     href: borrowAssetDetailPath(asset.id),
     title: asset.name,
@@ -157,6 +159,9 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         />
       </MarketDetailLink>
     </td>
+    <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+      <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
+    </td>
     {/* The borrow APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
@@ -204,8 +209,14 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <RowActionContent label={t("Borrow")} action="borrow" />
       </Button>
       <RowMoreMenu
-        label={t("Details")}
-        items={[{ label: t("Details"), icon: "details", href: borrowAssetDetailPath(asset.id) }]}
+        label={t("More actions")}
+        items={[
+          { label: t("View details"), icon: "view", href: borrowAssetDetailPath(asset.id), group: "navigate" },
+          ...(wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
+            ? [{ label: `${t("Repay")} ${asset.symbol}`, icon: "repay", href: repayDebtHref((wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol))!, "/borrow") }]
+            : []),
+          ...(swapFromHref(asset.symbol, "/borrow") ? [{ label: `${t("Swap")} ${asset.symbol}`, icon: "swap", group: "navigate" as const, href: swapFromHref(asset.symbol, "/borrow")! }] : []),
+        ]}
       />
       </HoverActionGroup>
     </td>
@@ -220,12 +231,13 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
  */
 export const LOAN_TABLE_LAYOUT = fittedTableLayout({
   index: { kind: "index", phonePx: 28 },
-  asset: { kind: "identity" },
-  apr: { kind: "compact", phonePx: 116 },
-  borrows: { kind: "metric", from: "lg" },
-  utilization: { kind: "gauge", from: "lg" },
-  available: { kind: "metric", from: "sm" },
-  action: { kind: "action", from: "md" },
+  asset: { kind: "identityMarket" },
+  wallet: { kind: "metric", from: "xl" },
+  apr: { kind: "rate", phonePx: 116 },
+  borrows: { kind: "amount", from: "lg" },
+  utilization: { kind: "ring", from: "lg" },
+  available: { kind: "amount", from: "sm" },
+  action: { kind: "actionMore", from: "md" },
 })
 
 function LoanAssetsSection({
@@ -299,6 +311,9 @@ function LoanAssetsSection({
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
           >
             {sortHeader("asset", t("Asset"), t("The token you can borrow against your collateral."))}
+          </th>
+          <th className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.wallet)}>
+            {t("Wallet balance")}
           </th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}

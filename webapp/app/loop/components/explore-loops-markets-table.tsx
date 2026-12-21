@@ -103,7 +103,7 @@ export const LOOP_COLUMN_CLASS = {
   borrowApy: "hidden md:table-column",
   feeApr: "hidden lg:table-column lg:w-[124px]",
   utilization: "hidden xl:table-column",
-  action: "hidden lg:table-column lg:w-[136px]",
+  action: "hidden lg:table-column lg:w-[160px]",
 } as const
 
 /** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
@@ -584,7 +584,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
           >
             <RowActionContent label={t("Loop")} action="loop" />
           </Button>
-          <RowMoreMenu label={t("Details")} items={[{ label: t("Details"), icon: "details", href: row.href }]} />
+          <RowMoreMenu label={t("More actions")} items={[{ label: t("Details"), icon: "details", href: row.href }]} />
         </HoverActionGroup>
       </div>
     </td>

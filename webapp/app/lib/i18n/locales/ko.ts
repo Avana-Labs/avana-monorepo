@@ -2557,6 +2557,8 @@ const dict: TranslationDictionary = {
   "Search actions": "작업 검색",
   "Search activity": "활동 검색",
   "No activity matches these filters.": "이 필터와 일치하는 활동이 없습니다.",
+  "More actions": "추가 작업",
+  "View details": "세부 정보 보기",
 }
 
 export default dict

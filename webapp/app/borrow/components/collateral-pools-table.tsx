@@ -30,6 +30,9 @@ import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
+import { TableWalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -195,6 +198,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const wallet = useDetailWalletBalances()
+  // Get LP: the pool's venue page (Uniswap, Aerodrome), named by the row's own label; no read.
+  const venueHref = venuePoolsPageHref(pool.dexLabel ?? pool.venue)
   const morph = useMorphSource({
     href: borrowMarketDetailPath(pool.id),
     title: formatBorrowPairLabel(pool),
@@ -236,6 +242,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       >
         <CollateralAssetCell pool={pool} morph={morph} />
       </MarketDetailLink>
+    </td>
+    {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
+    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+      <TableWalletBalanceCell wallet={wallet} lpMarketId={pool.id} />
     </td>
     {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
@@ -291,8 +301,17 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         </Button>
       ) : null}
       <RowMoreMenu
-        label={t("Details")}
-        items={[{ label: t("Details"), icon: "details", href: borrowMarketDetailPath(pool.id) }]}
+        label={t("More actions")}
+        items={[
+          { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
+          ...(wallet.pledged(pool.id)
+            ? [
+                { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pool.id, return: "/borrow" }) },
+                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pool.id, return: "/borrow" }) },
+              ]
+            : []),
+          ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true }] : []),
+        ]}
       />
       </HoverActionGroup>
     </td>
@@ -308,11 +327,12 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 export const COLLATERAL_TABLE_LAYOUT = fittedTableLayout({
   index: { kind: "index", phonePx: 28 },
   asset: { kind: "identity" },
-  apr: { kind: "compact", phonePx: 116 },
-  pledged: { kind: "metric", from: "lg" },
-  ltv: { kind: "compact", from: "sm" },
-  utilization: { kind: "gauge", from: "lg" },
-  action: { kind: "action", from: "md" },
+  wallet: { kind: "rate", from: "xl" },
+  apr: { kind: "rate", phonePx: 116 },
+  pledged: { kind: "rate", from: "lg" },
+  ltv: { kind: "rate", from: "sm" },
+  utilization: { kind: "ring", from: "lg" },
+  action: { kind: "actionMore", from: "md" },
 })
 
 function CollateralDesktopTable({
@@ -396,6 +416,9 @@ function CollateralDesktopTable({
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
           >
             {sortHeader("asset", t("Asset"), t("The liquidity pool you can pledge as collateral to borrow against."))}
+          </th>
+          <th className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.wallet)}>
+            {t("Wallet balance")}
           </th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}

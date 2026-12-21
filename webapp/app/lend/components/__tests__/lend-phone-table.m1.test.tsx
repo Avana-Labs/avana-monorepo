@@ -49,13 +49,13 @@ describe("Lend table on phones", () => {
   it("shows one phone figure a header menu picks, Total Deposits first", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
-    expect(cells).toHaveLength(7)
-    const apy = cells[2]
+    expect(cells).toHaveLength(8)
+    const apy = cells[3]
     expect(classesOf(apy)).toContain("max-sm:text-right")
     const phone = () => apy?.querySelector("[data-testid=phone-figure-value]")
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone()?.textContent).toBe("$113.9M")
-    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    const menu = table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Deposits",
@@ -73,7 +73,7 @@ describe("Lend table on phones", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     const headers = [...table.querySelectorAll("thead th")]
-    const expected = [null, null, null, "max-sm:hidden", "max-lg:hidden", "max-lg:hidden", "max-md:hidden"]
+    const expected = [null, null, "max-xl:hidden", null, "max-sm:hidden", "max-lg:hidden", "max-lg:hidden", "max-md:hidden"]
     expected.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)

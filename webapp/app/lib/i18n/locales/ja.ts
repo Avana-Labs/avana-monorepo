@@ -2620,6 +2620,8 @@ const dict: TranslationDictionary = {
   "Search actions": "アクションを検索",
   "Search activity": "アクティビティを検索",
   "No activity matches these filters.": "このフィルターに一致するアクティビティはありません。",
+  "More actions": "その他の操作",
+  "View details": "詳細を見る",
 }
 
 export default dict

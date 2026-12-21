@@ -79,6 +79,13 @@ export function formatTokenQuantity(value: number, symbol: string): string {
   return `${formatNumber(value, { maximumFractionDigits: 2 })} ${symbol}`
 }
 
+/** A short token quantity for a narrow column: four significant digits, compact from 1,000 ("25K USDC", "1.235 WETH"). */
+export function formatTokenQuantityShort(value: number, symbol: string): string {
+  if (!Number.isFinite(value)) return `— ${symbol}`
+  if (value > 0 && value < 0.0001) return `<0.0001 ${symbol}`
+  return `${formatNumber(value, { notation: "compact", maximumSignificantDigits: 4 })} ${symbol}`
+}
+
 /**
  * Token quantity for the Activity feed. The executed token amount is not persisted — the durable
  * transaction records only USD — so the amount shown here is reconstructed as `amountUsd / price`.

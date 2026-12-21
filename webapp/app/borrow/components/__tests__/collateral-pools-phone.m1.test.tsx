@@ -67,12 +67,12 @@ describe("Collateral table on phones", () => {
   it("shows one figure a header menu picks, Total Pledged first, and the fee APR from sm", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
-    expect(cells).toHaveLength(7)
-    const phone = () => cells[2]?.querySelector("[data-testid=phone-figure-value]")
+    expect(cells).toHaveLength(8)
+    const phone = () => cells[3]?.querySelector("[data-testid=phone-figure-value]")
     expect(phone()).toHaveClass("sm:hidden")
     expect(phone()?.textContent).toContain("65.8")
-    expect(classesOf(cells[2])).toContain("max-sm:text-right")
-    const menu = table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!
+    expect(classesOf(cells[3])).toContain("max-sm:text-right")
+    const menu = table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Pledged",
@@ -92,15 +92,15 @@ describe("Collateral table on phones", () => {
       { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, previewFeeApr: true, preview: true }] }] },
     ] as unknown as DexGroup[]
     const { table, unmount } = renderTable(vi.fn(), previewGroups)
-    const cell = table.querySelectorAll("tbody tr:first-child td")[2]!
-    pickFromMenu(table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    const cell = table.querySelectorAll("tbody tr:first-child td")[3]!
+    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
     const phone = cell.querySelector("[data-testid=phone-figure-value]")!
     expect(phone.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
     expect(cell.querySelectorAll("[data-preview-label]")).toHaveLength(2)
     unmount()
 
     const real = renderTable()
-    pickFromMenu(real.table.querySelector("thead th:nth-child(3) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    pickFromMenu(real.table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
     expect(real.table.querySelector("[data-preview-label]")).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe("Collateral table on phones", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     const headers = [...table.querySelectorAll("thead th")]
-    const hiddenBelow = [null, null, null, "max-lg:hidden", "max-sm:hidden", "max-lg:hidden", "max-md:hidden"]
+    const hiddenBelow = [null, null, "max-xl:hidden", null, "max-lg:hidden", "max-sm:hidden", "max-lg:hidden", "max-md:hidden"]
     hiddenBelow.forEach((hidden, index) => {
       for (const cell of [cells[index], headers[index]]) {
         if (hidden) expect(classesOf(cell)).toContain(hidden)

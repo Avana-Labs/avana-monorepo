@@ -2649,6 +2649,8 @@ const dict: TranslationDictionary = {
   "Search actions": "Pesquisar ações",
   "Search activity": "Pesquisar atividade",
   "No activity matches these filters.": "Nenhuma atividade corresponde a estes filtros.",
+  "More actions": "Mais ações",
+  "View details": "Ver detalhes",
 }
 
 export default dict

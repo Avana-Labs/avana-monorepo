@@ -126,16 +126,32 @@ export const TABLE_COLUMN_MIN_PX = {
    * 24px leading inset, so the pair adds only 4px and every dashboard table still fits its column.
    */
   identityCompactIndexed: 204,
+  /** Market list identity (Earn, Borrow, Loop): the widest name plus one even gap, so Asset isn't a wide void. */
+  identityMarket: 208,
   /** Short single value: APY, fees, LTV, leverage, premium. */
   compact: 104,
   /** Token amount over a USD sub-line. */
   metric: 136,
+  /**
+   * A market list's figure column when every figure column shares one width (Earn and Borrow: Wallet balance, APY,
+   * totals, Utilization, Available), so the gaps between them are even, as in Aave's tables, and five fit at 1280.
+   */
+  even: 124,
+  /**
+   * Market lists (Earn, Borrow, Loop) size each figure column to its widest content plus one even gap, measured at
+   * 1440: a token amount over USD ("52.49K EURC"), a short rate ("4.99%"), a utilization ring ("67%").
+   */
+  amount: 156,
+  rate: 100,
+  ring: 120,
   /** Value over a long sub-line (e.g. wallet value over its P/L). */
   metricWide: 176,
   /** Capacity-filled ring + percentage (header label is the long one). */
   gauge: 164,
   /** One action button. */
   action: 160,
+  /** Row button plus its ⋯ menu, with a clear gap before the last figure. */
+  actionMore: 176,
   /** One action button in the narrower dashboard column (no "Review risk"-length labels). */
   actionCompact: 144,
   /** One button on desktop, two on phones (e.g. My Deposits: Withdraw, plus Add on phones). */
@@ -160,7 +176,9 @@ const ANCHOR_KINDS: ReadonlySet<TableColumnKind> = new Set([
   "identity",
   "identityCompact",
   "identityCompactIndexed",
+  "identityMarket",
   "action",
+  "actionMore",
   "actionCompact",
   "actionPhone2",
   "actions2",
@@ -174,7 +192,9 @@ const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
   identity: 232,
   identityCompact: 228,
   identityCompactIndexed: 196,
+  identityMarket: 196,
   action: 144,
+  actionMore: 168,
   actionCompact: 140,
   actionPhone2: 140,
   actions2: 204,
@@ -242,7 +262,7 @@ export type TableFitTier = "phone" | "sm" | "md" | "lg"
 const FIT_TIERS: readonly TableFitTier[] = ["phone", "sm", "md", "lg"]
 const TIER_RANK: Record<TableFitTier, number> = { phone: 0, sm: 1, md: 2, lg: 3 }
 const BREAKPOINT_RANK: Record<TableBreakpoint, number> = { sm: 1, md: 2, lg: 3, xl: 4 }
-const IDENTITY_KINDS: ReadonlySet<TableColumnKind> = new Set(["identity", "identityCompact", "identityCompactIndexed"])
+const IDENTITY_KINDS: ReadonlySet<TableColumnKind> = new Set(["identity", "identityCompact", "identityCompactIndexed", "identityMarket"])
 
 /** Hides a fitted table's column below a breakpoint (on its `<col>`, `<th>` and `<td>`s). Literal for Tailwind. */
 export const TABLE_HIDDEN_BELOW: Record<TableBreakpoint, string> = {
@@ -419,8 +439,14 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
   identity: "max-md:!w-[204px]",
   identityCompact: "max-md:!w-[204px]",
   identityCompactIndexed: "max-md:!w-[204px]",
+  identityMarket: "max-md:!w-[204px]",
+  amount: "max-md:!w-[136px]",
+  rate: "max-md:!w-[104px]",
+  ring: "max-md:!w-[124px]",
+  actionMore: "max-md:!w-[156px]",
   compact: "max-md:!w-[104px]",
   metric: "max-md:!w-[136px]",
+  even: "max-md:!w-[124px]",
   metricWide: "max-md:!w-[176px]",
   gauge: "max-md:!w-[164px]",
   action: "max-md:!w-[148px]",

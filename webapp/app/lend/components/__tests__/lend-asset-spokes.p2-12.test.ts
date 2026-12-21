@@ -19,7 +19,7 @@ describe("Lend asset table on every viewport", () => {
     const kinds = [...layout.matchAll(/kind: "([a-zA-Z0-9]+)"/g)].map(([, kind]) => kind)
 
     // Shared layout: the action column is the fixed single-button kind, not a stretchy share.
-    expect(kinds).toHaveLength(7)
+    expect(kinds).toHaveLength(8)
     expect(kinds.at(-1)).toBe("action")
   })
 })

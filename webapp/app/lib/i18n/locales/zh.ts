@@ -2602,6 +2602,8 @@ const dict: TranslationDictionary = {
   "Search actions": "搜索操作",
   "Search activity": "搜索活动",
   "No activity matches these filters.": "没有符合这些筛选条件的活动。",
+  "More actions": "更多操作",
+  "View details": "查看详情",
 }
 
 export default dict

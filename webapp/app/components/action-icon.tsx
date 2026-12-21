@@ -9,6 +9,9 @@ import {
   CircleArrowOutDownRight,
   CircleArrowOutUpLeft,
   Coins,
+  Droplets,
+  Info,
+  Search,
   EnteringGeoFence,
   Gift,
   LayerSendBackward,
@@ -46,6 +49,11 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   "review risk": AlertTriangle,
   // A wallet LP no market accepts yet: its row asks for support for its pool.
   "request support": LifeBuoy,
+  // A list row's "⋯" menu: its market page, every market of the asset, the asset's info, getting its LP.
+  view: Info,
+  markets: Search,
+  about: Info,
+  "get lp": Droplets,
 }
 
 function actionIconFor(label: string): LucideIcon | undefined {

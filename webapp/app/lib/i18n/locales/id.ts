@@ -2596,6 +2596,8 @@ const dict: TranslationDictionary = {
   "Search actions": "Cari aksi",
   "Search activity": "Cari aktivitas",
   "No activity matches these filters.": "Tidak ada aktivitas yang cocok dengan filter ini.",
+  "More actions": "Tindakan lainnya",
+  "View details": "Lihat detail",
 }
 
 export default dict

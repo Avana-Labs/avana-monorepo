@@ -2586,6 +2586,8 @@ const dict: TranslationDictionary = {
   "Search actions": "कार्रवाइयाँ खोजें",
   "Search activity": "गतिविधि खोजें",
   "No activity matches these filters.": "इन फ़िल्टर से कोई गतिविधि मेल नहीं खाती।",
+  "More actions": "और कार्रवाइयाँ",
+  "View details": "विवरण देखें",
 }
 
 export default dict
