@@ -176,7 +176,7 @@ describe("Activity rail rows as v4's compact list", () => {
 describe("Activity rail's large rows", () => {
   afterEach(cleanup)
 
-  function firstRow(size: { rowSize?: "large"; pageSize?: number; maxRows?: number; variant?: "tiles" }) {
+  function firstRow(size: { rowSize?: "large"; pageSize?: number; maxRows?: number }) {
     const { container } = render(
       <DisplayPreferencesProvider>
         <RecentActivity rows={rows(2)} {...size} />
@@ -198,14 +198,5 @@ describe("Activity rail's large rows", () => {
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).not.toContain('rowSize="large"')
     expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
-  })
-
-  // 21 Dec (Josue): Portfolio's Activity sits in a gray panel, each row a white rounded tile.
-  it("draws each row as a rounded tile in Portfolio's panel", () => {
-    const tile = firstRow({ pageSize: 6, variant: "tiles" })
-    expect(tile.row).toEqual(expect.arrayContaining(["rounded-[10px]", "bg-background", "dark:bg-surface-raised"]))
-    const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
-    expect(rail).toContain('variant="tiles"')
-    expect(rail).toContain("className={PANEL_SURFACE_CLASS}")
   })
 })

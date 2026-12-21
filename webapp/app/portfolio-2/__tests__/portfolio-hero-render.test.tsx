@@ -239,10 +239,11 @@ describe("Portfolio 2's vertical rhythm", () => {
     expect(client).not.toContain("PortfolioSwitchLink")
   })
 
-  // The chart stays compact; Hot markets keeps its large rows beside it, in its gray panel (21 Dec), and Activity's
-  // rows open on the action's small round icon.
+  // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
+  // action's small round icon. 21 Dec (Josue): neither sits in a gray panel; only For you does.
   it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
-    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" surface="panel" />')
+    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../activity-rail.tsx")).not.toContain("PANEL_SURFACE_CLASS")
     expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })
 

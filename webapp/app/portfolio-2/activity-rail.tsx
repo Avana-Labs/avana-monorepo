@@ -1,7 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
@@ -19,8 +18,8 @@ const RAIL_PAGE_ROWS = 6
 const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
- * The current Portfolio's Activity feed (pending rows included) in its own gray panel (21 Dec, Josue): its title, then
- * the newest six rows, each a white rounded tile. A row reads its action's icon, "Supply WBTC" over its age, and
+ * The current Portfolio's Activity feed (pending rows included) as a flat rail section (V27): its title, then the newest
+ * six rows split by hairlines, with no card around it. A row reads its action's icon, "Supply WBTC" over its age, and
  * the amount; it opens its receipt. Older rows are on further pages, under the detail pages' transaction table pager
  * (UX6): reaching the last page reads the feed's next one, so the rail never grows past six rows.
  */
@@ -31,21 +30,15 @@ export function ActivityRail() {
   const { rows, loading } = useSessionActivityRows()
 
   return (
-    <section aria-labelledby="portfolio2-activity-title" className={PANEL_SURFACE_CLASS}>
-      {/* The same title row as Hot markets above it, inside the panel. */}
-      <div className="mb-2 flex h-7 items-center justify-between gap-3 pl-1">
+    <section aria-labelledby="portfolio2-activity-title">
+      {/* The same title row and gray title as Hot markets above it. */}
+      <div className="flex h-10 items-center justify-between gap-3 pl-3">
         <h2 id="portfolio2-activity-title" className={RAIL_TITLE_CLASS}>
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <RecentActivity
-        rows={rows}
-        loading={loading}
-        walletId={avana.walletId}
-        variant="tiles"
-        pageSize={RAIL_PAGE_ROWS} pager="plain"
-      />
+      <RecentActivity rows={rows} loading={loading} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
     </section>
   )
 }
