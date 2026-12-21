@@ -8,6 +8,8 @@ import { aboutContractRows } from "./lib/aboutContracts.ts";
 import { explorerLinks } from "./lib/explorer.ts";
 import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
+import { marketScorer } from "./lib/riskInputs.ts";
+import { RISK_MODEL } from "./lib/riskScore.ts";
 import { assetRiskParameters, atRisk, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
@@ -206,20 +208,22 @@ export function readRisk(w: World, scope: PageScope, slug: string) {
 
 /**
  * `readRisk` with the pool's stored risk score (riskScores.ts): the score and level come from the job, and each
- * scored input is added to the card's metrics. Without a stored score the card keeps the premium-based level.
+ * scored input is added to the card's metrics (`score:<id>`, its points in `points`).
  */
 export async function readRiskScored(ctx: QueryCtx, w: World, scope: PageScope, slug: string) {
   const card = readRisk(w, scope, slug);
   if (!card || scope !== "pool") return card;
   const m = bySlug(w, "pool", slug) as MarketDoc | null;
-  const scored = m
+  const stored = m
     ? await ctx.db
         .query("riskScores")
         .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
         .unique()
     : null;
-  if (!scored) return card;
-  const factors = scored.factors.filter((x) => x.value !== "—" && x.id !== "breaker");
+  if (!m) return card;
+  // A score stored by an older model waits for the next hourly run: the page scores the market itself until then.
+  const scored = stored?.model === RISK_MODEL ? stored : await marketScorer(ctx, w, Date.now())(m);
+  const factors = scored.factors.filter((x) => x.value !== "—");
   const scoredLabels = new Set(factors.map((x) => x.label));
   return {
     ...card,
@@ -227,7 +231,7 @@ export async function readRiskScored(ctx: QueryCtx, w: World, scope: PageScope, 
     level: scored.level,
     metrics: [
       ...card.metrics.filter((x) => !scoredLabels.has(x.label)),
-      ...factors.map((x) => ({ id: `score:${x.id}`, label: x.label, value: x.value, hint: `${x.points} of the score (${scored.model})` })),
+      ...factors.map((x) => ({ id: `score:${x.id}`, label: x.label, value: x.value, points: x.points, hint: `${x.points} of the score (${scored.model})` })),
     ],
   };
 }
