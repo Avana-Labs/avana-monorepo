@@ -172,65 +172,68 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
         />
       </div>
 
-      <section>
-        <ListHeading title={t("My loops")} />
-        {rows.length === 0 ? (
-          <EmptyList text={t("No open loops yet.")} />
-        ) : (
-          <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
-            {rows.map((row) => (
-              <LoopAccountRow key={row.position.id} row={row} />
-            ))}
-          </LpTable>
-        )}
-      </section>
-
-      {loops.available.length > 0 ? (
+      {/* 64px between the tables, as the Borrow tab spaces its groups. */}
+      <div className="space-y-16">
         <section>
-          <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
-          <LpTable
-            columns={availableColumns(t)}
-            assetLabel={t("Market")}
-            actionLabel={t("Open")}
-            actionPx={LP_ACTION_PX.chip}
-          >
-            {loops.available.map((row) => {
-              const href = loopMarketHref(row.market)
-              const available = showDollarAmounts ? exact(row.valueUsd) : MASK
-              return (
-                <LpTableRow
-                  key={row.market.id}
-                  testId="portfolio2-loop-available"
-                  href={href}
-                  linkLabel={`${t("Open")} ${loopPairLabel(row.market)}`}
-                  asset={
-                    <LpAssetCell
-                      icon={<TokenIcon symbol={loopCollateralSymbol(row.market)} size="md" />}
-                      pair={loopPairLabel(row.market)}
-                      venue={loopVenue(row.market)}
-                      detail={t(loopKindKey(row.market))}
-                    />
-                  }
-                  cells={[
-                    <LpFigure key="available" label={t("Available")} value={available} />,
-                    <LpFigure key="leverage" label={t("Max leverage")} value={`${row.market.maxLeverage.toFixed(1)}×`} />,
-                    <LpFigure
-                      key="apr"
-                      label={t("Net APR")}
-                      value={formatApy(row.market.netApyAtMax * 100)}
-                      toneClassName="text-success"
-                      caption={
-                        row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined
-                      }
-                    />,
-                  ]}
-                  action={<AccountAction href={href} label={t("Open")} primary />}
-                />
-              )
-            })}
-          </LpTable>
+          <ListHeading title={t("My loops")} />
+          {rows.length === 0 ? (
+            <EmptyList text={t("No open loops yet.")} />
+          ) : (
+            <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
+              {rows.map((row) => (
+                <LoopAccountRow key={row.position.id} row={row} />
+              ))}
+            </LpTable>
+          )}
         </section>
-      ) : null}
+
+        {loops.available.length > 0 ? (
+          <section>
+            <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
+            <LpTable
+              columns={availableColumns(t)}
+              assetLabel={t("Market")}
+              actionLabel={t("Open")}
+              actionPx={LP_ACTION_PX.chip}
+            >
+              {loops.available.map((row) => {
+                const href = loopMarketHref(row.market)
+                const available = showDollarAmounts ? exact(row.valueUsd) : MASK
+                return (
+                  <LpTableRow
+                    key={row.market.id}
+                    testId="portfolio2-loop-available"
+                    href={href}
+                    linkLabel={`${t("Open")} ${loopPairLabel(row.market)}`}
+                    asset={
+                      <LpAssetCell
+                        icon={<TokenIcon symbol={loopCollateralSymbol(row.market)} size="md" />}
+                        pair={loopPairLabel(row.market)}
+                        venue={loopVenue(row.market)}
+                        detail={t(loopKindKey(row.market))}
+                      />
+                    }
+                    cells={[
+                      <LpFigure key="available" label={t("Available")} value={available} />,
+                      <LpFigure key="leverage" label={t("Max leverage")} value={`${row.market.maxLeverage.toFixed(1)}×`} />,
+                      <LpFigure
+                        key="apr"
+                        label={t("Net APR")}
+                        value={formatApy(row.market.netApyAtMax * 100)}
+                        toneClassName="text-success"
+                        caption={
+                          row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined
+                        }
+                      />,
+                    ]}
+                    action={<AccountAction href={href} label={t("Open")} primary />}
+                  />
+                )
+              })}
+            </LpTable>
+          </section>
+        ) : null}
+      </div>
     </div>
   )
 }

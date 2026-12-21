@@ -1,7 +1,6 @@
 "use client"
 
-import { useId, useState, type ReactNode } from "react"
-import { ChevronDown } from "@/app/components/icons"
+import type { ReactNode } from "react"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -76,39 +75,14 @@ export function StatusPill({
 }
 
 /**
- * A Spoke group: its title row, then either its accounts' table or, collapsed, one summary line. It has no card or
- * border around it: like Earn's "My deposits", the title sits over the table's header strip and rows.
+ * A Spoke group: its title, then its accounts' table, always open. It has no card or border around it: like Earn's
+ * "My deposits", the title sits over the table's header strip and rows.
  */
-export function SpokeGroupSection({
-  header,
-  collapsedSummary,
-  defaultOpen = true,
-  children,
-}: {
-  header: ReactNode
-  collapsedSummary: ReactNode
-  defaultOpen?: boolean
-  children: ReactNode
-}) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(defaultOpen)
-  const bodyId = useId()
+export function SpokeGroupSection({ header, children }: { header: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-3 flex items-center gap-3">
-        <div className="min-w-0 flex-1">{header}</div>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          aria-label={open ? t("Collapse") : t("Expand")}
-          onClick={() => setOpen((value) => !value)}
-          className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ChevronDown className={cn("size-4 transition-transform", open ? "rotate-0" : "-rotate-90")} />
-        </button>
-      </div>
-      <div id={bodyId}>{open ? children : collapsedSummary}</div>
+      <div className="mb-3 min-w-0">{header}</div>
+      {children}
     </section>
   )
 }
@@ -171,16 +145,6 @@ export function GroupTitle({ venue, details = [], dex }: { venue: string; detail
           </span>
         ))}
       </div>
-    </div>
-  )
-}
-
-/** A folded group's one line under its title: a note on the left, its actions on the right. */
-export function GroupFooter({ note, actions }: { note?: ReactNode; actions: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-4 py-1">
-      <div className="min-w-0 flex-1 text-[13px] text-muted-foreground">{note}</div>
-      <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </div>
   )
 }

@@ -79,26 +79,25 @@ const byText = (text: string) => (_: string, element: Element | null) =>
   element?.tagName === "SPAN" && element.textContent === text
 
 describe("Portfolio 2 Borrow tab", () => {
-  it("heads each Spoke with its DEX logo and its debt, compact", () => {
+  it("heads each Spoke with its DEX logo alone: no pill, no fold chevron", () => {
     renderBorrowTab()
     const logos = screen.getAllByTestId("portfolio2-venue-icon")
     // The riskiest Spoke (Slipstream) comes first; each row's second line starts with its venue's logo too.
     expect(logos[0]!.getAttribute("src")).toContain("aero")
-    const pills = screen.getAllByTestId("portfolio2-group-debt").map((pill) => pill.textContent)
-    expect(pills).toEqual(["Debt $8.9K", "Debt $7.0K"])
-    // The health moved into each account's card: no health pill on the group.
+    expect(screen.queryByTestId("portfolio2-group-debt")).toBeNull()
     expect(screen.queryByText(byText("Lowest health 2.11 · Moderate"))).toBeNull()
+    expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
   })
 
-  it("says No debt on a Spoke that owes nothing", () => {
+  it("shows no No debt pill on a Spoke that owes nothing", () => {
     const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups} loaded />
       </DisplayPreferencesProvider>,
     )
-    expect(screen.getByTestId("health-chip").textContent).toBe("No debt")
-    expect(screen.queryByTestId("portfolio2-group-debt")).toBeNull()
+    expect(screen.queryByText(byText("No debt"))).toBeNull()
+    expect(screen.getAllByRole("table").length).toBeGreaterThan(0)
   })
 
   // lp-row-final: Asset, Collateral and Debt; no # and no Health factor column.
@@ -231,18 +230,6 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
-  it("folds a Spoke to its summary line from its header's chevron", () => {
-    renderBorrowTab()
-    const [first] = screen.getAllByRole("button", { name: "Collapse" })
-    fireEvent.click(first!)
-    expect(screen.getAllByTestId("portfolio2-account-row")).toHaveLength(2)
-    const [expand] = screen.getAllByRole("button", { name: "Expand" })
-    expect(screen.getAllByRole("button", { name: "Expand" })).toHaveLength(1)
-    // Folded, the card keeps the rows' own Borrow button (never "Borrow more").
-    const folded = expand!.closest("section")!
-    expect(within(folded).getByRole("link", { name: "Borrow" })).toBeTruthy()
-    expect(within(folded).queryByRole("link", { name: "Borrow more" })).toBeNull()
-  })
 })
 
 describe("GroupTitle", () => {

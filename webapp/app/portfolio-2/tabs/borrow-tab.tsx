@@ -20,7 +20,7 @@ import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } fr
 import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
-import { GroupFooter, GroupTitle, HealthChip, SpokeGroupSection, StatusPill } from "./group-primitives"
+import { GroupTitle, SpokeGroupSection } from "./group-primitives"
 import {
   EARN_CLASS,
   LP_ACTION_PX,
@@ -126,8 +126,8 @@ export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; load
       {groups.length === 0 ? (
         <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
       ) : (
-        // 24px between groups, so each Spoke reads as its own section rather than one long list.
-        <div className="space-y-6">
+        // 64px between groups, a step past /borrow's 40px, so each reads as its own table.
+        <div className="space-y-16">
           {groups.map((group) => (
             <BorrowSpokeGroup key={group.spokeId} group={group} />
           ))}
@@ -139,52 +139,9 @@ export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; load
 
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact, compact } = useCurrency()
-  // Collapsed, the group's actions go to the account with the most room (Borrow) and the weakest one (Repay), as the
-  // rows' own buttons, so the group offers the same actions open and folded.
-  const roomiest = [...group.accounts].sort((a, b) => b.availableUsd - a.availableUsd)[0]
-  const weakest = [...group.accounts]
-    .filter((block) => block.debts.length > 0)
-    .sort((a, b) => (a.healthFactor ?? Infinity) - (b.healthFactor ?? Infinity))[0]
+  // Always open, no status pill or fold chevron (Josue, 21 Dec): only each row's chevron opens its card.
   return (
-    <SpokeGroupSection
-      // Every group starts open on its accounts; its chevron folds it to the summary line.
-      defaultOpen
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <GroupTitle venue={group.venue} dex={group.dex} />
-          {/* The group's debt, compact ("Debt $9.87M"); each account's health is in its card. */}
-          {group.borrowedUsd > 0 ? (
-            <StatusPill className="bg-brand text-white" dotClassName="bg-white/80" testId="portfolio2-group-debt">
-              {t("Debt {amount}").replace("{amount}", showDollarAmounts ? compact(group.borrowedUsd) : MASK)}
-            </StatusPill>
-          ) : (
-            <HealthChip value={null} />
-          )}
-        </div>
-      }
-      collapsedSummary={
-        <GroupFooter
-          note={
-            <>
-              {t("Available to borrow")}{" "}
-              <span className="ml-3 font-data text-foreground">
-                {showDollarAmounts ? exact(group.availableUsd) : MASK}
-              </span>
-            </>
-          }
-          actions={
-            <>
-              {roomiest ? (
-                <AccountAction href={borrowMoreHref(roomiest.accountId)} icon="borrow" label={t("Borrow")} primary />
-              ) : null}
-              {weakest?.debts[0] ? <AccountAction href={repayHref(weakest.debts[0])} icon="repay" label={t("Repay")} /> : null}
-            </>
-          }
-        />
-      }
-    >
+    <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
       <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
         {group.accounts.map((block) => (
           <BorrowAccountRow key={block.accountId} block={block} />

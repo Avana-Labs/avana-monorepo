@@ -58,7 +58,6 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
           </span>
         </div>
       }
-      collapsedSummary={null}
     >
       <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.chipAndChevron} />
     </SpokeGroupSection>
