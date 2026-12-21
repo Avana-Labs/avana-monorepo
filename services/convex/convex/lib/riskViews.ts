@@ -5,7 +5,7 @@
 // debt reserve shows its Spoke's draw cap and price status; a collateral market shows its collateral factor, bonus,
 // collateral risk and caps.
 
-import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens, usd } from "@avana/services-common/views";
+import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens } from "@avana/services-common/views";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
 import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
 
@@ -13,7 +13,6 @@ import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParamete
 const reserveState = (m: Pick<MarketRow, "paused" | "frozen">) => (m.paused ? "Paused" : m.frozen ? "Frozen" : "Open");
 const priceLabel = (m: Pick<MarketRow, "priceAvailable">) => (m.priceAvailable ? "Live" : "Unpriced");
 const cap = (whole: string) => (BigInt(whole) === MAX_SPOKE_CAP ? "Unlimited" : Number(whole).toLocaleString("en-US"));
-const usd8 = (v: string) => compactUsd(Number(BigInt(v)) / 1e8);
 const wadHf = (v: string) => (Number(BigInt(v)) / 1e18).toFixed(2);
 
 /**

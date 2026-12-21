@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { codedError } from "../codedError"
 import { v } from "convex/values"
-import { internalMutation, mutation, query } from "../_generated/server"
+import { mutation, query } from "../_generated/server"
 import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
 import { type StoredPreferences, savedPreferenceFields, sanitizeStoredPreferences } from "../lib/preferences.ts"

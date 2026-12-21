@@ -41,19 +41,6 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
 
 type PortfolioReadCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-function withTurnWallet(ctx: Pick<QueryCtx, "db">, wallet?: string): PortfolioReadCtx {
-  return {
-    db: ctx.db,
-    auth: {
-      getUserIdentity: async () =>
-        ({
-          subject: wallet ?? "ask-guest:scheduled",
-          ...(wallet ? { wallet } : {}),
-        }) as Awaited<ReturnType<QueryCtx["auth"]["getUserIdentity"]>>,
-    },
-  }
-}
-
 async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
