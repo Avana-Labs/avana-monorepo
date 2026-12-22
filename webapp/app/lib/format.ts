@@ -93,8 +93,12 @@ const MAX_DATE_FORMATTERS = 64
  * A date or a time in the app's language ("Dec 2026" in English, "déc. 2026" in French): one cached
  * Intl.DateTimeFormat per locale and options, the dates' counterpart of formatNumber. The app's language, not the
  * browser's: a French page on an English browser still reads "déc.".
+ *
+ * A time that is no date (a missing field read as NaN) reads "—": Intl throws on one, and a page must not go down
+ * for one unreadable date.
  */
 export function formatDate(value: number | Date, options: Intl.DateTimeFormatOptions): string {
+  if (!Number.isFinite(value instanceof Date ? value.getTime() : value)) return "—"
   const locale = getActiveLocale()
   const key = `${locale}:${JSON.stringify(options)}`
   let formatter = dateFormatters.get(key)
