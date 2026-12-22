@@ -379,6 +379,8 @@ export function TestnetWelcome({
   onRetryMissing,
   noFaucet = false,
   signing = false,
+  questions,
+  sending = false,
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
@@ -397,13 +399,20 @@ export function TestnetWelcome({
   onRetryMissing?: () => void
   /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
+  /**
+   * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): it takes the
+   * card under the rail, which keeps following the funds.
+   */
+  questions?: ReactNode
+  /** The faucet is still sending: the rail under the questions keeps moving. */
+  sending?: boolean
 }) {
   const { t } = useTranslation()
   const network = mode && mode !== "sandbox" ? mode : null
   const networkMode = networkModeFor(network ?? "ethereum-sepolia")
   const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
-  const screen = complete ? "complete" : (busy || rawProgress) && !failure && !noFaucet ? "entering" : "welcome"
+  const screen = complete ? "complete" : questions ? "questions" : (busy || rawProgress) && !failure && !noFaucet ? "entering" : "welcome"
   const liveLines = useGrantLines()
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
@@ -441,6 +450,20 @@ export function TestnetWelcome({
           </div>
           {(missing || arriving) && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
         </div>
+      </OnboardingCard>
+    )
+  }
+
+  if (screen === "questions") {
+    const pct = fundingPct(progress, liveLines)
+    return (
+      <OnboardingCard data-testid="testnet-welcome" data-state="questions">
+        {sending ? (
+          <ProgressRail pct={allReceived ? 96 : pct} cap={allReceived ? 99 : Math.min(96, pct + 22)} running />
+        ) : (
+          <ProgressRail pct={100} />
+        )}
+        {questions}
       </OnboardingCard>
     )
   }

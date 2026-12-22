@@ -7,7 +7,7 @@ import {
   resetTestnetFundingForTests,
   testnetFundingState,
 } from "@/app/lib/onboarding/testnet-funding"
-import { OnboardingFlow, type OnboardingGateState } from "../onboarding-flow"
+import { OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
 import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
 // The onboarding mutations, keyed by the api reference `useMutation` is called with.
@@ -29,6 +29,12 @@ let mode: NetworkModeId | null = "ethereum-sepolia"
 // What the wallet read shows of the grant; the card reads it only after the click (a null wallet before).
 let holdings: GrantHoldings | undefined
 const readWallets: Array<string | null> = []
+// The wallet's saved preferences (wallet/profiles.getMine): a name or a DEX means it answered the questions before.
+// Undefined while the read is on its way; null for a wallet with no profile.
+const ANSWERED_BEFORE = { preferences: { name: "Ada" } }
+let profile: { preferences?: { name?: string; dexSources?: string[] } } | null | undefined = ANSWERED_BEFORE
+const profileReads: unknown[] = []
+const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 
 vi.mock("convex/react", () => ({
   useMutation: (ref: { fn: () => unknown }) => {
@@ -36,7 +42,12 @@ vi.mock("convex/react", () => ({
     if (name === "startAnalysis") return startAnalysis
     if (name === "beginAnalysis") return beginAnalysis
     if (name === "claim") return claim
+    if (name === "savePreferences") return savePreferences
     return vi.fn()
+  },
+  useQuery: (_ref: unknown, args: unknown) => {
+    profileReads.push(args)
+    return args === "skip" ? undefined : profile
   },
 }))
 vi.mock("@/convex/_generated/api", () => ({
@@ -46,8 +57,16 @@ vi.mock("@/convex/_generated/api", () => ({
       startAnalysis: { fn: () => "startAnalysis" },
       claim: { fn: () => "claim" },
     },
+    wallet: { profiles: { getMine: { fn: () => "getMine" }, savePreferences: { fn: () => "savePreferences" } } },
   },
 }))
+vi.mock("@/app/components/theme-provider", () => ({ useThemeOptional: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))
+vi.mock("@/app/components/display-preferences", () => ({
+  LANGUAGE_OPTIONS: [{ code: "EN", label: "English" }],
+  CURRENCY_OPTIONS: [{ code: "USD", label: "USD" }],
+  useOptionalLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
+}))
+vi.mock("@/app/components/currency-flag", () => ({ CurrencyFlag: () => null }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s, language: "en" }) }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => mode }))
 vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
@@ -97,6 +116,8 @@ const enterButton = () => screen.getByRole("button", { name: "Enter the testnet"
 beforeEach(() => {
   mode = "ethereum-sepolia"
   holdings = undefined
+  profile = ANSWERED_BEFORE
+  profileReads.length = 0
   readWallets.length = 0
   calls.length = 0
   resetTestnetFundingForTests()
@@ -431,6 +452,115 @@ describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
     expect(screen.getByText("Some of your test funds did not arrive.")).toBeInTheDocument()
     expect(screen.getByText("Faucet is out of stock")).toBeInTheDocument()
     expect(claim).not.toHaveBeenCalled()
+  })
+})
+
+// Josue, 21 Dec 2026: the first onboarding's two questions fill the wait for the LP positions.
+describe("testnet onboarding: the questions while the LPs arrive", () => {
+  const rail = () => screen.getByTestId("onboarding-rail")
+  const card = () => screen.getByTestId("testnet-welcome")
+
+  /** A new wallet whose gas and tokens are in while the faucet still sends its LPs. */
+  async function untilTheLpWait() {
+    profile = null
+    holdings = { gas: true, tokens: true, positions: false }
+    const releaseGrant = holdGrant()
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await screen.findByTestId("onboarding-personalize")
+    return releaseGrant
+  }
+
+  it("asks nothing before the click, and reads the saved answers only from it on", () => {
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    expect(profileReads.every((args) => args === "skip")).toBe(true)
+    fireEvent.click(enterButton())
+    expect(profileReads.at(-1)).toEqual({})
+  })
+
+  it("shows the name question under the rail, which keeps moving, once the gas and tokens are in", async () => {
+    const releaseGrant = await untilTheLpWait()
+    expect(card()).toHaveAttribute("data-state", "questions")
+    expect(claim).toHaveBeenCalledTimes(1)
+    expect(rail()).toHaveAttribute("data-running", "true")
+    expect(card().firstElementChild).toBe(rail())
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Now let's make Avana yours.")
+    // The funding's own screen and the done screen are not shown meanwhile.
+    expect(screen.queryByTestId("grant-card")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
+    await act(async () => releaseGrant())
+  })
+
+  it("saves the name on Continue, asks the DEXs, saves them, then shows the done screen", async () => {
+    const releaseGrant = await untilTheLpWait()
+    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await screen.findByTestId("onboarding-dex-sources")
+    expect(savePreferences).toHaveBeenCalledWith({ preferences: { name: "Ada", language: "EN", currency: "USD", theme: "light" } })
+    // The name is saved now, which must not count as "answered before" and skip the second question.
+    profile = { preferences: { name: "Ada" } }
+    expect(rail()).toHaveAttribute("data-running", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "Uniswap" }))
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    expect(await screen.findByRole("link", { name: "Enter the platform" })).toHaveAttribute("href", "/")
+    expect(savePreferences).toHaveBeenLastCalledWith({ preferences: { dexSources: ["uniswap"] } })
+    expect(card()).toHaveAttribute("data-state", "complete")
+    await act(async () => releaseGrant())
+  })
+
+  it("goes back to the name question with the name kept", async () => {
+    const releaseGrant = await untilTheLpWait()
+    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await screen.findByTestId("onboarding-dex-sources")
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
+    expect(screen.getByLabelText("What should we call you?")).toHaveValue("Ada")
+    await act(async () => releaseGrant())
+  })
+
+  it("stills the rail at full once the faucet has sent everything, and keeps the question", async () => {
+    const releaseGrant = await untilTheLpWait()
+    await act(async () => releaseGrant())
+    await waitFor(() => expect(rail()).not.toHaveAttribute("data-running"))
+    expect(rail().firstElementChild).toHaveStyle({ width: "100%" })
+    expect(screen.getByTestId("onboarding-personalize")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["a saved name", { preferences: { name: "Ada" } }],
+    ["a saved DEX", { preferences: { dexSources: ["curve"] } }],
+  ])("skips both questions for a returning wallet with %s", async (_what, saved) => {
+    profile = saved
+    holdings = { gas: true, tokens: true, positions: false }
+    const releaseGrant = holdGrant()
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    expect(await screen.findByRole("link", { name: "Enter the platform" })).toBeInTheDocument()
+    expect(screen.queryByTestId("onboarding-personalize")).toBeNull()
+    expect(savePreferences).not.toHaveBeenCalled()
+    await act(async () => releaseGrant())
+  })
+
+  it("keeps the funding screen while the saved answers load, and skips the questions if they never do", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      profile = undefined
+      holdings = { gas: true, tokens: true, positions: false }
+      const releaseGrant = holdGrant()
+      render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+      fireEvent.click(enterButton())
+      await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+      await act(async () => undefined)
+      expect(card()).toHaveAttribute("data-state", "entering")
+      await act(async () => {
+        vi.advanceTimersByTime(SAVED_ANSWERS_WAIT_MS)
+      })
+      expect(card()).toHaveAttribute("data-state", "complete")
+      await act(async () => releaseGrant())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

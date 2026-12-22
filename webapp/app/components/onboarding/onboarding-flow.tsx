@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useMutation } from "convex/react"
+import { useMutation, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -13,7 +13,9 @@ import { gasAndTokensLanded, grantRows, holdsWholeGrant, missingRows } from "@/a
 import { fundTestnetWallet, useGrantLines, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
 import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { LiquiditySourceStep, PersonalizeStep, type OnboardingAnswers } from "./onboarding-questions"
 import { OnboardingCard, TestnetWelcome, type SetupFailure } from "./testnet-welcome"
+import styles from "./onboarding-flow.module.css"
 
 type BasketSlot = { tokenId: string; weight: number }
 type BasketClaim = { tokenId: string; amount: number; priceUsdAtClaim: number }
@@ -94,6 +96,15 @@ const SOME_FUNDS_MISSING = "Some of your test funds did not arrive."
 type GrantPhase = Exclude<TestnetFunding["status"], "idle"> | "partial"
 
 /**
+ * The questions asked while the LP positions arrive: the wallet's name and settings, then its DEXs. Null until the
+ * wallet's saved answers are known; "answered" for a wallet that answered, now or on an earlier visit.
+ */
+type QuestionStep = "personalize" | "dexSources" | "answered"
+
+/** How long the card waits to learn whether the wallet answered before; after it, the questions are skipped. */
+export const SAVED_ANSWERS_WAIT_MS = 4_000
+
+/**
  * Why the setup failed, in the user's words: the server's coded reason when it gave one (an expired sign-in asks to sign
  * in again rather than retry), else the error's own message.
  */
@@ -114,6 +125,10 @@ export function setupFailure(error: unknown): SetupFailure {
  * the funds into the wallet, from the faucet's lines and the wallet's own balances, and lets the wallet in once its gas
  * and tokens are there: the LPs keep arriving meanwhile, and one that fails is tried again from the done screen or the
  * site-wide toast. A wallet that clicked before signing in enters as soon as it is signed in.
+ *
+ * While the LPs arrive, the card asks the first onboarding's two questions (name, language, currency and theme, then
+ * the DEXs the wallet uses) under the rail, which keeps following the funds; each is saved to the wallet's preferences
+ * on Continue. A wallet that answered before goes straight to the done screen.
  */
 export function OnboardingFlow({ wallet, state }: { wallet: string | null; state: OnboardingGateState | null }) {
   const mode = useNetworkMode()
@@ -132,6 +147,11 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const running = useRef(false)
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
+  // Read from the click on: before it the card asks nothing.
+  const profile = useQuery(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
+    { preferences?: WalletPreferences } | null | undefined
+  const [question, setQuestion] = useState<QuestionStep | null>(null)
+  const [answers, setAnswers] = useState<OnboardingAnswers>({})
   const holdings = useGrantHoldings(entered ? wallet : null)
   // Gas and tokens are in: the user may enter while the LP positions finish in the background (Sepolia run S1).
   // The faucet's own lines say it first; the wallet read can lag them by blocks.
@@ -238,6 +258,21 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     entered && setupDone && (tokensLanded || (grant !== "failed" && (holdsWholeGrant(holdings) || grant === "funded" || grant === "partial")))
   const shownFailure = failure ?? (grant === "failed" && !complete ? grantFailure : null)
 
+  // Once the gas and tokens are in and the LPs are on their way: the questions, unless the wallet answered them before
+  // (the first onboarding's rule: a saved name or DEX). Decided once, so saving the name never skips the second one.
+  const saved = profile?.preferences
+  const answeredBefore = Boolean(saved?.name || (saved?.dexSources && saved.dexSources.length > 0))
+  useEffect(() => {
+    if (!complete || question !== null) return
+    if (profile !== undefined) {
+      setQuestion(answeredBefore ? "answered" : "personalize")
+      return
+    }
+    const timer = window.setTimeout(() => setQuestion((current) => current ?? "answered"), SAVED_ANSWERS_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [answeredBefore, complete, profile, question])
+  const asking = complete && (question === "personalize" || question === "dexSources")
+
   return (
     <div className="w-full" data-onboarding-step={step} data-testid="onboarding-canvas">
       <TestnetWelcome
@@ -251,7 +286,32 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           getStarted()
         }}
         progress={entered ? grantRows(holdings, sending, missingRows(missing)) : null}
-        complete={complete}
+        complete={complete && question === "answered"}
+        sending={sending}
+        questions={
+          asking ? (
+            <div key={question} className={styles.reveal}>
+              {question === "personalize" ? (
+                <PersonalizeStep
+                  existing={{ name: answers.name ?? saved?.name }}
+                  onContinue={(given) => {
+                    setAnswers((current) => ({ ...current, ...given }))
+                    setQuestion("dexSources")
+                  }}
+                />
+              ) : (
+                <LiquiditySourceStep
+                  existing={{ dexSources: answers.dexSources ?? saved?.dexSources }}
+                  onBack={() => setQuestion("personalize")}
+                  onContinue={(given) => {
+                    setAnswers((current) => ({ ...current, ...given }))
+                    setQuestion("answered")
+                  }}
+                />
+              )}
+            </div>
+          ) : undefined
+        }
         onRetryMissing={wallet && (grant === "partial" || grant === "failed") ? () => void fund(wallet) : undefined}
         noFaucet={grant === "unavailable"}
       />
