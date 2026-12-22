@@ -17,6 +17,7 @@ vi.mock("next/cache", () => ({
 }))
 vi.mock("@/app/lib/convex/server-client", () => ({
   scopedPublicConvexClient: async () => ({ client: { query }, scopeKey: "test-network" }),
+  readScopeKey: async () => "test-network",
 }))
 vi.mock("@/app/lib/network-mode/server", () => ({ isSandboxRequest: async () => true }))
 vi.mock("@/app/lib/lend-system/market-hydration-server", () => ({

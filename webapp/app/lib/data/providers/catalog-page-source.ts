@@ -4,6 +4,7 @@ import {
   type DataSourceRequestContext,
   type DataSourceResponse,
 } from "@/app/lib/data/core/source-runtime"
+import { readScopeKey } from "@/app/lib/convex/server-client"
 
 type MarketPageReader<State, PageData> = (state: State, walletId: string) => Promise<PageData> | PageData
 
@@ -41,18 +42,25 @@ export function createMarketPageSource<State, Snapshot, PageData>({
   })
 
   // Only simultaneous public catalog reads share work. The next settled read refreshes data.
-  let pending: Promise<DataSourceResponse<PageData>> | undefined
+  // Shared per network: `fetchSnapshots` reads the markets of the request that started it, so a Sandbox request and a
+  // Sepolia request arriving together each start their own. Sharing one, the second was served the first one's network.
+  const pending = new Map<string, Promise<DataSourceResponse<PageData>>>()
   return {
     adapter,
-    getPageData() {
-      pending ??= (async () => {
-        const snapshots = await fetchSnapshots()
-        const state = mergeSnapshots(buildEmptyState(walletId), snapshots)
-        return { fetchedAt: new Date().toISOString(), data: await readPageData(state, walletId) }
-      })().finally(() => {
-        pending = undefined
-      })
-      return pending
+    async getPageData() {
+      const scope = await readScopeKey()
+      let running = pending.get(scope)
+      if (!running) {
+        running = (async () => {
+          const snapshots = await fetchSnapshots()
+          const state = mergeSnapshots(buildEmptyState(walletId), snapshots)
+          return { fetchedAt: new Date().toISOString(), data: await readPageData(state, walletId) }
+        })().finally(() => {
+          pending.delete(scope)
+        })
+        pending.set(scope, running)
+      }
+      return running
     },
   }
 }
