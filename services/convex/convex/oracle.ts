@@ -22,7 +22,6 @@ import { type ViewClient, some } from "@avana/services-common/views";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type ActionCtx, internalMutation, query, type QueryCtx } from "./_generated/server";
-import { needsWrite } from "./ingest/apply.ts";
 import { combineSources } from "./lib/charts.ts";
 import { chainMarketKey } from "./lib/format.ts";
 import { hubAssetKey } from "./lib/pages.ts";
@@ -217,7 +216,7 @@ export async function storeOracles(ctx: ActionCtx, chainId: number, blockNumber:
 
 const governed = v.union(v.null(), v.object({ spoke: v.string(), accessManager: v.string(), roleId: v.string(), holder: v.union(v.string(), v.null()) }));
 
-/** Upserts the reads; a row whose values did not change is rewritten only after `needsWrite`'s interval. */
+/** Upserts the reads. `storeOracles` sends only the ones that differ from the last read, so each is written. */
 export const storeReads = internalMutation({
   args: {
     chainId: v.number(),
@@ -244,13 +243,13 @@ export const storeReads = internalMutation({
       const row = { chainId, ...s, blockNumber, updatedAt };
       const existing = await ctx.db.query("oracleSources").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", s.spoke).eq("reserveId", s.reserveId)).unique();
       if (!existing) await ctx.db.insert("oracleSources", row);
-      else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+      else await ctx.db.replace(existing._id, row);
     }
     for (const r of rounds) {
       const row = { chainId, ...r, blockNumber, updatedAt };
       const existing = await ctx.db.query("oracleRounds").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("address", r.address)).unique();
       if (!existing) await ctx.db.insert("oracleRounds", row);
-      else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+      else await ctx.db.replace(existing._id, row);
     }
   },
 });

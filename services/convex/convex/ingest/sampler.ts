@@ -8,7 +8,10 @@
 // anything since its last block. No log: the values stand, and the run ends with their time moved on (`chainGas`). A log
 // ends the answers it changed (@avana/services-common/views changes.ts), only those are asked again, and only the rows
 // that came out different are written. What no log announces is read on a clock: interest and the pools' token balances
-// every 2 hours, every view once a day. A market listed on chain appears once its release manifest is written
+// every 2 hours, every view once a day. The same clock is the safety net for a log that never arrives (a feed moved to
+// another aggregator, a node that leaves one out): prices and totals are asked again every 6 hours whatever the logs
+// say (757 KB of requests on Sepolia, 21 Dec 2026, against 1.5 MB for every view), so no figure outlives that; and a
+// run whose logs can't be read, or that finds a log it acted on gone, asks every view. A market listed on chain appears once its release manifest is written
 // (`deployments:setFromManifest`, which also makes the next run read everything); its content arrives with the listing
 // metadata.
 
@@ -50,6 +53,7 @@ type Hex = `0x${string}`;
 
 const FULL_EVERY_MS = 24 * 3_600_000;
 const SLOW_EVERY_MS = 2 * 3_600_000;
+const LIVE_EVERY_MS = 6 * 3_600_000;
 /** Blocks read again at the next run: a reorg, or a node a few blocks behind the one that named the head. */
 const OVERLAP = 10n;
 /** Logs are not searched further back than this (a free node keeps about 9,000 blocks); every view is read instead. */
@@ -118,25 +122,30 @@ export const refresh = internalAction({
     // A node a little behind the last sample's has nothing to add; one far behind is another chain (a local reset).
     if (sample && block.number <= last && last - block.number < MAX_GAP) return;
 
-    const full = !sample || now - sample.fullAt >= FULL_EVERY_MS || block.number < last || block.number - last > MAX_GAP;
-    const slow = full || now - sample.slowAt >= SLOW_EVERY_MS;
-    const recent = full
+    const due = !sample || now - sample.fullAt >= FULL_EVERY_MS || block.number < last || block.number - last > MAX_GAP;
+    const slow = due || now - sample.slowAt >= SLOW_EVERY_MS;
+    const recent = due
       ? []
       : await logsOf(client, sample.watched, last - OVERLAP + 1n, block.number).catch((e) => {
-          console.error(`sampler ${chainId}: logs not read, reading the prices and totals instead`, e);
+          console.error(`sampler ${chainId}: logs not read, reading every view instead`, e);
           return null;
         });
     const seen = new Set(sample?.seen);
     // A log acted on that is gone: its block was replaced, and nothing says what it changed back.
     const replaced = recent !== null && [...seen].some((id) => !recent.some((l) => l.id === id));
-    const logs = recent === null || replaced ? null : recent.filter((l) => !seen.has(l.id));
+    // Without the logs nothing says what changed, a setting as much as a price, and the next run no longer reads the
+    // blocks this one missed: every view is asked.
+    const full = due || recent === null || replaced;
+    // A sample from before `liveAt` existed counts from its last read of every view.
+    const live = !full && now - (sample.liveAt ?? sample.fullAt) >= LIVE_EVERY_MS;
+    const logs = full ? [] : recent!.filter((l) => !seen.has(l.id));
 
     let nativeUsd8 = sample?.nativeUsd8 ?? "0";
     let watched = sample?.watched ?? [];
     let changed = false;
     let complete = true;
     let bodies: { live: boolean; body: string }[] = [];
-    if (full || slow || logs === null || logs.length > 0) {
+    if (full || slow || live || logs.length > 0) {
       const stored = await ctx.runQuery(internal.ingest.sampler.remembered, { chainId });
       const deployment = stored.deployment;
       if (!deployment) return;
@@ -144,11 +153,12 @@ export const refresh = internalAction({
       const answers: Answers = new Map([...unpackAnswers(stored.live), ...unpackAnswers(stored.settings)]);
       const at = { blockNumber: block.number, timestamp: Number(block.timestamp) };
       // The rows as the last sample left them, made again from its answers: what the new ones are compared with.
-      const before = full ? null : await readAll(new RememberedViews(null, answers), deployment, at).catch(() => null);
+      // The daily read writes every row whatever it remembers.
+      const before = due ? null : await readAll(new RememberedViews(null, answers), deployment, at).catch(() => null);
       if (full) forgetAll(answers);
       else {
-        if (logs === null) forgetLive(answers);
-        else forgetChanged(answers, logs, watchedOf(answers, dep));
+        forgetChanged(answers, logs, watchedOf(answers, dep));
+        if (live) forgetLive(answers);
         if (slow) forgetAccrued(answers);
       }
       const views = new RememberedViews(pinnedViews(client, block.number), answers);
@@ -179,8 +189,9 @@ export const refresh = internalAction({
         watched,
         seen: (recent ?? []).filter((l) => l.blockNumber > block.number - OVERLAP).map((l) => l.id),
         nativeUsd8,
-        fullAt: !complete ? 0 : full ? now : sample.fullAt,
+        fullAt: !complete ? 0 : due ? now : sample.fullAt,
         slowAt: slow ? now : sample!.slowAt,
+        liveAt: full || live ? now : (sample!.liveAt ?? sample!.fullAt),
         updatedAt: now,
       },
       bodies,
@@ -232,6 +243,7 @@ export const saveSample = internalMutation({
       nativeUsd8: v.string(),
       fullAt: v.number(),
       slowAt: v.number(),
+      liveAt: v.optional(v.number()),
       updatedAt: v.number(),
     }),
     /** The packed answers that changed. */

@@ -5,7 +5,7 @@
 import { convexTest } from "convex-test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeEventTopics, parseAbi, toEventSelector } from "viem";
-import { type FakeChain, fakeChainClient, fixtureHubsChain, fixtureHubsDeployment, HUB_A, HUBS_RISK_MODULE, LEND_A } from "@avana/services-common/fixtures";
+import { type FakeChain, fakeChainClient, fixtureHubsChain, fixtureHubsDeployment, HUB_A, HUB_B, HUBS_RISK_MODULE, LEND_A, LEND_A2, LEND_B } from "@avana/services-common/fixtures";
 import type { ContractCall } from "@avana/services-common/views";
 
 const node = vi.hoisted(() => ({ client: null as unknown, views: null as unknown }));
@@ -66,6 +66,25 @@ const supplied = (chain: FakeChain, extra: bigint): FakeChain => ({
   ...chain,
   hubs: chain.hubs.map((h) => (h.hub !== HUB_A ? h : { ...h, assets: h.assets.map((a, i) => (i !== 0 ? a : { ...a, liquidity: a.liquidity + extra, slices: a.slices.map((s) => (s.spoke === LEND_A ? { ...s, added: s.added + extra } : s)) })) })),
 });
+
+/** Hub `hub`'s first asset with `extra` more supplied through `spoke`. */
+const suppliedAt = (chain: FakeChain, hub: string, spoke: string, extra: bigint): FakeChain => ({
+  ...chain,
+  hubs: chain.hubs.map((h) => (h.hub !== hub ? h : { ...h, assets: h.assets.map((a, i) => (i !== 0 ? a : { ...a, liquidity: a.liquidity + extra, slices: a.slices.map((s) => (s.spoke === spoke ? { ...s, added: s.added + extra } : s)) })) })),
+});
+/** A Lend Spoke's first reserve at another price (its oracle logs the change), or frozen and back (the Spoke logs it). */
+const repriced = (chain: FakeChain, spoke: string, by: bigint): FakeChain => ({
+  ...chain,
+  lendSpokes: chain.lendSpokes.map((s) => (s.spoke !== spoke ? s : { ...s, reserves: s.reserves.map((r, i) => (i !== 0 ? r : { ...r, price: r.price + by })) })),
+});
+const refrozen = (chain: FakeChain, spoke: string): FakeChain => ({
+  ...chain,
+  lendSpokes: chain.lendSpokes.map((s) => (s.spoke !== spoke ? s : { ...s, reserves: s.reserves.map((r, i) => (i !== 0 ? r : { ...r, frozen: !r.frozen })) })),
+});
+const SUPPLY = toEventSelector("Supply(uint256,address,address,uint256,uint256)");
+const SOURCE_SET = toEventSelector("UpdateReserveSource(uint256,address)");
+const CONFIG_SET = toEventSelector("UpdateReserveConfig(uint256,(uint24,bool,bool,bool,bool))");
+const topic = (value: string | number) => (typeof value === "number" ? `0x${value.toString(16).padStart(64, "0")}` : `0x${value.slice(2).padStart(64, "0")}`);
 
 async function setUp() {
   const t = convexTest(schema, modules);
@@ -142,7 +161,7 @@ describe("sampler.refresh", () => {
     expect(gas!.nativeUsd8).toBe("310000000000");
   });
 
-  it("reads the prices and totals when the logs can't be read or a seen block was replaced", async () => {
+  it("reads every view when the logs can't be read or a seen block was replaced", async () => {
     const { state, log, next, run, rows } = await setUp();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await run();
@@ -164,6 +183,107 @@ describe("sampler.refresh", () => {
     state.chain = supplied(state.chain, -100_000_000_000n);
     await run();
     expect(await rows()).toEqual(second);
+  });
+
+  // 535e3910 is only right if it can never differ from a full read. Sixty runs of changes of every kind, in an order
+  // a seed fixes, each compared with a sampler that starts from nothing on the same chain.
+  it.each([20261221, 7, 314159])("leaves the rows a full read would after every one of sixty runs of supplies, prices, settings and failures (seed %i)", async (start) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const main = await setUp();
+    const { state, log, run, rows } = main;
+    const mine = { client: node.client, views: node.views };
+    let seed = start;
+    const random = (below: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed % below;
+    };
+    await run();
+    const all = state.views;
+    state.views = 0;
+    const lendOracle = (spoke: string) => state.chain.lendSpokes.find((s) => s.spoke === spoke)!.oracle;
+    const kinds: Record<string, number> = {};
+    let failed = 0;
+    let quiet = 0;
+    for (let step = 0; step < 60; step++) {
+      // Mostly a new sample's 25 blocks; sometimes one block, so the last run's logs are seen again.
+      state.block += random(5) === 0 ? 1n : 25n;
+      state.logsDown = false;
+      const asked = state.views;
+      const changes = random(4);
+      for (let n = 0; n < changes; n++) {
+        const kind = ["supply", "supply", "price", "freeze", "native", "logs down", "user only"][random(7)]!;
+        kinds[kind] = (kinds[kind] ?? 0) + 1;
+        if (kind === "supply") {
+          const [hub, spoke] = random(2) === 0 ? [HUB_A, LEND_A] : [HUB_B, LEND_B];
+          state.chain = suppliedAt(state.chain, hub, spoke, BigInt(1 + random(900)) * 1_000_000n);
+          // What the chain logs for a deposit: the Spoke's Supply (which changes no view) and the Hub's Add.
+          log(spoke, [SUPPLY, topic(0), topic(HUB_A)]);
+          log(hub, [ADD, topic(0), topic(spoke)]);
+        } else if (kind === "price") {
+          const spoke = [LEND_A, LEND_A2, LEND_B][random(3)]!;
+          state.chain = repriced(state.chain, spoke, BigInt(1 + random(50)) * 1_000n);
+          log(lendOracle(spoke), [SOURCE_SET, topic(0)]);
+        } else if (kind === "freeze") {
+          const spoke = [LEND_A, LEND_A2, LEND_B][random(3)]!;
+          state.chain = refrozen(state.chain, spoke);
+          log(spoke, [CONFIG_SET, topic(0)]);
+        } else if (kind === "native") {
+          state.answer += BigInt(1 + random(90)) * 100_000_000n;
+          log(AGGREGATOR, encodeEventTopics({ abi: parseAbi(["event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt)"]), args: { current: state.answer, roundId: BigInt(step + 2) } }) as string[]);
+        } else if (kind === "logs down") {
+          state.logsDown = true;
+        } else {
+          log(LEND_A, [SUPPLY, topic(0), topic(HUB_A)]);
+        }
+      }
+      await run();
+      if (state.logsDown) failed++;
+      else quiet += state.views - asked;
+      const incremental = await rows();
+      const gas = await main.t.run((ctx) => ctx.db.query("chainGas").first());
+      const fresh = await setUp();
+      fresh.state.chain = state.chain;
+      fresh.state.answer = state.answer;
+      await fresh.run();
+      expect(incremental, `run ${step + 1}`).toEqual(await fresh.rows());
+      expect(gas!.nativeUsd8, `run ${step + 1}`).toBe((await fresh.t.run((ctx) => ctx.db.query("chainGas").first()))!.nativeUsd8);
+      Object.assign(node, mine);
+    }
+    // Every kind of change happened. A run whose logs could not be read asked every view; the others, together, far less.
+    expect(Object.keys(kinds).sort()).toEqual(["freeze", "logs down", "native", "price", "supply", "user only"]);
+    expect(quiet).toBeLessThan((60 - failed) * all * 0.2);
+  }, 120_000);
+
+  it("asks the prices and totals again every 6 hours, so a change no log announced cannot stay", async () => {
+    const { t, state, next, run, rows } = await setUp();
+    const mine = { client: node.client, views: node.views };
+    await run();
+    next();
+    // A deposit and a new price the node never reported.
+    state.chain = repriced(suppliedAt(state.chain, HUB_A, LEND_A, 500_000_000_000n), LEND_B, 40_000n);
+    await run();
+    const fresh = await setUp();
+    fresh.state.chain = state.chain;
+    await fresh.run();
+    Object.assign(node, mine);
+    expect(await rows()).not.toEqual(await fresh.rows());
+
+    await t.run(async (ctx) => {
+      const sample = (await ctx.db.query("chainSamples").first())!;
+      await ctx.db.patch(sample._id, { liveAt: sample.liveAt! - 6 * 3_600_000 });
+    });
+    state.views = 0;
+    next();
+    await run();
+    expect(await rows()).toEqual(await fresh.rows());
+    // Not every view: the settings are left to their logs and to the daily read.
+    expect(state.views).toBeGreaterThan(0);
+    const partly = state.views;
+    state.views = 0;
+    next();
+    await run();
+    expect(state.views).toBe(0);
+    expect(partly).toBeLessThan(fresh.state.views);
   });
 
   it("reads everything again after the deployment row is written, and once a day", async () => {

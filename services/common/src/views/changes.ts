@@ -156,10 +156,13 @@ export function forgetAccrued(answers: Answers): number {
 /** Forgets every answer but the fixed ones: the daily read that would correct anything a missed log left behind. */
 export const forgetAll = (answers: Answers): number => forget(answers, (_, fn) => !FIXED_VIEWS.has(fn));
 
-/** Forgets the prices and totals: what a run whose logs could not be read must ask again. */
+/**
+ * Forgets the prices and totals: what the sampler asks again on a clock, in case a log never came. Each feed's
+ * aggregator goes with them, so one that moved is watched again.
+ */
 export const forgetLive = (answers: Answers): number => {
   let ended = 0;
-  for (const key of [...answers.keys()]) if (isLiveView(key) && answers.delete(key)) ended++;
+  for (const key of [...answers.keys()]) if ((isLiveView(key) || partsOf(key).functionName === "aggregator") && answers.delete(key)) ended++;
   return ended;
 };
 

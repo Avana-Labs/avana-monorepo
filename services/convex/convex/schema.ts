@@ -777,6 +777,8 @@ export default defineSchema({
     /** The last read of every view, and the last read of what changes without a log, ms. */
     fullAt: v.number(),
     slowAt: v.number(),
+    /** The last read of the prices and totals whatever the logs said, ms (absent on a sample from before it). */
+    liveAt: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_chain", ["chainId"]),
 

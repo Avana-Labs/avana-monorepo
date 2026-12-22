@@ -147,8 +147,8 @@ export function changedRows(before: ChainSnapshot, after: ChainSnapshot): string
 /**
  * Writes the current rows of one snapshot: Hubs (a Hub recorded since the last run is inserted), Hub assets, slices,
  * reserves and markets. With `changed` (`changedRows`) only those rows are read and compared; without it all are, and
- * the rows of reserves and slices that left the chain's views are removed. An existing row is replaced only when
- * `needsWrite` says so.
+ * the rows of reserves and slices that left the chain's views are removed; of all the rows, an existing one is replaced
+ * only when `needsWrite` says so.
  */
 export const applySnapshot = internalMutation({
   args: { snapshot: v.any(), changed: v.optional(v.array(v.string())) },
@@ -156,6 +156,8 @@ export const applySnapshot = internalMutation({
     const all = snapshot as ChainSnapshot;
     const only = changed && new Set(changed);
     const due = <R>(rows: readonly R[], key: (row: R) => string) => (only ? rows.filter((r) => only.has(key(r))) : rows);
+    // A row named in `changed` differs from the last read, by however little: it is written, since no later run names it again.
+    const rewriteMs = only ? 0 : undefined;
     const s = {
       ...all,
       hubAssets: due(all.hubAssets, snapshotKeys.hubAsset),
@@ -174,7 +176,7 @@ export const applySnapshot = internalMutation({
       const row = { ...h, lendAssetIds: [...h.lendAssetIds], lendSpokes: [...h.lendSpokes], cdpSpokes: [...h.cdpSpokes], slug, updatedAt: now };
       const existing = await ctx.db.query("hubs").withIndex("by_key", (q) => q.eq("chainId", h.chainId).eq("hub", h.hub)).unique();
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubs", row);
     }
     for (const a of s.hubAssets) {
@@ -184,7 +186,7 @@ export const applySnapshot = internalMutation({
       const price = keptPrice(priceFailed, existing, "priceUsd8", now);
       const row = { ...fields, ...price, lendReserves: [...a.lendReserves], slug, updatedAt: now };
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssets", row);
     }
     if (!only) {
@@ -196,7 +198,7 @@ export const applySnapshot = internalMutation({
       const row = { ...sl, updatedAt: now };
       const existing = await ctx.db.query("hubAssetSpokes").withIndex("by_key", (q) => q.eq("chainId", sl.chainId).eq("hub", sl.hub).eq("assetId", sl.assetId).eq("spoke", sl.spoke)).unique();
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssetSpokes", row);
     }
     // Default slugs per (Spoke, Hub, token), over every reserve: the same token drawn from two Hubs on one Spoke gets two
@@ -221,7 +223,7 @@ export const applySnapshot = internalMutation({
       const price = keptPrice(priceFailed, existing, "debtPrice", now);
       const row = { ...fields, ...price, slug, updatedAt: now };
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("spokeReserves", row);
     }
     for (const m of s.markets) {
@@ -244,7 +246,7 @@ export const applySnapshot = internalMutation({
         .withIndex("by_key", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
         .unique();
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("markets", row);
     }
   },
