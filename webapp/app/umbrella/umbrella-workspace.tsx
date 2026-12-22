@@ -8,6 +8,7 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { PhoneActionPair } from "@/app/components/phone-action-pair"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { cn } from "@/lib/utils"
 import { UmbrellaHero } from "./_detail/UmbrellaHero"
@@ -42,6 +43,10 @@ export function UmbrellaWorkspace({
   const [sheet, setSheet] = useState(false)
   const [action, setAction] = useState<UmbrellaActionKind>(initialAction ?? "stake")
   const [actionKey, setActionKey] = useState(0)
+  // The wallet's positions are still being read (the same test as the hero's grey bars). They arrive above the
+  // overview, so it waits for them rather than being pushed down the page (a phone's layout shift of 0.29).
+  const guest = useTransactAccess() === "guest"
+  const reading = !guest && (!loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError))
 
   // On a phone the sidebar lives in a sheet: a link to a tab opens it there, as the page's own buttons do.
   useEffect(() => {
@@ -81,7 +86,7 @@ export function UmbrellaWorkspace({
         <div className="mx-auto max-w-[1120px]">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-20">
             <div className={cn(detailSectionStackClass, "min-w-0")}>
-              <div className="space-y-10">
+              <div className={cn("space-y-10", reading && "min-h-screen")}>
                 <UmbrellaHero />
                 <UmbrellaSuppliedShares entries={entries} />
                 <UmbrellaPositions
@@ -100,7 +105,7 @@ export function UmbrellaWorkspace({
                   {t("Market data is unavailable. Retrying automatically.")}
                 </p>
               ) : null}
-              {entries.some((entry) => entry.market) ? (
+              {!reading && entries.some((entry) => entry.market) ? (
                 <DeferredDetailContent>
                   <div className={detailSectionStackClass}>
                     <UmbrellaOverview />

@@ -19,8 +19,12 @@ import { formatPct, formatUsd } from "./format"
 
 type Tile = { label: string; hint: string; value: string }
 
-/** A stat's grey bar while it is read: as tall as a 20px stat value. */
-const STAT_BAR_CLASS = "h-5 w-20"
+/**
+ * A stat's grey bar while it is read: as tall as a 20px stat value. It sits on the bottom of a line of the figure's own
+ * type, so the line is as tall as the figure that replaces it (the phone's large figure moved the page 10px when it
+ * arrived).
+ */
+const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
 
 /**
  * U4: from sm, the four stats in one row at one size, thin vertical lines between them. A phone shows them as the large
@@ -106,11 +110,12 @@ export function UmbrellaHero() {
   const statValue = cn(STAT_VALUE_CLASS, "text-[20px]")
   const figure = (tile: Tile, size?: string, tone = "text-foreground") =>
     loading ? (
-      <span
-        aria-hidden
-        data-testid="umbrella-value-skeleton"
-        className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
-      />
+      <span aria-hidden className={size ?? statValue}>
+        <span
+          data-testid="umbrella-value-skeleton"
+          className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
+        />
+      </span>
     ) : unavailable ? (
       <span title={unavailableReason} className={cn("text-muted-foreground", size ?? statValue)}>
         {notAvailable}
