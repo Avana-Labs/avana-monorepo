@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { PersonalizeStep } from "../onboarding-questions"
+import { DEX_SOURCES } from "@/app/lib/onboarding/dex-sources"
+import { LiquiditySourceStep, PersonalizeStep } from "../onboarding-questions"
 
 const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 const setTheme = vi.fn()
@@ -76,5 +77,57 @@ describe("onboarding: make Avana yours", () => {
     render(<PersonalizeStep existing={{ name: "Ada" }} onContinue={onContinue} />)
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ name: "Ada" }))
+  })
+})
+
+// The first onboarding's second question, word for word; each DEX now shows its logo (Josue, 21 Dec 2026).
+describe("onboarding: which DEXs", () => {
+  const chip = (name: string) => screen.getByRole("button", { name })
+
+  it("lists the ten DEXs with the first onboarding's words, each with a logo left of its name", () => {
+    render(<LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />)
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Almost done.Which DEXs do you use the most?")
+    expect(screen.getByText("Select all that apply")).toBeInTheDocument()
+    const chips = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"))
+    expect(chips.map((button) => button.textContent)).toEqual([
+      "Uniswap", "PancakeSwap", "SushiSwap", "Curve", "Balancer", "Aerodrome", "VVelodrome", "CCamelot", "TTrader Joe", "OOther",
+    ])
+    for (const button of chips) {
+      // One logo per chip, before the name: a file the app ships, or the DEX's first letter in a circle.
+      const logo = button.firstElementChild!
+      expect(logo.tagName === "IMG" || logo.getAttribute("aria-hidden") === "true").toBe(true)
+      expect(button.className).toContain("h-14")
+    }
+    expect(chip("PancakeSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/pancakeswap.webp")
+    expect(chip("SushiSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/sushiswap.webp")
+    expect(chip("Uniswap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/uni.webp")
+  })
+
+  it("names only logo files the app ships", async () => {
+    const { existsSync } = await import("node:fs")
+    for (const dex of DEX_SOURCES) if (dex.icon) expect(existsSync(`public/asset-icons/w64/${dex.icon}.webp`), dex.id).toBe(true)
+  })
+
+  it("saves the picked DEXs on Continue, in the list's order, and none when none is picked", async () => {
+    const onContinue = vi.fn()
+    render(<LiquiditySourceStep existing={{ dexSources: ["curve"] }} onBack={vi.fn()} onContinue={onContinue} />)
+    expect(chip("Curve")).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(chip("Curve"))
+    fireEvent.click(chip("SushiSwap"))
+    fireEvent.click(chip("Uniswap"))
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: ["uniswap", "sushiswap"] }))
+    expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
+  })
+
+  it("goes back to the first question, and goes on when the save fails", async () => {
+    const onBack = vi.fn()
+    const onContinue = vi.fn()
+    savePreferences.mockRejectedValueOnce(new Error("offline"))
+    render(<LiquiditySourceStep existing={null} onBack={onBack} onContinue={onContinue} />)
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
+    expect(onBack).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: [] }))
   })
 })

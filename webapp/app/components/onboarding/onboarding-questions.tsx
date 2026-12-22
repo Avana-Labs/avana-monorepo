@@ -244,3 +244,104 @@ export function PersonalizeStep({
     </div>
   )
 }
+
+/** A DEX's logo left of its name: its file in `public/asset-icons`, else its first letter in a plain circle. */
+function DexLogo({ label, icon }: { label: string; icon?: string }) {
+  if (!icon) {
+    return (
+      <span
+        aria-hidden="true"
+        className="grid size-[22px] shrink-0 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground"
+      >
+        {label[0]}
+      </span>
+    )
+  }
+  return (
+    <img
+      src={`/asset-icons/w64/${icon}.webp`}
+      alt=""
+      width={22}
+      height={22}
+      className="size-[22px] shrink-0 rounded-full object-contain"
+    />
+  )
+}
+
+/**
+ * The second question: the DEXs the wallet provides liquidity on, any number of them. Saved to the wallet's
+ * `dexSources` on Continue. Optional: picking none also goes on.
+ */
+export function LiquiditySourceStep({
+  existing,
+  onBack,
+  onContinue,
+}: {
+  existing: SavedPreferences
+  onBack: () => void
+  onContinue: (answers: OnboardingAnswers) => void
+}) {
+  const { t } = useTranslation()
+  const savePreferences = useMutation(api.wallet.profiles.savePreferences)
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(existing?.dexSources ?? []))
+  const [saving, setSaving] = useState(false)
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  const submit = async () => {
+    const dexSources = DEX_SOURCES.filter((dex) => selected.has(dex.id)).map((dex) => dex.id)
+    setSaving(true)
+    try {
+      await savePreferences({ preferences: { dexSources } })
+    } catch {
+      // Best-effort: never trap the user on this screen.
+    } finally {
+      setSaving(false)
+      onContinue({ dexSources })
+    }
+  }
+
+  return (
+    <div data-testid="onboarding-dex-sources">
+      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:items-start">
+        <div>
+          <Headline muted={t("Almost done.")} active={t("Which DEXs do you use the most?")} />
+          <p className="mt-4 text-[15px] text-muted-foreground">{t("Select all that apply")}</p>
+        </div>
+        <div className="grid w-full grid-cols-2 gap-3">
+          {DEX_SOURCES.map((dex) => {
+            const active = selected.has(dex.id)
+            return (
+              <button
+                key={dex.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggle(dex.id)}
+                className={`relative flex h-14 items-center justify-center gap-2 rounded-2xl border px-3 text-[15px] font-medium transition-colors ${
+                  active
+                    ? "border-brand bg-brand/10 text-foreground"
+                    : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                }`}
+              >
+                {active ? (
+                  <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-brand text-white">
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </span>
+                ) : null}
+                <DexLogo label={dex.label} icon={dex.icon} />
+                <span className="min-w-0 truncate">{dex.id === "other" ? t(dex.label) : dex.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <StepActions onContinue={() => void submit()} onBack={onBack} saving={saving} />
+    </div>
+  )
+}
