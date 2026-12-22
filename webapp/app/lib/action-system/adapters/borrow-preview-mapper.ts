@@ -1,4 +1,5 @@
-import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { frontendFeeUsd, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
+import { DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -49,7 +50,9 @@ function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
       message: `Health factor will drop to ${formatActionHealthFactor(healthAfter)} after this transaction. You are at risk of liquidation.`,
     }
   }
-  if (preview.riskLabel === "warning" || band.id === "watch" || band.id === "moderate") {
+  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button no longer read "Risky" beside
+  // a MODERATE badge at 1.90 (F12). The warning starts where the badge turns "Watch".
+  if (preview.riskLabel === "warning" || band.id === "watch") {
     return {
       level: "warning" as const,
       title: "Borrowing gets tighter",
@@ -78,6 +81,19 @@ function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after"
 function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd: number | null): TokenFigure {
   const usd = frontendFeeUsd(action, amountUsd)
   return { symbol, amount: usd / (priceUsd ?? 1), usd }
+}
+
+/** What the wallet holds, by token: the Sandbox's LP-value fee leaves it in the first stablecoin it holds enough of. */
+export type LpFeeHoldings = ReadonlyArray<{ assetId?: string; symbol?: string; amount: number }> | null | undefined
+
+/**
+ * A pledge's or a Remove's fee, on the LP's value: named in the token the wallet pays it in when the holdings say
+ * (the Sandbox ledger takes it from USDC, else GHO, USDT or DAI, F3), else in dollars only.
+ */
+function lpValueFeeFlow(action: string, lpUsd: number, holdings: LpFeeHoldings): { fees: TokenFigure[] } | { feesUsd: number } {
+  const usd = frontendFeeUsd(action, lpUsd)
+  const token = lpValueFeeToken(holdings, usd)
+  return token ? { fees: [token] } : { feesUsd: usd }
 }
 
 /** Moves rows behind the summary's "Show more" toggle. */
@@ -114,6 +130,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     pledging?: boolean
     /** That LP: its pair and its value, so the review states it leaves the wallet and the fee on it (S7-54). */
     pledge?: { pairLabel: string; valueUsd: number }
+    /** The wallet's tokens, so the pledge's fee is named in the one it is paid in (Sandbox). */
+    lpFeeHoldings?: LpFeeHoldings
     /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
      * the smaller of this and the borrowing power. */
     availableLiquidityUsd?: number | null
@@ -249,12 +267,18 @@ export function mapBorrowTransactionPreviewToActionUi(
         },
       ]),
     ],
-    ...walletFlowUi({
-      receives: [{ symbol: options.symbol, amount: amountTokens, usd: options.amountUsd }],
-      ...(options.pledge ? { lpSent: options.pledge.pairLabel } : {}),
-      fees: preview.fees ?? [feeInToken("borrow", options.amountUsd, options.symbol, price)],
-      ...(options.pledge && !preview.fees ? { feesUsd: frontendFeeUsd("pledge", options.pledge.valueUsd) } : {}),
-    }),
+    ...walletFlowUi(
+      (() => {
+        const borrowFee = feeInToken("borrow", options.amountUsd, options.symbol, price)
+        const pledgeFee = options.pledge && !preview.fees ? lpValueFeeFlow("pledge", options.pledge.valueUsd, options.lpFeeHoldings) : null
+        return {
+          receives: [{ symbol: options.symbol, amount: amountTokens, usd: options.amountUsd }],
+          ...(options.pledge ? { lpSent: options.pledge.pairLabel, lpSentUsd: options.pledge.valueUsd } : {}),
+          fees: preview.fees ?? [borrowFee, ...(pledgeFee && "fees" in pledgeFee ? pledgeFee.fees : [])],
+          ...(pledgeFee && "feesUsd" in pledgeFee ? { feesUsd: pledgeFee.feesUsd } : {}),
+        }
+      })(),
+    ),
     risk,
     blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
@@ -372,6 +396,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowableAssetSymbols: string[]
     creditScopeLabel?: string
     walletBalanceUsd?: number
+    /** The wallet's tokens, so the fee is named in the one it is paid in (Sandbox). */
+    lpFeeHoldings?: LpFeeHoldings
   },
 ): ActionPreviewUi {
   const [availableBefore, availableAfter] = options.availableUsd
@@ -380,21 +406,29 @@ export function mapBorrowSupplyPreviewToActionUi(
   const maxPledgeUsd = options.walletBalanceUsd ?? 0
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
   const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
-  // Shown cut to whole cents, as the Pledge field fills it (`pledgeFillAmount`): a $9,999.996 LP filled 9,999.99 while
-  // the button rounded it to $10,000.00. Cut from whole USD6 units so a float product cannot lose a cent.
-  const pledgeUsd = Math.floor(Math.round(pledgeUsdRaw * 1_000_000) / 10_000) / 100
+  // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD
+  // round trip lost a micro-dollar (F11). The Pledge field's Max fills whole cents (`pledgeFillAmount`), so a $9,999.996
+  // LP filled 9,999.99 reads 9,999.99. Any other credited figure is rounded to the cent, never cut.
+  const pledgeUsd =
+    Math.abs(pledgeUsdRaw - options.amountUsd) < 0.01 && options.amountUsd > 0
+      ? Math.round(options.amountUsd * 100) / 100
+      : Math.round(pledgeUsdRaw * 100) / 100
   const exceedsBalance = maxPledgeUsd > 0 && options.amountUsd > maxPledgeUsd
+  // Under a cent the review read "Pledge $0.00" (F13): no such pledge.
+  const dust = preview.allowed && options.amountUsd > 0 && pledgeUsd < 0.01
   const blockedReason = preview.allowed
     ? exceedsBalance
       ? `Maximum pledge is ${formatActionUsd(maxPledgeUsd, { exact: true })}, limited by wallet LP balance.`
-      : null
+      : dust
+        ? DUST_AMOUNT
+        : null
     : exceedsBalance
       ? `Maximum pledge is ${formatActionUsd(maxPledgeUsd, { exact: true })}, limited by wallet LP balance.`
       : (humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable")
 
   return {
     quoteId: preview.intent.id,
-    allowed: preview.allowed && !exceedsBalance,
+    allowed: preview.allowed && !exceedsBalance && !dust,
     amountLabel: formatActionUsd(pledgeUsd, { exact: true }),
     // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
     // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
@@ -456,7 +490,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     // The LP itself leaves the wallet, and the fee on its dollar value (what the router charges) with it.
     ...walletFlowUi({
       lpSent: options.poolLabel,
-      ...(preview.fees ? { fees: preview.fees } : { feesUsd: frontendFeeUsd("pledge", pledgeUsdRaw) }),
+      lpSentUsd: pledgeUsd,
+      ...(preview.fees ? { fees: preview.fees } : lpValueFeeFlow("pledge", pledgeUsdRaw, options.lpFeeHoldings)),
     }),
     risk: null,
     blockedReason,
@@ -477,6 +512,8 @@ export function mapBorrowRemovePreviewToActionUi(
     /** The LP's pair name and first token, so the button, pending view and receipt show the pair icon and the amount. */
     poolLabel?: string
     collateralSymbol?: string
+    /** The wallet's tokens, so the fee is named in the one it is paid in (Sandbox). */
+    lpFeeHoldings?: LpFeeHoldings
   },
 ): ActionPreviewUi {
   const beforeCollateral = fixedToNumber(preview.before.collateralValueUsd6, 6)
@@ -555,11 +592,11 @@ export function mapBorrowRemovePreviewToActionUi(
     ...walletFlowUi({
       // The whole position comes back as the LP it was; a part of it as the pool's tokens.
       ...(options.percent >= 100
-        ? { lpReceived: options.poolLabel ?? "LP" }
+        ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : preview.receives
           ? { receives: preview.receives }
           : {}),
-      ...(preview.fees ? { fees: preview.fees } : { feesUsd: frontendFeeUsd("withdrawCollateral", removeUsd) }),
+      ...(preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)),
     }),
     ...(options.percent < 100 && !preview.receives && removeUsd > 0
       ? { walletReceives: (options.poolLabel ?? "LP").replace(" / ", " + ") }

@@ -74,8 +74,18 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   return {
     ...walletFlowUi({
       receives: preview.receives,
-      ...(preview.pledges ? { lpSent: pairLabel } : {}),
-      ...(preview.intent.actionType === "close" ? { lpReceived: pairLabel } : {}),
+      // The LP's value beside its pair: "You sent: USDC / GHO LP" said nothing of how much (F3).
+      ...(preview.pledges ? { lpSent: pairLabel, lpSentUsd: preview.pledgedUsd ?? null } : {}),
+      // A close's LP is what it returns less the tokens listed beside it.
+      ...(preview.intent.actionType === "close"
+        ? {
+            lpReceived: pairLabel,
+            lpReceivedUsd: Math.max(
+              0,
+              preview.amounts.returnedUsd - (preview.receives ?? []).reduce((sum, figure) => sum + figure.usd, 0),
+            ),
+          }
+        : {}),
       ...(preview.fees ? { fees: preview.fees } : { feesUsd: preview.platformFee.usd }),
     }),
     ...(preview.gasUnits ? { gasUnits: preview.gasUnits } : {}),
@@ -297,7 +307,8 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(equity(preview.after) * preview.after.netApy),
       ),
       metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
-      metricValue("borrow-apr", t("Borrow APR"), formatActionRatioPercent(preview.rates.borrowApr)),
+      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5).
+      metricValue("borrow-apy", t("Borrow APY"), formatActionRatioPercent(preview.rates.borrowApy)),
     ].map(detail),
     ...tradeMetrics(preview, t),
     ...loopCashflowMetrics(options.cashflow, t),

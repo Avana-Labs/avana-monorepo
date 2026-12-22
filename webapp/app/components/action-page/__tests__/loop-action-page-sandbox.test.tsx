@@ -96,7 +96,7 @@ function preview(intent: Record<string, unknown>, after: { collateralValueUsd: n
     stepCount: 1,
     collateralFactor: 0.88,
     amounts: { borrowedUsd: after.debtValueUsd - held.debtValueUsd, repaidUsd: 0, liquidityValueChangeUsd: 0, returnedUsd: 0 },
-    rates: { swapFeeApr: 0.05, borrowApr: 0.039 },
+    rates: { swapFeeApr: 0.05, borrowApy: 0.039 },
     executionCostUsd: 0,
     otherSymbol: "USDC",
     trade: null,

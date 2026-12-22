@@ -69,8 +69,9 @@ describe("Loop Net APY series", () => {
     const series = loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.31 }, points, NOW)
     expect(series.seeded).toBe(false)
     expect(series.timestamps).toEqual([NOW - 2 * DAY, NOW - DAY, NOW])
-    expect(series.values[0]).toBeCloseTo(loopNetApy(0.1, 0.04, 5) * 100, 9) // 10 × 5 − 4 × 4 = 34 %
-    expect(series.values[1]).toBeCloseTo(40, 9) // 12 × 5 − 5 × 4
+    // The stored borrow rate is an APR: the series nets its APY, as the table's Net APY does (F5).
+    expect(series.values[0]).toBeCloseTo(loopNetApy(0.1, Math.expm1(0.04), 5) * 100, 9) // 10 × 5 − 4.08 × 4
+    expect(series.values[1]).toBeCloseTo(60 - Math.expm1(0.05) * 400, 9) // 12 × 5 − 5.13 × 4
     expect(series.values[2]).toBeCloseTo(31, 9)
   })
 
@@ -82,7 +83,7 @@ describe("Loop Net APY series", () => {
     ]
     const series = loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.31 }, points, NOW)
     expect(series.timestamps).toEqual([dayStart + 7200, NOW])
-    expect(series.values[0]).toBeCloseTo((34 + 40) / 2, 9)
+    expect(series.values[0]).toBeCloseTo((50 - Math.expm1(0.04) * 400 + 60 - Math.expm1(0.05) * 400) / 2, 9)
   })
 
   it("holds the current value flat over the last 7 days, marked seeded, until a stored point exists", () => {

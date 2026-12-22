@@ -368,7 +368,7 @@ function quoteFor(intent: LoopIntent, base: LoopPosition): LoopTransactionPrevie
       liquidityValueChangeUsd: 0,
       returnedUsd: 0,
     },
-    rates: { swapFeeApr: 0.0079, borrowApr: 0.05 },
+    rates: { swapFeeApr: 0.0079, borrowApy: 0.05 },
     executionCostUsd: 0.1,
     otherSymbol: "USDT",
     trade: null,

@@ -32,6 +32,7 @@ import {
   mapBorrowRepayPreviewToActionUi,
   mapBorrowSupplyPreviewToActionUi,
   mapBorrowTransactionPreviewToActionUi,
+  type LpFeeHoldings,
 } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { mapBorrowRewardsClaimPreviewToActionUi } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import { ActionBorrowContextBar } from "@/app/components/action-page/action-borrow-context-bar"
@@ -116,6 +117,7 @@ function supplyPreviewUi(
     amountUsd,
     marketLabel,
     creditScopeLabel,
+    lpFeeHoldings,
   }: {
     session: ReturnType<typeof useBorrowSessionContext>
     walletId: string
@@ -123,6 +125,7 @@ function supplyPreviewUi(
     amountUsd: number
     marketLabel: string
     creditScopeLabel?: string | null
+    lpFeeHoldings?: LpFeeHoldings
   },
 ): ActionPreviewUi {
   const market = session.state.markets[marketId]
@@ -146,6 +149,7 @@ function supplyPreviewUi(
     borrowableAssetSymbols: assets.map((asset) => asset.symbol),
     creditScopeLabel: creditScopeLabel ?? undefined,
     walletBalanceUsd: usd6ToNumber(session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n),
+    lpFeeHoldings,
   })
 }
 
@@ -157,11 +161,17 @@ function maxBorrowAfterPledge(preview: TransactionPreview, pledging: boolean): n
 }
 
 /** A borrow that pledges a wallet LP in the same batch: the LP its review says leaves the wallet, with its fee. */
-function pledgeOptions(session: ReturnType<typeof useBorrowSessionContext>, marketId: string, pledgeUsd6: bigint | undefined) {
+function pledgeOptions(
+  session: ReturnType<typeof useBorrowSessionContext>,
+  marketId: string,
+  pledgeUsd6: bigint | undefined,
+  lpFeeHoldings?: LpFeeHoldings,
+) {
   if (!pledgeUsd6) return {}
   return {
     pledging: true,
     pledge: { pairLabel: session.state.markets[marketId]?.display.name ?? "LP", valueUsd: usd6ToNumber(pledgeUsd6) },
+    lpFeeHoldings,
   }
 }
 
@@ -803,6 +813,13 @@ export function BorrowActionPageClient({
   // A test wallet that already holds tokens (#39: "Get test funds" to a wallet with $216K) is not sent to the faucet:
   // the button says it holds no LP of this pool (the test chain's venue has no page to add liquidity on).
   const walletTokens = useConvexProductWalletBalances(lpSource === "faucet" && lpMissing ? walletId : null)
+  // A Sandbox pledge's or Remove's fee leaves the wallet in a stablecoin it holds (`lpValueFeeToken`): the review names
+  // which, from the same balances the ledger reads (F3). Read through a ref so the previews keep their dependencies.
+  const sandboxFeeHoldings = useConvexProductWalletBalances(
+    networkMode === "sandbox" && (kind === "supply" || kind === "remove" || kind === "borrow") ? walletId : null,
+  )
+  const lpFeeHoldingsRef = useRef<LpFeeHoldings>(null)
+  lpFeeHoldingsRef.current = sandboxFeeHoldings?.filter((row) => row.sourceType === "wallet") ?? null
   // Whether the wallet holds tokens decides between "Get LP" and "Get test funds": neither shows before it is known.
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
   const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
@@ -1183,7 +1200,7 @@ export function BorrowActionPageClient({
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
               maxBorrowUsd,
-              ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6),
+              ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
@@ -1217,7 +1234,15 @@ export function BorrowActionPageClient({
         .then((preview) => {
           if (cancelled) return
           setPreviewUi(
-            supplyPreviewUi(preview, { session, walletId, marketId, amountUsd: safeAmount, marketLabel, creditScopeLabel }),
+            supplyPreviewUi(preview, {
+              session,
+              walletId,
+              marketId,
+              amountUsd: safeAmount,
+              marketLabel,
+              creditScopeLabel,
+              lpFeeHoldings: lpFeeHoldingsRef.current,
+            }),
           )
         })
         .catch(() => {
@@ -1300,6 +1325,7 @@ export function BorrowActionPageClient({
               creditScopeLabel: creditScopeLabel ?? undefined,
               poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
               collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
+              lpFeeHoldings: lpFeeHoldingsRef.current,
             }),
           )
         })
@@ -1571,7 +1597,7 @@ export function BorrowActionPageClient({
             ? wadToPercent(borrowMarket.riskConfig.liquidationThresholdWad)
             : undefined,
           maxBorrowUsd,
-          ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6),
+          ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
           availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
@@ -1583,6 +1609,7 @@ export function BorrowActionPageClient({
           amountUsd: safeAmount,
           marketLabel,
           creditScopeLabel,
+          lpFeeHoldings: lpFeeHoldingsRef.current,
         })
       } else if (kind === "repay" && debtPosition) {
         const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount, currentDebtValueUsd6(debtPosition))
@@ -1610,6 +1637,7 @@ export function BorrowActionPageClient({
           poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
           collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
           creditScopeLabel: creditScopeLabel ?? undefined,
+          lpFeeHoldings: lpFeeHoldingsRef.current,
         })
       }
 

@@ -74,6 +74,9 @@ function basePreviewFields(
 > {
   const moved = { symbol: options.symbol, amount: options.amount, usd: options.amountUsd }
   const feeUsd = frontendFeeUsd(options.feeAction, options.amountUsd)
+  // Under a cent the review reads "<0.0001 USDC" and "$0.00", and the fee rounds to nothing: no such action (F13).
+  const dust = preview.allowed && options.amount > 0 && options.amountUsd < A_CENT
+  const blockedReason = dust ? DUST_AMOUNT : preview.allowed ? null : (preview.validationErrors[0] ?? "Action unavailable")
   const fee = {
     symbol: options.symbol,
     amount: options.amountUsd > 0 ? (feeUsd * options.amount) / options.amountUsd : 0,
@@ -81,7 +84,7 @@ function basePreviewFields(
   }
   return {
     quoteId: preview.intent.id,
-    allowed: preview.allowed,
+    allowed: preview.allowed && !dust,
     amountLabel: formatActionAmount(options.amount, options.symbol, 4),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
@@ -94,15 +97,18 @@ function basePreviewFields(
     maxAmount: options.maxAmount ?? options.balanceAmount,
     // A deposit's fee goes on top of it; a withdrawal's comes out of what arrives (S7-45).
     ...walletFlowUi(options.feeAction === "supply" ? { sends: [moved], fees: [fee] } : { receives: [moved], fees: [fee] }),
-    blockedReason: preview.allowed ? null : (preview.validationErrors[0] ?? "Action unavailable"),
-    validationErrors: preview.validationErrors,
+    blockedReason,
+    validationErrors: dust ? [DUST_AMOUNT] : preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
 }
 
-/** An earnings figure under this reads "$0.00": no row. */
+/** An earnings figure under this reads "$0.00": no row. An amount under it is dust (F13). */
 const A_CENT = 0.01
+
+/** The reason a dust amount cannot be sent: under a cent, every figure on the review reads zero. */
+export const DUST_AMOUNT = "Amount too small"
 
 const YEAR_MS = 365 * 24 * 3600 * 1000
 
@@ -256,7 +262,12 @@ export function mapLendWithdrawPreviewToActionUi(
       rateValue: apyChanges
         ? formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy))
         : formatActionRatioPercent(afterApy),
-      amountUsd: Math.max(0, beforeSupplied - afterSupplied),
+      // A blocked withdrawal (more than is deposited) leaves the position as is: the typed amount keeps its value, so
+      // "Withdraw 5,000" read "$999.78" beside "Insufficient USDC" (F13).
+      amountUsd:
+        preview.allowed || !(options.assetPriceUsd && options.assetPriceUsd > 0)
+          ? Math.max(0, beforeSupplied - afterSupplied)
+          : options.amount * options.assetPriceUsd,
       maxAmount: maxWithdrawable,
     }),
     // The position after, its APY, and the interest it earned when there is any to the cent (S7-45): the liquidity, the

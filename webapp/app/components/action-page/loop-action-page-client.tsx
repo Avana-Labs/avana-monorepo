@@ -717,7 +717,8 @@ export function LoopActionPageClient({
         // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
         // Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
         // The row's label says which way the debt moved; its value (the receipt shows amountLabel) is that change.
-        // Like Borrow's receipt: the amount in the debt token (its icon heads the receipt), then the borrow APR.
+        // Like Borrow's receipt: the amount in the debt token (its icon heads the receipt), then the borrow cost: an APY
+        // for a Loop, the rate its Net APY is built on (F5).
         preview:
           debtMovedUsd != null
             ? {
@@ -726,8 +727,8 @@ export function LoopActionPageClient({
                 amountLabel: debtPriceUsd
                   ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
                   : formatActionUsd(debtMovedUsd),
-                rateLabel: t("Borrow APR"),
-                rateValue: formatActionPercent(quote.rates.borrowApr * 100),
+                rateLabel: t("Borrow APY"),
+                rateValue: formatActionPercent(quote.rates.borrowApy * 100),
               }
             : reviewedUi,
         verb: kind === "close" ? "Close" : debtMovedUsd == null ? receiptVerb : debtAdded ? t("Debt added") : t("Debt repaid"),
@@ -797,7 +798,8 @@ export function LoopActionPageClient({
       setRepayInput(text)
       const amount = parsePositiveActionAmount(text)
       const target = amount == null ? null : deleverageTargetForRepayUsd(position, amount * (debtPriceUsd ?? 1))
-      setLeverage(target == null ? "" : String(Number(target.toFixed(4))))
+      // Twelve figures, so the target repays what was typed: cut to four decimals, 1,000 GHO typed repaid 999.95 (F14).
+      setLeverage(target == null ? "" : String(Number(target.toPrecision(12))))
     },
     [debtInRepayUnit, debtPriceUsd, position, repayDecimals],
   )
@@ -811,9 +813,15 @@ export function LoopActionPageClient({
   const handleDeleverageTarget = useCallback(
     (value: string) => {
       if (!position) return
+      const target = parsePositiveActionAmount(value)
+      // The ruler's top is the loop as it stands: back there, nothing is repaid.
+      if (target != null && target >= position.leverage - 1e-9) {
+        setLeverage("")
+        setRepayInput("")
+        return
+      }
       setHasUserInput(true)
       setLeverage(value)
-      const target = parsePositiveActionAmount(value)
       setRepayInput(
         target == null
           ? ""
@@ -938,8 +946,15 @@ export function LoopActionPageClient({
   const pledgeReturnHref =
     embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
+  // Deleverage's ruler tops out at the loop's own leverage, where its thumb rests: one step under it, a 3.00x loop
+  // read "2.99x" before anything was moved (F14). There is room to lower it when a step under it is above 1x.
+  const deleverageRoom = getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP)
   const effectiveLeverageMax =
-    kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
+    kind === "deleverage"
+      ? position && Number.isFinite(position.leverage)
+        ? Math.max(deleverageRoom, Number(position.leverage.toFixed(2)))
+        : deleverageRoom
+      : loopLeverageMax
   const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
   // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
   // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
@@ -950,7 +965,7 @@ export function LoopActionPageClient({
   const showRuler =
     kind === "loop"
       ? market != null
-      : kind === "deleverage" && (reading || (position != null && effectiveLeverageMax > leverageMin + 1e-9))
+      : kind === "deleverage" && (reading || (position != null && deleverageRoom > leverageMin + 1e-9))
   // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
   // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
   const detailPath = usePathname() ?? ""

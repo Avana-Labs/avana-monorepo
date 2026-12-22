@@ -11,6 +11,9 @@ export type WalletFlow = {
   /** The LP NFT that leaves or comes back, by its pair ("USDC / USDT"). */
   lpSent?: string | null
   lpReceived?: string | null
+  /** What that LP is worth (USD), stated beside its pair: "USDC / USDT LP ($4,000.00)" (F3). */
+  lpSentUsd?: number | null
+  lpReceivedUsd?: number | null
   /** Every fee the batch pays: a borrow that pledges first pays two. */
   fees?: readonly TokenFigure[]
   /** The fees in dollars, where their token is not known (Sandbox's pledge and Remove). */
@@ -58,14 +61,18 @@ export function walletFlowUi(
   ])
   const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => tokenFigure(figure.amount, figure.symbol))
   const outgoing = net.filter((figure) => figure.amount < -NOTHING).map((figure) => tokenFigure(-figure.amount, figure.symbol))
-  const lp = (pair: string | null | undefined) => (pair ? [/\bLP$/.test(pair) ? pair : `${pair} LP`] : [])
+  const lp = (pair: string | null | undefined, usd?: number | null) => {
+    if (!pair) return []
+    const name = /\bLP$/.test(pair) ? pair : `${pair} LP`
+    return [usd != null && Number.isFinite(usd) && usd > 0 ? `${name} (${formatActionUsd(usd, { exact: true })})` : name]
+  }
   const sends = (flow.sends?.some((figure) => figure.amount > 0) ?? false) || Boolean(flow.lpSent)
-  const receives = [...lp(flow.lpReceived), ...incoming]
+  const receives = [...lp(flow.lpReceived, flow.lpReceivedUsd), ...incoming]
   const usd = fees.reduce((sum, fee) => sum + fee.usd, 0) + (flow.feesUsd ?? 0)
   // A fee known only in dollars beside one known in tokens: the tokens alone would understate it.
   const tokens = flow.feesUsd ? "" : fees.map((fee) => tokenFigure(fee.amount, fee.symbol)).join(" + ")
   return {
-    ...(sends ? { walletSends: [...lp(flow.lpSent), ...outgoing].join(" + ") } : {}),
+    ...(sends ? { walletSends: [...lp(flow.lpSent, flow.lpSentUsd), ...outgoing].join(" + ") } : {}),
     ...(receives.length > 0 ? { walletReceives: receives.join(" + ") } : {}),
     platformFeeUsd: usd,
     ...(tokens ? { platformFeeTokens: tokens } : {}),

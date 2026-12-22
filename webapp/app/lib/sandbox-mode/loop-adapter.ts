@@ -402,6 +402,19 @@ export function useSandboxLoopAdapter(
         fee: null,
       }
       const platformFee = sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta))
+      // The engine's swaps lose a little of what they borrow (its price impact): a $1,000 loop at 3x borrows $1,992.03
+      // and adds $1,988.04, so its equity lands at $996.01. That is the swap's cost, not a second fee: the review states
+      // it as the execution cost, as Sepolia's quote states its swap fees, so the equity it shows adds up (F4). A close
+      // returns the equity less the fee (below), so it has no row here.
+      const executionCostUsd =
+        intent.actionType === "close" ? 0 : Math.max(0, equity - Math.max(0, afterCollateral - afterDebt))
+      // The fee leaves the wallet in the collateral token, the one the action sends or a close hands back, as the
+      // engine charges it (`recordTransaction`): named, so the review says what it takes (F3).
+      const fees =
+        platformFee.usd > 0 && priceUsd > 0
+          ? [{ symbol: record.collateralAsset.symbol as string, amount: platformFee.usd / priceUsd, usd: platformFee.usd }]
+          : undefined
+      const pledgedUsd = position.opening ? position.collateralValueUsd : addUsd
       const preview: LoopTransactionPreview = {
         intent,
         allowed: errors.length === 0,
@@ -420,13 +433,15 @@ export function useSandboxLoopAdapter(
           // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in (14 Dec 2026).
           returnedUsd: intent.actionType === "close" ? Math.max(0, equity - platformFee.usd) : 0,
         },
-        rates: { swapFeeApr: supplyApy, borrowApr: borrowApy },
-        executionCostUsd: 0,
+        rates: { swapFeeApr: supplyApy, borrowApy },
+        executionCostUsd,
         otherSymbol: record.collateralAsset.symbol,
         trade: null,
         platformFee,
-        // The collateral put in is the pool's LP the wallet holds, so the review says it leaves the wallet.
-        pledges: position.opening || (position.addUsd ?? 0) > 0,
+        ...(fees ? { fees } : {}),
+        // The collateral put in is the pool's LP the wallet holds, so the review says it leaves the wallet, and its value.
+        pledges: pledgedUsd > 0,
+        ...(pledgedUsd > 0 ? { pledgedUsd } : {}),
         reviewed,
       }
       return { preview, action }

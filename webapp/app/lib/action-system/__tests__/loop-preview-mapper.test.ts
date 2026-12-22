@@ -44,7 +44,7 @@ function loopPreviewFixture(overrides: Partial<LoopTransactionPreview> = {}): Lo
     stepCount: 2,
     collateralFactor: 0.9,
     amounts: { borrowedUsd: 15_000, repaidUsd: 0, liquidityValueChangeUsd: 14_998, returnedUsd: 0 },
-    rates: { swapFeeApr: 0.08, borrowApr: 0.05 },
+    rates: { swapFeeApr: 0.08, borrowApy: 0.05 },
     executionCostUsd: 0.75,
     otherSymbol: "USDT",
     trade: {
@@ -95,7 +95,7 @@ describe("loop preview mappers", () => {
   it("warns when looping lowers Net APY below the unlevered fee APR", () => {
     // USDC / USDT at 1.1x: 0.79% at 1x falls to 0.34% because the borrow APR is above the fee APR.
     const lowering = loopPreviewFixture({
-      rates: { swapFeeApr: 0.0079, borrowApr: 0.0529 },
+      rates: { swapFeeApr: 0.0079, borrowApy: 0.0529 },
       before: { ...preview.before, netApy: 0.0079 },
       after: { ...preview.after, collateralValueUsd: 11_000, debtValueUsd: 1_000, leverage: 1.1, netApy: 0.0034 },
     })
@@ -179,7 +179,7 @@ describe("loop preview mappers", () => {
       "borrowing-power",
       "annual-earnings",
       "swap-fee-apr",
-      "borrow-apr",
+      "borrow-apy",
       "selling",
       "buying",
       "rate",

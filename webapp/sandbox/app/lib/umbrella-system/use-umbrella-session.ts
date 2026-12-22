@@ -4,6 +4,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { SESSION_CACHE_VERSION } from "@sandbox/app/lib/session-cache-version"
 import { safeReadParsed, safeRemoveItem, safeSetItem } from "@sandbox/app/lib/safe-local-storage"
 import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 
 export type UmbrellaMarketId = "gho" | "usdc" | "usdt" | "weth"
 export type UmbrellaActionKind = "stake" | "claim" | "startCooldown" | "unstake"
@@ -152,7 +153,23 @@ export type PersistUmbrellaAction = (args: {
   kind: UmbrellaActionKind
   marketId: UmbrellaMarketId
   amount: number
+  /** The fee rate the review showed (bps), so the ledger takes that fee (F2); absent for a cooldown. */
+  feeBps?: number
 }) => Promise<PersistUmbrellaActionResult>
+
+/** The Q-409 fee action of each Umbrella session action (`app/lib/umbrella/fees`); a cooldown moves nothing. */
+const UMBRELLA_SESSION_FEE_ACTION: Readonly<Record<UmbrellaActionKind, string | null>> = {
+  stake: "stake",
+  unstake: "unstake",
+  claim: "claimRewards",
+  startCooldown: null,
+}
+
+/** The fee rate (bps) the Umbrella form quotes for `kind`, 0 for a cooldown. */
+export function umbrellaSessionFeeBps(kind: UmbrellaActionKind): number {
+  const action = UMBRELLA_SESSION_FEE_ACTION[kind]
+  return action ? frontendFeeBps(action) : 0
+}
 
 /** Marks a Convex-backed session as pending so wallet metrics stay at zero until remote data arrives. */
 export const pendingUmbrellaPersistAction: PersistUmbrellaAction = async () => {
@@ -662,7 +679,8 @@ export function useUmbrellaSession({
         const intentId = `umbrella-${kind}-${marketId}-${timestamp}`
         let result: PersistUmbrellaActionResult
         try {
-          result = await persistAction({ intentId, kind, marketId, amount })
+          const feeBps = umbrellaSessionFeeBps(kind)
+          result = await persistAction({ intentId, kind, marketId, amount, ...(feeBps > 0 ? { feeBps } : {}) })
         } catch (error) {
           throw error instanceof Error ? error : new Error(String(error))
         }
@@ -704,7 +722,9 @@ export function useUmbrellaSession({
           .filter((t) => t.status !== "expired")
           .reduce((sum, t) => sum + t.amountUsd, 0)
 
-        if (kind === "stake" && amount > balance) throw new Error(`Insufficient ${market.symbol} balance`)
+        if (kind === "stake" && amount * (1 + umbrellaSessionFeeBps(kind) / 10_000) > balance + 1e-9) {
+          throw new Error(`Insufficient ${market.symbol} balance`)
+        }
         if (kind === "startCooldown") {
           if (amount > position.amount - activeCoolingUsd + 1e-9) {
             throw new Error(`Insufficient active ${market.symbol}`)
@@ -761,7 +781,10 @@ export function useUmbrellaSession({
         const nextLabels = trancheLabels(nextTranches, timestamp)
         const nextCoolingUsd = nextTranches.reduce((sum, t) => sum + t.amountUsd, 0)
 
-        const nextBalance = kind === "stake" ? balance - amount : kind === "unstake" ? balance + amount : balance
+        // The fee the form quotes, as the Convex ledger takes it: on top of a stake, out of an unstake (F2).
+        const feeRate = umbrellaSessionFeeBps(kind) / 10_000
+        const nextBalance =
+          kind === "stake" ? balance - amount * (1 + feeRate) : kind === "unstake" ? balance + amount * (1 - feeRate) : balance
         const nextPositionAmount =
           kind === "stake" ? position.amount + amount : kind === "unstake" ? position.amount - amount : position.amount
         const nextPositionValueUsd = nextPositionAmount * market.priceUsd

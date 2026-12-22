@@ -87,8 +87,8 @@ export type LoopTransactionPreview = {
   rates: {
     /** Trailing swap-fee APR of in-range liquidity, donations excluded (0..1). */
     swapFeeApr: number
-    /** Debt reserve borrow APR (0..1). */
-    borrowApr: number
+    /** The debt reserve's borrow cost as an APY (0..1), `LoopMarket.debt.borrowApy`: the rate Net APY is built on. */
+    borrowApy: number
   }
   /** One-time cost of this execution: the loop's own swap fees on the hook pool. */
   executionCostUsd: number
@@ -119,6 +119,8 @@ export type LoopTransactionPreview = {
   receives?: TokenFigure[]
   /** Whether the batch takes the LP NFT from the wallet first. */
   pledges?: boolean
+  /** What that LP is worth (USD), so "You send" states it beside the pair; absent when not known. */
+  pledgedUsd?: number
   reviewed: LoopReviewedCall | null
   /** The wallet prompts sending the reviewed call asks for, in order (`planLoopWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]
