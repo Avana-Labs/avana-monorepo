@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useMutation, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
@@ -10,6 +11,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { consumeEnterTestnetIntent, markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { gasAndTokensLanded, grantRows, holdsWholeGrant, missingRows } from "@/app/lib/onboarding/grant-progress"
+import { rememberLpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { fundTestnetWallet, useGrantLines, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
 import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
@@ -104,6 +106,9 @@ type QuestionStep = "personalize" | "dexSources" | "answered"
 /** How long the card waits to learn whether the wallet answered before; after it, the questions are skipped. */
 export const SAVED_ANSWERS_WAIT_MS = 4_000
 
+/** How long the done screen shows (its check mark, ring and line) before the app opens by itself. */
+export const ENTER_APP_AFTER_MS = 1_600
+
 /**
  * Why the setup failed, in the user's words: the server's coded reason when it gave one (an expired sign-in asks to sign
  * in again rather than retry), else the error's own message.
@@ -129,9 +134,14 @@ export function setupFailure(error: unknown): SetupFailure {
  * While the LPs arrive, the card asks the first onboarding's two questions (name, language, currency and theme, then
  * the DEXs the wallet uses) under the rail, which keeps following the funds; each is saved to the wallet's preferences
  * on Continue. A wallet that answered before goes straight to the done screen.
+ *
+ * The done screen opens the app by itself after a short moment, whether or not the last LPs have landed: the funding
+ * toast follows them in the app, with the same line. Only a grant the faucet could not finish keeps the wallet on the
+ * done screen, where it can try again or enter.
  */
 export function OnboardingFlow({ wallet, state }: { wallet: string | null; state: OnboardingGateState | null }) {
   const mode = useNetworkMode()
+  const router = useRouter()
   const beginAnalysis = useMutation(api.onboarding.beginAnalysis)
   const completeAnalysis = useMutation(api.onboarding.startAnalysis)
   const finishSetup = useMutation(api.onboarding.claim)
@@ -273,6 +283,25 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   }, [answeredBefore, complete, profile, question])
   const asking = complete && (question === "personalize" || question === "dexSources")
 
+  // The done screen: the wallet's name and DEXs, just given or saved before, greet it there and on the funding toast.
+  const finished = complete && question === "answered"
+  const greetingName = answers.name ?? saved?.name
+  const greetingDexSources = answers.dexSources ?? saved?.dexSources
+  const greeting = useMemo(() => ({ name: greetingName, dexSources: greetingDexSources }), [greetingDexSources, greetingName])
+  const canRetryMissing = Boolean(wallet) && (grant === "partial" || grant === "failed")
+  // A wallet that saw the faucet stop short stays on the done screen, also while its Try again runs: it enters by its
+  // own click.
+  const stayed = useRef(false)
+  useEffect(() => {
+    if (finished && canRetryMissing) stayed.current = true
+    if (!finished || stayed.current) return
+    rememberLpGreeting(greeting)
+    const timer = window.setTimeout(() => router.push("/"), ENTER_APP_AFTER_MS)
+    return () => window.clearTimeout(timer)
+    // The greeting as it stood when the done screen opened: a profile read landing later must not restart the wait.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRetryMissing, finished, router])
+
   return (
     <div className="w-full" data-onboarding-step={step} data-testid="onboarding-canvas">
       <TestnetWelcome
@@ -286,8 +315,9 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           getStarted()
         }}
         progress={entered ? grantRows(holdings, sending, missingRows(missing)) : null}
-        complete={complete && question === "answered"}
+        complete={finished}
         sending={sending}
+        greeting={greeting}
         questions={
           asking ? (
             <div key={question} className={styles.reveal}>
@@ -312,7 +342,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
             </div>
           ) : undefined
         }
-        onRetryMissing={wallet && (grant === "partial" || grant === "failed") ? () => void fund(wallet) : undefined}
+        onRetryMissing={wallet && canRetryMissing ? () => void fund(wallet) : undefined}
         noFaucet={grant === "unavailable"}
       />
     </div>

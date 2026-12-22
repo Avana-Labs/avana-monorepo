@@ -2,12 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import type { GrantHoldings } from "@/app/lib/onboarding/grant-progress"
+import { rememberLpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import {
   markEnterTestnetIntent,
   resetTestnetFundingForTests,
   testnetFundingState,
 } from "@/app/lib/onboarding/testnet-funding"
-import { OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
+import { ENTER_APP_AFTER_MS, OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
+import { TestnetFundingToast } from "../testnet-funding-toast"
 import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
 // The onboarding mutations, keyed by the api reference `useMutation` is called with.
@@ -67,6 +69,10 @@ vi.mock("@/app/components/display-preferences", () => ({
   useOptionalLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
 }))
 vi.mock("@/app/components/currency-flag", () => ({ CurrencyFlag: () => null }))
+const push = vi.fn()
+let pathname = "/onboarding"
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => pathname }))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => ({ wallet: WALLET }) }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s, language: "en" }) }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => mode }))
 vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
@@ -118,6 +124,8 @@ beforeEach(() => {
   holdings = undefined
   profile = ANSWERED_BEFORE
   profileReads.length = 0
+  pathname = "/onboarding"
+  rememberLpGreeting(null)
   readWallets.length = 0
   calls.length = 0
   resetTestnetFundingForTests()
@@ -320,8 +328,9 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
     expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
     await act(async () => releaseGrant())
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-    // The done screen: no navigation, its button opens the app.
+    // The done screen: its button opens the app, and it has not opened by itself yet.
     expect(await screen.findByRole("link", { name: "Enter the platform" })).toHaveAttribute("href", "/")
+    expect(push).not.toHaveBeenCalled()
     expect(screen.queryByRole("button", { name: "Enter the testnet" })).toBeNull()
 
     await act(async () => releaseGrant())
@@ -419,6 +428,9 @@ describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull())
     expect(screen.getByText("Your test funds are in your wallet.")).toBeInTheDocument()
     expect(claim).toHaveBeenCalledTimes(1)
+    // A wallet that saw the faucet stop short enters by its own click: the done screen never opens the app for it.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, ENTER_APP_AFTER_MS + 100)))
+    expect(push).not.toHaveBeenCalled()
   })
 
   it("lets the wallet in as soon as the faucet's lines say gas and tokens landed, before the wallet read", async () => {
@@ -561,6 +573,104 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// Josue, 21 Dec 2026: the done screen opens the app by itself, with or without the last LPs.
+describe("testnet onboarding: the done screen opens the app", () => {
+  const check = () => screen.getByTestId("onboarding-done-check")
+  const line = () => screen.getByRole("heading", { level: 1 }).nextElementSibling
+
+  /** Clicks through to the done screen with the given saved answers, the faucet still sending unless `landed`. */
+  async function untilDone(saved: typeof profile, landed = false) {
+    profile = saved
+    holdings = { gas: true, tokens: true, positions: landed }
+    const releaseGrant = landed ? () => undefined : holdGrant()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await screen.findByRole("link", { name: "Enter the platform" })
+    return releaseGrant
+  }
+
+  afterEach(() => vi.useRealTimers())
+
+  it("with every fund in: a check mark with its ring, then the app after a short moment", async () => {
+    await untilDone(ANSWERED_BEFORE, true)
+    await waitFor(() => expect(check()).toHaveAttribute("data-ring", "true"))
+    expect(line()).toHaveTextContent("Your test funds are in your wallet.")
+    expect(push).not.toHaveBeenCalled()
+    await act(async () => {
+      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
+    })
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith("/")
+  })
+
+  it("with LPs still coming: greets by name and DEX, and opens the app without waiting for them", async () => {
+    const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["curve", "uniswap"] } })
+    expect(line()).toHaveTextContent("Spoken like an LP, Ada. Your last Uniswap position is on its way.")
+    // No ring while something is still coming.
+    expect(check()).not.toHaveAttribute("data-ring")
+    await act(async () => {
+      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
+    })
+    expect(push).toHaveBeenCalledWith("/")
+    expect(testnetFundingState().status).toBe("funding")
+    await act(async () => releaseGrant())
+  })
+
+  it.each([
+    ["no DEX", { preferences: { name: "Ada" } }],
+    ["a DEX whose positions the faucet does not send", { preferences: { name: "Ada", dexSources: ["curve"] } }],
+    ["no name", { preferences: { dexSources: ["uniswap"] } }],
+  ])("says the plain line for a wallet with %s", async (_what, saved) => {
+    const releaseGrant = await untilDone(saved)
+    expect(line()).toHaveTextContent("One more second, your last LP is on its way.")
+    await act(async () => releaseGrant())
+  })
+
+  it("greets a new wallet with the answers it just gave", async () => {
+    profile = null
+    holdings = { gas: true, tokens: true, positions: false }
+    const releaseGrant = holdGrant()
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    fireEvent.change(await screen.findByLabelText("What should we call you?"), { target: { value: "Josue" } })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Uniswap" }))
+    expect(push).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await screen.findByRole("link", { name: "Enter the platform" })
+    expect(line()).toHaveTextContent("Spoken like an LP, Josue. Your last Uniswap position is on its way.")
+    await act(async () => releaseGrant())
+  })
+
+  it("carries the same line to the funding toast in the app, then the landed note", async () => {
+    const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["uniswap"] } })
+    await act(async () => {
+      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
+    })
+    cleanup()
+    pathname = "/"
+    render(<TestnetFundingToast />)
+    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Spoken like an LP, Ada. Your last Uniswap position is on its way.")
+    await act(async () => releaseGrant())
+    await waitFor(() => expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Your test funds are in your wallet."))
+  })
+
+  it("never asks questions or opens the app while the wallet waits for its gas and tokens", async () => {
+    profile = null
+    const releaseGrant = holdGrant()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await act(async () => {
+      vi.advanceTimersByTime(SAVED_ANSWERS_WAIT_MS + ENTER_APP_AFTER_MS)
+    })
+    expect(screen.getByTestId("testnet-welcome")).toHaveAttribute("data-state", "entering")
+    expect(push).not.toHaveBeenCalled()
+    await act(async () => releaseGrant())
   })
 })
 

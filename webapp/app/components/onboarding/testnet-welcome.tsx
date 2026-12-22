@@ -13,6 +13,7 @@ import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes
 import { grantLineLabel } from "@/app/lib/onboarding/grant-lines"
 import { GRANT_ROW_IDS, rowCount, withGrantLines, type GrantRowId, type GrantRowStatus, type GrantRows } from "@/app/lib/onboarding/grant-progress"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
+import { lastLpLine, type LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
 import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
@@ -367,6 +368,9 @@ const NOTHING_YET: GrantRows = { gas: "waiting", tokens: "pending", positions: "
  * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
  * that opens the app, with the LPs still on their way or missing under it. A failure says why in plain words, keeps the
  * list of what did arrive, and its button names the fix.
+ *
+ * The done screen (Josue, 21 Dec 2026): a ring opens out from the check mark once every fund is in; while the last LPs
+ * are still coming its line greets the wallet by its name and DEX (`lastLpLine`) and the wallet goes in all the same.
  */
 export function TestnetWelcome({
   mode,
@@ -381,6 +385,7 @@ export function TestnetWelcome({
   signing = false,
   questions,
   sending = false,
+  greeting = null,
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
@@ -404,8 +409,10 @@ export function TestnetWelcome({
    * card under the rail, which keeps following the funds.
    */
   questions?: ReactNode
-  /** The faucet is still sending: the rail under the questions keeps moving. */
+  /** The faucet is still sending: the rail under the questions keeps moving, and the done screen says more is coming. */
   sending?: boolean
+  /** The wallet's name and DEXs, for the done screen's line while its last LPs are still coming. */
+  greeting?: LpGreeting | null
 }) {
   const { t } = useTranslation()
   const network = mode && mode !== "sandbox" ? mode : null
@@ -420,12 +427,17 @@ export function TestnetWelcome({
 
   if (screen === "complete") {
     const missing = Boolean(onRetryMissing)
-    const arriving = !missing && Boolean(activeLine || liveLines.some((entry) => entry.phase === "queued"))
+    const arriving = !missing && Boolean(sending || activeLine || liveLines.some((entry) => entry.phase === "queued"))
+    const allIn = !missing && !arriving
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state="complete">
         <ProgressRail pct={100} />
         <div key="complete" className={styles.reveal}>
-          <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white">
+          <span
+            className={cn("flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white", allIn && styles.ring)}
+            data-testid="onboarding-done-check"
+            data-ring={allIn || undefined}
+          >
             <Check aria-hidden="true" className="size-6" strokeWidth={3} />
           </span>
           <Headline
@@ -434,7 +446,7 @@ export function TestnetWelcome({
               missing
                 ? t("Some LP positions did not arrive. Enter now, or try again.")
                 : arriving
-                  ? t("Your LP positions keep arriving after you enter.")
+                  ? lastLpLine(t, greeting)
                   : t("Your test funds are in your wallet.")
             }
           />
