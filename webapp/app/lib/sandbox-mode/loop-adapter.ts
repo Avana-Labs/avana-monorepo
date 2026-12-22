@@ -121,11 +121,20 @@ function metrics(collateralValueUsd: number, debtValueUsd: number, lt: number, s
   }
 }
 
-/** The engine's oracle price of a market's collateral token, else the market record's own. */
-export function sandboxCollateralPriceUsd(record: any, prices: readonly SandboxPriceRow[] | null | undefined): number {
+/**
+ * The engine's oracle price of a market's collateral token, else the market record's own. `lastKnown` values what the
+ * wallet already holds: a price the engine no longer acts on (older than 45 minutes) is still the last one it had, and
+ * the catalog's built-in price can be a third off, which showed as a jump in a loop's value.
+ */
+export function sandboxCollateralPriceUsd(
+  record: any,
+  prices: readonly SandboxPriceRow[] | null | undefined,
+  options: { lastKnown?: boolean } = {},
+): number {
   const symbol = String(record?.collateralAsset?.symbol ?? "").toLowerCase()
   const row = prices?.find((entry) => entry.symbol.toLowerCase() === symbol)
-  if (row && row.status !== "invalid" && Number.isFinite(row.priceUsd) && row.priceUsd > 0) return row.priceUsd
+  const usable = row && Number.isFinite(row.priceUsd) && row.priceUsd > 0
+  if (usable && (options.lastKnown || row.status !== "invalid")) return row.priceUsd
   return record?.collateralAsset?.priceUsd as number
 }
 
@@ -306,6 +315,7 @@ export function useSandboxLoopAdapter(
       return current
     }
     const priceOf = (record: any) => sandboxCollateralPriceUsd(record, latestPrices.current)
+    const heldPriceOf = (record: any) => sandboxCollateralPriceUsd(record, latestPrices.current, { lastKnown: true })
 
     /** The quote of an intent and the engine action it sends. */
     const quote = async (intent: LoopIntent) => {
@@ -432,8 +442,9 @@ export function useSandboxLoopAdapter(
       executeTransaction: (intent) => execute(intent),
       readPositions: async (walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]> => {
         const current = latest.current
-        if (!current || !walletRead) throw new Error("The Sandbox is still loading.")
-        return sandboxLoopPositions(current.state, walletId, markets, priceOf)
+        // Prices still on their way: a loop valued at the catalog's price would jump when the engine's arrive.
+        if (!current || !walletRead || latestPrices.current === undefined) throw new Error("The Sandbox is still loading.")
+        return sandboxLoopPositions(current.state, walletId, markets, heldPriceOf)
       },
       readLive: async () => null,
       openingBudgetUsd: (walletId: string, market: LoopMarket) => {
@@ -445,5 +456,5 @@ export function useSandboxLoopAdapter(
       },
     }
     // Rebuilt when the Sandbox positions, prices or wallet budget change, so the Loop session re-reads them.
-  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply), walletRead, budgetRead])
+  }, [positionsKey, pricesKey, prices === undefined, budgetKey, Boolean(multiply), walletRead, budgetRead])
 }

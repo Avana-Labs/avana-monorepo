@@ -17,7 +17,7 @@ import {
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import type { LoopActionType } from "@/app/lib/loop-system/contracts"
-import { SANDBOX_LOOP_MESSAGES, useSandboxLoopAdapter, type SandboxPriceRow } from "../loop-adapter"
+import { SANDBOX_LOOP_MESSAGES, sandboxCollateralPriceUsd, useSandboxLoopAdapter, type SandboxPriceRow } from "../loop-adapter"
 import { sandboxLoopMarkets } from "../loop-markets"
 import { SANDBOX_OPENING_PREFIX, sandboxAddingPosition } from "../loop-opening"
 
@@ -90,6 +90,29 @@ describe("before the Sandbox wallet is read", () => {
 
     view.rerender({ multiply: session({ walletBalancesUsd: { [SANDBOX_WALLET]: { [MARKET]: 5_556 } } }) })
     expect(view.result.current.openingBudgetUsd!(SANDBOX_WALLET, market)).toBe(5_556)
+    await expect(view.result.current.readPositions(SANDBOX_WALLET, [])).resolves.toEqual([])
+  })
+})
+
+// The catalog's own prices are far off the engine's (WBTC 65,000 against 45,128): one loop valued at them read $20K too big.
+describe("what a held loop is valued at", () => {
+  const record = { collateralAsset: { symbol: "WBTC", priceUsd: 65_000 } }
+  const session = { state: { markets: {}, positions: {}, walletBalancesUsd: { [SANDBOX_WALLET]: { [MARKET]: 5_556 } } } } as never
+
+  it("is the engine's last price even when it is too old to act on; a new action still gets the catalog's", () => {
+    const stale = [{ symbol: "WBTC", priceUsd: 45_128, status: "invalid" }]
+    expect(sandboxCollateralPriceUsd(record, stale, { lastKnown: true })).toBe(45_128)
+    expect(sandboxCollateralPriceUsd(record, stale)).toBe(65_000)
+    expect(sandboxCollateralPriceUsd(record, [{ symbol: "WBTC", priceUsd: 0, status: "invalid" }], { lastKnown: true })).toBe(65_000)
+    expect(sandboxCollateralPriceUsd(record, [{ symbol: "WBTC", priceUsd: 45_128 }])).toBe(45_128)
+  })
+
+  it("is not stated while the engine's prices are still on their way", async () => {
+    const view = renderHook(({ rows }: { rows: SandboxPriceRow[] | undefined }) => useSandboxLoopAdapter(session, rows), {
+      initialProps: { rows: undefined as SandboxPriceRow[] | undefined },
+    })
+    await expect(view.result.current.readPositions(SANDBOX_WALLET, [])).rejects.toThrow("still loading")
+    view.rerender({ rows: [] })
     await expect(view.result.current.readPositions(SANDBOX_WALLET, [])).resolves.toEqual([])
   })
 })
