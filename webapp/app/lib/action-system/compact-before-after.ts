@@ -33,6 +33,12 @@ export function compactBeforeAfter(before: string, after: string): { before: str
   const a = parseFigure(before)
   const b = parseFigure(after)
   if (!a || !b || a.usd !== b.usd || a.symbol !== b.symbol || (!a.usd && !a.symbol)) return { before, after }
-  const show = (figure: Figure) => `${figure.usd ? "$" : ""}${compactFigure(figure.amount)}`
+  // Compact figures that misstate the change ("20.00K → 19.99K GHO" for a 1 GHO deposit) give way to whole ones
+  // ("20,000 → 19,998.99 GHO"): the change is what the row is for.
+  const compactChange = Math.abs(parseFigure(compactFigure(a.amount))!.amount - parseFigure(compactFigure(b.amount))!.amount)
+  const change = Math.abs(a.amount - b.amount)
+  const misstated = Math.abs(compactChange - change) > change * 0.5
+  const whole = (amount: number) => (Math.floor(amount * 100 + 1e-6) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })
+  const show = (figure: Figure) => `${figure.usd ? "$" : ""}${misstated ? whole(figure.amount) : compactFigure(figure.amount)}`
   return { before: show(a), after: `${show(b)}${b.symbol ? ` ${b.symbol}` : ""}` }
 }

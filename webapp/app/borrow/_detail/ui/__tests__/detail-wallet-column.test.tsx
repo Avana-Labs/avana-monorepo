@@ -11,7 +11,7 @@ import { WalletBalanceCell } from "../detail-wallet-balances"
 const navigation = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, prefetch: vi.fn() }),
-  usePathname: () => "/borrow/markets/pool",
+  usePathname: () => "/borrow/collateral/pool",
   useSearchParams: () => new URLSearchParams(),
 }))
 

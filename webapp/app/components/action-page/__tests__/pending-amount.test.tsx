@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/gho" }))
+const navigation = vi.hoisted(() => ({ pathname: "/hub/assets/gho" }))
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
 
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
@@ -121,7 +121,7 @@ function Rail({ testId }: { testId: string }) {
 // A13: a tab picked on the sidebar drawn before the session stays picked on the session's copy that replaces it.
 describe("the detail sidebar's tab", () => {
   it("switches at once and is shared by every copy of the sidebar on the page", () => {
-    navigation.pathname = "/lend/markets/rail-tab"
+    navigation.pathname = "/hub/assets/rail-tab"
     const view = render(<Rail testId="first" />)
     fireEvent.click(screen.getByTestId("first"))
     expect(screen.getByTestId("first").dataset.tab).toBe("withdraw")
@@ -138,7 +138,7 @@ describe("the detail sidebar's tab", () => {
   })
 
   it("opens on the default tab on a new visit", () => {
-    navigation.pathname = "/lend/markets/rail-visit"
+    navigation.pathname = "/hub/assets/rail-visit"
     const first = render(<Rail testId="rail" />)
     fireEvent.click(screen.getByTestId("rail"))
     first.unmount()

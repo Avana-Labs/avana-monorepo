@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  usePathname: () => "/borrow/markets/uni-v3-weth-usdc",
+  usePathname: () => "/borrow/collateral/uni-v3-weth-usdc",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
@@ -136,7 +136,7 @@ const listing = vi.fn(async (query: unknown) =>
 
 function renderPledge() {
   return render(
-    <BorrowActionPageClient kind="supply" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />,
+    <BorrowActionPageClient kind="supply" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />,
   )
 }
 
@@ -273,7 +273,7 @@ describe("Pledge before the wallet's LP is read", () => {
 describe("Remove collateral", () => {
   it("starts at 0%, not the whole pledged position", async () => {
     state.session = sessionWith({ pledged: true })
-    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
@@ -287,13 +287,13 @@ describe("Remove collateral", () => {
     const first = account.collateralPositions[0]!
     account.collateralPositions = [first, { ...first, id: "position-2", positionKey: `0x${"0".repeat(63)}2` }]
     state.session = session
-    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
     await act(async () => undefined)
 
     expect(screen.queryByText("Multiple positions")).toBeNull()
     expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
       "href",
-      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/markets/${SLUG}`)}`,
+      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
     )
   })
 })

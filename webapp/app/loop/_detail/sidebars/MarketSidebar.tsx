@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  ActionLoadingDebtSymbolContext,
+  ActionLoadingSymbolsContext,
+} from "@/app/components/action-page/action-session-loading"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveLoopAction } from "@/app/components/action-page/responsive-loop-action"
@@ -38,6 +42,8 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
   const [tab, setTab] = useDetailRailTab<SidebarTab>("loop", LOOP_TAB_IDS)
 
   return (
+    <ActionLoadingSymbolsContext.Provider value={[detail.market.token0.symbol, detail.market.token1.symbol]}>
+    <ActionLoadingDebtSymbolContext.Provider value={detail.market.debt?.symbol ?? null}>
     <DetailRailFrame
       items={LOOP_TAB_ITEMS}
       tab={tab}
@@ -70,5 +76,7 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
         />
       ) : null}
     </DetailRailFrame>
+    </ActionLoadingDebtSymbolContext.Provider>
+    </ActionLoadingSymbolsContext.Provider>
   )
 }

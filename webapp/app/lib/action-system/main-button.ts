@@ -9,12 +9,14 @@
  * - blocked: gray, disabled, why it can't run, from `status-lines.ts` ("Insufficient GHO", "Deposits paused").
  * - step: cyan, enabled, names the step that comes first and does it ("Switch to Sepolia"). A form's own next step
  *   before any amount ("Get LP", "Swap for AAVE") is gray like Swap's neutral button, still pressable (Josue, 17 Dec).
- * - working: cyan with a spinner, disabled ("Getting quote…", "Processing…").
+ * - working: cyan with a spinner, disabled ("Processing…").
+ *   A quote that is loading never shows here: the button keeps the action and its amount and ignores presses until the
+ *   quote is in (Josue, 22 Dec: no "Getting quote…" flashing while the slider or the token changes).
  * - retry: cyan, enabled, "Try again", only when retrying can work (a quote that timed out, a read that failed).
  * - warning: amber, enabled, the action plus its risk ("Swap · 6% impact", "Borrow · Risky").
  */
 export type MainButtonState =
-  | { kind: "ready"; label: string; onClick?: () => void; href?: string }
+  | { kind: "ready"; label: string; onClick?: () => void; href?: string; refreshing?: boolean }
   | { kind: "input" }
   | { kind: "blocked"; reason: string }
   | { kind: "step"; label: string; onClick?: () => void; href?: string; external?: boolean; iconSrc?: string; muted?: boolean }
@@ -105,7 +107,7 @@ export function mainButtonState(o: {
   if (o.retry) return { kind: "retry", onClick: o.retry }
   if (o.reason) return { kind: "blocked", reason: o.reason }
   if (o.needsAmount) return { kind: "input" }
-  if (o.quoting) return { kind: "working", label: MAIN_BUTTON_LABELS.gettingQuote }
+  if (o.quoting) return { kind: "ready", ...o.action, refreshing: true }
   if (o.risk) return { kind: "warning", label: o.action.label, risk: o.risk, onClick: o.action.onClick, href: o.action.href }
   return { kind: "ready", ...o.action }
 }

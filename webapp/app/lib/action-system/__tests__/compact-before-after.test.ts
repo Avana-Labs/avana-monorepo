@@ -30,4 +30,8 @@ describe("compactBeforeAfter", () => {
     expect(compactBeforeAfter("0%", "40.00%")).toEqual({ before: "0%", after: "40.00%" })
     expect(compactBeforeAfter("1.00x", "3.80x")).toEqual({ before: "1.00x", after: "3.80x" })
   })
+
+  it("shows whole figures when compact ones would misstate the change", () => {
+    expect(compactBeforeAfter("20,000 GHO", "19,998.999 GHO")).toEqual({ before: "20,000", after: "19,998.99 GHO" })
+  })
 })

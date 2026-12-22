@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/com
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
+import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -180,8 +181,17 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
                 tone.pill,
               )}
             >
-              <StatusIcon className={cn("size-3.5", spin)} />
-              {t(data.statusLabel ?? "Confirmed")}
+              {data.tone === undefined || data.tone === "confirmed" ? (
+                // Confirmed: the tick draws itself on and the pill pops, once, as the receipt lands.
+                <span className={cn("inline-flex", animate && "check-pop")} data-checked="true">
+                  <DrawnCheck drawn drawIn={animate} className="size-3.5" strokeWidth={3} />
+                </span>
+              ) : (
+                <StatusIcon className={cn("size-3.5", spin)} />
+              )}
+              <span key={data.statusLabel ?? "Confirmed"} className={cn(animate && "text-swap-in")}>
+                {t(data.statusLabel ?? "Confirmed")}
+              </span>
             </div>
             {explorerHref ? (
               <a

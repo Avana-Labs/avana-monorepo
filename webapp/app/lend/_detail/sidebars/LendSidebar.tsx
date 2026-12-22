@@ -1,5 +1,7 @@
 "use client"
 
+import * as React from "react"
+import { ActionLoadingSymbolsContext } from "@/app/components/action-page/action-session-loading"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { ResponsiveLendAction } from "@/app/components/action-page/responsive-lend-action"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
@@ -36,10 +38,14 @@ export function LendSidebar({ detail, className }: Props) {
 /** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
 function LendActionRail({ detail, className }: Props) {
   const marketId = detail.row.marketId
-  const closeHref = `/lend/markets/${marketId}`
+  const closeHref = `/hub/assets/${marketId}`
   const [tab, setTab] = useDetailRailTab<SidebarTab>("deposit", LEND_TAB_IDS)
+  // A row read before its asset is hydrated has no symbol yet: the loading card then shows no token.
+  const symbol = (detail.row.asset as { symbol?: string } | undefined)?.symbol
+  const loadingSymbols = React.useMemo(() => (symbol ? [symbol] : []), [symbol])
 
   return (
+    <ActionLoadingSymbolsContext.Provider value={loadingSymbols}>
     <DetailRailFrame items={LEND_TAB_ITEMS} tab={tab} onTabChange={setTab} ariaLabel="Lend actions" className={className}>
       {/* Keyed per tab so each form mounts fresh. Unkeyed, React reused one instance: after a
           failed deposit the Withdraw tab inherited the amount and the "error" stage, whose
@@ -52,5 +58,6 @@ function LendActionRail({ detail, className }: Props) {
         <SidebarSwapAction key="swap" symbols={[detail.row.asset.symbol]} returnHref={closeHref} />
       )}
     </DetailRailFrame>
+    </ActionLoadingSymbolsContext.Provider>
   )
 }

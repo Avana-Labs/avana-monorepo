@@ -151,9 +151,9 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     // The ruler holds the loop's own leverage: the top-up keeps it.
     expect(intent.targetLeverage).toBe(1.5)
 
-    // The quoted loop's collateral and leverage replace the position's own once the quote lands.
-    await waitFor(() => expect(screen.getByText("Total collateral: $101,158.55")).toBeInTheDocument())
-    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 3\.80x/)
+    // Once the quote lands both read "current → quoted": short collateral figures, the leverage from the loop's own.
+    await waitFor(() => expect(screen.getByText("Total collateral: $40.2K → $101.2K")).toBeInTheDocument())
+    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 1\.50x → 3\.80x/)
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 
@@ -161,7 +161,15 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
     fireEvent.change(screen.getByRole("textbox", { name: "Add collateral amount" }), { target: { value: "5000" } })
-    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toBeEnabled(), { timeout: 2_000 })
+    // The estimate shows at once with the button ignoring presses ("refreshing"); Review opens on the quote.
+    await waitFor(
+      () => {
+        const button = screen.getByTestId("action-footer-primary")
+        expect(button).toBeEnabled()
+        expect(button).not.toHaveAttribute("data-look", "refreshing")
+      },
+      { timeout: 2_000 },
+    )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!

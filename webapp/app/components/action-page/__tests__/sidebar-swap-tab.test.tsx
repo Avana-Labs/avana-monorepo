@@ -43,7 +43,7 @@ function renderTab(symbols: string[], balances: Record<string, number>) {
   return render(
     <TokenPricesContext.Provider value={PRICES}>
       <SwapSessionContext.Provider value={sandboxSwapSession(balances)}>
-        <SidebarSwapAction symbols={symbols} returnHref="/lend/markets/test" />
+        <SidebarSwapAction symbols={symbols} returnHref="/hub/assets/test" />
       </SwapSessionContext.Provider>
     </TokenPricesContext.Provider>,
   )
@@ -124,17 +124,18 @@ describe("a detail page's Swap tab", () => {
   })
 
   // C23: once the quote is in, one collapsed row under the form; the review keeps its own summary.
-  it("shows the collapsed quote row only after a quote, opening to the four rows", async () => {
+  it("shows the collapsed quote row only after a quote, opening to the three rows", async () => {
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     const toggle = await screen.findByTestId("swap-quote-summary-toggle")
-    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH(\s*\$[\d.,]+)?$/)
+    // One line: conversion · Avana fee · gas.
+    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH\s*·\s*Avana fee \$[\d.,]+(\s*·\s*\$[\d.,]+)?$/)
     fireEvent.click(toggle)
     const rows = within(screen.getByTestId("swap-quote-summary-details"))
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
+    expect(rows).toEqual(["Price impact", "Max slippage", "Provider"])
     expect(within(screen.getByTestId("swap-quote-summary-details")).getByTestId("metric-provider")).toHaveTextContent(
       "Sandbox",
     )
@@ -165,7 +166,8 @@ describe("a detail page's Swap tab", () => {
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     await waitFor(() => expect(screen.getByLabelText("Buy")).not.toHaveValue("0"))
     expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value)).toBeGreaterThan(0)
-    expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready")
+    // The button reads "refreshing" (ignores presses) until the firm quote lands, then turns ready by itself.
+    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready"))
     expect(screen.queryByText("Try again")).toBeNull()
   })
 })

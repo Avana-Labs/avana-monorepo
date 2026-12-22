@@ -123,8 +123,9 @@ export function ActionPageShell({
           </div>
         ) : null}
 
-        {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col gap-1")}>
+        {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. On desktop
+            an action's distortion wave stays in here (`actionWaveSurface`); the nearest card around it wins. */}
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-1")} data-wave-surface="">
           <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
         </div>
 

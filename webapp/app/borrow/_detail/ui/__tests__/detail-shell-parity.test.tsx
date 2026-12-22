@@ -179,12 +179,12 @@ describe("detail shell identity row", () => {
       <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />,
     ],
     [
-      "/lend/markets/gho",
+      "/hub/assets/gho",
       "lend-market-detail-skeleton",
       <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />,
     ],
     [
-      "/borrow/markets/weth-usdt",
+      "/borrow/collateral/weth-usdt",
       "borrow-pool-detail-skeleton",
       <PoolHeroIdentity key="pool" detail={poolDetail} className="pb-0" />,
     ],
@@ -490,8 +490,8 @@ describe("detail Loop title (M24)", () => {
     expect(shellTitle("/loop/markets/btc-usdc--usdc", "loop-market-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])
-    expect(shellTitle("/lend/markets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
-    expect(shellTitle("/borrow/markets/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
+    expect(shellTitle("/hub/assets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
+    expect(shellTitle("/borrow/collateral/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])
   })

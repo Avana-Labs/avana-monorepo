@@ -36,6 +36,7 @@ export function ActionWorkspaceTabs({
         const action = item.action ?? item.id
         return {
           ...item,
+          ...(withIcons ? { ariaLabel: label } : {}),
           label: withIcons ? (
             <span className="inline-flex items-center gap-2.5">
               <ActionIcon label={action} className="size-5" />

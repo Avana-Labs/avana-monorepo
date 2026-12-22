@@ -22,6 +22,7 @@ export function ResponsiveBorrowAction({
   label,
   sidebar = false,
   lpPairSymbols,
+  assetSymbol,
 }: {
   kind: BorrowActionKind
   market?: string
@@ -32,6 +33,8 @@ export function ResponsiveBorrowAction({
   sidebar?: boolean
   /** The pool's token0 and token1 symbols, so the LP pill shows the pair's icons before the session has the market. */
   lpPairSymbols?: readonly [string, string]
+  /** The page's own asset ("GHO"), so its pill names it before the session has resolved it, never "Select token". */
+  assetSymbol?: string
 }) {
   return (
     <ResponsiveDetailAction
@@ -54,6 +57,7 @@ export function ResponsiveBorrowAction({
         initialAssetId={asset}
         initialAmount={amount}
         lpPairSymbols={lpPairSymbols}
+        assetSymbolHint={assetSymbol}
       />
     </ResponsiveDetailAction>
   )

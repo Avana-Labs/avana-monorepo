@@ -5,12 +5,15 @@ import { useMediaQuery } from "@/app/lib/use-media-query"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import {
+  ActionLoadingCollateralContext,
+  ActionLoadingCostContext,
   ActionLoadingLabelContext,
   ActionLoadingPanel,
   ActionLoadingVerbContext,
   LoopLoadingPanel,
 } from "@/app/components/action-page/action-session-loading"
 import { PendingAmountScopeContext } from "@/app/components/action-page/pending-amount"
+import { restingCostAction } from "@/app/components/action-page/action-cost-line"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { getActionDescriptor, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
 
@@ -57,10 +60,16 @@ export function ResponsiveDetailAction({
 
   // The amount typed while the form waits is kept per action (A13): a sidebar's tabs share the page's route.
   const scope = `${product}:${kind}:${asset ?? market ?? ""}`
+  // Borrow's collateral card leads its amount; Repay's sits under it. The waiting form keeps the same boxes (no flicker).
+  const collateralPlace = product === "borrow" && kind === "borrow" ? "above" : product === "borrow" && kind === "repay" ? "below" : null
+  // The waiting form's fee and gas line, as the loaded form draws it under its button.
+  const cost = restingCostAction(product, kind)
 
   if (sidebar && (!viewportKnown || (isDesktop && !session))) {
     return (
       <PendingAmountScopeContext.Provider value={scope}>
+        <ActionLoadingCollateralContext.Provider value={collateralPlace}>
+        <ActionLoadingCostContext.Provider value={cost}>
         <DetailSidebarActionCard>
           {/* Loop's form has three boxes: one card here moved its button 250px up and back (S7-110). */}
           {product === "loop" && (kind === "loop" || kind === "deleverage" || kind === "close") ? (
@@ -69,6 +78,8 @@ export function ResponsiveDetailAction({
             <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
           )}
         </DetailSidebarActionCard>
+        </ActionLoadingCostContext.Provider>
+        </ActionLoadingCollateralContext.Provider>
       </PendingAmountScopeContext.Provider>
     )
   }
@@ -91,7 +102,11 @@ export function ResponsiveDetailAction({
     <PendingAmountScopeContext.Provider value={scope}>
       <ActionLoadingLabelContext.Provider value={placeholderLabel}>
         <ActionLoadingVerbContext.Provider value={verb}>
-          {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+          <ActionLoadingCollateralContext.Provider value={collateralPlace}>
+            <ActionLoadingCostContext.Provider value={cost}>
+              {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+            </ActionLoadingCostContext.Provider>
+          </ActionLoadingCollateralContext.Provider>
         </ActionLoadingVerbContext.Provider>
       </ActionLoadingLabelContext.Provider>
     </PendingAmountScopeContext.Provider>

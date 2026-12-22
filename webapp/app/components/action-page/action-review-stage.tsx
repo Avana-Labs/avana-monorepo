@@ -192,6 +192,7 @@ export function ActionReviewStage({
         }
         primaryPending={primaryPending}
         sticky
+        hold
       />
 
       {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}

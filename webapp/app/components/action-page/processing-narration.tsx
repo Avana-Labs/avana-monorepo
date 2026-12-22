@@ -1,7 +1,7 @@
 "use client"
 
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
-import { Check, ExternalLink, LoaderCircle } from "@/app/components/icons"
+import { ExternalLink, LoaderCircle } from "@/app/components/icons"
 import { shortReceiptHash } from "@/app/components/action-page/transaction-receipt"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/routers/wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { DrawnCheck } from "@/app/components/motion/drawn-check"
 
 /**
  * The processing stage narrates its (synthetic) work like a reasoning stream — one
@@ -179,7 +180,10 @@ function NarrationLine({ done, children }: { done: boolean; children: ReactNode 
       )}
     >
       {done ? (
-        <Check className="size-4 shrink-0 text-brand" aria-hidden />
+        // The step's spinner gives way to a tick that draws itself on.
+        <span className="check-pop inline-flex" data-checked="true">
+          <DrawnCheck drawn drawIn className="size-4 shrink-0 text-brand" />
+        </span>
       ) : (
         <LoaderCircle className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
       )}

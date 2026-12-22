@@ -219,8 +219,9 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    // The health factor reads on the closed line under the button; its bar opens with the chevron.
-    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("HF")
+    // The closed line is only the cost; the health factor's bar opens with the chevron.
+    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("Avana fee")
+    expect(screen.getByTestId("action-details-closed")).not.toHaveTextContent("HF")
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     const card = screen.getByTestId("action-health-factor-card")
     expect(within(card).getByTestId("action-health-factor-bar")).toBeInTheDocument()
@@ -321,7 +322,11 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByText("Action unavailable")).toBeNull()
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
-    expect(container.lastElementChild).toBe(cta)
+    // Only the cost line's held, empty 20px slot follows the button.
+    const tail = container.lastElementChild
+    expect(tail).toHaveClass("min-h-5")
+    expect(tail).toBeEmptyDOMElement()
+    expect(tail?.previousElementSibling).toBe(cta)
   })
 
   // Spec decision 5: a wallet on another chain sees the switch first, on every card, from the first screen.

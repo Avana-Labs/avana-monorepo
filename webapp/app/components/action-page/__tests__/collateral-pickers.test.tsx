@@ -149,7 +149,8 @@ describe("C15 Borrow pickers, chain accounts", () => {
 
   it.each([
     ["remove", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
-    ["claim", [CHAIN_MARKETS.large.slug], CHAIN_MARKETS.large.slug],
+    // Collect lists every pledge, the one with fees first.
+    ["claim", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
     ["repay", [CHAIN_MARKETS.small.slug], CHAIN_MARKETS.small.slug],
   ] as const)("%s lists only what the wallet holds there, largest first, and opens on the largest", async (kind, order, first) => {
     await renderAction(borrowState, kind)

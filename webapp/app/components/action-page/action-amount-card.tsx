@@ -677,8 +677,11 @@ export function ActionFooter({
   primaryDisabled,
   primaryPending,
   sticky = false,
+  hold = false,
   className,
 }: {
+  /** The primary sends the transaction: one click, with the wave (`ActionMainButton`'s `hold`). */
+  hold?: boolean
   primaryLabel: string
   /** Token ticker for the "Insufficient {symbol}" CTA — interpolated after
    *  translation so the label localizes while the ticker stays verbatim. */
@@ -709,6 +712,7 @@ export function ActionFooter({
       secondary={secondaryLabel === null ? null : { label: secondaryLabel, onClick: onSecondary, href: secondaryHref }}
       sticky={sticky}
       framed
+      hold={hold}
       className={className}
     />
   )

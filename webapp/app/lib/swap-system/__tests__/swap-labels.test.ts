@@ -29,7 +29,8 @@ describe("the swap card's main button", () => {
     expect(look({ hasBalance: false })).toEqual(["blocked", "Insufficient {symbol}"])
     expect(look({ amountMissing: true })).toEqual(["input", undefined])
     expect(look({ restriction: "Minimum 0.001 ETH" })).toEqual(["blocked", "Minimum 0.001 ETH"])
-    expect(look({ quoteState: "loading", quoteReady: false })).toEqual(["working", "Getting quote…"])
+    // A loading quote keeps the action on the button (no "Getting quote…" flash).
+    expect(look({ quoteState: "loading", quoteReady: false })).toEqual(["ready", "Swap 1 ETH"])
     expect(look({ quoteState: "unsupported", quoteReady: false })).toEqual(["blocked", "Pair unavailable"])
     expect(look({ quoteState: "error", quoteReady: false })[0]).toBe("retry")
     expect(look({ priceImpactPct: 6 })).toEqual(["warning", "Swap 1 ETH"])

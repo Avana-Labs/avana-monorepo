@@ -20,7 +20,10 @@ vi.mock("@/app/components/action-page/responsive-lend-action", () => ({
 vi.mock("@/app/components/action-page/responsive-borrow-action", () => ({
   ResponsiveBorrowAction: ({ kind }: { kind: string }) => <div data-testid={`borrow-${kind}`} />,
 }))
-vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => null }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useBorrowSessionContextOptional: () => null,
+  useOptionalAvanaSessions: () => null,
+}))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: null, isSignedIn: false }) }))
 vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (v: number) => `$${v}` }) }))
 

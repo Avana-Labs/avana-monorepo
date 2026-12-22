@@ -152,6 +152,7 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
   const equityBefore = equity(quote.before.collateralValueUsd, quote.before.debtValueUsd)
   const equityAfter = quote.allowed ? equity(quote.after.collateralValueUsd, quote.after.debtValueUsd) : equityBefore
   const closing = quote.intent.actionType === "close"
+  const moved = (before: string, after: string) => (before === after ? after : `${before} → ${after}`)
   return [
     {
       id: "review-collateral",
@@ -160,13 +161,13 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
       before: collateralBefore,
       after: collateralAfter,
     },
-    { id: "review-debt", label: "Debt", value: debtAfter, before: debtBefore, after: debtAfter },
+    { id: "review-debt", label: "Debt", value: moved(debtBefore, debtAfter), before: debtBefore, after: debtAfter },
     // A Close hands the equity back as the LP: "Net equity $1,978.44 → $0.00" read as losing it (S7-32).
     ...(closing
       ? []
       : [
-          { id: "review-leverage", label: "Leverage", value: leverageAfter, before: leverageBefore, after: leverageAfter },
-          { id: "review-equity", label: "Net equity", value: equityAfter, before: equityBefore, after: equityAfter },
+          { id: "review-leverage", label: "Leverage", value: moved(leverageBefore, leverageAfter), before: leverageBefore, after: leverageAfter },
+          { id: "review-equity", label: "Net equity", value: moved(equityBefore, equityAfter), before: equityBefore, after: equityAfter },
         ]),
   ]
 }
@@ -407,7 +408,7 @@ export function LoopActionPageClient({
   // factor follow the slider at once (S7-27, S7-28). Sandbox quotes land within a frame.
   const estimate = useMemo(
     () =>
-      sandbox || quoteCurrent || !requested || !market || !position
+      quoteCurrent || !requested || !market || !position
         ? null
         : estimateLoopPreview(session.createIntent(requested), market, position),
     [market, position, quoteCurrent, requested, sandbox, session.createIntent],
@@ -586,9 +587,9 @@ export function LoopActionPageClient({
           setExpiredUi(null)
           setPriceAck(false)
         })
-        .catch(() => {
-          if (!cancelled) setQuoted(null)
-        })
+        // A failed re-quote keeps the last review on screen (its key no longer matches, so Review stays disabled):
+        // a session refresh must never blank the review block (owner, 22 Dec).
+        .catch(() => undefined)
     }, QUOTE_DEBOUNCE_MS)
     return () => {
       cancelled = true
@@ -1063,6 +1064,7 @@ export function LoopActionPageClient({
             ? realPosition.leverage
             : undefined
       }
+      leverageBefore={kind === "loop" && realPosition && !openingNew ? realPosition.leverage : undefined}
       currentDebt={kind !== "loop" || !quote?.allowed}
       empty={loopNeutral}
       footer={debtFooter}
@@ -1081,17 +1083,26 @@ export function LoopActionPageClient({
   ) : null
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
   // A top-up states the loop's collateral under the field: as it stands, then as the quoted loop leaves it.
+  // Projected, it reads "current → projected"; at the current leverage just the current figure.
+  const addingCollateralNow = adding && realPosition ? formatActionUsd(realPosition.collateralValueUsd, { exact: true }) : ""
+  const addingCollateralAfter =
+    adding && realPosition && quote?.allowed && quoteCurrent
+      ? formatActionUsd(quote.after.collateralValueUsd, { exact: true })
+      : addingCollateralNow
   const addingUsdLabel =
     adding && realPosition
-      ? `${t("Total collateral")}: ${formatActionUsd(
-          quote?.allowed && quoteCurrent ? quote.after.collateralValueUsd : realPosition.collateralValueUsd,
-          { exact: true },
-        )}`
+      ? `${t("Total collateral")}: ${
+          addingCollateralAfter === addingCollateralNow
+            ? addingCollateralNow
+            : // Short figures, so both fit the line beside the balance ("$30.1K → $42.3K", not cut off mid-figure).
+              `${formatActionUsd(realPosition.collateralValueUsd, { compact: true })} → ${formatActionUsd(quote!.after.collateralValueUsd, { compact: true })}`
+        }`
       : undefined
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
+  // Neutral, the ruler stands at the position's own leverage (never its 1x start): a 1.50x loop opened at 1x.
   const rulerValue = loopNeutral
-    ? String(leverageMin)
+    ? defaultLoopLeverage || String(leverageMin)
     : parsePositiveActionAmount(leverage) != null
       ? leverage
       : kind === "deleverage"
@@ -1284,7 +1295,8 @@ export function LoopActionPageClient({
           amountRequired={openingNew || repaying || (reading && kind === "deleverage") ? true : adding ? false : undefined}
           displayAmount={takesAmount ? undefined : collateralValue || "0"}
           amountUsdLabel={
-            openingNew ? openUsdLabel : adding ? addingUsdLabel : position || kind === "close" ? "" : formatActionUsd(0, { exact: true })
+            // With no loop held, Close keeps the "$0.00" line Deleverage shows, so switching tabs moves nothing (Josue, 22 Dec).
+            openingNew ? openUsdLabel : adding ? addingUsdLabel : position ? "" : formatActionUsd(0, { exact: true })
           }
           onAmountChange={(value) => {
             if (!takesAmount) return

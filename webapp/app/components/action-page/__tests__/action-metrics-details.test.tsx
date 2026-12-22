@@ -108,7 +108,8 @@ describe("What the wallet moves", () => {
 })
 
 describe("ActionDetailsLine", () => {
-  it("states the headline, the health factor and the network cost on one closed line; the chevron opens the rest", () => {
+  // 22 Dec: the closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
+  it("states only the Avana fee and the network cost on the closed line; the chevron opens the rest", () => {
     render(
       <ActionDetailsLine
         rows={[
@@ -120,16 +121,17 @@ describe("ActionDetailsLine", () => {
       />,
     )
     const closed = screen.getByTestId("action-details-closed")
-    expect(closed).toHaveTextContent("4.20%")
-    expect(closed).toHaveTextContent("HF 1.85")
+    expect(closed).toHaveTextContent("Avana fee $0.10")
     expect(closed).toHaveTextContent("$0.29")
-    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
+    expect(closed).not.toHaveTextContent("4.20%")
+    expect(closed).not.toHaveTextContent("HF")
     fireEvent.click(screen.getByTestId("action-details-toggle"))
-    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-borrow-apr")).toHaveTextContent("4.20%")
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
+    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
   })
 
-  it("shortens a long name instead of cutting it: \"Collateral fact…\" reads CF, on a line that wraps (S7-127)", () => {
+  it("keeps a non-conversion rate off the one closed line, whose fee and gas never truncate", () => {
     render(
       <ActionDetailsLine
         rows={[
@@ -140,9 +142,11 @@ describe("ActionDetailsLine", () => {
       />,
     )
     const closed = screen.getByTestId("action-details-closed")
-    expect(closed).toHaveTextContent("CF 90.00%")
-    expect(closed).not.toHaveTextContent("Collateral factor")
-    expect(closed.className).toContain("flex-wrap")
-    expect(closed.innerHTML).not.toMatch(/truncate|text-ellipsis|line-clamp/)
+    expect(closed).toHaveTextContent("~ $0.93 · 0.0006 ETH")
+    expect(closed).not.toHaveTextContent("90.00%")
+    expect(closed.className).toContain("flex-nowrap")
+    expect(closed.innerHTML).not.toMatch(/truncate/)
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
+    expect(screen.getByTestId("metric-collateral-factor")).toHaveTextContent("90.00%")
   })
 })

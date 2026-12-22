@@ -252,10 +252,13 @@ export function HeroChartPlaceholder({
   figure,
   ranges,
   activeRange = "1M",
+  metricTabs,
 }: {
   figure?: ReactNode
   ranges: readonly ChartRangeOption[]
   activeRange?: ChartRangeOption
+  /** The page's own chart tabs (a Borrow asset page leads with its Spoke's borrows); Deposited / Borrowed / Utilization by default. */
+  metricTabs?: readonly string[]
 }) {
   const { t } = useTranslation()
   return (
@@ -280,7 +283,7 @@ export function HeroChartPlaceholder({
         <ChartFramePlaceholder />
       </div>
       <div className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}>
-        <MetricTabsCopy tabs={[t("Deposited"), t("Borrowed"), t("Utilization")]} />
+        <MetricTabsCopy tabs={(metricTabs ?? ["Deposited", "Borrowed", "Utilization"]).map((tab) => t(tab))} />
         <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
       </div>
     </div>

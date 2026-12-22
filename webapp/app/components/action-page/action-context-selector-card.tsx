@@ -14,6 +14,7 @@ export function ActionContextSelectorCard({
   borrowSymbol,
   onClick,
   switchable = true,
+  placeholder = false,
 }: {
   label: string
   value: string
@@ -23,6 +24,8 @@ export function ActionContextSelectorCard({
   onClick: () => void
   /** False once the choice is locked in (Review onward): no chevron, not clickable. */
   switchable?: boolean
+  /** No pool picked: a "Select Pool" pill, never a bare "LP" badge beside a "0". */
+  placeholder?: boolean
   /** Retained for call-site compatibility; the card now matches SwapStyleField
    *  padding/label in every layout so the collateral card is flush with the
    *  amount fields around it. */
@@ -50,9 +53,17 @@ export function ActionContextSelectorCard({
           style={{ containerType: "inline-size" }}
           className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
         >
-          <div className="min-w-0 flex-1 break-words text-[clamp(0.95rem,7cqi,2rem)] font-normal leading-none tracking-[-0.04em] text-foreground min-[361px]:truncate">
+          <div
+            className={`min-w-0 flex-1 break-words text-[clamp(0.95rem,7cqi,2rem)] font-normal leading-none tracking-[-0.04em] min-[361px]:truncate ${placeholder ? "text-muted-foreground/60" : "text-foreground"}`}
+          >
             {value}
           </div>
+          {placeholder ? (
+            <div className={assetPillClass({ empty: true, locked: !switchable })}>
+              <span>{t("Select Pool")}</span>
+              {switchable ? <PillChevron onBrand /> : null}
+            </div>
+          ) : (
           <div className={assetPillClass({ empty: false })}>
             {borrowSymbol ? (
               <ActionTokenPairIcon collateralSymbol={collateralSymbol} borrowSymbol={borrowSymbol} size="pill" />
@@ -65,6 +76,7 @@ export function ActionContextSelectorCard({
             <span>{borrowSymbol ? "LP" : collateralSymbol}</span>
             {switchable ? <PillChevron /> : null}
           </div>
+          )}
         </div>
         {/* "" keeps the line's place while the value is read, so the button under it does not move when it lands. */}
         {approxUsdLabel !== undefined ? (

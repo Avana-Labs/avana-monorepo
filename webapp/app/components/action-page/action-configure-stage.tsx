@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
+import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import { ActionAmountCard, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
@@ -15,7 +17,7 @@ import {
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -104,9 +106,7 @@ type ActionConfigureStageProps = {
   /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
    *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
-  /** Progressive disclosure: when true, the risk banner and network-fee row stay
-   *  hidden until the user has entered an amount, keeping the empty state clean.
-   *  (detailsSlot content is always shown — the slot decides its own reveal.) */
+  /** No longer used: the fee and the gas show on every action at every amount (22 Dec). Kept for its callers. */
   deferDetailsUntilAmount?: boolean
   /** Fade/slide-in the details block when the preview mounts. Defaults to true;
    *  pass false for a static reveal. */
@@ -302,7 +302,6 @@ export function ActionConfigureStage({
   amountUsdLabel,
   displayAmount,
   detailsSlot,
-  deferDetailsUntilAmount = false,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
   nextStep,
@@ -340,9 +339,6 @@ export function ActionConfigureStage({
   // frame on every first keystroke (B1t, 15 Dec Sepolia run).
   const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
-  // Progressive disclosure (opt-in): keep the risk banner + network-fee row hidden
-  // until an amount is entered, so the empty state stays clean.
-  const showDeferredDetails = !deferDetailsUntilAmount || parsePositiveActionAmount(amount) != null
   // When there is no position to reduce (e.g. repay with no debt, withdraw with nothing
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
@@ -418,11 +414,21 @@ export function ActionConfigureStage({
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
   // Rows for the details line: a claim's own rows, a blocked action's rate and fee only (no projection), or the
   // action's summary rows. A product's detail content (Umbrella's risk figures) opens with them.
+  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always (Josue,
+  // 22 Dec): the fee is $0.00 until there is an amount to take it from.
+  const restingCostRows: ActionMetricRow[] = [
+    { id: "summary-fee", label: "Avana Platform Fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
+    ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE
+      ? [{ id: "summary-network-cost", label: "Network cost", value: networkCostLabel, tooltip: ACTION_INFO_TOOLTIPS.networkCost }]
+      : []),
+  ]
   const detailRows = !summaryPreview
-    ? []
+    ? networkCost === undefined
+      ? []
+      : restingCostRows
     : claimSummary
       ? claimSummaryRows(summaryPreview)
-      : actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false } : { showFee: showDeferredDetails })
+      : withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false } : {}), restingCostRows)
   const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (
@@ -493,8 +499,11 @@ export function ActionConfigureStage({
       ) : null}
 
       {/* Everything read-only, as one line under the button (Swap's pattern): the chevron opens the rows. */}
-      {isConfigureVisibleStage(stage) && detailRows.length + (detailsMore ? 1 : 0) > 0 ? (
-        <ActionDetailsLine rows={detailRows} more={detailsMore} />
+      {/* The line's 20px is held from the first render, so nothing below moves when the gas estimate lands. */}
+      {isConfigureVisibleStage(stage) ? (
+        <div className="min-h-5">
+          {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
+        </div>
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (
@@ -502,4 +511,10 @@ export function ActionConfigureStage({
       ) : null}
     </>
   )
+}
+
+/** An action's rows with the fee and the gas always among them: a preview without its own keeps the resting ones. */
+function withCostRows(rows: ActionMetricRow[], resting: ActionMetricRow[]): ActionMetricRow[] {
+  const missing = resting.filter((entry) => !rows.some((row) => row.id === entry.id))
+  return missing.length > 0 ? [...rows, ...missing] : rows
 }

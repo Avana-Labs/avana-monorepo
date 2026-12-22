@@ -30,6 +30,7 @@ export function ActionBorrowContextBar({
   workspace = false,
   amountField,
   switchable = true,
+  waiting = false,
 }: {
   kind: "supply" | "borrow" | "repay" | "remove" | "claim"
   pool: HomeCollateralPool | null
@@ -49,6 +50,8 @@ export function ActionBorrowContextBar({
   /** When false the collateral is fixed (no picker) — e.g. a market detail page
    *  where the action is scoped to the market you're viewing. */
   switchable?: boolean
+  /** The form still reads its markets and wallet: no pool yet means not known yet. */
+  waiting?: boolean
 }) {
   const { t } = useTranslation()
   const [poolDialogOpen, setPoolDialogOpen] = useState(false)
@@ -81,7 +84,9 @@ export function ActionBorrowContextBar({
       workspace={workspace}
       label={sharedCreditOnly ? t("Shared credit") : t("Collateral")}
       switchable={switchable}
-      showValue={kind !== "supply"}
+      // A fee claim has no amount: its card names the pool only, never "Collateral 0".
+      showValue={kind !== "supply" && kind !== "claim"}
+      waiting={waiting}
     />
   )
 

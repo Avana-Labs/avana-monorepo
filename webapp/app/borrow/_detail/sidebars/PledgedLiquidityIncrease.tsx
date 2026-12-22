@@ -449,7 +449,6 @@ export function PledgedLiquidityIncrease({
         approxUsdLabel={exact(typedUsd[index]!)}
         assetLabel={symbols[index]!}
         assetSymbol={symbols[index]}
-        hideAssetSelector
         readOnly={readOnly}
         balanceLabel={readOnly ? undefined : "Balance"}
         balanceValue={readOnly ? undefined : formatTokenAmount(balanceOf(index).amount)}
@@ -515,7 +514,8 @@ export function PledgedLiquidityIncrease({
           onAmountChange={(value) => setAmount(0, value)}
           inputLabel={symbols?.[0]}
           assetSymbol={symbols?.[0]}
-          hideAssetSelector
+          // The token's pill with its icon, as on every other amount card (Josue, 22 Dec): read-only, no picker.
+          hideAssetSelector={!symbols}
           amountUsdLabel={exact(typedUsd[0]!)}
           preview={preview}
           showBalance={Boolean(symbols)}

@@ -1,8 +1,9 @@
 "use client"
 
+import { ActionLoadingSymbolsContext } from "@/app/components/action-page/action-session-loading"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import * as React from "react"
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
@@ -21,8 +22,10 @@ import {
   useDetailRailTab,
 } from "./SidebarShell"
 
-const PledgedLiquidityIncrease = dynamic(() =>
-  import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+// Drawn in place once downloaded: never suspends the sidebar to the page's loading stand-in.
+const PledgedLiquidityIncrease = preloadedComponent(
+  () => import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+  () => null,
 )
 
 type Props = {
@@ -155,7 +158,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   // an LP pledged (S13). Sandbox adds collateral through Pledge.
   const sandbox = useIsSandbox()
   const tabs: readonly { id: SidebarTab; label: string }[] = poolTabItems(sandbox)
-  const closeHref = `/borrow/markets/${detail.id}`
+  const closeHref = `/borrow/collateral/${detail.id}`
 
   const pool = React.useMemo(
     () =>
@@ -173,6 +176,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
 
   // The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do.
   return (
+    <ActionLoadingSymbolsContext.Provider value={lpPairSymbols ?? null}>
     <DetailRailFrame items={tabs} tab={tab} onTabChange={setTab} ariaLabel="Pool actions" className={className}>
         {showPicker ? (
           <PoolNftPicker options={tabOptions} selectedId={band.selectedId} onSelect={band.setSelectedId} />
@@ -185,7 +189,8 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
           )
         ) : null}
 
-        {/* With nothing pledged, Remove, Increase and Collect still show their card: its button pledges (spec decision 3). */}
+        {/* With nothing pledged, Remove, Increase and Collect still show their card (spec decision 3): Increase's and
+            Collect's button pledges, Remove's reads "No LP pledged", disabled. */}
         {tab === "remove" ? (
           embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
@@ -214,6 +219,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
           />
         ) : null}
     </DetailRailFrame>
+    </ActionLoadingSymbolsContext.Provider>
   )
 }
 

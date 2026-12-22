@@ -109,7 +109,9 @@ describe("the redeem page", () => {
     // Nothing goes on chain, so no fee and no network cost.
     expect(screen.queryByTestId("metric-avana-platform-fee")).toBeNull()
     expect(screen.queryByTestId("metric-network-cost")).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Redeem" }))
+    // The review's send button is hold-to-confirm for a pointer; the keyboard's Enter sends at once.
+    screen.getByRole("button", { name: "Redeem" }).focus()
+    await user.keyboard("{Enter}")
 
     await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
     expect(state.redeem).toHaveBeenCalledWith(1)
@@ -136,7 +138,9 @@ describe("the redeem page", () => {
     render(<RewardsActionPageClient />)
     type("1000")
     await user.click(primary())
-    await user.click(screen.getByRole("button", { name: "Redeem" }))
+    // The review's send button is hold-to-confirm for a pointer; the keyboard's Enter sends at once.
+    screen.getByRole("button", { name: "Redeem" }).focus()
+    await user.keyboard("{Enter}")
     await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.getByTestId("action-review-stage")).toBeTruthy())
     expect(screen.queryByTestId("action-success-stage")).toBeNull()
