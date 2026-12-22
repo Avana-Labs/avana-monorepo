@@ -12,6 +12,7 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { chainName } from "@/app/lib/chains"
 import { withDebtReserveFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { assetIdSymbol, titleIconUrl } from "@/app/lib/detail-page/title-icon"
+import { marketTokenName } from "@/app/lib/markets/token-names"
 
 /**
  * One Borrow row from services/convex `markets.listMarketSnapshots`: a collateral market
@@ -209,7 +210,7 @@ export function borrowAssetFromSnapshot(
     contextLabel: snap.hubLabel ?? snap.venueLabel ?? "",
     symbol,
     display: {
-      name: snap.name?.trim() || symbol,
+      name: marketTokenName(symbol, snap.name),
       subtitle: snap.hubLabel ?? "",
       chain: chainLabel(snap.chainId),
       category: category(snap.category, symbol),

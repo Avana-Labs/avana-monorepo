@@ -3,8 +3,9 @@ import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalo
 import { sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
-import { LOOP_BAND_FEE_MULTIPLIER, loopCappedQuote, loopHeadline } from "@/app/lib/loop-system/read-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline } from "@/app/lib/loop-system/read-model"
 import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
 
@@ -85,24 +86,20 @@ export function sandboxLoopBandFeeApr(record: FeeAprRecord, row?: SandboxMultipl
 export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {
   const collateral = record.collateralAsset.symbol
   const debtSymbol = record.borrowAsset.symbol
-  const borrowApy = row?.borrowAprPct != null ? row.borrowAprPct / 100 : record.economics.borrowApy
+  // The snapshot row's rate is an APR (its debt asset's Hub rate × (1 + this market's premium), `hub-spoke-ledger`);
+  // a Loop quotes its borrow cost as an APY, as on Sepolia (`loop-system/data`).
+  const borrowApy = row?.borrowAprPct != null ? aprToApyPct(row.borrowAprPct) / 100 : record.economics.borrowApy
   const collateralFactor = row?.maxLtvPct != null ? row.maxLtvPct / 100 : record.risk.maxLtv
   const maxLeverage = record.risk.publicMaxMultiplier
   const tvlUsd = finite(row?.tvlUsd ?? row?.suppliedUsd, record.economics.availableLiquidityUsd)
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
   // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
-  // Shown figures stay believable (coordinator, 17 Dec: the list read up to 70.74%): the headline is quoted at the
-  // leverage that keeps its Net APY within the market's cap (19% to 25%); a market whose fee APR alone passes the cap
-  // is quoted at 1x, its Net APY that fee APR. Display only: the market, its fee APR (the design record's, the same as
-  // its Borrow pool's), its limits and the Sandbox engine's own figures are untouched.
+  // N2: the headline is the chain markets' own (`loopHeadline`): the Net APY at the leverage of the category's target
+  // health factor, and every surface states that leverage beside it. No display cap: a capped figure read below what
+  // a position at that leverage earns (ETH / GHO 31.20% listed, 44.79% earned at 1.5x).
   const supplyApy = sandboxLoopBandFeeApr(record, row)
-  const quote = loopCappedQuote(
-    loopMarketSlug(record.id, debtSymbol),
-    supplyApy,
-    borrowApy,
-    loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage).targetLeverage,
-  )
+  const quote = loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage)
   return {
     id: loopMarketSlug(record.id, debtSymbol),
     chainId: 1,
@@ -142,7 +139,7 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     swapFeeApr: supplyApy,
     donations24hUsd: 0,
     netApyAtMax: quote.netApy,
-    targetLeverage: quote.leverage,
+    targetLeverage: quote.targetLeverage,
     tvlUsd,
     availableLiquidityUsd: available,
     ...((row?.spokeUtilizationPct ?? row?.utilizationPct) != null

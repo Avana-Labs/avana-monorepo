@@ -70,8 +70,11 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
   const { ctx } = useCurrency()
   if (stats.length === 0) return null
   return (
-    // Three figures sit in three columns, never four with a gap at the end.
-    <div className={cn(KEY_STATS_HERO_GRID_CLASS, stats.length === 3 && "lg:grid-cols-3")} data-testid="key-stats-hero">
+    // Three or six figures sit in three columns (two even rows of six), never four with a gap at the end.
+    <div
+      className={cn(KEY_STATS_HERO_GRID_CLASS, stats.length % 3 === 0 && stats.length <= 6 && "lg:grid-cols-3")}
+      data-testid="key-stats-hero"
+    >
       {stats.map((stat) => {
         const tooltip = stat.tooltip ?? resolveBorrowDetailMetricHelp(stat.label)
         const value = stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)

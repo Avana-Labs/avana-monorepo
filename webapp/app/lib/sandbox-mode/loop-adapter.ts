@@ -63,6 +63,8 @@ const NO_KEY = `0x${"0".repeat(64)}` as Hex
 const SIMULATED_DEADLINE_SECONDS = 600
 /** How long a Sandbox wallet still empty once its session has hydrated is taken as not read yet. */
 const EMPTY_WALLET_WAIT_MS = 600
+/** How long the Loop forms wait for the saved Sandbox wallet before taking the wallet as read. */
+const HYDRATION_GIVE_UP_MS = 6000
 /**
  * Under the market's maximum by less than this, a position has no leverage left to add: the engine stops looping 0.02
  * short of its target (multiply-engine/formulas.ts), so a loop sent to the max lands there, and must read "at max".
@@ -302,7 +304,15 @@ export function useSandboxLoopAdapter(
   // the saved wallet has arrived (`isHydrated` stays false until Convex hands it over, 1.5-2 s on a cold load); a
   // wallet still empty a short wait after that is taken at its word.
   const budgetFilled = budgetKey.length > 2
-  const hydrated = Boolean(multiply) && (multiply as { isHydrated?: boolean }).isHydrated !== false
+  const sessionHydrated = Boolean(multiply) && (multiply as { isHydrated?: boolean }).isHydrated !== false
+  // Should the saved wallet never arrive (Convex unreachable), the form opens anyway after a few seconds.
+  const [gaveUp, setGaveUp] = useState(false)
+  useEffect(() => {
+    if (!multiply || sessionHydrated || gaveUp) return undefined
+    const timer = setTimeout(() => setGaveUp(true), HYDRATION_GIVE_UP_MS)
+    return () => clearTimeout(timer)
+  }, [Boolean(multiply), sessionHydrated, gaveUp])
+  const hydrated = sessionHydrated || gaveUp
   const [waited, setWaited] = useState(false)
   useEffect(() => {
     if (!hydrated || budgetFilled || waited) return undefined

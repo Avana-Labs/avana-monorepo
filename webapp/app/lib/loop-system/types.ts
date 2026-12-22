@@ -152,6 +152,8 @@ export type LoopMarketRow = {
   kind: "Loop"
   apy: string
   apyLabel: string
+  /** The leverage `apy` is quoted at ("2.61×"). */
+  apyLeverage?: string
   partnerRewards?: string
   points?: string
   availablePrimary?: string
@@ -197,6 +199,8 @@ export type LoopFeaturedMarket = {
   debtSymbol: string
   /** Net APY at max leverage, percent: the table's figure. */
   netApyPct: number
+  /** The leverage `netApyPct` is quoted at. */
+  netApyLeverage?: number
   series: LoopNetApySeries
 }
 

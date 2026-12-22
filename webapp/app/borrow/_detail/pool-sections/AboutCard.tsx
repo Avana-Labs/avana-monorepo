@@ -276,7 +276,7 @@ export function AddressChip({
         href={explorerHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-area relative inline-flex items-center text-muted-foreground transition-colors [--tap-min:28px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${t("View on explorer")}${label ? ` ${label}` : ""}`}
       >
         <ArrowUpRight className={CHIP_ARROW_CLASS} aria-hidden />

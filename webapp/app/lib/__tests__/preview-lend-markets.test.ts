@@ -10,6 +10,7 @@ import {
   withRiskFixture,
   withUtilizationFeedFixture,
 } from "@/app/lib/market-fixtures"
+import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct } from "@/app/lib/rates/aave-reference"
 
 const snap = (symbol: string, supplyApyPct: number, utilizationPct: number, chainId = 11155111) => ({
   slug: symbol.toLowerCase(),
@@ -32,23 +33,35 @@ beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
 afterEach(() => vi.unstubAllEnvs())
 
 describe("Earn markets on a test network (S7-09)", () => {
-  it("add up: borrowed and available split the real deposits, and the APY is what that borrowing earns", () => {
+  it("add up: borrowed and available split the real deposits, and the APY is Aave's curve at Aave's usage", () => {
     // GHO earned "<0.01%" with a few hundred dollars borrowed out of millions.
     const gho = marketsOf(snap("GHO", 0.004, 0.003)).markets.gho!
-    const share = fixtureUtilizationPct(11155111, "GHO", 0)! / 100
+    const curve = aaveCurveOf("GHO")
+    expect(fixtureUtilizationPct(11155111, "GHO", 0)).toBe(curve.usagePct)
+    const share = curve.usagePct / 100
     expect(gho.utilization).toBeCloseTo(share, 12)
     expect(gho.totalSuppliedUsd).toBe(1_000_000)
     expect(gho.totalBorrowedUsd! + gho.availableLiquidityUsd!).toBeCloseTo(1_000_000, 3)
-    expect(gho.supplyApy).toBeCloseTo(0.052 * share * 0.9, 12)
+    // Not the chain's 5.2% at ~0% usage: Aave's curve at 90.3%, less Aave's 10% fee, compounded.
+    expect(gho.supplyApy * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 12)
+    expect(gho.supplyApy * 100).toBeCloseTo(Math.expm1(share * curveBorrowAprPct(curve, curve.usagePct) * 0.9 / 100) * 100, 12)
+    expect(gho.reserveFactor).toBeCloseTo(0.1, 12)
     expect(gho.totalApy).toBeCloseTo(gho.supplyApy + gho.rewardsApy, 12)
   })
 
-  it("leave no dead APY on the page, its hero included", () => {
-    const state = marketsOf(...["GHO", "USDC", "USDT", "USDe", "USDS", "tBTC", "WETH"].map((symbol) => snap(symbol, 0, 0)))
+  it("read Aave's figures on every row, its hero included", () => {
+    const symbols = ["GHO", "USDC", "USDT", "USDe", "USDS", "tBTC", "WETH"]
+    const state = marketsOf(...symbols.map((symbol) => snap(symbol, 0, 0)))
     const page = buildLendPageData("w", state)
     const rows = page.assetGroups.flatMap((group) => group.rows)
     expect(rows).toHaveLength(7)
-    for (const row of rows) expect(row.supplyApyValue).toBeGreaterThan(0.01)
+    for (const symbol of symbols) {
+      const curve = aaveCurveOf(symbol)
+      const market = state.markets[symbol.toLowerCase()]!
+      expect(market.utilization * 100).toBeCloseTo(curve.usagePct, 9)
+      expect(market.supplyApy * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 9)
+    }
+    for (const row of rows) expect(row.supplyApyValue).toBeGreaterThan(0)
     expect(page.featuredGho!.supplyApyPct).toBeGreaterThan(1)
   })
 
@@ -60,8 +73,8 @@ describe("Earn markets on a test network (S7-09)", () => {
   })
 
   it("keep a page's stored stats from overwriting the figures it shows", () => {
-    const stats = [{ id: "supplyApy" }, { id: "utilization" }, { id: "borrowApy" }]
-    expect(withoutFixtureStats(stats, { fixture: true })).toEqual([{ id: "borrowApy" }])
+    const stats = [{ id: "supplyApy" }, { id: "utilization" }, { id: "borrowApy" }, { id: "reserveFactor" }, { id: "price" }]
+    expect(withoutFixtureStats(stats, { fixture: true })).toEqual([{ id: "price" }])
     expect(withoutFixtureStats(stats, {})).toBe(stats)
   })
 
@@ -88,15 +101,15 @@ describe("Earn markets on a test network (S7-09)", () => {
     it("on a Borrow asset's chart, on every range", () => {
       const hours = ["2026-12-21T09:00:00Z", "2026-12-21T17:00:00Z"].map((t) => ({ t, v: 0 }))
       const feed = buildHeroFeedFromConvexSeries(history.utilization.points, "percent", hours)!
-      const shown = withUtilizationFeedFixture(feed, { fixture: true, symbol: "USDT", utilizationPct: 61.8 })!
-      expect(shown.headlineValue).toBe("61.80%")
-      for (const points of Object.values(shown.rangeData)) expect(points.at(-1)!.value).toBeCloseTo(61.8, 9)
+      const shown = withUtilizationFeedFixture(feed, { fixture: true, symbol: "USDT", utilizationPct: 70.92 })!
+      expect(shown.headlineValue).toBe("70.92%")
+      for (const points of Object.values(shown.rangeData)) expect(points.at(-1)!.value).toBeCloseTo(70.92, 9)
       expect(withUtilizationFeedFixture(feed, { symbol: "USDT", utilizationPct: 0 })).toBe(feed)
     })
 
     it("in the Risk Module", () => {
       const risk = { factors: [{ id: "debtLiquidity", value: "0.00%" }, { id: "capacityUsed", value: "12.00%" }] }
-      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["61.80%", "12.00%"])
+      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["70.92%", "12.00%"])
       expect(withRiskFixture(risk, 1, "USDT")).toEqual(risk)
     })
   })

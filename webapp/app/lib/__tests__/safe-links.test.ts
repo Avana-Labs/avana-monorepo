@@ -36,12 +36,12 @@ describe("safeInternalHref", () => {
 describe("resolveActionCloseHref", () => {
   it.each(OPEN_REDIRECTS)("falls back for %s", (value) => {
     expect(resolveActionCloseHref("borrow", value)).toBe("/borrow")
-    expect(resolveActionCloseHref("lend", value)).toBe("/lend")
+    expect(resolveActionCloseHref("lend", value)).toBe("/earn")
   })
 
   it("keeps a same-origin return path", () => {
     expect(resolveActionCloseHref("borrow", "/borrow/collateral/eth-usdc")).toBe("/borrow/collateral/eth-usdc")
-    expect(resolveActionCloseHref("lend", "/hub/assets/usdc")).toBe("/hub/assets/usdc")
+    expect(resolveActionCloseHref("lend", "/earn/assets/usdc")).toBe("/earn/assets/usdc")
   })
 })
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowMarketSummaries, selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
-import { fixtureFeeAprPct, fixtureUtilizationPct } from "@/app/lib/market-fixtures"
+import { fixtureFeeAprPct, fixtureHubRates } from "@/app/lib/market-fixtures"
 import { snapshotCandidates } from "@/app/components/hot-markets/hot-market-candidates"
 
 const SPOKE = "0x00000000000000000000000000000000000000aa"
@@ -52,13 +52,27 @@ describe("Borrow rows on a test network", () => {
     expect(snapshotCandidates([pool], () => 1)[0]!.apyPct).toBe(pct)
   })
 
-  it("read a debt token's one utilization, with less left to borrow and the real debt", () => {
+  it("read a fixture Hub's one rate, with less left to borrow and the Spoke's real debt", () => {
     const [usdc] = selectBorrowableAssets(stateOf(pool, asset), "w")
-    const pct = fixtureUtilizationPct(11155111, "USDC", 0)!
-    expect(usdc!.utilization).toBe(pct)
-    expect(usdc!.availableUsd).toBeCloseTo(1_000_000 * (1 - pct / 100), 3)
+    const hub = fixtureHubRates(11155111, "USDC", 0)!
+    expect(usdc!.fixture).toBe(true)
+    expect(usdc!.borrowApr).toBeCloseTo(hub.borrowAprPct, 9)
+    expect(usdc!.availableUsd).toBeCloseTo(1_000_000 * (1 - hub.utilizationPct / 100), 3)
     expect(usdc!.totalBorrowedUsd).toBe(350)
-    expect(usdc!.borrowApr).toBeCloseTo(5.22, 9)
+    // The Spoke's own utilization: its owed share of what it can draw.
+    expect(usdc!.utilization).toBeCloseTo((350 / (350 + usdc!.availableUsd)) * 100, 9)
+    // A pool borrowing it pays that rate (× (1 + its collateral risk), none listed here).
+    expect(selectBorrowableAssets(stateOf(pool, asset), "w", pool.slug)[0]!.borrowApr).toBeCloseTo(hub.borrowAprPct, 9)
+  })
+
+  it("keep the chain's figures on a Spoke whose Hub is lent out, however little the Spoke itself owes", () => {
+    // Live Sepolia, 22 Dec: a USDC Spoke owing 0.67% of its cap, on a Hub 35.24% lent out at 6.786%.
+    const spoke = { ...asset, utilizationPct: 0.67, borrowAprPct: 6.786, supplyApyPct: 2.421, reserveFactorPct: 0 }
+    const [usdc] = selectBorrowableAssets(stateOf(pool, spoke), "w")
+    expect(usdc!.fixture).toBeUndefined()
+    expect(usdc!.borrowApr).toBeCloseTo(6.786, 9)
+    expect(usdc!.utilization).toBe(0.67)
+    expect(usdc!.availableUsd).toBe(1_000_000)
   })
 
   it("are the chain's own on a mainnet and with the switch off", () => {

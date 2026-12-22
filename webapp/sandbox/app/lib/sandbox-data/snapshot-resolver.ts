@@ -14,11 +14,18 @@ import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
 import {
   DERIVED_LEND_MARKETS,
+  SNAPSHOT_HISTORY_END,
   buildLedger,
   derivedLendFile,
   ledgerAssetFile,
+  ledgerDeltasKey,
   ledgerLendFile,
   ledgerListRows,
+  ledgerMultiplyFile,
+  ledgerMultiplyRow,
+  ledgerPoolFile,
+  tailEndingOn,
+  type LedgerDeltas,
 } from "./hub-spoke-ledger"
 import { canonicalPriceUsd as liveTokenPriceUsd } from "@/app/lib/prices/canonical"
 import {
@@ -121,25 +128,46 @@ function loadRawGlobals() {
   return rawGlobalsPromise
 }
 
+/**
+ * What the visitor's own actions moved, by market slug (N3). Empty on the server and until the browser's engine
+ * reports them (`sandbox-runtime/client.ts`); every ledger read below carries them, so the Hub, its Spokes and the Loop
+ * markets move together on every page.
+ */
+let ledgerDeltas: LedgerDeltas = new Map()
+let ledgerDeltasSignature = ""
+
+/** Sets the visitor's own deltas; true when they changed (the reads derived from the ledger are then rebuilt). */
+export function setSnapshotLedgerDeltas(deltas: LedgerDeltas): boolean {
+  const signature = ledgerDeltasKey(deltas)
+  if (signature === ledgerDeltasSignature) return false
+  ledgerDeltas = deltas
+  ledgerDeltasSignature = signature
+  globalsPromise = null
+  marketCache.clear()
+  return true
+}
+
 /** The captured market list's Hub / Spoke ledger (`hub-spoke-ledger`). */
 async function loadLedger() {
-  return buildLedger((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [])
+  return buildLedger((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [], ledgerDeltas)
 }
 
 let globalsPromise: Promise<Record<string, any>> | null = null
 /** The global reads, the market list on the Hub / Spoke ledger (DAI and crvUSD Earn markets included). */
 function loadGlobals() {
+  const deltas = ledgerDeltas
   globalsPromise ??= loadRawGlobals().then((raw) => {
-    const ledger = buildLedger(raw["markets.listMarketSnapshots"] ?? [])
+    const ledger = buildLedger(raw["markets.listMarketSnapshots"] ?? [], deltas)
     return {
       ...raw,
-      "markets.listMarketSnapshots": ledgerListRows(raw["markets.listMarketSnapshots"] ?? []),
+      "markets.listMarketSnapshots": ledgerListRows(raw["markets.listMarketSnapshots"] ?? [], deltas),
       // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column
       // (Josue, 22 Dec), the same figure as its Spoke's row in the Hub asset's Spoke distribution.
       "markets.listMultiplyMarketSnapshots": (raw["markets.listMultiplyMarketSnapshots"] ?? []).map((row: any) => {
         const loop = ledger.loops.get(row?.slug)
         const spoke = loop && ledger.loopSpokes.get(loop.hubSlug)?.find((line) => line.spokeKey === loop.spokeKey)
-        return spoke ? { ...row, spokeUtilizationPct: spoke.utilizationPct } : row
+        const own = ledgerMultiplyRow(row, ledger, deltas.get(row?.slug))
+        return spoke ? { ...own, spokeUtilizationPct: spoke.utilizationPct } : own
       }),
     }
   })
@@ -159,6 +187,17 @@ function loadLendTails() {
   return lendTailsPromise
 }
 
+/** The tails, each ending on the supply APY its Earn row shows (its Hub's Aave curve, `hub-spoke-ledger`). */
+async function ledgerLendTails() {
+  const [tails, globals] = await Promise.all([loadLendTails(), loadGlobals()])
+  const out = { ...tails }
+  for (const row of globals["markets.listMarketSnapshots"] ?? []) {
+    if (row?.scope !== "lend" || !Array.isArray(out[row.slug]) || typeof row.supplyApyPct !== "number") continue
+    out[row.slug] = tailEndingOn(out[row.slug]!, row.supplyApyPct)
+  }
+  return out
+}
+
 const rawMarketCache = new Map<string, Promise<Record<string, any> | null>>()
 function loadRawMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
   const key = `${scope}/${slug}`
@@ -176,8 +215,9 @@ function loadRawMarket(scope: MarketScope, slug: string): Promise<Record<string,
 }
 
 /**
- * A market's file on the Hub / Spoke ledger: a Spoke asset at its own line (its borrowed, draw cap and utilization), a Hub
- * market at its size, a derived Earn market (DAI, crvUSD) from its template. Other scopes as captured.
+ * A market's file on the Hub / Spoke ledger: a Spoke asset at its own line (its borrowed, draw cap and utilization) and
+ * its Hub's rate, a Hub market at its size and rate, a derived Earn market (DAI, crvUSD) from its template, a collateral
+ * pool and a Loop market at their debts' Hub rates × their premiums.
  */
 async function ledgerMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
   if (scope === "lend") {
@@ -186,15 +226,19 @@ async function ledgerMarket(scope: MarketScope, slug: string): Promise<Record<st
     const ledger = await loadLedger()
     if (derived) {
       const template = await loadRawMarket("lend", derived.from)
-      return template ? derivedLendFile(template, slug, ledger.hubScale.get(slug) ?? 1) : null
+      return template ? derivedLendFile(template, slug, ledger.hubs.get(slug)) : null
     }
-    return own ? ledgerLendFile(own, ledger.hubScale.get(slug)) : null
+    return own ? ledgerLendFile(own, ledger.hubs.get(slug)) : null
   }
   const raw = await loadRawMarket(scope, slug)
-  if (scope !== "asset" || !raw) return raw
-  const line = (await loadLedger()).spokes.get(slug)
+  if (!raw) return raw
+  const ledger = await loadLedger()
+  if (scope === "pool") return ledgerPoolFile(raw, ledger)
+  if (scope === "multiply") return ledgerMultiplyFile(raw, ledger, ledgerDeltas.get(slug))
+  if (scope !== "asset") return raw
+  const line = ledger.spokes.get(slug)
   if (!line) return raw
-  return ledgerAssetFile(raw, line)
+  return ledgerAssetFile(raw, line, ledger)
 }
 
 const marketCache = new Map<string, Promise<Record<string, any> | null>>()
@@ -241,7 +285,7 @@ function restampPrices(key: string, value: any) {
  * here and re-dated so the last real day lands on today; captured activity lists are re-dated so
  * their newest entry is recent. All series share the cut, so charts on one page stay aligned.
  */
-const HISTORY_END = "2026-09-22"
+const HISTORY_END = SNAPSHOT_HISTORY_END
 const HISTORY_END_MS = Date.parse(`${HISTORY_END}T00:00:00Z`)
 
 function dayOffsetMs(now = Date.now()) {
@@ -429,7 +473,7 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
     return key === "prices.getPriceSnapshot" || key === "prices.getPriceStatus" ? restampPrices(key, value) : value
   }
 
-  if (key === LEND_APY_TAILS) return loadLendTails()
+  if (key === LEND_APY_TAILS) return ledgerLendTails()
   if (key === HUB_ALLOCATION) return sandboxHubAllocation(args.slug)
   if (key === LOOP_DEBT_SPOKE) return sandboxLoopDebtSpoke(args.slug)
 

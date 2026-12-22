@@ -20,7 +20,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 export type DetailProduct = "lend" | "pool" | "asset" | "loop"
 
 /** The breadcrumb's first link and the page's own name after it. */
-const CRUMB_LINK_CLASS = "inline-flex items-center transition-colors hover:text-foreground"
+// On a touch screen the crumb's tap box is 32px tall (it is drawn 21px).
+const CRUMB_LINK_CLASS = "tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground"
 
 /** A phone's back chevron before the list page's name (C25): the breadcrumb is a back link there. */
 const BACK_CHEVRON_CLASS = "-ml-1 size-[18px] sm:hidden"

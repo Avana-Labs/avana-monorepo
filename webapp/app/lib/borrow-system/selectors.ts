@@ -221,6 +221,7 @@ export function selectBorrowableAssets(
         category: asset.display.category,
         chain: asset.display.chain,
         contextLabel: asset.contextLabel,
+        ...(asset.fixture ? { fixture: true } : {}),
       }
     })
 }

@@ -33,7 +33,7 @@ describe("Sandbox snapshot", () => {
     const nameOf = (slug: string) => rows.find((row) => row.slug === slug)?.name
     expect(nameOf("gho")).toBe("GHO")
     expect(nameOf("eth")).toBe("Ether")
-    expect(nameOf("aave")).toBe("Aave")
+    expect(nameOf("aave")).toBe("Aave Token")
   })
 
   it.each(["uni-v3-bluechip-wbtc-usdc", "bal-stable-gho-usdc"])(

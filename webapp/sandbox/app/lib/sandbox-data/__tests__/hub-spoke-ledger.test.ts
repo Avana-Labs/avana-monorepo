@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { hubSlugOf, MIN_HUB_COVER, rateAt } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
-import { SPOKE_RATE_MODELS } from "@sandbox/app/lib/sandbox-data/spoke-rate-models"
+import { hubSlugOf, MIN_HUB_COVER } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
+import { aaveCurveOf } from "@/app/lib/rates/aave-reference"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 
 /** The Sandbox Hub (Earn) and its Spokes (Borrow) tell one story: Spokes borrow what the Hub lends. */
@@ -61,16 +61,26 @@ describe("Sandbox Hub / Spoke ledger", () => {
   it("grows a Hub market too small for its Spokes to lend at least MIN_HUB_COVER of their captured demand", async () => {
     const gho = (await listRows()).find((row) => row.scope === "lend" && row.slug === "gho")
     expect(gho.borrowedUsd).toBeGreaterThan(MIN_HUB_COVER * 13_000_000 * 9)
-    expect(gho.borrowedUsd / gho.suppliedUsd).toBeCloseTo(0.6723, 3)
+    // At Aave's usage of GHO.
+    expect((gho.borrowedUsd / gho.suppliedUsd) * 100).toBeCloseTo(aaveCurveOf("GHO").usagePct, 3)
   })
 
-  it("reads a Spoke line's Borrow capacity as its credit line, its APR off its rate model, the same on every section", async () => {
+  it("runs every Hub at Aave's usage of its token: borrowed ÷ supplied", async () => {
+    for (const row of (await listRows()).filter((entry) => entry.scope === "lend")) {
+      expect(row.utilizationPct, row.slug).toBeCloseTo(aaveCurveOf(row.symbol).usagePct, 3)
+      expect(Math.abs(row.suppliedUsd - row.borrowedUsd - row.availableUsd), row.slug).toBeLessThan(1)
+    }
+  })
+
+  it("reads a Spoke line's Borrow capacity as its credit line, its APR its Hub's, the same on every section", async () => {
     const slug = "uni-v3-bluechip:usdc"
-    const row = (await listRows()).find((entry) => entry.slug === slug)
+    const rows = await listRows()
+    const row = rows.find((entry) => entry.slug === slug)
+    const hub = rows.find((entry) => entry.scope === "lend" && entry.slug === "usdc")
     const detail = await resolveSnapshotQuery("detailHydration:getBorrowAssetDetail", { slug })
     const capacity = detail.riskParameters.parameters.find((parameter: any) => parameter.id === "borrowCapacity")
     expect(capacity.value).toBe(`$${(row.suppliedUsd / 1e6).toFixed(1)}M`)
-    expect(row.borrowAprPct).toBe(rateAt(SPOKE_RATE_MODELS[slug], row.utilizationPct))
+    expect(row.borrowAprPct).toBe(hub.borrowAprPct)
     expect(detail.snapshot.borrowAprPct).toBe(row.borrowAprPct)
     expect(detail.interestRateModel.borrowAprPct).toBe(row.borrowAprPct)
     const used = detail.risk.factors.find((factor: any) => factor.id === "capacityUsed")

@@ -20,8 +20,8 @@ describe("requiresOnboarding", () => {
     "/ask",
     "/borrow",
     "/borrow/collateral/ethereum-usdc-usdt",
-    "/lend",
-    "/hub/assets/ethereum-usdc",
+    "/earn",
+    "/earn/assets/ethereum-usdc",
     "/loop",
     "/umbrella",
     "/rewards",
@@ -53,7 +53,7 @@ describe("requiresWallet", () => {
     expect(requiresWallet(pathname)).toBe(true)
   })
 
-  it.each(["/", "/lend", "/borrow", "/borrow/collateral/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
+  it.each(["/", "/earn", "/borrow", "/borrow/collateral/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
     "leaves %s open to a guest",
     (pathname) => {
       expect(requiresWallet(pathname)).toBe(false)
@@ -63,6 +63,6 @@ describe("requiresWallet", () => {
   it("keeps its answer once network modes are on", () => {
     rollout.enabled = true
     expect(requiresWallet("/portfolio")).toBe(true)
-    expect(requiresWallet("/lend")).toBe(false)
+    expect(requiresWallet("/earn")).toBe(false)
   })
 })

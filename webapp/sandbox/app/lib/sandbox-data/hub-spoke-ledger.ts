@@ -8,19 +8,39 @@
  * - an asset's Spoke borrows add up to exactly what its Hub market lends (Hub supply × utilization);
  * - each Spoke keeps its own share of that (its captured share, repeated lines spread apart) and its own utilization,
  *   and the Spokes' room left never passes the Hub's available liquidity;
- * - a Hub market too small for the Spokes that borrow it is grown, at its own utilization, to lend at least
- *   `MIN_HUB_COVER` of their captured demand (GHO, WBTC, EURC);
- * - a Spoke line's credit line is its Borrow capacity, and its borrow APR is its rate model at its utilization.
+ * - a Hub market too small for the Spokes that borrow it is grown to lend at least `MIN_HUB_COVER` of their captured
+ *   demand (GHO, WBTC, EURC);
+ * - a Spoke line's credit line is its Borrow capacity.
+ *
+ * Rates, as Aave V4 prices them (Josue, 22 Dec: "we go with the hub rate", on Aave's own curves):
+ * - each Hub asset runs at Aave's usage of the token (`aaveCurveOf(symbol).usagePct`): a Hub its Spokes borrow from
+ *   keeps what they borrow and is sized to it (supplied = borrowed ÷ usage); any other keeps its supplied and lends
+ *   that share of it. The visitor's own deposits and debt then move it;
+ * - its one rate is Aave's curve at its utilization: borrow APR = curve, supply APY = usage × APR × (1 − fee);
+ * - every Spoke drawing the asset pays that same rate (a Spoke has no curve of its own);
+ * - a borrower in a market (a collateral pool, a Loop) pays it × (1 + that market's `premiumBps` ÷ 10,000).
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import { sandboxLoopCategory } from "@/app/lib/sandbox-mode/loop-markets"
+import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 import { parseUsdLabel } from "./risk-module"
-import { SPOKE_RATE_MODELS } from "./spoke-rate-models"
 
 type Row = Record<string, any>
+
+/**
+ * The development deployment's daily-stats job stopped on this day: served history is cut here (`snapshot-resolver`),
+ * so a series "ends" on its last point up to it.
+ */
+export const SNAPSHOT_HISTORY_END = "2026-09-22"
+
+/** A borrower's rate in a market: the Hub's rate × (1 + the market's collateral risk premium), as Aave V4 charges it. */
+export function withPremiumPct(hubBorrowAprPct: number, premiumBps: unknown): number {
+  const bps = typeof premiumBps === "number" && Number.isFinite(premiumBps) ? Math.max(0, premiumBps) : 0
+  return round4(hubBorrowAprPct * (1 + bps / 10_000))
+}
 
 /** A Hub market lends at least this share of the captured demand of the Spokes that borrow it. */
 export const MIN_HUB_COVER = 0.3
@@ -40,19 +60,44 @@ export function hubSlugOf(symbol: unknown): string {
   return upper.toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 
+/** A Hub (lend) asset on the ledger: its size after the visitor's own actions and its one rate. */
+export type HubFigures = {
+  slug: string
+  symbol: string
+  curve: AaveCurve
+  suppliedUsd: number
+  borrowedUsd: number
+  availableUsd: number
+  utilizationPct: number
+  /** Its curve at its utilization (APR, percent): what every Spoke drawing it pays before a market's premium. */
+  borrowAprPct: number
+  /** usage × borrow APR × (1 − fee), compounded (percent). */
+  supplyApyPct: number
+  /** Aave's liquidity fee on the token (percent). */
+  reserveFactorPct: number
+  /** The captured row's figures (a derived market's template's): what its series and amounts are scaled from. */
+  captured: { suppliedUsd: number; borrowedUsd: number; utilizationPct: number; borrowAprPct: number; supplyApyPct: number }
+}
+
 export type SpokeLine = {
   hubSlug: string
   suppliedUsd: number
   borrowedUsd: number
   availableUsd: number
   utilizationPct: number
+  /** Its Hub's rate (`HubFigures.borrowAprPct`). */
   borrowAprPct: number
+  /** Its Hub's supply APY. */
+  supplyApyPct: number
+  reserveFactorPct: number
   /** Ledger figure over the captured one, for the series and amounts that move with it. */
   borrowedScale: number
   suppliedScale: number
   utilizationScale: number
   aprScale: number
   hubUtilizationPct: number
+  /** Everything the Hub asset lends, every Spoke and loop: what this line's share of the Hub is taken of. */
+  hubBorrowedUsd: number
 }
 
 /** A Loop market's debt on its Hub asset: its own debt, as its Loop page shows it, and its room on its Loop Spoke. */
@@ -90,15 +135,50 @@ export const LOOP_SPOKE_NAMES = {
   smart: "Uniswap v4 Loop Smart",
 } as const
 
+/**
+ * What the visitor's own Sandbox actions moved in one market since the session opened (USD), by market slug: a Hub
+ * (Earn) market's deposits, a Spoke asset's borrows, a Loop market's debt and collateral (N3). The engine records
+ * them (`marketLiquidityDeltas`); the ledger carries them into every figure derived from it.
+ */
+export type LedgerDelta = { borrowedDeltaUsd: number; suppliedDeltaUsd: number }
+export type LedgerDeltas = ReadonlyMap<string, LedgerDelta>
+
+const NO_DELTAS: LedgerDeltas = new Map()
+
+/** The same deltas give the same key, so an unchanged session reuses its ledger. */
+export function ledgerDeltasKey(deltas: LedgerDeltas): string {
+  return [...deltas]
+    .filter(([, delta]) => delta.borrowedDeltaUsd !== 0 || delta.suppliedDeltaUsd !== 0)
+    .map(([slug, delta]) => `${slug}:${round2(delta.borrowedDeltaUsd)}:${round2(delta.suppliedDeltaUsd)}`)
+    .sort()
+    .join("|")
+}
+
+/** The debt a collateral pool row quotes, the first of these its Spoke lends (else its first asset). */
+const POOL_MAIN_DEBT = ["USDC", "GHO", "USDT", "DAI"] as const
+
 export type Ledger = {
+  /** Hub (lend) slug → what the visitor's actions added to its supplied and borrowed (USD); absent when nothing. */
+  hubDelta: Map<string, { suppliedUsd: number; borrowedUsd: number }>
   /** Spoke asset slug → its line. */
   spokes: Map<string, SpokeLine>
   /** Multiply market slug → its Loop debt line. */
   loops: Map<string, LoopLine>
   /** Hub slug → its Loop Spokes' lines. */
   loopSpokes: Map<string, LoopSpokeLine[]>
-  /** Hub (lend) slug → factor on its captured USD figures (for a derived market: on its template's). */
-  hubScale: Map<string, number>
+  /** Hub (lend) slug → its size and rate, every Earn market (DAI and crvUSD included). */
+  hubs: Map<string, HubFigures>
+  /** Collateral pool slug → its collateral risk premium (bps). */
+  poolPremiumBps: Map<string, number>
+  /** Collateral pool slug → the rate it quotes: its main debt asset's (`POOL_MAIN_DEBT`) Hub rate × its premium. */
+  poolBorrowAprPct: Map<string, number>
+  /** Multiply (Loop) market slug → the rate its debt pays: its debt asset's Hub rate × its premium. */
+  loopBorrowAprPct: Map<string, number>
+}
+
+/** The Hub figures of a Spoke asset (by its symbol), a pool borrowable (by its Spoke asset slug) and so on. */
+export function hubOfSymbol(ledger: Ledger, symbol: unknown): HubFigures | undefined {
+  return ledger.hubs.get(hubSlugOf(symbol))
 }
 
 /** A deterministic number in [0, 1) per market and field. */
@@ -114,51 +194,86 @@ function unit(slug: string, field: string): number {
 
 const num = (value: unknown, fallback = 0) => (typeof value === "number" && Number.isFinite(value) ? value : fallback)
 const round2 = (value: number) => Math.round(value * 100) / 100
+const round4 = (value: number) => Math.round(value * 10_000) / 10_000
 
-/** The borrow APR (percent) of a rate model at a utilization (percent): Aave's two-slope curve. */
-export function rateAt(model: readonly [number, number, number, number] | undefined, utilizationPct: number): number | null {
-  if (!model) return null
-  const [base, below, optimal, above] = model
-  const u = Math.max(0, Math.min(100, utilizationPct))
-  const apr = u <= optimal ? base + (below * u) / optimal : base + below + (above * (u - optimal)) / Math.max(1e-9, 100 - optimal)
-  return round2(apr)
+/** A Hub asset's figures at `suppliedUsd` / `borrowedUsd`: its utilization and its curve's rates there. */
+function hubFigures(slug: string, symbol: string, captured: Row, suppliedUsd: number, borrowedUsd: number): HubFigures {
+  const curve = aaveCurveOf(symbol)
+  const supplied = Math.max(0, suppliedUsd)
+  const borrowed = Math.max(0, Math.min(supplied, borrowedUsd))
+  const utilizationPct = supplied > 0 ? (borrowed / supplied) * 100 : 0
+  const exactApr = curveBorrowAprPct(curve, utilizationPct)
+  return {
+    slug,
+    symbol,
+    curve,
+    suppliedUsd: supplied,
+    borrowedUsd: borrowed,
+    availableUsd: supplied - borrowed,
+    utilizationPct,
+    borrowAprPct: round4(exactApr),
+    supplyApyPct: round4(curveSupplyApyPct(curve, utilizationPct, exactApr)),
+    reserveFactorPct: curve.feePct,
+    captured: {
+      suppliedUsd: num(captured.suppliedUsd),
+      borrowedUsd: num(captured.borrowedUsd),
+      utilizationPct: num(captured.utilizationPct),
+      borrowAprPct: num(captured.borrowAprPct),
+      supplyApyPct: num(captured.supplyApyPct),
+    },
+  }
 }
 
-/** A derived Earn market's row from its template's, at `scale` of its USD figures. */
-function derivedRow(template: Row, slug: string, scale: number): Row {
+/** A derived Earn market's row from its template's: its name and links, the template's figures. */
+function derivedRow(template: Row, slug: string): Row {
   const spec = DERIVED_LEND_MARKETS[slug]!
   return {
-    ...scaleUsdRow(template, scale),
+    ...template,
     slug,
     symbol: spec.symbol,
     name: spec.name,
     description: `Supply ${spec.symbol} to the Avana lending market.`,
-    resources: [{ href: `/hub/assets/${slug}`, label: "Open market" }],
+    resources: [{ href: `/earn/assets/${slug}`, label: "Open market" }],
   }
 }
 
-const USD_FIELDS = ["suppliedUsd", "borrowedUsd", "availableUsd", "tvlUsd", "feesUsd"] as const
+const ledgerCache = new WeakMap<readonly Row[], Map<string, Ledger>>()
 
-function scaleUsdRow(row: Row, scale: number): Row {
-  if (scale === 1) return row
-  const out: Row = { ...row }
-  for (const field of USD_FIELDS) {
-    if (typeof row[field] === "number") out[field] = field === "feesUsd" ? round2(row[field] * scale) : Math.round(row[field] * scale)
-  }
-  return out
-}
-
-const ledgerCache = new WeakMap<readonly Row[], Ledger>()
-
-/** The ledger of a captured market list (`markets.listMarketSnapshots`, every scope). */
-export function buildLedger(rows: readonly Row[]): Ledger {
-  const hit = ledgerCache.get(rows)
+/**
+ * The ledger of a captured market list (`markets.listMarketSnapshots`, every scope), with the visitor's own actions
+ * (`deltas`) on top: a borrow or a loop's debt moves its Spoke line from room to borrowed and adds to the Hub's
+ * borrowed; an Earn deposit adds to the Hub's supplied. Every sum the captured ledger keeps still holds.
+ */
+export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELTAS): Ledger {
+  const cacheKey = ledgerDeltasKey(deltas)
+  const hit = ledgerCache.get(rows)?.get(cacheKey)
   if (hit) return hit
+  const hubDelta = new Map<string, { suppliedUsd: number; borrowedUsd: number }>()
+  const addHub = (hubSlug: string, suppliedUsd: number, borrowedUsd: number) => {
+    if (suppliedUsd === 0 && borrowedUsd === 0) return
+    const at = hubDelta.get(hubSlug) ?? { suppliedUsd: 0, borrowedUsd: 0 }
+    hubDelta.set(hubSlug, { suppliedUsd: at.suppliedUsd + suppliedUsd, borrowedUsd: at.borrowedUsd + borrowedUsd })
+  }
+  /** A line's borrowed and room after the visitor's own debt: never below zero, never past the line's draw cap. */
+  const moved = (borrowed: number, available: number, slug: string) => {
+    const delta = Math.round(num(deltas.get(slug)?.borrowedDeltaUsd))
+    const shift = Math.max(-borrowed, Math.min(available, delta))
+    return { borrowed: borrowed + shift, available: available - shift, shift }
+  }
   const lend = new Map<string, Row>(rows.filter((row) => row?.scope === "lend").map((row) => [row.slug, row]))
   const spokes = new Map<string, SpokeLine>()
-  const hubScale = new Map<string, number>()
   const loops = new Map<string, LoopLine>()
   const loopSpokes = new Map<string, LoopSpokeLine[]>()
+  /** Hub slug → its size before the visitor's own actions. */
+  const hubBase = new Map<string, { row: Row; symbol: string; suppliedUsd: number; borrowedUsd: number }>()
+  /** The Hub row a slug reads: its own, or for a derived market its template's (renamed). */
+  const hubRow = (hubSlug: string): Row | undefined => {
+    const own = lend.get(hubSlug)
+    if (own) return own
+    const derived = DERIVED_LEND_MARKETS[hubSlug]
+    const template = derived ? lend.get(derived.from) : undefined
+    return template ? derivedRow(template, hubSlug) : undefined
+  }
 
   // Loop markets' debt, by the Hub asset it is drawn from (Josue, 22 Dec: cbBTC / WBTC's $3.3M was missing from the
   // WBTC Hub). The market's own figure is kept, so its Loop page and the Hub agree.
@@ -181,10 +296,14 @@ export function buildLedger(rows: readonly Row[]): Ledger {
     byHub.set(hub, [...(byHub.get(hub) ?? []), row])
   }
 
-  for (const [hubSlug, lines] of byHub) {
+  /** Spoke lines waiting for their Hub's rate, which the visitor's deltas on the whole Hub settle. */
+  const pending: { slug: string; row: Row; hubSlug: string; borrowedUsd: number; availableUsd: number }[] = []
+
+  for (const hubSlug of new Set([...byHub.keys(), ...loopsByHub.keys()])) {
     const derived = DERIVED_LEND_MARKETS[hubSlug]
-    const hub = lend.get(hubSlug) ?? (derived ? lend.get(derived.from) : undefined)
+    const hub = hubRow(hubSlug)
     if (!hub) continue
+    const lines = byHub.get(hubSlug) ?? []
     // A line whose captured figures repeat an earlier one's is a copy: spread it apart, deterministically.
     const seen = new Set<string>()
     const entries = lines.map((row) => {
@@ -197,21 +316,19 @@ export function buildLedger(rows: readonly Row[]): Ledger {
       return { row, weight, util }
     })
     const demand = entries.reduce((sum, entry) => sum + entry.weight, 0)
-    if (!(demand > 0)) continue
     const hubBorrowed = num(hub.borrowedUsd)
-    if (!(hubBorrowed > 0)) continue
-    // A derived market is its template, sized to the Spokes' demand at the template's utilization.
-    const lent = derived ? MIN_HUB_COVER * demand : Math.max(hubBorrowed, MIN_HUB_COVER * demand)
+    // A derived market lends `MIN_HUB_COVER` of its Spokes' demand; a captured one at least that.
+    const lent = demand > 0 ? (derived ? MIN_HUB_COVER * demand : Math.max(hubBorrowed, MIN_HUB_COVER * demand)) : 0
     // The Hub also lends to the Loop Spokes: their debt is added on top, so the Borrow Spokes keep their figures.
     const hubLoops = loopsByHub.get(hubSlug) ?? []
     const loopLent = hubLoops.reduce((sum, entry) => sum + num(entry.row.borrowedUsd), 0)
-    const scale = (lent + loopLent) / hubBorrowed
-    hubScale.set(hubSlug, scale)
-    const hubAvailable = num(hub.availableUsd) * scale
-    const hubUtilizationPct = num(hub.utilizationPct)
+    if (!(lent + loopLent > 0)) continue
+    // Sized at Aave's usage of the token: what its borrowers draw is kept, its deposits are what that usage needs.
+    const usage = aaveCurveOf(String(hub.symbol)).usagePct / 100
+    const hubAvailable = ((lent + loopLent) * (1 - usage)) / usage
 
     const drafts = entries.map((entry) => {
-      const borrowed = (lent * entry.weight) / demand
+      const borrowed = demand > 0 ? (lent * entry.weight) / demand : 0
       return { ...entry, borrowed, available: (borrowed * (1 - entry.util)) / entry.util }
     })
     // A Loop Spoke runs at 55-85% of its draw cap, by market.
@@ -220,12 +337,18 @@ export function buildLedger(rows: readonly Row[]): Ledger {
       const util = 0.55 + 0.3 * unit(entry.row.slug, "loop-util")
       return { ...entry, borrowed, available: (borrowed * (1 - util)) / util }
     })
+    // The Spokes' room left never passes the Hub's idle liquidity.
     const room =
       drafts.reduce((sum, draft) => sum + draft.available, 0) + loopDrafts.reduce((sum, draft) => sum + draft.available, 0)
     const fit = room > hubAvailable && room > 0 ? hubAvailable / room : 1
+    let baseBorrowed = 0
     const bySpoke = new Map<string, LoopSpokeLine>()
-    for (const draft of loopDrafts) {
-      const availableUsd = Math.round(draft.available * fit)
+    for (const loopDraft of loopDrafts) {
+      baseBorrowed += loopDraft.borrowed
+      const own = moved(loopDraft.borrowed, Math.round(loopDraft.available * fit), loopDraft.row.slug)
+      addHub(hubSlug, 0, own.shift)
+      const draft = { ...loopDraft, borrowed: own.borrowed }
+      const availableUsd = own.available
       const spokeKey = `loop-${draft.family}`
       const spokeName = LOOP_SPOKE_NAMES[draft.family]
       loops.set(draft.row.slug, {
@@ -259,36 +382,104 @@ export function buildLedger(rows: readonly Row[]): Ledger {
     }
     if (bySpoke.size > 0) loopSpokes.set(hubSlug, [...bySpoke.values()])
     for (const draft of drafts) {
-      const borrowedUsd = Math.round(draft.borrowed)
-      const availableUsd = Math.round(draft.available * fit)
-      const suppliedUsd = borrowedUsd + availableUsd
-      const utilizationPct = suppliedUsd > 0 ? (borrowedUsd / suppliedUsd) * 100 : 0
-      const capturedApr = num(draft.row.borrowAprPct)
-      const borrowAprPct = rateAt(SPOKE_RATE_MODELS[draft.row.slug], utilizationPct) ?? capturedApr
-      const capturedBorrowed = num(draft.row.borrowedUsd)
-      const capturedSupplied = num(draft.row.suppliedUsd)
-      const capturedUtil = num(draft.row.utilizationPct)
-      spokes.set(draft.row.slug, {
-        hubSlug,
-        suppliedUsd,
-        borrowedUsd,
-        availableUsd,
-        utilizationPct,
-        borrowAprPct,
-        borrowedScale: capturedBorrowed > 0 ? borrowedUsd / capturedBorrowed : 1,
-        suppliedScale: capturedSupplied > 0 ? suppliedUsd / capturedSupplied : 1,
-        utilizationScale: capturedUtil > 0 ? utilizationPct / capturedUtil : 1,
-        aprScale: capturedApr > 0 ? borrowAprPct / capturedApr : 1,
-        hubUtilizationPct,
-      })
+      const borrowed = Math.round(draft.borrowed)
+      baseBorrowed += borrowed
+      const own = moved(borrowed, Math.round(draft.available * fit), draft.row.slug)
+      addHub(hubSlug, 0, own.shift)
+      pending.push({ slug: draft.row.slug, row: draft.row, hubSlug, borrowedUsd: own.borrowed, availableUsd: own.available })
     }
+    // Its whole-dollar lines add up to its borrowed; its supplied is that at Aave's usage.
+    hubBase.set(hubSlug, { row: hub, symbol: String(hub.symbol), suppliedUsd: Math.round(baseBorrowed / usage), borrowedUsd: baseBorrowed })
   }
-  const ledger = { spokes, hubScale, loops, loopSpokes }
-  ledgerCache.set(rows, ledger)
+  // A Hub no Spoke borrows from keeps its deposits and lends Aave's usage of them.
+  const standalone = [...lend.keys(), ...Object.keys(DERIVED_LEND_MARKETS)]
+  for (const slug of standalone) {
+    if (hubBase.has(slug)) continue
+    const row = hubRow(slug)
+    if (!row) continue
+    const suppliedUsd = Math.round(num(row.suppliedUsd))
+    const borrowedUsd = Math.round((suppliedUsd * aaveCurveOf(String(row.symbol)).usagePct) / 100)
+    hubBase.set(slug, { row, symbol: String(row.symbol), suppliedUsd, borrowedUsd })
+  }
+  // Earn deposits and withdrawals: the Hub market's own supplied.
+  for (const [slug, delta] of deltas) {
+    if (hubBase.has(slug)) addHub(slug, Math.round(num(delta.suppliedDeltaUsd)), 0)
+  }
+  // Each Hub's one rate, at its utilization after the visitor's own deposits and debt.
+  const hubs = new Map<string, HubFigures>()
+  for (const [slug, base] of hubBase) {
+    const delta = hubDelta.get(slug)
+    hubs.set(
+      slug,
+      hubFigures(slug, base.symbol, base.row, base.suppliedUsd + (delta?.suppliedUsd ?? 0), base.borrowedUsd + (delta?.borrowedUsd ?? 0)),
+    )
+  }
+  // Every Spoke line pays its Hub's rate.
+  for (const line of pending) {
+    const hub = hubs.get(line.hubSlug)!
+    const suppliedUsd = line.borrowedUsd + line.availableUsd
+    const utilizationPct = suppliedUsd > 0 ? (line.borrowedUsd / suppliedUsd) * 100 : 0
+    const capturedApr = num(line.row.borrowAprPct)
+    const capturedBorrowed = num(line.row.borrowedUsd)
+    const capturedSupplied = num(line.row.suppliedUsd)
+    const capturedUtil = num(line.row.utilizationPct)
+    spokes.set(line.slug, {
+      hubSlug: line.hubSlug,
+      suppliedUsd,
+      borrowedUsd: line.borrowedUsd,
+      availableUsd: line.availableUsd,
+      utilizationPct,
+      borrowAprPct: hub.borrowAprPct,
+      supplyApyPct: hub.supplyApyPct,
+      reserveFactorPct: hub.reserveFactorPct,
+      borrowedScale: capturedBorrowed > 0 ? line.borrowedUsd / capturedBorrowed : 1,
+      suppliedScale: capturedSupplied > 0 ? suppliedUsd / capturedSupplied : 1,
+      utilizationScale: capturedUtil > 0 ? utilizationPct / capturedUtil : 1,
+      aprScale: capturedApr > 0 ? hub.borrowAprPct / capturedApr : 1,
+      hubUtilizationPct: hub.utilizationPct,
+      // What the Hub asset lends in all, every Borrow and Loop Spoke: what this line's share of the Hub is taken of.
+      hubBorrowedUsd: hub.borrowedUsd,
+    })
+  }
+  // A collateral pool's borrowers pay its Spoke assets' Hub rates × its premium. The pool row quotes its main debt
+  // asset's (a dollar: USDC, then GHO, USDT, DAI), not the cheapest: a WETH/USDC pool read WBTC's 0.30% before.
+  const poolPremiumBps = new Map<string, number>()
+  const poolBorrowAprPct = new Map<string, number>()
+  const spokeAssets = new Map<string, Row[]>()
+  for (const row of rows) {
+    if (row?.scope === "asset" && typeof row.spokeId === "string") spokeAssets.set(row.spokeId, [...(spokeAssets.get(row.spokeId) ?? []), row])
+  }
+  for (const row of rows) {
+    if (row?.scope !== "pool" || typeof row.slug !== "string") continue
+    const premiumBps = num(row.premiumBps)
+    poolPremiumBps.set(row.slug, premiumBps)
+    const rated = (spokeAssets.get(row.spokeId) ?? [])
+      .map((asset) => ({
+        symbol: String(asset.symbol ?? "").toUpperCase(),
+        rate: spokes.get(asset.slug)?.borrowAprPct ?? hubs.get(hubSlugOf(asset.symbol))?.borrowAprPct,
+      }))
+      .filter((entry): entry is { symbol: string; rate: number } => typeof entry.rate === "number")
+    const main = POOL_MAIN_DEBT.map((symbol) => rated.find((entry) => entry.symbol === symbol)).find(Boolean) ?? rated[0]
+    if (main) poolBorrowAprPct.set(row.slug, withPremiumPct(main.rate, premiumBps))
+  }
+  // A Loop market's debt pays its debt asset's Hub rate × the market's premium.
+  const loopBorrowAprPct = new Map<string, number>()
+  for (const row of rows) {
+    if (row?.scope !== "multiply") continue
+    const record = MULTIPLY_MARKET_CATALOG.find((entry) => entry.id === row.slug)
+    const hub = record ? hubs.get(hubSlugOf(record.borrowAsset.symbol)) : undefined
+    if (hub) loopBorrowAprPct.set(row.slug, withPremiumPct(hub.borrowAprPct, row.premiumBps))
+  }
+  const ledger: Ledger = { spokes, loops, loopSpokes, hubDelta, hubs, poolPremiumBps, poolBorrowAprPct, loopBorrowAprPct }
+  const cached = ledgerCache.get(rows) ?? new Map<string, Ledger>()
+  // Only the captured ledger and the session's latest one are kept.
+  for (const key of [...cached.keys()]) if (key !== "" && key !== cacheKey) cached.delete(key)
+  cached.set(cacheKey, ledger)
+  ledgerCache.set(rows, cached)
   return ledger
 }
 
-/** A Spoke asset row (list row or `markets.getMarketSnapshot`) at its ledger line. */
+/** A Spoke asset row (list row or `markets.getMarketSnapshot`) at its ledger line, at its Hub's rate. */
 export function ledgerAssetRow(row: Row, line: SpokeLine | undefined): Row {
   if (!line || !row) return row
   return {
@@ -299,20 +490,86 @@ export function ledgerAssetRow(row: Row, line: SpokeLine | undefined): Row {
     availableUsd: line.availableUsd,
     utilizationPct: line.utilizationPct,
     borrowAprPct: line.borrowAprPct,
+    supplyApyPct: line.supplyApyPct,
+    reserveFactorPct: line.reserveFactorPct,
     hubUtilizationPct: line.hubUtilizationPct,
+    hubBorrowedUsd: line.hubBorrowedUsd,
     ...(typeof row.feesUsd === "number" ? { feesUsd: round2(row.feesUsd * line.borrowedScale) } : {}),
   }
 }
 
-/** A Hub (lend) row at its ledger size. */
+/**
+ * A Hub row with the visitor's own deposits and debt on top: supplied and borrowed move by them, idle by the
+ * difference, and utilization is borrowed ÷ supplied again.
+ */
+export function withHubDelta(row: Row, delta: { suppliedUsd: number; borrowedUsd: number } | undefined): Row {
+  if (!row || !delta || (delta.suppliedUsd === 0 && delta.borrowedUsd === 0)) return row
+  const suppliedUsd = Math.max(0, num(row.suppliedUsd) + delta.suppliedUsd)
+  const borrowedUsd = Math.max(0, num(row.borrowedUsd) + delta.borrowedUsd)
+  return {
+    ...row,
+    suppliedUsd,
+    ...(typeof row.tvlUsd === "number" ? { tvlUsd: Math.max(0, row.tvlUsd + delta.suppliedUsd) } : {}),
+    borrowedUsd,
+    availableUsd: Math.max(0, num(row.availableUsd) + delta.suppliedUsd - delta.borrowedUsd),
+    ...(suppliedUsd > 0 ? { utilizationPct: (borrowedUsd / suppliedUsd) * 100 } : {}),
+  }
+}
+
+/** A Hub (lend) row (list row or `markets.getMarketSnapshot`) at its ledger figures: its size, its usage, its rate. */
+export function hubLedgerRow(row: Row, hub: HubFigures | undefined): Row {
+  if (!row || !hub) return row
+  const borrowedScale = hub.captured.borrowedUsd > 0 ? hub.borrowedUsd / hub.captured.borrowedUsd : 1
+  return {
+    ...row,
+    suppliedUsd: hub.suppliedUsd,
+    ...(typeof row.tvlUsd === "number" ? { tvlUsd: hub.suppliedUsd } : {}),
+    borrowedUsd: hub.borrowedUsd,
+    availableUsd: hub.availableUsd,
+    utilizationPct: hub.utilizationPct,
+    borrowAprPct: hub.borrowAprPct,
+    supplyApyPct: hub.supplyApyPct,
+    reserveFactorPct: hub.reserveFactorPct,
+    ...(typeof row.feesUsd === "number" ? { feesUsd: round2(row.feesUsd * borrowedScale) } : {}),
+  }
+}
+
+/** A Hub (lend) row at its ledger size and rate. */
 export function ledgerLendRow(row: Row, ledger: Ledger): Row {
-  const scale = ledger.hubScale.get(row?.slug)
-  return scale && !DERIVED_LEND_MARKETS[row.slug] ? scaleUsdRow(row, scale) : row
+  return hubLedgerRow(row, ledger.hubs.get(row?.slug))
+}
+
+/** A Loop (multiply) row with the visitor's own loop debt and collateral on top; its room is supplied − borrowed. */
+export function ledgerLoopRow(row: Row, delta: LedgerDelta | undefined): Row {
+  if (!row || !delta) return row
+  const borrowed = Math.max(-num(row.borrowedUsd), Math.round(num(delta.borrowedDeltaUsd)))
+  const supplied = Math.max(-num(row.suppliedUsd), Math.round(num(delta.suppliedDeltaUsd)))
+  if (borrowed === 0 && supplied === 0) return row
+  return {
+    ...row,
+    suppliedUsd: num(row.suppliedUsd) + supplied,
+    ...(typeof row.tvlUsd === "number" ? { tvlUsd: row.tvlUsd + supplied } : {}),
+    borrowedUsd: num(row.borrowedUsd) + borrowed,
+    availableUsd: Math.max(0, num(row.availableUsd) + supplied - borrowed),
+  }
+}
+
+/** A Loop (multiply) row on the ledger: the visitor's own debt and collateral, its debt at its Hub's rate × premium. */
+export function ledgerMultiplyRow(row: Row, ledger: Ledger, delta: LedgerDelta | undefined): Row {
+  const own = ledgerLoopRow(row, delta)
+  const rate = ledger.loopBorrowAprPct.get(row?.slug)
+  return own && rate != null ? { ...own, borrowAprPct: rate } : own
+}
+
+/** A collateral pool row on the ledger: its borrow rate is its main debt asset's Hub rate × its premium. */
+export function ledgerPoolRow(row: Row, ledger: Ledger): Row {
+  const rate = ledger.poolBorrowAprPct.get(row?.slug)
+  return row && rate != null ? { ...row, borrowAprPct: rate } : row
 }
 
 /** The captured market list, every scope, on the ledger: Spoke lines rewritten, Hub markets sized, derived ones added. */
-export function ledgerListRows(rows: readonly Row[]): Row[] {
-  const ledger = buildLedger(rows)
+export function ledgerListRows(rows: readonly Row[], deltas: LedgerDeltas = NO_DELTAS): Row[] {
+  const ledger = buildLedger(rows, deltas)
   const bySlug = new Map(rows.filter((row) => row?.scope === "lend").map((row) => [row.slug, row]))
   const out: Row[] = []
   for (const row of rows) {
@@ -320,14 +577,18 @@ export function ledgerListRows(rows: readonly Row[]): Row[] {
       out.push(ledgerAssetRow(row, ledger.spokes.get(row.slug)))
       continue
     }
+    if (row?.scope === "pool") {
+      out.push(ledgerPoolRow(row, ledger))
+      continue
+    }
     if (row?.scope !== "lend") {
-      out.push(row)
+      out.push(row?.scope === "multiply" ? ledgerMultiplyRow(row, ledger, deltas.get(row.slug)) : row)
       continue
     }
     out.push(ledgerLendRow(row, ledger))
     for (const [slug, spec] of Object.entries(DERIVED_LEND_MARKETS)) {
       if (spec.from !== row.slug || bySlug.has(slug)) continue
-      out.push(derivedRow(row, slug, ledger.hubScale.get(slug) ?? 1))
+      out.push(hubLedgerRow(derivedRow(row, slug), ledger.hubs.get(slug)))
     }
   }
   return out
@@ -373,17 +634,39 @@ function capacityLabel(value: number): string {
   return `$${Math.round(value)}`
 }
 
-/** Key Statistics (`markets.getQuickStats`) from a market row. */
-function quickStatsFrom(stats: any, row: Row): any {
+const pctLabel = (value: unknown) => `${num(value).toFixed(2)}%`
+
+/** Key Statistics (`markets.getQuickStats`) from a market row; `only` limits the stats rewritten. */
+function quickStatsFrom(stats: any, row: Row, only?: readonly string[]): any {
   if (!Array.isArray(stats)) return stats
   const values: Record<string, string> = {
     supplied: compactUsd(num(row.suppliedUsd)),
     borrowed: compactUsd(num(row.borrowedUsd)),
     available: compactUsd(num(row.availableUsd)),
-    utilization: `${num(row.utilizationPct).toFixed(2)}%`,
-    ...(row.scope === "asset" ? { borrowApy: `${num(row.borrowAprPct).toFixed(2)}%` } : {}),
+    utilization: pctLabel(row.utilizationPct),
+    ...(typeof row.supplyApyPct === "number" ? { supplyApy: pctLabel(row.supplyApyPct) } : {}),
+    ...(typeof row.borrowAprPct === "number" ? { borrowApy: pctLabel(row.borrowAprPct) } : {}),
+    ...(typeof row.reserveFactorPct === "number" ? { reserveFactor: `${row.reserveFactorPct}%` } : {}),
   }
-  return stats.map((stat: any) => (stat?.id in values ? { ...stat, value: values[stat.id] } : stat))
+  return stats.map((stat: any) =>
+    stat?.id in values && (!only || only.includes(stat.id)) ? { ...stat, value: values[stat.id] } : stat,
+  )
+}
+
+/**
+ * A rate history that ends on `target`: every point times the factor that puts its last served point (the last one up
+ * to `SNAPSHOT_HISTORY_END`) on it.
+ */
+function endOn(series: any, target: number): any {
+  if (!series || !Array.isArray(series.points) || !Number.isFinite(target)) return series
+  const served = series.points.filter((point: any) => typeof point?.v === "number" && !(typeof point.t === "string" && point.t > SNAPSHOT_HISTORY_END))
+  const last = served.at(-1)?.v
+  return typeof last === "number" && last > 0 ? scaleSeries(series, target / last, 2) : series
+}
+
+/** A daily `[{ t, v }]` tail (`markets.getLendApyTails`) that ends on `target`. */
+export function tailEndingOn(points: readonly { t: string; v: number }[], target: number): { t: string; v: number }[] {
+  return endOn({ points }, target).points
 }
 
 /** A Spoke line's Protocol Parameters: its Borrow capacity is its credit line. */
@@ -421,55 +704,78 @@ function assetContent(value: any, line: SpokeLine): any {
   }
 }
 
-function assetRateModel(value: any, line: SpokeLine): any {
+/**
+ * The interest rate model card: the Hub asset's Aave curve and its point on it (the Hub's utilization and rate). A
+ * token's Hub page and every Borrow asset page of it read this one card.
+ */
+export function hubRateModel(value: any, hub: HubFigures): any {
   if (!value || typeof value !== "object") return value
-  return { ...value, utilizationPct: line.utilizationPct, borrowAprPct: line.borrowAprPct }
+  return {
+    ...value,
+    baseBorrowRatePct: hub.curve.basePct,
+    slopeBelowOptimalPct: hub.curve.slopeBelowPct,
+    optimalUtilizationPct: hub.curve.optimalPct,
+    slopeAboveOptimalPct: hub.curve.slopeAbovePct,
+    utilizationPct: hub.utilizationPct,
+    borrowAprPct: hub.borrowAprPct,
+  }
 }
 
-function assetAllocation(value: any, line: SpokeLine): any {
+/** The asset's split by collateral pool: each pool's share at the line's size, its rate the Hub's × the pool's premium. */
+function assetAllocation(value: any, line: SpokeLine, ledger: Ledger): any {
   if (!Array.isArray(value)) return value
-  return value.map((entry: any) =>
-    typeof entry?.valueUsd === "number" ? { ...entry, valueUsd: Math.round(entry.valueUsd * line.borrowedScale) } : entry,
-  )
+  return value.map((entry: any) => {
+    const premiumBps = ledger.poolPremiumBps.get(entry?.poolSlug)
+    return {
+      ...entry,
+      ...(typeof entry?.valueUsd === "number" ? { valueUsd: Math.round(entry.valueUsd * line.borrowedScale) } : {}),
+      ...(premiumBps != null ? { borrowAprPct: withPremiumPct(line.borrowAprPct, premiumBps) } : {}),
+    }
+  })
 }
 
 /**
- * A Spoke asset's per-market file on its ledger line. Its "Draw cap" and "Utilization" charts are this Spoke's own line
- * (the third argument, the Hub market's file, is no longer read).
+ * A Spoke asset's per-market file on its ledger line, at its Hub's rate. Its "Draw cap" and "Utilization" charts are
+ * this Spoke's own line; its rate model card is its Hub's.
  */
-export function ledgerAssetFile(file: Row, line: SpokeLine | undefined): Row {
+export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?: Ledger): Row {
   if (!file || !line) return file
+  const hub = ledger?.hubs.get(line.hubSlug)
   const out: Row = { ...file }
   const snapshotKey = "markets.getMarketSnapshot"
   if (file[snapshotKey]) out[snapshotKey] = ledgerAssetRow(file[snapshotKey], line)
   const sb = (value: any) => scaleSupplyBorrow(value, line.suppliedScale, line.borrowedScale, line.utilizationScale)
   if (file["markets.getSupplyBorrow"]) out["markets.getSupplyBorrow"] = sb(file["markets.getSupplyBorrow"])
   if (file["markets.getQuickStats"]) out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey] ?? {})
+  const rateModel = (value: any) =>
+    hub ? hubRateModel(value, hub) : value && { ...value, utilizationPct: line.hubUtilizationPct, borrowAprPct: line.borrowAprPct }
   if (file["borrow.interestRateModel.getInterestRateModel"]) {
-    out["borrow.interestRateModel.getInterestRateModel"] = assetRateModel(file["borrow.interestRateModel.getInterestRateModel"], line)
+    out["borrow.interestRateModel.getInterestRateModel"] = rateModel(file["borrow.interestRateModel.getInterestRateModel"])
   }
   if (file["borrow.riskParameters.getRiskParameters"]) {
     out["borrow.riskParameters.getRiskParameters"] = assetRiskParameters(file["borrow.riskParameters.getRiskParameters"], line)
   }
   if (file["borrow.content.getContent"]) out["borrow.content.getContent"] = assetContent(file["borrow.content.getContent"], line)
-  if (file["allocation.getForAsset"]) out["allocation.getForAsset"] = assetAllocation(file["allocation.getForAsset"], line)
+  const allocation = (value: any) => (ledger ? assetAllocation(value, line, ledger) : value)
+  if (file["allocation.getForAsset"]) out["allocation.getForAsset"] = allocation(file["allocation.getForAsset"])
   const detail = file["detailHydration.getBorrowAssetDetail"]
   if (detail && typeof detail === "object") {
     out["detailHydration.getBorrowAssetDetail"] = {
       ...detail,
       ...(detail.snapshot ? { snapshot: ledgerAssetRow(detail.snapshot, line) } : {}),
       ...(detail.supplyBorrow ? { supplyBorrow: sb(detail.supplyBorrow) } : {}),
-      ...(detail.interestRateModel ? { interestRateModel: assetRateModel(detail.interestRateModel, line) } : {}),
+      ...(detail.interestRateModel ? { interestRateModel: rateModel(detail.interestRateModel) } : {}),
       ...(detail.riskParameters ? { riskParameters: assetRiskParameters(detail.riskParameters, line) } : {}),
       ...(detail.content ? { content: assetContent(detail.content, line) } : {}),
-      ...(detail.allocation ? { allocation: assetAllocation(detail.allocation, line) } : {}),
+      ...(detail.allocation ? { allocation: allocation(detail.allocation) } : {}),
     }
   }
   if (file.hero && typeof file.hero === "object") {
     out.hero = {
       ...file.hero,
       ...(file.hero.borrow ? { borrow: scaleSeries(file.hero.borrow, line.borrowedScale) } : {}),
-      ...(file.hero.apy ? { apy: scaleSeries(file.hero.apy, line.aprScale, 2) } : {}),
+      // The borrow rate history ends on the Hub's rate.
+      ...(file.hero.apy ? { apy: endOn(file.hero.apy, line.borrowAprPct) } : {}),
       // "Draw cap" and "Utilization": this Spoke's own line from the Hub (borrowed + what it can still draw) and its
       // borrowed share of it, never the Hub's totals (Josue, 22 Dec).
       ...(file.hero.supply ? { supply: scaleSeries(file.hero.supply, line.suppliedScale) } : {}),
@@ -479,30 +785,99 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined): Row {
   return out
 }
 
-/** A Hub (lend) per-market file at `scale` of its USD figures. */
-export function ledgerLendFile(file: Row, scale: number | undefined): Row {
-  if (!file || !scale || scale === 1) return file
+/**
+ * A Hub (lend) per-market file at its ledger figures (`hub`: its size after the visitor's own deposits and debt, and its
+ * rate): its snapshot, Key Statistics, rate model card, caps and series all end on the list's figures.
+ */
+export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
+  if (!file || !hub) return file
   const out: Row = { ...file }
   const snapshotKey = "markets.getMarketSnapshot"
-  if (file[snapshotKey]) out[snapshotKey] = scaleUsdRow(file[snapshotKey], scale)
-  const sb = (value: any) => scaleSupplyBorrow(value, scale, scale, 1)
+  const at = (row: Row) => hubLedgerRow(row, hub)
+  if (file[snapshotKey]) out[snapshotKey] = at(file[snapshotKey])
+  const snapshot = out[snapshotKey] ?? at(file["detailHydration.getLendDetail"]?.snapshot ?? {})
+  const ratio = (now: number, was: number) => (was > 0 ? now / was : 1)
+  const suppliedScale = ratio(hub.suppliedUsd, hub.captured.suppliedUsd)
+  const borrowedScale = ratio(hub.borrowedUsd, hub.captured.borrowedUsd)
+  const utilizationScale = ratio(hub.utilizationPct, hub.captured.utilizationPct)
+  const sb = (value: any) => scaleSupplyBorrow(value, suppliedScale, borrowedScale, utilizationScale)
   if (file["markets.getLendSupplyBorrow"]) out["markets.getLendSupplyBorrow"] = sb(file["markets.getLendSupplyBorrow"])
-  if (file["markets.getQuickStats"] && out[snapshotKey]) out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey])
+  if (file["markets.getQuickStats"]) out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], snapshot)
+  const capacities = (params: any) =>
+    params?.parameters ? { ...params, parameters: params.parameters.map((row: any) => scaledCapacityRow(row, snapshot)) } : params
   const detail = file["detailHydration.getLendDetail"]
   if (detail && typeof detail === "object") {
     out["detailHydration.getLendDetail"] = {
       ...detail,
-      ...(detail.snapshot ? { snapshot: scaleUsdRow(detail.snapshot, scale) } : {}),
+      ...(detail.snapshot ? { snapshot: at(detail.snapshot) } : {}),
       ...(detail.supplyBorrow ? { supplyBorrow: sb(detail.supplyBorrow) } : {}),
-      ...(detail.riskParameters?.parameters
-        ? { riskParameters: { ...detail.riskParameters, parameters: detail.riskParameters.parameters.map((row: any) => scaledCapacityRow(row, out[snapshotKey] ?? detail.snapshot)) } }
-        : {}),
+      ...(detail.interestRateModel ? { interestRateModel: hubRateModel(detail.interestRateModel, hub) } : {}),
+      ...(detail.riskParameters ? { riskParameters: capacities(detail.riskParameters) } : {}),
     }
   }
-  if (file.hero?.supply) out.hero = { ...file.hero, supply: scaleSeries(file.hero.supply, scale) }
-  const params = file["lend.riskParameters.getRiskParameters"]
-  if (params?.parameters) {
-    out["lend.riskParameters.getRiskParameters"] = { ...params, parameters: params.parameters.map((row: any) => scaledCapacityRow(row, out[snapshotKey])) }
+  const model = file["lend.interestRateModel.getInterestRateModel"]
+  if (model) out["lend.interestRateModel.getInterestRateModel"] = hubRateModel(model, hub)
+  if (file["lend.riskParameters.getRiskParameters"]) {
+    out["lend.riskParameters.getRiskParameters"] = capacities(file["lend.riskParameters.getRiskParameters"])
+  }
+  if (file.hero && typeof file.hero === "object") {
+    out.hero = {
+      ...file.hero,
+      ...(file.hero.supply ? { supply: scaleSeries(file.hero.supply, suppliedScale) } : {}),
+      ...(file.hero.utilization ? { utilization: scaleSeries(file.hero.utilization, utilizationScale, 2, 100) } : {}),
+      // The supply APY history ends on the figure the list shows.
+      ...(file.hero.apy ? { apy: endOn(file.hero.apy, hub.supplyApyPct) } : {}),
+    }
+  }
+  return out
+}
+
+/** A borrowable's rate in a collateral pool: its Hub's rate × the pool's premium. */
+function poolBorrowables(value: any, premiumBps: number, ledger: Ledger): any {
+  if (!Array.isArray(value)) return value
+  return value.map((entry: any) => {
+    const hub = ledger.spokes.get(entry?.id)?.borrowAprPct ?? hubOfSymbol(ledger, entry?.symbol)?.borrowAprPct
+    return hub != null ? { ...entry, borrowAprPct: withPremiumPct(hub, premiumBps) } : entry
+  })
+}
+
+/** A collateral pool's per-market file: what each asset costs to borrow against it, and its row's lowest rate. */
+export function ledgerPoolFile(file: Row, ledger: Ledger): Row {
+  if (!file) return file
+  const slug = file["markets.getMarketSnapshot"]?.slug ?? file["detailHydration.getBorrowPoolDetail"]?.snapshot?.slug
+  const premiumBps = ledger.poolPremiumBps.get(slug)
+  if (premiumBps == null) return file
+  const out: Row = { ...file }
+  const snapshotKey = "markets.getMarketSnapshot"
+  if (file[snapshotKey]) out[snapshotKey] = ledgerPoolRow(file[snapshotKey], ledger)
+  if (Array.isArray(file["markets.getQuickStats"]) && out[snapshotKey]) {
+    out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey], ["borrowApy"])
+  }
+  const borrowablesKey = "borrow.poolBorrowables.getPoolBorrowables"
+  if (file[borrowablesKey]) out[borrowablesKey] = poolBorrowables(file[borrowablesKey], premiumBps, ledger)
+  const detail = file["detailHydration.getBorrowPoolDetail"]
+  if (detail && typeof detail === "object") {
+    out["detailHydration.getBorrowPoolDetail"] = {
+      ...detail,
+      ...(detail.snapshot ? { snapshot: ledgerPoolRow(detail.snapshot, ledger) } : {}),
+      ...(detail.poolBorrowables ? { poolBorrowables: poolBorrowables(detail.poolBorrowables, premiumBps, ledger) } : {}),
+    }
+  }
+  return out
+}
+
+/** A Loop (multiply) market's per-market file: its debt at its Hub's rate × its premium, its own debt moved. */
+export function ledgerMultiplyFile(file: Row, ledger: Ledger, delta?: LedgerDelta): Row {
+  if (!file) return file
+  const out: Row = { ...file }
+  const snapshotKey = "markets.getMarketSnapshot"
+  if (file[snapshotKey]) out[snapshotKey] = ledgerMultiplyRow(file[snapshotKey], ledger, delta)
+  if (Array.isArray(file["markets.getQuickStats"]) && out[snapshotKey]) {
+    out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey], ["borrowApy"])
+  }
+  const detail = file["detailHydration.getMultiplyDetail"]
+  if (detail?.snapshot) {
+    out["detailHydration.getMultiplyDetail"] = { ...detail, snapshot: ledgerMultiplyRow(detail.snapshot, ledger, delta) }
   }
   return out
 }
@@ -539,8 +914,8 @@ function turnIds(text: string, salt: string): string {
     .replace(/\bk1([0-9a-z]{28,})/g, (_, body: string) => `k1${body.split("").reverse().join("")}`)
 }
 
-/** A derived Earn market's per-market file: its template's, renamed and sized (`scale`). */
-export function derivedLendFile(template: Row, slug: string, scale: number): Row {
+/** A derived Earn market's per-market file: its template's, renamed, at its own ledger figures (`hub`). */
+export function derivedLendFile(template: Row, slug: string, hub: HubFigures | undefined): Row {
   const spec = DERIVED_LEND_MARKETS[slug]
   if (!spec || !template) return template
   const fromSlug = spec.from
@@ -554,5 +929,5 @@ export function derivedLendFile(template: Row, slug: string, scale: number): Row
       slug,
     ),
   )
-  return ledgerLendFile(renamed, scale)
+  return ledgerLendFile(renamed, hub)
 }

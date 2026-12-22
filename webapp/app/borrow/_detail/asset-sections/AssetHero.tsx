@@ -135,7 +135,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
         buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
       )
     }
-    // metricTabs[1]: the Hub's deposits.
+    // metricTabs[1]: this Spoke's draw cap.
     return (
       detail.heroFeed ??
       buildFeedFromRangeSeries(detail.heroMetric.series.supply, "usdCompact", getAssetHeroFeed(detail.id))

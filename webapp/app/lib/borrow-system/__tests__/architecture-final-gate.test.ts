@@ -22,7 +22,7 @@ const legacyModalFiles = [
   "app/borrow/components/borrow-modal.tsx",
   "app/borrow/components/repay-remove-modal.tsx",
   "app/borrow/components/supply-collateral-modal.tsx",
-  "app/lend/components/lend-market-action-dialog.tsx",
+  "app/earn/components/lend-market-action-dialog.tsx",
 ]
 
 describe("borrow architecture final gate", () => {

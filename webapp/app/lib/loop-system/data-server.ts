@@ -117,7 +117,14 @@ function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | nul
     const pool = borrow?.poolCatalog.find((entry) => entry.id === slug)
     return {
       pool: pool
-        ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke, venue: pool.venue, spokeLabel: pool.spokeLabel }
+        ? {
+            tvlUsd: pool.tvlUsd,
+            feeTier: pool.feeTier,
+            spoke: pool.spoke,
+            venue: pool.venue,
+            spokeLabel: pool.spokeLabel,
+            riskPremiumBps: pool.riskPremiumBps,
+          }
         : null,
       assets: borrow?.borrowableAssets ?? [],
     }
@@ -191,6 +198,7 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
                 borrowApr: asset.row.borrowApr,
                 availableUsd: asset.row.availableUsd,
                 utilization: asset.row.utilization,
+                ...(asset.row.fixture ? { fixture: true } : {}),
               },
             ]
           : (borrow?.borrowableAssets ?? []),

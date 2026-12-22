@@ -1,5 +1,12 @@
 import "server-only"
-import { withLendFixture, withLendHistoryFixture, withRiskFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import {
+  fixtureInterestRateModel,
+  lendFixtureRates,
+  withLendFixture,
+  withLendHistoryFixture,
+  withRiskFixture,
+  withoutFixtureStats,
+} from "@/app/lib/market-fixtures"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { requestCache as cache } from "@/app/lib/detail-page/request-cache"
 import { fetchLendDetailHydration } from "@/app/lib/lend-system/market-hydration-server"
@@ -112,7 +119,7 @@ function injectLendContractAddressStats(
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
   // Supply hero and quick stats are loaded on the page.
-  const hydration = await fetchLendDetailHydration(slug, `/hub/assets/${id}`)
+  const hydration = await fetchLendDetailHydration(slug, `/earn/assets/${id}`)
   const {
     snapshot: row,
     transactions,
@@ -127,6 +134,9 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   // The page exists only for a Hub asset services/convex reports.
   if (!row) return null
   const snapshot = withLendFixture(row)
+  // A test network's made-up usage is priced on Aave's curve: the rate card draws that curve, not the chain's.
+  const fixtureRates = lendFixtureRates(row)
+  const rateModel = fixtureRates ? fixtureInterestRateModel(fixtureRates) : interestRateModel
   const market = lendMarketFromSnapshot({ ...row, scope: "lend" }, 1, Date.now())
   const detail = buildLendMarketDetail(market, {
     suppliedUsd: snapshot.suppliedUsd,
@@ -141,8 +151,8 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
     snapshotBacked: true,
     detailUtilizationPct: detail.utilizationPct,
     detailBorrowAprPct: detail.borrowAprPct,
-    irmUtilizationPct: interestRateModel?.utilizationPct,
-    irmBorrowAprPct: interestRateModel?.borrowAprPct,
+    irmUtilizationPct: rateModel?.utilizationPct,
+    irmBorrowAprPct: rateModel?.borrowAprPct,
   })
 
   const hydrated = applyDetailContentOverlay(
@@ -168,7 +178,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       utilizationPct: headline.utilizationPct,
       borrowAprPct: headline.borrowAprPct,
       // Without the services/convex rate curve the IRM card shows its empty state.
-      protocolParameters: interestRateModel ? irmProtocolParameters(interestRateModel) : [],
+      protocolParameters: rateModel ? irmProtocolParameters(rateModel) : [],
     },
     content,
     { clearWhenMissing: true },

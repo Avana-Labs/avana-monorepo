@@ -221,7 +221,7 @@ export function TableWalletBalanceCell({
 }
 
 /** The page a list row's menu returns to after an action: the list it was opened from. */
-type MenuReturn = "/lend" | "/borrow" | "/loop"
+type MenuReturn = "/earn" | "/borrow" | "/loop"
 
 /** A Swap page link with this token picked to sell, back to the list after; null for a token Swap does not trade. */
 export function swapFromHref(symbol: string, returnHref: MenuReturn): string | null {

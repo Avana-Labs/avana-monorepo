@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { liquidationBonusRange } from "@sandbox/app/lib/borrow-detail/risk-parameters"
 import { depositCapacityUsd, sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 import type { PoolDetail, RiskAssessment } from "@/app/lib/borrow-detail/types"
@@ -216,7 +216,7 @@ export function sandboxLoopRisk(
   parameters: readonly SandboxParameter[],
 ): RiskAssessment {
   const listed: Record<string, string | undefined> = {
-    leverage: `${market.maxLeverage.toFixed(2)}x`,
+    leverage: formatMultiple(market.maxLeverage),
     collateralFactor: pct(market.collateralFactor, 0),
     lt: market.liquidationThreshold != null ? pct(market.liquidationThreshold, 0) : undefined,
   }

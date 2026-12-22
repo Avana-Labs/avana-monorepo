@@ -71,16 +71,24 @@ export async function fetchConvexMarketSnapshots(): Promise<ConvexMarketSnapshot
   const client = convexClient()
   if (!client) return []
   try {
-    const [rows, visuals] = await Promise.all([
-      client.query(api.markets.listBorrowMarketSnapshots, {}),
-      // An older deployment without the icons query still serves rows that carry their icons.
-      client.query(api.markets.listMarketVisuals, {}).catch(() => null),
-    ])
-    return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
+    return await readConvexMarketSnapshots(client)
   } catch (error) {
     reportServerFetchFailure("fetchConvexMarketSnapshots", error)
     return []
   }
+}
+
+/**
+ * The Borrow list's snapshots through a reader whose network mode is already resolved (`scopedPublicConvexClient`),
+ * for a cross-request cache. Throws on a failed read, so a failure is never cached.
+ */
+export async function readConvexMarketSnapshots(client: PublicReadClient): Promise<ConvexMarketSnapshot[]> {
+  const [rows, visuals] = await Promise.all([
+    client.query(api.markets.listBorrowMarketSnapshots, {}),
+    // An older deployment without the icons query still serves rows that carry their icons.
+    client.query(api.markets.listMarketVisuals, {}).catch(() => null),
+  ])
+  return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
 }
 
 /** One slug-scoped borrow pool/asset snapshot for detail builders. */

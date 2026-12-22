@@ -6,24 +6,29 @@ import {
   borrowDeltaUsdToUtilization,
   buildBorrowInterestRateCurve,
   buildPercentAxisTicks,
-  niceCeil,
   probeInterestRateModel,
   resolveMarketLiquidityUsd,
 } from "@/app/lib/borrow-detail/interest-rate-curve"
 
 describe("interest-rate-curve", () => {
-  it("niceCeil uses 1-2-5 magnitude steps", () => {
-    expect(niceCeil(10)).toBe(10)
-    expect(niceCeil(11)).toBe(20)
-    expect(niceCeil(51)).toBe(100)
-    expect(niceCeil(3.2)).toBe(5)
-  })
-
   it("buildPercentAxisTicks scales past the old hardcoded 0–10% axis", () => {
     const ticks = buildPercentAxisTicks(51)
     expect(ticks[0]).toBe(0)
-    expect(ticks.at(-1)).toBe(100)
+    expect(ticks.at(-1)).toBeGreaterThanOrEqual(51)
     expect(ticks.at(-1)!).toBeGreaterThan(10)
+  })
+
+  it("buildPercentAxisTicks uses round steps that just cover the curve", () => {
+    // AAVE's curve tops out at 307%: 0–400 in hundreds, not 0 / 166.67 / 333.33 / 500.
+    expect(buildPercentAxisTicks(307)).toEqual([0, 100, 200, 300, 400])
+    expect(buildPercentAxisTicks(64.5)).toEqual([0, 20, 40, 60, 80])
+    expect(buildPercentAxisTicks(9.4)).toEqual([0, 2.5, 5, 7.5, 10])
+    for (const max of [0.7, 3.2, 24.9, 51, 112, 307, 1004]) {
+      const ticks = buildPercentAxisTicks(max)
+      expect(ticks.at(-1)!).toBeGreaterThanOrEqual(max)
+      expect(ticks.length).toBeLessThanOrEqual(6)
+      for (const tick of ticks) expect(Number.isInteger(tick * 10)).toBe(true)
+    }
   })
 
   it("kinked curve reaches slope-above-optimal at 100% util", () => {

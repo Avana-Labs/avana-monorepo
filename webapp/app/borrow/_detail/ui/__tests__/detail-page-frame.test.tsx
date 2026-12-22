@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
-const navigation = vi.hoisted(() => ({ pathname: "/hub/assets/gho" }))
+const navigation = vi.hoisted(() => ({ pathname: "/earn/assets/gho" }))
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -16,7 +16,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import LendLoading from "@/app/hub/assets/[marketId]/loading"
+import LendLoading from "@/app/earn/assets/[marketId]/loading"
 import PoolLoading from "@/app/borrow/collateral/[marketId]/loading"
 import AssetLoading from "@/app/borrow/assets/[assetId]/loading"
 import LoopLoading from "@/app/loop/markets/[marketId]/loading"
@@ -34,8 +34,8 @@ const WEBAPP = resolve(__dirname, "../../../../..")
 const PAGES: ReadonlyArray<{ product: DetailProduct; path: string; source: string; testId: string }> = [
   {
     product: "lend",
-    path: "/hub/assets/gho",
-    source: "app/hub/assets/[marketId]/market-detail-client.tsx",
+    path: "/earn/assets/gho",
+    source: "app/earn/assets/[marketId]/market-detail-client.tsx",
     testId: "lend-market-detail-skeleton",
   },
   {
@@ -148,7 +148,7 @@ describe("detail page frame", () => {
 
   it("keeps the frame's own boxes: the page's paddings, width, breadcrumb line and two columns", () => {
     const root = render(
-      <DetailPageFrame crumbLabel="Earn" crumbHref="/lend" name="Gho Token" identity={<div />} sidebar={<div />}>
+      <DetailPageFrame crumbLabel="Earn" crumbHref="/earn" name="Gho Token" identity={<div />} sidebar={<div />}>
         <div />
       </DetailPageFrame>,
     ).container.firstElementChild!
@@ -159,7 +159,7 @@ describe("detail page frame", () => {
       width: "mx-auto max-w-[1120px]",
       crumbRow: "mb-4 flex items-center justify-between gap-3",
       nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
-      crumb: ["inline-flex items-center transition-colors hover:text-foreground", "Earn"],
+      crumb: ["tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground", "Earn"],
       // C25: a phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
       separator: "font-normal text-muted-foreground max-sm:hidden",
       // A long name truncates.
@@ -173,7 +173,7 @@ describe("detail page frame", () => {
       sticky: false,
       bar: null,
     })
-    expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/lend")
+    expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/earn")
     // The back chevron is a phone's only.
     expect(root.querySelector("nav a svg")?.getAttribute("class")).toContain("sm:hidden")
   })
@@ -190,7 +190,7 @@ describe("detail round links on phones", () => {
   // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
     ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
-    ["/hub/assets/gho", "lend-market-detail-skeleton"],
+    ["/earn/assets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
   ])("%s keeps its round links in the identity row from lg and on the back row below it (C40)", (path, testId) => {

@@ -12,21 +12,23 @@ export type InterestRateCurve = {
   yTicks: number[]
 }
 
-/** Round up to a 1–2–5×10^n ceiling so axis labels stay readable. */
-export function niceCeil(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 10
+/** A round axis step (1, 2, 2.5 or 5 × 10^n) at least `value`. */
+function niceStep(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1
   const magnitude = 10 ** Math.floor(Math.log10(value))
   const normalized = value / magnitude
-  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
+  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10
   return nice * magnitude
 }
 
-/** Evenly spaced Y ticks from 0 to a nice ceiling covering `maxApr`. */
-export function buildPercentAxisTicks(maxApr: number, tickCount = 4): number[] {
-  const top = niceCeil(maxApr)
-  const steps = Math.max(2, tickCount) - 1
-  const step = top / steps
-  return Array.from({ length: steps + 1 }, (_, index) => Math.round(step * index * 100) / 100)
+/**
+ * Y ticks from 0 in round steps, the last one just covering `maxApr`: 307% reads 0 / 100 / 200 / 300 / 400%, never
+ * 166.67% or 333.33%, and the curve fills most of the plot instead of its lower half.
+ */
+export function buildPercentAxisTicks(maxApr: number, divisions = 4): number[] {
+  const step = niceStep(Math.max(maxApr, 1e-9) / Math.max(1, divisions))
+  const count = Math.max(1, Math.ceil(maxApr / step - 1e-9))
+  return Array.from({ length: count + 1 }, (_, index) => Math.round(step * index * 1e6) / 1e6)
 }
 
 const clampUtil = (utilization: number) => Math.min(100, Math.max(0, utilization))
@@ -86,15 +88,15 @@ export function buildBorrowInterestRateCurve(
 
   const baseApr = borrowAprAtUtilization(0, irm, anchor)
   const rawMax = Math.max(...points.map((point) => point.apr), anchor.apr + 2, 1)
-  const maxApr = niceCeil(rawMax)
+  const yTicks = buildPercentAxisTicks(rawMax)
 
   return {
     points,
     currentUtilization: clampedCurrent,
     optimalUtilization,
-    maxApr,
+    maxApr: yTicks.at(-1)!,
     baseApr,
-    yTicks: buildPercentAxisTicks(maxApr),
+    yTicks,
   }
 }
 

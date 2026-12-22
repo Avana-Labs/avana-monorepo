@@ -33,7 +33,7 @@ vi.mock("@/app/components/action-page/responsive-lend-action", () => ({ Responsi
 vi.mock("@/app/components/action-page/responsive-loop-action", () => ({ ResponsiveLoopAction: () => <div /> }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import { LendHeroIdentity } from "@/app/lend/_detail/market-sections/LendHero"
+import { LendHeroIdentity } from "@/app/earn/_detail/market-sections/LendHero"
 import { MarketHeroIdentity } from "@/app/loop/_detail/market-sections/MarketHero"
 import { PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections/PoolHero"
 import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero"
@@ -50,7 +50,7 @@ import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
 import { TransactAccessContext } from "@/app/lib/transact-access"
-import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
+import { LendSidebar } from "@/app/earn/_detail/sidebars/LendSidebar"
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import {
   chartGridlineYs,
@@ -153,7 +153,7 @@ function identityFrame(header: Element) {
       : "size-12",
     text: text.className,
     titleRow: titleRow.className,
-    title: titleRow.querySelector("h1")!.className,
+    title: titleRow.querySelector("h1, [data-shell-title]")!.className,
     subtitle: titleRow.children.length > 1 ? titleRow.children[1]!.className : null,
     contractLine: contractLine.className,
     lead: contractLine.firstElementChild!.className,
@@ -179,7 +179,7 @@ describe("detail shell identity row", () => {
       <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />,
     ],
     [
-      "/hub/assets/gho",
+      "/earn/assets/gho",
       "lend-market-detail-skeleton",
       <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />,
     ],
@@ -481,7 +481,7 @@ describe("detail Loop title (M24)", () => {
 
   it("draws one title bar in every shell before the title is known", () => {
     const shellTitle = (pathname: string, testId: string) => {
-      const title = shellHeader(pathname, testId).querySelector("h1")!
+      const title = shellHeader(pathname, testId).querySelector("[data-shell-title]")!
       const bars = Array.from(title.children).map((child) => child.className)
       cleanup()
       return bars
@@ -490,7 +490,7 @@ describe("detail Loop title (M24)", () => {
     expect(shellTitle("/loop/markets/btc-usdc--usdc", "loop-market-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])
-    expect(shellTitle("/hub/assets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
+    expect(shellTitle("/earn/assets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
     expect(shellTitle("/borrow/collateral/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])

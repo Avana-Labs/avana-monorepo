@@ -2,6 +2,7 @@ import type { LendMarket, LendMarketCategory, LendSystemState } from "@/app/lib/
 import { INITIAL_LIQUIDITY_INDEX } from "@/app/lib/lend-system/model/constants"
 import { withLendFixture } from "@/app/lib/market-fixtures"
 import { categorizeMarket } from "@/app/lib/markets/category"
+import { marketTokenName } from "@/app/lib/markets/token-names"
 
 /** Lend state of a wallet before any market snapshot or chain read. Server-safe (no "use client"). */
 export function emptyLendSystemState(walletId: string, now = Date.now()): LendSystemState {
@@ -60,7 +61,7 @@ export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, no
     chainId: snap.chainId ?? 0,
     ...(snap.hubId ? { hubId: snap.hubId.toLowerCase(), hubLabel: snap.hubLabel?.trim() || snap.hubId } : {}),
     rank,
-    asset: { symbol, name: snap.name?.trim() || symbol, priceUsd: price },
+    asset: { symbol, name: marketTokenName(symbol, snap.name), priceUsd: price },
     assetPriceUsd: price,
     supplyApy,
     rewardsApy,
