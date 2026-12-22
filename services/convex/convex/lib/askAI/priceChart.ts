@@ -282,14 +282,14 @@ async function fetchChart(
   coingeckoId: string,
   range: PriceChartRange,
   options: { fetcher?: Fetcher; env?: Record<string, string | undefined> },
-): Promise<PriceChartPoint[]> {
+): Promise<{ points: PriceChartPoint[]; source: string }> {
   try {
     const points = await fetchCoinGeckoChart(coingeckoId, range, options)
-    if (points.length >= 2) return points
+    if (points.length >= 2) return { points, source: "CoinGecko" }
   } catch {
     // Fall through to DefiLlama.
   }
-  return fetchLlamaChart(coingeckoId, range, options)
+  return { points: await fetchLlamaChart(coingeckoId, range, options), source: "DefiLlama" }
 }
 
 export function priceChartCacheKey(coingeckoId: string, range: PriceChartRange) {
@@ -343,18 +343,22 @@ export async function loadPriceChart(
   const cached = keys.length ? await ctx.runQuery(internal.askAITools.priceChartCache, { keys }) : []
   const fresh = new Map(cached.filter((row) => now - row.fetchedAt < PRICE_CHART_TTL_MS[range]).map((row) => [row.key, row]))
   const unavailable = [...unknown]
-  const written: Array<{ key: string; coingeckoId: string; range: PriceChartRange; points: PriceChartPoint[]; fetchedAt: number }> = []
+  const written: Array<{ key: string; coingeckoId: string; range: PriceChartRange; points: PriceChartPoint[]; fetchedAt: number; source: string }> = []
   const series = await Promise.all(
     coins.map(async (coin) => {
       const key = priceChartCacheKey(coin.coingeckoId, range)
       const hit = fresh.get(key)
       let points = hit?.points
       let fetchedAt = hit?.fetchedAt ?? now
+      // The footer names it, so a DefiLlama or stored-close chart never reads "Data: CoinGecko" (23 Dec QA).
+      let source = hit?.source ?? "CoinGecko"
       if (!points) {
         try {
-          points = await fetchChart(coin.coingeckoId, range, options)
+          const fetched = await fetchChart(coin.coingeckoId, range, options)
+          points = fetched.points
+          source = fetched.source
           fetchedAt = now
-          if (points.length >= 2) written.push({ key, coingeckoId: coin.coingeckoId, range, points, fetchedAt })
+          if (points.length >= 2) written.push({ key, coingeckoId: coin.coingeckoId, range, points, fetchedAt, source })
         } catch {
           points = undefined
         }
@@ -365,6 +369,7 @@ export async function loadPriceChart(
         if (stale && stale.points.length >= 2) {
           points = stale.points
           fetchedAt = stale.fetchedAt
+          source = stale.source ?? "CoinGecko"
         }
       }
       // Last, the backend's own daily closes (tokenPrices.snapshotDailyTokenPrices): no provider at all. "Chart ETH,
@@ -377,13 +382,14 @@ export async function loadPriceChart(
         if (daily.length >= 2) {
           points = downsamplePoints(daily.map((row) => ({ t: Date.parse(`${row.day}T00:00:00Z`), v: row.priceUsd })))
           fetchedAt = Math.max(...daily.map((row) => row.updatedAt))
+          source = "Avana"
         }
       }
       if (!points || points.length < 2) {
         unavailable.push(coin.symbol)
         return null
       }
-      return { fetchedAt, series: { symbol: coin.symbol, name: coin.name, coingeckoId: coin.coingeckoId, tradingViewSymbol: coin.tradingViewSymbol, points } }
+      return { fetchedAt, series: { symbol: coin.symbol, name: coin.name, coingeckoId: coin.coingeckoId, tradingViewSymbol: coin.tradingViewSymbol, points, source } }
     }),
   )
   if (written.length) await ctx.runMutation(internal.askAITools.savePriceCharts, { rows: written })

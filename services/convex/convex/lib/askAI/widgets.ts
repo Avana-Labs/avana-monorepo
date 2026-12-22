@@ -83,6 +83,8 @@ export const priceChartWidgetValidator = v.object({
       coingeckoId: v.string(),
       tradingViewSymbol: v.union(v.string(), v.null()),
       points: v.array(v.object({ t: v.number(), v: v.number() })),
+      /** Who served the points ("CoinGecko", "DefiLlama", "Avana" for the backend's own daily closes): the chart's footer names it. */
+      source: v.optional(v.string()),
     }),
   ),
   asOf: v.number(),

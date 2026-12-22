@@ -343,23 +343,30 @@ export function buildFinancialCard(
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
       // Portfolio does (17 Dec: "Analyze my positions" answered in plain text only).
+      // Each position's own rate, as the Portfolio shows it: APY on deposits, stakes and Loops, APR on debt (23 Dec QA:
+      // the card had no rate at all).
+      const ratePct = (value: unknown, unit: "APY" | "APR") =>
+        typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% ${unit}` : null
+      const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(row.aprPct, "APR")
       const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
           const value = typeof row.valueUsd === "number" ? row.valueUsd : typeof row.collateralUsd === "number" ? row.collateralUsd - Number(row.debtUsd ?? 0) : null
-          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value }] : []
+          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row) }] : []
         })
-      const positions = [
+      const listed = [
         ...named(rawLend, () => "Lend"),
         ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
         ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
-        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}x` : "Loop")),
+        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}×` : "Loop")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
-      ].map((row, index) => ({
+      ]
+      const withRates = listed.some((row) => row.rate)
+      const positions = listed.map((row, index) => ({
         id: `position-${index}`,
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
-        cells: [row.label, row.type, usd(row.value) ?? ""],
+        cells: [row.label, row.type, ...(withRates ? [row.rate ?? "—"] : []), usd(row.value) ?? ""],
       }))
       const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? p.lowestHealthFactor.toFixed(2) : null
       const metrics = [
@@ -370,7 +377,7 @@ export function buildFinancialCard(
         "portfolio",
         // Sandbox figures come from the tab's simulated positions (askAITools reads the turn's snapshot).
         p.simulated === true ? "Your Sandbox portfolio" : "Your Avana portfolio",
-        positions.length ? ["Position", "Type", "Value"] : ["Product", "Value"],
+        positions.length ? ["Position", "Type", ...(withRates ? ["Rate"] : []), "Value"] : ["Product", "Value"],
         positions.length ? positions : productRows,
         metrics,
       )

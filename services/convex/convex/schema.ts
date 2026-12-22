@@ -1508,6 +1508,8 @@ export default defineSchema({
     range: v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y")),
     points: v.array(v.object({ t: v.number(), v: v.number() })),
     fetchedAt: v.number(),
+    /** Who served the points: "CoinGecko" or "DefiLlama" (absent on rows cached before 22 Dec 2026: CoinGecko). */
+    source: v.optional(v.string()),
   }).index("by_key", ["key"]),
 
   askAIFeedback: defineTable({

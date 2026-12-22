@@ -531,20 +531,22 @@ export const priceChartCache = internalQuery({
     const rows = await Promise.all(
       keys.slice(0, 3).map((key) => ctx.db.query("askAIPriceCharts").withIndex("by_key", (q) => q.eq("key", key)).unique()),
     )
-    return rows.flatMap((row) => (row ? [{ key: row.key, points: row.points, fetchedAt: row.fetchedAt }] : []))
+    return rows.flatMap((row) => (row ? [{ key: row.key, points: row.points, fetchedAt: row.fetchedAt, source: row.source ?? "CoinGecko" }] : []))
   },
 })
 
 /** Writes fetched price-chart series over the cached ones: one row per coin and range, so the table stays small. */
 export const savePriceCharts = internalMutation({
   args: {
-    rows: v.array(v.object({ key: v.string(), coingeckoId: v.string(), range: chartRange, points: chartPoints, fetchedAt: v.number() })),
+    rows: v.array(
+      v.object({ key: v.string(), coingeckoId: v.string(), range: chartRange, points: chartPoints, fetchedAt: v.number(), source: v.optional(v.string()) }),
+    ),
   },
   handler: async (ctx, { rows }) => {
     for (const row of rows.slice(0, 3)) {
       if (row.points.length < 2 || row.points.length > 200) continue
       const existing = await ctx.db.query("askAIPriceCharts").withIndex("by_key", (q) => q.eq("key", row.key)).unique()
-      if (existing) await ctx.db.patch(existing._id, { points: row.points, fetchedAt: row.fetchedAt })
+      if (existing) await ctx.db.patch(existing._id, { points: row.points, fetchedAt: row.fetchedAt, source: row.source })
       else await ctx.db.insert("askAIPriceCharts", row)
     }
   },

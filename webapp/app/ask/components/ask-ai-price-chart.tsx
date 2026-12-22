@@ -27,6 +27,8 @@ export type AskAIPriceChartSeries = {
   coingeckoId: string
   tradingViewSymbol: string | null
   points: { t: number; v: number }[]
+  /** Who served the points; charts saved before 22 Dec 2026 carry none (CoinGecko). */
+  source?: string
 }
 
 export type AskAIPriceChartData = {
@@ -95,6 +97,11 @@ export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | unde
     }))
     .filter((entry) => typeof entry.symbol === "string" && entry.points.length >= 2)
     .slice(0, MAX_SERIES)
+}
+
+/** The footer's source names, once each: CoinGecko, DefiLlama, or Avana's own daily closes. */
+export function chartSources(series: readonly AskAIPriceChartSeries[]): string {
+  return [...new Set(series.map((entry) => entry.source || "CoinGecko"))].join(", ")
 }
 
 /** The change over the range, in %, first point to last. */
@@ -398,7 +405,7 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
           ) : (
             <span />
           )}
-          <span>{t("Data: CoinGecko")}</span>
+          <span>{t("Data: CoinGecko").replace("CoinGecko", chartSources(series))}</span>
         </div>
       </div>
     </SectionCard>
