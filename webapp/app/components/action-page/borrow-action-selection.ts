@@ -86,3 +86,21 @@ export function selectionsFromPositions(positions: ReadonlyArray<{ id: string }>
   for (const position of positions) selections[position.id] = true
   return selections
 }
+
+/**
+ * The wallet's LP of the opened pool when the opened market holds none of it: a pool is listed once per Spoke and
+ * band, so the LP often sits in a sibling market. One on the opened market's own Spoke comes first; a pick from
+ * another Spoke put a "Stable LPs" pledge under "Loop Smart" in the review (S7-13).
+ */
+export function samePairSupplyItem(
+  marketId: string,
+  items: ReadonlyArray<{ id: string }>,
+  markets: Readonly<Record<string, { spokeId?: string; display: { name?: string } } | undefined>>,
+): string | null {
+  const opened = markets[marketId]
+  const name = opened?.display.name?.trim().toLowerCase()
+  if (!name) return null
+  const samePair = items.filter((item) => markets[item.id]?.display.name?.trim().toLowerCase() === name)
+  const sameSpoke = opened?.spokeId ? samePair.find((item) => markets[item.id]?.spokeId === opened.spokeId) : undefined
+  return (sameSpoke ?? samePair[0])?.id ?? null
+}

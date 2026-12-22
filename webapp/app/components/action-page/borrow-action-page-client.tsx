@@ -84,6 +84,7 @@ import {
   repayMaxFillAmount,
   repayUsdForTokenAmount,
   resolveClaimPositions,
+  samePairSupplyItem,
   selectionsFromPositions,
 } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -838,9 +839,7 @@ export function BorrowActionPageClient({
   // The wallet holds this pair's LP on another Spoke of the venue: Pledge opens on that LP instead of "No LP yet" (S3).
   const samePairItemId = useMemo(() => {
     if (!lpMissing) return null
-    const name = session.state.markets[marketId]?.display.name?.trim().toLowerCase()
-    const match = supplyItems.find((item) => session.state.markets[item.id]?.display.name?.trim().toLowerCase() === name)
-    return match?.id ?? null
+    return samePairSupplyItem(marketId, supplyItems, session.state.markets)
   }, [lpMissing, marketId, session.state.markets, supplyItems])
   useEffect(() => {
     if (samePairItemId) selectSupplyMarket(samePairItemId)
