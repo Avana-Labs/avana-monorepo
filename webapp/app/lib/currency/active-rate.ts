@@ -46,7 +46,21 @@ export function setActiveLocale(language: LanguageCode): void {
   activeLocale = LANGUAGE_HTML_LANG[language] ?? "en-US"
 }
 
+/**
+ * The server renders many visitors' pages at once from one process, and React interleaves them, so a module value
+ * cannot hold one page's language there: on the server the locale is read from the page's own React context, which
+ * React keeps per page while it renders (DisplayPreferencesProvider registers the reader), en-US outside a provider.
+ * Where no provider module is loaded (Server Components, which never set the module value, and plain unit tests) and
+ * in the browser, where there is one page, it is the module value.
+ */
+let serverLocaleReader: (() => string | null | undefined) | null = null
+
+export function registerServerLocaleReader(read: () => string | null | undefined): void {
+  serverLocaleReader = read
+}
+
 export function getActiveLocale(): string {
+  if (typeof window === "undefined" && serverLocaleReader) return serverLocaleReader() || "en-US"
   return activeLocale
 }
 

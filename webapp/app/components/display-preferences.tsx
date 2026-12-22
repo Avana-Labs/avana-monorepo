@@ -6,7 +6,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
 import { writeLanguageCookie } from "@/app/lib/i18n/language-cookie"
 import { isLocaleSettled, loadLocale } from "@/app/lib/i18n/locale-loader"
-import { getCompactNumbers, setActiveCurrency, setActiveLocale, setCompactNumbers } from "@/app/lib/currency/active-rate"
+import {
+  getCompactNumbers,
+  registerServerLocaleReader,
+  setActiveCurrency,
+  setActiveLocale,
+  setCompactNumbers,
+} from "@/app/lib/currency/active-rate"
 import { getAppSettings, subscribeAppSettings } from "@/app/lib/settings/app-settings"
 import { applyCachedLiveRates, fetchLiveRates } from "@/app/lib/currency/exchange-rates"
 import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
@@ -75,6 +81,19 @@ type LocaleDisplayPreferences = Omit<DisplayPreferencesContextValue, keyof Amoun
  * installed React 18 (its types, and the unit tests) does not, so it is read off the module and may be absent.
  */
 const reactUse = (ReactRuntime as unknown as { use?: <T>(promise: Promise<T>) => T }).use
+
+/**
+ * The page's locale for the server's number and date formatters (currency/active-rate.ts `getActiveLocale`). React
+ * sets a context's current value as it renders each page, and restores it when it moves to another page's work, so the
+ * formatters read the language of the page being rendered even with several visitors' pages in flight. The server
+ * renderer keeps it in `_currentValue2` (it runs as React's secondary renderer); `_currentValue` covers a server
+ * renderer that runs as the primary one. Off the server nothing reads it.
+ */
+const ServerLocaleContext = createContext<string | null>(null)
+registerServerLocaleReader(() => {
+  const context = ServerLocaleContext as unknown as { _currentValue?: string | null; _currentValue2?: string | null }
+  return context._currentValue2 ?? context._currentValue
+})
 
 const AmountDisplayPreferencesContext = createContext<AmountDisplayPreferences | null>(null)
 const LocaleDisplayPreferencesContext = createContext<LocaleDisplayPreferences | null>(null)
@@ -306,11 +325,13 @@ export function DisplayPreferencesProvider({
   )
 
   return (
-    <AmountDisplayPreferencesContext.Provider value={amountValue}>
-      <LocaleDisplayPreferencesContext.Provider value={localeValue}>
-        {children}
-      </LocaleDisplayPreferencesContext.Provider>
-    </AmountDisplayPreferencesContext.Provider>
+    <ServerLocaleContext.Provider value={LANGUAGE_HTML_LANG[language] ?? "en-US"}>
+      <AmountDisplayPreferencesContext.Provider value={amountValue}>
+        <LocaleDisplayPreferencesContext.Provider value={localeValue}>
+          {children}
+        </LocaleDisplayPreferencesContext.Provider>
+      </AmountDisplayPreferencesContext.Provider>
+    </ServerLocaleContext.Provider>
   )
 }
 

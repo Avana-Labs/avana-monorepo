@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+// The browser's re-labelling of figures the server built in English: the language is the browser's (setActiveLocale).
+// On the server the page's own language is read from its render (server-locale-per-page.test.tsx).
 import { afterEach, describe, expect, it } from "vitest"
 import { formatChartAxis, formatChartPointLabel, formatChartValue } from "@/app/components/charts/format"
 import { aprRangeLabel, formatLtvPct, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
