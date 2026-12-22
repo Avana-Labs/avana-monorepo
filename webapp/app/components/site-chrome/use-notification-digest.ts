@@ -1,11 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { useTabRead } from "@/app/lib/convex/tab-state"
 import { makeFunctionReference } from "convex/server"
-import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { sharedMutation, sharedQueryOnce, useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -41,10 +41,7 @@ export function useNotificationDigest(): NotificationDigest {
   const { authedWallet, isSignedIn } = useSiweAuth()
   const wallet = sandbox ? SANDBOX_WALLET_ADDRESS : isSignedIn && authedWallet ? authedWallet : null
   const alerts = useSandboxAlertArgs()
-  const digest = useSharedQuery(api.wallet.notifications.digest, wallet ? { wallet, ...alerts } : "skip") as
-    | Digest
-    | null
-    | undefined
+  const digest = useDigestRead(wallet, sandbox, alerts)
   // The quota is the wallet's own (its session's subject); the Sandbox wallet has none.
   const served = useTabRead(api.askAI.quota, wallet && !sandbox ? {} : "skip") as
     | { used: number; limit: number }
@@ -74,6 +71,50 @@ export function useNotificationDigest(): NotificationDigest {
   )
 
   return { wallet, sandbox, digest: merged, quota, setPositionAlert, ...(sandbox ? { previewCritical } : {}) }
+}
+
+/** How often a visible tab asks for the digest again when nothing it shows changed (cost: one call per tab per 5 min). */
+export const DIGEST_REFRESH_MS = 5 * 60_000
+
+/**
+ * COST: the digest is asked, not watched. It reads the markets' and reserves' rows the sampler rewrites every sample, so
+ * a live query re-ran for every signed-in tab on each sample. It is asked again when the wallet's notifications change
+ * (the tab's one personal query watches them already: a health or rate alert lands there first), on the tab coming back
+ * into view, and every 5 minutes while visible. The Sandbox answers in the tab and stays live.
+ */
+function useDigestRead(wallet: string | null, sandbox: boolean, alerts: Record<string, unknown>): Digest | null | undefined {
+  const args = wallet ? { wallet, ...alerts } : null
+  const key = args ? JSON.stringify(args) : null
+  const live = useSharedQuery(api.wallet.notifications.digest, sandbox && args ? (args as never) : "skip") as Digest | null | undefined
+  // The tab's own feed: shares the one personal subscription, so watching it here costs nothing.
+  const feed = useTabRead(api.wallet.notifications.list, !sandbox && wallet ? { wallet, limit: 100 } : "skip")
+  const [answer, setAnswer] = useState<{ key: string; value: Digest | null } | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (sandbox || key === null) return
+    const again = () => {
+      if (document.visibilityState === "visible") setTick((n) => n + 1)
+    }
+    const timer = setInterval(again, DIGEST_REFRESH_MS)
+    document.addEventListener("visibilitychange", again)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", again)
+    }
+  }, [sandbox, key])
+  useEffect(() => {
+    if (sandbox || key === null) return
+    let current = true
+    sharedQueryOnce(api.wallet.notifications.digest, JSON.parse(key)).then(
+      (value) => current && value !== undefined && setAnswer({ key, value: value as Digest }),
+      () => current && setAnswer({ key, value: null }),
+    )
+    return () => {
+      current = false
+    }
+  }, [sandbox, key, feed, tick])
+  if (sandbox) return live
+  return answer && answer.key === key ? answer.value : undefined
 }
 
 /** A finished cooldown whose withdrawal window is still open needs the wallet; one closing within a day ranks higher. */
