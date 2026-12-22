@@ -1,6 +1,7 @@
 import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
+import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { BorrowableAssetsPanel } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
 import { ActionIcon } from "@/app/components/action-icon"
@@ -27,7 +28,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
   })
 
   it("labels TOTAL BORROWS and LIQUIDITY as USD, never as a token quantity", () => {
-    const { container, getAllByText } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
+    const { container, getAllByText } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
 
     // USD figures render as currency, not as a bare number with a token symbol.
     expect(getAllByText("$9.6M").length).toBeGreaterThan(0)
@@ -56,7 +57,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
   // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
   // C41 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
   it("shows one phone figure a header menu picks, keeps #, and hides the other columns", () => {
-    const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
+    const { container } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
     const cells = [...container.querySelectorAll("tbody tr:first-child td")]
     const headers = [...container.querySelectorAll("thead th")]
     const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
@@ -84,6 +85,18 @@ describe("BorrowableAssetsPanel loan variant", () => {
         else expect(classesOf(cell).some((name) => name.endsWith(":hidden"))).toBe(false)
       }
     })
+  })
+
+  // Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+  it("drops the Wallet balance column for a guest, header and cells", () => {
+    const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
+    expect(container.querySelector("thead")!.textContent).not.toContain("Wallet balance")
+    const connected = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)).container
+    expect(connected.querySelector("thead")!.textContent).toContain("Wallet balance")
+    expect(container.querySelectorAll("thead th").length).toBe(connected.querySelectorAll("thead th").length - 1)
+    expect(container.querySelectorAll("tbody tr:first-child td").length).toBe(
+      connected.querySelectorAll("tbody tr:first-child td").length - 1,
+    )
   })
 
   it("renders capacity filled as the rounded utilization gauge with the Borrow row action", () => {

@@ -32,7 +32,7 @@ import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
-import { TableWalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import { TableWalletBalanceCell, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -50,7 +50,7 @@ import {
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  fittedTableLayout,
+  fittedTableLayouts,
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
   TABLE_PHONE_INDEX_CELL,
@@ -240,9 +240,11 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       </MarketDetailLink>
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
-    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-      <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
-    </td>
+    {wallet.connected ? (
+      <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+        <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
+      </td>
+    ) : null}
     {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
@@ -319,16 +321,21 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
  * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens.
  */
-export const COLLATERAL_TABLE_LAYOUT = fittedTableLayout({
-  index: { kind: "index", phonePx: 28 },
-  asset: { kind: "identity" },
-  wallet: { kind: "rate", from: "xl" },
-  apr: { kind: "rate", phonePx: 116 },
-  pledged: { kind: "rate", from: "lg" },
-  ltv: { kind: "rate", from: "sm" },
-  utilization: { kind: "ring", from: "lg" },
-  action: { kind: "actionMore", from: "md" },
-})
+const COLLATERAL_LAYOUTS = fittedTableLayouts(
+  {
+    index: { kind: "index", phonePx: 28 },
+    asset: { kind: "identity" },
+    wallet: { kind: "rate", from: "xl" },
+    apr: { kind: "rate", phonePx: 116 },
+    pledged: { kind: "rate", from: "lg" },
+    ltv: { kind: "rate", from: "sm" },
+    utilization: { kind: "ring", from: "lg" },
+    action: { kind: "actionMore", from: "md" },
+  },
+  // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
+  "wallet",
+)
+export const COLLATERAL_TABLE_LAYOUT = COLLATERAL_LAYOUTS.full
 
 function CollateralDesktopTable({
   rows,
@@ -347,6 +354,8 @@ function CollateralDesktopTable({
   const [sortKey, setSortKey] = useState<"asset" | "apy" | "deposits" | "cf" | "capacityFilled">("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   const [phoneFigure, setPhoneFigure] = useState<CollateralPhoneFigure>("pledged")
+  const connected = useWalletConnected()
+  const layout = connected ? COLLATERAL_LAYOUTS.full : COLLATERAL_LAYOUTS.without
   const phoneFigures = [
     { id: "pledged", label: t("Total Pledged") },
     { id: "apr", label: t("Fee APR (24h)") },
@@ -400,7 +409,7 @@ function CollateralDesktopTable({
   )
 
   const table = (
-    <ScrollableTable layout={COLLATERAL_TABLE_LAYOUT}>
+    <ScrollableTable layout={layout}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
           <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, COLLATERAL_TABLE_LAYOUT.header.index)}>
@@ -412,9 +421,11 @@ function CollateralDesktopTable({
           >
             {sortHeader("asset", t("Asset"), t("The liquidity pool you can pledge as collateral to borrow against."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.wallet)}>
-            {t("Wallet balance")}
-          </th>
+          {connected ? (
+            <th className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.wallet)}>
+              {t("Wallet balance")}
+            </th>
+          ) : null}
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
@@ -478,7 +489,7 @@ function CollateralDesktopTable({
           <tr key={row.id}>
             <td
               className="px-6 py-2.5 text-[12px] text-muted-foreground"
-              colSpan={COLLATERAL_TABLE_LAYOUT.widths.length}
+              colSpan={layout.widths.length}
             >
               {row.label}
               <span className="ml-2 text-[12px] text-muted-foreground">· {row.subLabel}</span>

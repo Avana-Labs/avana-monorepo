@@ -23,8 +23,14 @@ import { TokenBubble } from "@/app/borrow/components/atoms"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { LoopMarketRow } from "@/app/lib/loop-system/types"
-import { ExploreLoopsMarketsTable, LOOP_COLUMN_CLASS, loopMarketIdOf } from "../explore-loops-markets-table"
+import {
+  ExploreLoopsMarketsTable,
+  LOOP_COLUMN_CLASS,
+  LOOP_GUEST_COLUMN_CLASS,
+  loopMarketIdOf,
+} from "../explore-loops-markets-table"
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
+import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { ActionIcon } from "@/app/components/action-icon"
 import { RAIL_FADE_CLASS } from "@/app/lib/ui/use-rail-fade"
 
@@ -90,7 +96,7 @@ describe("overlapped pair icons", () => {
 // Josue, 3 Dec 2026 (C11): CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
 describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
-    render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
+    render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
 
   // S7-20
   it("never says Preview, on a test network's row either", () => {
@@ -160,39 +166,43 @@ describe("Loop markets table columns and row action", () => {
   const lgWidth = (className: string) => Number(/\blg:w-\[(\d+)px\]/.exec(className)?.[1] ?? 0)
 
   it("lays the columns out in order, the figures sharing the room evenly and the action last", () => {
+    // No wallet here: the guest's columns, with no Your deposit column or header.
     const { container } = renderTable([row()])
     const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
     expect(cols.slice(1)).toEqual([
-      LOOP_COLUMN_CLASS.collateral,
-      LOOP_COLUMN_CLASS.deposit,
-      LOOP_COLUMN_CLASS.debt,
-      LOOP_COLUMN_CLASS.leverage,
-      LOOP_COLUMN_CLASS.netApy,
-      LOOP_COLUMN_CLASS.utilization,
-      LOOP_COLUMN_CLASS.action,
+      LOOP_GUEST_COLUMN_CLASS.collateral,
+      LOOP_GUEST_COLUMN_CLASS.debt,
+      LOOP_GUEST_COLUMN_CLASS.leverage,
+      LOOP_GUEST_COLUMN_CLASS.netApy,
+      LOOP_GUEST_COLUMN_CLASS.utilization,
+      LOOP_GUEST_COLUMN_CLASS.action,
     ])
+    expect(container.querySelector("thead")!.textContent).not.toContain("Your deposit")
     // From lg every data column has its own width (no auto column soaks up the spare room), and they add up to the
     // table minus the index and the px action column, so the gaps between columns stay even: at lg (a 1000px table
-    // on a 1024 screen) and at xl (1120px). A breakpoint without its own width keeps the one below it.
+    // on a 1024 screen) and at xl (1120px), with and without Your deposit. A breakpoint without its own width keeps
+    // the one below it.
     const pct = (className: string, at: "lg" | "xl") => {
       const xl = /\bxl:w-\[(\d+)%\]/.exec(className)?.[1]
       const lg = /\blg:w-\[(\d+)%\]/.exec(className)?.[1]
       return Number((at === "xl" ? (xl ?? lg) : lg) ?? 0)
     }
-    const data = [
-      LOOP_COLUMN_CLASS.collateral,
-      LOOP_COLUMN_CLASS.deposit,
-      LOOP_COLUMN_CLASS.debt,
-      LOOP_COLUMN_CLASS.leverage,
-      LOOP_COLUMN_CLASS.netApy,
-      LOOP_COLUMN_CLASS.utilization,
+    const figures = (columns: Record<keyof typeof LOOP_COLUMN_CLASS, string>, deposit: boolean) => [
+      columns.collateral,
+      ...(deposit ? [columns.deposit] : []),
+      columns.debt,
+      columns.leverage,
+      columns.netApy,
+      columns.utilization,
     ]
-    for (const [at, table] of [["lg", 1000], ["xl", 1120]] as const) {
-      for (const column of data) expect(pct(column, at)).toBeGreaterThan(0)
-      const share = data.reduce((sum, column) => sum + pct(column, at), 0) / 100
-      const used = share * table + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
-      expect(used).toBeLessThanOrEqual(table)
-      expect(table - used).toBeLessThanOrEqual(24)
+    for (const data of [figures(LOOP_COLUMN_CLASS, true), figures(LOOP_GUEST_COLUMN_CLASS, false)]) {
+      for (const [at, table] of [["lg", 1000], ["xl", 1120]] as const) {
+        for (const column of data) expect(pct(column, at)).toBeGreaterThan(0)
+        const share = data.reduce((sum, column) => sum + pct(column, at), 0) / 100
+        const used = share * table + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
+        expect(used).toBeLessThanOrEqual(table)
+        expect(table - used).toBeLessThanOrEqual(24)
+      }
     }
     // Utilization's column shows with its cells (md), so its ring never spills under the Loop button.
     expect(LOOP_COLUMN_CLASS.utilization).toMatch(/^hidden md:table-column\b/)
@@ -267,7 +277,7 @@ describe("Loop category tabs on phones", () => {
 // M1 (3 Dec 2026): phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
 // leverage as its sub-line, under a "Net APY · Leverage" header.
 describe("Loop markets table on phones", () => {
-  const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
+  const renderTable = (rows: LoopMarketRow[]) => render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
 
   // C42 (7 Dec 2026): a phone row is # · pair · one figure its header's menu picks, Net APY first.
   it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {

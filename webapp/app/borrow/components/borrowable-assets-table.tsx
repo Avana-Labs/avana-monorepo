@@ -27,7 +27,7 @@ import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
-import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -44,7 +44,7 @@ import {
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  fittedTableLayout,
+  fittedTableLayouts,
   TABLE_PHONE_INDEX_CELL,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
@@ -160,9 +160,11 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         />
       </MarketDetailLink>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-      <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
-    </td>
+    {wallet.connected ? (
+      <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+        <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
+      </td>
+    ) : null}
     {/* The borrow APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
@@ -230,16 +232,21 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
  * asset and the borrow APR, with what is still available under it; sm adds Available, md the Borrow action, lg Total
  * borrows and Utilization, xl the # column. A phone reaches Borrow on the asset's page, which the row opens.
  */
-export const LOAN_TABLE_LAYOUT = fittedTableLayout({
-  index: { kind: "index", phonePx: 28 },
-  asset: { kind: "identityMarket" },
-  wallet: { kind: "metric", from: "xl" },
-  apr: { kind: "rate", phonePx: 116 },
-  borrows: { kind: "amount", from: "lg" },
-  utilization: { kind: "ring", from: "lg" },
-  available: { kind: "amount", from: "sm" },
-  action: { kind: "actionMore", from: "md" },
-})
+const LOAN_LAYOUTS = fittedTableLayouts(
+  {
+    index: { kind: "index", phonePx: 28 },
+    asset: { kind: "identityMarket" },
+    wallet: { kind: "metric", from: "xl" },
+    apr: { kind: "rate", phonePx: 116 },
+    borrows: { kind: "amount", from: "lg" },
+    utilization: { kind: "ring", from: "lg" },
+    available: { kind: "amount", from: "sm" },
+    action: { kind: "actionMore", from: "md" },
+  },
+  // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
+  "wallet",
+)
+export const LOAN_TABLE_LAYOUT = LOAN_LAYOUTS.full
 
 function LoanAssetsSection({
   assets,
@@ -254,6 +261,7 @@ function LoanAssetsSection({
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   const { t } = useTranslation()
   const [phoneFigure, setPhoneFigure] = useState<LoanPhoneFigure>("borrows")
+  const connected = useWalletConnected()
   const phoneFigures = [
     { id: "borrows", label: t("Total Borrows") },
     { id: "apr", label: t("Borrow APR") },
@@ -303,7 +311,7 @@ function LoanAssetsSection({
   )
 
   const table = (
-    <ScrollableTable layout={LOAN_TABLE_LAYOUT}>
+    <ScrollableTable layout={connected ? LOAN_LAYOUTS.full : LOAN_LAYOUTS.without}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
           <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LOAN_TABLE_LAYOUT.header.index)}>#</th>
@@ -313,9 +321,11 @@ function LoanAssetsSection({
           >
             {sortHeader("asset", t("Asset"), t("The token you can borrow against your collateral."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.wallet)}>
-            {t("Wallet balance")}
-          </th>
+          {connected ? (
+            <th className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.wallet)}>
+              {t("Wallet balance")}
+            </th>
+          ) : null}
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}

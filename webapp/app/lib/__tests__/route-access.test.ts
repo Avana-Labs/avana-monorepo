@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 const rollout = vi.hoisted(() => ({ enabled: false }))
 vi.mock("@/app/lib/network-mode/modes", () => ({ isNetworkModeRolloutEnabled: () => rollout.enabled }))
 
-import { onboardingPath, requiresOnboarding } from "@/app/lib/route-access"
+import { onboardingPath, requiresOnboarding, requiresWallet } from "@/app/lib/route-access"
 
 afterEach(() => {
   rollout.enabled = false
@@ -44,5 +44,25 @@ describe("requiresOnboarding", () => {
     rollout.enabled = true
     expect(requiresOnboarding("/portfolio")).toBe(false)
     expect(onboardingPath()).toBe("/onboarding")
+  })
+})
+
+// Josue (22 Dec 2026): Portfolio and Umbrella have nothing to show without a wallet; every market page stays open.
+describe("requiresWallet", () => {
+  it.each(["/portfolio", "/portfolio/history", "/dashboard", "/umbrella", "/umbrella/stake"])("needs a wallet on %s", (pathname) => {
+    expect(requiresWallet(pathname)).toBe(true)
+  })
+
+  it.each(["/", "/lend", "/borrow", "/borrow/markets/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
+    "leaves %s open to a guest",
+    (pathname) => {
+      expect(requiresWallet(pathname)).toBe(false)
+    },
+  )
+
+  it("keeps its answer once network modes are on", () => {
+    rollout.enabled = true
+    expect(requiresWallet("/portfolio")).toBe(true)
+    expect(requiresWallet("/lend")).toBe(false)
   })
 })

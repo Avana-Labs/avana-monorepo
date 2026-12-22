@@ -46,17 +46,27 @@ export type DetailWalletBalances = {
 }
 
 /**
+ * A wallet is connected (the Sandbox wallet counts). The market tables show their wallet columns (Wallet balance, Your
+ * deposit) only then: a guest browsing the markets sees no empty column. Known in the server HTML (the gate's access
+ * comes from the SIWE cookie), so a table never changes shape on load.
+ */
+export function useWalletConnected(): boolean {
+  const access = useTransactAccess()
+  const identity = useContext(AvanaIdentityContext)
+  return access !== "guest" && (identity?.walletId ?? null) !== null
+}
+
+/**
  * The connected wallet's balances for a detail page's tables (D7), from the session data the detail sidebars already
  * read: the Lend session's token balances and the Borrow session's LP balances. No query of its own.
  */
 export function useDetailWalletBalances(): DetailWalletBalances {
-  const access = useTransactAccess()
   const identity = useContext(AvanaIdentityContext)
   const lend = useContext(LendSessionContext)
   const borrow = useContext(BorrowSessionContext)
   const priceFor = useCanonicalPriceFor()
   const walletId = identity?.walletId ?? null
-  const connected = access !== "guest" && walletId !== null
+  const connected = useWalletConnected()
 
   const lendState = lend?.state
   const token = useCallback(

@@ -4,7 +4,7 @@ import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { useSiweSigning } from "@/app/lib/siwe/signing-state"
-import { TestnetWelcome } from "./testnet-welcome"
+import { OnboardingFrame, TestnetWelcome } from "./testnet-welcome"
 
 /**
  * The testnet's onboarding card before a wallet is signed in. Its button opens the wallet's connect and sign-in, and
@@ -27,5 +27,16 @@ export function GuestOnboardingFlow() {
         }}
       />
     </div>
+  )
+}
+
+/** /onboarding's guest page, on a route a guest cannot open without a wallet (`requiresWallet`): the same frame and card. */
+export function GuestOnboardingPage() {
+  return (
+    <main className="bg-background">
+      <OnboardingFrame>
+        <GuestOnboardingFlow />
+      </OnboardingFrame>
+    </main>
   )
 }

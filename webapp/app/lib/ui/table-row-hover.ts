@@ -418,6 +418,23 @@ export function fittedTableLayout<K extends string>(
 }
 
 /**
+ * A fitted table with and without one column: the market lists show their Wallet balance column only to a connected
+ * wallet, and a guest's table shares that room among the rest. Each kept column's `cell` and `header` classes are the
+ * same in both, so rows use `full.cell`; only the `<colgroup>` (the layout `ScrollableTable` gets) and the column count
+ * change.
+ */
+export function fittedTableLayouts<K extends string, D extends K>(
+  columns: Readonly<Record<K, TableColumnSpec>>,
+  optional: D,
+): { full: FittedTableLayout<K>; without: FittedTableLayout<Exclude<K, D>> } {
+  const kept = Object.fromEntries(Object.entries(columns).filter(([key]) => key !== optional))
+  return {
+    full: fittedTableLayout(columns),
+    without: fittedTableLayout(kept as Record<Exclude<K, D>, TableColumnSpec>),
+  }
+}
+
+/**
  * The phone figure's cell, `<th>` and `<td>` (the column phones keep beside the identity): right-aligned on phones,
  * flush to the identity column's own padding.
  */

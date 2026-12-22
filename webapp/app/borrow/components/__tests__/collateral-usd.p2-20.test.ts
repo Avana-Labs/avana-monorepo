@@ -24,11 +24,8 @@ describe("collateral table USD display", () => {
     expect(desktop).not.toContain('t("AVAILABLE")')
     expect(desktop).not.toContain('"liquidity"')
     // Pending rows span the whole shared layout (7 columns: no Available or Premium column).
-    expect(desktop).toContain("colSpan={COLLATERAL_TABLE_LAYOUT.widths.length}")
-    const layout = source.slice(
-      source.indexOf("const COLLATERAL_TABLE_LAYOUT"),
-      source.indexOf("function CollateralDesktopTable"),
-    )
+    expect(desktop).toContain("colSpan={layout.widths.length}")
+    const layout = source.slice(source.indexOf("const COLLATERAL_LAYOUTS"), source.indexOf("function CollateralDesktopTable"))
     expect(layout.match(/kind: "[a-zA-Z0-9]+"/g)).toHaveLength(8)
     expect(row).not.toContain("pool.availableUsd")
   })
