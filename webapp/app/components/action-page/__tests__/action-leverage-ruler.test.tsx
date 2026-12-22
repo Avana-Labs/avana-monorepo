@@ -8,7 +8,7 @@ const segments = () => screen.getAllByTestId("action-leverage-segment")
 const fills = () => segments().map((segment) => Number(segment.getAttribute("data-fill")))
 
 describe("ActionLeverageRuler", () => {
-  it("shows its label, the value in the thumb and the range's two ends (S7-31)", () => {
+  it("shows its label, the value in the thumb, and no figures under the bar (S7-31)", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} />)
 
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")
@@ -17,12 +17,8 @@ describe("ActionLeverageRuler", () => {
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.0x")
     expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1x")
 
-    const ticks = screen.getByTestId("action-leverage-ticks")
-    // The two ends only: five figures crowded the row and sat off their marks.
-    expect(ticks.textContent).toBe("1x10x")
-    // The last tick is the 10x ceiling, the same figure a market's max leverage shows.
-    expect(ticks).toHaveTextContent("10x")
-    expect(ticks).not.toHaveTextContent("9.99x")
+    // Run 7: no "1x" or max written under a leverage bar (Loop and Deleverage).
+    expect(screen.queryByTestId("action-leverage-ticks")).toBeNull()
   })
 
   it("updates the pill when the slider moves through 0.01 steps", () => {
@@ -68,8 +64,6 @@ describe("ActionLeverageRuler", () => {
   it("does not duplicate the only tick when the range has one value", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} min={1} max={1} step={1} />)
 
-    expect(screen.getByTestId("action-leverage-ticks").children).toHaveLength(1)
-    expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("1x")
     expect(segments()).toHaveLength(1)
   })
 
@@ -86,7 +80,7 @@ describe("ActionLeverageRuler", () => {
 describe("ActionLeverageRuler as a segmented track", () => {
   it("draws a segment between each pair of marks of the market's range, filled up to the value", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} />)
-    expect(screen.getByTestId("action-leverage-ticks").textContent).toBe("1x3x")
+    expect(screen.queryByTestId("action-leverage-ticks")).toBeNull()
     expect(fills()).toEqual([100, 100, 0, 0])
     cleanup()
     render(<ActionLeverageRuler value="2.25" onChange={() => {}} min={1} max={3} />)

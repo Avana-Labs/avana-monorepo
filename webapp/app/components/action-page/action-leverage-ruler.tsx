@@ -150,9 +150,9 @@ export function ActionLeverageRuler({
   const currentValue = Number.isFinite(parsed) ? snapToStep(parsed, min, max, step) : min
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
-  // A leverage range names its two ends only: five figures ("2.25x", "3.5x") crowded the row and sat off their marks, so
-  // a click on one landed beside it (S7-22, S7-31). A percentage keeps its round marks.
-  const labels = valueSuffix || ticks.length < 3 ? ticks : [ticks[0]!, ticks[ticks.length - 1]!]
+  // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as
+  // clutter on Loop and Deleverage alike (S7-31, run 7). A percentage keeps its round, clickable marks.
+  const labels = valueSuffix ? ticks : []
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)
 
@@ -249,6 +249,7 @@ export function ActionLeverageRuler({
         </div>
       </div>
 
+      {labels.length ? (
       <div
         className={cn("mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground", pending && "invisible")}
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
@@ -269,6 +270,7 @@ export function ActionLeverageRuler({
           </button>
         ))}
       </div>
+      ) : null}
 
       {subvalue ? (
         <div className="mt-4 text-right text-[14px] tabular-nums text-muted-foreground" aria-live="polite">
