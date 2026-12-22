@@ -193,6 +193,10 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
  * routes each NFT to its band on chain. The pool reads as its canonical band (Full range when listed); leverage and
  * collateral factor are up to the best band's, net APY the best band's, TVL the sum over bands. The debt reserve is the
  * Spoke's, the same for every band.
+ *
+ * A pool listed again has more than one Custom range market: it routes new LPs to the newest (the highest market id)
+ * and the older one only keeps its positions. The older one stays in `bands`, last, so a position in it finds its
+ * market, but the row never quotes it.
  */
 export function loopMarketsFromRows(
   rows: readonly ServerLoopMarketRow[],
@@ -204,11 +208,20 @@ export function loopMarketsFromRows(
     pools.set(key, [...(pools.get(key) ?? []), row])
   }
   return [...pools.values()].flatMap((bandRows) => {
+    // The route moves when the newer market is activated, so a listed but inactive one replaces nothing yet.
+    const newestCustom = Math.max(
+      ...bandRows.filter((row) => row.kind !== "full-range" && row.active).map((row) => Number(row.marketId)),
+    )
+    const replaced = (row: Pick<ServerLoopMarketRow, "kind" | "marketId">) =>
+      row.kind !== "full-range" && Number(row.marketId) < newestCustom
     const ordered = [...bandRows].sort(
       (a, b) =>
-        Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId),
+        Number(replaced(a)) - Number(replaced(b)) ||
+        Number(b.kind === "full-range") - Number(a.kind === "full-range") ||
+        Number(a.marketId) - Number(b.marketId),
     )
     const canonical = ordered[0]!
+    const replacedIds = new Set(ordered.filter(replaced).map((row) => row.marketId))
     const perBand = ordered.map((row) => loopMarketsFromRow(row, borrowFor(row.slug)))
     // One market per debt token any band lends, read as the canonical band when it lends it too.
     const debts = [...new Set(perBand.flat().map((entry) => entry.debt.symbol))]
@@ -216,14 +229,18 @@ export function loopMarketsFromRows(
       const sameDebt = perBand.flatMap((markets) => markets.filter((entry) => entry.debt.symbol === symbol))
       const base = sameDebt[0]!
       const bands = sameDebt.flatMap((entry) => entry.bands)
+      // A replaced Custom range takes no new LP: the row's figures come from the markets that do, when there is one.
+      const open = sameDebt.filter((entry) => !replacedIds.has(entry.marketId))
+      const quoted = open.length > 0 ? open : sameDebt
+      const quotedBands = quoted.flatMap((entry) => entry.bands)
       // The row quotes one band throughout (the one with the best net APY), so leverage, swap fee APR and net APY agree.
-      const best = sameDebt.reduce((top, entry) => (entry.netApyAtMax > top.netApyAtMax ? entry : top), base)
+      const best = quoted.reduce((top, entry) => (entry.netApyAtMax > top.netApyAtMax ? entry : top), quoted[0]!)
       return {
         ...base,
         id: loopMarketSlug(canonical.slug, base.debt.symbol),
         poolSlug: canonical.slug,
         bands,
-        collateralFactor: Math.max(...bands.map((band) => band.collateralFactor)),
+        collateralFactor: Math.max(...quotedBands.map((band) => band.collateralFactor)),
         maxLeverage: best.maxLeverage,
         swapFeeApr: best.swapFeeApr,
         netApyAtMax: best.netApyAtMax,

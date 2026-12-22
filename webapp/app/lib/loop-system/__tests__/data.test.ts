@@ -6,6 +6,7 @@ import {
   loopMarketSlug,
   parseLoopMarketSlug,
   loopMarketsFromRows,
+  loopMarketForBand,
   defaultLoopDebtMarket,
   loopMaxLeverageFromLtv,
   loopPositionCashflowUsd,
@@ -103,6 +104,20 @@ describe("loop markets from services/convex", () => {
     expect(usdc.maxLeverage).toBeCloseTo(5, 9)
     expect(usdc.collateralFactor).toBe(0.8)
     expect(usdc.tvlUsd).toBe(1_400_000)
+  })
+
+  // S7-105: a pool listed again has an older Custom range market that takes no new LP. The row quoted its best band,
+  // which could be that older one; the older market stays in `bands` so a position in it still finds its market.
+  it("quotes the pool's newest Custom range, and keeps the replaced one for its positions", () => {
+    const full: ServerLoopMarketRow = { ...row, marketId: "8", slug: "full", kind: "full-range", maxLtvPct: 50, tvlUsd: 400_000, band: { lower: -887272, upper: 887272 } }
+    const older: ServerLoopMarketRow = { ...row, marketId: "9", slug: "older", swapFeeAprPct: 30, maxLtvPct: 90, tvlUsd: 50_000, band: { lower: -10000, upper: 10000 } }
+    const newer: ServerLoopMarketRow = { ...row, marketId: "12", slug: "newer", swapFeeAprPct: 8, maxLtvPct: 80, tvlUsd: 1_000_000 }
+    const usdc = loopMarketsFromRows([older, newer, full]).find((entry) => entry.debt.symbol === "USDC")!
+    const alone = loopMarketsFromRows([newer, full]).find((entry) => entry.debt.symbol === "USDC")!
+    expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "12", "9"])
+    for (const key of ["maxLeverage", "swapFeeApr", "netApyAtMax", "collateralFactor"] as const) expect(usdc[key]).toBe(alone[key])
+    expect(usdc.tvlUsd).toBe(1_450_000)
+    expect(loopMarketForBand(usdc, "9")?.tickLower).toBe(-10000)
   })
 
   it("leaves out a debt reserve that is neither a pool token nor GHO", () => {
