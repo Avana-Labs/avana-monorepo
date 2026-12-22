@@ -23,6 +23,35 @@ export function loadProductSessionRuntime(): Promise<SessionProvidersModule> {
   return runtime
 }
 
+type SandboxProvidersModule = typeof import("@/app/lib/sandbox-mode/sandbox-session-providers")
+
+let sandboxProviders: Promise<SandboxProvidersModule> | null = null
+
+/** Loads the Sandbox's sessions and engines, which the session mounts in Sandbox, once for the tab. */
+export function loadSandboxSessionProviders(): Promise<SandboxProvidersModule> {
+  if (!sandboxProviders) {
+    const load = import("@/app/lib/sandbox-mode/sandbox-session-providers")
+    sandboxProviders = load
+    // A failed load is tried again by the next caller.
+    load.catch(() => {
+      if (sandboxProviders === load) sandboxProviders = null
+    })
+  }
+  return sandboxProviders
+}
+
+/**
+ * Starts the session's code as the page's own code runs, on a page that mounts the session at once (the layout decides
+ * which, `product-runtime-providers.tsx`). In Sandbox the session's own tree is started with it, so the two arrive
+ * together and not one after the other.
+ */
+export function startProductSessionRuntime(sandbox: boolean) {
+  // Unit tests render the layout's providers without the session's code.
+  if (process.env.NODE_ENV === "test" || typeof window === "undefined") return
+  loadProductSessionRuntime().catch(() => undefined)
+  if (sandbox) loadSandboxSessionProviders().catch(() => undefined)
+}
+
 /** Starts the load where a sidebar shows (desktop widths); phones never mount the sidebar's session. */
 export function preloadProductSessionRuntime() {
   // Unit tests render the shell and the page without the session's code.

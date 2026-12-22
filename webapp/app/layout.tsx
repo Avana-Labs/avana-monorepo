@@ -151,7 +151,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           fetchPriority="high"
           media="(min-width: 1280px)"
         />
-        <link rel="preload" as="image" href="/avana-icon-32.png" imageSrcSet="/avana-icon-32.png 1x, /avana-icon-64.png 2x, /avana-icon-96.png 3x" />
+        {/* No preload for the logo icon here: React writes one, first in the head and at high priority, for the
+            header's own `<img>` (BrandIcon), and a second copy only made the list of preloads longer. */}
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
