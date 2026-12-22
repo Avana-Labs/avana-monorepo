@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, Suspense, useMemo, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -508,21 +508,17 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
 
   return (
     <div className="space-y-10">
-      {/* Each Spoke in its own boundary: the browser takes over (hydrates) one Spoke per task instead of every row in
-          one long task (Borrow's 12 rows were 1,406 of the page's 2,205 components, one 113 ms task on a desktop). Nothing
-          here suspends, so the boundary never shows a fallback. */}
       {spokes.map((entry) => (
-        <Suspense key={entry.spoke.id} fallback={null}>
-          <SpokeDesktopSection
-            spoke={entry.spoke}
-            rows={entry.rows}
-            borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
-            pending={pending.filter((row) => row.spoke === entry.spoke.id)}
-            onViewMarket={onViewMarket}
-            onUseAsCollateral={onUseAsCollateral}
-            onBorrowAsset={onBorrowAsset}
-          />
-        </Suspense>
+        <SpokeDesktopSection
+          key={entry.spoke.id}
+          spoke={entry.spoke}
+          rows={entry.rows}
+          borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
+          pending={pending.filter((row) => row.spoke === entry.spoke.id)}
+          onViewMarket={onViewMarket}
+          onUseAsCollateral={onUseAsCollateral}
+          onBorrowAsset={onBorrowAsset}
+        />
       ))}
     </div>
   )
