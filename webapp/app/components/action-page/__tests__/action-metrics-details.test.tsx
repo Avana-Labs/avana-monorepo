@@ -128,4 +128,21 @@ describe("ActionDetailsLine", () => {
     expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
   })
+
+  it("shortens a long name instead of cutting it: \"Collateral fact…\" reads CF, on a line that wraps (S7-127)", () => {
+    render(
+      <ActionDetailsLine
+        rows={[
+          { id: "summary-rate", label: "Collateral factor", value: "90.00%" },
+          { id: "health-factor", label: "Health factor", value: "∞" },
+          { id: "summary-network-cost", label: "Network cost", value: "~ $0.93 · 0.0006 ETH", priority: "detail" },
+        ]}
+      />,
+    )
+    const closed = screen.getByTestId("action-details-closed")
+    expect(closed).toHaveTextContent("CF 90.00%")
+    expect(closed).not.toHaveTextContent("Collateral factor")
+    expect(closed.className).toContain("flex-wrap")
+    expect(closed.innerHTML).not.toMatch(/truncate|text-ellipsis|line-clamp/)
+  })
 })

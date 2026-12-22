@@ -658,6 +658,7 @@ function detailsHeadline(rows: ActionMetricRow[]): ActionMetricRow | undefined {
 export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
+  const { t } = useTranslation()
   if (rows.length === 0 && !more) return null
 
   const headline = detailsHeadline(rows)
@@ -675,7 +676,7 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
       // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
       <span key="headline">
         <span className="text-muted-foreground">
-          {CLOSED_LINE_LABELS[headline.label] ?? headline.label}
+          {t(CLOSED_LINE_LABELS[headline.label] ?? headline.label)}
         </span>{" "}
         {headlineText}
       </span>,

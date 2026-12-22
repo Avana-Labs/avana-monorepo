@@ -132,3 +132,14 @@ describe("SwapAssetPickerDialog layout", () => {
     expect(name.className).not.toContain("truncate")
   })
 })
+
+describe("SwapAssetPickerDialog text weight (S7-55)", () => {
+  it("writes a token's name and value in the app's regular weight, not bolder than the rest", () => {
+    renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }])
+    for (const text of ["USD Coin", "$10.00"]) {
+      const className = screen.getByText(text).className
+      expect(className).toContain("font-normal")
+      expect(className).not.toContain("font-medium")
+    }
+  })
+})
