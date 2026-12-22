@@ -21,7 +21,7 @@ import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatTokenAmount } from "@/app/lib/format"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
-import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
@@ -234,8 +234,7 @@ export function UmbrellaSidebar({
   const symbol = market.symbol
   const decimals = market.decimals
   // A stake pays its front-end fee in the hub asset on top of the amount, so the wallet must hold both.
-  const stakeFeeBps = BigInt(frontendFeeBps("stake"))
-  const balanceAfterFee = position ? (position.balance * 10_000n) / (10_000n + stakeFeeBps) : 0n
+  const balanceAfterFee = position ? amountBeforeFee(position.balance, frontendFeeBps("stake")) : 0n
   const maxStake = position ? (balanceAfterFee < position.maxDeposit ? balanceAfterFee : position.maxDeposit) : 0n
   const plan = cooldownPlan(position)
   // The Sandbox's cooldown takes a typed amount (concurrent cooldowns); on chain it is always the full balance.

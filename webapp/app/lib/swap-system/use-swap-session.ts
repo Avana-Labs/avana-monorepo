@@ -50,7 +50,8 @@ export function cowSwapConfig(contracts: SwapContracts, assets: readonly SwapAss
       return address ? { symbol: asset.symbol, address, decimals: asset.decimals, isNative: asset.isNative } : null
     },
     partnerFee() {
-      const volumeBps = Math.min(feeBps(), COW_MAX_PARTNER_FEE_BPS)
+      // CoW's partner fee counts whole bps: a rate with a tenth (a member's 9.8) is charged as 9, in the user's favour.
+      const volumeBps = Math.floor(Math.min(feeBps(), COW_MAX_PARTNER_FEE_BPS))
       return recipient && volumeBps > 0 ? { volumeBps, recipient } : null
     },
   }
