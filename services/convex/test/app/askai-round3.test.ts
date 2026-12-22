@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// Fable round 3 (22 Dec 2026): three questions asked on the live site, each answered wrong.
+
+import { describe, expect, test } from "vitest"
+import { isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { borrowAsk, pledgeAnswer, type UnpledgedLp } from "../../convex/lib/askAI/pledge"
+
+const lps: UnpledgedLp[] = [
+  { pair: "weETH / ETH", venue: "Uniswap v3", marketId: "m-weeth-eth", valueUsd: 9_000, canBorrowIfPledgedUsd: 6_000 },
+  { pair: "USDC / DAI", venue: "Uniswap v3", marketId: "m-usdc-dai", valueUsd: 2_000, canBorrowIfPledgedUsd: 1_500 },
+  { pair: "USDC / WETH", venue: "Uniswap v4", marketId: "m-usdc-weth", valueUsd: 500, canBorrowIfPledgedUsd: 300 },
+]
+
+describe("a live rate question", () => {
+  // It said the rate "isn't included in the available market data": the "what is" sent it to the docs.
+  test.each([
+    "What is the best borrow rate right now, and how does Loop work?",
+    "What is the best borrow rate?",
+    "what's the highest supply APY today",
+    "What are rates right now?",
+  ])("reads the markets: %s", (question) => {
+    const route = routeAskAITurn(question)
+    expect(route.intent).toBe("market")
+    expect(route.tools).toEqual(["search_markets"])
+  })
+
+  test.each(["What is APY?", "Explain how the borrow rate works", "How does Loop work?"])(
+    "leaves an explanation on the docs: %s",
+    (question) => {
+      expect(routeAskAITurn(question).tools).toEqual(["search_avana_knowledge"])
+    },
+  )
+})
+
+describe("a question that lists what the wallet holds", () => {
+  // Routed to a borrow simulation, it never read the portfolio and said the wallet had no Umbrella stakes.
+  test("reads the portfolio, even when it goes on to ask about borrowing", () => {
+    const route = routeAskAITurn("Which LPs and stakes do I hold, and can I borrow 100 GHO against one of my LPs here in chat?")
+    expect(route.intent).toBe("position")
+    expect(route.tools).toEqual(["read_portfolio"])
+  })
+
+  test("leaves a plain borrow-capacity question alone", () => {
+    expect(routeAskAITurn("How much can I borrow?").tools).toEqual(["read_borrow_capacity"])
+  })
+})
+
+describe("borrowing against a named LP", () => {
+  // The card opened on weETH/ETH: the model had no list of the wallet's LPs to pick from.
+  test("is a pledge request, so the LP is found before the model runs", () => {
+    expect(isPledgeRequest("Borrow 100 GHO against my USDC/DAI LP")).toBe(true)
+    expect(isPledgeRequest("Can you borrow $50 of USDC against one of my LPs")).toBe(true)
+    expect(isPledgeRequest("How much can I borrow against my LP?")).toBe(false)
+    expect(isPledgeRequest("Borrow 100 GHO")).toBe(false)
+  })
+
+  test("opens the Borrow card on that LP, with the token and amount asked for", () => {
+    const answer = pledgeAnswer("Borrow 100 GHO against my USDC/DAI LP", lps)
+    expect(answer.kind).toBe("card")
+    if (answer.kind !== "card") return
+    expect(answer.lp.pair).toBe("USDC / DAI")
+    expect(answer.proposal).toMatchObject({ product: "borrow", kind: "borrow", marketId: "m-usdc-dai", assetId: "gho", amount: "100", label: "USDC / DAI" })
+  })
+
+  test("reads the LP before the borrow in 'pledge … and borrow …'", () => {
+    const answer = pledgeAnswer("Pledge my USDC/WETH LP and borrow 1,250.5 usdc", lps)
+    expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "borrow", marketId: "m-usdc-weth", assetId: "usdc", amount: "1250.5" })
+  })
+
+  test("uses the largest LP when the request names none", () => {
+    const answer = pledgeAnswer("Borrow 100 GHO against one of my LPs", lps)
+    expect(answer.kind === "card" && answer.proposal.marketId).toBe("m-weeth-eth")
+  })
+
+  test("says none when the wallet does not hold the named LP", () => {
+    expect(pledgeAnswer("Borrow 100 GHO against my WBTC/USDT LP", lps).kind).toBe("none")
+  })
+
+  test("still opens the plain Pledge card on a pledge request", () => {
+    const answer = pledgeAnswer("pledge my USDC/DAI LP", lps)
+    expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "supply", marketId: "m-usdc-dai", amount: "2000.00" })
+    expect(answer.kind === "card" && "assetId" in answer.proposal).toBe(false)
+  })
+
+  test("reads the token and amount to borrow", () => {
+    expect(borrowAsk("borrow $50 of USDC against my LP")).toEqual({ assetId: "usdc", amount: "50" })
+    expect(borrowAsk("borrow some money against my LP")).toBeNull()
+    expect(borrowAsk("borrow 100 dollars")).toBeNull()
+  })
+})

@@ -414,7 +414,8 @@ const REQUEST_OPENING =
  * the wallet holds. Its card opens on that LP (lib/askAI/pledge.ts), with no market id asked of the user or the model.
  */
 const PLEDGE_REQUEST_PATTERN = new RegExp(
-  `^${REQUEST_OPENING}(?:(?:pledge|collaterali[sz]e)\\b(?!\\s+(?:fees?|mean|work)\\b)|(?:use|put up|post|add)\\s.{1,60}\\bas (?:my )?collateral\\b)`,
+  // "Borrow 100 GHO against my USDC/DAI LP" pledges that LP on the Borrow card: the LP is found the same way.
+  `^${REQUEST_OPENING}(?:(?:pledge|collaterali[sz]e)\\b(?!\\s+(?:fees?|mean|work)\\b)|(?:use|put up|post|add)\\s.{1,60}\\bas (?:my )?collateral\\b|borrow\\s+\\$?\\d.{0,40}\\bagainst (?:my|the|that|this|one of my)\\b.{0,40}\\b(?:lps?|liquidity|pool|position)\\b)`,
   "i",
 )
 export const isPledgeRequest = (message: string) => PLEDGE_REQUEST_PATTERN.test(message.trim())
@@ -424,6 +425,19 @@ const PLEDGE_WORTH_PATTERN =
 /** "Which LPs can I pledge", "what can I use as collateral", "do I have unpledged LPs". */
 const PLEDGEABLE_PATTERN =
   /\b(?:which|what|any|list|show)\b.{0,60}\b(?:can|could|should|may|do|have) (?:i|we)\b.{0,30}\b(?:pledge|collateral|borrow against)\b|\b(?:can|could) be pledged\b|\b(?:unpledged|not pledged|pledgeable)\b|\b(?:my|our|i have|i own|i hold)\b.{0,30}\b(?:lps?|liquidity|pool positions?)\b|\b(?:which|what|any|how many)\b.{0,20}\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:do|have|can) (?:i|we)\b|\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:i|we) (?:can|could|have|own|hold)\b/i
+/**
+ * "Which LPs and stakes do I hold", "what do I have here": a list of what the wallet holds, answered from the
+ * portfolio read even when the same question goes on to ask about borrowing (Fable round 3: routed to a borrow
+ * simulation, it said the wallet had no Umbrella stakes).
+ */
+const HELD_LIST_PATTERN =
+  /\b(?:which|what)\b.{0,40}\b(?:do|did) (?:i|we) (?:hold|have|own)\b|\b(?:list|show)\b.{0,20}\b(?:my|our)\b.{0,30}\b(?:lps?|stakes?|positions?|holdings?)\b/i
+/**
+ * "What is the best borrow rate right now?", "today's highest supply APY": a live rate, read from the markets. The
+ * "what is" made it an explanation, answered from the docs, which carry no rates (Fable round 3).
+ */
+const LIVE_RATE_PATTERN =
+  /\b(?:best|lowest|cheapest|highest|top|current|latest|today['\u2019]?s)\b.{0,40}\b(?:rates?|aprs?|apys?|yields?|borrow(?:ing)? costs?)\b|\b(?:rates?|aprs?|apys?|yields?)\b.{0,24}\b(?:right now|today|currently|at the moment)\b/i
 /** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
 /** "What was my last transaction", "what did I do today", "show my activity". */
@@ -470,6 +484,7 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
   // What the wallet could pledge, and what pledging it would let it borrow, are the wallet's own figures: one read, one
   // answer. A price move ("if ETH falls 20%") stays a stress test.
   if (!namesAave && !MOVE_PATTERN.test(normalized) && !EXPLAINS_PATTERN.test(normalized)) {
+    if (HELD_LIST_PATTERN.test(normalized)) return { ...plan(["read_portfolio"], 2, "fast"), intent: "position" }
     if (PLEDGE_WORTH_PATTERN.test(normalized)) return { ...plan(["read_borrow_capacity"], 2, "fast"), intent: "borrow_simulation" }
     const analysis = intent === "risk" || intent === "borrow_simulation" || intent === "stress_test"
     if (PLEDGEABLE_PATTERN.test(normalized) && !analysis) return { ...plan(["read_portfolio"], 2, "fast"), intent: "position" }
@@ -503,6 +518,9 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
   // answer (prices, pools, the user's positions, risk, Avana how-to) keeps its
   // own tools even when phrased with a "latest"/"right now" recency cue.
   if (wantsNewsOrEvents && intent === "unsupported") return plan(["web_search"], 2, "fast")
+  // A live rate is a market read, whatever else the question asks; "how does Loop work" beside it gets the docs too.
+  if (LIVE_RATE_PATTERN.test(normalized) && (intent === "education" || intent === "unsupported"))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
 
   switch (intent) {
     case "position":
