@@ -1,5 +1,5 @@
 import { aaveAdapterAbi, avanaBorrowRouterAbi, riskModuleAbi, lpVaultAbi } from "@avana/protocol/abis"
-import { encodeFunctionData, isAddress, maxUint256, parseAbi, zeroAddress, type Address, type Hex } from "viem"
+import { encodeFunctionData, erc20Abi, isAddress, maxUint256, zeroAddress, type Address, type Hex } from "viem"
 import { quoteFee, quotePerToken } from "@/convex/lib/fees"
 import { frontendFeeAmount, frontendFeeRules, type FeeAction, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import type { NftPermit } from "@/app/lib/routers/permits"
@@ -11,7 +11,6 @@ import { adapterFor, type ChainBorrowRefs, type ChainMarketRef } from "./chain-r
 import { readAccountData, readDebt, readPledgedPositions } from "./current-account"
 import type { ChainDebtReserveRef } from "./chain-positions"
 
-const erc20 = parseAbi(["function balanceOf(address owner) view returns (uint256)"])
 const wad = 1_000_000_000_000_000_000n
 const usdScale = 100_000_000_000_000_000_000n
 const ray = 1_000_000_000_000_000_000_000_000_000n
@@ -355,7 +354,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         const approval = full ? owed + owed / 200n + 1n : requested
         const balance = (await chain.readContract({
           address: token,
-          abi: erc20,
+          abi: erc20Abi,
           functionName: "balanceOf",
           args: [wallet],
         })) as bigint

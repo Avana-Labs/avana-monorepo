@@ -24,12 +24,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { reportActionFailure } from "@/app/lib/routers/wallet-steps"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
+// A rate in the fee's own unit, a tenth of a bps: three 0.2 bps blocks are 0.6, not 0.6000000000000001.
+import { roundBps } from "@/convex/lib/fees"
 
 const DAY_MS = 86_400_000
 const NO_USD = "\u00a0"
-
-/** 0.2 bps a block: three blocks are 0.6, not 0.6000000000000001. */
-const roundBps = (bps: number) => Math.round(bps * 100) / 100
 
 /**
  * The page where points are spent on the temporary fee discount (`/actions/rewards/claim`), on the same stages as every

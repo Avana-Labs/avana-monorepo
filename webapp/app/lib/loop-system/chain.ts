@@ -27,7 +27,7 @@ import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
-import { REVERT_REASONS, revertKind, revertReason } from "@/app/lib/routers/revert-reason"
+import { REVERT_REASONS, REVERT_UNKNOWN, revertKind } from "@/app/lib/routers/revert-reason"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { approveCall } from "@/app/lib/routers/pull"
 import { lpVaultNftPermit, NO_NFT_PERMIT } from "@/app/lib/routers/permits"
@@ -1063,39 +1063,30 @@ function loopTarget(intent: LoopIntent, market: LoopMarket): LoopTarget {
   }
 }
 
-/** `HealthFactorBelowThreshold()`: the loop's swap costs leave the account under the market's minimum health factor. */
-const HEALTH_FACTOR_BELOW_THRESHOLD = "0x851aedc1"
-
-/** Shown when the chain rejects a loop because the target leverage is out of reach at current prices. */
+/**
+ * Shown when the chain refuses a loop because its swap costs leave the account under the market's minimum health
+ * factor (`HealthFactorBelowThreshold()`): the target leverage is out of reach at current prices.
+ */
 export const LOOP_LEVERAGE_TOO_HIGH =
   "This leverage would leave the health factor below the market's minimum at current prices. Lower the target."
 
-/** True when `error` (or one of its causes) carries the revert data of `selector`. */
-function revertedWith(error: unknown, selector: string): boolean {
-  for (let e: unknown = error, depth = 0; e && depth < 8; e = (e as { cause?: unknown }).cause, depth++) {
-    const data = (e as { data?: unknown }).data
-    if (typeof data === "string" && data.toLowerCase().startsWith(selector)) return true
-    if (typeof (e as { message?: unknown }).message === "string" && (e as { message: string }).message.includes(selector)) return true
-  }
-  return false
-}
-
 /**
- * A swap leg that returned less than its minimum: the Universal Router's `V3TooLittleReceived()` and v4-periphery's
- * `V4TooLittleReceived(uint256,uint256)`. On anvil a 2x GHO loop reverted with the latter (the route pools too shallow
- * for the size), and the card only said the chain rejected it (AN-9).
+ * Shown when a loop's swap legs move the route pools past their minimum output: the Universal Router's
+ * `V3TooLittleReceived()` and v4-periphery's `V4TooLittleReceived(uint256,uint256)`. On anvil a 2x GHO loop reverted
+ * with the latter (the route pools too shallow for the size), and the card only said the chain rejected it (AN-9).
  */
-const TOO_LITTLE_RECEIVED = ["0x39d35496", "0x8b063d73"] as const
-
-/** Shown when a loop's swap legs move the route pools past their minimum output. */
 export const LOOP_PRICE_IMPACT_TOO_HIGH = "The price impact of this change is too high. Lower the target."
 
-/** The reason a simulated loop or unwind was refused: an unreachable leverage, a too-deep swap, or what the revert names. */
+/**
+ * The reason a simulated loop or unwind was refused. A loop is sized by its target, so a health factor or a swap
+ * refusal says to lower the target; any other reason is the one every action gives (`revertReason`).
+ */
 function loopRejection(error: unknown): string {
   if (error instanceof LoopQuoteError) return error.message
-  if (revertedWith(error, HEALTH_FACTOR_BELOW_THRESHOLD)) return LOOP_LEVERAGE_TOO_HIGH
-  if (TOO_LITTLE_RECEIVED.some((selector) => revertedWith(error, selector))) return LOOP_PRICE_IMPACT_TOO_HIGH
-  return revertReason(error)
+  const kind = revertKind(error)
+  if (kind === "health") return LOOP_LEVERAGE_TOO_HIGH
+  if (kind === "price") return LOOP_PRICE_IMPACT_TOO_HIGH
+  return kind ? REVERT_REASONS[kind] : REVERT_UNKNOWN
 }
 
 /** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */

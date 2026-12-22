@@ -1,4 +1,4 @@
-import { parseAbi, type Address } from "viem"
+import { erc20Abi, type Address } from "viem"
 import type { RouterReads } from "./pull"
 
 /**
@@ -6,12 +6,10 @@ import type { RouterReads } from "./pull"
  * token the user may never have held (GHO in a GHO-only market), so the form names it before Review.
  */
 
-const ERC20 = parseAbi(["function balanceOf(address owner) view returns (uint256)"])
-
 /** The wallet's balance of `token`; null when it cannot be read (the simulation decides then). */
 export async function walletBalance(chain: RouterReads, owner: Address, token: Address): Promise<bigint | null> {
   try {
-    return (await chain.readContract({ address: token, abi: ERC20, functionName: "balanceOf", args: [owner] })) as bigint
+    return (await chain.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [owner] })) as bigint
   } catch {
     return null
   }

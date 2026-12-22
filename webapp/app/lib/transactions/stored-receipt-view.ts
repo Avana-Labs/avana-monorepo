@@ -4,7 +4,7 @@ import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { formatDisplayDate, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { mapSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
@@ -258,9 +258,7 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
   if (product === "rewards" && kind === "redeem") {
     const points = receipt.redeemPoints ?? usd
     const bps = receipt.redeemBps
-    const until = receipt.redeemEndsAt
-      ? new Date(receipt.redeemEndsAt).toLocaleDateString(undefined, { dateStyle: "medium" })
-      : null
+    const until = receipt.redeemEndsAt ? formatDisplayDate(receipt.redeemEndsAt) : null
     return {
       ...common,
       symbol: "AVA",

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest"
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, encodeFunctionResult, maxUint256, type Address, type Hex } from "viem"
 import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, LOOP_PRICE_IMPACT_TOO_HIGH, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
-import { REVERT_REASONS } from "@/app/lib/routers/revert-reason"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopIntent } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -279,7 +278,8 @@ describe("previewLoopOnChain", () => {
     const preview = await previewLoopOnChain(deps, intent)
     expect(preview.allowed).toBe(false)
     expect(preview.reviewed).toBeNull()
-    expect(preview.validationErrors).toEqual([REVERT_REASONS.health])
+    // The adapter's own limits check: a loop has a target to lower, not an amount.
+    expect(preview.validationErrors).toEqual([LOOP_LEVERAGE_TOO_HIGH])
   })
 
   it("names an unreachable leverage when the chain reports the health factor below the minimum", async () => {

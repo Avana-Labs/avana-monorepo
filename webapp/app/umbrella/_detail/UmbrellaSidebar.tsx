@@ -19,7 +19,7 @@ import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/c
 import { walletFlowUi, type TokenFigure, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
@@ -76,10 +76,8 @@ export function enteredAmount(value: string, decimals: number) {
   return parseUnits(value || "0", decimals)
 }
 
-/** A chain time (seconds) as a date: "28 Dec 2026" in the reader's own order. */
-function shortDate(seconds: bigint) {
-  return new Date(Number(seconds) * 1000).toLocaleDateString(undefined, { dateStyle: "medium" })
-}
+/** A chain time (seconds) as the app's date. */
+const chainDate = (seconds: bigint) => formatDisplayDate(Number(seconds) * 1000)
 
 /** The network cost each tab's call states in its summary. */
 const UMBRELLA_NETWORK_COST: Readonly<Record<UmbrellaActionKind, NetworkCostAction>> = {
@@ -357,8 +355,8 @@ export function UmbrellaSidebar({
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
   const cooldownEnds = restarts
     ? {
-        before: shortDate(BigInt(position.cooldown.endOfCooldown)),
-        after: shortDate(position.chainTime + market.cooldown),
+        before: chainDate(BigInt(position.cooldown.endOfCooldown)),
+        after: chainDate(position.chainTime + market.cooldown),
       }
     : null
   const preview: ActionPreviewUi = {
