@@ -2729,6 +2729,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Avanaでできること",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "利回りを得る貸し出し、LP担保での借り入れ、トークンのスワップを一か所で。",
   "Health": "ヘルスファクター",
+  "Not found in your data, check before relying on it: {figures}": "データに見つかりません。使う前に確認してください：{figures}",
+  "One more second, your last LP is on its way.": "あと1秒、最後の LP がまもなく届きます。",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "さすが LP ですね、{name}さん。最後の {dex} ポジションがまもなく届きます。",
+  "Try Avana {network}": "Avana {network} を試す",
 }
 
 export default dict

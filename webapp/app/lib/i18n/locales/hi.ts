@@ -2695,6 +2695,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Avana से क्या करें",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "यील्ड के लिए उधार दें, LP कोलैटरल पर उधार लें या टोकन स्वैप करें, सब एक जगह।",
   "Health": "हेल्थ फ़ैक्टर",
+  "Not found in your data, check before relying on it: {figures}": "आपके डेटा में नहीं मिला, भरोसा करने से पहले जाँच लें: {figures}",
+  "One more second, your last LP is on its way.": "बस एक सेकंड, आपका आख़िरी LP आ रहा है।",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "बिल्कुल LP जैसी बात, {name}। आपकी आख़िरी {dex} पोज़िशन आ रही है।",
+  "Try Avana {network}": "Avana {network} आज़माएँ",
 }
 
 export default dict

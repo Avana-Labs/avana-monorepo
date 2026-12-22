@@ -2711,6 +2711,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Avana 能做什么",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "在一个地方出借赚取收益、用 LP 抵押借款或兑换代币。",
   "Health": "健康因子",
+  "Not found in your data, check before relying on it: {figures}": "数据中未找到，使用前请核实：{figures}",
+  "One more second, your last LP is on its way.": "再等一秒，你的最后一个 LP 马上就到。",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "{name}，真不愧是 LP。你在 {dex} 的最后一个仓位马上就到。",
+  "Try Avana {network}": "试用 Avana {network}",
 }
 
 export default dict

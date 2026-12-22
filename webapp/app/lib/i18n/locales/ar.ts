@@ -1140,7 +1140,7 @@ const dict: TranslationDictionary = {
   "Removes in": "يُزال خلال",
   Restart: "إعادة التشغيل",
   "Restart cooldown": "إعادة بدء فترة الانتظار",
-  Stake: "Stake",
+  Stake: "تخزين",
   "Stake, claim, cooldown, unstake": "إيداع، مطالبة، تبريد، سحب",
   "Start cooldown before withdrawing. During cooldown, the position keeps earning incentives and remains slashable.":
     "ابدأ التبريد قبل السحب. خلال التبريد يستمر المركز في كسب الحوافز ويبقى عرضة للخصم.",
@@ -2671,6 +2671,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "ماذا تفعل مع Avana",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "أقرض لتحقيق عائد، أو اقترض بضمان LP، أو بادل الرموز في مكان واحد.",
   "Health": "عامل الصحة",
+  "Not found in your data, check before relying on it: {figures}": "غير موجود في بياناتك، تحقّق منه قبل الاعتماد عليه: {figures}",
+  "One more second, your last LP is on its way.": "ثانية واحدة بعد، آخر LP لديك في الطريق.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "كلام مزوّد سيولة حقيقي يا {name}. آخر مركز لك على {dex} في الطريق.",
+  "Try Avana {network}": "جرّب Avana {network}",
 }
 
 export default dict

@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { LendHero } from "./components/lend-hero"
 import { FeaturedGhoCard } from "./components/featured-gho-card"
 import { LendAssetSpokes } from "./components/lend-asset-spokes"
 
 export function LendClient({ pageData }: { pageData: LendPageData }) {
   const router = useRouter()
+  const { t } = useTranslation()
   // Render the server-provided (live Convex) page data directly — no client-side
   const { markets, assetGroups, featuredGho } = pageData
 
@@ -18,7 +20,7 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
   return (
     <div className="bg-background">
       <main className="pb-8 pt-6 md:pt-10">
-        <h1 className="sr-only">Earn</h1>
+        <h1 className="sr-only">{t("Earn")}</h1>
         <div className="container mx-auto px-4">
           <div className="mx-auto max-w-[1120px]">
             <LendHero markets={markets} />

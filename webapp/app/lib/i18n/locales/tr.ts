@@ -19,7 +19,7 @@ const dict: TranslationDictionary = {
   "Stake in umbrella": "Koruma'da stake et",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Koruma güvenlik modülünde stake et, ödül al, cooldown başlat veya stake'i geri çek.",
-  "Umbrella Cooldown": "Koruma Cooldown",
+  "Umbrella Cooldown": "Umbrella bekleme süresi",
   "Umbrella Overview": "Umbrella Genel Bakış",
   "Umbrella actions": "Koruma işlemleri",
   "Umbrella positions": "Koruma pozisyonları",
@@ -1133,7 +1133,7 @@ const dict: TranslationDictionary = {
   "Includes active stake and cooldown": "Aktif stake ve cooldown dahildir",
   "Amount Avana covers first before user-staked coverage is exposed. Stakers only take losses once realized deficits exceed this offset.":
     "Kullanıcıların stake ettiği teminatın açığa çıkmasından önce Avana'nın öncelikle karşıladığı tutar. Stake sahipleri, yalnızca gerçekleşen açık bu ofseti aştığında zarar yazar.",
-  Cooldown: "Cooldown",
+  Cooldown: "Bekleme",
   Cooling: "Cooldown'da",
   Coverage: "Kapsam",
   "Coverage currently in cooldown across all stakers of this asset. Cooldown positions still absorb losses until they finish the 20-day wait and are unstaked.":
@@ -1159,7 +1159,7 @@ const dict: TranslationDictionary = {
   "Removes in": "Kaldırılma süresi",
   Restart: "Yeniden başlat",
   "Restart cooldown": "Bekleme süresini yeniden başlat",
-  Stake: "Stake",
+  Stake: "Stake et",
   "Stake, claim, cooldown, unstake": "Stake, al, cooldown, geri çek",
   "Start cooldown before withdrawing. During cooldown, the position keeps earning incentives and remains slashable.":
     "Çekimden önce cooldown'ı başlat. Cooldown sırasında pozisyon teşvik kazanmaya devam eder ve slashing'e açık kalır.",
@@ -1787,7 +1787,7 @@ const dict: TranslationDictionary = {
   "Cooldown ends in": "Cooldown bitimine kalan",
   "Unstake in {time}": "{time} içinde çöz",
   "Window closes in": "Pencerenin kapanmasına kalan",
-  "Cooldown period": "Cooldown süresi",
+  "Cooldown period": "Bekleme süresi",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Aktif bir cooldown'da veya geri çekme penceresindeki stake'iniz. Slash edilebilir kalır.",
   "Staked {amount}": "{amount} stake edildi",
   "Unstaked {amount}": "{amount} unstake onaylandı",
@@ -2703,6 +2703,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Avana ile neler yapabilirsiniz",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "Getiri için borç verin, LP teminatıyla borç alın veya token takas edin; hepsi tek yerde.",
   "Health": "Sağlık faktörü",
+  "Not found in your data, check before relying on it: {figures}": "Verilerinde bulunamadı, güvenmeden önce kontrol et: {figures}",
+  "One more second, your last LP is on its way.": "Bir saniye daha, son LP'n yolda.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Tam bir LP gibi konuştun, {name}. Son {dex} pozisyonun yolda.",
+  "Try Avana {network}": "Avana {network}'yı dene",
 }
 
 export default dict

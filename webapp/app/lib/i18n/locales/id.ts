@@ -19,7 +19,7 @@ const dict: TranslationDictionary = {
   "Stake in umbrella": "Stake di Proteksi",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Stake, klaim reward, mulai cooldown, atau unstake dari modul keamanan Proteksi.",
-  "Umbrella Cooldown": "Cooldown Proteksi",
+  "Umbrella Cooldown": "Masa tunggu Umbrella",
   "Umbrella Overview": "Ikhtisar Umbrella",
   "Umbrella actions": "Tindakan Proteksi",
   "Umbrella positions": "Posisi Proteksi",
@@ -1140,7 +1140,7 @@ const dict: TranslationDictionary = {
   "Includes active stake and cooldown": "Termasuk stake aktif dan cooldown",
   "Amount Avana covers first before user-staked coverage is exposed. Stakers only take losses once realized deficits exceed this offset.":
     "Jumlah yang ditutup Avana terlebih dahulu sebelum cakupan yang di-stake pengguna terekspos. Staker hanya menanggung kerugian setelah defisit riil melebihi offset ini.",
-  Cooldown: "Cooldown",
+  Cooldown: "Jeda",
   Cooling: "Sedang cooldown",
   Coverage: "Cakupan",
   "Coverage currently in cooldown across all stakers of this asset. Cooldown positions still absorb losses until they finish the 20-day wait and are unstaked.":
@@ -1166,7 +1166,7 @@ const dict: TranslationDictionary = {
   "Removes in": "Dihapus dalam",
   Restart: "Mulai ulang",
   "Restart cooldown": "Mulai ulang masa tunggu",
-  Stake: "Stake",
+  Stake: "Staking",
   "Stake, claim, cooldown, unstake": "Stake, klaim, cooldown, unstake",
   "Start cooldown before withdrawing. During cooldown, the position keeps earning incentives and remains slashable.":
     "Mulai cooldown sebelum menarik. Selama cooldown, posisi tetap memperoleh insentif dan masih dapat di-slashing.",
@@ -1789,7 +1789,7 @@ const dict: TranslationDictionary = {
   "Cooldown ends in": "Cooldown berakhir dalam",
   "Unstake in {time}": "Unstake dalam {time}",
   "Window closes in": "Jendela ditutup dalam",
-  "Cooldown period": "Periode cooldown",
+  "Cooldown period": "Masa tunggu",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Stake Anda dalam cooldown aktif atau jendela unstake. Stake ini tetap dapat di-slash.",
   "Staked {amount}": "{amount} di-stake",
   "Unstaked {amount}": "Unstake {amount} dikonfirmasi",
@@ -2705,6 +2705,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Yang bisa dilakukan di Avana",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "Pinjamkan untuk imbal hasil, pinjam dengan jaminan LP, atau tukar token di satu tempat.",
   "Health": "Health factor",
+  "Not found in your data, check before relying on it: {figures}": "Tidak ditemukan di datamu, periksa dulu sebelum mengandalkannya: {figures}",
+  "One more second, your last LP is on its way.": "Sebentar lagi, LP terakhirmu sedang dalam perjalanan.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Bicara seperti LP sejati, {name}. Posisi {dex} terakhirmu sedang dalam perjalanan.",
+  "Try Avana {network}": "Coba Avana {network}",
 }
 
 export default dict
