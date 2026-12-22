@@ -38,7 +38,7 @@ function only<T>(list: readonly T[]): T | undefined {
 function borrowBar(input: PhoneBarInput): PhoneBarModel {
   const back = returnHref("borrow")
   const account = only(input.accounts)
-  const market = account ? { market: account.marketId } : {}
+  const market: Record<string, string> = account ? { market: account.marketId } : {}
   const owing = input.accounts.flatMap((entry) => (entry.debt ? [entry.debt] : []))
   const debt = only(owing)
   // Pledge opens on the one LP or account it can mean; with a choice, on the page's own list.
@@ -73,7 +73,7 @@ function borrowBar(input: PhoneBarInput): PhoneBarModel {
 function loopBar(input: PhoneBarInput): PhoneBarModel {
   const back = returnHref("loop")
   const loop = only(input.loops)
-  const position = loop ? { market: loop.marketId, position: loop.positionId } : {}
+  const position: Record<string, string> = loop ? { market: loop.marketId, position: loop.positionId } : {}
   // No loop yet and one market to open: Loop opens that market.
   const fresh = input.loops.length === 0 ? only(input.loopable) : undefined
   const more: PhoneBarAction[] =

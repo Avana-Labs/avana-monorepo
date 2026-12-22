@@ -8,6 +8,9 @@ import { portfolioPhoneBar, type PhoneBarInput, type PortfolioTabId } from "../p
 
 afterEach(() => cleanup())
 
+/** The Manage sheet's code loads on the first tap: on a busy machine that first import takes over a second. */
+const SHEET_WAIT = { timeout: 8000 }
+
 const NOTHING: PhoneBarInput = { accounts: [], pledgeable: [], loops: [], loopable: [], deposits: [], depositable: [] }
 const bar = (tab: PortfolioTabId, input: Partial<PhoneBarInput>) => portfolioPhoneBar(tab, { ...NOTHING, ...input })
 const labels = (model: ReturnType<typeof bar>) => [model.main.label, ...model.more.map((action) => action.label)]
@@ -127,7 +130,7 @@ describe("PortfolioPhoneBar", () => {
     const borrow = screen.getByRole("link", { name: "Borrow" })
     expect(borrow.getAttribute("href")).toContain("/actions/borrow/borrow?market=a")
     fireEvent.click(screen.getByRole("button", { name: "Manage" }))
-    const sheet = await screen.findByTestId("manage-sheet-actions")
+    const sheet = await screen.findByTestId("manage-sheet-actions", {}, SHEET_WAIT)
     expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Repay", "Pledge", "Remove", "Collect"])
   })
 
@@ -138,7 +141,7 @@ describe("PortfolioPhoneBar", () => {
     empty.unmount()
     renderBar({ tab: "loop", loops: [loopRow("l1")] })
     fireEvent.click(screen.getByRole("button", { name: "Manage" }))
-    const sheet = await screen.findByTestId("manage-sheet-actions")
+    const sheet = await screen.findByTestId("manage-sheet-actions", {}, SHEET_WAIT)
     expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Deleverage", "Close"])
   })
 
