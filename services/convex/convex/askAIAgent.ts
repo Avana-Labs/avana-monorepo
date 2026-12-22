@@ -17,6 +17,7 @@ import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
 import { shocksFromPrompt } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
+import { ungroundedNumbers } from "./lib/askAI/grounding"
 import { api, components, internal } from "./_generated/api"
 import { internalAction } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
@@ -383,6 +384,17 @@ type GeneratedTurn = {
   promptMessageId: string
   assistantMessageId: string
   usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+}
+
+/**
+ * The figures in an answer that nothing the turn read accounts for (`ungroundedNumbers`), kept with the answer and
+ * shown under it. Checked only when the turn read data to check against, and never after a web search: its pages reach
+ * the model without passing through here.
+ */
+export function unverifiedAnswerFigures(answer: string, prompt: string, turn: { read: unknown[]; tools: readonly string[] }): string[] {
+  const read = turn.read.filter((part) => part !== undefined && !(Array.isArray(part) && part.length === 0))
+  if (read.length === 0 || turn.tools.includes("web_search")) return []
+  return ungroundedNumbers(answer, [read, ASK_AI_AGENT_INSTRUCTIONS], prompt).slice(0, 6)
 }
 
 /**
@@ -871,6 +883,11 @@ export const generateTurn = internalAction({
         })[0]
       // Mode-run cards (Risk/Returns/Stress) need wallet positions, which Ask AI does not read yet.
       const modeRun: AskAiRun | null = null
+      const unverifiedFigures = unverifiedAnswerFigures(await result.text, turn.prompt, {
+        read: [prefetched?.payload, prefetched?.modelContext, toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))],
+        tools,
+      })
+      if (unverifiedFigures.length > 0) console.warn(`ask ai: ${unverifiedFigures.length} figure(s) in a ${route.intent} answer match nothing the turn read`)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: assistantMessage._id,
@@ -884,6 +901,7 @@ export const generateTurn = internalAction({
           ...(retrievalChunks.length > 0 ? { retrievalChunks } : {}),
           ...(visual ? { visual } : {}),
           ...(modeRun ? { modeRun } : {}),
+          ...(unverifiedFigures.length > 0 ? { unverifiedFigures } : {}),
         },
       })
       await ctx.runMutation(internal.askAITelemetry.record, {

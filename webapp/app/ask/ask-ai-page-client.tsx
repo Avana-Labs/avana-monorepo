@@ -61,6 +61,8 @@ type PersistedRichParts = {
   visual?: { kind?: "aave_apy"; label: string; value: string; points: number[]; delta?: string }
   financialResults?: Array<{ kind?: string; dataProvenance?: string; payload: unknown }>
   modeRun?: AskAiRun
+  /** Figures in the answer that the data it read does not account for. */
+  unverifiedFigures?: string[]
   usage?: AskAIUsage
 }
 
@@ -547,6 +549,7 @@ function persistedAssistantParts(
   hideAmounts = false,
 ) {
   const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
+  if (rich?.unverifiedFigures?.length) parts.push({ type: "data", name: "unverified", data: rich.unverifiedFigures })
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
   if (!persistedProposal) parts.push(...streamedProposals(streamedParts))
   if (rich?.retrievalChunks?.length) {

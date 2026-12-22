@@ -3,7 +3,7 @@
 // Ask AI answers from what the turn read and from nothing else. A known wallet, the questions people ask about it, the
 // read each one gets, a right answer that passes the check and a made-up figure that does not.
 import { describe, expect, it } from "vitest"
-import { compactPortfolioContext } from "../../convex/askAIAgent"
+import { compactPortfolioContext, unverifiedAnswerFigures } from "../../convex/askAIAgent"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { numbersIn, ungroundedNumbers } from "../../convex/lib/askAI/grounding"
 import {
@@ -122,6 +122,21 @@ describe("Ask AI on a known wallet", () => {
     const guest = { walletRequired: true, message: "Connect a wallet to see your positions." }
     expect(ungroundedNumbers("Connect a wallet and I can read your positions.", guest)).toEqual([])
     expect(ungroundedNumbers("Your net value is $12,400.", guest)).toEqual(["$12,400"])
+  })
+})
+
+describe("the check a finished answer gets", () => {
+  const wrong = "Your net value is $224,100.00, up 9.2% on $41,000, $42,000, $43,000, $44,000, $45,000 and $46,000."
+
+  it("keeps the made-up figures with the answer, six at most", () => {
+    expect(unverifiedAnswerFigures(wrong, "What is my net value?", { read: [portfolio()], tools: ["read_portfolio"] })).toEqual(["$224,100.00", "9.2%", "$41,000", "$42,000", "$43,000", "$44,000"])
+    expect(unverifiedAnswerFigures("Your net value is $223,852.57.", "What is my net value?", { read: [undefined, portfolio(), []], tools: ["read_portfolio"] })).toEqual([])
+  })
+
+  it("accepts Avana's own stated figures, and checks nothing when the turn read no data or searched the web", () => {
+    expect(unverifiedAnswerFigures("Each 100 AVA takes 0.2 bps off for 30 days.", "how do I redeem", { read: [{ text: "Each 100 AVA takes 0.2 bps off your fees for 30 days." }], tools: ["search_avana_knowledge"] })).toEqual([])
+    expect(unverifiedAnswerFigures(wrong, "hi", { read: [undefined, undefined, undefined, []], tools: [] })).toEqual([])
+    expect(unverifiedAnswerFigures(wrong, "news", { read: [portfolio()], tools: ["read_portfolio", "web_search"] })).toEqual([])
   })
 })
 

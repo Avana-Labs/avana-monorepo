@@ -2,6 +2,7 @@
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { useSmoothText } from "@convex-dev/agent/react"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
@@ -136,6 +137,16 @@ function DirectUserMessage({ message }: { message: ThreadMessage }) {
 // Sources renders collapsed by default and expands on click. It owns its open state so the
 // disclosure actually works — it was previously rendered with a hardcoded open={false} and a
 // no-op onOpenChange, which left the pill permanently shut and its links unreachable.
+/** Says which figures of an answer the data it read does not account for, so none passes as the wallet's own. */
+function UnverifiedFigures({ figures }: { figures: string[] }) {
+  const { t } = useTranslation()
+  return (
+    <p className="text-[12px] leading-4 text-muted-foreground" data-testid="ask-ai-unverified">
+      {t("Not found in your data, check before relying on it: {figures}").replace("{figures}", figures.join(", "))}
+    </p>
+  )
+}
+
 function SourcesPart({ sources }: { sources: Source[] }) {
   const [open, setOpen] = useState(false)
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
@@ -188,6 +199,7 @@ function DirectAssistantPart({
   }
   if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} live={live} />
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
+  if (part.name === "unverified") return <UnverifiedFigures figures={part.data as string[]} />
   if (part.name === "retrieval") {
     const data = part.data as { query: string; chunks: RetrievalChunk[] }
     return (
@@ -206,7 +218,7 @@ function DirectAssistantPart({
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
+  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */

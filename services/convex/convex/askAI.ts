@@ -847,6 +847,8 @@ export const completeGeneratedTurn = internalMutation({
         // Deterministic mode-run (Risk / Stress / Returns), stored structurally like
         // financialResults.payload. Only written when the mode-runs flag is on.
         modeRun: v.optional(v.any()),
+        // Figures in the answer that nothing the turn read accounts for (lib/askAI/grounding.ts).
+        unverifiedFigures: v.optional(v.array(v.string())),
       }),
     ),
   },
