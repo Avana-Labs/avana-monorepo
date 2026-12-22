@@ -45,9 +45,9 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 
 const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
 const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
-/** The first screen's title: the first onboarding's headline size, smaller on a phone (22px) and up to 28px. */
+/** The first screen's title: a smaller headline than the funding steps' 26-28px, 20px on a phone and 22px from 768px. */
 const WELCOME_TITLE_CLASS =
-  "mt-4 text-[clamp(1.4rem,2.3vw,1.75rem)] font-medium leading-[1.16] tracking-[-0.02em] text-foreground"
+  "mt-4 text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"

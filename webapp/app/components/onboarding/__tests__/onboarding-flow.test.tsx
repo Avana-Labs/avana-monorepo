@@ -150,7 +150,7 @@ describe("testnet onboarding: one card", () => {
     expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Ethereum Sepolia")
     // Josue, 21 Dec 2026: "Try Avana Sepolia", in the first onboarding's smaller headline.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana Sepolia")
-    expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-[clamp(1.4rem,2.3vw,1.75rem)]")
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain("md:text-[22px]")
     expect(screen.getByText("Every action is a real transaction with free test tokens.")).toBeInTheDocument()
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Test ETH for gas",
