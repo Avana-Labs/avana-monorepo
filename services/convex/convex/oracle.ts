@@ -283,9 +283,9 @@ export interface LpOracleConfig {
   readonly aaveOracle: string | null;
   readonly tokens: readonly (OracleSourceView & { readonly token: string; readonly symbol: string | null; readonly reserveId: string })[];
   readonly method: typeof LP_METHOD;
-  /** The older of the two sources' latest round times, ms. */
+  /** The time of the leg that goes stale first (`firstStaleLeg`), ms; the LPOracle round time when no leg has a heartbeat. */
   readonly updatedAt: number | null;
-  /** The shortest heartbeat of the LP's leg feeds (release manifest), seconds; null when none is listed. */
+  /** That leg's own heartbeat (release manifest), seconds; null when no leg lists one. */
   readonly heartbeatSeconds: number | null;
   readonly governedBy: GovernedBy | null;
 }
@@ -328,10 +328,22 @@ async function scopeRow(ctx: QueryCtx, chainId: number, scope: OracleScope, slug
   return { scope, row: own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).collect()) } as const;
 }
 
-const minHeartbeat = (values: readonly (number | null)[]) => {
-  const known = values.filter((v): v is number => v != null);
-  return known.length ? Math.min(...known) : null;
-};
+/**
+ * The leg that goes stale first: the earliest update time plus its own heartbeat. An LP's price is stale once either
+ * leg is older than its own feed's heartbeat, so the panel shows that leg's time against that leg's heartbeat. Pairing
+ * the older leg's time with the other leg's shorter heartbeat called every USDC/WETH LP stale: Chainlink's Sepolia
+ * USDC/USD answers daily, ETH/USD hourly. Null when no leg has both a time and a heartbeat.
+ */
+export function firstStaleLeg(
+  legs: readonly { updatedAt: number | null; heartbeatSeconds: number | null }[],
+): { updatedAt: number; heartbeatSeconds: number } | null {
+  let first: { updatedAt: number; heartbeatSeconds: number } | null = null;
+  for (const { updatedAt, heartbeatSeconds } of legs) {
+    if (updatedAt == null || heartbeatSeconds == null) continue;
+    if (!first || updatedAt + heartbeatSeconds * 1000 < first.updatedAt + first.heartbeatSeconds * 1000) first = { updatedAt, heartbeatSeconds };
+  }
+  return first;
+}
 
 export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: OracleScope; slug: string }): Promise<OracleConfig | null> {
   const hit = await scopeRow(ctx, a.chainId, a.scope, a.slug);
@@ -347,6 +359,7 @@ export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: O
     const symbol = (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", a.chainId).eq("key", leg.token)).unique())?.symbol ?? null;
     tokens.push({ token: leg.token, symbol, reserveId: leg.reserveId, ...sourceView(leg.source, await roundOf(ctx, a.chainId, leg.source), heartbeats) });
   }
+  const due = firstStaleLeg(tokens);
   return {
     kind: "lp",
     lpOracle: m.lpOracle,
@@ -355,9 +368,8 @@ export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: O
     aaveOracle: round.aaveOracle ?? null,
     tokens,
     method: LP_METHOD,
-    updatedAt: ms(round.roundUpdatedAt),
-    // The LP price is as fresh as its stalest leg: the shortest of the legs' heartbeats.
-    heartbeatSeconds: minHeartbeat(tokens.map((t) => t.heartbeatSeconds)),
+    updatedAt: due?.updatedAt ?? ms(round.roundUpdatedAt),
+    heartbeatSeconds: due?.heartbeatSeconds ?? null,
     governedBy: round.governedBy ?? null,
   };
 }

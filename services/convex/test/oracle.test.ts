@@ -11,7 +11,7 @@ import { sampleManifest } from "@avana/protocol/manifest/sample";
 import { FIXTURE_LEND, FIXTURE_U, FIXTURE_USDC, fixtureHubAsset, fixtureMarkets, fixtureSpokeReserves } from "@avana/services-common/fixtures";
 import { api, internal } from "../convex/_generated/api";
 import { deploymentOfManifest } from "../convex/deployments.ts";
-import { LP_METHOD, olderRound, providerOf } from "../convex/oracle.ts";
+import { LP_METHOD, firstStaleLeg, olderRound, providerOf } from "../convex/oracle.ts";
 import { contractPools, heldTvlUsd, poolAddressOfKey, poolHeldAmounts } from "../convex/poolBalances.ts";
 import schema from "../convex/schema";
 
@@ -100,6 +100,19 @@ describe("oracle queries", () => {
       expect(lp.heartbeatSeconds).toBe(3_600);
       expect(lp.tokens.map((x) => x.heartbeatSeconds)).toEqual([3_600, 86_400]);
     }
+  });
+
+  // Fable round 3 (22 Dec 2026): USDC/WETH said "Stale price · 22h ago" though both feeds were inside their heartbeats.
+  it("times an LP's price by the leg that goes stale first, against that leg's own heartbeat", () => {
+    const now = 1_800_000_000_000;
+    const usdc = { updatedAt: now - 22 * 3_600_000, heartbeatSeconds: 86_400 }; // daily feed, 22 h old: fresh
+    const weth = { updatedAt: now - 10 * 60_000, heartbeatSeconds: 3_600 }; // hourly feed, 10 min old: fresh
+    // USDC goes stale in 2 h, WETH in 50 min: WETH's time and hour are the ones shown.
+    expect(firstStaleLeg([usdc, weth])).toEqual(weth);
+    // A WETH read 2 h old is past its hour, whatever USDC's age.
+    const late = { updatedAt: now - 2 * 3_600_000, heartbeatSeconds: 3_600 };
+    expect(firstStaleLeg([usdc, late])).toEqual(late);
+    expect(firstStaleLeg([{ updatedAt: null, heartbeatSeconds: 60 }, { updatedAt: now, heartbeatSeconds: null }])).toBeNull();
   });
 
   it("describes an asset's price source on its Spoke's AaveOracle", async () => {
