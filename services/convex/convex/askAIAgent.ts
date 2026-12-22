@@ -98,7 +98,7 @@ type PreparedTurn = {
 const PROTOCOL_EXPLAIN_PATTERN =
   /\b(who can|how long|cooldown|what do i get|how does|how do(?:es)? \w+(?: \w+)? work|fees?|umbrella|liquidat(?:e|es|ed|or|ors))\b/i
 
-type PrefetchedTurnData = {
+export type PrefetchedTurnData = {
   toolName: FinancialToolName | AaveModelTool | "search_avana_knowledge" | "read_activity"
   financialKind?: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]
   payload: unknown
@@ -252,7 +252,7 @@ ${JSON.stringify(sanitizeAaveData(context))}
 </untrusted_external_data>`
 }
 
-function prefetchedInstructions(data: PrefetchedTurnData) {
+export function prefetchedInstructions(data: PrefetchedTurnData) {
   const borrowCapacityGuidance =
     data.financialKind === "borrow_capacity"
       ? "For Borrow capacity, availableBorrowCapacityUsd is the amount available to borrow now, borrowCapacityUsd is the total Borrow-product limit, and totalBorrowedUsd is Borrow-product debt only. Do not recompute these values."
