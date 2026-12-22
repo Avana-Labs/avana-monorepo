@@ -11,7 +11,6 @@ type Market = {
   apyPct: number
   tvlUsd: number
   iconSymbols: string[]
-  preview?: boolean
 }
 
 const state = vi.hoisted(() => ({
@@ -170,7 +169,7 @@ describe("For you", () => {
   })
 
   it("opens on the rate, 26px in brand cyan at the normal weight, over its label", () => {
-    state.markets = [...LEND, { ...LOOPS[0], preview: true }]
+    state.markets = [...LEND, LOOPS[0]]
     render(<ForYouSection />)
     const figure = cardOf("loop")!.querySelector("[data-for-you-rate]")!
     expect(figure.textContent).toBe("70.80%")
@@ -181,8 +180,8 @@ describe("For you", () => {
     // The rate comes first in the card, after the decorative corner mark.
     expect(cardOf("loop")!.querySelector("a > :not([data-for-you-corner-mark])")).toBe(figure)
     expect(cardOf("loop")).toHaveTextContent("Net APY")
-    expect(cardOf("loop")!.querySelector("[data-preview-label]")?.textContent).toContain("Preview")
-    expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
+    // S7-20: a rate is the rate; no "Preview" beside it.
+    expect(cardOf("loop")).not.toHaveTextContent("Preview")
   })
 
   it("keeps the name and the reason whole, never cut (S7-75)", () => {

@@ -64,13 +64,22 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   const { tokens: depositable, holdings, loaded } = useDepositableTokens(walletId)
   const rewards = useWalletRewards(walletId)
   const mode = useNetworkMode()
-  const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0)
+  const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0, false)
   const borrow = useBorrowSessionContextOptional()
   const lend = useLendSessionContextOptional()
   const undeployed = useNetworkModeUndeployed()
 
+  // One ready signal (21 Dec, Josue: generic cards, then the wallet's own): the cards wait for the markets, the wallet's
+  // balances, its Lend and Borrow positions and its points, so they are drawn once, for this wallet. A guest has no
+  // positions or points to wait for.
+  const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
+  const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
+  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
+
   const offers = useMemo(() => {
     const out: ForYouOffer[] = []
+    // Not shown yet: every asset of every pool (thousands) would be listed again for each part that arrives.
+    if (loading) return out
     const tokens = new Map(holdings.map((holding) => [heldSymbolKey(holding.symbol), holding]))
     const lpPairs = new Map<string, string>()
 
@@ -115,7 +124,6 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
           ratePct: market.apyPct,
           tvlUsd: market.tvlUsd,
           href: market.href,
-          ...(market.preview ? { preview: true } : {}),
         })
         continue
       }
@@ -147,11 +155,10 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
         ratePct: market.apyPct,
         tvlUsd: market.tvlUsd,
         ...(held ? { held } : {}),
-        ...(market.preview ? { preview: true } : {}),
       })
     }
     return out
-  }, [borrow, depositable, holdings, hot.markets, walletId])
+  }, [borrow, depositable, holdings, hot.markets, loading, walletId])
 
   const wallet = useMemo<ForYouWallet>(
     () => ({
@@ -161,13 +168,6 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
     }),
     [holdings, loaded, mode, rewards?.availablePoints],
   )
-
-  // One ready signal (21 Dec, Josue: generic cards, then the wallet's own): the cards wait for the markets, the wallet's
-  // balances, its Lend and Borrow positions and its points, so they are drawn once, for this wallet. A guest has no
-  // positions or points to wait for.
-  const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
-  const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
-  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
 
   return { offers, loading, wallet }
 }
@@ -249,14 +249,14 @@ function CornerMark({ symbol }: { symbol: string | undefined }) {
   if (!symbol) return null
   // UX27 (Josue, 5 Dec, after tokens.xyz's variant cards): under the corner token, the same token blurred into a soft
   // halo of its colours. Style 2, Corner halo: the halo stays in the corner, the rest of the card white. Both sit behind
-  // the card's words (the card isolates, they are -z).
+  // the card's words (the card isolates, they are -z). Eager: on a first visit they are the page's largest picture.
   return (
     <span aria-hidden data-for-you-corner-mark="" className="pointer-events-none absolute inset-0 -z-10">
       <span data-for-you-wash="" className="absolute -right-16 -top-16 opacity-45 blur-[32px]">
-        <TokenIcon symbol={symbol} pixelSize={150} />
+        <TokenIcon symbol={symbol} pixelSize={150} eager />
       </span>
       <span data-for-you-corner-token="" className="absolute -right-5 -top-5">
-        <TokenIcon symbol={symbol} pixelSize={96} />
+        <TokenIcon symbol={symbol} pixelSize={96} eager />
       </span>
     </span>
   )
@@ -333,7 +333,6 @@ type CardView = OfferCopy & {
   figure: string
   name: string
   iconSymbols: readonly string[]
-  preview?: boolean
 }
 
 /** The words of a card without a rate (C40): the action's name in the rate's place, and what it is for. */
@@ -410,7 +409,6 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
     figure: formatApy(offer.ratePct),
     name: offer.name,
     iconSymbols: offer.iconSymbols,
-    ...(offer.preview ? { preview: true } : {}),
   }
 }
 
@@ -428,17 +426,13 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
       ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
       : `${view.figure} ${view.name}, ${view.label}`
   return (
-    <article className="h-full" data-product={view.topic} data-preview={view.preview ? "true" : undefined}>
+    <article className="h-full" data-product={view.topic}>
       <Link href={view.href} aria-label={ariaLabel} className={CARD_CLASS}>
         <CornerMark symbol={view.iconSymbols[0]} />
         <div className={RATE_CLASS} data-for-you-rate="">
           {view.figure}
         </div>
-        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">
-          {view.label}
-          {/* Preview (M34): the rate is the market's preview, as the Hot markets rail marks it. */}
-          {view.preview ? <span data-preview-label="">{` · ${t("Preview")}`}</span> : null}
-        </div>
+        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">{view.label}</div>
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
           <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">

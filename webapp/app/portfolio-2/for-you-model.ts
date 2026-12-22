@@ -2,7 +2,7 @@
  * "For you" (P33): three cards, one per product (Lend, Borrow, Loop), each the best market for this wallet in that
  * product right now. Among the markets whose asset or LP the wallet holds, Lend and Loop offer the highest rate and
  * Borrow the lowest; with none held, the product's best market, preferring those deep enough for Hot markets. Lend and
- * Loop carry the Hot markets rail's numbers (its candidates, with M34's preview), so the page never shows two figures
+ * Loop carry the Hot markets rail's numbers (its candidates), so the page never shows two figures
  * for one market; Borrow carries the borrow APR its action page quotes. A market whose icon is missing is never
  * offered. Notifications (points, swaps, confirmations) stay in the bell's panel, behind Show more.
  */
@@ -30,8 +30,6 @@ export type ForYouOffer = {
   ratePct: number
   tvlUsd: number
   held?: ForYouHeld
-  /** M34: the figure is the market's preview (a new chain's market with under 14 days of history). */
-  preview?: boolean
   /** Umbrella: the stake's own page, as the Hot markets rail links it. */
   href?: string
 }
