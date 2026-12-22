@@ -16,6 +16,7 @@ import {
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
+import { SANDBOX_SESSION_STORAGE_KEY } from "./session-key"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { canonicalPriceMap } from "@/app/lib/prices/canonical"
@@ -25,7 +26,7 @@ import { createIdleSaver, whenIdle } from "./idle"
 
 export const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
 
-const STORAGE_KEY = "avana.sandbox.session.v1"
+const STORAGE_KEY = SANDBOX_SESSION_STORAGE_KEY
 const PRICE_REFRESH_MS = 10 * 60 * 1000
 /** A new session opens on the prices its page already shows, which the server may have cached earlier: live ones follow then. */
 const NEW_SESSION_REFRESH_MS = 60 * 1000
