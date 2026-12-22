@@ -16,7 +16,7 @@ import {
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import { SANDBOX_SESSION_STORAGE_KEY } from "./session-key"
+import { SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { canonicalPriceMap } from "@/app/lib/prices/canonical"

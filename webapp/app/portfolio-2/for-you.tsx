@@ -43,7 +43,7 @@ import {
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { useSteadyFigures } from "./use-steady-figures"
 import { SANDBOX_STARTER_CARDS } from "./for-you-starter"
-import { hasSandboxSession } from "@sandbox/app/lib/sandbox-runtime/session-key"
+import { hasSandboxSession } from "@/app/lib/sandbox-session-key"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
