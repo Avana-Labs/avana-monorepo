@@ -36,6 +36,17 @@
   }
 
   /*
+   * The desktop footer is a fixed 32px bar (site-chrome/desktop-footer.tsx). A control brought into view by the
+   * keyboard or by scrollIntoView stopped at the window's edge, under that bar, where a click hit the footer (a
+   * review's confirm button, U5). The page now stops 16px above the bar.
+   */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-bottom: 3rem;
+    }
+  }
+
+  /*
    * Stable header: never shift when a popover/dialog/wallet modal opens.
    *
    * The scroll gutter is permanently reserved above (scrollbar-gutter: stable),
@@ -116,8 +127,14 @@
 
     --brand: 191 99% 41%;
     --brand-foreground: 0 0% 100%;
+    /*
+     * Brand cyan as TEXT on light surfaces (S1). #01AAD0 on white is 2.74:1, under the 4.5:1 small text needs, so
+     * `text-brand` (links, "Show more", APYs) draws this darker cyan, #017893: 5.09:1 on white, 4.71:1 on the #F5F5F5
+     * fields. Fills, borders and the white-on-cyan buttons keep --brand; the dark theme keeps #01AAD0 for text too.
+     */
+    --brand-text: 191 99% 29%;
     --brand-soft: 191 100% 95%;
-    --brand-soft-foreground: 191 99% 41%;
+    --brand-soft-foreground: 191 99% 29%;
 
     --radius: 0.75rem;
     --radius-xs: 4px;
@@ -211,6 +228,7 @@
 
     --brand: 191 99% 41%;
     --brand-foreground: 0 0% 100%;
+    --brand-text: 191 99% 41%;
     --brand-soft: 191 55% 18%;
     --brand-soft-foreground: 191 99% 41%;
 
@@ -1237,6 +1255,10 @@ button,
 .rolling-number {
   display: inline;
   white-space: nowrap;
+  /* Each digit is its own box, so in a right-to-left page the "$" and the "M" swapped sides ("M3.731$"). A figure
+     always reads left to right. */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .roll-digit {
@@ -1257,7 +1279,8 @@ button,
   transition: transform 720ms var(--ease-spring) calc(var(--i, 0) * 45ms);
 }
 
-.rolling-number[data-popping] .roll-digit::after {
+.rolling-number[data-popping] .roll-digit::after,
+.rolling-number[data-steady] .roll-digit::after {
   transition: none;
 }
 
