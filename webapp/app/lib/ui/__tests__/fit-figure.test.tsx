@@ -65,8 +65,33 @@ describe("fitFigure (S7-98: every figure fits its box)", () => {
 })
 
 describe("FitFigure", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  // Portfolio on the run-7 preview (21 Dec 2026): 160 figures, each written to the ruler and read back, were one
+  // 580 ms task. A figure already inside its box is read, never measured.
+  it("leaves figures that fit as they are, without the ruler or a second draw", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200)
+    const ruler = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    const draws = vi.fn()
+    const figures = ["$100,000,000.00", "$48,120.45", "5.44%"]
+    await act(async () => {
+      render(
+        <div style={{ fontSize: 20 }}>
+          {figures.map((value) => (
+            <FitFigure key={value} value={value} render={(text) => (draws(text), text)} />
+          ))}
+        </div>,
+      )
+    })
+    for (const value of figures) expect(screen.getByText(value)).not.toHaveAttribute("title")
+    expect(ruler).not.toHaveBeenCalled()
+    expect(draws.mock.calls.map(([text]) => text)).toEqual(figures)
+  })
+
   it("measures its box and shows the form that fits, the full figure as its title", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(80)
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(194)
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return { width: widthAt(20)(this.textContent ?? "") } as DOMRect
     })
@@ -75,6 +100,5 @@ describe("FitFigure", () => {
     })
     expect(screen.getByText("$100.00M")).toBeInTheDocument()
     expect(screen.getByTitle("$100,000,000.00")).toBeInTheDocument()
-    vi.restoreAllMocks()
   })
 })

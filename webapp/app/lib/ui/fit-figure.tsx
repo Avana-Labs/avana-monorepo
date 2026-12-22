@@ -62,15 +62,21 @@ export function FitFigure({
     const measure = () => {
       const width = element.clientWidth
       if (!width || !element.parentElement) return
-      const own = getComputedStyle(element)
-      const basePx = parseFloat(getComputedStyle(element.parentElement).fontSize)
-      // clientWidth is rounded, so half a pixel over still fits.
-      const next = fitFigure(value, width + 0.5, basePx, (form) => textWidth(form, own, basePx))
-      setFitted((current) =>
-        current && current.of === value && current.text === next.text && current.scale === next.scale
-          ? current
-          : { ...next, of: value },
-      )
+      // The whole figure is on screen at full size and inside its box: it fits, with nothing to measure and nothing to
+      // draw again. Only a figure that runs over its box goes to the ruler, whose write and read is a layout each
+      // (Portfolio's 160 figures were one 580 ms task that way).
+      let next: FittedFigure = { text: value, scale: 1 }
+      if (element.style.fontSize || element.textContent !== value || element.scrollWidth > width) {
+        const own = getComputedStyle(element)
+        const basePx = parseFloat(getComputedStyle(element.parentElement).fontSize)
+        // clientWidth is rounded, so half a pixel over still fits.
+        next = fitFigure(value, width + 0.5, basePx, (form) => textWidth(form, own, basePx))
+      }
+      setFitted((current) => {
+        const shown = current?.of === value ? current : null
+        const same = shown ? shown.text === next.text && shown.scale === next.scale : next.text === value && next.scale === 1
+        return same ? current : { ...next, of: value }
+      })
     }
     measure()
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
