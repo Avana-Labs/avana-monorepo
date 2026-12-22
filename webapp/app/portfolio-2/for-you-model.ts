@@ -207,8 +207,6 @@ export function pairKey(symbols: readonly string[]): string {
   return symbols.map(heldSymbolKey).sort().join("/")
 }
 
-/** A repay nudge appears below this health factor (the top of the Watch band). */
-export const REPAY_NUDGE_BELOW_HF = 1.75
 /** The health factor the nudge's repayment lifts the account to. */
 export const REPAY_NUDGE_TARGET_HF = 2.25
 

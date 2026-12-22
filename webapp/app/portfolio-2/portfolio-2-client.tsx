@@ -17,7 +17,7 @@ import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
-import { EarnTab } from "./tabs/earn-tab"
+import { depositMarketId, EarnTab, openDeposits } from "./tabs/earn-tab"
 import { LoopTab } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
 import { usePortfolioFigures } from "./use-portfolio-figures"
@@ -70,13 +70,7 @@ export function Portfolio2Client() {
   const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
   const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
   const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
-  const deposits = useMemo(
-    () =>
-      lend.data.investments
-        .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
-        .map((inv) => inv.marketId ?? inv.symbol.toLowerCase()),
-    [lend.data.investments],
-  )
+  const deposits = useMemo(() => openDeposits(lend.data.investments).map(depositMarketId), [lend.data.investments])
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
   // four figures).

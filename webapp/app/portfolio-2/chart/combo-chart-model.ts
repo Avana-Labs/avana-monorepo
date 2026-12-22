@@ -197,8 +197,3 @@ export function valueOnLine(points: readonly ChartPoint[], time: number): number
   }
   return points.at(-1)!.value
 }
-
-/** Which lines have enough history to draw (at least one point). */
-export function availableLines(series: ComboSeries): ComboLineId[] {
-  return (Object.keys(series) as ComboLineId[]).filter((id) => series[id].length > 0)
-}

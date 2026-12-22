@@ -78,7 +78,3 @@ export function TabStatLoading({ label }: { label: string }) {
     </div>
   )
 }
-
-/** The rounded outline button used for real actions (Borrow more, Repay, Loop more...). */
-export const PILL_BUTTON_CLASS =
-  "inline-flex h-8 items-center justify-center rounded-full border border-border bg-background px-3.5 text-[13px] text-foreground transition-colors hover:bg-muted"
