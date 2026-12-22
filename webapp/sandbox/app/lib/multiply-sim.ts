@@ -162,7 +162,7 @@ function parsePct(value?: string) {
 }
 
 function formatFactor(value: number) {
-  return `${value.toFixed(2)}x`
+  return `${value.toFixed(2)}×`
 }
 
 /**

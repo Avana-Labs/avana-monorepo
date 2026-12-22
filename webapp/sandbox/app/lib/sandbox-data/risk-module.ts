@@ -10,6 +10,7 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sandboxDeficitLabel, sandboxHubDeficitUsd } from "./hub-deficits"
 
 type Level = "low" | "moderate" | "high"
 type Factor = {
@@ -155,7 +156,24 @@ function keepers(slug: string): Factor {
   return factor("keeperCoverage", "Keeper coverage", down(active, THRESHOLDS.keeperCoverage), String(active))
 }
 
-const deficit = () => factor("reportedDeficit", "Reported deficit", "low", "None", { translateValue: true })
+/**
+ * The recorded deficit behind a market (N6), from the one table Umbrella reads (`hub-deficits`): a Hub market shows its
+ * asset's whole deficit, a Spoke asset its share of it by what it borrowed (`hubBorrowedUsd`, from the ledger), so the
+ * Spokes' rows add up to the Hub's. A collateral pool reports none.
+ */
+function deficit(snapshot?: any): Factor {
+  const hub = sandboxHubDeficitUsd(snapshot?.scope === "lend" ? snapshot.slug : snapshot?.symbol)
+  const share =
+    snapshot?.scope === "lend"
+      ? 1
+      : num(snapshot?.hubBorrowedUsd) > 0
+        ? Math.min(1, num(snapshot?.borrowedUsd) / num(snapshot.hubBorrowedUsd))
+        : 0
+  const label = snapshot ? sandboxDeficitLabel(hub * share) : null
+  return label
+    ? factor("reportedDeficit", "Reported deficit", "low", label)
+    : factor("reportedDeficit", "Reported deficit", "low", "None", { translateValue: true })
+}
 
 /** The market's one fee APR (24h): the figure the Borrow table and the Trending cards show. */
 export function sandboxFeeApr24hPct(snapshot: any): number {
@@ -205,11 +223,11 @@ export function sandboxPoolFactors(snapshot: any, capacityUsd: number | null = n
 
 export function sandboxAssetFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
   const slug = String(snapshot.slug)
-  return [premium(snapshot), debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, keepers(slug), deficit()]
+  return [premium(snapshot), debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, keepers(slug), deficit(snapshot)]
 }
 
 export function sandboxLendFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
-  return [debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, deficit()]
+  return [debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, deficit(snapshot)]
 }
 
 /** `getBorrowPoolDetail.keyStats` (webapp `PoolKeyStatsSource`). */

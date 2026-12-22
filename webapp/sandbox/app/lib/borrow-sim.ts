@@ -1448,7 +1448,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "dai",
     symbol: "DAI",
-    name: "DAI",
+    name: "Dai Stablecoin",
     subtitle: "MakerDAO stablecoin",
     borrowApr: 5.7,
     totalBorrowedUsd: 6_200_000,
@@ -1463,7 +1463,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "crvusd",
     symbol: "crvUSD",
-    name: "crvUSD",
+    name: "Curve USD",
     subtitle: "Curve native stablecoin",
     borrowApr: 4.4,
     totalBorrowedUsd: 3_800_000,
@@ -1508,7 +1508,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "eurc",
     symbol: "EURC",
-    name: "Euro Coin",
+    name: "EURC",
     subtitle: "Circle EUR stablecoin",
     borrowApr: 4.1,
     totalBorrowedUsd: 1_200_000,
@@ -1553,7 +1553,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "wbtc",
     symbol: "WBTC",
-    name: "Wrapped Bitcoin",
+    name: "Wrapped BTC",
     subtitle: "ERC-20 wrapped BTC",
     borrowApr: 3.7,
     totalBorrowedUsd: 4_800_000,
@@ -1568,8 +1568,8 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "cbbtc",
     symbol: "cbBTC",
-    name: "Coinbase Wrapped BTC",
-    subtitle: "Coinbase wrapped BTC",
+    name: "Coinbase BTC",
+    subtitle: "Coinbase BTC",
     borrowApr: 3.9,
     totalBorrowedUsd: 2_100_000,
     utilization: 38,
@@ -1598,7 +1598,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "wsteth",
     symbol: "wstETH",
-    name: "Wrapped stETH",
+    name: "Wrapped stEth",
     subtitle: "Rebase-less stETH wrapper",
     borrowApr: 3.4,
     totalBorrowedUsd: 4_200_000,
@@ -1628,7 +1628,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "cbeth",
     symbol: "cbETH",
-    name: "Coinbase Wrapped ETH",
+    name: "Coinbase ETH",
     subtitle: "Coinbase liquid staking",
     borrowApr: 3.6,
     totalBorrowedUsd: 1_100_000,

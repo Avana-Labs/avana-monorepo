@@ -193,7 +193,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "usdt",
-    name: "Tether",
+    name: "Tether USD",
     symbol: "USDT",
     subtitle: "Stablecoin",
     borrowApr: 4.8,
@@ -201,7 +201,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "wbtc",
-    name: "Wrapped Bitcoin",
+    name: "Wrapped BTC",
     symbol: "WBTC",
     subtitle: "Bitcoin",
     borrowApr: 2.9,
@@ -217,7 +217,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "dai",
-    name: "Dai",
+    name: "Dai Stablecoin",
     symbol: "DAI",
     subtitle: "MakerDAO stablecoin",
     borrowApr: 5.7,
@@ -233,7 +233,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "link",
-    name: "Chainlink",
+    name: "ChainLink Token",
     symbol: "LINK",
     subtitle: "Oracle network",
     borrowApr: 3.2,
@@ -249,7 +249,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "aave",
-    name: "Aave",
+    name: "Aave Token",
     symbol: "AAVE",
     subtitle: "Governance",
     borrowApr: 2.8,
@@ -273,7 +273,7 @@ export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   },
   {
     id: "ldo",
-    name: "Lido DAO",
+    name: "Lido DAO Token",
     symbol: "LDO",
     subtitle: "Liquid staking",
     borrowApr: 4.4,

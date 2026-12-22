@@ -61,7 +61,7 @@ describe("swap wallet balance classification", () => {
       ],
     })
 
-    expect(row).toMatchObject({ symbol: "WSTETH", name: "Wrapped stETH", isLpToken: false })
+    expect(row).toMatchObject({ symbol: "WSTETH", name: "Wrapped stEth", isLpToken: false })
     expect(row?.name).not.toBe("Unsupported asset")
   })
 

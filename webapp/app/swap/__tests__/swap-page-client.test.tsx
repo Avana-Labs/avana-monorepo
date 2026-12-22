@@ -70,7 +70,7 @@ describe("SwapPageClient", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
     const dialog = await screen.findByRole("dialog", { name: "Select a token" })
     expect(within(dialog).queryByRole("textbox")).toBeNull()
-    fireEvent.click(within(dialog).getByText("Chainlink").closest("button")!)
+    fireEvent.click(within(dialog).getByText("ChainLink Token").closest("button")!)
 
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("LINK")
   })

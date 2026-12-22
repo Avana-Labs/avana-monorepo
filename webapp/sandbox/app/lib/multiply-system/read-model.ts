@@ -19,7 +19,7 @@ import { formatPercent } from "@sandbox/app/lib/format"
 const MS_PER_YEAR = 365 * 24 * 60 * 60 * 1000
 
 function formatFactor(value: number) {
-  return `${value.toFixed(2)}x`
+  return `${value.toFixed(2)}×`
 }
 
 export type MultiplyTrendingSnapshot = {
@@ -432,7 +432,7 @@ export function buildMultiplyActivityHistory(
         primaryLabel: item.kind === "multiply" ? "Multiply" : isClose ? "Close position" : "Deleverage",
         secondaryLabel: isClose
           ? `${formatMultiplyActivityMarketLabel(item.marketId)} · Position closed`
-          : `${formatMultiplyActivityMarketLabel(item.marketId)} · ${item.multiplierBefore.toFixed(2)}x → ${item.multiplierAfter.toFixed(2)}x`,
+          : `${formatMultiplyActivityMarketLabel(item.marketId)} · ${item.multiplierBefore.toFixed(2)}x → ${item.multiplierAfter.toFixed(2)}×`,
         txHash: item.hash,
         marketId: item.marketId,
       }

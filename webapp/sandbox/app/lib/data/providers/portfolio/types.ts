@@ -91,6 +91,8 @@ export type PortfolioSupplyPosition = {
   principalAmount?: number
   interestEarned?: number
   interestUsd?: number
+  /** When `interestUsd` was right (ms); a live counter adds what accrued since. Absent: as of the read. */
+  interestAsOfMs?: number
   rewardsEarnedUsd?: number
   availableToWithdraw?: number
   walletBalance?: number

@@ -62,7 +62,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "EURC",
-        name: "Euro Coin",
+        name: "EURC",
         apy: "0.49%",
         apyValue: 0.49,
         totalDepositsPrimary: "85.73K EURC",
@@ -179,7 +179,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "wstETH",
-        name: "Wrapped stETH",
+        name: "Wrapped stEth",
         apy: "5.14%",
         apyValue: 5.14,
         totalDepositsPrimary: "8.40M wstETH",
@@ -193,7 +193,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "cbETH",
-        name: "Coinbase Wrapped ETH",
+        name: "Coinbase ETH",
         apy: "4.62%",
         apyValue: 4.62,
         totalDepositsPrimary: "1.90M cbETH",
@@ -254,7 +254,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "WBTC",
-        name: "Wrapped Bitcoin",
+        name: "Wrapped BTC",
         apy: "3.48%",
         apyValue: 3.48,
         totalDepositsPrimary: "0.90M WBTC",
@@ -268,7 +268,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "cbBTC",
-        name: "Coinbase Wrapped BTC",
+        name: "Coinbase BTC",
         apy: "4.25%",
         apyValue: 4.25,
         totalDepositsPrimary: "2.10M cbBTC",
@@ -287,7 +287,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
     rows: [
       {
         symbol: "AAVE",
-        name: "Aave",
+        name: "Aave Token",
         apy: "7.60%",
         apyValue: 7.6,
         totalDepositsPrimary: "4.70M AAVE",
@@ -315,7 +315,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "CRV",
-        name: "Curve DAO",
+        name: "Curve DAO Token",
         apy: "5.45%",
         apyValue: 5.45,
         totalDepositsPrimary: "1.80M CRV",
@@ -329,7 +329,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "LDO",
-        name: "Lido DAO",
+        name: "Lido DAO Token",
         apy: "6.80%",
         apyValue: 6.8,
         totalDepositsPrimary: "5.10M LDO",

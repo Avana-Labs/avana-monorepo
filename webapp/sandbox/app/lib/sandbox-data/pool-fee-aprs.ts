@@ -2,8 +2,8 @@
  * Sandbox: each Ethereum pool pair's 30-day swap-fee APR, at DefiLlama-like levels for 1 December 2026.
  *
  * One figure per pair, read by the Sandbox Loop markets (the pool's average; a Stable or Smart Loop's Avana band earns
- * `LOOP_BAND_FEE_MULTIPLIER` times it) and by the Sandbox Borrow pool rows of the same pair on Ethereum, so a pair
- * reads one fee APR on both pages. The design record (contracts/design/loop-hook.md) quotes ETH/USDT 0.3% at 34.8%,
+ * `LOOP_BAND_FEE_MULTIPLIER` times it) and by the Sandbox Borrow pool rows of the same pair on Ethereum: its Uniswap
+ * v3 pool reads the pair's figure, each other pool its own share of it (`poolFeeAprShare`). The design record (contracts/design/loop-hook.md) quotes ETH/USDT 0.3% at 34.8%,
  * WBTC/USDC 0.3% at 25.1%, a USDC/USDT Avana band at 8.4% (pool average 4.2%) and a cbBTC/WBTC band at 6.6% (pool
  * average 3.3%); the other pairs sit beside them by pair type.
  *
@@ -81,13 +81,34 @@ function rowPair(row: any): [string, string] | null {
   return parts.length === 2 ? [String(parts[0]), String(parts[1])] : null
 }
 
+/** FNV-1a of a pool slug: the same figure for the same pool on every render, server and client alike. */
+function slugSeed(slug: string): number {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < slug.length; index += 1) {
+    hash ^= slug.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/**
+ * A pool's own share of its pair's fee APR (N8: a pair's v2, v3 and reCLAMM pools all read 34.80%). The Uniswap v3
+ * pool, the one the design record quotes, keeps the pair's figure; every other venue's pool earns 78% to 104% of it,
+ * by its slug, as pools of one pair earn different fees on chain.
+ */
+export function poolFeeAprShare(slug: unknown): number {
+  const id = String(slug ?? "")
+  if (!id || /(^|-)uni-v3-/.test(id) || id.startsWith("uni-v3")) return 1
+  return 0.78 + ((slugSeed(id) % 1000) / 1000) * 0.26
+}
+
 /** The fee APR in percent a Borrow pool row should read; null when the row is not an Ethereum pool the table lists. */
 export function poolRowFeeAprPct(row: any): number | null {
   if (!row || typeof row !== "object" || row.scope !== "pool") return null
   if (row.chainId != null && row.chainId !== SANDBOX_POOL_FEE_APR_CHAIN_ID) return null
   const pair = rowPair(row)
   const apr = pair ? sandboxPoolFeeApr(pair[0], pair[1]) : null
-  return apr == null ? null : Math.round(apr * 10_000) / 100
+  return apr == null ? null : Math.round(apr * poolFeeAprShare(row.slug) * 10_000) / 100
 }
 
 /** The factor between the row's listed fee APR and its captured one (1 when unlisted or not captured). */

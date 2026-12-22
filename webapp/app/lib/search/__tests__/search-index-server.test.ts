@@ -30,7 +30,8 @@ describe("buildSearchIndex", () => {
     expect(index.pools.map((pool) => pool.id)).toEqual(["uniswap-v3-usdc-usdt-100-univ3stable"])
     expect(index.assets.map((asset) => asset.id)).toEqual(["gho"])
     expect(index.lendMarkets.map((market) => [market.marketId, market.asset.name])).toEqual([
-      ["ethereum-gho", "Gho Token"],
+      // The listing's own name gives way to Aave's: the chain calls it "Gho Token", Aave and the app "GHO".
+      ["ethereum-gho", "GHO"],
     ])
   })
 })
