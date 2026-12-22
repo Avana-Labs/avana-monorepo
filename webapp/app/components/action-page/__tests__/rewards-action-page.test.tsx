@@ -88,6 +88,14 @@ describe("the redeem page", () => {
     expect(primary().disabled).toBe(false)
   })
 
+  // Run 7: typing 250 left the field at 250 while the button redeemed 200. A pause settles it on whole blocks.
+  it("settles a typed amount between blocks on the block it redeems once typing stops", async () => {
+    render(<RewardsActionPageClient />)
+    type("1250")
+    expect(amount().value).toBe("1,250")
+    await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
+  })
+
   it("goes configure → review → receipt and redeems the typed AVA", async () => {
     const user = userEvent.setup()
     render(<RewardsActionPageClient closeHref="/portfolio?tab=wallet" />)

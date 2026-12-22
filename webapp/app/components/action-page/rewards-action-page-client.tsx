@@ -1,7 +1,7 @@
 "use client"
 
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -29,6 +29,8 @@ import { roundBps } from "@/convex/lib/fees"
 
 const DAY_MS = 86_400_000
 const NO_USD = "\u00a0"
+/** How long the Redeem field waits after the last key before it settles on whole blocks. */
+const REDEEM_SNAP_MS = 800
 
 /**
  * The page where points are spent on the temporary fee discount (`/actions/rewards/claim`), on the same stages as every
@@ -94,6 +96,13 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const settleAmount = useCallback(() => {
     if (quote && !quote.reason) setAmount(String(quote.points))
   }, [quote])
+  // A pause in typing settles it too, so the field never reads 250 while the button redeems 200 (run 7): leaving the
+  // field was the only trigger, and Enter or a click on the button kept the typed figure.
+  useEffect(() => {
+    if (!quote || quote.reason || parsePositiveActionAmount(amount) === quote.points) return
+    const timer = setTimeout(() => setAmount(String(quote.points)), REDEEM_SNAP_MS)
+    return () => clearTimeout(timer)
+  }, [amount, quote])
 
   const formatPoints = useCallback((n: number) => `${formatPointsValue(n)} AVA`, [])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(roundBps(n))), [t])
