@@ -424,19 +424,17 @@ export function signedPct(value: number | null): string {
 
 /**
  * The account's card under its row, in the header strip's light grey: one line of figures, the bar, a centred sentence
- * on its year of fees and interest. On a phone (no row button) the account's actions sit at its foot; from md they are
- * in the row's button and its menu.
+ * on its year of fees and interest. Its actions are the row's button and menu; a phone draws its own cards
+ * (phone-list.tsx) and holds the actions in the page's pinned bar.
  */
 export function LpAccountCard({
   cells,
   bar,
   summary,
-  actions,
 }: {
   cells: ReactNode
   bar: ReactNode
   summary: ReactNode
-  actions?: ReactNode
 }) {
   return (
     <div className="rounded-radius-card bg-table-header px-4 pb-3 pt-3.5" data-testid="portfolio2-lp-card">
@@ -448,11 +446,6 @@ export function LpAccountCard({
       >
         {summary}
       </p>
-      {actions ? (
-        <div className="mt-3 flex flex-wrap justify-end gap-2 md:hidden" data-testid="portfolio2-account-actions">
-          {actions}
-        </div>
-      ) : null}
     </div>
   )
 }

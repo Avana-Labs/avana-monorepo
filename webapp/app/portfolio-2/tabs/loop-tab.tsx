@@ -432,8 +432,6 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
               net: <b className={netClass(cashflow.netPct)}>{signedPct(cashflow.netPct)}</b>,
             },
           )}
-          // Only on a phone (the row has no button there): the same Loop and "⋯" menu (Close unwinds the whole loop).
-          actions={rowLoop}
         />
       }
     />

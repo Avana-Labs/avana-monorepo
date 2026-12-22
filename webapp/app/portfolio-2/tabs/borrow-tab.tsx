@@ -358,8 +358,6 @@ function BorrowAccountRow({ block, phone = false }: { block: BorrowAccountBlock;
             />
           }
           summary={summaryText}
-          // Only on a phone (the row has no button there): the same Borrow and "⋯" menu.
-          actions={rowBorrow}
         />
       }
     />

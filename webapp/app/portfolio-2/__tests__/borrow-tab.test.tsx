@@ -177,11 +177,9 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card.className).toContain("rounded-radius-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
-    // Only on a phone, where the row has none: the same Borrow button and "more" menu.
-    const actions = within(card).getByTestId("portfolio2-account-actions")
-    expect(actions.className.split(/\s+/)).toContain("md:hidden")
-    expect(within(actions).getAllByRole("link").map((link) => link.textContent)).toEqual(["Borrow"])
-    expect(within(actions).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
+    // The card repeats no action (C23): they are the row's button and menu, and on a phone the page's pinned bar.
+    expect(within(card).queryAllByRole("link")).toHaveLength(0)
+    expect(within(card).queryAllByRole("button")).toHaveLength(0)
     fireEvent.click(row)
     expect(screen.queryByTestId("portfolio2-lp-card")).toBeNull()
   })
