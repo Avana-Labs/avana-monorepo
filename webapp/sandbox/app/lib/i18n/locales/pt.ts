@@ -1031,7 +1031,7 @@ const dict: TranslationDictionary = {
   "ERC-20 wrapped ETH": "ETH wrapped ERC-20",
   "Native asset": "Ativo nativo",
   "ERC-20 wrapped BTC": "BTC wrapped ERC-20",
-  "Coinbase wrapped BTC": "BTC wrapped da Coinbase",
+  "Coinbase BTC": "Coinbase BTC",
   "Liquid staking receipt": "Recibo de liquid staking",
   "Rebase-less stETH wrapper": "Wrapper de stETH sem rebase",
   "rETH liquid staking": "liquid staking rETH",

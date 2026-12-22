@@ -1017,7 +1017,7 @@ const dict: TranslationDictionary = {
   "ERC-20 wrapped ETH": "ETH المُغلَّف بمعيار ERC-20",
   "Native asset": "أصل أصلي",
   "ERC-20 wrapped BTC": "BTC المُغلَّف بمعيار ERC-20",
-  "Coinbase wrapped BTC": "BTC المُغلَّف من Coinbase",
+  "Coinbase BTC": "Coinbase BTC",
   "Liquid staking receipt": "إيصال تخزين سائل",
   "Rebase-less stETH wrapper": "مُغلِّف stETH بلا إعادة تسعير",
   "rETH liquid staking": "تخزين rETH السائل",

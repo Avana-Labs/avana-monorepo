@@ -1008,7 +1008,7 @@ const dict: TranslationDictionary = {
   "ERC-20 wrapped ETH": "ERC-20 래핑 ETH",
   "Native asset": "네이티브 자산",
   "ERC-20 wrapped BTC": "ERC-20 래핑 BTC",
-  "Coinbase wrapped BTC": "Coinbase 래핑 BTC",
+  "Coinbase BTC": "Coinbase BTC",
   "Liquid staking receipt": "리퀴드 스테이킹 영수증",
   "Rebase-less stETH wrapper": "리베이스 없는 stETH 래퍼",
   "rETH liquid staking": "rETH 리퀴드 스테이킹",
