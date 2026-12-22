@@ -267,6 +267,25 @@ describe("/transactions/[hash] on a chain", () => {
     expect(screen.getByText("Deposit successful")).toBeInTheDocument()
   })
 
+  // COST BUDGET: a mined receipt left open in a visible tab for an hour reads the chain 0 more times.
+  it("stops reading the chain once the transaction is mined", async () => {
+    vi.useFakeTimers()
+    state.mode = "ethereum-sepolia"
+    const client = chainClient({ minedAt: () => 100n })
+    state.client = client
+    await renderPage(HASH)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
+    const calls = () => Object.values(client).reduce((sum, fn) => sum + fn.mock.calls.length, 0)
+    const after = calls()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_600_000)
+    })
+    expect(calls()).toBe(after)
+  })
+
   it("links to Etherscan while the receipt loads, before services/convex answers", async () => {
     state.mode = "ethereum-sepolia"
     state.client = silentClient()

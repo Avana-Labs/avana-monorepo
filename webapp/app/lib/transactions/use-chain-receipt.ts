@@ -99,7 +99,7 @@ export async function readChainReceipt(
 
 /**
  * The receipt of `hash` on `chainId`, read from the network's RPC and kept live while the page is visible: a pending
- * transaction becomes its receipt as soon as it is mined, and a mined one counts its confirmations. A hash the network
+ * transaction becomes its receipt as soon as it is mined, and the reads stop once it is. A hash the network
  * does not know shows as not found at once, and a network that does not answer shows as timed out; the reads go on in
  * both, so a transaction that reaches the node later still replaces them.
  */
@@ -126,7 +126,6 @@ export function useChainReceipt(
     let cancelled = false
     let busy = false
     let misses = 0
-    let minedAt: bigint | null = null
     setState({ phase: "loading" })
     // A node that never answers would leave the skeleton up for good: after a while the page says so instead.
     const timeout = setTimeout(() => {
@@ -137,19 +136,6 @@ export function useChainReceipt(
       if (busy || cancelled) return
       busy = true
       try {
-        if (minedAt !== null) {
-          // Mined: only the confirmations change from here.
-          const head = await client.getBlockNumber()
-          const block = minedAt
-          if (!cancelled) {
-            setState((previous) =>
-              previous.phase === "found"
-                ? { ...previous, facts: { ...previous.facts, confirmations: Number(head - block + 1n) } }
-                : previous,
-            )
-          }
-          return
-        }
         const read = await readChainReceipt(client, hash as Hex, trusted, viewer)
         if (cancelled) return
         if (!read) {
@@ -163,8 +149,10 @@ export function useChainReceipt(
           return
         }
         misses = 0
-        if (read.facts.status !== "pending") minedAt = read.facts.blockNumber
         setState({ phase: "found", ...read })
+        // COST: a mined transaction is final for this page (it shows no confirmation count), so the reads stop: a
+        // receipt left open in a tab read the chain head every 6 s for as long as it stayed open.
+        if (read.facts.status !== "pending") stop()
       } catch {
         // A failed read keeps what is on screen; only a first read that fails shows the error.
         if (!cancelled) setState((previous) => (previous.phase === "loading" ? { phase: "error" } : previous))
@@ -173,8 +161,14 @@ export function useChainReceipt(
       }
     }
 
+    let stopped = false
+    let stopTimer = () => undefined as void
+    const stop = () => {
+      stopped = true
+      stopTimer()
+    }
     void tick()
-    const stop = everyWhileVisible(() => void tick(), RECEIPT_POLL_MS)
+    if (!stopped) stopTimer = everyWhileVisible(() => void tick(), RECEIPT_POLL_MS)
     return () => {
       cancelled = true
       clearTimeout(timeout)
