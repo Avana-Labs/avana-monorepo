@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -41,6 +41,7 @@ import {
   type ForYouWallet,
 } from "./for-you-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
+import { usePricesLive } from "./use-live-prices"
 import { useSteadyFigures } from "./use-steady-figures"
 import { SANDBOX_STARTER_CARDS } from "./for-you-starter"
 import { hasSandboxSession } from "@/app/lib/sandbox-session-key"
@@ -78,7 +79,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   // positions or points to wait for.
   const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
   const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
-  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
+  // And the live prices, as the hero waits for them: a card is drawn once, from the wallet's real figures.
+  const pricesLive = usePricesLive()
+  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined || (ownWallet && !pricesLive)
 
   const offers = useMemo(() => {
     const out: ForYouOffer[] = []
@@ -148,7 +151,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
             return holding ? [holding] : []
           })
           .sort((left, right) => right.valueUsd - left.valueUsd)[0]
-        if (lp) held = { kind: "lp", pair: market.name }
+        // The LP the wallet holds, by its own name: the market is "ETH/USDT", the wallet's LP "WETH/USDT", and the card
+        // read "Your ETH/USDT LP" for an LP the wallet does not hold.
+        if (lp) held = { kind: "lp", pair: lp }
         else if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       }
       out.push({
@@ -212,7 +217,11 @@ export const ForYouSection = memo(function ForYouSection() {
     if (mode === "sandbox" && hasSandboxSession()) setOwnSession(true)
   }, [mode])
   const starter = mode === "sandbox" && !ownSession ? SANDBOX_STARTER_CARDS : null
-  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : starter
+  const liveCards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
+  const cards = liveCards ?? starter
+  // The starter cards know which token the wallet holds but not how much: its amount follows the price at the claim
+  // ("59.7349 AAVE" read, then "61.1915 AAVE"), so it is a bar until the wallet's own cards are in.
+  const provisional = liveCards === null
 
   return (
     // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
@@ -227,7 +236,7 @@ export const ForYouSection = memo(function ForYouSection() {
             ))
           : cards.map((card) => (
               <li key={forYouCardTopic(card)} className={SLOT_CLASS}>
-                <ForYouCardView card={card} />
+                <ForYouCardView card={card} provisional={provisional} />
               </li>
             ))}
       </ul>
@@ -429,10 +438,13 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
  * faded into the top-right corner, then at the foot the market's 32px logo beside its name over why it suits the
  * wallet, whole (they wrap, never cut: S7-75). The whole card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
  */
-function ForYouCardView({ card }: { card: ForYouCard }) {
+function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provisional?: boolean }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const view = cardView(card, t, showDollarAmounts)
+  const heldToken = card.kind === "offer" && card.offer.held?.kind === "token" ? card.offer.held : null
+  const reason: ReactNode =
+    provisional && heldToken ? <PendingHoldsText t={t} symbol={heldToken.symbol} /> : view.reason
   const ariaLabel =
     card.kind === "offer"
       ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
@@ -449,11 +461,28 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
           <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">
             <h3 className="mb-0 break-words text-[14px] font-normal leading-5 text-foreground">{view.name}</h3>
-            <p className="mb-0 break-words text-[12px] leading-4 text-muted-foreground">{view.reason}</p>
+            <p className="mb-0 break-words text-[12px] leading-4 text-muted-foreground">{reason}</p>
           </div>
         </div>
       </Link>
     </article>
+  )
+}
+
+/** "You hold ▭ AAVE": the sentence with a bar where the amount goes, until the wallet's own balance is read. */
+function PendingHoldsText({ t, symbol }: { t: (key: string) => string; symbol: string }) {
+  const [before, after = ""] = t("You hold {amount} {symbol}").split("{amount}")
+  return (
+    <>
+      {before.replace("{symbol}", symbol)}
+      {/* A span, not Skeleton's div: it sits inside the reason's paragraph. */}
+      <span
+        aria-hidden
+        data-testid="for-you-amount-pending"
+        className="skeleton-shimmer inline-block h-3 w-10 rounded-xs align-[-1px]"
+      />
+      {after.replace("{symbol}", symbol)}
+    </>
   )
 }
 

@@ -180,7 +180,7 @@ export function DebtsPanel({
                   // collateral pool market); fall back to the pool only when the asset id is absent.
                   const detailHref = row.debtAssetId
                     ? borrowAssetDetailPath(row.debtAssetId)
-                    : `/borrow/markets/${row.pool.id}`
+                    : `/borrow/collateral/${row.pool.id}`
                   const debtSymbol = row.debtAssetSymbol
                   // `borrowedUsd` is a USD amount (currentDebtValueUsd6). The primary line is the
                   // token quantity owed — USD ÷ live price — and the secondary line is that USD

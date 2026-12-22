@@ -69,6 +69,20 @@ describe("usePortfolioHistory on a chain", () => {
     expect(state.record).toHaveBeenCalledTimes(1)
   })
 
+  // Josue (22 Dec): the hero's Pledged and Staked follow the hover, so each point keeps them; the stored rows carry them back.
+  it("sends pledged and staked with the point, and reads them back as the summary's extras", async () => {
+    const day = Date.UTC(2026, 11, 1)
+    state.rows = [{ day, netValueUsd: 900, suppliedUsd: 300, borrowedUsd: 50, lowestHealthFactor: 2, pledgedUsd: 70, stakedUsd: 20 }]
+    const held = { ...figures, pledgedUsd: 80, stakedUsd: 25 }
+    const { result } = renderHook(() => usePortfolioHistory(WALLET, held, label))
+    expect(result.current.history.pledged).toEqual([{ time: day, value: 70, label: String(day) }])
+    expect(result.current.history.staked).toEqual([{ time: day, value: 20, label: String(day) }])
+    await act(async () => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(state.record).toHaveBeenCalledWith({ wallet: WALLET, ...held })
+  })
+
   it("records nothing while a figure is still loading", async () => {
     state.balances = undefined
     renderHook(() => usePortfolioHistory(WALLET, figures, label))

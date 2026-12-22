@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   loaded: true,
   points: 0,
   mode: null as string | null,
+  pricesLive: true,
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -50,6 +51,7 @@ vi.mock("@/app/lib/token-icons", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/token-icons")>()),
   getTokenIconMeta: (symbol: string) => ({ symbol, iconUrl: symbol === "NOICON" ? undefined : `/icons/${symbol}.png` }),
 }))
+vi.mock("../use-live-prices", () => ({ usePricesLive: () => state.pricesLive }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -103,6 +105,7 @@ beforeEach(() => {
   state.loaded = true
   state.points = 0
   state.mode = null
+  state.pricesLive = true
 })
 
 afterEach(() => {
@@ -336,6 +339,41 @@ describe("For you", () => {
     render(<ForYouSection />)
     expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
     window.sessionStorage.clear()
+  })
+
+  // Audit 22 Dec: the starter card read "You hold 59.7349 AAVE", then the wallet's own "61.1915 AAVE".
+  it("draws the starter card's held amount as a bar, never the seed's number", () => {
+    state.mode = "sandbox"
+    state.loading = true
+    render(<ForYouSection />)
+    expect(cardOf("lend")).toHaveTextContent(/^.*You hold\s+AAVE/)
+    expect(cardOf("lend")!.textContent).not.toMatch(/\d+\.\d{3,} AAVE/)
+    expect(cardOf("lend")!.querySelector("[data-testid=for-you-amount-pending]")).not.toBeNull()
+  })
+
+  it("waits for the live prices before it draws a wallet's own cards", () => {
+    state.pricesLive = false
+    // A network no earlier case kept cards for on this device.
+    state.mode = "base-sepolia"
+    render(<ForYouSection />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+  })
+
+  // Audit 22 Dec: "Your ETH/USDT LP" for a wallet that holds only WETH/USDT LPs.
+  it("names the LP the wallet holds, not the Loop market's pair", () => {
+    state.markets = [...LEND, market({ id: "eth-usdt--usdt", product: "loop", name: "ETH/USDT", apyPct: 34.8 })]
+    const session = borrowSession({ "pool-weth-usdt": 1_000_000n })
+    state.borrow = {
+      ...session,
+      marketSummaries: [
+        ...session.marketSummaries,
+        { id: "pool-weth-usdt", tvlUsd: 1_000_000, visuals: [{ symbol: "WETH" }, { symbol: "USDT" }] },
+      ],
+    }
+    render(<ForYouSection />)
+    expect(headline("loop")).toBe("ETH/USDT")
+    expect(cardOf("loop")).toHaveTextContent("Your {pair} LP".replace("{pair}", "WETH/USDT"))
+    expect(cardOf("loop")).not.toHaveTextContent("Your ETH/USDT LP")
   })
 
   it("shows this wallet's last cards at once on the next visit, then the live ones", () => {

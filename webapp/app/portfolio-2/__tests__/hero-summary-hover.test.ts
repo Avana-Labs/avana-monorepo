@@ -26,4 +26,22 @@ describe("summaryAtTime", () => {
   it("never shows a negative available", () => {
     expect(summaryAtTime(series, 5, { suppliedUsd: 300, borrowedUsd: 150, availableToBorrowUsd: 0 }).availableToBorrowUsd).toBe(0)
   })
+
+  // Josue (22 Dec): Pledged and Staked follow the hover like Supplied and Borrowed, never a dash.
+  it("reads Pledged and Staked at the hovered time", () => {
+    const withExtras = { ...series, pledged: [p(0, 1_000), p(10, 2_500)], staked: [p(0, 0), p(10, 5_000)] }
+    const at = summaryAtTime(withExtras, 5, { ...live, pledgedUsd: 2_500, stakedUsd: 5_000 })
+    expect(at.pledgedUsd).toBe(1_000)
+    expect(at.stakedUsd).toBe(0)
+    expect(summaryAtTime(withExtras, 12, live).stakedUsd).toBe(5_000)
+  })
+
+  it("holds the first kept value before it, and today's sum with nothing kept", () => {
+    // A chain wallet's older points have no pledge or stake: before the first kept one, that one's value holds.
+    const late = { ...series, pledged: [p(8, 700)] }
+    const at = summaryAtTime(late, 2, { ...live, pledgedUsd: 900, stakedUsd: 40 })
+    expect(at.pledgedUsd).toBe(700)
+    expect(at.stakedUsd).toBe(40)
+    expect(summaryAtTime(series, 2, live)).toMatchObject({ pledgedUsd: 0, stakedUsd: 0 })
+  })
 })

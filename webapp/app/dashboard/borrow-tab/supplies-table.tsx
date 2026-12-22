@@ -160,7 +160,7 @@ export function SuppliesPanel({
                     ReturnType<typeof homeVisualToBorrowVisual>,
                   ]
                   const hfTone = healthFactorToneClass(row.healthFactor)
-                  const detailHref = `/borrow/markets/${row.pool.id}`
+                  const detailHref = `/borrow/collateral/${row.pool.id}`
                   // Per-collateral borrow-power utilization, computed the same way as the global
                   // Borrow Health card (borrowed ÷ liquidation value) and tinted with its palette.
                   const usedPct =

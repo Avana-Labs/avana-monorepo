@@ -14,6 +14,7 @@ import { usePortfolioLendData } from "./tabs/earn-tab"
 import { usePortfolioLoops } from "./tabs/loop-tab"
 import { usePortfolioNetValue } from "./use-net-value"
 import { useDepositableTokens } from "./use-depositable-tokens"
+import { usePricesLive } from "./use-live-prices"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
 import { useSteadyFigures } from "./use-steady-figures"
 import { useUnpledgedPools } from "./unpledged-pools"
@@ -88,10 +89,37 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0 (21 Dec).
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
-  const settled = netValue.ready && !loops.loading
+  // The live prices too: figures priced from the server's seed are provisional (the Wallet tab read $466,419, then
+  // $463,263 once the Sandbox's prices answered), so they never show.
+  const pricesLive = usePricesLive()
+  const settled = netValue.ready && !loops.loading && pricesLive
   const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
 
-  return { summary, lend, borrow, loops, wallet, unpledged, umbrella, figures, heroFigures: steady ?? figures, figuresPending: steady === null, figuresSettled: settled }
+  // The Borrow tab's Total debt and Lowest health factor count the loops' debt the Borrow accounts do not hold (the
+  // Sandbox's loops), as the hero's Borrowed does: the hero read $125,000 beside the tab's "$0.00 · No debt".
+  const loopsOutsideHealth = useMemo(() => {
+    if (!(loopsOutside.debtUsd > 0)) return null
+    const healths = loops.rows
+      .filter((row) => row.position.debtValueUsd > 0 && row.position.healthFactor != null)
+      .map((row) => row.position.healthFactor as number)
+    return healths.length ? Math.min(...healths) : null
+  }, [loops.rows, loopsOutside.debtUsd])
+  const loopDebt = { debtUsd: loopsOutside.debtUsd, lowestHealthFactor: loopsOutsideHealth }
+
+  return {
+    summary,
+    lend,
+    borrow,
+    loops,
+    wallet,
+    unpledged,
+    umbrella,
+    figures,
+    loopDebt,
+    heroFigures: steady ?? figures,
+    figuresPending: steady === null,
+    figuresSettled: settled,
+  }
 }
 
 /**

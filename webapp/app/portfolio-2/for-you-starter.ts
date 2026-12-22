@@ -41,7 +41,8 @@ export const SANDBOX_STARTER_CARDS: readonly ForYouCard[] = [
       iconSymbols: ["ETH", "USDT"],
       ratePct: 34.8,
       tvlUsd: 7_421_482,
-      held: { kind: "lp", pair: "ETH/USDT" },
+      // The wallet's own LP's name (it holds WETH/USDT LPs, matched to the ETH/USDT market), never the market's.
+      held: { kind: "lp", pair: "WETH/USDT" },
     },
   },
 ]

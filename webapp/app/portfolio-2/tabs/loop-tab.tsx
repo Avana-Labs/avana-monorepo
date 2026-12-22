@@ -179,24 +179,37 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
 
       {/* 64px between the tables, as the Borrow tab spaces its groups. */}
       <div className="space-y-16 max-md:space-y-10">
-        <section>
-          <ListHeading title={t("My loops")} />
-          {rows.length === 0 ? (
+        {rows.length === 0 ? (
+          <section>
+            <ListHeading title={t("My loops")} />
             <EmptyList text={t("No open loops.")} />
-          ) : phone ? (
-            <ul className="divide-y divide-border">
-              {rows.map((row) => (
-                <LoopAccountRow key={row.position.id} row={row} phone />
-              ))}
-            </ul>
-          ) : (
-            <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
-              {rows.map((row) => (
-                <LoopAccountRow key={row.position.id} row={row} />
-              ))}
-            </LpTable>
-          )}
-        </section>
+          </section>
+        ) : (
+          // One table per kind of loop, in the Loop page's order (Stable, Blue-chip, Smart), so a wallet sees at a
+          // glance which kind it holds little of (Josue, 22 Dec).
+          loopKindGroups(rows).map((group) => (
+            <section key={group.category} data-testid={`portfolio2-loop-group-${group.category}`}>
+              <ListHeading
+                title={t(group.title)}
+                // The group's equity, named: its rows show each loop's collateral, so a bare sum read as theirs.
+                note={`${group.rows.length === 1 ? t("1 loop") : t("{count} loops").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${m(summary(group.equityUsd))}`}
+              />
+              {phone ? (
+                <ul className="divide-y divide-border">
+                  {group.rows.map((row) => (
+                    <LoopAccountRow key={row.position.id} row={row} phone />
+                  ))}
+                </ul>
+              ) : (
+                <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
+                  {group.rows.map((row) => (
+                    <LoopAccountRow key={row.position.id} row={row} />
+                  ))}
+                </LpTable>
+              )}
+            </section>
+          ))
+        )}
 
         {loops.available.length > 0 ? (
           <section>
@@ -274,6 +287,25 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
       </div>
     </div>
   )
+}
+
+/** The Loop page's kinds of loop, in its order, each with its table title (literal keys for the locale tests). */
+const LOOP_KIND_GROUPS = [
+  { category: "stable", title: "Stable Loops" },
+  { category: "blue-chip", title: "Blue-chip Loops" },
+  { category: "smart", title: "Smart Loops" },
+] as const
+
+/** My loops split by kind (rows keep their order, lowest health first); a loop of no known kind goes under "My loops". */
+export function loopKindGroups(rows: readonly DashboardLoopRow[]) {
+  const known = new Set<string>(LOOP_KIND_GROUPS.map((group) => group.category))
+  const groups = [
+    ...LOOP_KIND_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.market.category === group.category) })),
+    { category: "other", title: "My loops", rows: rows.filter((row) => !known.has(String(row.market.category))) },
+  ]
+  return groups
+    .filter((group) => group.rows.length > 0)
+    .map((group) => ({ ...group, equityUsd: group.rows.reduce((sum, row) => sum + loopEquityUsd(row), 0) }))
 }
 
 /** Loop pools are Uniswap v4 pools (LoopHook): the venue whose logo a loop's row shows, when its market names none. */

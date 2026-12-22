@@ -134,7 +134,7 @@ describe("Rewards in Sandbox", () => {
   it("shows the Sandbox wallet's points with Redeem open once they pass one redemption step", () => {
     renderPage()
     expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
-    const claim = screen.getAllByText("Claim Rewards").map((node) => node.closest("a"))
+    const claim = screen.getAllByText("Redeem AVA").map((node) => node.closest("a"))
     expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/rewards/claim"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
@@ -142,7 +142,7 @@ describe("Rewards in Sandbox", () => {
 
   it("has one Claim button, the Claimable card's, in brand style, and no sticky phone bar repeating it", () => {
     const { container } = renderPage()
-    const claims = screen.getAllByText("Claim Rewards")
+    const claims = screen.getAllByText("Redeem AVA")
     expect(claims).toHaveLength(1)
     const link = claims[0]?.closest("a")
     expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
@@ -154,7 +154,7 @@ describe("Rewards in Sandbox", () => {
   it("puts the points cards and Claim under the title, before the tabs, below lg; from lg the aside keeps the right column", () => {
     renderPage()
     const title = screen.getByRole("heading", { level: 1, name: "Rewards" })
-    const claim = screen.getByText("Claim Rewards")
+    const claim = screen.getByText("Redeem AVA")
     const tabs = screen.getByRole("tablist", { name: "Rewards tabs" })
     // The DOM order is the one-column order: title, cards with Claim, tabs.
     expect(title.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -273,10 +273,10 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(others).toHaveLength(0)
     expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[26px]", "md:text-[30px]", "font-normal"]))
     expect(figure).toHaveTextContent("1,287 AVA")
-    const label = screen.getByText("Claimable Rewards")
+    const label = screen.getByText("Claimable rewards")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
     const card = label.parentElement
-    const claim = screen.getByText("Claim Rewards").closest("a")
+    const claim = screen.getByText("Redeem AVA").closest("a")
     expect(figure !== undefined && card?.contains(figure)).toBe(true)
     expect(card?.contains(claim)).toBe(true)
     expect(figure && claim ? figure.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy()
@@ -285,10 +285,10 @@ describe("Rewards on Portfolio 2's type scale", () => {
 
   it("shows the earned total under the balance as a stat: a 12px muted label over a 20px figure", () => {
     renderPage()
-    const label = screen.getByText("Total Rewards Earned")
+    const label = screen.getByText("Total earned")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))
     expect(classesOf(label.parentElement?.querySelector("span.truncate"))).toContain("text-[20px]")
-    const balance = screen.getByText("Claimable Rewards")
+    const balance = screen.getByText("Claimable rewards")
     expect(balance.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -314,7 +314,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
 
   it("sets the quest cards as list rows: 17px/18px normal titles, 13px text over 12px descriptions, a 13px prize, h-7 13px buttons", () => {
     const { container } = renderPage()
-    expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting Started" }))).toEqual(
+    expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting started" }))).toEqual(
       expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]),
     )
     const cards = [...container.querySelectorAll("[data-carousel-card]")]
@@ -379,13 +379,13 @@ describe("The rewards components' default look", () => {
         <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/rewards/claim" />
       </DisplayPreferencesProvider>,
     )
-    const earned = screen.getByText("Total Rewards Earned")
-    const claimable = screen.getByText("Claimable Rewards")
+    const earned = screen.getByText("Total earned")
+    const claimable = screen.getByText("Claimable rewards")
     expect(earned.compareDocumentPosition(claimable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const label of [earned, claimable]) expect(classesOf(label)).toContain("text-[13px]")
     expect(largeFigures(container)).toHaveLength(0)
     expect(classesOf(screen.getByText("300 AVA"))).toContain("text-[20px]")
-    const claim = screen.getByText("Claim Rewards").closest("a")
+    const claim = screen.getByText("Redeem AVA").closest("a")
     expect(classesOf(claim)).toContain("text-[12px]")
     expect(claim?.parentElement).toBe(screen.getByText("300 AVA").parentElement?.parentElement)
   })

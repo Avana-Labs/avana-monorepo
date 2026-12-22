@@ -19,12 +19,13 @@ import { useTabRead } from "@/app/lib/convex/tab-state"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
-import { chartStart, fundedPoints, rangeLine, valueAt, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
+import { chartStart, fundedPoints, rangeLine, valueAt, type ComboLineId } from "./chart/combo-chart-model"
 import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { cn } from "@/lib/utils"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
+import type { PortfolioSeries } from "./chart/portfolio-history"
 
 /** Live figures for the headline and readout; the chart's history comes in `history`. */
 export type PortfolioFigures = {
@@ -118,7 +119,8 @@ export function PortfolioHero({
   figuresPending = false,
 }: {
   figures: PortfolioFigures
-  history: ComboSeries
+  /** The drawn lines, and pledged and staked point by point for the summary on hover (not drawn). */
+  history: PortfolioSeries
   /** Some part of the figures is still being read and this device has no copy: gray pills, never a partial sum. */
   figuresPending?: boolean
   /** The history is still loading; the chart draws today's figures meanwhile and fills in once it arrives. */
@@ -176,14 +178,18 @@ export function PortfolioHero({
     // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
     return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
   }, [history, nowMs, today])
-  const seriesFor = (range: ChartRangeOption): { series: ComboSeries; domain: { min: number; max: number } } => {
+  const seriesFor = (range: ChartRangeOption): { series: PortfolioSeries; domain: { min: number; max: number } } => {
     const net = fundedPoints(history.netValue, today.netValue)
     const start = chartStart(range, nowMs, net, [history.supplied, history.borrowed, history.healthFactor])
     const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
-    const series = {} as ComboSeries
+    const series = {} as PortfolioSeries
     for (const id of ALL_LINES) {
       series[id] = rangeLine(id === "netValue" ? net : history[id], today[id], start, nowMs, label)
     }
+    // Not drawn (the chart reads only its own lines): the summary's Pledged and Staked at the hovered time, ending on
+    // today's sums. With nothing recorded yet (points kept before they were), each runs flat at today's.
+    series.pledged = rangeLine(history.pledged ?? [], figures.pledgedUsd ?? null, start, nowMs, label)
+    series.staked = rangeLine(history.staked ?? [], figures.stakedUsd ?? null, start, nowMs, label)
     return { series, domain: { min: start, max: nowMs } }
   }
   const shown: readonly ComboLineId[] = picked ? [picked] : ALL_LINES
@@ -257,22 +263,32 @@ export function PortfolioHero({
   )
 }
 
-type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd" | "availableToBorrowUsd">
+type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd" | "availableToBorrowUsd" | "pledgedUsd" | "stakedUsd">
 
 /**
- * The summary at a hovered time: Supplied and Borrowed read their lines' points (the same step value the chart's dots
- * show). The history keeps no borrow capacity, so Available to borrow is derived: today's capacity share of the supply
+ * The summary at a hovered time: Supplied, Borrowed, Pledged and Staked read their lines' points (the same step value
+ * the chart's dots show). Pledged and Staked are kept point by point but not drawn; at a time before their first kept
+ * point (a chain wallet's older points have none) they hold that first point's value, and with no point at all today's
+ * sum. The history keeps no borrow capacity, so Available to borrow is derived: today's capacity share of the supply
  * ((borrowed + available) / supplied) applied to the hovered supply, less the hovered debt, never below 0.
  */
-export function summaryAtTime(series: ComboSeries, time: number | null, live: SummaryFigures): SummaryFigures {
+export function summaryAtTime(series: PortfolioSeries, time: number | null, live: SummaryFigures): SummaryFigures {
   if (time == null) return live
   const suppliedUsd = valueAt(series.supplied, time) ?? live.suppliedUsd
   const borrowedUsd = valueAt(series.borrowed, time) ?? live.borrowedUsd
+  const pledgedUsd = valueAt(series.pledged ?? [], time) ?? live.pledgedUsd ?? 0
+  const stakedUsd = valueAt(series.staked ?? [], time) ?? live.stakedUsd ?? 0
   const share = live.suppliedUsd > 0 ? (live.borrowedUsd + live.availableToBorrowUsd) / live.suppliedUsd : 0
-  return { suppliedUsd, borrowedUsd, availableToBorrowUsd: Math.max(0, suppliedUsd * share - borrowedUsd) }
+  return {
+    suppliedUsd,
+    borrowedUsd,
+    availableToBorrowUsd: Math.max(0, suppliedUsd * share - borrowedUsd),
+    pledgedUsd,
+    stakedUsd,
+  }
 }
 
-type SummaryRowId = keyof SummaryFigures | "pledgedUsd" | "stakedUsd" | "lpBorrowUsd"
+type SummaryRowId = keyof SummaryFigures | "lpBorrowUsd"
 
 /**
  * The summary's rows (S7-89): every place the wallet has money, in one order, at least three. A row at zero gives way
@@ -326,6 +342,8 @@ function SummaryRow({ label, value, pending = false }: { label: string; value: s
       {/* The label is never cut: a long amount shrinks beside it (S7-98). */}
       <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</dt>
       <dd className="mb-0 min-w-0 text-right text-foreground">
+        {/* These follow the chart's pointer, so they swap at once as the detail page's hero figure does; rolling digits
+            scrambled mid-hover (Josue, 22 Dec). */}
         {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : <FitFigure value={value} />}
       </dd>
     </div>
@@ -359,8 +377,9 @@ function PortfolioHeroSummary({
           <SummaryRow
             key={row.id}
             label={t(row.label)}
-            // The history keeps no pledge, stake or LP record: at a past time those rows show a dash, not today's sum.
-            value={hovered ? (row.id in hovered ? usd(hovered[row.id as keyof SummaryFigures]) : "—") : usd(row.usd)}
+            // Supplied, Pledged, Staked, Borrowed and Available follow the hovered time. The history keeps no record of
+            // what unpledged LPs could borrow, so at a past time that row alone shows a dash, not today's sum.
+            value={hovered ? (row.id === "lpBorrowUsd" ? "—" : usd(hovered[row.id] ?? 0)) : usd(row.usd)}
             pending={pending}
           />
         ))}

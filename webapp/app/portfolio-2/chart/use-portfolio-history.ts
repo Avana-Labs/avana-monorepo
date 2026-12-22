@@ -21,12 +21,16 @@ import {
   withPoints,
   type FigurePoint,
   type HistoryFigures,
+  type PortfolioSeries,
   type SnapshotRow,
 } from "./portfolio-history"
 import { useBorrowHistory } from "./use-borrow-history"
 
-/** Portfolio 2's chart history, and whether it is still loading (the chart waits for it instead of showing its note). */
-export type PortfolioHistory = { history: ComboSeries; pending: boolean }
+/**
+ * Portfolio 2's chart history, and whether it is still loading (the chart waits for it instead of showing its note).
+ * Besides the drawn lines it carries pledged and staked point by point, which the hero's summary reads on hover.
+ */
+export type PortfolioHistory = { history: PortfolioSeries; pending: boolean }
 
 /** After every figure has loaded, the snapshot waits this long, so a balance still settling is not recorded. */
 const RECORD_SETTLE_MS = 5_000
@@ -51,14 +55,20 @@ function useFiguresReady(walletId: string | null | undefined): boolean {
   return Boolean(borrow?.positionsLoaded && lend?.positionsLoaded && loop?.positionsLoaded && balances !== undefined)
 }
 
+/** A pledged or staked sum worth keeping: a finite figure, never below 0. */
+const keptUsd = (value: number | undefined): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0
+
 function finiteFigures(figures: HistoryFigures): HistoryFigures | null {
-  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = figures
+  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd } = figures
   if (![netValueUsd, suppliedUsd, borrowedUsd].every(Number.isFinite)) return null
   return {
     netValueUsd,
     suppliedUsd,
     borrowedUsd,
     lowestHealthFactor: lowestHealthFactor != null && Number.isFinite(lowestHealthFactor) && lowestHealthFactor > 0 ? lowestHealthFactor : null,
+    // Left out, not undefined, when unknown: the point is stored and sent as it is.
+    ...(keptUsd(pledgedUsd) ? { pledgedUsd } : {}),
+    ...(keptUsd(stakedUsd) ? { stakedUsd } : {}),
   }
 }
 
@@ -117,21 +127,31 @@ function useSandboxHistory(
   })
   // Keyed by the figures themselves: the page hands a new object on every draw, and the year is drawn once per change.
   const drawnAt = drawn?.at ?? null
-  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = drawn?.figures ?? NO_FIGURES
+  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd } = drawn?.figures ?? NO_FIGURES
   const history = useMemo(
     () =>
       drawnAt === null
         ? EMPTY_HISTORY
         : withPoints(
             seededSandboxHistory(
-              { at: drawnAt, figures: { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } },
+              {
+                at: drawnAt,
+                figures: {
+                  netValueUsd,
+                  suppliedUsd,
+                  borrowedUsd,
+                  lowestHealthFactor,
+                  ...(pledgedUsd !== undefined ? { pledgedUsd } : {}),
+                  ...(stakedUsd !== undefined ? { stakedUsd } : {}),
+                },
+              },
               `${walletId}:portfolio`,
               label,
             ),
             points,
             label,
           ),
-    [borrowedUsd, drawnAt, label, lowestHealthFactor, netValueUsd, points, suppliedUsd, walletId],
+    [borrowedUsd, drawnAt, label, lowestHealthFactor, netValueUsd, pledgedUsd, points, stakedUsd, suppliedUsd, walletId],
   )
   return { history, pending: drawn === null }
 }

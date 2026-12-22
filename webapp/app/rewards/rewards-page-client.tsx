@@ -54,6 +54,7 @@ import {
 } from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
 import { truncateAddress } from "@/app/components/wallet-control-shared"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
@@ -71,7 +72,7 @@ function resolveTab(value: string | null): RewardsTab {
 }
 
 const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow">; title: string }> = [
-  { id: "getting-started", title: "Getting Started" },
+  { id: "getting-started", title: "Getting started" },
   { id: "lend", title: "Lend Rewards" },
   { id: "borrow", title: "Borrow Rewards" },
 ]
@@ -446,13 +447,19 @@ export function RewardsPageClient() {
   if (tapped && tapped.at !== address) setTapped(null)
   const tab = tapped && tapped.at === address ? tapped.tab : resolveTab(searchParams.get("tab"))
 
-  const rewards = useWalletRewards(walletId)
+  // The session's wallet, else the page's own (the Sandbox wallet), so the figures load for the wallet the page shows.
+  const rewards = useWalletRewards(walletId ?? wallet)
   useHistoryBackfill(walletId, rewards)
+  // Until the wallet's record arrives the quests and cards show skeletons: drawn from an empty record, every quest read
+  // not done and then flipped to Earned a moment later.
+  const rewardsLoading = Boolean(walletId ?? wallet) && rewards === undefined
   const questsByTab = useMemo(
     () => {
       // A connected wallet has done the connect quest, whether or not Convex has recorded it yet.
       const done = new Set(rewards?.completedQuests ?? [])
       if (wallet) done.add("connect-wallet")
+      // A wallet that invited a friend has shared its link: copying it is the only way to invite.
+      if (done.has("invite-first-wallet") || done.has("bring-3-active-users")) done.add("share-referral-link")
       return buildQuestsByTab({ earned: t("Earned") }, done)
     },
     [t, rewards, wallet],
@@ -462,6 +469,15 @@ export function RewardsPageClient() {
   useEffect(() => {
     if (wallet && !connectRecorded) void recordClientQuest("connect-wallet")
   }, [wallet, connectRecorded])
+  // Credit the link quest the card shows as Earned for an invite, so its points are counted too.
+  const linkOwed = Boolean(
+    rewards &&
+      !rewards.completedQuests.has("share-referral-link") &&
+      (rewards.completedQuests.has("invite-first-wallet") || rewards.completedQuests.has("bring-3-active-users")),
+  )
+  useEffect(() => {
+    if (wallet && linkOwed) void recordClientQuest("share-referral-link")
+  }, [wallet, linkOwed])
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
   const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
   // Redeeming is its own action page, like every other action; it comes back here.
@@ -528,8 +544,17 @@ export function RewardsPageClient() {
               claimHref={redeemHref}
               redeemMinPoints={rewards?.redemption.pointsPerStep}
               variant="hero"
-              loading={Boolean(walletId) && rewards === undefined}
+              loading={rewardsLoading}
             />
+            {rewards && rewards.earnedPoints > 0 ? (
+              // What the total is made of, so it reads apart from the quests' own sum (fees paid earn AVA too).
+              <p className={NOTE_CLASS}>
+                {t("Quests {quests} · Fees paid {fees} · Membership {tenure}")
+                  .replace("{quests}", formatPointsValue(rewards.questPoints))
+                  .replace("{fees}", formatPointsValue(rewards.feePoints))
+                  .replace("{tenure}", formatPointsValue(rewards.tenurePoints))}
+              </p>
+            ) : null}
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">
                 <h2 className={STAT_LABEL_CLASS}>{t("Active fee discounts")}</h2>
@@ -557,7 +582,18 @@ export function RewardsPageClient() {
               // Equal columns on a phone (C24), as Portfolio's.
               tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
-            {tab === "rewards" ? (
+            {tab === "rewards" && rewardsLoading ? (
+              <div className={detailSectionStackClass} aria-busy="true" aria-label={t("Loading…")}>
+                {[0, 1].map((section) => (
+                  <div key={section} className="space-y-3">
+                    <Skeleton className="h-5 w-40" />
+                    {[0, 1, 2].map((row) => (
+                      <Skeleton key={row} className="h-14 w-full" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : tab === "rewards" ? (
               <div className={detailSectionStackClass}>
                 {QUEST_SECTIONS.map(({ id, title }) => {
                   const quests = questsByTab[id] ?? []
@@ -577,9 +613,9 @@ export function RewardsPageClient() {
             {tab === "referral" ? (
               <div className={detailSectionStackClass}>
                 <ReferralPanel wallet={wallet} onCopied={() => recordClientQuest("share-referral-link")} />
-                {(questsByTab.referrals ?? []).length > 0 ? (
+                {!rewardsLoading && (questsByTab.referrals ?? []).length > 0 ? (
                   <RewardsQuestSection
-                    title={t("Referral Rewards")}
+                    title={t("Referral rewards")}
                     quests={questsByTab.referrals}
                     onTaskAction={openQuest}
                     variant="compact"

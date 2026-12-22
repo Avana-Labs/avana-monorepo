@@ -212,7 +212,7 @@ export function DashboardInvestments({
               <tbody className="divide-y divide-border dark:divide-white/6">
                 {investments.map((token, index) => {
                   const marketId = resolveMarketId(token)
-                  const detailHref = `/lend/markets/${marketId}`
+                  const detailHref = `/hub/assets/${marketId}`
                   return (
                     <MorphSource
                       key={token.id}

@@ -78,7 +78,6 @@ vi.mock("convex/react", async (importOriginal) => {
 import { WalletTab } from "../tabs/wallet-tab"
 import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
-import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 const WALLET = "wallet-live"
 
@@ -389,6 +388,16 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.getByText("No LP positions in this wallet.")).toBeTruthy()
     expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
   })
+
+  // Audit 22 Dec: before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
+  // wallet balances found"; then seed-priced figures. While the page's figures are pending it shows its loading frame.
+  it("shows the loading frame, never an empty wallet, while the page's figures are pending", () => {
+    state.balances = []
+    renderTab(<WalletTab walletId={WALLET} pending />)
+    expect(screen.queryByText("No wallet balances found.")).toBeNull()
+    expect(screen.queryByText("$0.00")).toBeNull()
+    expect(screen.getByText("Tokens + LPs")).toBeTruthy()
+  })
 })
 
 describe("wallet tab model", () => {
@@ -474,37 +483,28 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
   })
 
-  // Check 105: a chain wallet's Umbrella stake has its own row, with Unstake.
-  it("lists a chain wallet's Umbrella stake with its other tokens", () => {
+  // Josue, 22 Dec: Umbrella stakes live on the Umbrella page, not in the wallet's token list.
+  it("leaves a chain wallet's Umbrella stake out of its tokens", () => {
     state.sandbox = false
     state.balances = [usdc]
     state.chainStakes = [
       { id: "11155111:0xstake", symbol: "GHO", amount: 100, inCooldown: true, valueUsd: 99.97, priceUnavailable: false },
     ]
     renderTab()
-    const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
-    expect(stake?.textContent).toContain("$99.97")
-    expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
-    expect(within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" }).length).toBeGreaterThan(0)
+    const rows = screen.getAllByTestId("portfolio2-wallet-token")
+    expect(rows.some((row) => row.textContent?.includes("stkGHO"))).toBe(false)
+    expect(screen.queryByRole("link", { name: /^Unstake/ })).toBeNull()
   })
 
-  // C5: a staked token cannot be swapped; its row links to Umbrella's Unstake instead.
-  it("gives an Umbrella stake row Unstake in place of Swap", () => {
+  it("leaves a Sandbox Umbrella stake out of its tokens", () => {
     state.sandbox = true
     state.balances = [usdc]
     state.sandboxSessions = {
       umbrella: { markets: { gho: { symbol: "GHO", priceUsd: 1 } }, positions: { gho: { amount: 500 } } },
     }
     renderTab()
-    const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
-    expect(stake).toBeTruthy()
-    expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
-    // The full table's button, and the row's own link below xl (P32).
-    const unstakes = [
-      ...within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" }),
-      within(stake as HTMLElement).getByRole("link", { name: "Unstake stkGHO" }),
-    ]
-    expect(unstakes).toHaveLength(2)
-    for (const unstake of unstakes) expect(unstake.getAttribute("href")).toBe(`${umbrellaTabPath("unstake")}&asset=GHO`)
+    const rows = screen.getAllByTestId("portfolio2-wallet-token")
+    expect(rows.some((row) => row.textContent?.includes("stkGHO"))).toBe(false)
+    expect(screen.queryByRole("link", { name: /^Unstake/ })).toBeNull()
   })
 })

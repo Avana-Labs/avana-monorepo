@@ -16,6 +16,10 @@ import type { RedemptionRules } from "./redeem-points"
 export type WalletRewards = {
   /** Points earned in total: tenure, quests and fees. */
   earnedPoints: number
+  /** The parts of `earnedPoints`: quests, fees paid and membership time. */
+  questPoints: number
+  feePoints: number
+  tenurePoints: number
   completedQuests: ReadonlySet<string>
   /** Whether the wallet's older history was read, so its first activity and quests are complete. */
   historyChecked: boolean
@@ -27,6 +31,9 @@ export type WalletRewards = {
 
 const NO_REWARDS: WalletRewards = {
   earnedPoints: 0,
+  questPoints: 0,
+  feePoints: 0,
+  tenurePoints: 0,
   completedQuests: new Set(),
   historyChecked: true,
   availablePoints: 0,
@@ -51,6 +58,9 @@ function useLiveWalletRewards(walletId: string | null | undefined): WalletReward
           ? undefined
           : {
               earnedPoints: summary.earnedPoints,
+              questPoints: summary.questPoints ?? 0,
+              feePoints: summary.feePoints ?? 0,
+              tenurePoints: summary.tenurePoints ?? 0,
               completedQuests: new Set(summary.completedQuests),
               historyChecked: summary.historyChecked,
               availablePoints: summary.availablePoints,

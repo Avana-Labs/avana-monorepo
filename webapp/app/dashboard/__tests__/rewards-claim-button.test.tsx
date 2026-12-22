@@ -16,22 +16,22 @@ const cards = (claimHref?: string) =>
     </DisplayPreferencesProvider>,
   )
 
-describe("Claim Rewards button", () => {
+describe("Redeem AVA button", () => {
   it("is disabled when nothing can be redeemed", () => {
     cards()
-    expect((screen.getByText("Claim Rewards").closest("button") as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByText("Redeem AVA").closest("button") as HTMLButtonElement).disabled).toBe(true)
   })
 
   it("links to the redeem page when points can be redeemed", () => {
     cards("/actions/rewards/claim?return=%2Fdashboard%3Ftab%3Dwallet")
-    expect(screen.getByText("Claim Rewards").closest("a")?.getAttribute("href")).toBe(
+    expect(screen.getByText("Redeem AVA").closest("a")?.getAttribute("href")).toBe(
       "/actions/rewards/claim?return=%2Fdashboard%3Ftab%3Dwallet",
     )
   })
 
   it("is an Avana-cyan button with white text, sized to its label", () => {
     cards("/actions/rewards/claim")
-    const classes = (screen.getByText("Claim Rewards").closest("a")?.className ?? "").split(/\s+/)
+    const classes = (screen.getByText("Redeem AVA").closest("a")?.className ?? "").split(/\s+/)
     expect(classes).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "w-auto"]))
     expect(classes).not.toContain("w-full")
   })

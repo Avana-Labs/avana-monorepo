@@ -43,20 +43,35 @@ export function TabStat({
   label,
   value,
   tone,
+  caption,
 }: {
   label: string
-  value: string
+  value: ReactNode
   tone?: "positive" | "negative" | "default"
+  /** A quiet line under the value: what part of it the list below does not show. */
+  caption?: string
 }) {
   return (
     <div className={TAB_STAT_CLASS}>
       <div className={STAT_LABEL_CLASS}>{label}</div>
       <div className={TAB_STAT_VALUE_CLASS}>
-        <FitFigure
-          value={value}
-          className={cn(tone === "positive" && "text-success", tone === "negative" && "text-danger")}
-        />
+        {typeof value === "string" ? (
+          <FitFigure
+            value={value}
+            className={cn(tone === "positive" && "text-success", tone === "negative" && "text-danger")}
+          />
+        ) : (
+          // A live figure (interest counting up) draws itself.
+          <span className={cn("block truncate", tone === "positive" && "text-success", tone === "negative" && "text-danger")}>
+            {value}
+          </span>
+        )}
       </div>
+      {caption ? (
+        <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground" data-testid="tab-stat-caption">
+          {caption}
+        </div>
+      ) : null}
     </div>
   )
 }

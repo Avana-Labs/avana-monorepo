@@ -3,6 +3,7 @@
 import * as React from "react"
 import { formatFixedCurrency, formatNumber } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000
 
@@ -44,12 +45,15 @@ function useAccruedUsd(anchorMs: number | null, ratePerYearUsd: number, baseUsd:
   return base + Math.max(0, (Date.now() - anchor) / YEAR_MS) * rate
 }
 
-/** The counter in the Preferences currency. */
-function LiveUsd({ value, fractionDigits }: { value: number; fractionDigits: number }) {
+/** The counter in the Preferences currency; `fit` shrinks it into a narrow cell as `FitFigure` does a still figure. */
+function LiveUsd({ value, fractionDigits, fit = false }: { value: number; fractionDigits: number; fit?: boolean }) {
   const { ctx } = useCurrency()
   // The extra ticking decimals stop at 1,000: past it the counter reads like every other amount ("$18,464.53").
   const digits = Math.abs(value) >= 1_000 ? Math.min(fractionDigits, 2) : fractionDigits
-  return <span className="tabular-nums">{formatFixedCurrency(value, ctx, digits)}</span>
+  const text = formatFixedCurrency(value, ctx, digits)
+  // FitFigure measures only when the text changes, not on every frame.
+  if (fit) return <FitFigure value={text} className="tabular-nums" />
+  return <span className="tabular-nums">{text}</span>
 }
 
 /**
@@ -118,4 +122,67 @@ export function LiveYieldGeneratedPct({
       {formatNumber(pct, { minimumFractionDigits: digits, maximumFractionDigits: digits })}%
     </span>
   )
+}
+
+/**
+ * A figure that is right as of now and grows at `ratePerYearUsd`: interest earned or owed, counting up from the
+ * recorded amount. The counter starts when the figure arrives (and again whenever it changes), so the interest already
+ * in `baseUsd` is never counted twice. Portfolio's Earn and Borrow tabs (Josue, 22 Dec: bring the live count back).
+ */
+export function LiveAccruingUsd({
+  baseUsd,
+  ratePerYearUsd,
+  fractionDigits = 4,
+  fit = false,
+}: {
+  baseUsd: number
+  ratePerYearUsd: number
+  fractionDigits?: number
+  fit?: boolean
+}) {
+  const anchorMs = React.useMemo(() => Date.now(), [baseUsd])
+  const value = useAccruedUsd(ratePerYearUsd > 0 ? anchorMs : null, Math.max(0, ratePerYearUsd), baseUsd)
+  return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
+}
+
+/**
+ * What a position has earned since midnight, counting up live: the line under Portfolio's Earned figure, as the 24h
+ * change sits under a token's Value (Josue, 22 Dec). `ratePerYearUsd` = supplied × APY. Never more than the position's
+ * whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then.
+ */
+export function LiveEarnedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
+  const today = useTodayUsd(ratePerYearUsd, totalUsd)
+  return (
+    <span className="whitespace-nowrap tabular-nums text-success">
+      ▲ +<LiveUsd value={today} fractionDigits={4} />
+    </span>
+  )
+}
+
+/**
+ * The interest a debt has added since midnight, counting up live: the line under Portfolio's Debt figure. A cost, so
+ * it reads "+$0.0123" in the borrow APR's orange, with no up arrow. `ratePerYearUsd` = debt × borrow APR; `totalUsd`
+ * is the debt's whole accrued interest, so a loan taken this morning counts only since then.
+ */
+export function LiveOwedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
+  const today = useTodayUsd(ratePerYearUsd, totalUsd)
+  return (
+    <span className="whitespace-nowrap tabular-nums text-orange-600 dark:text-orange-400">
+      +<LiveUsd value={today} fractionDigits={4} />
+    </span>
+  )
+}
+
+/** Interest since midnight at `ratePerYearUsd`, never more than `totalUsd` (as of when it arrived) plus what has accrued since. */
+function useTodayUsd(ratePerYearUsd: number, totalUsd: number): number {
+  const midnight = React.useMemo(() => {
+    const day = new Date()
+    day.setHours(0, 0, 0, 0)
+    return day.getTime()
+  }, [])
+  const arrivedMs = React.useMemo(() => Date.now(), [totalUsd])
+  const rate = Math.max(0, ratePerYearUsd)
+  const sinceMidnight = useAccruedUsd(rate > 0 ? midnight : null, rate, 0)
+  const total = totalUsd + Math.max(0, (Date.now() - arrivedMs) / YEAR_MS) * rate
+  return Math.min(sinceMidnight, total)
 }

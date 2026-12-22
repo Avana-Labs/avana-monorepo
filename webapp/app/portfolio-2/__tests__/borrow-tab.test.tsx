@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-groups"
-import { BorrowTab } from "../tabs/borrow-tab"
+import { BorrowTab, borrowTabTotals } from "../tabs/borrow-tab"
 import { GroupTitle } from "../tabs/group-primitives"
 
 afterEach(cleanup)
@@ -209,6 +209,28 @@ describe("Portfolio 2 Borrow tab", () => {
     )
   })
 
+  // $8,900 at 5% is $445 a year, $1.22 a day; the three debts ($15,900) add $795 a year, $2.18 a day.
+  it("counts each debt and the total up live at the borrow APR, with today's interest under the debt as a cost", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 22, 12, 0, 0), toFake: ["Date", "requestAnimationFrame", "cancelAnimationFrame"] })
+    try {
+      renderBorrowTab()
+      const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+      expect(within(row).getByText("$8,900.00")).toBeTruthy()
+      expect(screen.getByText("$15,900.00")).toBeTruthy()
+      const today = within(row).getByText(/today$/)
+      expect(today.textContent).toMatch(/^\+\$\d\.\d{4} today$/)
+      expect(today.querySelector("span")!.className).toContain("text-orange-600")
+      act(() => {
+        vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))
+        vi.advanceTimersByTime(100)
+      })
+      expect(within(row).getByText("$8,901.22")).toBeTruthy()
+      expect(screen.getByText("$15,902.18")).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("greys an account's quoted borrow APR and drops the interest from its sentence when it owes nothing", () => {
     const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
     groups[0]!.accounts[0]!.quoteBorrowAprPct = 4.85
@@ -229,6 +251,36 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
+})
+
+// Audit 22 Dec: the hero's Borrowed read $125,000 (the Sandbox's loop debt) beside this tab's "$0.00 · No debt".
+describe("borrowTabTotals", () => {
+  const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+
+  it("counts the loops' debt outside the Borrow accounts in Total debt and the lowest health factor", () => {
+    const totals = borrowTabTotals(groups(), { debtUsd: 125_000, lowestHealthFactor: 1.8 })
+    expect(totals.borrowedUsd).toBe(125_000)
+    expect(totals.loopDebtUsd).toBe(125_000)
+    expect(totals.lowestHealthFactor).toBe(1.8)
+  })
+
+  it("shows the loop part under Total debt, and nothing extra without one", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups()} loaded loopDebt={{ debtUsd: 125_000, lowestHealthFactor: 1.8 }} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.getByTestId("tab-stat-caption").textContent).toMatch(/^Loop \$125,000/)
+    expect(screen.queryByText("No debt")).toBeNull()
+    cleanup()
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups()} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.queryByTestId("tab-stat-caption")).toBeNull()
+    expect(borrowTabTotals(groups()).borrowedUsd).toBe(0)
+  })
 })
 
 describe("GroupTitle", () => {

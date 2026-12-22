@@ -27,6 +27,7 @@ type TabId = "wallet" | "lend" | "borrow" | "loop"
 
 /** Same ids as the current Portfolio, so ?tab= links work on both pages. */
 function resolveTab(tab: string | null): TabId {
+  if (tab === "earn") return "lend"
   if (tab === "lend" || tab === "borrow" || tab === "loop") return tab
   if (tab === "multiply") return "loop"
   return "wallet"
@@ -51,7 +52,7 @@ export function Portfolio2Client() {
 
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
-  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
+  const { lend, borrow, loops, wallet, unpledged, loopDebt, heroFigures: figures, figuresPending, figuresSettled } =
     usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
@@ -63,6 +64,9 @@ export function Portfolio2Client() {
       suppliedUsd: figures.suppliedUsd,
       borrowedUsd: figures.borrowedUsd,
       lowestHealthFactor: figures.lowestHealthFactor,
+      // Not drawn: the hero's Pledged and Staked read them at the chart's hovered time.
+      pledgedUsd: figures.pledgedUsd,
+      stakedUsd: figures.stakedUsd,
     },
     historyLabel,
     figuresSettled,
@@ -120,11 +124,18 @@ export function Portfolio2Client() {
             </div>
             <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
-                <WalletTab walletId={walletId} />
+                // The hero's one ready signal: before the Sandbox's engine answers, its wallet read reads empty ("$0.00
+                // · 0 tokens · No wallet balances found"), and before the live prices its figures are the seed's.
+                <WalletTab walletId={walletId} pending={figuresPending} />
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
-                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} unpledged={unpledged.pools} />
+                <BorrowTab
+                  groups={borrow.groups}
+                  loaded={borrow.loaded || !walletId}
+                  unpledged={unpledged.pools}
+                  loopDebt={loopDebt}
+                />
               ) : (
                 <LoopTab loops={loops} />
               )}

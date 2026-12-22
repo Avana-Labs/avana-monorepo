@@ -93,7 +93,16 @@ function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
  * Portfolio 2's Wallet tab: four stats, the wallet's tokens, then its unpledged LPs. It reads the same balances, P/L
  * basis and membership as the current Portfolio's Wallet tab; `balances`, when given, replaces the live read.
  */
-export function WalletTab({ walletId, balances }: { walletId: string; balances?: UserAssetBalance[] }) {
+export function WalletTab({
+  walletId,
+  balances,
+  pending = false,
+}: {
+  walletId: string
+  balances?: UserAssetBalance[]
+  /** The page's figures are not all in yet (the hero's own signal): the loading frame, never "$0.00" or seed prices. */
+  pending?: boolean
+}) {
   const { t, language } = useTranslation()
   // Signed out: no dash, the figure reads None.
   const guest = useTransactAccess() === "guest"
@@ -118,20 +127,19 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // The wallet's Umbrella stake tokens sit with its other tokens, in Sandbox and on a chain (check 105). A token row
-  // the wallet read already lists under the stake's id is not repeated.
+  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them (Josue, 22 Dec). A stake token
+  // the wallet read lists like any other token is left out too.
   const stakes = useUmbrellaStakes()
-  const stakeRows = stakes.rows
-    .filter((stake) => stake.amount > 0)
-    .map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }))
-    .filter((stake) => !rows.some((row) => row.assetId.toLowerCase() === stake.assetId))
-  const tokens = [...rows.filter((row) => !row.isLpToken), ...stakeRows]
+  const stakeIds = new Set(
+    stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
+  )
+  const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
   // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
-  if (walletId && effectiveBalances === undefined && !undeployed) {
+  if (walletId && (pending || effectiveBalances === undefined) && !undeployed) {
     // The placeholder draws the stats the loaded tab will: no P/L slot where the wallet has no cost basis (a chain
     // wallet with no recorded claim basis), so the row does not lose a figure when the balances land.
     const expectsPnl = sandbox || (claimBasis != null && Object.keys(claimBasis).length > 0)

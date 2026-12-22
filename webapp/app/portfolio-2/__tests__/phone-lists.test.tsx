@@ -122,7 +122,7 @@ describe("an open Borrow position on a phone", () => {
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("WETH / USDC")
-    expect(links[0]!.getAttribute("href")).toBe("/borrow/markets/a")
+    expect(links[0]!.getAttribute("href")).toBe("/borrow/collateral/a")
     expect(links[0]!.className).toContain("after:inset-0")
     // One account: the tab's totals would repeat the card.
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).not.toBeNull()
@@ -135,8 +135,8 @@ describe("an open Borrow position on a phone", () => {
     expect(within(free).getByTestId("portfolio2-phone-health").textContent).toBe("No debt")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/borrow/markets/b",
-      "/borrow/markets/a",
+      "/borrow/collateral/b",
+      "/borrow/collateral/a",
     ])
   })
 })

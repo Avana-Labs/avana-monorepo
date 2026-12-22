@@ -2,7 +2,7 @@
 
 import { fixedDigits } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { HoverActionGroup } from "@/app/components/market-table-primitives"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ChevronDown } from "@/app/components/icons"
@@ -279,7 +279,11 @@ export function LpTableRow({
       {expandable && open ? (
         <tr id={cardId} className="max-md:block">
           <td colSpan={cells.length + 2} className="pb-3 pt-0.5 max-md:block max-md:pt-3">
-            {card}
+            {/* The card grows out of the row's chevron as the menus grow out of their buttons (Josue: morph everywhere,
+                the Portfolio spoke arrow too). */}
+            <div className="menu-morph" data-state="open" style={{ "--menu-origin": "top right" } as CSSProperties}>
+              {card}
+            </div>
           </td>
         </tr>
       ) : null}

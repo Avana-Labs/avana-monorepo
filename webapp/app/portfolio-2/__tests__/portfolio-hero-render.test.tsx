@@ -222,13 +222,13 @@ describe("Portfolio 2 hero", () => {
   })
 })
 
-// P31: the page follows a detail page's vertical rhythm (borrow/markets/[marketId]): after the hero's chart and its
+// P31: the page follows a detail page's vertical rhythm (borrow/collateral/[marketId]): after the hero's chart and its
 // ranges, each section starts 48px after the one before, the gap the detail page leaves before About.
 describe("Portfolio 2's vertical rhythm", () => {
   const read = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
 
   it("starts For you and the tabs 48px after the section before, as About follows a detail hero", () => {
-    expect(read("../../borrow/markets/[marketId]/pool-detail-client.tsx")).toContain(
+    expect(read("../../borrow/collateral/[marketId]/pool-detail-client.tsx")).toContain(
       '<PoolHero detail={detail} hideIdentity className="mb-12" />',
     )
     const client = read("../portfolio-2-client.tsx")
@@ -242,7 +242,7 @@ describe("Portfolio 2's vertical rhythm", () => {
   // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
   // action's small round icon. 21 Dec (Josue): neither sits in a gray panel; only For you does.
   it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
-    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" panel />')
     expect(read("../activity-rail.tsx")).not.toContain("PANEL_SURFACE_CLASS")
     expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })

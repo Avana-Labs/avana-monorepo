@@ -144,7 +144,7 @@ export function PortfolioRewardsCards({
   const claimClassName = cn(CLAIM_BUTTON_CLASS, hero && "text-[13px]")
   const earnedCard = (
     <FeeCard
-      label={t("Total Rewards Earned")}
+      label={t("Total earned")}
       value={formatPoints(earnedAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("Total AVA you've earned from quests, membership time and fees paid.")}
@@ -154,7 +154,7 @@ export function PortfolioRewardsCards({
   )
   const claimableCard = (
     <FeeCard
-      label={t("Claimable Rewards")}
+      label={t("Claimable rewards")}
       value={formatPoints(claimableAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("AVA you can redeem for a temporary fee discount.")}
@@ -166,7 +166,7 @@ export function PortfolioRewardsCards({
           <Button asChild variant="brand" size="sm" className={claimClassName}>
             <Link href={claimHref}>
               <CircleDollarSign className="size-4" />
-              {t("Claim Rewards")}
+              {t("Redeem AVA")}
             </Link>
           </Button>
         ) : (
@@ -174,7 +174,7 @@ export function PortfolioRewardsCards({
             <CircleDollarSign className="size-4" />
             {redeemMinPoints && claimableAmount < redeemMinPoints
               ? formatPoints(redeemMinPoints, t("Redeem at {points} AVA"))
-              : t("Claim Rewards")}
+              : t("Redeem AVA")}
           </Button>
         )
       }

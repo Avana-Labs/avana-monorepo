@@ -1,5 +1,6 @@
 "use client"
 
+import { LiveAccruingUsd, LiveEarnedTodayUsd } from "@/app/dashboard/live-accrual"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -110,7 +111,17 @@ export function EarnTab({
         <TabStat
           label={t("Interest earned")}
           // Right after a deposit nothing has accrued yet: $0.00, never a dash (Josue, 17 Dec).
-          value={m(exact(metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd))}
+          // Counts up live at the deposits' blended rate, from the recorded figure.
+          value={
+            showDollarAmounts ? (
+              <LiveAccruingUsd
+                baseUsd={metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd}
+                ratePerYearUsd={metrics.totalSuppliedUsd * (metrics.netApyPct / 100)}
+              />
+            ) : (
+              MASK
+            )
+          }
         />
         <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} tone="positive" />
       </div>
@@ -141,7 +152,30 @@ export function EarnTab({
                   cells={[
                     <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
                     <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
-                    <AccountFigure key="earned" value={m(exact(earned ?? 0))} />,
+                    // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
+                    // counting up live (Josue, 22 Dec).
+                    <AccountFigure
+                      key="earned"
+                      value={
+                        showDollarAmounts ? (
+                          <LiveAccruingUsd
+                            baseUsd={earned ?? 0}
+                            ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                            fractionDigits={2}
+                          />
+                        ) : (
+                          MASK
+                        )
+                      }
+                      caption={
+                        showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
+                          <span className="whitespace-nowrap">
+                            <LiveEarnedTodayUsd ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)} totalUsd={earned ?? 0} />{" "}
+                            {t("today")}
+                          </span>
+                        ) : undefined
+                      }
+                    />,
                   ]}
                   action={<AccountAction href={href} icon="withdraw" label={t("Withdraw")} />}
                 />
