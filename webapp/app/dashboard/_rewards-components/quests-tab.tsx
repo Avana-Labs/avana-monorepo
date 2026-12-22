@@ -43,6 +43,8 @@ import { cn } from "@/lib/utils"
  * balance stays its one large figure) and an h-8 13px button.
  */
 export type QuestCardsVariant = "default" | "compact"
+/** The most cards the carousel shows at once (its `xl` width). */
+const CARDS_IN_VIEW = 3
 
 const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
   droplets: Droplets,
@@ -79,10 +81,13 @@ function PointsIcon({ size = 20 }: { size?: number }) {
 function AvanaQuestCard({
   quest,
   onTaskAction,
+  inView,
   variant = "default",
 }: {
   quest: RewardsQuest & { status?: string; progressLabel?: string }
   onTaskAction: (taskId: string) => Promise<unknown>
+  /** One of the cards the carousel opens on: its picture is the page's largest first paint, so it is not left for later. */
+  inView: boolean
   variant?: QuestCardsVariant
 }) {
   const { t } = useTranslation()
@@ -107,7 +112,7 @@ function AvanaQuestCard({
             width={192}
             height={192}
             sizes="96px"
-            loading="lazy"
+            loading={inView ? "eager" : "lazy"}
             className={`h-24 w-24 object-contain drop-shadow-md transition duration-300 ${isClaimed ? "opacity-40 grayscale" : ""}`}
           />
         ) : (
@@ -311,13 +316,13 @@ export function RewardsQuestSection({
           className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
         >
           <ul className="flex w-full gap-3">
-            {quests.map((quest) => (
+            {quests.map((quest, index) => (
               <li
                 key={quest.id}
                 data-carousel-card
                 className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]"
               >
-                <AvanaQuestCard quest={quest} onTaskAction={onTaskAction} variant={variant} />
+                <AvanaQuestCard quest={quest} inView={index < CARDS_IN_VIEW} onTaskAction={onTaskAction} variant={variant} />
               </li>
             ))}
           </ul>
