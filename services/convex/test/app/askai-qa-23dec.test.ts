@@ -162,3 +162,18 @@ describe("A9: chain market rows are named by Hub or Spoke and network", () => {
     expect((labelledMarketRow(named, { scope: "asset", chainId: 11155111, spokeId: "0xabc" }) as { venueLabel?: string }).venueLabel).toBe("Sepolia Ethereum USDC Spoke")
   })
 })
+
+describe("live check, 22 Dec: rate questions in plain words read the markets", () => {
+  it.each([
+    "USDC: what does Earn pay, and what does it cost to borrow USDC on each Spoke?",
+    "What does Earn pay on USDC?",
+    "Which loop pays the most?",
+    "How much does it cost to borrow USDC?",
+  ])("routes %s to the market search", (question) => {
+    expect(routeAskAITurn(question).tools).toEqual(["search_markets"])
+  })
+
+  it("still explains a term without reading the markets", () => {
+    expect(routeAskAITurn("What is an APY?").tools).not.toContain("search_markets")
+  })
+})

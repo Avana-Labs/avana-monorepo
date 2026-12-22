@@ -590,9 +590,12 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     // Bias the ranking by question kind, so a "pools" question surfaces pools and a "price"
     // question token prices even when both match the same asset term.
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
-    const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow)\b/.test(queryText)
-    const wantsPrice = /\b(price|prices|worth|cost|value|quote)\b/.test(queryText)
+    const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn)\b/.test(queryText)
     const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
+    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone (22 Dec
+    // localhost, Sepolia). "cost" is a price word only when the question names no borrowing or rate.
+    const wantsPrice =
+      /\b(price|prices|worth|value|quote)\b/.test(queryText) || (/\bcosts?\b/.test(queryText) && !wantsBorrow && !wantsYield)
     const wantsAaveProtocol =
       /\b(?:on|from|at)\s+aave\b/.test(queryText) ||
       /\baave(?:\s+v[34])?\s+(?:lend|lending|market|markets|pool|pools|apy|apr|rate|rates)\b/.test(queryText)
