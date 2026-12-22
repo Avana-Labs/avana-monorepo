@@ -12,7 +12,7 @@ const MAX_NUMBER_FORMATTERS = 64
  * separately by the callers, so this fixes locale-correct grouping (incl. Indian lakh grouping)
  * without changing the app's deliberate symbols. Defaults to en-US, so SSR/tests are unchanged.
  */
-function formatNumber(value: number, options: Intl.NumberFormatOptions): string {
+export function formatNumber(value: number, options: Intl.NumberFormatOptions): string {
   const locale = getActiveLocale()
   const key = `${locale}:${JSON.stringify(options)}`
   let formatter = numberFormatters.get(key)
@@ -83,7 +83,10 @@ export function formatTokenQuantity(value: number, symbol: string): string {
 export function formatTokenQuantityShort(value: number, symbol: string): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
   if (value > 0 && value < 0.0001) return `<0.0001 ${symbol}`
-  return `${formatNumber(value, { notation: "compact", maximumSignificantDigits: 4 })} ${symbol}`
+  // The app's own K/M/B, never Intl's "5,198 k" beside "71,45K" (run 7, French): only the digits follow the locale.
+  const unit = compactUnit(Math.abs(value), 1)
+  if (unit) return `${formatNumber(value / unit.divisor, { maximumSignificantDigits: 4 })}${unit.suffix} ${symbol}`
+  return `${formatNumber(value, { maximumSignificantDigits: 4 })} ${symbol}`
 }
 
 /**

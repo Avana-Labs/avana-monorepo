@@ -1,5 +1,10 @@
 import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { compactUnit } from "@/app/lib/compact-unit"
+import { formatNumber } from "@/app/lib/currency/format"
+
+/** A fixed-decimals figure in the viewer's locale ("4.74" in English, "4,74" in French), the money figures' rule. */
+const localeFixed = (value: number, dp: number) =>
+  formatNumber(value, { minimumFractionDigits: dp, maximumFractionDigits: dp, useGrouping: true })
 
 /**
  * Shared percent/APY formatting so every surface uses one decimal convention.
@@ -16,9 +21,9 @@ export function formatPercent(value: number, opts: { dp?: number; sign?: boolean
   if (!Number.isFinite(value)) return "—"
   const rounded = Number(value.toFixed(dp))
   // A small but real rate (a new testnet Hub with little borrowing) reads "<0.01%", never a flat "0.00%" (B1z7).
-  if (!sign && rounded === 0 && value > 0) return `<${(10 ** -dp).toFixed(dp)}%`
+  if (!sign && rounded === 0 && value > 0) return `<${localeFixed(10 ** -dp, dp)}%`
   // A value that rounds to zero (including -0 and tiny negatives) renders unsigned: "0.00%", never "-0.00%".
-  const body = (rounded === 0 ? 0 : value).toFixed(dp)
+  const body = localeFixed(rounded === 0 ? 0 : value, dp)
   return sign && rounded > 0 ? `+${body}%` : `${body}%`
 }
 
@@ -53,7 +58,8 @@ export function formatTokenAmount(value: number, symbol?: string, opts: { compac
   const group = (n: number, options: Intl.NumberFormatOptions) =>
     n.toLocaleString("en-US", { minimumFractionDigits: 0, ...options })
   const unit = opts.compact ? compactUnit(abs, 2) : null
-  if (unit) return withSymbol(`${sign}${group(abs / unit.divisor, { maximumFractionDigits: 2 })}${unit.suffix}`)
+  // A compact figure is read, never parsed back by a form: its digits follow the locale like the money beside it (run 7).
+  if (unit) return withSymbol(`${sign}${formatNumber(abs / unit.divisor, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}${unit.suffix}`)
   if (abs >= 100) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 2 })}`)
   if (abs >= 1) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 4 })}`)
   const significant = Number(abs.toPrecision(4))
