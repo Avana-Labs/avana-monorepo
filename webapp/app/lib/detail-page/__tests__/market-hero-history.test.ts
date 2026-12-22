@@ -23,7 +23,7 @@ it("shares one full history read across simultaneous visitors to the same pool",
   expect(feeds.every((feed) => feed === feeds[0])).toBe(true)
   expect(query.mock.calls.map(([, args]) => args.metric)).toEqual(["tvl", "borrowed", "utilization"])
   expect(nextCache).toHaveBeenCalledWith(expect.any(Function), expect.any(Array), {
-    revalidate: 30,
+    revalidate: 300,
     tags: ["public-market-history", "public-market-history:pool:market-one"],
   })
 })

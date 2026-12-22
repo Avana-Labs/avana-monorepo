@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HereMorph } from "@/app/components/morph"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { HERO_FIGURE_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
@@ -46,13 +47,13 @@ function HeroDeltaText({
       <div
         className={
           tone === "positive"
-            ? "flex shrink-0 items-center gap-1 whitespace-nowrap text-[#01AACF]"
-            : "flex shrink-0 items-center gap-1 whitespace-nowrap text-rose-500"
+            ? "flex min-w-0 items-center gap-1 whitespace-nowrap text-[#01AACF]"
+            : "flex min-w-0 items-center gap-1 whitespace-nowrap text-rose-500"
         }
       >
         <span
           className={cn(
-            "leading-none",
+            "shrink-0 leading-none",
             variant === "strong" || variant === "quiet" ? "text-[12px]" : "text-[11px]",
           )}
         >
@@ -60,7 +61,7 @@ function HeroDeltaText({
         </span>
         <span
           className={cn(
-            "tabular-nums",
+            "min-w-0 tabular-nums",
             variant === "strong"
               ? "text-[15px] font-normal"
               : variant === "quiet"
@@ -70,10 +71,11 @@ function HeroDeltaText({
                   : "text-[14px] font-medium",
           )}
         >
-          {value}
+          <FitFigure value={value} />
         </span>
       </div>
-      {meta ? <span className="min-w-0 truncate text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
+      {/* Gives way before the change does. */}
+      {meta ? <span className="min-w-0 shrink-[99] truncate text-[13px] font-normal text-muted-foreground">{meta}</span> : null}
     </div>
   )
 }
@@ -104,7 +106,7 @@ export function HeroBalanceDisplay({
         <MaybeHereFigure on={valueMorph}>
         <span
           className={cn(
-            "leading-none text-foreground",
+            "min-w-0 leading-none text-foreground",
             variant === "strong"
               ? "text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
               : // The page's one large figure (Portfolio 2's balance), its change line small under it.
@@ -124,7 +126,8 @@ export function HeroBalanceDisplay({
           ) : hidden ? (
             "••••••••"
           ) : (
-            value
+            // S7-98: $100M in IDR ran over the chart beside it.
+            <FitFigure value={value} />
           )}
         </span>
         </MaybeHereFigure>

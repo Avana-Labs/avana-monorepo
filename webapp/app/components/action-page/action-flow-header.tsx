@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { PageCloseButton } from "@/app/components/page-close-button"
@@ -28,15 +29,19 @@ function flowSteps(hasSelectStep: boolean) {
 export function ActionFlowHeader({
   stage,
   onClose,
-  hasSelectStep = true,
+  hasSelectStep,
 }: {
   stage: ActionStage
   onClose: () => void
+  /** Whether the flow counts its picker; by default only once the picker was shown, so a form that opens ready is step 1 (S7-72). */
   hasSelectStep?: boolean
 }) {
   const { t } = useTranslation()
-  const steps = flowSteps(hasSelectStep)
-  const activeIndex = Math.max(0, actionFlowStepIndex(stage) - (hasSelectStep ? 0 : 1))
+  const [picked, setPicked] = useState(stage === "select")
+  if (stage === "select" && !picked) setPicked(true)
+  const countsPicker = hasSelectStep ?? (picked || stage === "select")
+  const steps = flowSteps(countsPicker)
+  const activeIndex = Math.max(0, actionFlowStepIndex(stage) - (countsPicker ? 0 : 1))
   const activeStep = steps[activeIndex]!
   const progress = ((activeIndex + 1) / steps.length) * 100
   const stepText = t("Step {current} of {total} · {label}")

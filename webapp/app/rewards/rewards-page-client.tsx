@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { usePaginatedQuery, useQuery } from "convex/react"
+import { usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
 import {
@@ -24,10 +24,13 @@ import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { useOnceQuery } from "@/app/lib/convex/use-once-query"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import {
   LIST_TEXT_CLASS,
   PAGE_TITLE_CLASS,
@@ -104,8 +107,8 @@ const TABLE_CLASS = cn("border-separate border-spacing-0", TABLE_CELL_CLASS)
 const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "group")
 /** A cell of a 66px row, its line under it (none under the last row). */
 const CELL_CLASS = "border-b border-border px-3 py-2 group-last:border-b-0"
-/** The referral counts: stat figures (20px), under the points balance. A count is never long enough to step down. */
-const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))
+/** The referral counts: stat figures (20px), under the AVA balance; `FitFigure` steps a long one down. */
+const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 min-w-0 text-foreground", STAT_VALUE_CLASS, "text-[20px]")
 /** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
 const OUTLINE_BUTTON_CLASS = cn(
   "inline-flex items-center transition-colors disabled:pointer-events-none disabled:opacity-50",
@@ -114,6 +117,8 @@ const OUTLINE_BUTTON_CLASS = cn(
 )
 
 const formatDate = formatDisplayDate
+/** An amount of reward points with their name: "1,000 AVA". */
+const avaLabel = (value: number) => `${formatPointsValue(value)} AVA`
 
 function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: () => Promise<void> }) {
   const { t } = useTranslation()
@@ -127,7 +132,7 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
       <section className="space-y-3">
         <h2 className={SECTION_TITLE_CLASS}>{t("Invite friends")}</h2>
         <p className={cn("max-w-[560px]", NOTE_CLASS)}>
-          {t("Share your link. You earn points when a friend connects and when three friends open a position.")}
+          {t("Share your link. You earn AVA when a friend connects and when three friends open a position.")}
         </p>
         <div className="flex max-w-[640px] flex-col gap-2 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 break-all rounded-md border border-border bg-surface-inset px-3 py-2 font-data text-[13px] text-foreground">
@@ -156,13 +161,13 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
         </div>
       </section>
       <dl className="grid max-w-[420px] grid-cols-2 gap-3">
-        <div className="rounded-md border border-border p-4">
+        <div className="min-w-0 rounded-md border border-border p-4">
           <dt className={STAT_LABEL_CLASS}>{t("Invited")}</dt>
-          <dd className={REFERRAL_STAT_VALUE_CLASS}>{referral.invited}</dd>
+          <dd className={REFERRAL_STAT_VALUE_CLASS}><FitFigure value={formatPointsValue(referral.invited)} /></dd>
         </div>
-        <div className="rounded-md border border-border p-4">
+        <div className="min-w-0 rounded-md border border-border p-4">
           <dt className={STAT_LABEL_CLASS}>{t("Active")}</dt>
-          <dd className={REFERRAL_STAT_VALUE_CLASS}>{referral.active}</dd>
+          <dd className={REFERRAL_STAT_VALUE_CLASS}><FitFigure value={formatPointsValue(referral.active)} /></dd>
         </div>
       </dl>
       {referral.invitees.length > 0 ? <InviteesTable invitees={referral.invitees} /> : null}
@@ -208,13 +213,30 @@ function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
 
 type PointsBoardRow = { rank: number; wallet: string; points: number; quests: number; invited: number }
 
+type BoardQuery = typeof api.wallet.rewards.leaderboard | typeof api.wallet.referrals.leaderboard
+
+/**
+ * A leaderboard: its rows are the same for every visitor and come from the CDN, one copy a minute for everyone; the
+ * connected wallet's own place is read from Convex once a visit. As one live query per tab, any wallet earning a point
+ * made Convex run the board again for every open Rewards tab. Sandbox answers both in the tab, as before.
+ */
+function useBoard(query: BoardQuery, wallet: string | null) {
+  const sandbox = useIsSandbox()
+  const shared = useFastQuery(query as typeof api.wallet.rewards.leaderboard, sandbox && wallet ? { wallet } : {}) as
+    | { rows: unknown[]; me: unknown }
+    | null
+    | undefined
+  const own = useOnceQuery(query as typeof api.wallet.rewards.leaderboard, !sandbox && wallet ? { wallet } : "skip") as { me: unknown } | null | undefined
+  return useMemo(() => (shared && own?.me ? { ...shared, me: own.me } : shared), [shared, own])
+}
+
 /**
  * A chain's leaderboard: every wallet with points, ranked by them (`wallet.rewards.leaderboard`), with the connected
  * wallet's own place pinned on top, so the board is never empty to it. Sandbox keeps its seeded referral board below.
  */
 export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
-  const board = useQuery(api.wallet.rewards.leaderboard, wallet ? { wallet } : {}) as
+  const board = useBoard(api.wallet.rewards.leaderboard, wallet) as
     | { rows: PointsBoardRow[]; me: Omit<PointsBoardRow, "wallet"> | null }
     | null
     | undefined
@@ -224,11 +246,10 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   const me = wallet && board?.me ? { ...board.me, wallet: wallet.toLowerCase() } : null
   // The connected wallet's row leads the table when it is not among the listed ones.
   const rows = me && !listed.some((row) => row.wallet === me.wallet) ? [me, ...listed] : listed
-  const points = (value: number) => t("{points} pts").replace("{points}", formatPointsValue(value))
 
   return (
     <div className="space-y-4" data-testid="points-leaderboard">
-      <p className={NOTE_CLASS}>{t("Wallets ranked by points.")}</p>
+      <p className={NOTE_CLASS}>{t("Wallets ranked by AVA earned.")}</p>
       {me ? (
         <div
           className={cn(
@@ -239,7 +260,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
           <span className="text-foreground">
             {t("Your rank")}: <span className="tabular-nums">#{me.rank}</span>
           </span>
-          <span className="tabular-nums text-muted-foreground">{points(me.points)}</span>
+          <span className="tabular-nums text-muted-foreground">{avaLabel(me.points)}</span>
         </div>
       ) : null}
       {rows.length === 0 ? (
@@ -250,7 +271,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
             <tr className={TABLE_HEADER_ROW_CLASS}>
               <th className="px-3 text-start">{t("Rank")}</th>
               <th className="px-3 text-start">{t("Wallet")}</th>
-              <th className="px-3 text-end">{t("Points earned")}</th>
+              <th className="px-3 text-end">{t("AVA earned")}</th>
               <th className="px-3 text-end">{t("Quests done")}</th>
               <th className="px-3 text-end">{t("Invited")}</th>
             </tr>
@@ -280,7 +301,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
 
 function LeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
-  const board = useQuery(api.wallet.referrals.leaderboard, wallet ? { wallet } : {}) as
+  const board = useBoard(api.wallet.referrals.leaderboard, wallet) as
     | { rows: LeaderboardRow[]; me: Omit<LeaderboardRow, "owner"> | null }
     | null
     | undefined
@@ -359,7 +380,7 @@ function HistoryPanel({ wallet }: { wallet: string }) {
   const rows = results as HistoryRow[]
 
   if (status === "LoadingFirstPage") return <p className={NOTE_CLASS}>{t("Loading…")}</p>
-  if (rows.length === 0) return <p className={NOTE_CLASS}>{t("No points yet.")}</p>
+  if (rows.length === 0) return <p className={NOTE_CLASS}>{t("No AVA yet.")}</p>
 
   return (
     <div className="space-y-4">
@@ -374,7 +395,7 @@ function HistoryPanel({ wallet }: { wallet: string }) {
         <tbody>
           {rows.map((row) => (
             <tr key={`${row.kind}:${row.key}:${row.at}`} className={BODY_ROW_CLASS}>
-              <td className={cn(CELL_CLASS, "text-muted-foreground")}>{formatDate(row.at)}</td>
+              <td className={cn(CELL_CLASS, "whitespace-nowrap text-muted-foreground")}>{formatDate(row.at)}</td>
               <td className={cn(CELL_CLASS, "text-foreground")}>
                 {historyLabel(row, t)}
                 {row.kind === "redemption" && row.bps
@@ -386,12 +407,12 @@ function HistoryPanel({ wallet }: { wallet: string }) {
               <td
                 className={cn(
                   CELL_CLASS,
-                  "text-end tabular-nums",
+                  "whitespace-nowrap text-end tabular-nums",
                   row.kind === "redemption" ? "text-muted-foreground" : "text-foreground",
                 )}
               >
                 {row.kind === "redemption" ? "−" : "+"}
-                {formatPointsValue(row.points)}
+                {avaLabel(row.points)}
               </td>
             </tr>
           ))}
@@ -418,8 +439,12 @@ export function RewardsPageClient() {
   const walletId = avana.walletId
   // The Sandbox wallet on a Sandbox page, else the signed-in wallet: the Sandbox never asks for a wallet.
   const wallet = useRewardsWallet()
-  const [tab, setTab] = useState<RewardsTab>(() => resolveTab(searchParams.get("tab")))
-  useEffect(() => setTab(resolveTab(searchParams.get("tab"))), [searchParams])
+  // The address says which tab is open (S7-70): kept in a state of its own, the tab could stay on Leaderboard under a
+  // link to Referral. A tap shows its tab at once, only until the address moves; from then on the address decides.
+  const address = searchParams.toString()
+  const [tapped, setTapped] = useState<{ tab: RewardsTab; at: string } | null>(null)
+  if (tapped && tapped.at !== address) setTapped(null)
+  const tab = tapped && tapped.at === address ? tapped.tab : resolveTab(searchParams.get("tab"))
 
   const rewards = useWalletRewards(walletId)
   useHistoryBackfill(walletId, rewards)
@@ -478,10 +503,10 @@ export function RewardsPageClient() {
 
   const changeTab = useCallback(
     (next: RewardsTab) => {
-      setTab(next)
+      setTapped({ tab: next, at: address })
       router.push(next === "rewards" ? "/rewards" : `/rewards?tab=${next}`, { scroll: false })
     },
-    [router],
+    [router, address],
   )
 
   return (
@@ -571,7 +596,7 @@ export function RewardsPageClient() {
             ) : null}
             {tab === "history" ? (
               !wallet ? (
-                <p className={NOTE_CLASS}>{t("Connect a wallet to see your points history.")}</p>
+                <p className={NOTE_CLASS}>{t("Connect a wallet to see your AVA history.")}</p>
               ) : hasConvexClient ? (
                 <HistoryPanel wallet={wallet} />
               ) : (

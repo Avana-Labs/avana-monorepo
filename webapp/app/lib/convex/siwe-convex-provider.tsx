@@ -7,6 +7,7 @@ import { currentNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { getSandboxConvexClient } from "@/app/lib/sandbox-mode/convex-client"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
+import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 let sharedClient: ConvexReactClient | null = null
@@ -34,7 +35,11 @@ export function getSiweConvexClient(): ConvexReactClient | null {
     return offlineClient
   }
   if (!convexUrl || !/^https?:\/\//.test(convexUrl)) return null
-  sharedClient ??= new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS)
+  if (!sharedClient) {
+    sharedClient = new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS)
+    // A hidden tab gives its socket back after five minutes (park-hidden-socket.ts).
+    parkWhileHidden(sharedClient)
+  }
   return sharedClient
 }
 

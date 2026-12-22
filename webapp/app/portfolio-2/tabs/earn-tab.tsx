@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
-import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { buildLendBalanceMetrics, repriceLendInvestments } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardLendLive } from "@/app/dashboard/use-dashboard-lend-live"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -55,18 +55,24 @@ export function usePortfolioLendData() {
   const lendSession = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
   const live = useDashboardLendLive(walletId, lendSession)
-  const data = useMemo<PortfolioLendTabData>(() => {
-    const base = live ?? EMPTY_LEND_TAB
-    return {
-      ...base,
-      investments: base.investments.map((inv) => {
-        const price = priceFor(inv.symbol)
-        return price !== undefined ? { ...inv, suppliedUsd: inv.balance * price } : inv
-      }),
-    }
-  }, [live, priceFor])
+  const data = useMemo<PortfolioLendTabData>(
+    () => repriceLendInvestments(live ?? EMPTY_LEND_TAB, priceFor),
+    [live, priceFor],
+  )
   return { data, loaded: Boolean(live), lendSession, walletId }
 }
+
+type LendInvestment = PortfolioLendTabData["investments"][number]
+
+/** The wallet's open deposits, largest first: what My deposits lists and the phone bar's Withdraw acts on. */
+export function openDeposits(investments: readonly LendInvestment[]): LendInvestment[] {
+  return investments
+    .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
+    .sort((left, right) => right.suppliedUsd - left.suppliedUsd)
+}
+
+/** The Lend market a deposit's actions open on. */
+export const depositMarketId = (inv: LendInvestment) => inv.marketId ?? inv.symbol.toLowerCase()
 
 /** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
 export function EarnTab({
@@ -94,9 +100,7 @@ export function EarnTab({
       />
     )
 
-  const deposits = [...data.investments]
-    .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
-    .sort((left, right) => right.suppliedUsd - left.suppliedUsd)
+  const deposits = openDeposits(data.investments)
 
   return (
     <div className="space-y-8">
@@ -121,7 +125,7 @@ export function EarnTab({
         ) : (
           <AccountTable columns={depositColumns(t)} actionLabel={t("Withdraw")}>
             {deposits.map((inv, index) => {
-              const marketId = inv.marketId ?? inv.symbol.toLowerCase()
+              const marketId = depositMarketId(inv)
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               return (

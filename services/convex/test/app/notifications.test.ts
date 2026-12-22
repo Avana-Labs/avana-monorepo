@@ -18,6 +18,7 @@ import { noteFirstSeen } from "../../convex/lib/membership"
 import { notifyForLog } from "../../convex/lib/notifications"
 import { alertSettingsFor, DEFAULT_ALERTS } from "../../convex/lib/preferences"
 import { activateReferral, attribute, codeOf } from "../../convex/lib/referrals"
+import { checkRewardsReady } from "../../convex/lib/redemption"
 import { awardPoints } from "../../convex/lib/rewards"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -191,7 +192,7 @@ describe("notification retention", () => {
 })
 
 describe("rewards ready", () => {
-  test("notifies once when points reach a step, again only after a redemption brings them below", async () => {
+  test("notifies once when points can be redeemed, and again only once a full discount has ended", async () => {
     const t = convexTest(schema, modules)
     await t.run(async (ctx) => {
       await noteFirstSeen(ctx, WALLET, Date.now() - 1000, "onchain")
@@ -200,8 +201,11 @@ describe("rewards ready", () => {
       await awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:c", points: 100, at: 3 })
     })
     expect((await notes(t)).map((r) => [r.kind, r.category])).toEqual([["rewards-ready", "rewards"]])
-    await t.withIdentity({ subject: WALLET }).mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })
+    await t.withIdentity({ subject: WALLET }).mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
+    // The 2 bps cap is full, so more points cannot be redeemed yet and nothing is announced.
     await t.run((ctx) => awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:d", points: 800, at: 4 }))
+    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(1)
+    await t.run((ctx) => checkRewardsReady(ctx, WALLET, Date.now() + 31 * 86_400_000))
     expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(2)
   })
 })

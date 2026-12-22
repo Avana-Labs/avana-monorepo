@@ -27,6 +27,8 @@ export const COMBO_LINE_COLORS: Record<ComboLineId, string> = {
 }
 
 export const COMBO_CHART_HEIGHT = 240
+/** Kept free right of the last point, so a line never runs into (or is cut by) the edge of the screen (S7-119). */
+export const COMBO_CHART_END_GAP = 16
 
 /** The bands of the chart: net value and health factor share the top, Supplied and Borrowed each get a thin lane. */
 function bands(width: number, height: number, shown: readonly ComboLineId[]): Record<ComboLineId, PlotBox> {
@@ -103,7 +105,8 @@ export function PortfolioComboChart({
 
   const visible = shown.filter((id) => series[id].length > 0)
   const plotHeight = height - footerInset
-  const box = bands(width, plotHeight, visible)
+  const plotWidth = width - COMBO_CHART_END_GAP
+  const box = bands(plotWidth, plotHeight, visible)
 
   const model = (() => {
     const usd = sharedUsdDomain(series.supplied, series.borrowed)
@@ -122,7 +125,7 @@ export function PortfolioComboChart({
     }
   })()
 
-  const hoverTime = hoverX == null ? null : domain.min + (hoverX / width) * (domain.max - domain.min)
+  const hoverTime = hoverX == null ? null : domain.min + (hoverX / plotWidth) * (domain.max - domain.min)
 
   // One update per frame: pointer events arrive faster than the screen draws, and each one re-rendered every path.
   const frame = useRef<number | null>(null)
@@ -132,15 +135,15 @@ export function PortfolioComboChart({
   }, [])
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    pendingX.current = Math.min(Math.max(event.clientX - rect.left, 0), rect.width)
-    const rectWidth = Math.max(rect.width, 1)
+    const plotEnd = Math.max(rect.width - COMBO_CHART_END_GAP, 1)
+    pendingX.current = Math.min(Math.max(event.clientX - rect.left, 0), plotEnd)
     if (frame.current != null) return
     frame.current = requestAnimationFrame(() => {
       frame.current = null
       const x = pendingX.current
       if (x == null) return
       setHoverX(x)
-      const time = domain.min + (x / rectWidth) * (domain.max - domain.min)
+      const time = domain.min + (x / plotEnd) * (domain.max - domain.min)
       const near = nearest(series.netValue, time)
       const value = valueOnLine(series.netValue, time)
       // The header reads the same figure as the dot on the line, with the nearest point's time.

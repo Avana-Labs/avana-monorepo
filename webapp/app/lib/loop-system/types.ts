@@ -99,11 +99,13 @@ export type LoopMarket = {
   maxLeverage: number
   /** Swap-fee APR of the market's band over the last 24 h (0..1). Donations are one-off and never part of it. */
   swapFeeApr: number
+  /** The swap-fee APR is the test network's stand-in (lib/market-fixtures). */
+  fixture?: boolean
   /** Donations to the pool over the last 24 h (USD): one-off, shown apart. */
   donations24hUsd: number
   /**
    * The headline Net APY (0..1): swap fees on the looped value minus borrow interest, at `targetLeverage`
-   * (`loopHeadline`). Never below the swap-fee APR.
+   * (`loopHeadline`): the figure `loopNetApy` gives at that leverage, as a review shows it.
    */
   netApyAtMax: number
   /** The leverage `netApyAtMax` is quoted at: the target health factor's, or 1 when levering does not pay. */
@@ -123,8 +125,6 @@ export type LoopHeroMetrics = {
   marketCount: number
   averageMaxApy: number
   averageMaxLeverage: number
-  /** Preview (M34): some market's Net APY in the average is its preview figure (`lib/preview-series`). */
-  preview?: boolean
 }
 
 /** One row of the explore table. */
@@ -134,10 +134,6 @@ export type LoopMarketRow = {
   category?: LoopCategory | null
   /** The pool's swap-fee APR (donations excluded), formatted. */
   swapFeeApr?: string
-  /** Preview (M34): the row's Net APY is its preview figure; the other two say its Fee APR and Borrow APY are too. */
-  preview?: boolean
-  previewFeeApr?: boolean
-  previewBorrowApy?: boolean
   /** Pool pair label ("USDC / USDT"): the collateral is the pledged NFT of this pool. */
   protocol: string
   protocolName?: string
@@ -202,8 +198,6 @@ export type LoopFeaturedMarket = {
   /** Net APY at max leverage, percent: the table's figure. */
   netApyPct: number
   series: LoopNetApySeries
-  /** Preview (M34): the line and figure are the market's preview (`lib/preview-series`), not its history yet. */
-  preview?: boolean
 }
 
 export type LoopPageData = {

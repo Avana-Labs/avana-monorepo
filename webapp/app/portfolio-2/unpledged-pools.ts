@@ -1,0 +1,76 @@
+"use client"
+
+import { useMemo } from "react"
+import { poolIdForRow } from "@/app/dashboard/dashboard-wallet-tab"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
+import { availableToBorrowUsd } from "@/app/lib/borrow-system/dashboard-selectors"
+import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import {
+  buildDashboardWalletBalanceRows,
+  selectDashboardWalletValueRows,
+  type DashboardWalletBalanceRow,
+} from "@/app/lib/swap-system/wallet-balances"
+
+/** An LP in the wallet that a market accepts, and what pledging it would let the wallet borrow. */
+export type UnpledgedPool = { row: DashboardWalletBalanceRow; marketId: string; borrowUsd: number }
+
+const usd6 = (value: number) => BigInt(Math.max(0, Math.round(value * 1_000_000)))
+const wadToNumber = (value: bigint) => Number(value) / 1e18
+
+/**
+ * What pledging `valueUsd` of LP into a market adds to "Available to borrow": the borrow form's own limits (a health
+ * factor of 1.10, within the borrowing power), so this figure, the form's Max and the pledged account agree. Null when
+ * the market is not loaded.
+ */
+export function pledgeBorrowUsd(
+  state: BorrowSystemState | undefined,
+  walletId: string,
+  marketId: string,
+  valueUsd: number,
+): number | null {
+  const market = state?.markets[marketId]
+  if (!state || !market || !(valueUsd > 0)) return null
+  if (state.accounts[walletId]) {
+    const now = availableToBorrowUsd(state, walletId, marketId)
+    return Math.max(0, availableToBorrowUsd(state, walletId, marketId, usd6(valueUsd)) - now)
+  }
+  const { collateralFactorWad, liquidationThresholdWad } = market.riskConfig
+  return borrowLimits({
+    liquidationValueUsd: valueUsd * wadToNumber(liquidationThresholdWad),
+    debtUsd: 0,
+    borrowPowerUsd: valueUsd * wadToNumber(collateralFactorWad),
+    liquidityUsd: null,
+  }).safeUsd
+}
+
+/** The wallet's LPs a loaded market accepts, the one that would unlock the most first. */
+export function unpledgedPools(
+  rows: readonly DashboardWalletBalanceRow[],
+  state: BorrowSystemState | undefined,
+  walletId: string,
+): UnpledgedPool[] {
+  return rows
+    .flatMap((row) => {
+      if (!row.isLpToken || row.unsupportedLp || row.priceUnavailable || !(row.valueUsd > 0)) return []
+      const marketId = poolIdForRow(row)
+      const borrowUsd = pledgeBorrowUsd(state, walletId, marketId, row.valueUsd)
+      return borrowUsd == null ? [] : [{ row, marketId, borrowUsd }]
+    })
+    .sort((left, right) => right.borrowUsd - left.borrowUsd || right.row.valueUsd - left.row.valueUsd)
+}
+
+/** The wallet's unpledged LPs, and what they could borrow together. */
+export function useUnpledgedPools(walletId: string | null | undefined): { pools: UnpledgedPool[]; borrowUsd: number } {
+  const balances = useConvexProductWalletBalances(walletId)
+  const priceFor = useCanonicalPriceFor()
+  const state = useBorrowSessionContextOptional()?.state
+  return useMemo(() => {
+    if (!walletId || !balances) return { pools: [], borrowUsd: 0 }
+    const rows = selectDashboardWalletValueRows(buildDashboardWalletBalanceRows({ walletId, balances, priceFor }))
+    const pools = unpledgedPools(rows, state, walletId)
+    return { pools, borrowUsd: pools.reduce((sum, pool) => sum + pool.borrowUsd, 0) }
+  }, [balances, priceFor, state, walletId])
+}

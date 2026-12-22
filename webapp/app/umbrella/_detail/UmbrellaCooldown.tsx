@@ -50,7 +50,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                 <div className="flex min-w-0 items-center gap-3">
                   <TokenIcon symbol={market.symbol} size="md" />
                   <div className="min-w-0">
-                    <div className={cn("truncate", LIST_TEXT_CLASS)}>
+                    <div className={cn("break-words", LIST_TEXT_CLASS)}>
                       {market.symbol} {t("reserve")}
                     </div>
                     <div className={cn("whitespace-nowrap", LIST_CAPTION_CLASS)}>{view.label}</div>

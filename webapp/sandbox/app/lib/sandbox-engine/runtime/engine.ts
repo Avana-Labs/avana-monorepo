@@ -13,7 +13,7 @@ import { resolveEngineFunction } from "./registry"
 export type ExternalResolver = (path: string, args: Record<string, unknown>) => Promise<unknown> | undefined
 
 export class SandboxEngine {
-  private listeners = new Set<() => void>()
+  private listeners = new Set<(mutation: string) => void>()
   private pendingJobs: Array<{ delayMs: number; path: string; args: Record<string, unknown> }> = []
   private mutationDepth = 0
   private chain: Promise<unknown> = Promise.resolve()
@@ -25,14 +25,15 @@ export class SandboxEngine {
     private readonly external: ExternalResolver = () => undefined,
   ) {}
 
-  subscribe(listener: () => void) {
+  /** `listener` hears the path of each mutation that wrote something. */
+  subscribe(listener: (mutation: string) => void) {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }
 
-  private notify() {
+  private notify(mutation: string) {
     this.version++
-    for (const listener of [...this.listeners]) listener()
+    for (const listener of [...this.listeners]) listener(mutation)
   }
 
   private auth = {
@@ -114,9 +115,10 @@ export class SandboxEngine {
     const path = typeof ref === "string" ? ref : getFunctionName(ref)
     const run = async () => {
       const jobsBefore = this.pendingJobs.length
+      const writesBefore = this.db.writes
       try {
         const result = await this.runMutationInner(path, args)
-        this.notify()
+        if (this.db.writes !== writesBefore) this.notify(path)
         this.flushJobs()
         return structuredClone(result)
       } catch (error) {

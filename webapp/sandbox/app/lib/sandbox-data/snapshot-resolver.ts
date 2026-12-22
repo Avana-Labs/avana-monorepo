@@ -100,10 +100,24 @@ const GLOBAL_FNS = new Set([
   "multiply.tokenParameters.listTokens",
 ])
 
+/** The Borrow and Lend lists are parts of the whole list, which the file holds once (they were half of its size). */
+const LIST_SCOPES: Record<string, readonly MarketScope[]> = {
+  "markets.listBorrowMarketSnapshots": ["pool", "asset"],
+  "markets.listLendMarketSnapshots": ["lend"],
+}
+
 let globalsPromise: Promise<Record<string, any>> | null = null
 function loadGlobals() {
   globalsPromise ??= import("./snapshot/globals.json").then((m: any) => m.default ?? m)
   return globalsPromise
+}
+
+/** Every Earn market's last 24 daily supply APYs, in one 21 KB file (scripts/build-sandbox-lend-tails.mjs). */
+export const LEND_APY_TAILS = "markets.getLendApyTails"
+let lendTailsPromise: Promise<Record<string, Array<{ t: string; v: number }>>> | null = null
+function loadLendTails() {
+  lendTailsPromise ??= import("./snapshot/lend-apy-tails.json").then((m: any) => m.default ?? m)
+  return lendTailsPromise
 }
 
 const marketCache = new Map<string, Promise<Record<string, any> | null>>()
@@ -202,6 +216,7 @@ export function isSnapshotPath(path: string) {
   const key = snapshotKey(path)
   return (
     GLOBAL_FNS.has(key) ||
+    key === LEND_APY_TAILS ||
     key in HERO_FN ||
     key in PER_MARKET ||
     key === "markets.getMarketSnapshot" ||
@@ -225,9 +240,14 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
   // its live /api/fx-rates feed instead of overriding it with stale rates.
   if (key === "fx.getFxRates") return null
   if (GLOBAL_FNS.has(key)) {
-    const value = (await loadGlobals())[key] ?? null
+    const globals = await loadGlobals()
+    const scopes = LIST_SCOPES[key]
+    if (scopes) return globals["markets.listMarketSnapshots"].filter((row: any) => scopes.includes(row.scope))
+    const value = globals[key] ?? null
     return key === "prices.getPriceSnapshot" || key === "prices.getPriceStatus" ? restampPrices(key, value) : value
   }
+
+  if (key === LEND_APY_TAILS) return loadLendTails()
 
   const heroScope = HERO_FN[key]
   if (heroScope) {

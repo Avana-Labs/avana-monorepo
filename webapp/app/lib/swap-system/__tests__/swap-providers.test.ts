@@ -190,6 +190,8 @@ describe("CoW config from the manifest", () => {
     expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 10).partnerFee()).toEqual({ volumeBps: 10, recipient: RECIPIENT })
     expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 250).partnerFee()).toEqual({ volumeBps: 100, recipient: RECIPIENT })
     expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 0).partnerFee()).toBeNull()
+    // A member's rate with a tenth of a bps: CoW counts whole bps, so it is charged as 9.
+    expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 9.8).partnerFee()).toEqual({ volumeBps: 9, recipient: RECIPIENT })
     expect(cowSwapConfig({ ...contracts, feeRecipient: null }, SWAP_ASSETS, () => 10).partnerFee()).toBeNull()
   })
 })

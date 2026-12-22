@@ -3,7 +3,7 @@
 // Deployment check of a release manifest against the chain (script/README.md "Verification before
 // contracts/deployments/verified/"): every code hash, the runtime code of every Avana contract against the release build with
 // immutables masked (TEST-134), the immutable wiring of each integration's core stack, every market against the
-// RiskModule (two per pool, same LTV, fixed band), the keeper registry, and the Avana AccessManager's admin and the
+// RiskModule (same LTV, fixed band, and the pool routes to its newest row of each kind), the keeper registry, and the Avana AccessManager's admin and the
 // deployer's renunciation replayed from its role events.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -24,6 +24,22 @@ const GRANTED = parseAbiItem("event RoleGranted(uint64 indexed roleId, address i
 const REVOKED = parseAbiItem("event RoleRevoked(uint64 indexed roleId, address indexed account)");
 /** OpenZeppelin AccessManager's ADMIN_ROLE. */
 const ADMIN_ROLE = 0n;
+
+type ManifestMarket = ReleaseManifest["markets"][number];
+
+/**
+ * Whether a market row agrees with where its pool routes (`RiskModule.marketsOf`, the id of the row's kind): it is the
+ * routed market, or it is a Custom range market the pool was listed again over, and the manifest has the row of the
+ * newer market that holds the route. The older market stays active for the positions in it.
+ */
+export function routedMarketCheck(markets: readonly ManifestMarket[], mk: ManifestMarket, routed: bigint): { ok: boolean; detail: string } {
+  if (routed === BigInt(mk.marketId)) return { ok: true, detail: "" };
+  const newer =
+    mk.kind === "custom-range" && routed > BigInt(mk.marketId)
+      ? markets.find((k) => k.integrationId === mk.integrationId && k.kind === mk.kind && k.pool.toLowerCase() === mk.pool.toLowerCase() && BigInt(k.marketId) === routed)
+      : undefined;
+  return newer ? { ok: true, detail: `replaced by market ${newer.marketId}` } : { ok: false, detail: `the pool routes to market ${routed}` };
+}
 
 /** Current members of every role of an OpenZeppelin AccessManager, replayed from its role events since `fromBlock`. */
 async function managerRoles(client: PublicClient, manager: Address, fromBlock: number): Promise<Map<bigint, Set<string>>> {
@@ -155,7 +171,7 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
     add(`FlashLiquidator ${f.address} POOL`, same(await read(f.address, "POOL"), m.aave.v3Pool.address));
   }
 
-  // Markets: each matches the RiskModule's record, and each pool's pair is Full + Custom with one LTV.
+  // Markets: each matches the RiskModule's record, and each pool routes to its Full range row and its newest Custom row.
   for (const mk of m.markets) {
     const tag = `market ${mk.marketId} (${mk.name})`;
     const x = m.avana.integrations.find((i) => i.integrationId === mk.integrationId);
@@ -174,7 +190,8 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
       `${kind} [${r.bandLower}, ${r.bandUpper}] ltv ${r.ltvBps}`);
     add(`${tag} active`, r.active ? true : "pending", r.active ? "" : "activated by 09_ListMarkets activate, not run yet");
     const pair = await client.readContract({ address: x.riskModule.address, abi: riskModuleAbi, functionName: "marketsOf", args: [mk.pool] });
-    add(`${tag} pool's ${mk.kind} market`, (mk.kind === "full-range" ? pair.fullRange : pair.customRange) === BigInt(mk.marketId));
+    const route = routedMarketCheck(m.markets, mk, mk.kind === "full-range" ? pair.fullRange : pair.customRange);
+    add(`${tag} pool's ${mk.kind} market`, route.ok, route.detail);
   }
   // Routers: code, the fee source (one of the manifest's RiskModules), Permit2, the 25 bps cap and the swap allowlist.
   if (m.routers) {

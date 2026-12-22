@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
@@ -13,10 +13,11 @@ import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
+import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
-import { EarnTab } from "./tabs/earn-tab"
+import { depositMarketId, EarnTab, openDeposits } from "./tabs/earn-tab"
 import { LoopTab } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
 import { usePortfolioFigures } from "./use-portfolio-figures"
@@ -48,7 +49,8 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
-  const { lend, borrow, loops, wallet, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
+  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
+    usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -61,7 +63,14 @@ export function Portfolio2Client() {
       lowestHealthFactor: figures.lowestHealthFactor,
     },
     historyLabel,
+    figuresSettled,
   )
+
+  // The phone bar's actions follow the wallet's own positions (C23).
+  const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
+  const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
+  const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
+  const deposits = useMemo(() => openDeposits(lend.data.investments).map(depositMarketId), [lend.data.investments])
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
   // four figures).
@@ -113,7 +122,7 @@ export function Portfolio2Client() {
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
-                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} />
+                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} unpledged={unpledged.pools} />
               ) : (
                 <LoopTab loops={loops} />
               )}
@@ -128,6 +137,17 @@ export function Portfolio2Client() {
           <LearnSection />
         </div>
       </div>
+      {/* A phone's one bar: the open tab's main action and Manage, pinned as on the detail pages; no row has a button. */}
+      <PortfolioPhoneBarSpace />
+      <PortfolioPhoneBar
+        tab={tab}
+        borrowGroups={borrow.groups}
+        pledgeable={pledgeable}
+        loops={loops.rows}
+        loopable={loopable}
+        deposits={deposits}
+        depositable={depositable}
+      />
     </>
   )
 }

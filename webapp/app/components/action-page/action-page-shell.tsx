@@ -38,7 +38,7 @@ export function ActionPageShell({
   hideTitle = false,
   hideClose = false,
   flowHeaderStage,
-  flowHeaderHasSelectStep = true,
+  flowHeaderHasSelectStep,
   onClose,
   closeHref,
   children,

@@ -53,7 +53,7 @@ export function LoopDebtAssetSelector({
         </button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex w-full max-w-[440px] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent className="flex w-full max-w-[380px] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b border-border px-5 pb-3 pt-4 text-left">
             <DialogTitle className="text-[14px] font-normal leading-5">{t("Select debt asset")}</DialogTitle>
           </DialogHeader>

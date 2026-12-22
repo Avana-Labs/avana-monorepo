@@ -10,6 +10,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { planBorrowWalletSteps, type BorrowChain } from "@/app/lib/borrow-system/chain-execution"
 import type { RouterAddresses } from "@/app/lib/routers/router-addresses"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
 
 /**
@@ -60,6 +61,53 @@ function blocked(intent: TransactionIntent, reason: string): TransactionPreview 
   }
 }
 
+/** The token's symbol: a listed pool token's own, else the tail of its debt reserve's slug. */
+function symbolIn(refs: ChainBorrowRefs, chainId: number, token: Address): string | undefined {
+  const lower = token.toLowerCase()
+  for (const market of refs.markets ?? []) {
+    if (market.chainId !== chainId) continue
+    const index = market.tokens?.findIndex((entry) => entry.toLowerCase() === lower) ?? -1
+    const symbol = index >= 0 ? market.tokenSymbols?.[index] : undefined
+    if (symbol) return symbol
+  }
+  // A debt reserve's slug is Spoke-scoped and ends with its token ("chain-31337-uni-v3-stable-usdc"): name the token.
+  const reserve = refs.debtReserves.find((r) => r.chainId === chainId && r.asset.toLowerCase() === lower)
+  const tail = reserve?.assetSlug.split("-").at(-1)
+  return tail ? tail.toUpperCase() : undefined
+}
+
+/** The fees of a planned action in the tokens it pays them in: a borrow that pledges first pays both (S7-54). */
+function planFees(refs: ChainBorrowRefs, plan: Awaited<ReturnType<typeof planCurrentBorrowAction>>): TokenFigure[] {
+  const figure = (reserve: ChainBorrowRefs["debtReserves"][number] | undefined, fee: bigint): TokenFigure[] => {
+    if (!reserve || fee <= 0n) return []
+    const amount = Number(fee) / 10 ** reserve.decimals
+    return [
+      {
+        symbol: symbolIn(refs, plan.chainId, reserve.asset as Address) ?? "",
+        amount,
+        usd: (amount * Number(reserve.priceUsd8 ?? "0")) / 1e8,
+      },
+    ]
+  }
+  const inSpoke = refs.debtReserves.filter((r) => r.chainId === plan.chainId && r.spoke.toLowerCase() === plan.spoke.toLowerCase())
+  const byId = (id: bigint) => inSpoke.find((r) => BigInt(r.reserveId) === id)
+  const { call, pledge } = plan
+  return [
+    ...(pledge ? figure(byId(pledge.feeReserveId), pledge.fee) : []),
+    ...(call.kind === "pledge" || call.kind === "withdrawCollateral" ? figure(byId(call.feeReserveId), call.fee) : []),
+    ...(call.kind === "borrow" || call.kind === "repay" ? figure(byId(call.reserveId), call.fee) : []),
+  ].filter((fee) => fee.symbol)
+}
+
+/** The tokens a part Remove returns, in pool-token order. */
+function planReceives(plan: Awaited<ReturnType<typeof planCurrentBorrowAction>>): TokenFigure[] {
+  return (plan.received ?? []).flatMap((units, i) => {
+    const symbol = plan.market.tokenSymbols?.[i]
+    const decimals = plan.market.tokenDecimals?.[i]
+    return symbol && decimals !== undefined ? [{ symbol, amount: Number(units) / 10 ** decimals, usd: 0 }] : []
+  })
+}
+
 /**
  * The wallet prompts of a planned action (`planBorrowWalletSteps`), its tokens named by their debt reserve. Best effort:
  * null when they cannot be read, and the review then lists none.
@@ -72,20 +120,7 @@ async function previewWalletSteps(
 ): Promise<WalletStep[] | null> {
   const chain = deps.chain(plan.chainId)
   if (!chain || !isAddress(owner)) return null
-  const symbolOf = (token: Address) => {
-    const lower = token.toLowerCase()
-    // A listed pool token carries its own symbol ("USDC").
-    for (const market of refs.markets ?? []) {
-      if (market.chainId !== plan.chainId) continue
-      const index = market.tokens?.findIndex((entry) => entry.toLowerCase() === lower) ?? -1
-      const symbol = index >= 0 ? market.tokenSymbols?.[index] : undefined
-      if (symbol) return symbol
-    }
-    // A debt reserve's slug is Spoke-scoped and ends with its token ("chain-31337-uni-v3-stable-usdc"): name the token.
-    const reserve = refs.debtReserves.find((r) => r.chainId === plan.chainId && r.asset.toLowerCase() === lower)
-    const tail = reserve?.assetSlug.split("-").at(-1)
-    return tail ? tail.toUpperCase() : undefined
-  }
+  const symbolOf = (token: Address) => symbolIn(refs, plan.chainId, token)
   try {
     return await planBorrowWalletSteps({
       chain,
@@ -124,6 +159,8 @@ export async function previewBorrowOnChain(
       before,
       after,
       ...(walletSteps ? { walletSteps } : {}),
+      fees: planFees(refs, plan),
+      receives: planReceives(plan),
     }
   } catch (error) {
     if (error instanceof CurrentActionError && error.before) {

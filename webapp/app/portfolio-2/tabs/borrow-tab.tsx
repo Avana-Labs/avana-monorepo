@@ -6,6 +6,7 @@ import { ASSET_ICON_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -17,7 +18,9 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } from "../lp-account-model"
-import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import type { UnpledgedPool } from "../unpledged-pools"
+import { useBandMarkets } from "../use-band-markets"
 import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
 import { GroupTitle, SpokeGroupSection } from "./group-primitives"
@@ -40,10 +43,14 @@ import {
   shortPct,
   type LpTableColumn,
 } from "./lp-table"
+import { PhonePositionCard, useIsPhone } from "./phone-list"
+import { PoolsTable } from "./pool-rows"
 import { SpokeTabLoading } from "./tab-loading"
+import { walletPoolFacts } from "./wallet-tab-model"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
+const NO_POOLS: readonly UnpledgedPool[] = []
 
 function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
@@ -93,14 +100,14 @@ export function borrowTabTotals(groups: readonly BorrowSpokeGroup[]) {
 }
 
 /** The Borrow tab's four figures over every group. */
-function BorrowTabStats({ groups }: { groups: readonly BorrowSpokeGroup[] }) {
+function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGroup[]; className?: string }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { summary } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const totals = borrowTabTotals(groups)
   return (
-    <div className={TAB_STATS_GRID_CLASS}>
+    <div className={cn(TAB_STATS_GRID_CLASS, className)}>
       <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
       <TabStat label={t("Total debt")} value={m(summary(totals.borrowedUsd))} />
       <TabStat label={t("Available to borrow")} value={m(summary(totals.availableUsd))} />
@@ -113,33 +120,78 @@ function BorrowTabStats({ groups }: { groups: readonly BorrowSpokeGroup[] }) {
 }
 
 /** Borrow: four figures, as the Earn tab opens, then one group per Spoke, its accounts in the /borrow list table (P23). */
-export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
+export function BorrowTab({
+  groups,
+  loaded,
+  unpledged = NO_POOLS,
+}: {
+  groups: BorrowSpokeGroup[]
+  loaded: boolean
+  /** The wallet's LPs it could pledge, with what each would let it borrow (S7-91). */
+  unpledged?: readonly UnpledgedPool[]
+}) {
   const { t } = useTranslation()
   const undeployed = useNetworkModeUndeployed()
   if (!loaded && !undeployed)
     return (
       <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} stats={BORROW_TAB_STATS} />
     )
+  const accountCount = groups.reduce((sum, group) => sum + group.accounts.length, 0)
   return (
     <div className="space-y-8">
-      <BorrowTabStats groups={groups} />
-      {groups.length === 0 ? (
-        <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
-      ) : (
-        // 64px between groups, a step past /borrow's 40px, so each reads as its own table.
-        <div className="space-y-16">
-          {groups.map((group) => (
-            <BorrowSpokeGroup key={group.spokeId} group={group} />
-          ))}
-        </div>
-      )}
+      {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
+      <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
+      {/* 64px between groups, a step past /borrow's 40px, so each reads as its own table. */}
+      <div className="space-y-16 max-md:space-y-10">
+        {groups.length === 0 && unpledged.length === 0 ? (
+          <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
+        ) : null}
+        {groups.map((group) => (
+          <BorrowSpokeGroup key={group.spokeId} group={group} />
+        ))}
+        {unpledged.length > 0 ? <AvailableToPledge pools={unpledged} /> : null}
+      </div>
     </div>
+  )
+}
+
+/** The wallet's LPs it can pledge here, as Earn lists its deposits and Loop its markets (S7-91). */
+function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { summary } = useCurrency()
+  const markets = useBorrowSessionContextOptional()?.state.markets
+  const bands = useBandMarkets(true)
+  const total = pools.reduce((sum, pool) => sum + pool.borrowUsd, 0)
+  return (
+    <section data-testid="portfolio2-available-to-pledge">
+      <ListHeading
+        title={t("Available to pledge")}
+        note={t("Borrow up to {amount}").replace("{amount}", showDollarAmounts ? summary(total) : MASK)}
+      />
+      <PoolsTable
+        entries={pools.map(({ row, borrowUsd }) => ({ row, borrowUsd, facts: walletPoolFacts(row, { markets, bands }) }))}
+        returnHref={RETURN_HREF}
+        showBorrow
+      />
+    </section>
   )
 }
 
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
   // Always open, no status pill or fold chevron (Josue, 21 Dec): only each row's chevron opens its card.
+  const phone = useIsPhone()
+  if (phone)
+    return (
+      <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
+        <ul className="divide-y divide-border">
+          {group.accounts.map((block) => (
+            <BorrowAccountRow key={block.accountId} block={block} phone />
+          ))}
+        </ul>
+      </SpokeGroupSection>
+    )
   return (
     <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
       <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
@@ -156,7 +208,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
  * debt, then one Borrow button and the chevron that opens its card: health, collateral factor, how much of its limit
  * the debt uses, its fee and borrow APRs, the bar, and a sentence on its year of fees and interest.
  */
-function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
+function BorrowAccountRow({ block, phone = false }: { block: BorrowAccountBlock; phone?: boolean }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -194,6 +246,34 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   const menuHrefs = poolMenuHrefs(block.accountId)
   // The row's one button, Borrow, and its "⋯" menu of the account's other actions: in the row from md, in the
   // card on a phone (the same pair at every width).
+  const icon = (
+    // DS1's 32px overlapped pair.
+    <AssetPairIcons
+      first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+      second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+    />
+  )
+  if (phone) {
+    // S7-120: health on top, each figure once and one bar. No buttons (C23): the card opens its pool's page, and the
+    // page's pinned bar holds Borrow and Manage.
+    return (
+      <PhonePositionCard
+        icon={icon}
+        title={label.pair}
+        venue={pool.venue}
+        detail={formatLpPoolDetail(label.detail, t)}
+        healthFactor={hasDebt ? block.healthFactor : null}
+        figures={[
+          { label: t("Collateral"), value: unpriced ? t("Price unavailable") : m(exact(block.collateralUsd)) },
+          { label: t("Debt"), value: m(exact(block.borrowedUsd)) },
+          { label: t("Available"), value: unpriced ? "—" : m(exact(block.availableUsd)) },
+        ]}
+        usage={figures}
+        liquidationThresholdPct={liquidationThresholdPct}
+        href={`/borrow/markets/${pool.id}`}
+      />
+    )
+  }
   const rowBorrow = (
     <AccountAction
       href={borrowMoreHref(block.accountId)}
@@ -224,13 +304,7 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
     <LpTableRow
       asset={
         <LpAssetCell
-          icon={
-            // DS1's 32px overlapped pair.
-            <AssetPairIcons
-              first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
-              second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
-            />
-          }
+          icon={icon}
           pair={label.pair}
           venue={pool.venue}
           detail={formatLpPoolDetail(label.detail, t)}
@@ -242,12 +316,9 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
           key="collateral"
           label={t("Collateral")}
           value={unpriced ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          // Collateral × collateral factor − debt, never below 0: the room the Used tag and the bar leave.
-          caption={
-            unpriced || figures.availableUsd == null
-              ? undefined
-              : `${m(summary(figures.availableUsd))} ${t("available")}`
-          }
+          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (S7-120: the
+          // row read $1,584 beside $1,260).
+          caption={unpriced ? undefined : `${m(summary(block.availableUsd))} ${t("available")}`}
         />,
         <LpFigure key="debt" label={t("Debt")} value={hasDebt ? m(exact(block.borrowedUsd)) : "—"} />,
       ]}
@@ -287,8 +358,6 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
             />
           }
           summary={summaryText}
-          // Only on a phone (the row has no button there): the same Borrow and "⋯" menu.
-          actions={rowBorrow}
         />
       }
     />

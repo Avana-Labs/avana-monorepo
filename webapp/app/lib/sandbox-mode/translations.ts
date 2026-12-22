@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { tenureDiscountBps } from "@/convex/lib/fees"
+import { roundBps, tenureDiscountBps } from "@/convex/lib/fees"
 import { DEFAULT_REDEMPTION } from "@/convex/lib/redemptionRules"
 import { sandboxCollateralMarketDocs } from "./collateral-bands"
 
@@ -18,8 +18,6 @@ export type SandboxReadContext = {
 
 type Translation = (args: Record<string, any>, ctx: SandboxReadContext) => Promise<unknown> | unknown
 
-const SPARKLINE_POINTS = 24
-
 /** What the rewards reads answer before the engine has (a server render) or when it cannot. */
 const NO_POINTS = {
   earnedPoints: 0,
@@ -33,22 +31,14 @@ const NO_PAGE = { page: [], isDone: true, continueCursor: "" }
 const NO_REFERRALS = { code: null, invited: 0, active: 0, invitees: [] }
 
 export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
-  /** Lend list sparklines: the tail of each market's supply-APY history. */
+  /** Lend list sparklines: the tail of each market's supply-APY history, from the one small file that holds them all. */
   "markets:getLendSparklines": async ({ slugs }, ctx) => {
-    const rows = await Promise.all(
-      ((slugs as string[]) ?? []).map(async (slug) => {
-        const series = await ctx.read("markets:getLendHeroSeries", { slug, metric: "apy", range: "1M" })
-        const points = (series?.points ?? []) as Array<{ t: string; v: number }>
-        const tail = points.slice(-SPARKLINE_POINTS)
-        if (tail.length === 0) return null
-        return {
-          slug,
-          points: tail.map((point) => point.v),
-          timestamps: tail.map((point) => Date.parse(`${point.t}T00:00:00Z`)),
-        }
-      }),
-    )
-    return rows.filter(Boolean)
+    const tails = (await ctx.read("markets:getLendApyTails", {})) as Record<string, Array<{ t: string; v: number }>> | null
+    return ((slugs as string[]) ?? []).flatMap((slug) => {
+      const tail = tails?.[slug]
+      if (!tail?.length) return []
+      return [{ slug, points: tail.map((point) => point.v), timestamps: tail.map((point) => Date.parse(`${point.t}T00:00:00Z`)) }]
+    })
   },
 
   // On-chain deployment reads: Sandbox actions never reach a router or the chain.
@@ -101,9 +91,9 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     if (!(Number.isFinite(firstLoginAt) && firstLoginAt > 0)) return null
     const points = await ctx.read("sandbox/rewards:getPoints", { wallet }).catch(() => null)
     const held = Array.isArray(points?.activeRedemptions)
-      ? points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0)
+      ? roundBps(points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0))
       : 0
-    return { sinceMs: firstLoginAt, discountBps: tenureDiscountBps(firstLoginAt, Date.now()) + held }
+    return { sinceMs: firstLoginAt, discountBps: roundBps(tenureDiscountBps(firstLoginAt, Date.now()) + held) }
   },
   /**
    * The band markets of the Sandbox Borrow pools: a Full range and a Custom range market per pool, built from the

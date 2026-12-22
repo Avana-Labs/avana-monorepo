@@ -50,7 +50,6 @@ describe("chainReceiptView", () => {
       tone: "confirmed",
       statusLabel: "Confirmed",
       title: "Borrow successful",
-      description: "2,000 GHO processed.",
       symbol: "GHO",
       amountRowLabel: "Borrow",
       amountLabel: "2,000 GHO",
@@ -91,7 +90,6 @@ describe("chainReceiptView", () => {
     })
     expect(view(mined, swap)).toMatchObject({
       title: "Swap successful",
-      description: "1 ETH swapped for 2,900 USDC.",
       amountRowLabel: "Sold",
       amountLabel: "1 ETH",
       amountUsd: 3_000,

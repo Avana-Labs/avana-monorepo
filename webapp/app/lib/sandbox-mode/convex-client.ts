@@ -3,6 +3,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getFunctionName } from "convex/server"
 import type { ConvexReactClient } from "convex/react"
+import { startTransition } from "react"
+import { sameValue } from "@/app/lib/same-value"
+import { applyTogether } from "@sandbox/app/lib/sandbox-runtime/live-reads"
 import { reportSandboxFailure } from "./session-signals"
 
 /**
@@ -58,23 +61,25 @@ class SandboxConvexClient {
     readsModule()
       .then(({ sandboxQuery }) => sandboxQuery(entry.name, entry.args))
       .then(
-        (value) => {
-          if (ticket !== entry.ticket) return
-          entry.value = value
-          entry.error = undefined
-          entry.loaded = true
-          for (const listener of [...entry.listeners]) listener()
-        },
+        (value) => applyTogether(() => this.answer(entry, ticket, value)),
         (error) => {
           if (ticket !== entry.ticket) return
           // A read the Sandbox cannot answer stays empty rather than breaking the page.
           console.warn(`[sandbox] ${entry.name} failed`, error)
-          entry.value = null
-          entry.error = undefined
-          entry.loaded = true
-          for (const listener of [...entry.listeners]) listener()
+          applyTogether(() => this.answer(entry, ticket, null))
         },
       )
+  }
+
+  private answer(entry: Entry, ticket: number, value: unknown) {
+    if (ticket !== entry.ticket || (entry.loaded && sameValue(entry.value, value))) return
+    entry.value = value
+    entry.error = undefined
+    entry.loaded = true
+    // In small steps, as the Sandbox's own reads (sandbox-runtime/react.tsx).
+    startTransition(() => {
+      for (const listener of [...entry.listeners]) listener()
+    })
   }
 
   private entryFor(name: string, args: Record<string, unknown>): Entry {

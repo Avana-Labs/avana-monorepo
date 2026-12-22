@@ -17,6 +17,7 @@ import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
+import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 
 // Guest-session failures in plain words; the route's 429 is a real per-network budget, 503 means
 // the shared limiter is unavailable. Never surface the raw status code.
@@ -31,6 +32,8 @@ type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 const askAIConvexClient = convexUrl && /^https?:\/\//.test(convexUrl) ? new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS) : null
+// A hidden tab gives its socket back after five minutes (park-hidden-socket.ts).
+if (askAIConvexClient) parkWhileHidden(askAIConvexClient)
 
 /** The client Ask AI's calls go to, as the boundary below picks it: the page's on a deployed chain with a wallet session, else Ask's own. */
 export function askAIBackendClient(): ConvexReactClient | null {

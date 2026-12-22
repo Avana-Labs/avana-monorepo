@@ -60,7 +60,7 @@ describe("Ask AI optimistic turn", () => {
 
     expect(screen.getByText("What is Bitcoin price now?")).toBeInTheDocument()
     expect(screen.getAllByText("What is Bitcoin price now?")).toHaveLength(1)
-    expect(enqueue).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1))
     await act(async () => resolveEnqueue({ turnId: "turn-test", promptMessageId: "message-test" }))
   })
 

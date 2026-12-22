@@ -67,8 +67,13 @@ function finiteFigures(figures: HistoryFigures): HistoryFigures | null {
  * reload draws the same past and later actions move only today's point). Pending until those figures have loaded:
  * the chart never shows its "no history" note in Sandbox.
  */
-function useSandboxHistory(walletId: string, figures: HistoryFigures, label: (time: number) => string): PortfolioHistory {
-  const ready = useFiguresReady(walletId)
+function useSandboxHistory(
+  walletId: string,
+  figures: HistoryFigures,
+  label: (time: number) => string,
+  figuresSettled: boolean,
+): PortfolioHistory {
+  const ready = useFiguresReady(walletId) && figuresSettled
   const [anchor, setAnchor] = useState<{ at: number; figures: HistoryFigures } | null>(() => readSandboxAnchor(walletId))
   const latest = useRef(figures)
   latest.current = figures
@@ -89,7 +94,7 @@ function useSandboxHistory(walletId: string, figures: HistoryFigures, label: (ti
     return () => window.clearTimeout(timer)
   }, [anchor, ready, walletId])
   const [points, setPoints] = useState<FigurePoint[]>(() => readSandboxPoints(walletId))
-  useRecordPoints(ready && anchor !== null, figures, anchor, (point) => {
+  useRecordPoints(ready && anchor !== null, figures, points.at(-1) ?? anchor, (point) => {
     setPoints((current) => {
       const next = [...current, point].slice(-MAX_SANDBOX_POINTS)
       try {
@@ -178,11 +183,16 @@ function readSandboxAnchor(walletId: string): { at: number; figures: HistoryFigu
  * Chain mode: the wallet's snapshots (Convex `wallet.snapshots`), recorded here after every change and hourly from the
  * figures the headline shows once every one of them has loaded, and the accounts' daily debt for Borrowed.
  */
-function useChainHistory(walletId: string, figures: HistoryFigures, label: (time: number) => string): PortfolioHistory {
+function useChainHistory(
+  walletId: string,
+  figures: HistoryFigures,
+  label: (time: number) => string,
+  figuresSettled: boolean,
+): PortfolioHistory {
   const borrow = useBorrowHistory(walletId, label)
   // `hasConvexClient` is a build-time constant: every render takes the same branch.
   if (!hasConvexClient) return { history: { ...EMPTY_HISTORY, borrowed: borrow.borrowed }, pending: borrow.loading }
-  return useSnapshotHistory(walletId, figures, label, borrow)
+  return useSnapshotHistory(walletId, figures, label, borrow, figuresSettled)
 }
 
 function useSnapshotHistory(
@@ -190,6 +200,7 @@ function useSnapshotHistory(
   figures: HistoryFigures,
   label: (time: number) => string,
   borrow: { borrowed: ComboSeries["borrowed"]; loading: boolean },
+  figuresSettled: boolean,
 ): PortfolioHistory {
   const { isAuthenticated } = useConvexAuth()
   const wallet = isAddress(walletId) ? walletId.toLowerCase() : null
@@ -197,7 +208,7 @@ function useSnapshotHistory(
     | SnapshotRow[]
     | undefined
   const record = useMutation(api.wallet.snapshots.record)
-  const ready = useFiguresReady(walletId)
+  const ready = useFiguresReady(walletId) && figuresSettled
   useRecordPoints(Boolean(wallet) && isAuthenticated && ready, figures, wallet ? recordedPoint(wallet) : null, async (point) => {
     if (!wallet) return
     await record({ wallet, ...point.figures })
@@ -235,6 +246,10 @@ export function usePortfolioHistory(
   walletId: string,
   figures: HistoryFigures,
   label: (time: number) => string,
+  /** False while any part of `figures` is still loading: nothing is recorded then, or the chart keeps a false point. */
+  figuresSettled = true,
 ): PortfolioHistory {
-  return isSandboxPage() ? useSandboxHistory(walletId, figures, label) : useChainHistory(walletId, figures, label)
+  return isSandboxPage()
+    ? useSandboxHistory(walletId, figures, label, figuresSettled)
+    : useChainHistory(walletId, figures, label, figuresSettled)
 }

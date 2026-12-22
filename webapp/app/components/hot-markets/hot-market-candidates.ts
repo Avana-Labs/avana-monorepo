@@ -1,3 +1,4 @@
+import { withLendFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
@@ -26,6 +27,12 @@ export type MarketSnapshotRowLike = {
   rewardsApyPct?: number
   suppliedUsd: number
   tvlUsd: number
+  chainId?: number
+  borrowedUsd?: number
+  availableUsd?: number
+  utilizationPct?: number
+  borrowAprPct?: number
+  reserveFactorPct?: number
 }
 
 /**
@@ -34,8 +41,14 @@ export type MarketSnapshotRowLike = {
  * a pool's fee APY over its TVL. Every listed row is live, as the sessions read it.
  */
 export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], priceFor: PriceFor): HotMarketCandidate[] {
-  return rows.flatMap((row): HotMarketCandidate[] => {
-    if (row.scope === "lend") {
+  return rows.flatMap((stored): HotMarketCandidate[] => {
+    if (stored.scope === "lend") {
+      const row = withLendFixture({
+        ...stored,
+        borrowedUsd: stored.borrowedUsd ?? 0,
+        availableUsd: stored.availableUsd ?? stored.suppliedUsd,
+        utilizationPct: stored.utilizationPct ?? 0,
+      })
       const symbol = row.symbol?.trim() || row.slug.toUpperCase()
       return [
         {
@@ -49,10 +62,12 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           depegged: hasDepeggedToken([symbol], priceFor),
           iconSymbols: [symbol],
           href: `/lend/markets/${row.slug}`,
+          ...(row.fixture ? { fixture: true } : {}),
         },
       ]
     }
-    if (row.scope === "pool") {
+    if (stored.scope === "pool") {
+      const row = withPoolFixture(stored)
       const symbols = (row.visuals ?? []).map((visual) => visual.symbol)
       return [
         {
@@ -65,6 +80,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           depegged: hasDepeggedToken(symbols, priceFor),
           iconSymbols: symbols.slice(0, 2),
           href: `/borrow/markets/${row.slug}`,
+          ...(row.fixture ? { fixture: true } : {}),
         },
       ]
     }
@@ -140,6 +156,7 @@ export function loopCandidate(market: LoopMarket, priceFor: PriceFor): HotMarket
     depegged: hasDepeggedToken([market.token0.symbol, market.token1.symbol, market.debt.symbol], priceFor),
     iconSymbols: [market.token0.symbol, market.token1.symbol],
     href: loopMarketHref(market),
+    ...(market.fixture ? { fixture: true } : {}),
   }
 }
 

@@ -1,6 +1,7 @@
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import {
   domainSeparator,
+  maxUint256,
   encodeFunctionData,
   parseAbi,
   parseSignature,
@@ -21,14 +22,14 @@ import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-st
  * 1. every token's router allowance covers its legs: no signature;
  * 2. every token's Permit2 allowance covers its legs: one Permit2 `PermitBatchTransferFrom` for the router;
  * 3. every short token has EIP-2612: its own `permit` for the router, for exactly its total;
- * 4. otherwise each token without a Permit2 allowance is approved to Permit2 for exactly its total, then 2.
+ * 4. otherwise each token without a Permit2 allowance is approved to Permit2 once (the maximum, as Uniswap does), then 2:
+ *    the approval never repeats, and every later action is one Permit2 signature plus one transaction.
  *
  * With Settings → One approval per token on, a short token is instead approved to the router for exactly this
- * call's total: one transaction, no signature. The app never approves an unlimited amount.
+ * call's total: one transaction, no signature. Only Permit2 is ever approved for the maximum, never the router.
  *
- * A wallet that sends atomic batches (`RouterWallet.batch`, atomic-batch.ts) takes path 1 for every call: each short
- * token's `approve(router, …)` (exactly its total, never max) is queued and goes out in the same
- * batch as the router call, so the action is one wallet prompt and no signature.
+ * No action is ever sent as a wallet batch (`wallet_sendCalls`): every batch made wallets warn "multiple transactions
+ * … could transfer assets" (S7-54, S7-58), so each action is its signatures plus one transaction.
  */
 
 export type PullLeg = { token: Address; amount: bigint }
@@ -71,10 +72,10 @@ export type RouterChain = RouterReads & {
   /** `eth_call` from `account`: the return data, or the revert. */
   call(args: { account: Address } & RouterCall): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown }>
   /**
-   * `eth_simulateV1` of `calls` in order from `account`: the last call's return data, or the first revert. Null when the
+   * `eth_simulateV1` of `calls` in order from `account`: the last call's return data and the gas of them all, or the first revert. Null when the
    * node cannot simulate a batch.
    */
-  simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown } | null>
+  simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex; gasUsed?: bigint } | { ok: false; error: unknown } | null>
   /**
    * Waits, for a bounded time, until `account` has no transaction of its own left to be mined. A call simulated while
    * one is pending is simulated on the state before it, and can revert on the state after it (check 112).
@@ -85,26 +86,12 @@ export type RouterChain = RouterReads & {
   waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>
 }
 
-/** A wallet's atomic batch (EIP-5792 `wallet_sendCalls`, see atomic-batch.ts). */
-export type AtomicBatch = {
-  /** The action's setup calls, in order: `sendRouterCall` sends them before the router call, in one batch. */
-  queued: RouterCall[]
-  /** Cleanup calls sent right after the router call in the same batch (the position manager's revocation). */
-  after?: RouterCall[]
-  /** Sends `calls` as one atomic batch, one wallet prompt; resolves with the batch id. */
-  sendCalls(calls: readonly RouterCall[]): Promise<string>
-  /** Waits for the batch (`wallet_getCallsStatus`): its status and the hashes of its transactions, in order. */
-  waitForCalls(id: string): Promise<{ status: "success" | "reverted"; hashes: Hex[] }>
-}
-
 /** The connected wallet on the call's chain. */
 export type RouterWallet = {
   account: Address
   chainId: number
   sendTransaction(call: RouterCall): Promise<Hex>
   signTypedData(request: TypedDataRequest): Promise<Hex>
-  /** Present when the wallet sends atomic batches: setup calls queue here instead of prompting one by one. */
-  batch?: AtomicBatch
 }
 
 /** `token.approve(spender, amount)` as a call. */
@@ -280,8 +267,6 @@ async function decidePull(args: {
   legs: readonly PullLeg[]
   /** Settings → One approval per token; read from the settings when not given. */
   oneApprovalPerToken?: boolean
-  /** The wallet batches the approvals with the call: approve the router (exactly the totals, or max with the setting). */
-  batch?: boolean
 }): Promise<PullDecision> {
   const { chain, owner, spender, permit2 } = args
   const legs = args.legs.filter((leg) => leg.amount > 0n)
@@ -301,7 +286,7 @@ async function decidePull(args: {
   // Exact approvals only: a max approval is a standing risk wallets flag. The old One-approval-per-token setting now
   // means "approve the router exactly" (no Permit2 signature), never an unlimited amount.
   const oneApproval = args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken
-  if (oneApproval || args.batch) {
+  if (oneApproval) {
     // Tokens such as USDT refuse to change a non-zero allowance.
     return {
       kind: "router-approvals",
@@ -324,7 +309,8 @@ async function decidePull(args: {
       const current = permit2Allowances[i]!
       if (current >= t.total) continue
       // Tokens such as USDT refuse to change a non-zero allowance.
-      approvals.push({ token: t.token, reset: current > 0n, amount: t.total })
+      // Once and for good, as Uniswap does: Permit2 itself moves nothing without the wallet's signature per action.
+      approvals.push({ token: t.token, reset: current > 0n, amount: maxUint256 })
     }
   }
   return { kind: "permit2", legs, approvals }
@@ -352,16 +338,10 @@ export async function buildPull(args: {
     permit2,
     legs: args.legs,
     oneApprovalPerToken: args.oneApprovalPerToken,
-    batch: wallet.batch !== undefined,
   })
   if (decision.kind === "none") return NO_PULL
   if (decision.kind === "router-approvals") {
     for (const { token, reset, amount } of decision.approvals) {
-      if (wallet.batch) {
-        if (reset) wallet.batch.queued.push(approveCall(token, spender, 0n))
-        wallet.batch.queued.push(approveCall(token, spender, amount))
-        continue
-      }
       if (reset) await approve(chain, wallet, token, spender, 0n, "reset", args.onApproval)
       await approve(chain, wallet, token, spender, amount, "approve", args.onApproval)
     }

@@ -72,7 +72,9 @@ describe("OracleConfigurationSection", () => {
       "md:text-[18px]",
       "font-normal",
     )
-    expect(within(section).getAllByText("$60,200.28")[0]).toHaveClass("whitespace-nowrap", "text-[20px]")
+    const figure = within(section).getAllByText("$60,200.28")[0]!
+    expect(figure).toHaveClass("whitespace-nowrap")
+    expect(figure.parentElement).toHaveClass("text-[20px]")
     expect(within(section).getByText("per cbBTC")).toHaveClass("text-[12px]", "text-muted-foreground")
     expect(within(section).getByText("Last price 35m ago")).toBeInTheDocument()
     // The oracle price alone: no market price beside it.

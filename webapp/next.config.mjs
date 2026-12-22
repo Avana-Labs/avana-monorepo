@@ -107,6 +107,10 @@ const nextConfig = {
     // Tree-shake heavy barrel packages so a 2-icon import doesn't pull the whole library.
     // @fluentui/react-icons especially ships thousands of icons behind one barrel.
     optimizePackageImports: ["framer-motion", "@hugeicons/react", "@hugeicons/core-free-icons"],
+    // A lazily loaded part asks only for the code the page does not have yet. Without this each lazy part came as a
+    // merged file with its own copy of what was already loaded: on Portfolio 633 copies, 942 KB (160 KB gzip) of the
+    // 3,461 KB the page downloads (run-7 preview 45a1bb49, 21 Dec 2026).
+    turbopackChunking: { generateComponentChunks: true },
   },
   async redirects() {
     return [
@@ -125,6 +129,8 @@ const nextConfig = {
       // The full Activity page is /transactions (check 108); the usual guesses land there instead of a 404.
       { source: "/activity", destination: "/transactions", permanent: false },
       { source: "/portfolio/activity", destination: "/transactions", permanent: false },
+      // The nav says Trade (S7-49); swaps are on the home page.
+      { source: "/trade", destination: "/", permanent: false },
     ]
   },
   async rewrites() {

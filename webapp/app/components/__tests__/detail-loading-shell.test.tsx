@@ -78,15 +78,16 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
   })
 
-  // C32 (Josue, 7 Dec 2026): no leverage ruler before there is collateral to loop; the shell drew one that then went.
-  it("draws Loop's panel with its two cards and no leverage ruler, and no stats strip under the chart", () => {
+  // C32 (Josue, 7 Dec 2026): the shell drew a leverage ruler that then went. S7-103: the form now always shows its
+  // ruler, so the shell draws it too, at rest, and nothing appears or goes when the form takes over.
+  it("draws Loop's panel with its two cards and the leverage ruler, and no stats strip under the chart", () => {
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const { getByTestId } = render(<RouteContentSkeleton />)
     const sidebar = getByTestId("detail-sidebar-skeleton")
     expect(within(sidebar).getAllByTestId("action-amount-card")).toHaveLength(2)
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
-    expect(within(sidebar).queryByText("Leverage")).toBeNull()
+    expect(within(sidebar).getByText("Leverage")).toBeTruthy()
     // L10: the figures moved to Key Statistics after About: four top figures, then the card's three groups.
     const page = getByTestId("loop-market-detail-skeleton")
     expect(page.querySelectorAll("section.mb-12 article")).toHaveLength(0)

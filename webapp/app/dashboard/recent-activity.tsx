@@ -7,12 +7,15 @@ import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import {
+  intentAsActivityRow,
+  intentLabel,
   mergeInFlightIntents,
   withIntentTokens,
   type IntentActivityRow,
   type WalletIntent,
 } from "@/app/lib/activity/intent-rows"
 import { useIntentTokenHints } from "@/app/lib/activity/intent-token-hints"
+import { useRememberedReceiptUsd } from "@/app/lib/activity/receipt-snapshots"
 import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -42,6 +45,9 @@ const ACTIVITY_MAX = 200
 
 /** A pool's LP collateral actions, as the pool page names them ("Remove USDC/USDT LP"). */
 const LP_KIND_LABELS: Readonly<Record<string, string>> = { pledge: "Pledge", withdraw: "Remove", addCollateral: "Increase" }
+/** A pool's rows are Borrow-product rows from the index and pool-product rows from the Sandbox engine. */
+const isLpMove = (row: Pick<PortfolioActivityRow, "kind" | "product">) =>
+  (row.product === "borrow" || row.product === "pool") && Boolean(LP_KIND_LABELS[row.kind])
 const LP_INTENT_KINDS: ReadonlySet<string> = new Set(["pledge", "addCollateral", "withdrawCollateral", "withdraw"])
 
 /**
@@ -49,8 +55,22 @@ const LP_INTENT_KINDS: ReadonlySet<string> = new Set(["pledge", "addCollateral",
  * shares with Umbrella's reward claim (`activityKindLabelKey`).
  */
 export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
-  if (row.product === "borrow" && LP_KIND_LABELS[row.kind]) return LP_KIND_LABELS[row.kind]!
-  return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? row.kind
+  if (isLpMove(row)) return LP_KIND_LABELS[row.kind]!
+  return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? intentLabel(row.kind)
+}
+
+/**
+ * A row's whole title, the same in every list: its action, then the token it moved ("Supply USDC"), the pool's pair
+ * ("Loop USDC/USDe") or the pair's LP ("Remove USDC/USDT LP"). A faucet grant names what it sent, never a guess.
+ */
+export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
+  const pair = inferActivityTokenSymbols(row)
+  const name = pair
+    ? `${pair[0]}/${pair[1]}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
+    : row.kind === "grant"
+      ? row.primaryLabel
+      : inferActivityTokenSymbol(row)
+  return `${t(kindLabel(row))} ${name}`
 }
 
 /** A candidate resolves to a real logo only when the icon registry has an image for it. */
@@ -72,14 +92,6 @@ function firstLogoCandidate(candidates: Array<string | undefined>) {
  * label words that are NOT tokens ("claim") can never leak through as a
  * letter-circle fallback. Ends on ETH — a real logo — so a row always shows a logo.
  */
-/**
- * The token a row's title names: its icon's, except a points redemption, which names the points it spent ("Redeem PTS"
- * beside "1,000 PTS", as its receipt reads) under the AVA logo.
- */
-export function activityTitleSymbol(row: PortfolioActivityRow): string {
-  return row.product === "rewards" && row.kind === "redeem" ? "PTS" : inferActivityTokenSymbol(row)
-}
-
 export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   if (row.product === "rewards") return "AVA"
 
@@ -104,6 +116,7 @@ export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
 function activityPairFromLabel(label: string | undefined): [string, string] | null {
   if (!label?.includes("/")) return null
   const symbols = label
+    .replace(/\s+LP$/, "")
     .split("/")
     .map((part) => part.trim())
     .filter(Boolean)
@@ -116,6 +129,7 @@ function activityPairFromLabel(label: string | undefined): [string, string] | nu
 export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, string] | null {
   const isPoolActivity =
     row.product === "pool" ||
+    row.kind === "grant" ||
     (row.product === "borrow" && ["withdraw", "pledge", "addCollateral", "claim", "liquidation"].includes(row.kind))
   if (!isPoolActivity) return null
 
@@ -177,14 +191,22 @@ function formatUsdMagnitude(magnitude: number) {
  */
 export function usdFromTokenAmountLabel(label: string | undefined, priceFor: PriceFor | undefined): string | null {
   if (!label || !priceFor) return null
-  const [first, ...rest] = label.trim().split(/\s+/)
-  const amount = Number((first ?? "").replace(/,/g, ""))
-  const symbol = rest.join(" ")
-  if (!Number.isFinite(amount) || !symbol) return null
-  const price = priceFor(symbol)
-  if (price === undefined || !Number.isFinite(price) || price <= 0) return null
-  return formatUsdMagnitude(Math.abs(amount) * price)
+  let usd = 0
+  // A removed LP pays two tokens ("990.21 USDC + 990.9 USDT"): one amount, their sum.
+  for (const part of label.split(" + ")) {
+    const [first, ...rest] = part.trim().split(/\s+/)
+    const amount = first ? Number(first.replace(/,/g, "")) : Number.NaN
+    const symbol = rest.join(" ")
+    if (!Number.isFinite(amount) || !symbol) return null
+    const price = priceFor(symbol)
+    if (price === undefined || !Number.isFinite(price) || price <= 0) return null
+    usd += Math.abs(amount) * price
+  }
+  return formatUsdMagnitude(usd)
 }
+
+/** Whether a label reads as one amount ("100 GHO", "$1,979.71"): never a pair's name or a list of tokens. */
+const isOneAmount = (label: string) => /\d/.test(label.trim().split(/\s+/)[0] ?? "") && !/[/+]/.test(label)
 
 /** The row's amount without a sign; its direction is the arrow beside it. */
 export function formatRowAmount(row: PortfolioActivityRow, priceFor?: PriceFor) {
@@ -194,9 +216,8 @@ export function formatRowAmount(row: PortfolioActivityRow, priceFor?: PriceFor) 
     return usdFromTokenAmountLabel(row.tokenAmountLabel, priceFor) ?? row.tokenAmountLabel ?? "—"
   }
   const magnitude = Math.abs(row.amountUsd)
-  // A redemption spends points, which the Redeem flow counts in PTS.
-  if (row.kind === "redeem") return `${formatPointsValue(magnitude)} PTS`
-  if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
+  // Reward points are AVA, earned or redeemed.
+  if (row.product === "rewards" || row.kind === "redeem") return `${formatPointsValue(magnitude)} AVA`
   return formatUsdMagnitude(magnitude)
 }
 
@@ -383,7 +404,7 @@ export function RecentActivity({
   onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
   /** Shown in place of "No recent activity." once loaded (the Activity page's filtered-out state). */
   emptyState?: React.ReactNode
-  /** Only the rows this keeps (the full Activity page's product filter); in-flight rows show unfiltered only. */
+  /** Only the rows this keeps (the full Activity page's product filter), in-flight rows included. */
   filter?: (row: PortfolioActivityRow) => boolean
   rows: PortfolioActivityRow[]
   /** The seed rows are still loading (Sandbox's engine): skeleton rows, never "No recent activity" for a moment. */
@@ -422,7 +443,6 @@ export function RecentActivity({
   const hasMore = activity.hasMore
 
   const mergedRows = React.useMemo(() => mergeActivityRows(activity.rows, seedRows), [activity.rows, seedRows])
-  React.useEffect(() => onFeedRows?.(mergedRows), [mergedRows, onFeedRows])
   const sortedRows = React.useMemo(
     () => (filter ? mergedRows.filter(filter) : mergedRows),
     [filter, mergedRows],
@@ -437,24 +457,32 @@ export function RecentActivity({
   const intents = useWalletIntents(walletId, sandbox)
   const tokenHints = useIntentTokenHints()
   const { pendingHashes, intentRows } = React.useMemo(() => {
-    const merged = mergeInFlightIntents(intents, sortedRows)
+    // Against every row, whatever the filter hides: a filtered-out row still shows its transaction.
+    const merged = mergeInFlightIntents(intents, mergedRows)
     // Each in-flight row names its token: its receipt's, or (an approval) the action's it was sent for.
-    const others = sortedRows.map((row) => {
+    const others = mergedRows.map((row) => {
       const pair = inferActivityTokenSymbols(row)
       return {
         at: row.at,
-        token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: activityTitleSymbol(row) },
+        product: row.product,
+        token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: inferActivityTokenSymbol(row) },
       }
     })
     return { ...merged, intentRows: withIntentTokens(merged.intentRows, tokenHints, others) }
-  }, [intents, sortedRows, tokenHints])
+  }, [intents, mergedRows, tokenHints])
+  // Swaps, Umbrella actions and anything the indexer has not stored yet are in-flight rows: they belong to a tab too.
+  const intentActivity = React.useMemo(() => intentRows.map((row) => ({ row, as: intentAsActivityRow(row) })), [intentRows])
+  React.useEffect(
+    () => onFeedRows?.(intentActivity.length ? [...mergedRows, ...intentActivity.map((item) => item.as)] : mergedRows),
+    [intentActivity, mergedRows, onFeedRows],
+  )
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
-      ...(filter ? [] : intentRows).map((row) => ({ type: "intent" as const, row })),
+      ...intentActivity.filter((item) => !filter || filter(item.as)).map(({ row }) => ({ type: "intent" as const, row })),
       ...sortedRows.map((row) => ({ type: "activity" as const, row })),
     ]
     return items.sort((a, b) => new Date(b.row.at).getTime() - new Date(a.row.at).getTime())
-  }, [filter, intentRows, sortedRows])
+  }, [filter, intentActivity, sortedRows])
   const isPending = (txHash: string | undefined) => Boolean(txHash && pendingHashes.has(txHash.toLowerCase()))
   const pendingAnnouncement = feed
     .filter((item) => (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)))
@@ -493,14 +521,20 @@ export function RecentActivity({
 
   const priceFor = useCanonicalPriceFor()
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row, priceFor) : MASK)
-  /** A row's figure: an in-flight transaction's amount from its receipt (else its short hash), else its amount. */
+  const receiptUsd = useRememberedReceiptUsd()
+  /** An in-flight transaction's amount, one figure in $: its receipt's, else its receipt's tokens at today's price. */
+  const intentAmount = (row: IntentActivityRow) => {
+    const label = row.token?.amountLabel
+    const usd = receiptUsd(row.txHash)
+    if (usd !== undefined) return formatUsdMagnitude(usd)
+    return usdFromTokenAmountLabel(label, priceFor) ?? (label && isOneAmount(label) ? label : null)
+  }
+  /** A row's figure: an in-flight transaction's amount (else its short hash), else its amount. */
   const value = (item: FeedItem) =>
     item.type === "intent"
-      ? item.row.token?.amountLabel && item.row.status !== "failed"
-        ? showDollarAmounts
-          ? (usdFromTokenAmountLabel(item.row.token.amountLabel, priceFor) ?? item.row.token.amountLabel)
-          : MASK
-        : shortHash(item.row.txHash)
+      ? ((amount) => (amount === null ? shortHash(item.row.txHash) : showDollarAmounts ? amount : MASK))(
+          item.row.status === "failed" ? null : intentAmount(item.row),
+        )
       : item.row.status === "failed" && isHash(item.row.txHash)
         ? shortHash(item.row.txHash)
         : amount(item.row)
@@ -593,7 +627,7 @@ export function RecentActivity({
               const title =
                 item.type === "intent"
                   ? intentTitle(item.row, t(item.row.label))
-                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}${LP_KIND_LABELS[item.row.kind] && item.row.product === "borrow" ? " LP" : ""}` : activityTitleSymbol(item.row)}`
+                  : activityRowTitle(item.row, t)
               return (
                 // The list item stays a list item (a role on the <li> itself hid it from the list); the row inside is the link.
                 <li key={item.row.id}>
@@ -642,9 +676,11 @@ export function RecentActivity({
                       />
                     )}
                     <div className="min-w-0">
+                      {/* The whole title, on a second line when it must: never cut. */}
                       <div
+                        data-testid="activity-row-title"
                         className={cn(
-                          "truncate text-foreground",
+                          "text-pretty break-words text-foreground",
                           panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
                         )}
                       >
@@ -665,7 +701,7 @@ export function RecentActivity({
                     {panel ? (
                       <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
                     ) : (
-                      <span className="font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
+                      <span className="whitespace-nowrap font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
                     )}
                   </div>
                 </li>

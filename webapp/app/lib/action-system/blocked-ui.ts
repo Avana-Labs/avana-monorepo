@@ -1,6 +1,11 @@
+import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
+import { revertCta } from "@/app/lib/routers/revert-reason"
+
 type BlockedCta = {
   /** Short, button-sized label describing why the action can't proceed. */
   label: string
+  /** The token `{symbol}` in the label names, when it is not the one the action spends (its fee's). */
+  symbol?: string
 }
 
 /**
@@ -10,6 +15,10 @@ type BlockedCta = {
  * `symbol` is the asset the action spends, used for balance messages.
  */
 export function blockedCtaLabel(reason: string, options?: { symbol?: string }): BlockedCta {
+  const fee = parseFeeNeeded(reason)
+  if (fee) return { label: "Insufficient {symbol}", symbol: fee.symbol }
+  const refused = revertCta(reason)
+  if (refused) return { label: refused }
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
@@ -59,7 +68,9 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Not available" }
   }
   if (r.includes("nothing to claim")) return { label: "Nothing to claim" }
-  if (r.includes("not enough points")) return { label: "Not enough points" }
+  if (r.includes("not enough ava")) return { label: "Not enough AVA" }
+  const redeemLimit = /^(Min|Max) ([\d.,]+) AVA$/.exec(reason)
+  if (redeemLimit) return { label: reason }
   if (r.includes("largest discount")) return { label: "Discount limit reached" }
   if (r.includes("select rewards")) return { label: "Select rewards" }
   if (r.includes("no deposited position") || r.includes("position does not exist")) {

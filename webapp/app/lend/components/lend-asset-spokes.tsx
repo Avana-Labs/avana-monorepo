@@ -68,7 +68,6 @@ import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { AssetCell } from "@/app/components/asset-cell"
-import { PreviewFigure } from "@/app/components/preview-figure"
 import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
@@ -87,8 +86,6 @@ type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   availableLiquidityLabel?: string
   availableLiquiditySecondaryLabel?: string
   availableLiquiditySortValue?: number
-  /** Preview (M34): the APY is the market's preview figure. */
-  preview?: boolean
 }
 type AssetGroup = LendPageData["assetGroups"][number]
 const LEND_PAGE_SIZE = 12
@@ -236,15 +233,14 @@ function AssetRowView({
               size="sm"
             />
           ) : phoneFigure === "apy" ? (
-            <PreviewFigure preview={row.preview}>{row.supplyApyLabel ?? row.apy}</PreviewFigure>
+            (row.supplyApyLabel ?? row.apy)
           ) : phoneFigure === "available" ? (
             redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
           ) : (
             depositsUsd
           )
         }
-        // Preview (M34): a new chain's market names its preview APY.
-        desktop={<PreviewFigure preview={row.preview}>{row.supplyApyLabel ?? row.apy}</PreviewFigure>}
+        desktop={row.supplyApyLabel ?? row.apy}
       />
     </td>
 
@@ -320,7 +316,7 @@ function lendRowMenu(
 
 /**
  * The Lend table's columns (M1, C42): the full table from xl, and below it only what fits whole. Phones keep the #, the
- * asset and one figure their header's menu picks (Total Deposits first, or APY, Available, Utilization); sm adds Total
+ * asset and one figure their header's menu picks (APY first, as Loop opens on Net APY, or Total Deposits, Available, Utilization); sm adds Total
  * deposits, md the Deposit action, lg Utilization and Available. A phone reaches Deposit on the asset's page.
  */
 export const LEND_TABLE_LAYOUT = fittedTableLayout({
@@ -350,10 +346,10 @@ function AssetSection({
     "asset" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
   >("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
-  const [phoneFigure, setPhoneFigure] = useState<EarnPhoneFigure>("deposits")
+  const [phoneFigure, setPhoneFigure] = useState<EarnPhoneFigure>("apy")
   const phoneFigures = [
-    { id: "deposits", label: t("Total Deposits") },
     { id: "apy", label: t("APY") },
+    { id: "deposits", label: t("Total Deposits") },
     { id: "available", label: t("Available") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -440,7 +436,7 @@ function AssetSection({
                 className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
                 aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
               >
-                {/* Phones: a menu picking the one figure every row shows (C42); Total Deposits first. */}
+                {/* Phones: a menu picking the one figure every row shows (C42); APY first (SM-16). */}
                 <PhoneFigureMenu
                   options={phoneFigures}
                   value={phoneFigure}

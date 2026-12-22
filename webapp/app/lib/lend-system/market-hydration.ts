@@ -1,5 +1,6 @@
 import type { LendMarket, LendMarketCategory, LendSystemState } from "@/app/lib/lend-system/model"
 import { INITIAL_LIQUIDITY_INDEX } from "@/app/lib/lend-system/model/constants"
+import { withLendFixture } from "@/app/lib/market-fixtures"
 import { categorizeMarket } from "@/app/lib/markets/category"
 
 /** Lend state of a wallet before any market snapshot or chain read. Server-safe (no "use client"). */
@@ -31,6 +32,7 @@ export type LendConvexSnapshot = {
   availableUsd: number
   utilizationPct: number
   supplyApyPct: number
+  borrowAprPct?: number
 }
 
 function finite(value: number | undefined): number | undefined {
@@ -46,7 +48,8 @@ function categoryOf(value: string | undefined, symbol: string): LendMarketCatego
  * figures are kept as reported. With no price for the asset the price is NaN, so token amounts and USD values derived
  * from it read "—" instead of treating the asset as worth $1.
  */
-export function lendMarketFromSnapshot(snap: LendConvexSnapshot, rank: number, now: number): LendMarket {
+export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, now: number): LendMarket {
+  const snap = withLendFixture(row)
   const livePrice = finite(snap.assetPriceUsd)
   const price = livePrice !== undefined && livePrice > 0 ? livePrice : Number.NaN
   const supplyApy = (finite(snap.supplyApyPct) ?? 0) / 100
@@ -76,6 +79,7 @@ export function lendMarketFromSnapshot(snap: LendConvexSnapshot, rank: number, n
     liquidityIndex: INITIAL_LIQUIDITY_INDEX,
     lastAccrualTimestamp: now,
     priceUpdatedAt: finite(snap.priceUpdatedAt) ?? now,
+    ...(snap.fixture ? { fixture: true } : {}),
   }
 }
 

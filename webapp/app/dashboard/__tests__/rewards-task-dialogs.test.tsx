@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import {
   RewardsEducationDialog,
@@ -79,6 +79,26 @@ describe("rewards task dialogs", () => {
     )
     expect(screen.getByText("Getting your link…")).toBeTruthy()
     expect((screen.getByText("Copy link") as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("opens every pop-up at the Trade picker's width, and wraps a market's long line instead of cutting it", () => {
+    const detail = "Uniswap v3 · Custom range · Uniswap v3 Stable"
+    const { unmount } = render(
+      <RewardsPinMarketDialog open onOpenChange={() => {}} onPin={async () => {}} markets={[{ id: "m1", label: "USDC / USDT", detail }]} />,
+    )
+    const popup = screen.getByRole("dialog")
+    expect(popup.className).toContain("max-w-[380px]")
+    expect(within(popup).getByText(detail).className).toContain("break-words")
+    expect(within(popup).getByTestId("pin-market-row").innerHTML).not.toContain("truncate")
+    unmount()
+    for (const popup of [
+      <RewardsEducationDialog key="primer" open onOpenChange={() => {}} onComplete={async () => {}} />,
+      <RewardsReferralDialog key="invite" open onOpenChange={() => {}} link="https://app.example.com/?ref=abcd2345" invited={0} active={0} onCopy={async () => {}} />,
+    ]) {
+      const shown = render(popup)
+      expect(screen.getByRole("dialog").className).toContain("w-[calc(100vw-24px)] max-w-[380px]")
+      shown.unmount()
+    }
   })
 
   it("names the old demo environment nowhere", () => {

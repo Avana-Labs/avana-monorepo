@@ -1,14 +1,14 @@
 import { getAddress, type Address } from "viem"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ChainKey } from "@/app/lib/chains"
-import type { ChainGrantOptions, GrantStep } from "../grant"
+import type { ChainGrantOptions, GrantProgress, GrantRerun, GrantStep } from "../grant"
 
 /**
  * The faucet's claim–run–finish cycle against an in-memory store with Convex's semantics (faucetGrants.ts): one grant
  * per (chain, wallet), one running grant per chain, a failed grant retried by the next claim.
  */
 
-const runGrant = vi.fn<(options: ChainGrantOptions, wallet: Address, only?: ReadonlySet<string>) => Promise<GrantStep[]>>()
+const runGrant = vi.fn<(options: ChainGrantOptions, wallet: Address, rerun?: GrantRerun, onProgress?: (event: GrantProgress) => void) => Promise<GrantStep[]>>()
 const topUpGas = vi.fn<(options: ChainGrantOptions, wallet: Address, below: string, to: string) => Promise<GrantStep | null>>()
 vi.mock("../grant", async (importOriginal) => ({ ...(await importOriginal<typeof import("../grant")>()), runGrant, topUpGas }))
 const { StepFailed } = await import("../grant")
@@ -173,8 +173,11 @@ describe("Faucet", () => {
     }
     const faucet = new Faucet({ ethereum: CHAINS.ethereum }, withRerun, settings)
     runGrant.mockResolvedValueOnce([...STEPS, { step: "Loop LP", detail: "minted", txHash: `0x${"cd".repeat(32)}` }])
-    const result = await faucet.grant("ethereum", WALLET)
-    expect([...runGrant.mock.calls[0]![2]!]).toEqual(["Loop LP"])
+    const events: GrantProgress[] = []
+    const result = await faucet.grant("ethereum", WALLET, (e) => events.push(e))
+    expect(runGrant.mock.calls[0]![2]).toMatchObject({ lines: ["Loop LP"] })
+    // S7-05: the lines that had arrived are told first, so the card's list keeps them as received.
+    expect(events).toEqual([{ line: "token USDC", phase: "confirmed" }])
     expect(result).toMatchObject({ ok: true, existing: true })
     expect(result.ok && result.record.steps.map((s) => [s.step, s.failed ?? false])).toEqual([
       ["check chain", false],
@@ -193,6 +196,46 @@ describe("Faucet", () => {
     expect(kept).toMatchObject({ ok: true, existing: true })
     expect(rows.get(`999:${OTHER.toLowerCase()}`)).toMatchObject({ status: "done" })
     expect(kept.ok && kept.record.steps.find((s) => s.step === "Loop LP")?.failed).toBe(true)
+  })
+
+  it("answers a record from before as granted, sends nothing for it, and never shows its raw errors", async () => {
+    const { store, rows } = memoryStore()
+    const old: GrantStep[] = [...STEPS, { step: "gas", detail: "topped up" }, { step: "token USDC", detail: "sent" }, { step: "Loop univ4-loop-USDC-DAI LP", detail: "minted" }, { step: "Uniswap v3 LP", detail: "minted" }]
+    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: old })
+    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, settings)
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: true, record: { steps: old } })
+    expect(runGrant).not.toHaveBeenCalled()
+
+    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: [{ step: "Loop LP", detail: "HTTP request failed. Status: 429 URL: https://node.example/key", failed: true }] })
+    const record = await faucet.lookup("ethereum", WALLET)
+    expect(record?.steps).toEqual([{ step: "Loop LP", detail: "Network is busy", failed: true }])
+  })
+
+  it("gives a run what is left of the route's time after waiting for the chain, and logs no RPC address", async () => {
+    const { store } = memoryStore()
+    let now = 1_000
+    const log = vi.fn()
+    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, { ...settings, now: () => now, runMs: 280_000, log })
+    runGrant.mockImplementationOnce(async (options) => {
+      options.log?.("LP failed: URL: https://node.example/key")
+      return STEPS
+    })
+    now = 5_000
+    await faucet.grant("ethereum", WALLET)
+    expect(runGrant.mock.calls[0]![0].deadline).toBe(285_000)
+    expect(log).toHaveBeenCalledWith("LP failed: URL: <rpc>")
+  })
+
+  it("mints one market's LP for a granted wallet with nothing failed (Get LP)", async () => {
+    const { store, rows } = memoryStore()
+    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: STEPS })
+    const reclaim = vi.fn(async (chainId: number, wallet: string) => ({ state: "claimed" as const, record: { chainId, chain: "ethereum", wallet, grantedAt: 1_000, steps: STEPS } }))
+    const refinish = vi.fn(async () => undefined)
+    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, { ...store, reclaim, refinish }, settings)
+    runGrant.mockResolvedValueOnce([...STEPS, { step: "Market 3-105 LP", detail: "minted", txHash: "0xab" }])
+    expect(await faucet.grantLp("ethereum", WALLET, "3-105")).toEqual({ ok: true, txHash: "0xab" })
+    // "lp", not "lines": Convex answers "none" to "lines" when nothing failed, and Get LP then refused every such wallet.
+    expect(reclaim.mock.calls[0]).toEqual([999, WALLET, expect.any(String), "lp", expect.any(Number)])
   })
 
   it("refills gas once for a granted wallet, and refuses one not granted or waiting", async () => {

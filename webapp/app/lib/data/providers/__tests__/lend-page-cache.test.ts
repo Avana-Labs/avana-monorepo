@@ -41,7 +41,7 @@ describe("Lend page source", () => {
     readSnapshots.mockResolvedValue([])
     const response = await liveLendPageSource.getLendPageData()
 
-    expect(cacheCalls).toEqual([{ keyParts: ["lend-page-v1", "test-network"], revalidate: LEND_PAGE_FRESH_SECONDS }])
+    expect(cacheCalls).toEqual([{ keyParts: ["lend-page-v2", "test-network"], revalidate: LEND_PAGE_FRESH_SECONDS }])
     expect(LEND_PAGE_FRESH_SECONDS).toBe(10)
     expect(readSnapshots).toHaveBeenCalledWith({ query })
     expect(fetchSnapshots).not.toHaveBeenCalled()

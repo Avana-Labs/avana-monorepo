@@ -9,7 +9,8 @@ import { formatActivityTokenAmount } from "@/app/lib/currency/format"
  * - Borrow rows come from the pool page's events (the AaveAdapter's), which name the market. The same borrow or repay
  *   also lands on the asset page from the CDP Spoke; that copy is left out.
  * - A loop, deleverage or close is one row (services/convex `loopActivityRow`): the pool, with the total borrowed or
- *   repaid over the transaction's steps.
+ *   repaid over the transaction's steps. The LP it added or removed on the way ("Remove … LP") is not a row of its own:
+ *   rows stored before the import folded those steps are left out here.
  * - Lend rows are the Lend page's supplies and withdrawals.
  *
  * Swaps are not indexed, so they come only from the swap session's receipts.
@@ -136,6 +137,8 @@ function lendRow(row: WalletActivityRowLike, slug: string): PortfolioActivityRow
 function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
   // Never a made-up "ETH": an LP grant names its pair ("USDC/USDT LP"); a row without a symbol says what it was.
   const symbol = row.tokenSymbol ?? row.tokenAmountLabel?.split(" ").slice(1).join(" ") ?? "Test funds"
+  // "USDC/USDT LP" as the pools' own rows write a pair.
+  const name = symbol.replace(/\//, " / ")
   return {
     id: row.id,
     at: row.at,
@@ -143,7 +146,7 @@ function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
     kind: "grant",
     status: "confirmed",
     ...(withoutUsd(row) ?? { amountUsd: row.amountUsd ?? 0 }),
-    primaryLabel: symbol,
+    primaryLabel: name,
     secondaryLabel: row.tokenAmountLabel ? formatActivityTokenAmount(tokenAmount(row.tokenAmountLabel), symbol) : "",
     txHash: row.txHash ?? "",
   }
@@ -155,7 +158,9 @@ export function mapWalletActivityRows(
   borrowMarkets: MarketDisplayLookup = {},
 ): PortfolioActivityRow[] {
   const out: PortfolioActivityRow[] = []
+  const loopHashes = new Set(rows.flatMap((row) => (row.txHash && row.page?.scope === "pool" && LOOP_KINDS[row.kind] ? [row.txHash] : [])))
   for (const row of rows) {
+    if (row.txHash && loopHashes.has(row.txHash) && !LOOP_KINDS[row.kind]) continue
     if (row.kind === "grant") {
       out.push(grantRow(row))
       continue

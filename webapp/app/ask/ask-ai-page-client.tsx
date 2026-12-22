@@ -41,7 +41,7 @@ import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { SandboxPortfolioSnapshotSource } from "./sandbox-portfolio-snapshot"
+import { SandboxPortfolioSnapshotSource, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
 
 type PendingTurn = {
   id: string
@@ -61,6 +61,8 @@ type PersistedRichParts = {
   visual?: { kind?: "aave_apy"; label: string; value: string; points: number[]; delta?: string }
   financialResults?: Array<{ kind?: string; dataProvenance?: string; payload: unknown }>
   modeRun?: AskAiRun
+  /** Figures in the answer that the data it read does not account for. */
+  unverifiedFigures?: string[]
   usage?: AskAIUsage
 }
 
@@ -249,6 +251,7 @@ export function buildFinancialCard(
       const productRows = [
         ["Lend", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
+        ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
@@ -546,6 +549,7 @@ function persistedAssistantParts(
   hideAmounts = false,
 ) {
   const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
+  if (rich?.unverifiedFigures?.length) parts.push({ type: "data", name: "unverified", data: rich.unverifiedFigures })
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
   if (!persistedProposal) parts.push(...streamedProposals(streamedParts))
   if (rich?.retrievalChunks?.length) {
@@ -650,7 +654,11 @@ export function AskAIPageClient({
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
   // A guest's Ask AI mounts no wallet session (product-runtime-providers.tsx).
-  const hasSession = useContext(AvanaIdentityContext) !== null
+  const identity = useContext(AvanaIdentityContext)
+  const hasSession = identity !== null
+  // A connected wallet (or the Sandbox's) has positions to wait for; a guest's question is sent at once.
+  const walletConnectedRef = useRef(false)
+  walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
@@ -674,13 +682,11 @@ export function AskAIPageClient({
     api.askAI.turnQueue,
     resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
   )
-  const threadListsReady = threadPageStatus !== "LoadingFirstPage" && archivedPageStatus !== "LoadingFirstPage"
+  // The page waits only for what decides which chat it opens: the chat list and, for a wallet with chats, the last one
+  // viewed (the effect below picks it). The rest fills in place, so nobody waits for it to type (S7-88): the open
+  // chat's messages over their skeleton, the archived chats, the quota.
   const selectionReady = draftThread || threads.length === 0 || Boolean(resolvedActiveThreadId)
-  const selectedThreadReady =
-    !resolvedActiveThreadId || (messagePageStatus !== "LoadingFirstPage" && turnQueue !== undefined)
-  const profileReady = !siwe?.wallet || walletProfile !== undefined
-  const initialDataReady =
-    threadListsReady && selectionReady && selectedThreadReady && quota !== undefined && profileReady
+  const initialDataReady = threadPageStatus !== "LoadingFirstPage" && selectionReady
   const [hasInitialized, setHasInitialized] = useState(false)
   const contentReady = hasInitialized || initialDataReady
 
@@ -841,7 +847,9 @@ export function AskAIPageClient({
         // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
         // field still takes every other turn.
         const turn = askAiMemory ? { ...base, memory: true } : base
-        const sandboxSnapshot = sandboxSnapshotRef.current
+        const sandboxSnapshot = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
+          expected: walletConnectedRef.current,
+        })
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
@@ -849,7 +857,10 @@ export function AskAIPageClient({
         if (sandboxSnapshot) {
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
-          const { source: _source, umbrella: _umbrella, ...older } = sandboxSnapshot
+          // A backend from before the unpledged LPs still gets everything else.
+          const beforeLps = snapshotForOlderBackend(sandboxSnapshot)
+          attempts.push({ ...base, sandboxSnapshot: beforeLps })
+          const { source: _source, umbrella: _umbrella, ...older } = beforeLps
           const olderRows = {
             ...older,
             borrow: older.borrow.map(({ marketId: _marketId, ...row }) => ({
@@ -871,7 +882,7 @@ export function AskAIPageClient({
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            const older = /sandboxSnapshot|activity|memory|source|umbrella|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
+            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
             if (!older || index === attempts.length - 1) throw error
           }
         }

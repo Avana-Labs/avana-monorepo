@@ -1,5 +1,6 @@
 "use client"
 
+import { memo } from "react"
 import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { cn } from "@/lib/utils"
 import { ActivityRail } from "./activity-rail"
@@ -14,7 +15,7 @@ import { ActivityRail } from "./activity-rail"
 export const RAIL_STICKY_CLASS = "lg:sticky lg:top-[88px] lg:z-10 lg:max-h-[calc(100vh-136px)] lg:overflow-y-auto"
 
 /** The right rail: Hot markets, then Activity, both at full height. `className` places the rail in the page's grid. */
-export function PortfolioRail({ className }: { className?: string }) {
+export const PortfolioRail = memo(function PortfolioRail({ className }: { className?: string }) {
   return (
     // Below lg the rail stacks in the page column: its rows' 12px inset moves out into the gutter, so the titles and rows
     // line up with Tokens, Pools and Learn above and below it (MB4). From lg it is its own column again.
@@ -26,4 +27,4 @@ export function PortfolioRail({ className }: { className?: string }) {
       </div>
     </aside>
   )
-}
+})

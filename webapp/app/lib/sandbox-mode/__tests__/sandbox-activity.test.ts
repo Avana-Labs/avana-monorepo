@@ -124,7 +124,7 @@ describe("the Sandbox engine's activity feed", () => {
     const rows = mapSandboxActivityRows(items)
     expect(rows.map((row) => [row.product, row.kind, row.primaryLabel])).toEqual([
       ["swap", "swap", "Swap"],
-      ["rewards", "redeem", "PTS"],
+      ["rewards", "redeem", "AVA"],
       ["lend", "claim", "GHO"],
       ["lend", "startCooldown", "GHO"],
       ["lend", "stake", "GHO"],

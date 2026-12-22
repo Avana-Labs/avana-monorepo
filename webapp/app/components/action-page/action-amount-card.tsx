@@ -120,8 +120,10 @@ type ActionAmountCardProps = {
   balanceLabel?: string
   balanceValue?: string
   onMax?: () => void
+  /** The 25/50/75% chips' own fill, where the balance's plain share is not a valid amount (AVA goes in blocks). */
+  onPercent?: (fraction: number) => void
   readOnly?: boolean
-  /** A loading shell's read-only copy of an input card: the amount row keeps the input's height, so nothing moves. */
+  /** A read-only amount keeps an input's row height, so a card that turns editable (or back) does not move the form. */
   holdInputHeight?: boolean
   /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
   loading?: boolean
@@ -164,8 +166,9 @@ export function ActionAmountCard({
   balanceLabel,
   balanceValue,
   onMax,
+  onPercent,
   readOnly = false,
-  holdInputHeight = false,
+  holdInputHeight = true,
   loading = false,
   receiveWeth = false,
   onReceiveWethChange,
@@ -345,7 +348,8 @@ export function ActionAmountCard({
   const balanceDisplay = balanceValue?.replace(/\s+[A-Za-z][\w.]*$/, "") ?? balanceValue
   const balanceInline =
     balanceValue != null ? (
-      onMax && !readOnly ? (
+      // A read-only amount with a balance to fill is a whole position (a pledge moves the entire LP): one tap fills it.
+      onMax ? (
         <button
           type="button"
           onClick={onMax}
@@ -369,7 +373,7 @@ export function ActionAmountCard({
       : []
   const aside =
     onMax && !readOnly && !loading && balanceNumber > 0 ? (
-      <PercentChips onPercent={(fraction) => onAmountChange(fractionAmount(balanceNumber, fraction))} onMax={onMax} />
+      <PercentChips onPercent={onPercent ?? ((fraction) => onAmountChange(fractionAmount(balanceNumber, fraction)))} onMax={onMax} />
     ) : quickPicks.length > 1 ? (
       <QuickPickIcons items={quickPicks} onPick={(id) => onAssetSelect?.(id)} />
     ) : null
@@ -520,7 +524,8 @@ export function ActionAmountCard({
     </div>
   )
 
-  const usdRow = (
+  // A review whose amount has no second line (points, an LP already in dollars) ends at the amount.
+  const usdRow = readOnly && !loading && !approxUsdLabel && !balanceInline ? null : (
     <div className="mt-1 flex items-center justify-between gap-3 text-[13px]">
       <div className="min-w-0 truncate text-muted-foreground">
         {loading ? (

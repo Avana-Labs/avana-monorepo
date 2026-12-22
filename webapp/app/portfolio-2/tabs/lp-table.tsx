@@ -7,6 +7,7 @@ import { ChevronDown } from "@/app/components/icons"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import {
   ASSET_CELL_GAP_CLASS,
   STAT_LABEL_CLASS,
@@ -156,7 +157,13 @@ export function LpFigure({
     <>
       <div className={cn(STAT_LABEL_CLASS, "mb-0.5 md:hidden")}>{label}</div>
       <div className={cn(TABLE_CELL_CLASS, "whitespace-nowrap font-data tabular-nums")}>
-        {toneClassName ? <span className={toneClassName}>{value}</span> : value}
+        {typeof value === "string" ? (
+          <FitFigure value={value} className={toneClassName} />
+        ) : toneClassName ? (
+          <span className={toneClassName}>{value}</span>
+        ) : (
+          value
+        )}
       </div>
       {caption != null ? <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>{caption}</div> : null}
     </>
@@ -279,7 +286,7 @@ export function LpTableRow({
 }
 
 /** A usage level's tag and bar colours: the health bands' own (Safe green to At risk red). */
-function usageClasses(level: UsageLevel) {
+export function usageClasses(level: UsageLevel) {
   const band = HEALTH_BANDS.find((entry) => entry.id === level) ?? HEALTH_BANDS[0]!
   return {
     text: band.status.textClass,
@@ -305,7 +312,7 @@ export function LpCardCell({ label, children }: { label: ReactNode; children: Re
     <div className="min-w-0">
       <dt className={STAT_LABEL_CLASS}>{label}</dt>
       <dd className="mt-1 flex min-h-[26px] flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap font-data text-[15px] tabular-nums text-foreground">
-        {children}
+        {typeof children === "string" ? <FitFigure value={children} /> : children}
       </dd>
     </div>
   )
@@ -417,19 +424,17 @@ export function signedPct(value: number | null): string {
 
 /**
  * The account's card under its row, in the header strip's light grey: one line of figures, the bar, a centred sentence
- * on its year of fees and interest. On a phone (no row button) the account's actions sit at its foot; from md they are
- * in the row's button and its menu.
+ * on its year of fees and interest. Its actions are the row's button and menu; a phone draws its own cards
+ * (phone-list.tsx) and holds the actions in the page's pinned bar.
  */
 export function LpAccountCard({
   cells,
   bar,
   summary,
-  actions,
 }: {
   cells: ReactNode
   bar: ReactNode
   summary: ReactNode
-  actions?: ReactNode
 }) {
   return (
     <div className="rounded-radius-card bg-table-header px-4 pb-3 pt-3.5" data-testid="portfolio2-lp-card">
@@ -441,11 +446,6 @@ export function LpAccountCard({
       >
         {summary}
       </p>
-      {actions ? (
-        <div className="mt-3 flex flex-wrap justify-end gap-2 md:hidden" data-testid="portfolio2-account-actions">
-          {actions}
-        </div>
-      ) : null}
     </div>
   )
 }

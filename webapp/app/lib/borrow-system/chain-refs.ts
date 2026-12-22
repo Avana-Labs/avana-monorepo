@@ -111,9 +111,23 @@ function persistConfirmedPledges(wallet: string, markets: Map<string, number>) {
   }
 }
 
+const refsListeners = new Set<() => void>()
+const accountsKey = (refs: ChainBorrowRefs | null) =>
+  refs && `${refs.wallet}:${refs.accounts.map((account) => `${account.chainId}:${account.proxy}`).join("|")}`
+
 /** Set by the positions reader whenever services/convex answers. */
 export function setChainBorrowRefs(refs: ChainBorrowRefs | null) {
+  const before = accountsKey(latest)
   latest = refs
+  if (accountsKey(refs) !== before) for (const listener of [...refsListeners]) listener()
+}
+
+/** Runs when the wallet's references load, or name another account (a first pledge in a market). */
+export function onChainBorrowAccountsChange(listener: () => void) {
+  refsListeners.add(listener)
+  return () => {
+    refsListeners.delete(listener)
+  }
 }
 
 /** The references of `wallet`, or null before they load (or for another wallet). */

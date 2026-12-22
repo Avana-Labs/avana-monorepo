@@ -36,6 +36,7 @@ function database() {
     marketReserveDebt: [...fixtureMarketDebt],
     marketContent: [],
     marketVisuals: [],
+    chainGas: [],
   };
   const reads: { table: string; indexed: boolean; count: number }[] = [];
   const ctx = {

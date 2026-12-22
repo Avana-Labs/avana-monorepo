@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { isAddress } from "viem"
+import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
+import { createRetry, onActionMined, onReadsDue, sharedReader, startFreshReads } from "@/app/lib/chain/shared-reads"
 import {
   chainBorrowRefs,
   pledgeableLps,
   pledgeableLpsLoaded,
   onBorrowPositionsRefresh,
+  onChainBorrowAccountsChange,
   onPledgeableLpsChange,
   requestBorrowPositionsRefresh,
 } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopExecutionDeps, LoopLiveReads } from "./chain"
-import type { LoopPositionRef } from "./data"
 import type {
   LoopActionType,
   LoopIntent,
@@ -25,11 +27,7 @@ import type { LoopMarket, LoopPosition } from "./types"
 export type LoopSessionAdapter = {
   previewTransaction(intent: LoopIntent): Promise<LoopTransactionPreview>
   executeTransaction(intent: LoopIntent, reviewed: LoopReviewedCall): Promise<LoopTransactionResult>
-  readPositions(
-    walletId: string,
-    markets: readonly LoopMarket[],
-    refs: readonly LoopPositionRef[] | null,
-  ): Promise<LoopPosition[]>
+  readPositions(walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]>
   /** The chain reads `loop.position` takes for a position's cash flow, and the position's LPVault. */
   readLive(walletId: string, market: LoopMarket, position: LoopPosition): Promise<LoopLiveReads | null>
   /**
@@ -42,6 +40,7 @@ export type LoopSessionAdapter = {
 let intentCounter = 0
 /** How long "no position" waits for the wallet's own LP NFTs before it is shown anyway. */
 const WALLET_LPS_WAIT_MS = 8_000
+const DEVICE_COPY = "loop"
 
 /**
  * Loop state of one wallet: the Loop markets services/convex lists, the wallet's pledged NFTs in them (read from the
@@ -53,7 +52,6 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   const [marketsLoaded, setMarketsLoaded] = useState(false)
   const [positions, setPositions] = useState<LoopPosition[]>([])
   const [positionsLoaded, setPositionsLoaded] = useState(false)
-  const [positionRefs, setPositionRefs] = useState<readonly LoopPositionRef[] | null>(null)
   const [transactionHistory, setTransactionHistory] = useState<LoopTransactionHistoryItem[]>([])
   const [isPending, setIsPending] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
@@ -76,6 +74,8 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       }
       return { chain, deps }
     }
+    // What the page shows is read with the page's shared reader, so an account Borrow just read costs nothing here.
+    const pageReads = { refs: chainBorrowRefs, chain: sharedReader, lps: pledgeableLps }
     return {
       previewTransaction: async (intent) => {
         const { chain, deps } = await load()
@@ -85,14 +85,9 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         const { chain, deps } = await load()
         return chain.executeLoopReviewed(deps, intent, reviewed)
       },
-      readPositions: async (wallet, list, refs) => {
-        const { chain, deps } = await load()
-        return chain.readLoopPositions(deps, wallet, list, refs)
-      },
-      readLive: async (wallet, market, position) => {
-        const { chain, deps } = await load()
-        return chain.readLoopLive(deps, wallet, market, position)
-      },
+      readPositions: async (wallet, list) => (await import("./chain")).readLoopPositions(pageReads, wallet, list),
+      readLive: async (wallet, market, position) =>
+        (await import("./chain")).readLoopLive(pageReads, wallet, market, position),
     }
   }, [injected])
 
@@ -109,27 +104,41 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
     if (complete) setMarketsLoaded(true)
   }, [])
 
-  /** The wallet's NFTs in Loop markets as services/convex lists them (`loop.positionsForWallet`). */
-  const hydratePositionRefs = useCallback((refs: readonly LoopPositionRef[]) => {
-    setPositionRefs((current) =>
-      current &&
-      current.length === refs.length &&
-      current.every((ref, index) => ref.positionKey === refs[index]?.positionKey && ref.held === refs[index]?.held)
-        ? current
-        : refs,
-    )
-  }, [])
-
-  useEffect(() => onBorrowPositionsRefresh(() => setRefreshTick((tick) => tick + 1)), [])
+  const readAgain = useCallback(() => setRefreshTick((tick) => tick + 1), [])
+  const retry = useRef<ReturnType<typeof createRetry>>()
+  useEffect(() => {
+    // The Sandbox and a guest read no chain: they only follow the session's own refresh.
+    if (injected || !isAddress(walletId)) return onBorrowPositionsRefresh(readAgain)
+    retry.current = createRetry(readAgain)
+    const offs = [
+      onBorrowPositionsRefresh(() => {
+        startFreshReads()
+        readAgain()
+      }),
+      onActionMined(readAgain),
+      onReadsDue(readAgain),
+      // The wallet's accounts load after the session mounts, and a first pledge in a market adds one.
+      onChainBorrowAccountsChange(readAgain),
+    ]
+    return () => {
+      retry.current?.stop()
+      for (const off of offs) off()
+    }
+  }, [injected, readAgain, walletId])
   // The wallet's own LP NFTs arrive after the pledged ones: Loop lists them as positions it can loop at once, so it
   // reads again when they land (17 Dec: the card said "No LP", then "Pledge LP" four seconds later).
-  useEffect(() => onPledgeableLpsChange(() => setRefreshTick((tick) => tick + 1)), [])
+  useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
+  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another
+  // kind of session only, never for a new adapter (S7-110: the loops blinked to "Open a loop" and back).
+  const simulated = Boolean(injected)
   useEffect(() => {
-    setPositions([])
-    setPositionsLoaded(false)
-    setPositionRefs(null)
-  }, [walletId])
+    // The positions this device last read stand in until the chain answers. An empty copy says nothing: a loop may
+    // have been opened since, so "No open loops" waits for the chain.
+    const copy = simulated || !isAddress(walletId) ? null : readDeviceCopy<LoopPosition[]>(DEVICE_COPY, walletId)
+    setPositions(copy ?? [])
+    setPositionsLoaded(Boolean(copy?.length))
+  }, [simulated, walletId])
 
   useEffect(() => {
     // A guest (no wallet address) has no positions: done at once, so the actions show the Get Started state
@@ -141,15 +150,15 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
     }
     if (markets.length === 0) return
     let cancelled = false
-    // The chain references load after the session mounts; retry until they name this wallet.
     const read = async () => {
-      if (!chainBorrowRefs(walletId) && !injected) {
-        setTimeout(() => !cancelled && setRefreshTick((tick) => tick + 1), 2_000)
-        return
-      }
-      const rows = await adapter.readPositions(walletId, markets, positionRefs).catch(() => null)
-      if (cancelled || !rows) return
+      // The chain references load after the session mounts, which runs this again (onChainBorrowAccountsChange).
+      if (!chainBorrowRefs(walletId) && !injected) return
+      const rows = await adapter.readPositions(walletId, markets).catch(() => null)
+      if (cancelled) return
+      if (!rows) return retry.current?.failed()
+      retry.current?.worked()
       setPositions(rows)
+      if (!injected) saveDeviceCopy(DEVICE_COPY, walletId, rows)
       // "No LP" is only known once the wallet's own NFTs are read too; until then the card keeps loading. The wait is
       // bounded, so a page that never reads them still settles.
       if (injected || rows.length > 0 || pledgeableLpsLoaded(walletId)) setPositionsLoaded(true)
@@ -161,7 +170,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       cancelled = true
       clearTimeout(settle)
     }
-  }, [adapter, injected, markets, positionRefs, refreshTick, walletId])
+  }, [adapter, injected, markets, refreshTick, walletId])
 
   const createIntent = useCallback(
     (input: {
@@ -218,14 +227,14 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
             },
             ...history,
           ])
-          setRefreshTick((tick) => tick + 1)
+          readAgain()
         }
         return result
       } finally {
         setIsPending(false)
       }
     },
-    [adapter],
+    [adapter, readAgain],
   )
 
   return useMemo(
@@ -240,7 +249,6 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       // Markets render as soon as they arrive; wallet positions fill in after.
       isHydrated: marketsLoaded || markets.length > 0,
       hydrateMarkets,
-      hydratePositionRefs,
       createIntent,
       previewTransaction,
       readLive,
@@ -256,7 +264,6 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       transactionHistory,
       isPending,
       hydrateMarkets,
-      hydratePositionRefs,
       createIntent,
       previewTransaction,
       readLive,

@@ -11,11 +11,11 @@ import {
   borrowRiskZone,
   liquidationValueUsd,
 } from "@/app/lib/borrow-system/borrow-limits"
+import { walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import {
   formatActionApproxUsd,
   formatActionAmount,
   formatActionBeforeAfter,
-  formatActionFeeSummary,
   formatActionHealthFactor,
   formatActionInputAmount,
   formatActionPercent,
@@ -74,6 +74,12 @@ function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after"
   return fixedToNumber(snapshot.availableBorrowCapacityUsd6, 6)
 }
 
+/** A fee charged in the action's own token, on its dollar value: what the router takes of it. */
+function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd: number | null): TokenFigure {
+  const usd = frontendFeeUsd(action, amountUsd)
+  return { symbol, amount: usd / (priceUsd ?? 1), usd }
+}
+
 /** Moves rows behind the summary's "Show more" toggle. */
 function details(rows: ActionMetricRow[]): ActionMetricRow[] {
   return rows.map((row) => ({ ...row, priority: "detail" as const }))
@@ -106,6 +112,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     maxBorrowUsd?: number
     /** The same batch pledges a wallet LP first: the safe maximum counts its collateral (the account after it). */
     pledging?: boolean
+    /** That LP: its pair and its value, so the review states it leaves the wallet and the fee on it (S7-54). */
+    pledge?: { pairLabel: string; valueUsd: number }
     /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
      * the smaller of this and the borrowing power. */
     availableLiquidityUsd?: number | null
@@ -241,7 +249,12 @@ export function mapBorrowTransactionPreviewToActionUi(
         },
       ]),
     ],
-    platformFeeLabel: formatActionFeeSummary("borrow", options.amountUsd),
+    ...walletFlowUi({
+      receives: [{ symbol: options.symbol, amount: amountTokens, usd: options.amountUsd }],
+      ...(options.pledge ? { lpSent: options.pledge.pairLabel } : {}),
+      fees: preview.fees ?? [feeInToken("borrow", options.amountUsd, options.symbol, price)],
+      ...(options.pledge && !preview.fees ? { feesUsd: frontendFeeUsd("pledge", options.pledge.valueUsd) } : {}),
+    }),
     risk,
     blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
@@ -325,7 +338,10 @@ export function mapBorrowRepayPreviewToActionUi(
         },
       ]),
     ],
-    platformFeeLabel: formatActionFeeSummary("repay", options.amountUsd),
+    ...walletFlowUi({
+      sends: [{ symbol: options.symbol, amount: amountTokens, usd: options.amountUsd }],
+      fees: preview.fees ?? [feeInToken("repay", options.amountUsd, options.symbol, price)],
+    }),
     risk: riskFromPreview(preview, healthAfter),
     blockedReason: allowed
       ? null
@@ -348,15 +364,17 @@ export function mapBorrowSupplyPreviewToActionUi(
     collateralSymbol: string
     borrowSymbol: string
     collateralFactorPct: number
-    collateralRiskPct: number
+    /** The LP's collateral risk premium, as the market page states it; null when it is not known. */
+    riskPremiumPct?: number | null
+    /** What the wallet can borrow in the market before and after the pledge, as the Borrow form offers it. */
+    availableUsd: readonly [number, number]
     borrowableAssetsLabel: string
     borrowableAssetSymbols: string[]
     creditScopeLabel?: string
     walletBalanceUsd?: number
   },
 ): ActionPreviewUi {
-  const borrowPowerBefore = borrowingPowerUsd(preview, "before")
-  const borrowPowerAfter = borrowingPowerUsd(preview, "after")
+  const [availableBefore, availableAfter] = options.availableUsd
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
   const maxPledgeUsd = options.walletBalanceUsd ?? 0
@@ -385,25 +403,25 @@ export function mapBorrowSupplyPreviewToActionUi(
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
-    amountUsd: pledgeUsdRaw,
-    amountUsdLabel: formatActionApproxUsd(pledgeUsd),
+    amountUsd: pledgeUsd,
+    amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
     rateLabel: "Collateral factor",
     rateValue: formatActionPercent(options.collateralFactorPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
-    balanceValue: maxPledgeUsd > 0 ? formatActionUsd(maxPledgeUsd) : formatActionUsd(borrowPowerAfter),
+    balanceValue: maxPledgeUsd > 0 ? formatActionUsd(maxPledgeUsd) : formatActionUsd(availableAfter),
     maxAmount: maxPledgeUsd > 0 ? maxPledgeUsd : null,
     // The collateral factor is the rate row already: no metric row repeats it. The summary shows it, the borrowing
     // power before → after and the fees with the health factor's bar; the assets it unlocks and the rest open under
     // "Show more".
     metrics: [
       {
-        id: "borrow-power",
-        label: "Borrowing power",
-        value: formatActionUsdBeforeAfter(borrowPowerBefore, borrowPowerAfter),
-        before: formatActionUsd(borrowPowerBefore),
-        after: formatActionUsd(borrowPowerAfter),
+        id: "available-to-borrow",
+        label: "Available to borrow",
+        value: formatActionUsdBeforeAfter(availableBefore, availableAfter),
+        before: formatActionUsd(availableBefore),
+        after: formatActionUsd(availableAfter),
       },
       {
         id: "hf",
@@ -422,17 +440,24 @@ export function mapBorrowSupplyPreviewToActionUi(
         },
       ]),
       ...creditScopeMetric(options.creditScopeLabel),
-      ...details([
-        {
-          id: "collateral-risk",
-          label: "Collateral risk",
-          value: formatActionPercent(options.collateralRiskPct),
-          tone: options.collateralRiskPct > 15 ? "warning" : "default",
-        },
-      ]),
+      // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name (SM-12).
+      ...details(
+        !(options.riskPremiumPct != null && options.riskPremiumPct > 0)
+          ? []
+          : [
+              {
+                id: "collateral-risk",
+                label: "Collateral risk premium",
+                value: formatActionPercent(options.riskPremiumPct),
+              },
+            ],
+      ),
     ],
-    // The fee is taken on the LP's dollar value (what the router charges), not on the typed amount.
-    platformFeeLabel: formatActionFeeSummary("pledge", pledgeUsdRaw),
+    // The LP itself leaves the wallet, and the fee on its dollar value (what the router charges) with it.
+    ...walletFlowUi({
+      lpSent: options.poolLabel,
+      ...(preview.fees ? { fees: preview.fees } : { feesUsd: frontendFeeUsd("pledge", pledgeUsdRaw) }),
+    }),
     risk: null,
     blockedReason,
     validationErrors: preview.validationErrors,
@@ -448,7 +473,6 @@ export function mapBorrowRemovePreviewToActionUi(
     safePercent: number
     removeUsd: number
     marketLabel: string
-    positionApyPct: number
     creditScopeLabel?: string
     /** The LP's pair name and first token, so the button, pending view and receipt show the pair icon and the amount. */
     poolLabel?: string
@@ -461,8 +485,6 @@ export function mapBorrowRemovePreviewToActionUi(
   // unsafe request as $0.00. Blocked previews use the requested amount instead.
   const simulatedRemoveUsd = Math.max(0, beforeCollateral - afterCollateral)
   const removeUsd = preview.allowed ? simulatedRemoveUsd : Math.max(0, options.removeUsd)
-  const annualBefore = (beforeCollateral * options.positionApyPct) / 100
-  const annualAfter = (afterCollateral * options.positionApyPct) / 100
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
 
@@ -480,15 +502,15 @@ export function mapBorrowRemovePreviewToActionUi(
     assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
     amountUsdLabel: formatActionUsd(removeUsd, { exact: true }),
-    rateLabel: "Position APY",
-    rateValue: formatActionPercent(options.positionApyPct),
+    // No rate: the APY of a position on its way out says nothing about the Remove (S7-40).
+    rateLabel: "",
+    rateValue: "",
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: "Removing",
     balanceValue: formatActionUsd(removeUsd, { exact: true }),
     maxAmount: options.safePercent,
-    // The summary's key rows: the Position APY, the collateral the percentage leaves (the amount in dollars) and the
-    // fee, with the health factor's bar; the borrowing power and the rest open under "Show more".
+    // The collateral the percentage leaves, the borrowing power and the health factor's bar.
     metrics: [
       {
         id: "net-collateral",
@@ -515,24 +537,33 @@ export function mapBorrowRemovePreviewToActionUi(
         tone: hfTone(healthAfter),
       },
       ...creditScopeMetric(options.creditScopeLabel),
-      ...details([
-        {
-          id: "annual-earnings",
-          label: "Annual earnings",
-          value: formatActionUsdBeforeAfter(annualBefore, annualAfter),
-          before: formatActionUsd(annualBefore),
-          after: formatActionUsd(annualAfter),
-        },
-        {
-          id: "net-balance",
-          label: "Position equity",
-          value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-          before: formatActionUsd(netBalanceUsd(preview, "before")),
-          after: formatActionUsd(netBalanceUsd(preview, "after")),
-        },
-      ]),
+      // The collateral less the debt; without debt it only repeated the row above.
+      ...details(
+        netBalanceUsd(preview, "before") === beforeCollateral
+          ? []
+          : [
+              {
+                id: "net-balance",
+                label: "Position equity",
+                value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
+                before: formatActionUsd(netBalanceUsd(preview, "before")),
+                after: formatActionUsd(netBalanceUsd(preview, "after")),
+              },
+            ],
+      ),
     ],
-    platformFeeLabel: formatActionFeeSummary("withdrawCollateral", removeUsd),
+    ...walletFlowUi({
+      // The whole position comes back as the LP it was; a part of it as the pool's tokens.
+      ...(options.percent >= 100
+        ? { lpReceived: options.poolLabel ?? "LP" }
+        : preview.receives
+          ? { receives: preview.receives }
+          : {}),
+      ...(preview.fees ? { fees: preview.fees } : { feesUsd: frontendFeeUsd("withdrawCollateral", removeUsd) }),
+    }),
+    ...(options.percent < 100 && !preview.receives && removeUsd > 0
+      ? { walletReceives: (options.poolLabel ?? "LP").replace(" / ", " + ") }
+      : {}),
     risk: riskFromPreview(preview, hfToNumber(preview.after.healthFactorWad)),
     blockedReason: preview.allowed
       ? null
@@ -543,19 +574,10 @@ export function mapBorrowRemovePreviewToActionUi(
   }
 }
 
-/**
- * One receipt wording for every action: "<token amount> processed.", with the USD value on its own receipt row.
- * Amounts that are not in a token (a pledge in dollars, a removal in percent) keep the caller's line.
- */
-function processedDescription(description: string, amountLabel: string | undefined) {
-  if (!amountLabel || !description.endsWith(" processed.")) return description
-  const unit = amountLabel.trim().split(" ").at(-1) ?? ""
-  return /^[A-Za-z][A-Za-z0-9.-]*$/.test(unit) ? `${amountLabel.trim()} processed.` : description
-}
-
 export function mapBorrowSuccessToActionUi(options: {
   title: string
-  description: string
+  /** Only what the rows below it do not say; a receipt needs none (S7-50). */
+  description?: string
   receiptHash: string | null
   receiptChainId?: number
   metrics: ActionPreviewUi["metrics"]
@@ -563,17 +585,31 @@ export function mapBorrowSuccessToActionUi(options: {
   primaryCtaLabel?: string
   preview?: Pick<
     ActionPreviewUi,
-    "quoteId" | "amountLabel" | "amountUsd" | "rateLabel" | "rateValue" | "ratePreview" | "marketValue"
+    | "quoteId"
+    | "amountLabel"
+    | "amountUsd"
+    | "rateLabel"
+    | "rateValue"
+    | "marketValue"
+    | "platformFeeUsd"
+    | "platformFeeTokens"
+    | "walletSends"
+    | "walletReceives"
   > | null
   verb?: string
   /** Q-409 action of the receipt's fee row; none (no fee) for claim. */
   feeAction?: string | null
   feeIncluded?: boolean
 }): ActionSuccessUi {
+  const healthFactor = options.metrics.find((row) => row.id === "hf" || row.id === "health-factor")
+  const health = healthFactor?.after ?? healthFactor?.value
   return {
+    ...(health && health !== "∞" && health !== "—"
+      ? { receiptRows: [{ id: "hf", label: "Health factor", value: health }] }
+      : {}),
     quoteId: options.preview?.quoteId,
     title: options.title,
-    description: processedDescription(options.description, options.preview?.amountLabel),
+    ...(options.description ? { description: options.description } : {}),
     receiptHash: options.receiptHash,
     receiptChainId: options.receiptChainId,
     metrics: options.metrics,
@@ -587,10 +623,17 @@ export function mapBorrowSuccessToActionUi(options: {
           amountLabel: options.preview.amountLabel,
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
-          ...(options.preview.ratePreview ? { ratePreview: true } : {}), // Preview (M34)
           marketValue: options.preview.marketValue,
+          // The review's own fee and wallet rows, so the two cannot disagree.
           platformFeeUsd:
-            options.feeIncluded === false ? 0 : frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),
+            options.feeIncluded === false
+              ? 0
+              : (options.preview.platformFeeUsd ?? frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0)),
+          ...(options.feeIncluded !== false && options.preview.platformFeeTokens
+            ? { platformFeeTokens: options.preview.platformFeeTokens }
+            : {}),
+          ...(options.preview.walletSends ? { walletSends: options.preview.walletSends } : {}),
+          ...(options.preview.walletReceives ? { walletReceives: options.preview.walletReceives } : {}),
         }
       : undefined,
   }

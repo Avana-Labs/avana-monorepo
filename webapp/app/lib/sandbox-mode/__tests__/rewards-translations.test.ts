@@ -107,7 +107,7 @@ describe("Rewards actions in Sandbox", () => {
 
   it("redeems points for the fee discount once, within the cap", async () => {
     const before = await query("wallet/rewards:summary", { wallet })
-    const redeemed = await mutate("wallet/redemptions:redeem", { wallet, steps: 1 })
+    const redeemed = await mutate("wallet/redemptions:redeem", { wallet, steps: 10 })
     expect(redeemed).toMatchObject({ points: 1000, bps: 2 })
     const after = await query("wallet/rewards:summary", { wallet })
     expect(after.availablePoints).toBe(before.availablePoints - 1000)

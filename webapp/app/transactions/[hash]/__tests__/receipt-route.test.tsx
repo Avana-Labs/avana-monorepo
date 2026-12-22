@@ -206,7 +206,9 @@ describe("/transactions/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    expect(receipt).toHaveTextContent("1,000 USDC processed.")
+    // S7-46: the rows say what happened once; no sentence under the title repeats the amount.
+    expect(receipt).toHaveTextContent("You sent1,000 USDC")
+    expect(receipt).not.toHaveTextContent("processed.")
     // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
     expect(screen.queryByTestId("metric-confirmations")).toBeNull()
 
@@ -263,6 +265,25 @@ describe("/transactions/[hash] on a chain", () => {
     })
     await waitFor(() => expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed"))
     expect(screen.getByText("Deposit successful")).toBeInTheDocument()
+  })
+
+  // COST BUDGET: a mined receipt left open in a visible tab for an hour reads the chain 0 more times.
+  it("stops reading the chain once the transaction is mined", async () => {
+    vi.useFakeTimers()
+    state.mode = "ethereum-sepolia"
+    const client = chainClient({ minedAt: () => 100n })
+    state.client = client
+    await renderPage(HASH)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
+    const calls = () => Object.values(client).reduce((sum, fn) => sum + fn.mock.calls.length, 0)
+    const after = calls()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_600_000)
+    })
+    expect(calls()).toBe(after)
   })
 
   it("links to Etherscan while the receipt loads, before services/convex answers", async () => {

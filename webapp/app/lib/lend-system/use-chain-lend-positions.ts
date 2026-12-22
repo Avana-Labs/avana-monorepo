@@ -5,10 +5,11 @@ import { useAction, useConvexAuth} from "convex/react"
 import type { Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
-import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
+import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
+import { createRetry, onActionMined, onReadsDue, sharedReader, startFreshReads } from "@/app/lib/chain/shared-reads"
 import { useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useWalletActivity } from "@/app/lib/activity/use-wallet-activity"
-import { readChainLendPositions, type LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
+import { readChainLendPositions, type ChainLendRead, type LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
 import {
   lendPrincipal,
   lendHistoryShares,
@@ -18,8 +19,15 @@ import {
 } from "@/app/lib/lend-system/lend-principal"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
-/** How often the wallet's supplies are re-read at the chain head. */
-export const LEND_POSITIONS_REFRESH_MS = 15_000
+/** Waits before the history archive is asked again, doubling each time in a row up to the longest. */
+const HISTORY_RETRY_MS = 15_000
+const HISTORY_RETRY_MAX_MS = 300_000
+/** Errors in a row after which the archive is left alone until the wallet's history changes (S7-121). */
+const HISTORY_MAX_ERRORS = 4
+/** Pages read in one go before the archive gets a pause. */
+const HISTORY_PAGES_AT_ONCE = 10
+const DEVICE_COPY = "lend"
+const BASIS_COPY = "lend-basis"
 
 const isAddress = (value: string): value is Address => /^0x[0-9a-fA-F]{40}$/.test(value)
 
@@ -32,9 +40,9 @@ export function requestLendPositionsRefresh() {
 
 /**
  * Keeps the lend session's positions in step with the chain on both app chains: services/convex names the Hub assets
- * and their lend reserves (`hubAssets.list`), the Lend Spokes give the wallet's supplies. Re-read every
- * {@link LEND_POSITIONS_REFRESH_MS} while the tab is visible, when it becomes visible again, when the markets change and
- * on {@link requestLendPositionsRefresh}. A guest reads nothing.
+ * and their lend reserves (`hubAssets.list`), the Lend Spokes give the wallet's supplies. The last reading on this device
+ * paints first; the chain is read on mount, when an action is mined, on {@link requestLendPositionsRefresh}, when the
+ * markets change and on the page's shared clock. A guest reads nothing.
  *
  * Lend principal reconciles finalized history with a resumable cursor and a separate accounting read budget.
  */
@@ -51,10 +59,9 @@ export function useChainLendPositions(walletId: string) {
     basis: true
   }) => Promise<OlderHistoryLike>
   const activity = useWalletActivity(walletId)
-  const principal = useRef<{
-    wallet: string
-    value: { units: Record<string, number>; shares: ReadonlyMap<string, bigint> } | null
-  } | null>(null)
+  const principal = useRef<{ wallet: string; value: LendBasis | null } | null>(null)
+  /** Draws the wallet's supplies again: the principal arrived, and the reads behind them are already answered. */
+  const redraw = useRef<(() => void) | null>(null)
   const basis = useRef<{ wallet: string; cursors: Map<number, LendBasisCursor> } | null>(null)
 
   // Stable keys, so the history is not read again on every Convex update.
@@ -75,6 +82,9 @@ export function useChainLendPositions(walletId: string) {
     if (!isAuthenticated || !wallet || !hubAssets) return
     let cancelled = false
     let inFlight = false
+    let errors = 0
+    let waits = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
     const chains = [...new Set(hubAssets.map((a) => a.chainId))]
     const previous = basis.current?.wallet === wallet ? basis.current.cursors : new Map<number, LendBasisCursor>()
     const cursors = new Map(chains.map((chainId) => {
@@ -85,13 +95,33 @@ export function useChainLendPositions(walletId: string) {
       return [chainId, cursor]
     }))
     basis.current = { wallet, cursors }
-    principal.current = { wallet, value: null }
+    // The last principal stands until the new one is known: it counts only while its shares are the chain's.
+    if (principal.current?.wallet !== wallet) principal.current = { wallet, value: readBasisCopy(wallet) }
+    // COST: this device already added up every lend action the wallet's recent activity names, so the history is not
+    // read again. It was read in full on every page load (an action per chain per page of 100 records, each with a
+    // rate-limit write); now it is read once per device and again only after a new supply or withdrawal.
+    const known = readBasisKeys(wallet)
+    if (principal.current.value && known && latestLendKeys.split(",").every((key) => !key || known.has(key))) return
+    const allDone = () => [...cursors.values()].every((cursor) => cursor.done)
+    const again = () => {
+      clearTimeout(timer)
+      if (cancelled || errors >= HISTORY_MAX_ERRORS) return
+      timer = setTimeout(() => void tick(), Math.min(HISTORY_RETRY_MS * 2 ** waits++, HISTORY_RETRY_MAX_MS))
+    }
     const tick = async () => {
-      if (cancelled || inFlight || [...cursors.values()].every((cursor) => cursor.done)) return
+      if (cancelled || inFlight || allDone() || document.visibilityState === "hidden") return
       inFlight = true
       try {
-        await Promise.allSettled([...cursors].map(([chainId, cursor]) => advanceLendBasis(older, chainId, wallet, cursor)))
-        if (cancelled || ![...cursors.values()].every((cursor) => cursor.done)) return
+        for (let page = 0; page < HISTORY_PAGES_AT_ONCE && !cancelled && !allDone(); page++) {
+          const pages = await Promise.allSettled([...cursors].map(([chainId, cursor]) => advanceLendBasis(older, chainId, wallet, cursor)))
+          if (pages.some((result) => result.status === "rejected")) {
+            errors++
+            break
+          }
+          errors = 0
+          if (pages.some((result) => result.status === "fulfilled" && !result.value)) break
+        }
+        if (cancelled || !allDone()) return
         const history = new Map([...cursors].map(([chainId, cursor]) => [chainId, [...cursor.records.values()]]))
         const keys = new Set([...history.values()].flatMap((records) => records.map((r) => r.key)))
         if (!latestLendKeys || latestLendKeys.split(",").every((key) => keys.has(key))) {
@@ -99,6 +129,8 @@ export function useChainLendPositions(walletId: string) {
             wallet,
             value: { units: lendPrincipal(wallet, history, hubAssets), shares: lendHistoryShares(wallet, history) },
           }
+          saveDeviceCopy(BASIS_COPY, wallet, { ...principal.current.value, shares: [...principal.current.value!.shares], keys: [...keys] })
+          redraw.current?.()
         } else {
           // The recent index and archive can catch up on different ticks. Resume from their shared head.
           for (const cursor of cursors.values()) {
@@ -111,19 +143,25 @@ export function useChainLendPositions(walletId: string) {
         // Keep earnings unavailable if the archive contains data we cannot reconcile.
       } finally {
         inFlight = false
+        if (!allDone()) again()
       }
     }
+    // A hidden tab asks nothing; on the way back it goes on from where it was.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && errors < HISTORY_MAX_ERRORS) void tick()
+    }
     void tick()
-    const stop = everyWhileVisible(() => void tick(), LEND_POSITIONS_REFRESH_MS)
+    document.addEventListener("visibilitychange", onVisible)
     return () => {
       cancelled = true
-      stop()
+      clearTimeout(timer)
+      document.removeEventListener("visibilitychange", onVisible)
     }
     // hubAssets is read through marketsKey: its markets, not its live numbers, decide the principal.
   }, [wallet, marketsKey, latestLendKeys, older, isAuthenticated])
 
-  // The latest Hub assets, read at each tick: a Convex update of their live numbers does not restart the timer or
-  // trigger an extra chain read; a change of markets (marketsKey) does.
+  // The latest Hub assets, used at each read: a Convex update of their live numbers triggers no chain read; a change of
+  // markets (marketsKey) does.
   const latestHubAssets = useRef(hubAssets)
   latestHubAssets.current = hubAssets
   const latestMarkets = useRef(state.markets)
@@ -137,6 +175,12 @@ export function useChainLendPositions(walletId: string) {
     let cancelled = false
     let inFlight = false
     let refreshQueued = false
+    let shown = false
+    const copy = readDeviceCopy<{ read: ChainLendRead; unread: string[] }>(DEVICE_COPY, wallet)
+    if (copy) {
+      shown = true
+      hydratePositions(copy.read, copy.unread)
+    }
     const read = () => {
       const hubAssets = latestHubAssets.current
       if (!hubAssets || cancelled) return
@@ -145,7 +189,7 @@ export function useChainLendPositions(walletId: string) {
         return
       }
       inFlight = true
-      readChainLendPositions({ client: chainPublicClient, wallet, hubAssets, withShares: true })
+      readChainLendPositions({ client: sharedReader, wallet, hubAssets, withShares: true })
         .then((next) => {
           const basis = principal.current?.wallet === wallet ? principal.current.value : null
           const p = basis && Object.fromEntries(hubAssets.flatMap((asset) => {
@@ -159,11 +203,20 @@ export function useChainLendPositions(walletId: string) {
           const unread = hubAssets
             .filter((asset) => chainPublicClient(asset.chainId) && (next.supplied[asset.slug] === undefined || (next.supplied[asset.slug] > 0 && !latestMarkets.current[asset.slug])))
             .map((asset) => asset.slug)
-          if (!cancelled) hydratePositions({ ...next, principal: p }, unread)
+          if (cancelled) return
+          const failed = hubAssets.some((asset) => chainPublicClient(asset.chainId) && next.supplied[asset.slug] === undefined)
+          if (failed) retry.failed()
+          else retry.worked()
+          // Nothing answered (the RPC is down): the last figures stay instead of a page of unread markets.
+          if (shown && Object.keys(next.supplied).length === 0) return
+          shown = true
+          const { supplied, walletBalances } = next
+          if (Object.keys(supplied).length > 0) {
+            saveDeviceCopy(DEVICE_COPY, wallet, { read: { supplied, walletBalances, principal: p }, unread })
+          }
+          hydratePositions({ ...next, principal: p }, unread)
         })
-        .catch(() => {
-          // Unreadable now; the next read tries again.
-        })
+        .catch(() => retry.failed())
         .finally(() => {
           inFlight = false
           if (refreshQueued) {
@@ -172,14 +225,35 @@ export function useChainLendPositions(walletId: string) {
           }
         })
     }
+    const retry = createRetry(read)
+    const onRequest = () => {
+      startFreshReads()
+      read()
+    }
     read()
-    // A hidden tab reads nothing; it catches up as soon as it is visible again.
-    const stop = everyWhileVisible(read, LEND_POSITIONS_REFRESH_MS)
-    refreshListeners.add(read)
+    redraw.current = read
+    const offs = [onReadsDue(read), onActionMined(read)]
+    refreshListeners.add(onRequest)
     return () => {
       cancelled = true
-      stop()
-      refreshListeners.delete(read)
+      redraw.current = null
+      retry.stop()
+      for (const off of offs) off()
+      refreshListeners.delete(onRequest)
     }
   }, [wallet, loaded, marketsKey, hydratePositions])
+}
+
+/** What the wallet put in per market, and the shares its history adds up to. */
+type LendBasis = { units: Record<string, number>; shares: ReadonlyMap<string, bigint> }
+
+/** The history records the device's principal was added up from; null for a copy saved before they were kept. */
+function readBasisKeys(wallet: string): ReadonlySet<string> | null {
+  const keys = readDeviceCopy<{ keys?: string[] }>(BASIS_COPY, wallet)?.keys
+  return keys ? new Set(keys) : null
+}
+
+function readBasisCopy(wallet: string): LendBasis | null {
+  const copy = readDeviceCopy<{ units: Record<string, number>; shares: [string, bigint][] }>(BASIS_COPY, wallet)
+  return copy && { units: copy.units, shares: new Map(copy.shares) }
 }

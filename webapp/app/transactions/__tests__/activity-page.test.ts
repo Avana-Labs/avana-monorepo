@@ -26,6 +26,26 @@ describe("the Activity page's filter", () => {
   })
 })
 
+describe("every action is under one tab of its own (S7-76, S7-78)", () => {
+  const row = (product: string, kind: string) => ({ product, kind }) as Parameters<typeof activityRowMatches>[1]
+  const tabsOf = (r: ReturnType<typeof row>) =>
+    (["swap", "lend", "borrow", "loop", "umbrella", "rewards"] as const).filter((tab) => activityRowMatches(tab, r))
+
+  it("lists Umbrella's stake, cooldown, unstake and claim under Umbrella alone", () => {
+    for (const kind of ["stake", "startCooldown", "unstake", "claim"]) expect(tabsOf(row("lend", kind))).toEqual(["umbrella"])
+    expect(tabsOf(row("borrow", "claim"))).toEqual(["borrow"])
+    expect(tabsOf(row("rewards", "claim"))).toEqual(["rewards"])
+  })
+
+  it("lists every other action once, and test funds under All only", () => {
+    expect(tabsOf(row("lend", "withdraw"))).toEqual(["lend"])
+    expect(tabsOf(row("borrow", "withdraw"))).toEqual(["borrow"])
+    expect(tabsOf(row("pool", "close"))).toEqual(["loop"])
+    expect(tabsOf(row("pool", "grant"))).toEqual([])
+    expect(tabsOf(row("wallet", "grant"))).toEqual([])
+  })
+})
+
 describe("the Activity page's filter bar and search", () => {
   const supply = {
     id: "1",
@@ -44,6 +64,15 @@ describe("the Activity page's filter bar and search", () => {
     expect(item.chains).toEqual([])
     expect(item.markets).toEqual(["Supply"])
     expect(item.assets).toEqual(["USDC"])
+  })
+
+  it("finds a grant by the tokens it sent, never by a stand-in icon (S7-79)", () => {
+    const grant = { ...supply, product: "wallet", kind: "grant", marketId: undefined } as typeof supply
+    const lp = { ...grant, primaryLabel: "USDC / DAI LP" }
+    expect(activityRowSearchMatches(lp, "dai")).toBe(true)
+    expect(activityRowSearchMatches(lp, "usdc/dai")).toBe(true)
+    expect(activityRowSearchMatches(lp, "eth")).toBe(false)
+    expect(activityRowSearchMatches({ ...grant, primaryLabel: "Uniswap v4 LP" }, "dai")).toBe(false)
   })
 
   it("searches the row's title, action and token", () => {

@@ -15,7 +15,6 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { PreviewFigure } from "@/app/components/preview-figure"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
@@ -545,17 +544,13 @@ const LoopTableRow = React.memo(function LoopTableRow({
               (row.partnerRewards ?? "—")
 
             ) : (
-              <PreviewFigure preview={row.preview}>
-                <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
-              </PreviewFigure>
+              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
             )
           }
           desktop={
-            <PreviewFigure preview={row.preview}>
-              <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-                {row.apy ?? "—"}
-              </span>
-            </PreviewFigure>
+            <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+              {row.apy ?? "—"}
+            </span>
           }
         />,
         "justify-end max-sm:px-2 lg:justify-start",

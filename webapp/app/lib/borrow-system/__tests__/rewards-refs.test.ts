@@ -83,7 +83,6 @@ it("discovers a faucet-funded wallet before indexing and keeps accounts scoped t
     address: adapter.aaveAdapter,
     functionName: "accountOf",
     args: [wallet, 7n],
-    blockTag: "latest",
   }))
   expect(await discoveryWith(readContract, otherWallet).read(catalog)).toBe(catalog)
   expect(await discovery.read(catalog)).toEqual(live)

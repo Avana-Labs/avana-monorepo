@@ -11,10 +11,10 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readFileSync } from "node:fs";
-import { type PublicClient, createPublicClient, createWalletClient, http } from "viem";
+import { type PublicClient, createPublicClient, createWalletClient, defineChain, fallback, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { decryptKeystore } from "@avana/services-common/keystore";
-import { FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
+import { FREE_SOURCE_RPC_URL, FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, multicallBatch, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   }
 
   const client = batchedClient(settings.rpcUrl, settings.chainId);
-  const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, createPublicClient({ transport: http(settings.rpcUrl) }) as PublicClient, settings.rpcUrl) : null;
+  const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, createPublicClient({ transport: http(settings.rpcUrl) }) as PublicClient, settings.rpcUrl, settings.chainId) : null;
   const sourceUrl = config.feedMirror?.sourceRpcUrl ?? "";
   const redactSource = (m: string) => (sourceUrl.length >= 8 ? m.split(sourceUrl).join("<source RPC>") : m);
   log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, uptimeHeartbeat: uptime !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
@@ -164,20 +164,27 @@ async function main(): Promise<void> {
  * The feed mirror: the four oracles decrypted from their keystores (in memory only), reports sent by oracle 0 with a
  * real transaction's gas (the aggregator books its reimbursement from `uint32(gasleft())`) and awaited until mined.
  */
-async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string): Promise<FeedMirror> {
+async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string, chainId: number): Promise<FeedMirror> {
   const password = readFileSync(c.ocrPasswordFile, "utf8").replace(/\r?\n$/, "");
   const accounts = await Promise.all(c.ocrKeystores.map(async (f) => privateKeyToAccount(await decryptKeystore(readFileSync(f, "utf8"), password))));
   const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
   // Plain clients, never Multicall3: an OCR2 aggregator answers latestRoundData only to an allowed caller and reverts
   // "No access" for the Multicall3 contract (17:41 UTC 15 Dec, after batching went live).
-  const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
+  // The free node first: the operator's endpoint is paid per call, and answers only what the free one does not.
+  const source = createPublicClient({ transport: fallback([http(FREE_SOURCE_RPC_URL, { retryCount: 1 }), http(c.sourceRpcUrl, { retryCount: 1 })], { retryCount: 0 }) }) as PublicClient;
   log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
   // The source RPC is the operator's endpoint (an API key in its path): never in a log line.
   const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<source RPC>") : m);
+  // The `feed` sources (Chainlink's own feeds on this chain) in one Multicall3 call a pass, not one call each.
+  const mc = multicallBatch(chainId);
+  const feeds = mc.batch
+    ? (createPublicClient({ chain: defineChain({ id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } }, contracts: mc.contracts }), transport: http(rpcUrl), batch: mc.batch }) as PublicClient)
+    : undefined;
   return new FeedMirror(c, {
     redact,
     chain,
     source,
+    ...(feeds ? { feeds } : {}),
     signers: accounts.map((a) => (hash: `0x${string}`) => a.sign({ hash })),
     send: async (aggregator, args) => {
       const hash = await wallet.writeContract({ chain: null, address: aggregator, abi: OCR2_ABI, functionName: "transmit", args, gas: 1_000_000n });

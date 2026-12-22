@@ -1,9 +1,12 @@
 "use client"
 
-import { createContext, useContext } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { LOOP_DEFAULT_LEVERAGE } from "@/app/lib/loop-system/leverage-limits"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { usePendingAmount, usePendingAmountKey, writePendingAmount } from "@/app/components/action-page/pending-amount"
 
@@ -39,18 +42,19 @@ const ZERO_USD = "$0.00"
  * with its label, the amount at "0" and "$0.00", read-only until the form takes over. In a detail sidebar it keeps the
  * token pill's box, empty, as the loaded card shows a pill (T3); elsewhere the pill is left out, as before.
  */
-function StaticAmountCard({ label }: { label: string }) {
+function StaticAmountCard({ label, usd = ZERO_USD }: { label: string; usd?: string }) {
   const keepPill = useContext(KeepTokenPillContext)
   return (
     <ActionAmountCard
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel={ZERO_USD}
+      approxUsdLabel={usd}
       assetLabel="Asset"
       readOnly
       hideAssetSelector={!keepPill}
       unitLabel={keepPill ? EMPTY_PILL : undefined}
+      variant="raised"
     />
   )
 }
@@ -72,6 +76,8 @@ function WaitingAmountCard({ label }: { label: string }) {
       assetLabel="Asset"
       hideAssetSelector={!keepPill}
       unitLabel={keepPill ? EMPTY_PILL : undefined}
+      // The loaded form's own card: the flat one was 2px shorter, so the button moved when the data came in (S7-103).
+      variant="raised"
       pendingSource
     />
   )
@@ -84,7 +90,7 @@ function WaitingAmountCard({ label }: { label: string }) {
 export function ActionSessionUnavailable({ label, onRetry }: { label?: string; onRetry?: () => void }) {
   const contextLabel = useContext(ActionLoadingLabelContext)
   return (
-    <div role="alert" className="space-y-3" data-testid="action-session-unavailable">
+    <div role="alert" className="flex flex-col gap-1" data-testid="action-session-unavailable">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
       <ActionMainButton state={{ kind: "retry", onClick: onRetry ?? (() => window.location.reload()) }} framed />
     </div>
@@ -100,7 +106,7 @@ export function ActionAccessPanel({ label }: { label?: string }) {
   const contextLabel = useContext(ActionLoadingLabelContext)
   const access = useTransactAccessCta()
   return (
-    <div className="space-y-3" data-testid="action-access-panel">
+    <div className="flex flex-col gap-1" data-testid="action-access-panel">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
       <ActionMainButton
         state={{ kind: "step", label: access.label ?? "Enter the testnet", href: access.href, onClick: access.onClick }}
@@ -119,23 +125,90 @@ export function ActionSessionLoading() {
   return <ActionLoadingPanel />
 }
 
+/** The waiting form's button: the words the form opens on, or a guest's own step, so neither changes when data lands. */
+function WaitingButton({ button, page }: { button?: string; page: boolean }) {
+  const access = useTransactAccessCta()
+  return (
+    <ActionMainButton
+      state={
+        access.label
+          ? { kind: "step", label: access.label, href: access.href, onClick: access.onClick }
+          : button
+            ? { kind: "blocked", reason: button }
+            : { kind: "input" }
+      }
+      sticky={page}
+    />
+  )
+}
+
 /**
  * The form before its data, with the action's amount label (falls back to the surrounding action's, then "Amount") and
- * its button blank and grey until the form knows its label. The card comes first (the spoken line
- * is last, since `space-y-3` put a 12px margin above any box after it), as in the loaded panel and the detail pages'
- * loading shell, and every box is the loaded form's, so nothing moves when the values come in (T3).
+ * its button on the words every form opens on ("Enter amount", or `button`): the form starts at 0, so they stay. The
+ * boxes and the gaps between them are the loaded form's, so nothing moves when the values come in (T3, S7-103).
  */
-export function ActionLoadingPanel({ label }: { label?: string; actionLabel?: string }) {
+export function ActionLoadingPanel({
+  label,
+  button,
+  page = false,
+  readOnly = false,
+  children,
+}: {
+  label?: string
+  actionLabel?: string
+  /** The form's first card states what the wallet holds, with no line under it, and takes no typing (Close). */
+  readOnly?: boolean
+  /** The form's opening button when it asks for no amount ("Adjust leverage"). */
+  button?: string
+  /** On an action's own page, whose button sticks to the bottom of a phone. */
+  page?: boolean
+  /** The form's other cards, between the amount and the button. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation()
   const contextLabel = useContext(ActionLoadingLabelContext)
   const cardLabel = label ?? contextLabel ?? "Amount"
   return (
-    <div role="status" aria-live="polite" aria-busy="true" className="space-y-3" data-testid="action-session-loading">
-      <WaitingAmountCard label={cardLabel} />
-      {/* Blank until the form knows its real label or reason, so the button never reads one word then another. */}
-      <ActionMainButton state={{ kind: "blocked", reason: "" }} framed />
+    <div role="status" aria-live="polite" aria-busy="true" className="flex flex-col gap-1" data-testid="action-session-loading">
+      {readOnly ? <StaticAmountCard label={cardLabel} usd="" /> : <WaitingAmountCard label={cardLabel} />}
+      {children}
+      <WaitingButton button={button} page={page} />
       <span className="sr-only">{t("Loading wallet position")}</span>
     </div>
+  )
+}
+
+/** A Loop page's form before its markets are read: the pledged pair, its debt and the leverage, all at rest. */
+export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "deleverage" | "close"; page?: boolean }) {
+  // A Sandbox loop is opened with a typed amount, at the default leverage; a real one moves the leverage of pledged LP.
+  const typed = useIsSandbox() && kind === "loop"
+  return (
+    <ActionLoadingPanel
+      label="Collateral"
+      button={typed ? undefined : kind === "loop" ? "Adjust leverage" : kind === "close" ? "Close" : undefined}
+      page={page}
+      readOnly={kind === "close"}
+    >
+      <ActionAmountCard
+        label={kind === "deleverage" ? "Debt to repay" : "Debt"}
+        amount=""
+        onAmountChange={noop}
+        approxUsdLabel={ZERO_USD}
+        assetLabel="Asset"
+        unitLabel={EMPTY_PILL}
+        variant="inset"
+        readOnly
+      />
+      {kind === "close" ? null : (
+        <ActionLeverageRuler
+          pending
+          value={typed ? String(LOOP_DEFAULT_LEVERAGE) : "1"}
+          max={2.2}
+          onChange={noop}
+          label={kind === "deleverage" ? "Target leverage" : "Leverage"}
+        />
+      )}
+    </ActionLoadingPanel>
   )
 }
 

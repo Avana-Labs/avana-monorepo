@@ -68,12 +68,12 @@ export function SwapAssetPickerDialog({
         <SwapAssetIcon asset={asset} className="size-10" />
         {/* The name on one line, never cut ("Wrapped Bitcoin"); the box is narrow, so the value sits close to it. */}
         <span className="min-w-0 flex-1">
-          <span className="block whitespace-nowrap text-[16px] font-medium leading-6 text-foreground">{asset.name}</span>
+          <span className="block whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{asset.name}</span>
           <span className="block whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
         </span>
         {amount > 0 ? (
           <span className="shrink-0 whitespace-nowrap text-right">
-            <span className="block font-data text-[16px] font-medium leading-6 text-foreground">
+            <span className="block font-data text-[15px] font-normal leading-6 text-foreground">
               {hidden(exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)))}
             </span>
             <span className="block font-data text-[13px] leading-5 text-muted-foreground">{hidden(formatTokenAmount(amount, asset.symbol))}</span>

@@ -1,7 +1,7 @@
 "use client"
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
-import { useSmoothText } from "@convex-dev/agent/react"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
@@ -13,6 +13,7 @@ import { Archive, ArrowUp, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Squ
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
+import { flushSync } from "react-dom"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
@@ -30,6 +31,7 @@ import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
 import { AskAIMarkdown } from "./ask-ai-markdown"
+import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
 import type { AaveApyVisual } from "@/convex/lib/askAI/aaveMcp"
 import { sanitizeAskAISources } from "@/convex/lib/askAI/sources"
@@ -135,15 +137,22 @@ function DirectUserMessage({ message }: { message: ThreadMessage }) {
 // Sources renders collapsed by default and expands on click. It owns its open state so the
 // disclosure actually works — it was previously rendered with a hardcoded open={false} and a
 // no-op onOpenChange, which left the pill permanently shut and its links unreachable.
+/** Says which figures of an answer the data it read does not account for, so none passes as the wallet's own. */
+function UnverifiedFigures({ figures }: { figures: string[] }) {
+  const { t } = useTranslation()
+  return (
+    <p className="text-[12px] leading-4 text-muted-foreground" data-testid="ask-ai-unverified">
+      {t("Not found in your data, check before relying on it: {figures}").replace("{figures}", figures.join(", "))}
+    </p>
+  )
+}
+
 function SourcesPart({ sources }: { sources: Source[] }) {
   const [open, setOpen] = useState(false)
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
 }
 
-/**
- * A reply still being written: the server sends it in word chunks every quarter second, so the text is played out
- * at a steady pace instead of jumping in blocks (B1z15). A finished reply shows whole.
- */
+/** A reply still being written is played out word by word (`useRevealedText`); a finished one shows whole. */
 function StreamingText({
   text,
   streaming,
@@ -154,13 +163,13 @@ function StreamingText({
   /** Told while the words are still playing out, so the reply's actions wait for its last word. */
   onPlayingChange?: (playing: boolean) => void
 }) {
-  // Set once: a reply that finishes mid-play keeps playing to its end instead of jumping.
-  const [visible, smooth] = useSmoothText(text, { startStreaming: streaming })
-  const playing = Boolean(smooth?.isStreaming)
+  const [visible, playing] = useRevealedText(text, streaming)
+  // Set once: the reply written in this visit keeps its word spans, so its last words finish fading.
+  const written = useRef(streaming).current
   useEffect(() => {
     onPlayingChange?.(playing)
   }, [playing, onPlayingChange])
-  return <AskAIMarkdown text={visible} />
+  return <AskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
 }
 
 function DirectAssistantPart({
@@ -187,6 +196,7 @@ function DirectAssistantPart({
   }
   if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} live={live} />
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
+  if (part.name === "unverified") return <UnverifiedFigures figures={part.data as string[]} />
   if (part.name === "retrieval") {
     const data = part.data as { query: string; chunks: RetrievalChunk[] }
     return (
@@ -205,7 +215,7 @@ function DirectAssistantPart({
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval"].includes(part.name)
+  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
@@ -397,22 +407,11 @@ export function Composer({
   onCancel: () => void | Promise<void>
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  // Hands-free (Josue, 17 Dec): a message that was spoken sends itself after a pause, and when its answer shows an
-  // action card the mic opens again by itself to hear "yes" or "no". Typing at any point takes over.
+  // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
+  // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
-  const blockedRef = useRef(false)
-  blockedRef.current = disabled || running
-  const voice = useVoiceInput({
-    value,
-    onChange,
-    onAutoSend: (text) => {
-      // Still answering, or out of chats: the words stay in the input for the user to send.
-      if (blockedRef.current || !text.trim()) return
-      sentByVoiceRef.current = true
-      onChange("")
-      void onSend(text.trim())
-    },
-  })
+  const submittingRef = useRef(false)
+  const voice = useVoiceInput({ value, onChange })
   const voiceRef = useRef(voice)
   voiceRef.current = voice
   useEffect(() => {
@@ -430,11 +429,19 @@ export function Composer({
     if (voice.recording && el) el.scrollTop = el.scrollHeight
   }, [value, voice.recording])
   const submit = async () => {
+    // A second press while the last words are still being written must not send the message twice.
+    if (submittingRef.current) return
     const spoken = voice.recording
+    submittingRef.current = true
     const prompt = (spoken ? await voice.stop() : value).trim()
-    if (!prompt || disabled || running) return
+    if (!prompt || disabled || running) {
+      submittingRef.current = false
+      return
+    }
     sentByVoiceRef.current = spoken
-    onChange("")
+    // The input is empty on screen before the next press counts, or that press would send the same words again.
+    flushSync(() => onChange(""))
+    submittingRef.current = false
     void onSend(prompt)
   }
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
@@ -484,7 +491,7 @@ export function Composer({
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
             {voice.recording ? (
-              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
+              <div className="pointer-events-auto ml-auto flex items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"

@@ -1,8 +1,7 @@
 import { encodeFunctionData, formatUnits, parseAbi, type Address, type Hex } from "viem"
 import type { OrderToSubmit, QuoteResults } from "@cowprotocol/cow-sdk"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { approveCall, ERC20_PERMIT_ABI, signTokenPermit, type RouterChain, type RouterWallet, type TypedDataRequest } from "@/app/lib/routers/pull"
-import { sendRouterCall } from "@/app/lib/routers/send"
+import { ERC20_PERMIT_ABI, signTokenPermit, type RouterChain, type RouterWallet, type TypedDataRequest } from "@/app/lib/routers/pull"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { loadCowSdk, type CowHook, type CowOrderQuote, type CowSwapProvider } from "./providers/cow-swap"
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
@@ -17,8 +16,7 @@ import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTra
  *    hook); otherwise the wallet approves the VaultRelayer once, for an unlimited amount.
  * 3. The order is placed: signed with EIP-712 (`eth_signTypedData_v4`) and posted to the order book; from a
  *    smart-contract wallet posted as PRESIGN, then `setPreSignature(uid, true)` on GPv2Settlement; for native ETH,
- *    EthFlow's `createOrder` with the amount as value. A wallet that sends atomic batches and must approve posts the
- *    order as PRESIGN too, and sends the approval and `setPreSignature` as one batch: one wallet prompt.
+ *    EthFlow's `createOrder` with the amount as value. Never a wallet batch (S7-54).
  * 4. The order is read every 10 s until it is filled, cancelled or expired; a filled order's record carries the amount
  *    received and the settlement transaction.
  *
@@ -258,8 +256,6 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
       order = acceptRequote(shown, await deps.provider.requote(order, { owner: wallet.account }))
     }
 
-    // A batching wallet whose allowance is short: the approval and the order's pre-signature go out as one batch.
-    let batchedApproval: ContractCall[] = []
     if (!native) {
       const token = order.params.sell.address
       const sellAmount = BigInt(order.results.orderToSign.sellAmount)
@@ -269,14 +265,7 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
         functionName: "allowance",
         args: [wallet.account, contracts.vaultRelayer],
       })) as bigint
-      if (allowance < sellAmount && wallet.batch) {
-        // Tokens such as USDT refuse to change a non-zero allowance. Exactly the order's sell amount, the most the
-        // VaultRelayer pulls for it: an unlimited approval in a batch read as an unneeded permission (8 Dec 2026).
-        batchedApproval = [
-          ...(allowance > 0n ? [approveCall(token, contracts.vaultRelayer, 0n)] : []),
-          approveCall(token, contracts.vaultRelayer, sellAmount),
-        ]
-      } else if (allowance < sellAmount) {
+      if (allowance < sellAmount) {
         const deadline = (await deps.chain.latestBlockTimestamp()) + 7_200n
         const hook = contractWallet ? null : await permitHook(deps.chain, wallet, token, contracts.vaultRelayer, sellAmount, deadline)
         const hooked = hook ? await deps.provider.requote(order, { owner: wallet.account, preHooks: [hook] }).catch(() => null) : null
@@ -303,19 +292,6 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
       const ethFlow = await cow.ethFlowOrder(deps.chainId, results)
       orderId = ethFlow.orderId
       await sendPlacing(ethFlow.call)
-    } else if (wallet.batch && batchedApproval.length > 0) {
-      orderId = await cow.submitOrder(deps.chainId, orderBody(results, wallet.account, "presign"), wallet.account)
-      wallet.batch.queued.push(...batchedApproval)
-      const sent = await sendRouterCall({
-        chain: deps.chain,
-        wallet,
-        call: await cow.preSignCall(deps.chainId, orderId),
-        onSubmitted: (hash) => {
-          hashes.orderTransactionHash = hash
-          recordSent("swap")(hash)
-        },
-      })
-      if (sent.status !== "success") throw new TransactionRevertedError()
     } else if (contractWallet) {
       orderId = await cow.submitOrder(deps.chainId, orderBody(results, wallet.account, "presign"), wallet.account)
       await sendPlacing(await cow.preSignCall(deps.chainId, orderId))

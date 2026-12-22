@@ -14,6 +14,7 @@ import {
   actionSummaryRows,
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
+import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -70,6 +71,8 @@ type ActionConfigureStageProps = {
   multiplierLabel?: string
   multiplierValueSuffix?: string
   multiplierSubvalue?: string
+  /** The range is not read yet: the slider holds its place, at rest. */
+  multiplierPending?: boolean
   canGoBack?: boolean
   hideAmountInput?: boolean
   amountReadOnly?: boolean
@@ -77,6 +80,8 @@ type ActionConfigureStageProps = {
   amountFooter?: ReactNode
   showBalance?: boolean
   onMax?: () => void
+  /** The percent chips' own fill, where the balance's plain share is not a valid amount. */
+  onPercent?: (fraction: number) => void
   /** Explicit balance line; falls back to the preview's balance when omitted. */
   balanceLabel?: string
   balanceValue?: string
@@ -166,6 +171,7 @@ export function ActionConfigureAmountSection({
   amountFooter,
   showBalance = false,
   onMax,
+  onPercent,
   balanceLabel,
   balanceValue,
   assetLabel,
@@ -201,6 +207,7 @@ export function ActionConfigureAmountSection({
   | "amountFooter"
   | "showBalance"
   | "onMax"
+  | "onPercent"
   | "balanceLabel"
   | "balanceValue"
   | "assetLabel"
@@ -222,6 +229,7 @@ export function ActionConfigureAmountSection({
       balanceLabel={showBalance ? (balanceLabel ?? preview?.balanceLabel) : undefined}
       balanceValue={showBalance ? (balanceValue ?? preview?.balanceValue) : undefined}
       onMax={showBalance ? onMax : undefined}
+      onPercent={onPercent}
       assetSymbol={assetSymbol ?? pillLabel}
       borrowSymbol={borrowSymbol}
       readOnly={amountReadOnly}
@@ -270,6 +278,7 @@ export function ActionConfigureStage({
   multiplierLabel = "Multiplier",
   multiplierValueSuffix,
   multiplierSubvalue,
+  multiplierPending = false,
   canGoBack = false,
   hideAmountInput = false,
   amountReadOnly = false,
@@ -284,6 +293,7 @@ export function ActionConfigureStage({
   amountFooter,
   showBalance = false,
   onMax,
+  onPercent,
   balanceLabel,
   balanceValue,
   assetLabel,
@@ -301,7 +311,7 @@ export function ActionConfigureStage({
   networkCost,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
-  const networkCostLabel = useNetworkCostLabel(networkCost)
+  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits })
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
   // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
@@ -372,7 +382,7 @@ export function ActionConfigureStage({
   // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
   // A risk that does not block (a low health factor, high leverage) turns the button amber: "Borrow · Risky".
-  const risky = Boolean(shownPreview?.allowed && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
+  const risky = Boolean(shownPreview?.allowed && !shownPreview.risk?.about && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
   // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
   const buttonState = mainButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -439,6 +449,7 @@ export function ActionConfigureStage({
           amountFooter={amountFooter}
           showBalance={showBalance && !guest}
           onMax={onMax}
+          onPercent={onPercent}
           balanceLabel={balanceLabel}
           balanceValue={balanceValue}
           assetLabel={assetLabel}
@@ -463,6 +474,7 @@ export function ActionConfigureStage({
             label={multiplierLabel}
             valueSuffix={multiplierValueSuffix}
             subvalue={multiplierSubvalue}
+            pending={multiplierPending}
           />
         </div>
       ) : null}
@@ -472,7 +484,7 @@ export function ActionConfigureStage({
       {isConfigureVisibleStage(stage) ? (
         <ActionMainButton
           state={buttonState}
-          vars={{ symbol: assetSymbol }}
+          vars={{ symbol: (blockedReason && blockedCtaLabel(blockedReason).symbol) || assetSymbol }}
           secondary={
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }

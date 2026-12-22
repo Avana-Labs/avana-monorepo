@@ -21,12 +21,13 @@ describe("compactUnit", () => {
     expect(suffix(999_995_000, 2)).toBe("B")
   })
 
-  it("takes per-unit decimals, and B is the largest unit", () => {
+  it("takes per-unit decimals, and T is the largest unit", () => {
     const kTwoElseOne = (unit: CompactUnit) => (unit.suffix === "K" ? 2 : 1)
     expect(suffix(999_950, kTwoElseOne)).toBe("K")
     expect(suffix(999_999, kTwoElseOne)).toBe("M")
     expect(suffix(999_950_000, kTwoElseOne)).toBe("B")
-    expect(suffix(999_950_000_000_000, 1)).toBe("B")
+    expect(suffix(1_610_000_000_000, 1)).toBe("T")
+    expect(suffix(9_999_950_000_000_000, 1)).toBe("T")
     expect(suffix(Number.NaN, 1)).toBeNull()
   })
 })

@@ -2,7 +2,7 @@
 
 Off-chain services that read the chain and act on it. No service is trusted by the contracts: every on-chain check uses only on-chain data read in the same transaction, and every service re-checks what it indexes against RPC before acting.
 
-Data path: contracts and their events → Ponder indexer with PostgreSQL → private versioned export → Convex → frontend. The indexer keeps the full history and the hourly chart series; Convex reads current values from the chain every 30 s and serves the app; live contract reads verify wallet state and every action. The frontend never queries the indexer.
+Data path: contracts and their events → Ponder indexer with PostgreSQL → private versioned export → Convex → frontend. The indexer keeps the full history and the hourly chart series; Convex checks the chain every five minutes, reads only the values that changed and serves the app; live contract reads verify wallet state and every action. The frontend never queries the indexer.
 
 | Path | Contents |
 |---|---|
@@ -59,7 +59,7 @@ A Lend page is one Hub asset; the same token on two Hubs is two Hub assets with 
 - What a Spoke can draw is `min(drawCap − owed − deficit, liquidity)`, and all CDP Spokes together `min(Σ cap room, liquidity)`.
 - Σ over a CDP Spoke's markets of the debt they back = the Spoke's owed amount, up to one unit per account.
 
-Every row of one read carries its block, so the indexer's hourly sampler and Convex's 30-second refresh, which run the same reader (`@avana/services-common/views`), produce rows for which these identities hold exactly.
+Every row of one read carries its block, so the indexer's hourly sampler and Convex's five-minute refresh, which run the same reader (`@avana/services-common/views`), produce rows for which these identities hold exactly.
 
 ## Running against a manifest
 

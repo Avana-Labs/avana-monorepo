@@ -1,14 +1,10 @@
 import type { BorrowSystemState } from "@sandbox/app/lib/credit-engine"
 import type { TransactionHistoryItem } from "./contracts"
 import type { SandboxReadAdapter } from "./contracts"
-import {
-  buildLegacyTransactionHistory,
-  buildBorrowPageData,
-  buildPortfolioBorrowData,
-  buildWalletReadSnapshot,
-  resolveAssetDetailFromState,
-  resolvePoolDetailFromState,
-} from "./read-model"
+import { buildLegacyTransactionHistory } from "./transaction-history"
+
+/** Loaded on the first read: it brings the seeded pool and asset details, which the session itself never shows. */
+const readModel = () => import("./read-model")
 
 export class SandboxBorrowReadAdapter implements SandboxReadAdapter {
   readonly mode = "sandbox" as const
@@ -27,7 +23,7 @@ export class SandboxBorrowReadAdapter implements SandboxReadAdapter {
   }
 
   async readWalletSnapshot(walletId: string) {
-    return buildWalletReadSnapshot(
+    return (await readModel()).buildWalletReadSnapshot(
       this.state,
       walletId,
       this.transactionHistory ?? buildLegacyTransactionHistory(this.state, walletId),
@@ -39,19 +35,19 @@ export class SandboxBorrowReadAdapter implements SandboxReadAdapter {
   }
 
   async readBorrowPage(walletId: string) {
-    return buildBorrowPageData(this.state, walletId)
+    return (await readModel()).buildBorrowPageData(this.state, walletId)
   }
 
   async readPortfolioBorrow(walletId: string) {
-    return buildPortfolioBorrowData(this.state, walletId)
+    return (await readModel()).buildPortfolioBorrowData(this.state, walletId)
   }
 
   async readPoolDetail(poolId: string) {
-    return resolvePoolDetailFromState(this.state, this.resolveWalletId(), poolId)
+    return (await readModel()).resolvePoolDetailFromState(this.state, this.resolveWalletId(), poolId)
   }
 
   async readAssetDetail(assetId: string) {
-    return resolveAssetDetailFromState(assetId)
+    return (await readModel()).resolveAssetDetailFromState(assetId)
   }
 
   private resolveWalletId() {

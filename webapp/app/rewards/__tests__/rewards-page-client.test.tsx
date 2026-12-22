@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -27,6 +27,13 @@ vi.mock("convex/react", () => ({
   usePaginatedQuery: () => ({ results: state.history, status: state.historyStatus, loadMore: () => undefined }),
   useAction: () => vi.fn(async () => undefined),
   useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+}))
+// The boards' rows come from the CDN and the wallet's own place from one Convex read (rewards-page-client `useBoard`).
+vi.mock("@/app/lib/convex/use-fast-query", () => ({
+  useFastQuery: (ref: unknown, args: unknown) => (args === "skip" ? undefined : state.reads[getFunctionName(ref as never)]),
+}))
+vi.mock("@/app/lib/convex/use-once-query", () => ({
+  useOnceQuery: (ref: unknown, args: unknown) => (args === "skip" ? undefined : state.reads[getFunctionName(ref as never)]),
 }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -126,7 +133,7 @@ afterEach(cleanup)
 describe("Rewards in Sandbox", () => {
   it("shows the Sandbox wallet's points with Redeem open once they pass one redemption step", () => {
     renderPage()
-    expect(screen.getAllByText("1,287 pts").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
     const claim = screen.getAllByText("Claim Rewards").map((node) => node.closest("a"))
     expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/rewards/claim"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
@@ -178,7 +185,7 @@ describe("Rewards in Sandbox", () => {
     // A quest row names its quest, not just "Quest".
     expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
     expect(screen.queryByText("Quest")).toBeNull()
-    expect(screen.getByText("+41")).toBeInTheDocument()
+    expect(screen.getByText("+41 AVA")).toBeInTheDocument()
   })
 
   it("shows the Sandbox referral link, the invited friends and what they did", async () => {
@@ -198,6 +205,30 @@ describe("Rewards in Sandbox", () => {
     renderPage("leaderboard")
     expect(screen.getByText("#2", { selector: "span" })).toBeInTheDocument()
     expect(screen.getByText("(You)")).toBeInTheDocument()
+  })
+
+  // S7-70: /rewards?tab=referral showed the Leaderboard. The address names the tab, whatever was tapped before.
+  it("opens the tab its address names, and a tap shows its tab until the address moves", () => {
+    const selected = () => screen.getByRole("tab", { selected: true }).textContent
+    const page = renderPage("referral")
+    expect(selected()).toBe("Referral")
+    fireEvent.click(screen.getByRole("tab", { name: "Leaderboard" }))
+    expect(selected()).toBe("Leaderboard")
+    // A link to another tab while the tapped one shows: the address wins.
+    state.params = new URLSearchParams("tab=history")
+    page.rerender(
+      <DisplayPreferencesProvider>
+        <RewardsPageClient />
+      </DisplayPreferencesProvider>,
+    )
+    expect(selected()).toBe("History")
+    state.params = new URLSearchParams("tab=referral")
+    page.rerender(
+      <DisplayPreferencesProvider>
+        <RewardsPageClient />
+      </DisplayPreferencesProvider>,
+    )
+    expect(selected()).toBe("Referral")
   })
 })
 
@@ -227,7 +258,7 @@ describe("Rewards on a chain without a sign-in", () => {
     state.sandbox = false
     state.reads = {}
     renderPage("history")
-    expect(screen.getByText("Connect a wallet to see your points history.")).toBeInTheDocument()
+    expect(screen.getByText("Connect a wallet to see your AVA history.")).toBeInTheDocument()
     cleanup()
     renderPage("referral")
     expect(screen.getByText("Connect a wallet to get your invite link.")).toBeInTheDocument()
@@ -241,7 +272,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     const [figure, ...others] = largeFigures(container)
     expect(others).toHaveLength(0)
     expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[26px]", "md:text-[30px]", "font-normal"]))
-    expect(figure).toHaveTextContent("1,287 pts")
+    expect(figure).toHaveTextContent("1,287 AVA")
     const label = screen.getByText("Claimable Rewards")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
     const card = label.parentElement
@@ -266,7 +297,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     if (tab === "referral") await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     const figures = largeFigures(container)
     expect(figures).toHaveLength(1)
-    expect(figures[0]).toHaveTextContent("1,287 pts")
+    expect(figures[0]).toHaveTextContent("1,287 AVA")
   })
 
   // UX4, C22: tabs and section titles at 17px/18px normal, a notch over the 15/16px body text.
@@ -353,10 +384,10 @@ describe("The rewards components' default look", () => {
     expect(earned.compareDocumentPosition(claimable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const label of [earned, claimable]) expect(classesOf(label)).toContain("text-[13px]")
     expect(largeFigures(container)).toHaveLength(0)
-    expect(classesOf(screen.getByText("300 pts"))).toContain("text-[20px]")
+    expect(classesOf(screen.getByText("300 AVA"))).toContain("text-[20px]")
     const claim = screen.getByText("Claim Rewards").closest("a")
     expect(classesOf(claim)).toContain("text-[12px]")
-    expect(claim?.parentElement).toBe(screen.getByText("300 pts").parentElement?.parentElement)
+    expect(claim?.parentElement).toBe(screen.getByText("300 AVA").parentElement?.parentElement)
   })
 
   it("keeps the quest cards: a 16px/18px section title, 13px descriptions, a 20px prize and h-9 buttons", () => {

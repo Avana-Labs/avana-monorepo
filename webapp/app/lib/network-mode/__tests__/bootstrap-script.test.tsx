@@ -98,6 +98,22 @@ describe("network mode bootstrap", () => {
     expect(replace).toHaveBeenCalledTimes(1)
   })
 
+  it("writes the cookie without blocking the page, and at once only when a reload has to carry it", () => {
+    const set = vi.fn(async () => undefined)
+    vi.stubGlobal("cookieStore", { set })
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "sandbox")
+    run("sandbox")
+    expect(set).toHaveBeenCalledWith({ name: "avana_network_mode", value: "sandbox", path: "/", sameSite: "lax" })
+    expect(cookieMode()).toBeNull()
+
+    set.mockClear()
+    run("ethereum-sepolia")
+    expect(cookieMode()).toBe("sandbox")
+    expect(set).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
   it("restores a back-forward cached page without a reload after an in-place switch", () => {
     sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "ethereum-sepolia")
     run("ethereum-sepolia")

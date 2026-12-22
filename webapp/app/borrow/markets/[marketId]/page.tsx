@@ -4,7 +4,7 @@ import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
-import { fetchCollateralBands, fetchCollateralMarketDocs, previewBorrowPoolRows } from "@/app/lib/detail-page/collateral-bands-server"
+import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
@@ -63,16 +63,11 @@ export default async function MarketDetailPage({ params }: PageProps) {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
   })
   // The page's row is the pair's: TVL and LTV over its pools' bands.
-  // Preview (M34): a new chain's pool carries the list's preview Fee APR to its Key Statistics.
   const poolRow = borrow
-    ? (
-        await previewBorrowPoolRows(
-          groupBorrowPoolRows(
-            borrow.poolCatalog.filter((row) => bandSlugs.includes(row.id)),
-            docs,
-          ).filter((row) => row.id === slug),
-        )
-      )[0]
+    ? groupBorrowPoolRows(
+        borrow.poolCatalog.filter((row) => bandSlugs.includes(row.id)),
+        docs,
+      ).find((row) => row.id === slug)
     : undefined
   const detailWithFeeds = { ...detail, ...feeds, ...(poolRow ? { row: { ...detail.row, ...poolRow } } : {}) }
   const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`

@@ -12,7 +12,7 @@ vi.mock("@/app/swap/swap-page-client", () => ({
   SwapPageClient: (p: { initialFrom?: string; initialTo?: string }) => <div data-testid="swap">{`${p.initialFrom}>${p.initialTo}`}</div>,
 }))
 
-import { AskAIProposalPreview, asProposal } from "../components/ask-ai-action-proposal"
+import { AskAIProposalPreview, asProposal, proposalButtonLabel, proposalTitle } from "../components/ask-ai-action-proposal"
 
 afterEach(cleanup)
 
@@ -32,6 +32,15 @@ describe("Ask AI proposal → form", () => {
   it("swap opens the Swap form", () => {
     render(<AskAIProposalPreview proposal={asProposal({ proposed: true, type: "swap", from: "usdc", to: "gho" })!} />)
     expect(screen.getByTestId("swap").textContent).toBe("usdc>gho")
+  })
+})
+
+describe("the Pledge card's button", () => {
+  it("names the action and the LP, not a pool id", () => {
+    const pledge = asProposal({ proposed: true, type: "action", product: "borrow", kind: "supply", marketId: "sepolia-market-3-1", amount: "1979.71", label: "USDC / USDT" })!
+    const title = proposalTitle(pledge, (key) => key)
+    expect(title).toBe("Pledge")
+    expect(proposalButtonLabel(pledge, title)).toBe("Pledge USDC / USDT")
   })
 })
 

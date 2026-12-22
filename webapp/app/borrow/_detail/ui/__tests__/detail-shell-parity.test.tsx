@@ -18,6 +18,7 @@ const network = vi.hoisted(() => ({ mode: "sandbox" as string | null }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
   useNetworkMode: () => network.mode,
+  useIsSandbox: () => network.mode === "sandbox",
 }))
 
 vi.mock("next/navigation", () => ({
@@ -47,6 +48,8 @@ import { FlatStatsGrid } from "@/app/borrow/_detail/pool-sections/QuickStatsGrid
 import { AboutCard } from "@/app/borrow/_detail/pool-sections/AboutCard"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import { TransactAccessContext } from "@/app/lib/transact-access"
 import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import {
@@ -408,6 +411,27 @@ describe("detail shell sidebar", () => {
     expect(shell.firstElementChild!.firstElementChild!.className).toBe(
       page.firstElementChild!.firstElementChild!.className,
     )
+  })
+})
+
+// S7-103: the shell is replaced by the waiting form, then by the form. A button or a ruler that differs moves the card.
+describe("detail shell's Loop form", () => {
+  it.each(["sandbox", "ethereum-sepolia"])("%s: the waiting form's cards, ruler and button", (mode) => {
+    network.mode = mode
+    const parts = (node: ReactElement) => {
+      const view = render(<TransactAccessContext.Provider value="ready">{node}</TransactAccessContext.Provider>)
+      const button = view.getByTestId("action-footer-primary")
+      const ruler = view.getByTestId("action-leverage-ruler")
+      const shown = {
+        button: [button.textContent, button.dataset.look, button.className],
+        ruler: ruler.outerHTML,
+      }
+      view.unmount()
+      return shown
+    }
+    const shell = parts(<LoopSidebarShell />)
+    expect(shell).toEqual(parts(<LoopLoadingPanel kind="loop" />))
+    expect(shell.button[0]).toBe(mode === "sandbox" ? "Enter amount" : "Adjust leverage")
   })
 })
 

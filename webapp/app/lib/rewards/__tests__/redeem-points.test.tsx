@@ -43,6 +43,12 @@ describe("how many steps can be redeemed", () => {
     expect(maxRedeemSteps(9000, 5, RULES)).toBe(0)
     expect(maxRedeemSteps(2500, 0, { ...RULES, pointsPerStep: 500, bpsPerStep: 1, maxBps: 3 })).toBe(3)
   })
+
+  it("counts blocks of 100 points for 0.2 bps up to the 2 bps cap, whatever is held", () => {
+    const blocks = { pointsPerStep: 100, bpsPerStep: 0.2, days: 30, maxBps: 2 }
+    expect([99, 100, 950, 5000].map((points) => maxRedeemSteps(points, 0, blocks))).toEqual([0, 1, 9, 10])
+    expect([0.2, 0.6, 1.4, 1.8, 2].map((held) => maxRedeemSteps(5000, held, blocks))).toEqual([9, 7, 3, 1, 0])
+  })
 })
 
 describe("redeeming", () => {

@@ -22,14 +22,20 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Lend Spoke",
   // Settings → Ask AI's toggle for the Aave MCP server: a product name, English in every locale (C8).
   "Aave MCP",
+  // Aave's safety module: a product name, English in every locale.
+  "Umbrella",
+  // A figure plus the points token's symbol; nothing in it to translate.
+  "{points} AVA",
+  // The Wallet tab's token count and stat: translated everywhere, but French, Spanish, Portuguese and Dutch say "token", and German and Portuguese say "Tokens + LPs".
+  "1 token",
+  "{count} tokens",
+  "Tokens + LPs",
   // The About chip for a market's vault contract; several locales use the English word, as in "Vault Contract Address".
   "Vault",
   // The action summary's "Details" toggle; German and Dutch use the same word.
   "Details",
   // Wallet Overview tiles — new copy awaiting the locale backfill.
   "Wallet Overview",
-  "Unrealized P/L",
-  "Member since",
   // Per-collateral borrow-power utilization caption.
   "used",
   // Position column headers/captions.

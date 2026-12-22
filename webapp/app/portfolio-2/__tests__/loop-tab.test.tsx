@@ -116,7 +116,7 @@ describe("Portfolio 2 Loop tab", () => {
     expect(rows[0]).not.toHaveTextContent("Fee APR")
   })
 
-  it("ends each loop row on one Loop button and a chevron; its card keeps the same button and menu", () => {
+  it("ends each loop row on one Loop button and its menu; its card repeats no action", () => {
     renderLoopTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
@@ -124,12 +124,10 @@ describe("Portfolio 2 Loop tab", () => {
     fireEvent.click(row)
     const card = screen.getByTestId("portfolio2-lp-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
-    const actions = within(card).getByTestId("portfolio2-account-actions")
-    // The card's buttons only on a phone, where the row has none; from md they are the Loop button's menu.
-    expect(actions.className.split(/\s+/)).toContain("md:hidden")
-    expect(within(actions).getByRole("link", { name: "Loop" })).toBeTruthy()
     expect(within(row).getByRole("button", { name: /^Manage / })).toBeTruthy()
-    expect(within(actions).getByRole("button", { name: /^Manage / })).toBeTruthy()
+    // No action in the card (C23): the row's button and menu hold them, and on a phone the page's pinned bar.
+    expect(within(card).queryAllByRole("link")).toHaveLength(0)
+    expect(within(card).queryAllByRole("button")).toHaveLength(0)
   })
 
   // The table never scrolls: on a phone each loop stacks as a card.
@@ -164,10 +162,11 @@ describe("Portfolio 2 Loop tab", () => {
     )
   })
 
-  it("opens on four figures, as the Earn tab does: equity, net APR, collateral and the lowest health factor", () => {
+  it("opens on four figures, as the Earn tab does: equity, net APY, collateral and the lowest health factor", () => {
     renderLoopTab()
-    for (const label of ["Equity", "Net APR", "Total collateral", "Lowest health factor"]) {
-      expect(screen.getByText(label)).toBeTruthy()
+    for (const label of ["Equity", "Net APY", "Total collateral", "Lowest health factor"]) {
+      // Net APY is a column too: one name for the figure everywhere (S7-94).
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
     // Equity is collateral less debt over every loop: (10,000 - 5,000) + (30,000 - 9,000).
     expect(screen.getByText("Lowest health factor").parentElement!.textContent).toContain("1.80")

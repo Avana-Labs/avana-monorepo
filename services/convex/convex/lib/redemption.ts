@@ -7,25 +7,29 @@
 
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { firstSeenOf } from "../wallet/membership.ts";
-import { TENURE_DISCOUNT_TIERS, tenureDiscountBps } from "./fees.ts";
+import { roundBps, TENURE_DISCOUNT_TIERS, tenureDiscountBps } from "./fees.ts";
 import { tenurePoints } from "./rewards.ts";
-import { DEFAULT_REDEMPTION, type RedemptionRules } from "./redemptionRules.ts";
+import { DEFAULT_REDEMPTION, redeemableSteps, type RedemptionRules } from "./redemptionRules.ts";
 import { notify } from "./notifications.ts";
 
 export { DEFAULT_REDEMPTION, type RedemptionRules };
 
 const DAY_MS = 86_400_000;
 const isPositiveInt = (n: number) => Number.isInteger(n) && n > 0;
+const isPositiveTenths = (n: number) => n > 0 && Number.isFinite(n) && Math.abs(roundBps(n) - n) < 1e-9;
+/** The redeemed discounts a wallet holds together, in bps. */
+const heldBps = (active: readonly { bps: number }[]) => roundBps(active.reduce((sum, r) => sum + r.bps, 0));
 
 /** The most bps the tenure tiers ever take off. */
 const MAX_TENURE_BPS = Math.max(...TENURE_DISCOUNT_TIERS.map((t) => t.bps));
 
 /**
- * Throws when a redemption rule is not a positive whole number, or when the tenure discount plus `maxBps` would leave no
+ * Throws when the points or days are not positive whole numbers, the bps not positive tenths, or when the tenure discount plus `maxBps` would leave no
  * fee: together they must stay below the base fee (`baseBps`, the default rate), so a fee is always left to pay.
  */
 export function checkRedemptionRules(r: RedemptionRules, baseBps: number): void {
-  for (const [name, value] of Object.entries(r)) if (!isPositiveInt(value)) throw new Error(`redemption ${name} must be a positive whole number`);
+  for (const name of ["pointsPerStep", "days"] as const) if (!isPositiveInt(r[name])) throw new Error(`redemption ${name} must be a positive whole number`);
+  for (const name of ["bpsPerStep", "maxBps"] as const) if (!isPositiveTenths(r[name])) throw new Error(`redemption ${name} must be a positive number of tenths of a bps`);
   if (MAX_TENURE_BPS + r.maxBps >= baseBps) throw new Error(`redemption maxBps ${r.maxBps} with the ${MAX_TENURE_BPS} bps tenure discount must stay below the ${baseBps} bps base fee`);
 }
 
@@ -43,8 +47,7 @@ export async function activeRedemptions(ctx: Pick<QueryCtx, "db">, wallet: strin
 export async function discountBpsOf(ctx: Pick<QueryCtx, "db">, wallet: string, now: number): Promise<number> {
   const member = await firstSeenOf(ctx, wallet);
   if (!member) return 0;
-  const redeemed = (await activeRedemptions(ctx, wallet, now)).reduce((sum, r) => sum + r.bps, 0);
-  return tenureDiscountBps(member.sinceMs, now) + redeemed;
+  return roundBps(tenureDiscountBps(member.sinceMs, now) + heldBps(await activeRedemptions(ctx, wallet, now)));
 }
 
 /** Points earned in total (tenure, quests, fees) and spent so far. */
@@ -71,9 +74,9 @@ export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, 
   const [rules, balance, active] = await Promise.all([redemptionRules(ctx), pointBalance(ctx, w, now), activeRedemptions(ctx, w, now)]);
   if (!balance.member) throw new Error("NO_MEMBERSHIP: a first action is needed before points can be redeemed");
   const points = steps * rules.pointsPerStep;
-  const bps = steps * rules.bpsPerStep;
+  const bps = roundBps(steps * rules.bpsPerStep);
   if (points > balance.available) throw new Error("INSUFFICIENT_POINTS: not enough points");
-  if (active.reduce((sum, r) => sum + r.bps, 0) + bps > rules.maxBps) throw new Error("REDEMPTION_CAP: the discount limit is reached");
+  if (roundBps(heldBps(active) + bps) > rules.maxBps) throw new Error("REDEMPTION_CAP: the discount limit is reached");
   const endsAt = now + rules.days * DAY_MS;
   await ctx.db.insert("rewardRedemptions", { wallet: w, points, bps, startsAt: now, endsAt });
   if (balance.totals) await ctx.db.patch(balance.totals._id, { redeemedPoints: balance.redeemed + points, updatedAt: now });
@@ -86,18 +89,19 @@ export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, 
 const grouped = (n: number) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /**
- * Tells the wallet once when its available points first reach one redemption step. The alert is re-armed once the
- * balance falls below a step again (after a redemption), so each crossing notifies once. Called after every award, after
+ * Tells the wallet once when it can redeem: its available points reach one step and its discount is under the cap. The
+ * alert is re-armed once it cannot (points spent, or the cap filled), so each crossing notifies once. Called after every award, after
  * a redemption and by the daily sweep (tenure points grow with time alone).
  */
 export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: string, now: number): Promise<boolean> {
   const w = wallet.toLowerCase();
-  const [rules, balance, row] = await Promise.all([
+  const [rules, balance, active, row] = await Promise.all([
     redemptionRules(ctx),
     pointBalance(ctx, w, now),
+    activeRedemptions(ctx, w, now),
     ctx.db.query("rewardAlerts").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique(),
   ]);
-  const ready = balance.member !== null && balance.available >= rules.pointsPerStep;
+  const ready = balance.member !== null && redeemableSteps(balance.available, heldBps(active), rules) > 0;
   if (!ready) {
     if (row?.notified) await ctx.db.patch(row._id, { notified: false, updatedAt: now });
     return false;
@@ -110,7 +114,7 @@ export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: st
     category: "rewards",
     kind: "rewards-ready",
     title: "Rewards ready to redeem",
-    body: `You have ${grouped(balance.available)} points, enough to redeem ${grouped(rules.pointsPerStep)} of them for ${rules.bpsPerStep} bps off your fees for ${rules.days} days.`,
+    body: `You have ${grouped(balance.available)} AVA. Each ${grouped(rules.pointsPerStep)} AVA takes ${rules.bpsPerStep} bps off your fees for ${rules.days} days.`,
     href: "/rewards",
     dedupeKey: `rewards-ready:${now}`,
     at: now,

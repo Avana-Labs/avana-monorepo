@@ -4,9 +4,10 @@
  * the same $1M starter portfolio the hosted sandbox gave the test wallet.
  */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import schema from "../schema"
-import { MemoryDatabase, type IndexMap } from "./db"
+// Each table's indexes, as schema.ts defines them (schema-indexes.test.ts keeps the two the same). Not schema.ts
+// itself: its 52 KB ran in one task on every page (105 ms on a desktop) only to hand over these lists.
+import indexes from "../schema-indexes.json"
+import { MemoryDatabase } from "./db"
 import { SandboxEngine, type ExternalResolver } from "./engine"
 
 export const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
@@ -23,12 +24,6 @@ export type PersistedState = ReturnType<MemoryDatabase["dumpTables"]> & { versio
 //    carry the app's token names; sessions saved before then reset.
 // 6: the Aerodrome markets moved to Base (chain id 8453); sessions saved before then reset.
 export const PERSIST_VERSION = 6
-
-function indexMap(): IndexMap {
-  const out: IndexMap = {}
-  for (const [table, def] of Object.entries(schema.tables)) out[table] = (def as any).indexes
-  return out
-}
 
 /**
  * Repairs, in place, what an older build saved, so a returning tab keeps its progress (no PERSIST_VERSION bump): WETH
@@ -61,7 +56,7 @@ export async function bootEngine(options: {
   beforeClaim?: (engine: SandboxEngine) => Promise<void>
 }): Promise<SandboxEngine> {
   const wallet = (options.wallet ?? SANDBOX_WALLET).toLowerCase()
-  const db = new MemoryDatabase(indexMap())
+  const db = new MemoryDatabase(indexes)
   const engine = new SandboxEngine(db, wallet, options.external)
 
   if (options.persisted?.version === PERSIST_VERSION) {

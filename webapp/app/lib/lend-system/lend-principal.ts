@@ -34,25 +34,27 @@ export function lendHistoryShares(wallet: string, history: ReadonlyMap<number, r
   return shares
 }
 
+/** Reads the cursor's next page. False when the archive refused it (unavailable, rate limited): nothing moved. */
 export async function advanceLendBasis(
   read: (args: { chainId: number; wallet: string; before?: string; basis: true }) => Promise<OlderHistoryLike>,
   chainId: number,
   wallet: string,
   cursor: LendBasisCursor,
-): Promise<void> {
-  if (cursor.done) return
+): Promise<boolean> {
+  if (cursor.done) return true
   const page = await read({ chainId, wallet, basis: true, ...(cursor.before ? { before: cursor.before } : {}) })
-  if (page.status !== "ok") return
+  if (page.status !== "ok") return false
   if (!cursor.before) cursor.head = page.records[0]?.key
   for (const record of page.records) {
     if (cursor.anchor && record.key === cursor.anchor) {
       cursor.done = true
-      return
+      return true
     }
     if (record.kind === "AaveSpoke.Supply" || record.kind === "AaveSpoke.Withdraw") cursor.records.set(record.key, record)
   }
   cursor.done = page.next === null
   cursor.before = page.next ?? undefined
+  return true
 }
 
 /** Pages read per chain at most (100 records each). */

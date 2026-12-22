@@ -70,7 +70,7 @@ function RiskRow({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span
               className={cn(
-                "truncate text-[15px] font-normal tracking-[-0.02em] transition-colors",
+                "min-w-0 text-[15px] font-normal tracking-[-0.02em] transition-colors",
                 open ? "text-foreground" : "text-muted-foreground",
               )}
             >
@@ -114,6 +114,10 @@ function worstLevel<T extends { level: RiskModuleFactor["level"] }>(rows: readon
 
 const PREMIUM_HELP =
   "The extra borrow rate this collateral adds. 100 bps (basis points) = 1%. The components below add up to it."
+const MARKET_SCORE_HELP =
+  "0 is the lowest risk and 100 the highest. It adds up the pair, the liquidation buffer, the pool depth, the range, the price age, the premium and any trouble in the market."
+/** Score inputs the hourly job stores on a collateral market (`score:<id>` metrics with their points). */
+const SCORE_METRIC = "score:"
 const SCORE_HELP =
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate."
 
@@ -139,7 +143,7 @@ function RiskSubRow({ label, level, value }: { label: string; level: React.React
   return (
     <li className="flex items-center justify-between gap-3 border-t border-border/60 py-2 first:border-t-0">
       <span className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
-        <span className="truncate">{label}</span>
+        <span className="min-w-0">{label}</span>
         {level}
       </span>
       <span className="shrink-0 font-data text-[13px] tabular-nums text-foreground">{value}</span>
@@ -165,6 +169,7 @@ export function RiskSection({ detail }: Props) {
     return map
   }, [risk.metrics])
 
+  const scoreInputs = risk.metrics.filter((m) => m.id.startsWith(SCORE_METRIC) && m.points != null)
   const factors = risk.factors ?? []
   const hasFactors = factors.length > 0
   const premiumFactor = factors.find((factor) => factor.ratesBorrow) ?? null
@@ -182,9 +187,13 @@ export function RiskSection({ detail }: Props) {
   // A card made only to carry the Risk Module rows has no headline and no premium to show.
   const showPremium = !hasFactors || risk.headline !== ""
   // The headline level is the worst of the premium's and the market checks', so a "Low" premium never sits next to a
-  // "High" check unexplained; the gauge keeps scoring the premium alone and says so.
+  // "High" check unexplained. On a collateral market the gauge is the market's score and a row lists its points; on an
+  // asset page it scores the premium alone and says so.
   const headlineLevel =
     checksLevel && (LEVEL_RANK[checksLevel] ?? 0) > (LEVEL_RANK[risk.level] ?? 0) ? checksLevel : risk.level
+
+  // Nothing is added to the rate: a plain zero, not a gain or a warning.
+  const noPremium = risk.premiumBps === 0 && !risk.premiumMaxBps
 
   return (
     <SectionCard
@@ -200,13 +209,15 @@ export function RiskSection({ detail }: Props) {
               <div className="flex items-baseline gap-2">
                 {/* C37 (Josue, 7 Dec 2026): the premium in the card's level color, the pill's green, amber or red. */}
                 <SectionCardPrimaryMetric
-                  className={riskLevelTextClass(headlineLevel)}
+                  className={noPremium ? undefined : riskLevelTextClass(headlineLevel)}
                   data-risk-level={headlineLevel}
                   data-testid="risk-premium-figure"
                 >
                   {risk.premiumMaxBps != null
                     ? `${formatBpsAsPct(risk.premiumBps)}–${formatBpsAsPct(risk.premiumMaxBps)}`
-                    : formatBpsAsPct(risk.premiumBps)}
+                    : noPremium
+                      ? "0.00%"
+                      : formatBpsAsPct(risk.premiumBps)}
                 </SectionCardPrimaryMetric>
                 <SectionCardSupportingLabel>
                   ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps
@@ -229,7 +240,7 @@ export function RiskSection({ detail }: Props) {
                   label={t("{level} risk").replace("{level}", t(riskLevelLabel(risk.level)))}
                   size={140}
                 />
-                <ActionMetricHelp text={SCORE_HELP} topic="Risk score" />
+                <ActionMetricHelp text={scoreInputs.length > 0 ? MARKET_SCORE_HELP : SCORE_HELP} topic="Risk score" />
               </div>
               {risk.lastReviewed ? (
                 <SectionCardSupportingLabel className="mt-1 text-[11px]">
@@ -245,6 +256,29 @@ export function RiskSection({ detail }: Props) {
           // A few rows, each opening to its explanation: the premium (what sets the borrow rate, with its
           // components), then the key market checks.
           <ul className="space-y-2" aria-label={t("Risk Module checks")}>
+            {scoreInputs.length > 0 ? (
+              <RiskRow
+                id="riskScore"
+                label={t("Risk score")}
+                description={t(MARKET_SCORE_HELP)}
+                pill={<RiskLevelPill level={risk.level} size="sm" />}
+                value={<span className="font-data text-[13px] tabular-nums text-foreground">{risk.score}/100</span>}
+                open={expanded.has("riskScore")}
+                onToggle={() => toggle("riskScore")}
+                details={
+                  <ul aria-label={t("Risk score")}>
+                    {scoreInputs.map((m) => (
+                      <RiskSubRow
+                        key={m.id}
+                        label={t(m.label)}
+                        level={<span className="shrink-0 font-data tabular-nums text-foreground">{t(m.value)}</span>}
+                        value={`+${m.points}`}
+                      />
+                    ))}
+                  </ul>
+                }
+              />
+            ) : null}
             {premiumFactor ? (
               <RiskRow
                 id={premiumFactor.id}

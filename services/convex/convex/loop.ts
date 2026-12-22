@@ -43,7 +43,7 @@ import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
-import { type MarketDoc, type World, lastPoolState, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+import { type MarketDoc, type World, lastPoolState, loadValues, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
@@ -177,17 +177,16 @@ async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{
   });
 }
 
-export const markets = query({
-  args: { chainId: v.optional(v.number()) },
-  handler: async (ctx, { chainId }): Promise<LoopMarketRow[]> => {
-    const w = await loadWorld(ctx);
-    const hits = await loopMarkets(ctx, w, chainId);
-    // Each row reads its own chain's series clock, as `market` does, so the list and the detail page quote the same window.
-    const chains = [...new Set(hits.map(({ m }) => m.chainId))];
-    const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));
-    return Promise.all(hits.map(({ m, pool }) => marketRow(ctx, w, m, pool, nowByChain.get(m.chainId)!)));
-  },
-});
+export async function readLoopMarkets(ctx: QueryCtx, chainId?: number): Promise<LoopMarketRow[]> {
+  const w = await loadWorld(ctx);
+  const hits = await loopMarkets(ctx, w, chainId);
+  // Each row reads its own chain's series clock, as `market` does, so the list and the detail page quote the same window.
+  const chains = [...new Set(hits.map(({ m }) => m.chainId))];
+  const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));
+  return Promise.all(hits.map(({ m, pool }) => marketRow(ctx, w, m, pool, nowByChain.get(m.chainId)!)));
+}
+
+export const markets = query({ args: { chainId: v.optional(v.number()) }, handler: (ctx, { chainId }): Promise<LoopMarketRow[]> => readLoopMarkets(ctx, chainId) });
 
 export const market = query({
   args: { slug: v.string() },
@@ -247,7 +246,7 @@ async function debtRateBuckets(ctx: QueryCtx, key: string, from: number): Promis
 export const rateHistory = query({
   args: { markets: v.array(v.object({ slug: v.string(), reserveId: v.string() })) },
   handler: async (ctx, { markets }): Promise<LoopRateHistory[]> => {
-    const w = await loadWorld(ctx);
+    const w = await loadValues(ctx);
     const listed = await loopMarkets(ctx, w);
     const out: LoopRateHistory[] = [];
     for (const { slug, reserveId } of markets.slice(0, 12)) {
@@ -320,7 +319,7 @@ export const position = query({
     const events = await positionEventsOf(ctx, chainId, vault, key);
     const p = positionState(events);
     if (!p) return null;
-    const w = await loadWorld(ctx);
+    const w = await loadValues(ctx);
     const m = w.markets.find((x) => x.chainId === chainId && x.integrationId === p.integrationId && x.marketId === p.marketId);
     const debtEvents = m
       ? await ctx.db.query("accountDebtEvents").withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("proxy", p.account)).collect()

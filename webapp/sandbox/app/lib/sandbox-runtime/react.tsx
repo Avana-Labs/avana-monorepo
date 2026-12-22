@@ -7,16 +7,18 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useMemo, useSyncExternalStore } from "react"
+import { useCallback, useDeferredValue, useMemo, useSyncExternalStore } from "react"
 import {
   getFunctionName,
   type FunctionArgs,
   type FunctionReference,
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
+import { sameValue } from "@/app/lib/same-value"
+import { applyTogether, followChanges } from "./live-reads"
 import { getSandboxEngine, isLiveReadPath, runSandboxMutation, runSandboxQuery, sandboxClient } from "./client"
 
-type EntryState = { value: any; error: unknown; loaded: boolean }
+type EntryState = { key: string; value: any; error: unknown; loaded: boolean }
 type Entry = {
   path: string
   args: Record<string, unknown>
@@ -33,7 +35,7 @@ function hookEngine() {
   engineHooked = true
   void getSandboxEngine()
     .then((engine) =>
-      engine.subscribe(() => {
+      followChanges(engine, () => {
         for (const entry of entries.values()) {
           if (!isLiveReadPath(entry.path)) continue
           if (entry.listeners.size > 0) load(entry)
@@ -55,10 +57,16 @@ function load(entry: Entry) {
   const ticket = ++entry.inflight
   runSandboxQuery(entry.path, entry.args).then(
     (value) => {
-      if (ticket === entry.inflight) setState(entry, { value, error: undefined, loaded: true })
+      applyTogether(() => {
+        if (ticket !== entry.inflight) return
+        if (entry.state.loaded && !entry.state.error && sameValue(entry.state.value, value)) return
+        setState(entry, { ...entry.state, value, error: undefined, loaded: true })
+      })
     },
     (error) => {
-      if (ticket === entry.inflight) setState(entry, { value: undefined, error, loaded: true })
+      applyTogether(() => {
+        if (ticket === entry.inflight) setState(entry, { ...entry.state, value: undefined, error, loaded: true })
+      })
     },
   )
 }
@@ -70,7 +78,7 @@ function entryFor(path: string, args: Record<string, unknown>): Entry {
     entry = {
       path,
       args,
-      state: { value: undefined, error: undefined, loaded: false },
+      state: { key, value: undefined, error: undefined, loaded: false },
       listeners: new Set(),
       inflight: 0,
     }
@@ -80,7 +88,7 @@ function entryFor(path: string, args: Record<string, unknown>): Entry {
   return entry
 }
 
-const SKIP_STATE: EntryState = { value: undefined, error: undefined, loaded: false }
+const SKIP_STATE: EntryState = { key: "", value: undefined, error: undefined, loaded: false }
 const noopSubscribe = () => () => {}
 
 export function useQuery<Ref extends FunctionReference>(
@@ -110,11 +118,15 @@ export function useQuery<Ref extends FunctionReference>(
     },
     [entry],
   )
-  const state = useSyncExternalStore(
+  const latest = useSyncExternalStore(
     entry ? subscribe : noopSubscribe,
     () => (entry ? entry.state : SKIP_STATE),
     () => SKIP_STATE,
   )
+  // A new answer draws in small steps, so a tap or a scroll never waits for the page to redraw around it.
+  const drawn = useDeferredValue(latest)
+  // Never another read's answer: with new arguments the new read's own state shows at once.
+  const state = drawn.key === latest.key ? drawn : latest
   if (state.error) throw state.error
   return state.value
 }

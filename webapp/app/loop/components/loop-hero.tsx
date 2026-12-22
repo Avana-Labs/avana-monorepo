@@ -5,7 +5,8 @@ import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LoopHeroMetrics } from "@/app/lib/loop-system/types"
-import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 const HIDDEN = "••••••"
@@ -22,10 +23,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
       label: t("Avg Net APY"),
       value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`,
       sensitive: false,
-      // Preview (M34): some market's figure in the average is its preview (lib/preview-series).
-      preview: metrics.preview === true,
     },
-    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false, preview: false },
+    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
   ]
 
   return (
@@ -33,8 +32,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
-          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-            {showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN}
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure value={showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN} />
             <NetworkBadge />
           </p>
         </div>
@@ -46,7 +45,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {metric.label}
               </p>
-              <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
+              <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
                 {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
               </p>
             </div>
@@ -64,7 +63,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {metric.label}
             </p>
-            <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
+            <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
               {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
             </p>
           </div>

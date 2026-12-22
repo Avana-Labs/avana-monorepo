@@ -1,7 +1,7 @@
 import "server-only"
 import { ConvexHttpClient } from "convex/browser"
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
-import { fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
+import { createPublicMetadataCache, fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { isNetworkModeDeployed, isNetworkModeRolloutEnabled, type NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -12,11 +12,33 @@ export type PublicReadClient = {
   query<Query extends FunctionReference<"query">>(query: Query, args: FunctionArgs<Query>): Promise<FunctionReturnType<Query>>
 }
 
-const liveClient = requestCache((): ConvexHttpClient | null => {
+/** Seconds a public read's answer serves every render on this server instance. */
+export const SHARED_READ_SECONDS = 60
+const sharedReads = createPublicMetadataCache(SHARED_READ_SECONDS * 1_000, 2_048)
+
+/** Tests only: forget every kept read. */
+export const resetSharedReads = () => sharedReads.clear()
+
+/**
+ * COST: a render's public reads are kept for a minute on the server instance, so 10,000 views of a page in that minute
+ * ask Convex once per distinct read, not once per view (a detail page makes about 15). The figures move with the
+ * 5-minute sample and the 3-minute pull, and the browser's own reads replace them after paint. Each caller gets its
+ * own copy of the answer, and a failed read is not kept.
+ */
+function sharedReader(url: string, live: ConvexHttpClient): PublicReadClient {
+  return {
+    async query(query, args) {
+      const key = JSON.stringify([url, getFunctionName(query), args])
+      return structuredClone(await sharedReads.get(key, () => live.query(query, args))) as never
+    },
+  }
+}
+
+const liveClient = requestCache((): PublicReadClient | null => {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL
   if (!url || !/^https?:\/\//.test(url)) return null
   try {
-    return new ConvexHttpClient(url, { fetch: fetchWithReadDeadline })
+    return sharedReader(url, new ConvexHttpClient(url, { fetch: fetchWithReadDeadline }))
   } catch (error) {
     reportServerFetchFailure("convexClient", error)
     return null
@@ -31,7 +53,7 @@ export function isNoDeploymentError(error: unknown): boolean {
 }
 
 /** A reader bound to one network mode: Sandbox reads the Sandbox snapshot, a chain mode its deployment. */
-function clientForMode(mode: NetworkModeId, live: ConvexHttpClient | null): PublicReadClient {
+function clientForMode(mode: NetworkModeId, live: PublicReadClient | null): PublicReadClient {
   return {
     async query(query, args) {
       if (mode === "sandbox") {

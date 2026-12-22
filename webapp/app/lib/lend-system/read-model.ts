@@ -61,8 +61,6 @@ type LendMarketRow = {
   availableLiquidity: number
   utilization: number
   reserveFactor: number
-  /** Preview (M34): the row's APY is the market's preview figure. */
-  preview?: boolean
 }
 
 /** A market's supply in USD: services/convex's figure, else tokens × price. */
@@ -274,7 +272,6 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
     availableLiquidity: market.availableLiquidity,
     utilization: market.utilization,
     reserveFactor: market.reserveFactor,
-    ...(market.preview ? { preview: true } : {}),
   }
 }
 
@@ -314,8 +311,6 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         reserveFactorLabel: rowMarket?.reserveFactorLabel ?? "—",
         reserveFactorValue: rowMarket?.reserveFactor ?? 0,
         status: rowMarket?.status ?? "active",
-        // Preview (M34): the row names its preview APY.
-        ...(rowMarket?.preview ? { preview: true } : {}),
       }
     }),
   }))

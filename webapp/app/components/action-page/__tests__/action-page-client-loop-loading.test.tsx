@@ -24,8 +24,9 @@ describe("Loop action page while its client loads (SQ21)", () => {
     const loading = screen.getByTestId("action-session-loading")
     expect(loading).toHaveTextContent("Collateral")
     expect(loading).not.toHaveTextContent("Amount")
-    // The button stays blank and grey until the form knows its label, as the loaded page draws it.
-    expect(screen.getByTestId("action-footer-primary").textContent?.trim()).toBe("")
+    // The grey button already reads what the loaded page's reads at 0, so nothing changes when it loads (S7-103).
+    expect(screen.getByTestId("action-footer-primary").textContent?.trim()).toBe("Adjust leverage")
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
     expect(screen.queryByText("Continue")).not.toBeInTheDocument()
     // Inside the action page's shell, as the loaded page is.
     expect(screen.getByText("Loop", { selector: "h1, h2" })).toBeInTheDocument()

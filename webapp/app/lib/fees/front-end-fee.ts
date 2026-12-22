@@ -3,6 +3,7 @@ import {
   FEE_ACTIONS,
   LP_VALUE_ACTIONS,
   quoteFee,
+  roundBps,
   type FeeAction,
   type FeeRules,
 } from "@/convex/lib/fees"
@@ -45,9 +46,12 @@ export function setFrontendFeeRules(rules: FeeRules) {
   applyRules()
 }
 
-/** The bps off every rate for the wallet's membership, computed by Convex; 0 for a guest or a wallet with no membership. */
+/**
+ * The bps off every rate for the wallet's membership, computed by Convex; 0 for a guest or a wallet with no membership.
+ * A discount counts in tenths of a bps: 100 AVA take 0.2 bps off (S7-73).
+ */
 export function setFrontendMemberDiscount(bps: number) {
-  const next = Number.isInteger(bps) && bps > 0 ? bps : 0
+  const next = Number.isFinite(bps) && bps > 0 ? roundBps(bps) : 0
   if (next === memberDiscountBps) return
   memberDiscountBps = next
   applyRules()
@@ -112,15 +116,27 @@ export function frontendFeeAmount(
   return quoteFee(rules, { action, basis: { kind: "amount", amount, decimals, priceUsd8 }, gas: NO_GAS }).feeAmount
 }
 
+/**
+ * The most that can be sent when the fee comes on top of it and both must fit in `total` (a stake, a deposit):
+ * `⌊total / (1 + rate)⌋`, for a rate that may carry a tenth of a bps.
+ */
+export function amountBeforeFee(total: bigint, bps: number): bigint {
+  if (total <= 0n) return 0n
+  const tenths = Number.isFinite(bps) && bps > 0 ? BigInt(Math.round(bps * 10)) : 0n
+  return (total * 100_000n) / (100_000n + tenths)
+}
+
 /** Languages whose fee sentence writes the decimal with a comma ("0,10 %"). */
 const COMMA_DECIMAL_LANGUAGES = new Set(["DE", "FR", "ID", "NL", "PT", "RU", "TR"])
 
-/** Fills `{bps}` and `{pct}` of the fee sentence: 10 and 0.10 (or 0,10). */
+/** Fills `{bps}` and `{pct}` of the fee sentence: 10 and 0.10 (or 0,10); a rate with a tenth reads 9.8 and 0.098. */
 export function fillFeeRate(text: string, bps: number, language = "EN"): string {
-  const pct = (bps / 100).toFixed(2)
+  const rate = roundBps(bps)
+  const comma = COMMA_DECIMAL_LANGUAGES.has(language.toUpperCase())
+  const local = (figure: string) => (comma ? figure.replace(".", ",") : figure)
   return text
-    .replace("{bps}", String(bps))
-    .replace("{pct}", COMMA_DECIMAL_LANGUAGES.has(language.toUpperCase()) ? pct.replace(".", ",") : pct)
+    .replace("{bps}", local(String(rate)))
+    .replace("{pct}", local((rate / 100).toFixed(Number.isInteger(rate) ? 2 : 3)))
 }
 
 /** The Q-409 action of an action page kind; claim collects LP fees (`claimFees`). */
@@ -148,5 +164,5 @@ export function feeActionForKind(kind: string): FeeAction | null {
 
 /** The rate the fee tooltip states: the default rate less the member discount, 0 when the fee is off. */
 export function statedFeeBps(rules: FeeRules = currentRules): number {
-  return rules.enabled ? Math.max(0, rules.defaultBps - (rules.memberDiscountBps ?? 0)) : 0
+  return rules.enabled ? Math.max(0, roundBps(rules.defaultBps - (rules.memberDiscountBps ?? 0))) : 0
 }

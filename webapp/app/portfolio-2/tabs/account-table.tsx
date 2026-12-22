@@ -1,10 +1,11 @@
 "use client"
 
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
-import { createContext, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react"
 import { HoverActionGroup, PhoneFigureMenu, ScrollableTable } from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import {
   TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_PHONE_FIGURE_CELL,
@@ -209,7 +210,9 @@ export function AccountTable({
 }) {
   const { t } = useTranslation()
   const layout = useMemo(() => accountTableLayout(columns.map((column) => column.kind)), [columns])
-  const showFrom = useMemo(() => columns.map((column) => column.showFrom), [columns])
+  // By its content: the callers build `columns` anew each time, and a new shape would draw every row again.
+  const showFromKey = columns.map((column) => column.showFrom).join()
+  const showFrom = useMemo(() => (showFromKey ? showFromKey.split(",") : []) as ColumnShowFrom[], [showFromKey])
   // C49: the value column a phone shows, picked from its header's menu; the one marked "phone" first.
   const [pickedId, setPickedId] = useState<string | null>(null)
   const pickedIndex = columns.findIndex((column) => column.id === pickedId)
@@ -279,7 +282,13 @@ export function AccountFigure({
   return (
     <>
       <div className={cn(TABLE_CELL_NUMERIC_CLASS, "font-data")}>
-        {toneClassName ? <span className={toneClassName}>{value}</span> : value}
+        {typeof value === "string" ? (
+          <FitFigure value={value} className={toneClassName} />
+        ) : toneClassName ? (
+          <span className={toneClassName}>{value}</span>
+        ) : (
+          value
+        )}
       </div>
       {caption != null ? (
         <div
@@ -358,8 +367,7 @@ const IDENTITY_CLASS =
 
 /**
  * One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the
- * page's compact scale. An account (`detail`) opens all its actions over its Credit Health and Borrowing Power cards
- * when chosen; any other row (`href`) opens its action, as its button does, so a width without the button still
+ * page's compact scale. The row (`href`) opens its action, as its button does, so a width without the button still
  * reaches it.
  */
 export function AccountTableRow({
@@ -368,9 +376,6 @@ export function AccountTableRow({
   subtitle,
   cells,
   action,
-  actions,
-  detail,
-  detailLabel,
   href,
   linkLabel,
   index = 0,
@@ -382,12 +387,7 @@ export function AccountTableRow({
   cells: readonly ReactNode[]
   /** The row's own button, from xl. */
   action?: ReactNode
-  /** Every action of the account, which the row's tap opens. */
-  actions?: ReactNode
-  detail?: ReactNode
-  /** The row's button names what it opens ("Show Credit Health for WETH / USDC"). */
-  detailLabel?: string
-  /** Where the row's tap goes when it has no detail: its action's page. */
+  /** Where the row's tap goes: its action's page. */
   href?: string
   /** The row's link names where it goes ("Swap USDC"). */
   linkLabel?: string
@@ -395,84 +395,50 @@ export function AccountTableRow({
   index?: number
   testId?: string
 }) {
-  const [open, setOpen] = useState(false)
-  const detailId = useId()
   const linkRef = useRef<HTMLAnchorElement | null>(null)
   const { phoneIndex } = useAccountTableShape()
-  const expandable = detail != null
-  const toggle = () => setOpen((value) => !value)
   // DS1's asset cell: the 32px icon or pair, the name over its caption. Never cut (SW6): a name or caption too long for
   // the column ("80/20 WETH/AAVE", "Uniswap v3 Blue-Chip · Full range") wraps onto a further line, as the list tables'
   // asset cells do, rather than ending in an ellipsis.
   const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" wrap />
   return (
-    <>
-      <tr
-        className={cn(TABLE_ROW_CLASS, "group transition-colors", (expandable || href) && "cursor-pointer")}
-        onClick={expandable ? toggle : href ? () => linkRef.current?.click() : undefined}
-        data-testid={testId}
-      >
-        <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, INDEX_CELL_SHOWN, TABLE_ROW_HOVER_BG)}>
-          {index + 1}
-        </td>
-        <td className={cn(ASSET_CELL_PADDING_CLASS, tableStickyCell("body"))}>
-          {expandable ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={detailId}
-              aria-label={detailLabel}
-              onClick={(event) => {
-                event.stopPropagation()
-                toggle()
-              }}
-              className={IDENTITY_CLASS}
-            >
-              {identity}
-            </button>
-          ) : href ? (
-            <ActionSheetLink
-              ref={linkRef}
-              href={href}
-              aria-label={linkLabel}
-              onClick={(event) => event.stopPropagation()}
-              className={IDENTITY_CLASS}
-            >
-              {identity}
-            </ActionSheetLink>
-          ) : (
-            <div className={IDENTITY_CLASS}>{identity}</div>
-          )}
-        </td>
-        {cells.map((cell, cellIndex) => (
-          <td
-            key={cellIndex}
-            className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, columnCellClass(cellIndex, phoneIndex))}
+    <tr
+      className={cn(TABLE_ROW_CLASS, "group transition-colors", href && "cursor-pointer")}
+      onClick={href ? () => linkRef.current?.click() : undefined}
+      data-testid={testId}
+    >
+      <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, INDEX_CELL_SHOWN, TABLE_ROW_HOVER_BG)}>
+        {index + 1}
+      </td>
+      <td className={cn(ASSET_CELL_PADDING_CLASS, tableStickyCell("body"))}>
+        {href ? (
+          <ActionSheetLink
+            ref={linkRef}
+            href={href}
+            aria-label={linkLabel}
+            onClick={(event) => event.stopPropagation()}
+            className={IDENTITY_CLASS}
           >
-            {cell}
-          </td>
-        ))}
+            {identity}
+          </ActionSheetLink>
+        ) : (
+          <div className={IDENTITY_CLASS}>{identity}</div>
+        )}
+      </td>
+      {cells.map((cell, cellIndex) => (
         <td
-          className={cn(ACTION_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
-          onClick={(event) => event.stopPropagation()}
+          key={cellIndex}
+          className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, columnCellClass(cellIndex, phoneIndex))}
         >
-          {action ? <HoverActionGroup className="gap-2">{action}</HoverActionGroup> : null}
+          {cell}
         </td>
-      </tr>
-      {expandable && open ? (
-        <tr id={detailId}>
-          <td
-            colSpan={cells.length + 3}
-            className="border-y border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]"
-          >
-            {/* The account's actions, the row's button among them: below xl the row has no button (M1). */}
-            <div className="mb-3 flex flex-wrap gap-2" data-testid="portfolio2-account-actions">
-              {actions}
-            </div>
-            {detail}
-          </td>
-        </tr>
-      ) : null}
-    </>
+      ))}
+      <td
+        className={cn(ACTION_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {action ? <HoverActionGroup className="gap-2">{action}</HoverActionGroup> : null}
+      </td>
+    </tr>
   )
 }

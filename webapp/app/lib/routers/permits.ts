@@ -82,7 +82,7 @@ async function nftPermitRoute(args: NftPermitArgs) {
  * The NFT permit of a pledge: none when the LPVault may already move the NFT; else the manager's `permit` for the
  * LPVault, signed in the manager's own domain (Uniswap v3 and Slipstream with the position's nonce, Uniswap v4 with an
  * unordered nonce). A manager the router does not list, or whose domain cannot be read, is approved for the LPVault
- * once by transaction instead. A batching wallet queues that approval with the router call instead of any signature.
+ * once by transaction instead.
  */
 export async function lpVaultNftPermit(args: {
   chain: RouterReads & Pick<RouterChain, "waitForReceipt">
@@ -97,10 +97,6 @@ export async function lpVaultNftPermit(args: {
   const { chain, wallet, npm, tokenId, lpVault, deadline } = args
   const route = await nftPermitRoute({ ...args, owner: wallet.account, chainId: wallet.chainId })
   if (route.kind === "none") return NO_NFT_PERMIT
-  if (wallet.batch) {
-    wallet.batch.queued.push({ to: npm, data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }) })
-    return NO_NFT_PERMIT
-  }
   if (route.kind === "approve") {
     reportWalletStep({ kind: "approve", token: npm, phase: "waiting" })
     const hash = await wallet.sendTransaction({
@@ -148,9 +144,7 @@ export async function planSpokeManagerApproval(args: { chain: RouterReads; owner
 
 /**
  * The wallet's approval of the action router as its position manager on a Lend Spoke (`setUserPositionManagersWithSig`,
- * Aave V4's keyed nonce 0), or none when the Spoke already lists the router for the wallet. A batching wallet instead
- * queues `setUserPositionManager(router, true)` just before the router call and `(router, false)` just after it,
- * in the same batch, so the router holds no standing permission.
+ * Aave V4's keyed nonce 0), or none when the Spoke already lists the router for the wallet.
  */
 export async function spokeManagerApproval(args: {
   chain: RouterReads
@@ -161,18 +155,6 @@ export async function spokeManagerApproval(args: {
 }): Promise<ManagerApproval> {
   const { chain, wallet, spoke, router, deadline } = args
   if (await isSpokeManager(chain, wallet.account, spoke, router)) return NO_MANAGER_APPROVAL
-  if (wallet.batch) {
-    wallet.batch.queued.push({
-      to: spoke,
-      data: encodeFunctionData({ abi: SPOKE_MANAGER_ABI, functionName: "setUserPositionManager", args: [router, true] }),
-    })
-    // Revoked in the same batch, right after the router call: no standing permission is left.
-    ;(wallet.batch.after ??= []).push({
-      to: spoke,
-      data: encodeFunctionData({ abi: SPOKE_MANAGER_ABI, functionName: "setUserPositionManager", args: [router, false] }),
-    })
-    return NO_MANAGER_APPROVAL
-  }
   const [nonce, domain] = await Promise.all([
     chain.readContract({ address: spoke, abi: SPOKE_MANAGER_ABI, functionName: "nonces", args: [wallet.account, 0n] }) as Promise<bigint>,
     eip712DomainOf(chain, spoke, wallet.chainId),

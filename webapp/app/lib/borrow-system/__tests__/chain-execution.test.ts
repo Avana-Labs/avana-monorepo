@@ -13,6 +13,7 @@ import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chai
 import type { TransactionIntent } from "@/app/lib/borrow-system/contracts"
 import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
 import { RAY } from "@/app/lib/borrow-system/model"
+import { REVERT_UNKNOWN } from "@/app/lib/routers/revert-reason"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
@@ -263,6 +264,30 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
+
+  it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
+    const GHO = getAddress("0x00000000000000000000000000000000000000e9")
+    const both = {
+      ...refs,
+      debtReserves: [...refs.debtReserves, { ...refs.debtReserves[0]!, reserveId: "0", asset: GHO, assetSlug: "stable-gho", decimals: 18 }],
+    }
+    const pledge = intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n })
+    const run = async (gho: bigint) => {
+      const { deps, sent } = harness({ routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+      const chain = deps.chain()
+      const readContract = (async (call: { functionName: string; address: Address }) =>
+        call.functionName === "balanceOf" ? (call.address === GHO ? gho : 0n) : chain.readContract(call as never)) as never
+      const r = await executeBorrowOnChain({ ...deps, refs: () => both, chain: () => ({ ...chain, readContract }) }, pledge)
+      return { r, sent }
+    }
+    const paid = await run(100n * 10n ** 18n)
+    expect(paid.r.result.status).toBe("success")
+    expect(routerCall(paid.sent).args.slice(3, 5)).toEqual([0n, 50n * 10n ** 18n])
+    const short = await run(0n)
+    expect(short.sent).toEqual([])
+    expect(short.r.result.error).toBe("You need 50 USDC in your wallet for the fee.")
+  })
+
   it("skips the NFT permit when the LPVault is already approved", async () => {
     const { deps, sent, signed } = harness({ nftApproved: true, routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
@@ -287,8 +312,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect([key, liquidity, mins, feeReserveId]).toEqual([KEY_B, 500n, [99n * 10n ** 16n, 1_980_000_000n], 1n])
     // Half of $100,000 removed: 10 bps is 50 USDC.
     expect(fee).toBe(50_000_000n)
-    // The receipt names what came back, per pool token.
-    expect(r.result.receivedLabel).toMatch(/^1 WETH \+ 2,000 USDC$/)
   })
 
   it("collects LP fees with the fee taken from each claimed token, in that token", async () => {
@@ -307,7 +330,7 @@ describe("executeBorrowOnChain through the borrow router", () => {
   it("sends nothing when the simulation of the router call fails", async () => {
     const { deps, sent } = harness({ simulationFails: true })
     const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
-    expect(r.result).toMatchObject({ status: "failed", error: "The chain rejected this action. Review the position and try again." })
+    expect(r.result).toMatchObject({ status: "failed", error: REVERT_UNKNOWN })
     expect(sent).toEqual([])
   })
 

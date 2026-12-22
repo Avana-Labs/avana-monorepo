@@ -45,8 +45,8 @@ function renderTable() {
 
 // M1 (3 Dec 2026): on a phone the table cut its third column mid-number ("71.45M") under scroll arrows.
 describe("Lend table on phones", () => {
-  // C42 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Deposits first.
-  it("shows one phone figure a header menu picks, Total Deposits first", () => {
+  // C42 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, APY first (SM-16).
+  it("shows one phone figure a header menu picks, APY first", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(8)
@@ -54,17 +54,17 @@ describe("Lend table on phones", () => {
     expect(classesOf(apy)).toContain("max-sm:text-right")
     const phone = () => apy?.querySelector("[data-testid=phone-figure-value]")
     expect(classesOf(phone())).toContain("sm:hidden")
-    expect(phone()?.textContent).toBe("$113.9M")
+    expect(phone()?.textContent).toBe("4.58%")
     const menu = table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
-      "Total Deposits",
       "APY",
+      "Total Deposits",
       "Available",
       "Utilization",
     ])
-    pickFromMenu(menu, "APY")
-    expect(phone()?.textContent).toBe("4.58%")
+    pickFromMenu(menu, "Total Deposits")
+    expect(phone()?.textContent).toBe("$113.9M")
     pickFromMenu(menu, "Available")
     expect(phone()?.textContent).toBe("$50.0M")
   })

@@ -5,10 +5,14 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
 
-/** Up to ~30 s of compressed speech; the browser's own speech recognition is used first, this is the fallback. */
+/** Compressed speech. The browser shows its own words live; this writes the final ones, or all where it has none. */
 export const MAX_VOICE_BASE64 = 1_400_000
 
-/** Speech to text for Ask AI's mic when the browser has no speech recognition. Text only; nothing is stored. */
+/** The words people say to Ask AI that a general speech model misspells ("ave" for Aave, "go" for GHO). */
+export const VOICE_VOCABULARY =
+  "A question to Avana, a DeFi app. Words that may come up: Avana, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
+
+/** Speech to text for Ask AI's mic. Text only; nothing is stored. */
 export const transcribe = action({
   args: { audioBase64: v.string(), mimeType: v.string() },
   handler: async (ctx, { audioBase64, mimeType }): Promise<{ text: string } | { error: string }> => {
@@ -24,7 +28,8 @@ export const transcribe = action({
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)
-    form.append("model", "gpt-4o-mini-transcribe")
+    form.append("model", "gpt-4o-transcribe")
+    form.append("prompt", VOICE_VOCABULARY)
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}` },
@@ -32,6 +37,8 @@ export const transcribe = action({
     })
     if (!response.ok) return { error: "Could not hear that. Try again." }
     const body = (await response.json()) as { text?: unknown }
-    return { text: typeof body.text === "string" ? body.text.slice(0, 2000) : "" }
+    const text = typeof body.text === "string" ? body.text.trim() : ""
+    // On a silent recording the model can repeat the vocabulary it was given: that is not something the user said.
+    return { text: text.includes("Words that may come up") ? "" : text.slice(0, 2000) }
   },
 })

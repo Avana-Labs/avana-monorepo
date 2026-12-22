@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 // Settings → Hide balances: Ask AI's cards and position panel show the wallet's amounts as dots, as Portfolio does.
 // Health factors and rates stay readable; public market figures (TVL, prices) are not the wallet's and stay too.
-const prefs = vi.hoisted(() => ({ showDollarAmounts: false }))
+const prefs = vi.hoisted(() => ({ showDollarAmounts: false, pending: false }))
 vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/components/display-preferences")>()),
   useOptionalDisplayPreferences: () => ({ showDollarAmounts: prefs.showDollarAmounts }),
@@ -11,6 +11,7 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIdentity: () => ({ walletId: "w" }) }))
 vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
   usePortfolioFigures: () => ({
+    figuresPending: prefs.pending,
     lend: { loaded: true, data: { investments: [{ id: "gho", symbol: "GHO", suppliedUsd: 648_065.94 }] } },
     borrow: {
       loaded: true,
@@ -18,8 +19,9 @@ vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
     },
     loops: { rows: [] },
     wallet: { loaded: true, holdings: [{ symbol: "GHO", balance: 10, valueUsd: 10 }] },
+    unpledged: { pools: [{ row: { valueUsd: 1_500 } }], borrowUsd: 0 },
     umbrella: { rows: [], totalUsd: 0, loaded: true },
-    figures: { netValueUsd: 646_875.94, suppliedUsd: 648_065.94, borrowedUsd: 1_200, lowestHealthFactor: 1.87 },
+    heroFigures: { netValueUsd: 646_875.94, suppliedUsd: 648_065.94, borrowedUsd: 1_200, lowestHealthFactor: 1.87 },
   }),
 }))
 
@@ -31,6 +33,7 @@ import { ASK_AI_AMOUNT_MASK } from "../components/ask-ai-financial-result-card"
 afterEach(() => {
   cleanup()
   prefs.showDollarAmounts = false
+  prefs.pending = false
 })
 
 const valueOf = (card: ReturnType<typeof buildFinancialCard>, label: string) =>
@@ -74,6 +77,18 @@ describe("Ask AI with Hide balances", () => {
       hideAmounts: true,
     })
     expect(valueOf(reserve, "Supply APY")).not.toBe(ASK_AI_AMOUNT_MASK)
+  })
+
+  it("shows no figure until every part of the net value has arrived", () => {
+    prefs.showDollarAmounts = true
+    prefs.pending = true
+    render(
+      <AvanaIdentityContext.Provider value={{} as never}>
+        <AskAIPositionContent />
+      </AvanaIdentityContext.Provider>,
+    )
+    expect(screen.queryByText(/646,875|648,065/)).toBeNull()
+    expect(screen.queryByTestId("ask-ai-position-hf")).toBeNull()
   })
 
   it("masks the position panel's figures and keeps its health factor", () => {

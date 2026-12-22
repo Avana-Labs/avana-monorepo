@@ -13,7 +13,6 @@ import { trackEvent } from "@/app/lib/analytics/track-event"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
-import { GuestOnboardingFlow } from "./guest-onboarding-flow"
 import styles from "./onboarding-flow.module.css"
 
 // Signed-in-only module: Convex provider + onboarding checker. SSR-enabled dynamic
@@ -23,6 +22,8 @@ import styles from "./onboarding-flow.module.css"
 const SignedInOnboardingGate = dynamic(() =>
   import("./signed-in-onboarding-gate").then((mod) => mod.SignedInOnboardingGate),
 )
+// The same for the guest's first page: only a guest on a gated route sees it, server-rendered as before.
+const GuestOnboardingFlow = dynamic(() => import("./guest-onboarding-flow").then((mod) => mod.GuestOnboardingFlow))
 
 // Content-only shell for the gate's focused states (onboarding / error). The
 // persistent site header + frame are rendered above the gate, so this only

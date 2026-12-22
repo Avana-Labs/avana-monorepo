@@ -7,7 +7,8 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { aggregateLendHeroFromMarkets } from "@/app/lib/lend-system/lend-hero-aggregates"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 // Every figure is over the rows of the table below (all its sections); the averages weigh each market by its
@@ -29,8 +30,8 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
-          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
-            {showDollarAmounts ? fc.compact(metrics.totalTvl) : "••••••••"}
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure value={showDollarAmounts ? fc.compact(metrics.totalTvl) : "••••••••"} />
             <NetworkBadge />
           </p>
         </div>
@@ -42,7 +43,7 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {t(metric.label)}
               </p>
-              <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
+              <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
                 {showDollarAmounts
                   ? metric.key === "averageApy"
                     ? `${metrics.weightedApy.toFixed(2)}%`

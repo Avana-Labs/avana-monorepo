@@ -1,3 +1,6 @@
+import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
+import { revertCta } from "@/app/lib/routers/revert-reason"
+
 // Credit-engine failures are raw internal errors (they embed the wallet id, the
 // "spoke" id, and the word "insolvent"). Those must never reach end users — map
 // the known ones to plain-language copy and scrub anything unmapped that still
@@ -79,6 +82,8 @@ const RAW_CODE_PREFIX = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\s*:/
 /** Turn a raw credit-engine / backend error into safe, user-facing copy. */
 export function humanizeBlockedReason(reason: string | null | undefined): string | null {
   if (!reason) return reason ?? null
+  // Already the user's words ("Your wallet does not hold enough…"): the leak check below would scrub "wallet".
+  if (revertCta(reason) || parseFeeNeeded(reason)) return reason
   for (const rule of REASON_RULES) {
     if (rule.match.test(reason)) return rule.message
   }

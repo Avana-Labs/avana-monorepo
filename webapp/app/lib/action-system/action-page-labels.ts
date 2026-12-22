@@ -12,6 +12,11 @@ export function getProcessingTitle(verb: string, symbol: string) {
     Pledge: "Pledging",
     Stake: "Staking",
     Unstake: "Unstaking",
+    // The fallback read "Cooldowning" (S7-60).
+    Cooldown: "Starting cooldown",
+    Loop: "Looping",
+    Close: "Closing",
+    Deleverage: "Deleveraging",
   }
   const label = labels[verb] ?? `${verb.replace(/e$/, "")}ing`
   return `${label} ${symbol}`

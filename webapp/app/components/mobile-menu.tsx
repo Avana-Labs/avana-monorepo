@@ -169,7 +169,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   // With the network-mode rollout off there is nothing to switch, so the Network row is left out.
   const networkMode = useNetworkMode()
   const unreadNotifications = useUnreadNotifications()
-  const lightModeEnabled = mounted ? resolvedTheme === "light" : false
+  const darkModeEnabled = mounted ? resolvedTheme === "dark" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
 
@@ -315,12 +315,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                   className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-45 dark:hidden`}
                 />
                 <Moon aria-hidden data-theme-icon="dark" className={`${rootSettingsIconClass} hidden dark:block`} />
-                <span>{t("Light Mode")}</span>
+                <span>{t("Dark Mode")}</span>
               </span>
               <Switch
-                checked={lightModeEnabled}
-                onCheckedChange={(checked) => setTheme(checked ? "light" : "dark")}
-                aria-label={t("Toggle light mode")}
+                checked={darkModeEnabled}
+                onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
+                aria-label={t("Dark Mode")}
                 className="data-[state=checked]:bg-brand data-[state=unchecked]:bg-brand/35"
               />
             </div>

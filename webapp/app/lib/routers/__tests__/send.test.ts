@@ -45,8 +45,8 @@ describe("sendRouterCall", () => {
   it("sends nothing when the call reverts on the state the pending transaction left", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     chain.settlePending = vi.fn(async () => undefined)
-    vi.mocked(chain.call).mockResolvedValue({ ok: false, error: new Error("V4TooLittleReceived") })
-    await expect(sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The chain rejected this action")
+    vi.mocked(chain.call).mockResolvedValue({ ok: false, error: Object.assign(new Error("reverted"), { data: `0x8b063d73${"0".repeat(128)}` }) })
+    await expect(sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The price moved too far for this size.")
     expect(sendTransaction).not.toHaveBeenCalled()
   })
 

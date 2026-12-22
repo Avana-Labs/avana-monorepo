@@ -147,9 +147,9 @@ export function AskAILoadingBody() {
           </div>
         </div>
       </section>
-      {/* The right panel's place and sections (Environment, Your position, Suggested), in grey until they load. */}
+      {/* The right panel's place and sections (Environment, Settings, Your positions), in grey until they load. */}
       <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-5 border-l border-border/40 px-5 pt-6 max-lg:hidden">
-        {[4, 2, 2].map((rows, section) => (
+        {[4, 3, 5].map((rows, section) => (
           <div key={section} className="space-y-4">
             <Skeleton className="h-3.5 w-24" />
             {Array.from({ length: rows }, (_, row) => (

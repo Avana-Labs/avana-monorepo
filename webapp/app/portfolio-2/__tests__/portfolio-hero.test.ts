@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { pointsInRange, rangeLine, rangeStart } from "../chart/combo-chart-model"
-import { heroGreeting } from "../chart/hero-greeting"
+import { chartStart, fundedPoints, pointsInRange, rangeLine, rangeStart } from "../chart/combo-chart-model"
+import { heroGreeting, shortGreeting } from "../chart/hero-greeting"
 import { portfolioChartFeed } from "../chart/portfolio-feed"
 
 const DAY = 86_400_000
@@ -14,19 +14,19 @@ describe("rangeLine", () => {
   it("draws a line with nothing recorded flat at today's value from the range's start", () => {
     const start = rangeStart("1M", NOW, [[]])
     expect(start).toBe(NOW - 30 * DAY)
-    expect(timesAndValues(rangeLine([], 1_250, "1M", start, NOW, label))).toEqual([
+    expect(timesAndValues(rangeLine([], 1_250, start, NOW, label))).toEqual([
       [start, 1_250],
       [NOW, 1_250],
     ])
   })
 
   it("draws no line without history or a live value (no debt, no health factor)", () => {
-    expect(rangeLine([], null, "1M", NOW - 30 * DAY, NOW, label)).toEqual([])
+    expect(rangeLine([], null, NOW - 30 * DAY, NOW, label)).toEqual([])
   })
 
   it("ends recorded history on today's value, the point before the range moved to its start", () => {
     const history = [point(NOW - 40 * DAY, 100), point(NOW - 10 * DAY, 200)]
-    expect(timesAndValues(rangeLine(history, 250, "1M", NOW - 30 * DAY, NOW, label))).toEqual([
+    expect(timesAndValues(rangeLine(history, 250, NOW - 30 * DAY, NOW, label))).toEqual([
       [NOW - 30 * DAY, 100],
       [NOW - 10 * DAY, 200],
       [NOW, 250],
@@ -34,17 +34,30 @@ describe("rangeLine", () => {
     expect(timesAndValues(pointsInRange([point(NOW - 90 * DAY, 7)], "1W", NOW))).toEqual([[NOW - 7 * DAY, 7]])
   })
 
-  // Josue (17 Dec, "where is the chart?"): a wallet whose history starts today drew 5 points in the last 3 px of 1W.
-  it("draws a history that starts inside the range from the range's start, at 0 before its first record", () => {
-    const history = [point(NOW - DAY / 2, 4_000), point(NOW - DAY / 4, 218_000)]
-    expect(timesAndValues(rangeLine(history, 218_025, "1W", NOW - 7 * DAY, NOW, label, 0))).toEqual([
-      [NOW - 7 * DAY, 0],
-      [NOW - DAY / 2, 4_000],
+  // S7-119: a wallet of a few hours fills the chart with them: no climb from nothing, no lines squeezed at the right.
+  it("starts at the first real point when the history starts inside the range, with nothing invented before it", () => {
+    const history = [point(NOW - DAY / 2, 200_000), point(NOW - DAY / 4, 218_000)]
+    const start = chartStart("1W", NOW, history)
+    expect(start).toBe(NOW - DAY / 2)
+    expect(timesAndValues(rangeLine(history, 218_025, start, NOW, label))).toEqual([
+      [NOW - DAY / 2, 200_000],
       [NOW - DAY / 4, 218_000],
       [NOW, 218_025],
     ])
-    // A health factor has no value before its first record: its line starts where it was first known.
-    expect(rangeLine(history, 2, "1W", NOW - 7 * DAY, NOW, label)[0]!.time).toBe(NOW - DAY / 2)
+  })
+
+  it("keeps the range's start when the history reaches past it", () => {
+    expect(chartStart("1D", NOW, [point(NOW - 3 * DAY, 5)])).toBe(NOW - DAY)
+    expect(chartStart("1W", NOW, [])).toBe(NOW - 7 * DAY)
+  })
+
+  it("starts net value once the wallet is funded: not at its empty or gas-only first hours", () => {
+    const history = [point(NOW - DAY / 2, 0), point(NOW - DAY / 3, 150), point(NOW - DAY / 4, 218_000)]
+    expect(fundedPoints(history, 218_025).map((entry) => entry.value)).toEqual([218_000])
+    // A small balance held for more than a day is history, and a wallet emptied today keeps its past.
+    expect(fundedPoints([point(NOW - 9 * DAY, 150), point(NOW - DAY, 218_000)], 218_025)).toHaveLength(2)
+    expect(fundedPoints([point(NOW - 9 * DAY, 150)], 0)).toHaveLength(1)
+    expect(fundedPoints([point(NOW - DAY, 0)], 100)).toEqual([])
   })
 
   it("starts All at the earliest recorded point of any line, a month back without any", () => {
@@ -70,6 +83,19 @@ describe("portfolioChartFeed", () => {
     expect(feed.valueFormat).toBe("usd")
   })
 
+  // S7-16: "▲ $224,149.43" was the whole net value of a wallet funded an hour ago.
+  it("never reads the whole balance as the day's change of a wallet funded today", () => {
+    for (const history of [
+      [point(NOW - DAY / 24, 0)],
+      [point(NOW - DAY / 24, 0), point(NOW - DAY / 48, 224_100)],
+      [point(NOW - DAY / 24, 150), point(NOW - DAY / 48, 224_100)],
+      [point(NOW - DAY / 24, 150)],
+    ]) {
+      const points = portfolioChartFeed({ history, today: 224_149, valueFormat: "usd", nowMs: NOW }).rangeData["1D"]
+      expect(points.at(-1)!.value - points[0]!.value).toBeLessThan(100)
+    }
+  })
+
   it("draws a line with no history flat at today's value in every range", () => {
     const feed = portfolioChartFeed({ history: [], today: 42, valueFormat: "usd", nowMs: NOW })
     for (const points of Object.values(feed.rangeData)) {
@@ -86,5 +112,8 @@ describe("heroGreeting", () => {
     expect(heroGreeting(null, new Date(2026, 11, 2, 14), t)).toBe("Good afternoon")
     expect(heroGreeting("QA", new Date(2026, 11, 2, 19), t)).toBe("Good evening, QA")
     expect(heroGreeting("  ", new Date(2026, 11, 2, 23), t)).toBe("Good evening")
+    // S7-97: what a narrow column shows instead of a cut name.
+    expect(shortGreeting("Bartholome", t)).toBe("Hi, Bartholome")
+    expect(shortGreeting(null, t)).toBeNull()
   })
 })

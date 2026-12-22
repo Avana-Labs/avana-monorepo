@@ -8,8 +8,8 @@
 //   vault token holds there. It reads no round time; the time shown is the older of its two sources' latest rounds.
 // - Price sources change only through Aave governance: `Spoke.updateReservePriceSource` is restricted by the Spoke's
 //   AccessManager to one role, which the Aave governance executor holds.
-// The sampler (ingest/sampler.ts `refresh`) reads all of it once a minute (`refreshOracles`); `storeReads` keeps it in
-// `oracleSources` and `oracleRounds`.
+// The sampler (ingest/sampler.ts `refresh`) reads it with its snapshot, from the same remembered answers; `storeReads`
+// keeps it in `oracleSources` and `oracleRounds`.
 //
 //   oracle.config({ chainId, scope, slug })          → OracleConfig | null  (null: no such page, or not read yet)
 //   oracle.history({ chainId, scope, slug, range })  → { t, priceUsd }[]   the oracle price the indexer's hourly sampler
@@ -17,12 +17,11 @@
 //     Hub asset's), a market's LPOracle answer (`market.acceptedPrice`). Hourly buckets up to 7 days, daily beyond.
 
 import { v } from "convex/values";
-import { type PublicClient, parseAbi, toFunctionSelector } from "viem";
-import { MULTICALL3_ADDRESS } from "@avana/services-common/chains";
+import { parseAbi, toFunctionSelector } from "viem";
+import { type ViewClient, some } from "@avana/services-common/views";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type ActionCtx, internalMutation, query, type QueryCtx } from "./_generated/server";
-import { needsWrite } from "./ingest/apply.ts";
 import { combineSources } from "./lib/charts.ts";
 import { chainMarketKey } from "./lib/format.ts";
 import { hubAssetKey } from "./lib/pages.ts";
@@ -92,29 +91,19 @@ export function providerOf(hasAggregator: boolean, description: string | null): 
   return description && /\bfixed\b/i.test(description) ? "Fixed price" : null;
 }
 
-type Call = { address: Hex; abi: unknown; functionName: string; args?: readonly unknown[] };
-
-async function multicall(client: PublicClient, calls: readonly Call[], blockNumber: bigint): Promise<unknown[]> {
-  if (calls.length === 0) return [];
-  const out = (await client.multicall({ contracts: calls as never, allowFailure: true, blockNumber, multicallAddress: MULTICALL3_ADDRESS })) as unknown as { status: string; result?: unknown }[];
-  return out.map((r) => (r.status === "success" ? r.result : null));
-}
-
 /** Each Spoke's AaveOracle and the governance of its price sources. */
-async function readSpokes(client: PublicClient, spokes: readonly string[], executor: string | undefined, blockNumber: bigint) {
-  const first = await multicall(client, spokes.flatMap((s) => [{ address: s as Hex, abi: spokeAbi, functionName: "ORACLE" }, { address: s as Hex, abi: spokeAbi, functionName: "authority" }]), blockNumber);
+async function readSpokes(client: ViewClient, spokes: readonly string[], executor: string | undefined) {
+  const first = await some(client, spokes.flatMap((s) => [{ address: s as Hex, abi: spokeAbi, functionName: "ORACLE" }, { address: s as Hex, abi: spokeAbi, functionName: "authority" }]));
   const managers = spokes.map((_, i) => (first[i * 2 + 1] ? lower(first[i * 2 + 1]) : null));
-  const roles = await multicall(
+  const roles = await some(
     client,
     spokes.flatMap((s, i) => (managers[i] ? [{ address: managers[i] as Hex, abi: accessManagerAbi, functionName: "getTargetFunctionRole", args: [s, PRICE_SOURCE_SELECTOR] }] : [])),
-    blockNumber,
   );
   let r = 0;
   const roleOf = spokes.map((_, i) => (managers[i] ? ((roles[r++] as bigint | null | undefined) ?? null) : null));
-  const held = await multicall(
+  const held = await some(
     client,
     spokes.flatMap((_, i) => (managers[i] && roleOf[i] !== null && executor ? [{ address: managers[i] as Hex, abi: accessManagerAbi, functionName: "hasRole", args: [roleOf[i], executor] }] : [])),
-    blockNumber,
   );
   let h = 0;
   return new Map(
@@ -128,19 +117,17 @@ async function readSpokes(client: PublicClient, spokes: readonly string[], execu
   );
 }
 
-/** Reads every reserve's price source, every source's latest round and every LPOracle at `blockNumber`. */
+/** Reads every reserve's price source, every source's latest round and every LPOracle. */
 export async function readOracles(
-  client: PublicClient,
+  client: ViewClient,
   dep: Doc<"deployments">,
   reserves: readonly { spoke: string; reserveId: string }[],
   lpOracles: readonly string[],
-  blockNumber: bigint,
 ): Promise<{ sources: SourceRead[]; rounds: RoundRead[] }> {
   const lps = [...new Set(lpOracles.map(lower))];
-  const lpReads = await multicall(
+  const lpReads = await some(
     client,
     lps.flatMap((o) => (["latestAnswer", "decimals", "description", "aaveOracle", "referenceSpoke", "reserveIds", "tokens"] as const).map((functionName) => ({ address: o as Hex, abi: lpOracleAbi, functionName }))),
-    blockNumber,
   );
   const lp = lps.map((address, i) => {
     const [answer, decimals, description, aaveOracle, referenceSpoke, reserveIds, tokens] = lpReads.slice(i * 7, i * 7 + 7) as [
@@ -149,7 +136,7 @@ export async function readOracles(
     return { address, answer, decimals, description, aaveOracle: aaveOracle ? lower(aaveOracle) : null, referenceSpoke: referenceSpoke ? lower(referenceSpoke) : null, reserveIds, tokens };
   });
   const spokes = [...new Set([...reserves.map((r) => lower(r.spoke)), ...lp.flatMap((o) => (o.referenceSpoke ? [o.referenceSpoke] : []))])];
-  const spokeInfo = await readSpokes(client, spokes, dep.aaveGovernanceExecutor, blockNumber);
+  const spokeInfo = await readSpokes(client, spokes, dep.aaveGovernanceExecutor);
 
   const keyed = [
     ...reserves.flatMap((r) => {
@@ -158,7 +145,7 @@ export async function readOracles(
     }),
     ...lp.flatMap((o) => (o.aaveOracle && o.reserveIds ? o.reserveIds.map((id) => ({ oracle: o.aaveOracle!, reserveId: id.toString(10) })) : [])),
   ];
-  const found = await multicall(client, keyed.map((k) => ({ address: k.oracle as Hex, abi: sourceAbi, functionName: "getReserveSource", args: [BigInt(k.reserveId)] })), blockNumber);
+  const found = await some(client, keyed.map((k) => ({ address: k.oracle as Hex, abi: sourceAbi, functionName: "getReserveSource", args: [BigInt(k.reserveId)] })));
   const sourceOf = new Map(keyed.map((k, i) => [`${k.oracle}:${k.reserveId}`, found[i] ? lower(found[i]) : null]));
 
   const sources: SourceRead[] = reserves.flatMap((r) => {
@@ -168,7 +155,7 @@ export async function readOracles(
   });
 
   const feeds = [...new Set([...sourceOf.values()].filter((x): x is string => x !== null))];
-  const feedReads = await multicall(client, feeds.flatMap((f) => (["latestRoundData", "decimals", "description", "aggregator"] as const).map((functionName) => ({ address: f as Hex, abi: feedAbi, functionName }))), blockNumber);
+  const feedReads = await some(client, feeds.flatMap((f) => (["latestRoundData", "decimals", "description", "aggregator"] as const).map((functionName) => ({ address: f as Hex, abi: feedAbi, functionName }))));
   const rounds: RoundRead[] = feeds.map((address, i) => {
     const [round, decimals, description, aggregator] = feedReads.slice(i * 4, i * 4 + 4) as [readonly [bigint, bigint, bigint, bigint, bigint] | null, number | null, string | null, string | null];
     const provider = providerOf(aggregator !== null, description);
@@ -212,16 +199,24 @@ export function olderRound(times: readonly (number | null | undefined)[]): numbe
   return known.length > 0 ? Math.min(...known) : null;
 }
 
-/** Reads and stores one chain's oracle state; called by the sampler after its snapshot. */
-export async function refreshOracles(ctx: ActionCtx, client: PublicClient, dep: Doc<"deployments">, lendReserves: readonly { spoke: string; reserveId: string }[], blockNumber: bigint): Promise<void> {
+/** One chain's oracle state as the sampler reads it: every Lend and debt reserve's source and every market's LPOracle. */
+export function readChainOracles(client: ViewClient, dep: Doc<"deployments">, lendReserves: readonly { spoke: string; reserveId: string }[]) {
   const reserves = [...lendReserves, ...(dep.debtReserves ?? []).map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))];
-  const reads = await readOracles(client, dep, reserves, (dep.markets ?? []).map((m) => m.lpOracle), blockNumber);
-  await ctx.runMutation(internal.oracle.storeReads, { chainId: dep.chainId, blockNumber: blockNumber.toString(10), sources: reads.sources as SourceRead[], rounds: reads.rounds as never });
+  return readOracles(client, dep, reserves, (dep.markets ?? []).map((m) => m.lpOracle));
+}
+
+/** Stores the reads that differ from `before` (all of them without one). */
+export async function storeOracles(ctx: ActionCtx, chainId: number, blockNumber: bigint, reads: Awaited<ReturnType<typeof readOracles>>, before: Awaited<ReturnType<typeof readOracles>> | null): Promise<void> {
+  const known = new Set([...(before?.sources ?? []), ...(before?.rounds ?? [])].map((r) => JSON.stringify(r)));
+  const sources = reads.sources.filter((r) => !known.has(JSON.stringify(r)));
+  const rounds = reads.rounds.filter((r) => !known.has(JSON.stringify(r)));
+  if (sources.length + rounds.length === 0) return;
+  await ctx.runMutation(internal.oracle.storeReads, { chainId, blockNumber: blockNumber.toString(10), sources, rounds: rounds as never });
 }
 
 const governed = v.union(v.null(), v.object({ spoke: v.string(), accessManager: v.string(), roleId: v.string(), holder: v.union(v.string(), v.null()) }));
 
-/** Upserts the reads; a row whose values did not change is rewritten only after `needsWrite`'s interval. */
+/** Upserts the reads. `storeOracles` sends only the ones that differ from the last read, so each is written. */
 export const storeReads = internalMutation({
   args: {
     chainId: v.number(),
@@ -248,13 +243,13 @@ export const storeReads = internalMutation({
       const row = { chainId, ...s, blockNumber, updatedAt };
       const existing = await ctx.db.query("oracleSources").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", s.spoke).eq("reserveId", s.reserveId)).unique();
       if (!existing) await ctx.db.insert("oracleSources", row);
-      else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+      else await ctx.db.replace(existing._id, row);
     }
     for (const r of rounds) {
       const row = { chainId, ...r, blockNumber, updatedAt };
       const existing = await ctx.db.query("oracleRounds").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("address", r.address)).unique();
       if (!existing) await ctx.db.insert("oracleRounds", row);
-      else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+      else await ctx.db.replace(existing._id, row);
     }
   },
 });

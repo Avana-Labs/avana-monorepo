@@ -22,7 +22,6 @@ vi.mock("convex/react", () => ({
 const messagesMock = vi.fn()
 vi.mock("@convex-dev/agent/react", () => ({
   useUIMessages: () => messagesMock(),
-  useSmoothText: (text: string) => [text, { cursor: text.length, isStreaming: false }],
 }))
 
 import { AskAIPageClient } from "../ask-ai-page-client"
@@ -262,6 +261,25 @@ describe("AskAIPageClient rich parts", () => {
     expect(screen.getByText("$101M")).toBeInTheDocument()
     // The lone token-price row is dropped once a richer market row exists.
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
+  })
+
+  it("names the figures an answer gave that its data does not account for, and stays silent when there are none", () => {
+    const answer = (parts: unknown) => {
+      cleanup()
+      messagesMock.mockReturnValue({
+        status: "Exhausted",
+        loadMore: vi.fn(),
+        results: [
+          { id: "u1", role: "user", text: "What is my net value?", _creationTime: 1, status: "success" },
+          { id: "a1", role: "assistant", text: "Your net value is $224,100.", _creationTime: 2, status: "success" },
+        ],
+      })
+      partsMock.mockReturnValue([{ messageId: "a1", parts }])
+      render(<AskAIPageClient />)
+      return screen.queryByTestId("ask-ai-unverified")
+    }
+    expect(answer({ unverifiedFigures: ["$224,100", "9.2%"] })).toHaveTextContent("Not found in your data, check before relying on it: $224,100, 9.2%")
+    expect(answer({ sources: [] })).toBeNull()
   })
 
   it("does not fabricate a card when the payload is not display-ready", () => {

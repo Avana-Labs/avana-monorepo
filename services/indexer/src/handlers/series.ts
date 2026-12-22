@@ -7,25 +7,21 @@
 // same values from the archive node and a replay changes nothing. A sample taken while the release was still being
 // deployed reads only the markets and debt reserves that exist at its block (lib/sampleSnapshot.ts).
 
-import { type DecimalString, MULTICALL3_ADDRESS, scopeKey } from "@avana/services-common";
-import { type CallResult, type ContractCall, type ViewClient, clPoolAbi, spokeViewsAbi } from "@avana/services-common/views";
+import { type DecimalString, scopeKey } from "@avana/services-common";
+import { type ContractCall, type ViewClient, clPoolAbi, spokeViewsAbi } from "@avana/services-common/views";
 import { ponder, type Context } from "ponder:registry";
 import schema from "ponder:schema";
 import { eq } from "ponder";
 import { deploymentOf } from "../config/sources.ts";
 import { manifests } from "../config/integrations.ts";
 import { readSampleSnapshot } from "../lib/sampleSnapshot.ts";
+import { sampleViews } from "../lib/sampleViews.ts";
 import { writeObservation } from "../lib/seriesWrite.ts";
 import { stateFloor } from "../lib/stateFloor.ts";
 
 const s = (x: bigint | number): DecimalString => x.toString(10);
 
-function viewClient(context: Context): ViewClient {
-  return {
-    multicall: async (calls: readonly ContractCall[]) =>
-      (await context.client.multicall({ contracts: calls as never, allowFailure: true, multicallAddress: MULTICALL3_ADDRESS })) as unknown as readonly CallResult[],
-  };
-}
+const viewClient = (context: Context): ViewClient => sampleViews(context.client);
 
 ponder.on("SeriesSampler:block", async ({ event, context }) => {
   const chainId = context.chain.id;

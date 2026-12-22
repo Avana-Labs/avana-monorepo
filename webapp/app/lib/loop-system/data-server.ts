@@ -18,7 +18,7 @@ import {
 } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { PREVIEW_HISTORY_ARGS, withLoopPreview } from "@/app/lib/preview-series"
+import { fixtureLine } from "@/app/lib/market-fixtures"
 
 /** Sandbox: the Sandbox's Multiply markets as Loop markets (`sandbox-mode/loop-markets`). */
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
@@ -58,16 +58,22 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    const page = buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now)
-    // Preview (M34): a market with under 14 days of history shows its preview line and figure (lib/preview-series).
-    return await withLoopPreview(
-      page,
-      (slug) => client.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
-      now,
-    )
+    return withFixtureLines(buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now), now)
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
+  }
+}
+
+/** A test network's Featured cards have no fee history: each draws the stand-in line, ending at its own Net APY. */
+function withFixtureLines(page: LoopPageData, now: number): LoopPageData {
+  const replaced = new Set(page.markets.filter((market) => market.fixture).map((market) => market.id))
+  if (replaced.size === 0) return page
+  return {
+    ...page,
+    featured: page.featured.map((card) =>
+      replaced.has(card.marketId) ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now) } : card,
+    ),
   }
 }
 
@@ -80,6 +86,7 @@ async function fetchFeaturedRates(
   markets: readonly LoopMarket[],
 ): Promise<Map<string, LoopRateHistory["points"]>> {
   const keys = selectLoopFeatured(markets).flatMap((market) => {
+    if (market.fixture) return []
     const band = loopQuoteBand(market)
     return band ? [{ slug: band.slug, reserveId: market.debt.reserveId }] : []
   })

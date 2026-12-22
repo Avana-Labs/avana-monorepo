@@ -16,12 +16,12 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import { walletFlowUi, type TokenFigure, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
-import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
@@ -38,7 +38,6 @@ import {
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
 import { cooldownPlan, cooldownView } from "./cooldown"
-import { umbrellaReceiptMetrics, type ClaimedReward } from "./receipt-metrics"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -57,6 +56,15 @@ const titles: Record<UmbrellaTransaction["action"], string> = {
   withdrawSupply: "Withdraw",
 }
 
+/** What an Umbrella action moves: a stake pays its fee on top, an unstake and a claim out of what they return. */
+export function umbrellaFlow(action: UmbrellaAction, moved: readonly TokenFigure[]): WalletFlow {
+  const feeAction = UMBRELLA_FEE_ACTIONS[action]
+  const rate = feeAction ? frontendFeeBps(feeAction) / 10_000 : 0
+  const fees = moved.map((figure) => ({ ...figure, amount: figure.amount * rate, usd: figure.usd * rate }))
+  if (action === "cooldown") return {}
+  return action === "stake" ? { sends: moved, fees } : { receives: moved, fees }
+}
+
 /** A reward amount as the form shows it: cents for a stablecoin ("11.43"), the app's token precision otherwise. */
 export function rewardAmountText(value: number, symbol: string) {
   if (!isStableSymbol(symbol)) return formatTokenAmount(value)
@@ -67,6 +75,9 @@ export function enteredAmount(value: string, decimals: number) {
   if (!/^\d*(?:\.\d+)?$/.test(value) || (value.split(".")[1]?.length ?? 0) > decimals) return 0n
   return parseUnits(value || "0", decimals)
 }
+
+/** A chain time (seconds) as the app's date. */
+const chainDate = (seconds: bigint) => formatDisplayDate(Number(seconds) * 1000)
 
 /** The network cost each tab's call states in its summary. */
 const UMBRELLA_NETWORK_COST: Readonly<Record<UmbrellaActionKind, NetworkCostAction>> = {
@@ -161,9 +172,12 @@ export function UmbrellaSidebar({
   // display never leaves dust behind.
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
-  const [claimed, setClaimed] = useState<ClaimedReward[]>([])
   // What a claim took, as its review showed it: the receipt leads with it, since the transaction carries no amount.
-  const [claimedSummary, setClaimedSummary] = useState<{ label: string; usd: number | null } | null>(null)
+  const [claimedSummary, setClaimedSummary] = useState<{
+    label: string
+    usd: number | null
+    flow: ReturnType<typeof walletFlowUi>
+  } | null>(null)
   const entry = session.entries.find((item) => item.id === marketId) ?? session.entries[0]
   const market = entry?.market
   const position = entry?.position
@@ -218,8 +232,7 @@ export function UmbrellaSidebar({
   const symbol = market.symbol
   const decimals = market.decimals
   // A stake pays its front-end fee in the hub asset on top of the amount, so the wallet must hold both.
-  const stakeFeeBps = BigInt(frontendFeeBps("stake"))
-  const balanceAfterFee = position ? (position.balance * 10_000n) / (10_000n + stakeFeeBps) : 0n
+  const balanceAfterFee = position ? amountBeforeFee(position.balance, frontendFeeBps("stake")) : 0n
   const maxStake = position ? (balanceAfterFee < position.maxDeposit ? balanceAfterFee : position.maxDeposit) : 0n
   const plan = cooldownPlan(position)
   // The Sandbox's cooldown takes a typed amount (concurrent cooldowns); on chain it is always the full balance.
@@ -326,6 +339,26 @@ export function UmbrellaSidebar({
       .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals), reward.symbol)} ${reward.symbol}`)
       .join(", ") || "—"
   const amountLabel = tab === "claim" ? claimLabel : tokenAmount(amount, decimals, market.symbol)
+  const movedFigures: TokenFigure[] =
+    tab === "claim"
+      ? (position?.rewards ?? [])
+          .filter((reward) => reward.amount > 0n)
+          .map((reward) => ({
+            symbol: reward.symbol,
+            amount: assetAmount(reward.amount, reward.decimals),
+            usd: underlyingRewards ? assetAmount(reward.amount, reward.decimals) * price : 0,
+          }))
+      : amount > 0n
+        ? [{ symbol, amount: assetAmount(amount, decimals), usd: assetAmount(amount, decimals) * price }]
+        : []
+  // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
+  const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
+  const cooldownEnds = restarts
+    ? {
+        before: chainDate(BigInt(position.cooldown.endOfCooldown)),
+        after: chainDate(position.chainTime + market.cooldown),
+      }
+    : null
   const preview: ActionPreviewUi = {
     allowed,
     amountLabel,
@@ -360,7 +393,9 @@ export function UmbrellaSidebar({
             ...(tab === "cooldown" && canCooldown && amount > 0n
               ? [
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
-                  { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) },
+                  ...(cooldownEnds
+                    ? [{ id: "cooldown", label: "Cooldown ends", value: cooldownEnds.after, ...cooldownEnds }]
+                    : [{ id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }]),
                 ]
               : plan.cooling > 0n && status === "cooling"
               ? [
@@ -388,10 +423,20 @@ export function UmbrellaSidebar({
       ...umbrellaRiskRows(t, entry),
     ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
-    platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
+    ...walletFlowUi(umbrellaFlow(tab, movedFigures)),
+    ...(tab === "cooldown" ? { platformFeeLabel: "" } : {}),
     blockedReason,
     validationErrors: [],
-    risk: null,
+    risk: cooldownEnds
+      ? {
+          level: "warning",
+          about: "time",
+          title: t("Your cooldown starts over"),
+          message: t("It ends on {after} instead of {before}, for your whole stake.")
+            .replace("{after}", cooldownEnds.after)
+            .replace("{before}", cooldownEnds.before),
+        }
+      : null,
     // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
     warnings: [],
     ...(walletSteps ? { walletSteps } : {}),
@@ -404,8 +449,7 @@ export function UmbrellaSidebar({
     resetWalletStepProgress()
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
     if (tab === "claim") {
-      setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
-      setClaimedSummary({ label: claimLabel, usd: claimValue ?? null })
+      setClaimedSummary({ label: claimLabel, usd: claimValue ?? null, flow: walletFlowUi(umbrellaFlow("claim", movedFigures)) })
     }
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
@@ -444,12 +488,6 @@ export function UmbrellaSidebar({
       <ActionSuccessStage
         success={{
           title: confirmedTitle(currentTransaction),
-          // One receipt style with lend and swap: the amount and what happened, no Sandbox note.
-          description: claimReceipt
-            ? `${claimReceipt.label} processed.`
-            : currentTransaction.amount
-              ? `${tokenAmount(currentTransaction.amount, decimals, market.symbol)} processed.`
-              : confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
           receiptContext: claimReceipt
@@ -460,7 +498,7 @@ export function UmbrellaSidebar({
                 rateLabel: "",
                 rateValue: "",
                 marketValue: preview.marketValue,
-                platformFeeUsd: ((claimReceipt.usd ?? 0) * frontendFeeBps(UMBRELLA_FEE_ACTIONS.claim ?? "")) / 10_000 || undefined,
+                ...claimReceipt.flow,
               }
             : currentTransaction.amount
             ? {
@@ -470,21 +508,19 @@ export function UmbrellaSidebar({
                 rateLabel: "",
                 rateValue: "",
                 marketValue: preview.marketValue,
-                // The receipt repeats Review's fee row: 10 bps of the amount moved, none for a cooldown.
-                platformFeeUsd:
-                  (assetAmount(currentTransaction.amount, decimals) * price * frontendFeeBps(UMBRELLA_FEE_ACTIONS[currentTransaction.action] ?? "")) /
-                  10_000 || undefined,
+                // The receipt repeats Review's rows: what moved and the fee, none for a cooldown.
+                ...walletFlowUi(
+                  umbrellaFlow(currentTransaction.action, [
+                    {
+                      symbol: market.symbol,
+                      amount: assetAmount(currentTransaction.amount, decimals),
+                      usd: assetAmount(currentTransaction.amount, decimals) * price,
+                    },
+                  ]),
+                ),
               }
             : undefined,
-          metrics: umbrellaReceiptMetrics({
-            action: currentTransaction.action,
-            amount: currentTransaction.amount,
-            claimed,
-            asset: entry.deployments[0].asset,
-            symbol: market.symbol,
-            decimals,
-            feeBps: frontendFeeBps(UMBRELLA_FEE_ACTIONS[currentTransaction.action] ?? ""),
-          }),
+          metrics: [],
           primaryCtaLabel: "Done",
           primaryCtaHref: "/umbrella",
         }}

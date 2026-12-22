@@ -1,6 +1,7 @@
 import "server-only"
 import { getAddress, isAddress, type Address } from "viem"
 import { CHAIN_KEYS, type ChainKey } from "@/app/lib/chains"
+import { isGrantLine, plainGrantReason } from "@/app/lib/onboarding/grant-lines"
 import { failedLines, marketLpLine, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantProgress, type GrantStep } from "./grant"
 import { GAS_REFILL_BELOW_ETH, GAS_REFILL_EVERY_MS } from "./grants"
 
@@ -10,8 +11,9 @@ import { GAS_REFILL_BELOW_ETH, GAS_REFILL_EVERY_MS } from "./grants"
  * chain holds the lock), so two requests for one wallet cannot both fund it and the faucet wallet's nonces never race.
  * A request that finds the chain busy waits for it, up to `busyWaitMs`. `grantAll` grants a wallet on every configured
  * chain in one idempotent call (the app's single onboarding button): each chain once, a repeat returns the records.
- * A repeat on a record whose token or LP lines failed (a busy RPC, 8 Dec 2026) re-runs those lines only, under the
- * same lock, and records the merged steps; the grant stays recorded whatever the re-run does, so nothing is sent twice.
+ * A repeat on a record with failed lines (a busy RPC, 8 Dec 2026) re-runs those lines only, under the same lock, and
+ * records the merged steps; the grant stays recorded whatever the re-run does, so nothing is sent twice. A request ends
+ * within `runMs`: the lines there was no time for are recorded as failed, for the next one.
  * `refillGas` is "Get gas": a granted wallet below GAS_REFILL_BELOW_ETH is topped back up, once a day.
  */
 
@@ -59,10 +61,10 @@ export interface GrantStore {
   finish(chainId: number, wallet: Address, claimId: string, outcome: GrantOutcome): Promise<void>
   recorded(wallet: Address, chainId?: number): Promise<StoredGrant[]>
   /**
-   * Claims a recorded grant again under the chain's lock: "lines" when it has failed lines to re-run, "gas" for a refill
-   * no sooner than `everyMs` after the last one. A store without it never re-runs.
+   * Claims a recorded grant again under the chain's lock: "lines" when it has failed lines to re-run, "lp" to add the
+   * LP of one market, "gas" for a refill no sooner than `everyMs` after the last one. A store without it never re-runs.
    */
-  reclaim?(chainId: number, wallet: Address, claimId: string, kind: "lines" | "gas", everyMs: number): Promise<ReclaimResult>
+  reclaim?(chainId: number, wallet: Address, claimId: string, kind: "lines" | "lp" | "gas", everyMs: number): Promise<ReclaimResult>
   /** Releases a re-claimed grant, recorded with `steps`; `gasRefilled` starts the refill's wait. */
   refinish?(chainId: number, wallet: Address, claimId: string, steps: readonly GrantStep[], gasRefilled: boolean): Promise<void>
 }
@@ -86,6 +88,8 @@ export interface FaucetOptions {
   readonly busyWaitMs?: number
   /** How often a waiting request asks again. */
   readonly pollMs?: number
+  /** How long a request may take in all, waiting for the chain included: under the route's 300 s. */
+  readonly runMs?: number
   readonly sleep?: (ms: number) => Promise<void>
   readonly now?: () => number
   readonly claimId?: () => string
@@ -99,7 +103,8 @@ const recordOf = (chain: ChainKey, stored: StoredGrant): GrantRecord => ({
   grantedAt: new Date(stored.grantedAt).toISOString(),
   steps: stored.steps.map((s) => ({
     step: s.step,
-    detail: s.detail,
+    // A record from before may hold a raw error; the answer names its plain reason.
+    detail: s.failed ? plainGrantReason(s.detail) : s.detail,
     ...(s.txHash ? { txHash: s.txHash as `0x${string}` } : {}),
     ...(s.failed ? { failed: true as const } : {}),
   })),
@@ -108,6 +113,7 @@ const recordOf = (chain: ChainKey, stored: StoredGrant): GrantRecord => ({
 export class Faucet {
   private readonly busyWaitMs: number
   private readonly pollMs: number
+  private readonly runMs: number
   private readonly sleep: (ms: number) => Promise<void>
   private readonly now: () => number
   private readonly claimId: () => string
@@ -120,10 +126,18 @@ export class Faucet {
   ) {
     this.busyWaitMs = settings.busyWaitMs ?? 150_000
     this.pollMs = settings.pollMs ?? 3_000
+    this.runMs = settings.runMs ?? 280_000
     this.sleep = settings.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
     this.now = settings.now ?? Date.now
     this.claimId = settings.claimId ?? (() => crypto.randomUUID())
-    this.log = settings.log ?? ((message) => console.error(message))
+    const log = settings.log ?? ((message: string) => console.error(message))
+    // An RPC error names its URL, which holds the endpoint's key.
+    this.log = (message) => log(message.replace(/\bhttps?:\/\/\S+/g, "<rpc>"))
+  }
+
+  /** A chain's options for one request that started at `startedAt`. */
+  private runOptions(options: ChainGrantOptions, startedAt: number): ChainGrantOptions {
+    return { ...options, deadline: startedAt + this.runMs, now: this.now, log: this.log }
   }
 
   /** The chains this faucet grants on, in a fixed order. */
@@ -170,7 +184,8 @@ export class Faucet {
     if (!options) return { ok: false, status: 400, error: `chain ${chain} is not configured` }
     const address = getAddress(wallet)
     const claimId = this.claimId()
-    const deadline = this.now() + this.busyWaitMs
+    const startedAt = this.now()
+    const deadline = startedAt + this.busyWaitMs
 
     for (;;) {
       let claim: ClaimResult
@@ -181,7 +196,7 @@ export class Faucet {
         return { ok: false, status: 503, error: "the grant store is unavailable" }
       }
       if (claim.state === "done") {
-        const record = await this.rerunFailedLines(key, options, address, claim.record, onProgress)
+        const record = await this.rerunFailedLines(key, this.runOptions(options, startedAt), address, claim.record, onProgress)
         return { ok: true, record: recordOf(key, record), existing: true }
       }
       if (claim.state === "claimed") break
@@ -191,7 +206,7 @@ export class Faucet {
 
     let steps: GrantStep[]
     try {
-      steps = await runGrant(options, address, undefined, onProgress)
+      steps = await runGrant(this.runOptions(options, startedAt), address, undefined, onProgress)
     } catch (error) {
       // The cause goes to the server's log; the answer names the step only.
       this.log(`faucet: grant ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -224,7 +239,7 @@ export class Faucet {
   }
 
   /** Holds the chain's lock for a recorded grant, waiting while the chain is busy, up to `busyWaitMs`. */
-  private async reclaim(options: ChainGrantOptions, wallet: Address, claimId: string, kind: "lines" | "gas"): Promise<ReclaimResult> {
+  private async reclaim(options: ChainGrantOptions, wallet: Address, claimId: string, kind: "lines" | "lp" | "gas"): Promise<ReclaimResult> {
     const deadline = this.now() + this.busyWaitMs
     for (;;) {
       const claim = await this.store.reclaim!(options.chainId, wallet, claimId, kind, GAS_REFILL_EVERY_MS)
@@ -234,8 +249,9 @@ export class Faucet {
   }
 
   /**
-   * Re-runs the failed token and LP lines of a recorded grant and records the merged steps. The record stays a granted
-   * one whatever happens: a re-run that fails keeps the lines failed, for the next try.
+   * Re-runs the failed lines of a recorded grant and records the merged steps. The record stays a granted one whatever
+   * happens: a re-run that fails keeps the lines failed, for the next try. The lines that arrived before are reported as
+   * received first, so the card's list keeps them (S7-05).
    */
   private async rerunFailedLines(
     chain: ChainKey,
@@ -246,6 +262,14 @@ export class Faucet {
   ): Promise<StoredGrant> {
     const lines = failedLines(record.steps)
     if (lines.length === 0 || !this.store.reclaim || !this.store.refinish) return record
+    for (const step of recordOf(chain, record).steps) {
+      if (step.failed || !isGrantLine(step.step)) continue
+      try {
+        onProgress?.({ line: step.step, phase: "confirmed", ...(step.txHash ? { txHash: step.txHash } : {}) })
+      } catch {
+        // A closed stream never stops the re-run.
+      }
+    }
     const claimId = this.claimId()
     let claim: ReclaimResult
     try {
@@ -258,7 +282,7 @@ export class Faucet {
     const recorded = recordOf(chain, claim.record).steps
     let rerun: readonly GrantStep[]
     try {
-      rerun = await runGrant(options, wallet, new Set(failedLines(recorded)), onProgress)
+      rerun = await runGrant(options, wallet, { lines: failedLines(recorded), recorded }, onProgress)
     } catch (error) {
       this.log(`faucet: re-run ${chain} ${wallet} failed: ${error instanceof Error ? error.message : String(error)}`)
       rerun = error instanceof StepFailed ? error.done : []
@@ -293,9 +317,10 @@ export class Faucet {
     if (!this.store.reclaim || !this.store.refinish) return { ok: false, status: 503, error: "LP grants are off" }
     const address = getAddress(wallet)
     const claimId = this.claimId()
+    const startedAt = this.now()
     let claim: ReclaimResult
     try {
-      claim = await this.reclaim(options, address, claimId, "lines")
+      claim = await this.reclaim(options, address, claimId, "lp")
     } catch (error) {
       this.log(`faucet: LP claim ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
       return { ok: false, status: 503, error: "the grant store is unavailable" }
@@ -306,7 +331,7 @@ export class Faucet {
     const name = marketLpLine(ref)
     let rerun: readonly GrantStep[]
     try {
-      rerun = await runGrant(options, address, new Set([name]))
+      rerun = await runGrant(this.runOptions(options, startedAt), address, { lines: [name], recorded })
     } catch (error) {
       this.log(`faucet: LP ${ref} ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
       rerun = error instanceof StepFailed ? error.done : []

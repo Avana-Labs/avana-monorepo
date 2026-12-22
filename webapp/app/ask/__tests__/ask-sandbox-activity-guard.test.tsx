@@ -2,15 +2,19 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIdentity: () => ({ walletId: "w" }) }))
+const hero = { pending: false }
 vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
   usePortfolioFigures: () => ({
     summary: { ready: true, walletBalanceUsd: 10 },
     lend: { loaded: true, data: { investments: [] } },
-    borrow: { loaded: true, groups: [] },
+    borrow: { loaded: true, groups: [], session: { state: { accounts: {}, markets: {} } } },
     loops: { rows: [] },
     wallet: { loaded: true, holdings: [{ symbol: "GHO", balance: 10, valueUsd: 10 }] },
     umbrella: { rows: [], totalUsd: 0, loaded: true },
-    figures: {},
+    // The live sum while a part is still loading, and what the Portfolio's hero shows meanwhile.
+    figures: { netValueUsd: 4_128 },
+    heroFigures: { netValueUsd: 218_025.4 },
+    figuresPending: hero.pending,
   }),
 }))
 const read = vi.fn()
@@ -29,5 +33,20 @@ describe("Ask AI Sandbox snapshot", () => {
     const ref = { current: null as unknown }
     expect(() => render(<SandboxPortfolioSnapshotSource snapshotRef={ref as never} />)).not.toThrow()
     expect(ref.current).not.toBeNull()
+  })
+
+  it("carries the net value the Portfolio's hero shows, and names it as loading while the hero has none", () => {
+    read.mockReturnValue({ rows: [] })
+    const snapshot = () => {
+      cleanup()
+      const ref = { current: null as { netValueUsd: number; notReadYet?: string[] } | null }
+      render(<SandboxPortfolioSnapshotSource snapshotRef={ref as never} />)
+      return ref.current
+    }
+    expect(snapshot()).toMatchObject({ netValueUsd: 218_025.4 })
+    expect(snapshot()?.notReadYet ?? []).not.toContain("net value")
+    hero.pending = true
+    expect(snapshot()?.notReadYet).toContain("net value")
+    hero.pending = false
   })
 })

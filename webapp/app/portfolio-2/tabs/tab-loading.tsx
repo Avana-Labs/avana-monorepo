@@ -1,7 +1,7 @@
 "use client"
 
 import { Skeleton } from "@/components/ui/skeleton"
-import { DashboardLoading } from "@/app/components/loading-states"
+import { DashboardLoading } from "@/app/components/dashboard-loading"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TABLE_DASHBOARD_INDEX_PADDING, tableStickyCell } from "@/app/lib/ui/table-row-hover"
 import {

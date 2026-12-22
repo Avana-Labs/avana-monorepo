@@ -151,6 +151,7 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
         .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
         .slice(0, 5)
         .map((asset) => visualToUi(asset.display.visual)),
+      ...(market.fixture ? { fixture: true } : {}),
       aprMin: feeApyPct,
       aprMax: feeApyPct,
       availableUsd: fixedToNumber(market.snapshot.availableUsd6, 6),
@@ -200,7 +201,7 @@ export function selectBorrowableAssets(
         6,
       )
       const utilization =
-        totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0
+        asset.snapshot.utilizationPct ?? (totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0)
 
       return {
         id: asset.id,

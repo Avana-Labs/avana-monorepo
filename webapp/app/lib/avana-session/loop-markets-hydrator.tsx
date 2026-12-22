@@ -1,25 +1,19 @@
 "use client"
 
 import { Component, useEffect, type ReactNode } from "react"
-import { useQuery } from "convex/react"
-import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { useBorrowSessionContext, useLoopSessionContext } from "./avana-sessions-context"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
-function LoopMarketsSubscription({ walletId }: { walletId: string }) {
-  const { hydrateMarkets, hydratePositionRefs } = useLoopSessionContext()
+function LoopMarketsSubscription() {
+  const { hydrateMarkets } = useLoopSessionContext()
   // A Loop market is a Borrow LP market × a debt reserve: its debt figures are the Borrow session's.
   const { getBorrowableAssetsForMarket } = useBorrowSessionContext()
   const rows = useFastQuery(api.loop.markets, {})
-  const refs = useQuery(api.loop.positionsForWallet, isAddress(walletId) ? { wallet: walletId } : "skip")
   useEffect(() => {
     if (rows) hydrateMarkets(loopMarketsFromRows(rows, (slug) => ({ assets: getBorrowableAssetsForMarket(slug) })))
   }, [getBorrowableAssetsForMarket, hydrateMarkets, rows])
-  useEffect(() => {
-    if (refs) hydratePositionRefs(refs)
-  }, [hydratePositionRefs, refs])
   return null
 }
 
@@ -38,14 +32,14 @@ class LoopMarketsBoundary extends Component<{ children: ReactNode; onFailed: () 
 }
 
 /**
- * Fills the Loop session from services/convex: the Loop markets (`loop.markets`) and the wallet's NFTs in them
- * (`loop.positionsForWallet`). Renders nothing.
+ * Fills the Loop session with the Loop markets (`loop.markets`). The wallet's loops come from the chain alone: the index
+ * trails it by the blocks a chain takes to finalize. Renders nothing.
  */
-export function LoopMarketsHydrator({ walletId }: { walletId: string }) {
+export function LoopMarketsHydrator() {
   const { hydrateMarkets } = useLoopSessionContext()
   return (
     <LoopMarketsBoundary onFailed={() => hydrateMarkets([])}>
-      <LoopMarketsSubscription walletId={walletId} />
+      <LoopMarketsSubscription />
     </LoopMarketsBoundary>
   )
 }

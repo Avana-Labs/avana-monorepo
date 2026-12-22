@@ -29,6 +29,7 @@ import {
   DETAIL_TABLE_CLASS,
 } from "@/app/lib/ui/detail-table"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /** One holder in a market: an address and its aggregated position. */
@@ -225,7 +226,9 @@ export function TopHoldersSection({
                 const usdPosition = (
                   // A USD position: its value, with a loop's leverage beside it.
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>{compact(holder.valueUsd)}</span>
+                    <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0")}>
+                      <FitFigure value={compact(holder.valueUsd)} />
+                    </span>
                     {holder.leverage != null ? (
                       <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
                         {holder.leverage.toFixed(2)}x
@@ -238,8 +241,8 @@ export function TopHoldersSection({
                     // The amount with its token's icon, as the Activity History's amounts.
                     <div className={DETAIL_ICON_ROW_CLASS}>
                       <TokenIcon symbol={tokenSymbol} size="sm" className={DETAIL_ICON_CLASS} />
-                      <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0 truncate")}>
-                        {`${amountLabel(tokenAmount, holder.valueUsd)} ${tokenSymbol}`}
+                      <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0")}>
+                        <FitFigure value={`${amountLabel(tokenAmount, holder.valueUsd)} ${tokenSymbol}`} />
                       </span>
                     </div>
                   ) : null

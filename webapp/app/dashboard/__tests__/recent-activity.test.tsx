@@ -2,7 +2,7 @@ import { fireEvent, render, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   AMOUNT_SIGN_BY_KIND,
-  activityTitleSymbol,
+  activityRowTitle,
   inferActivityTokenSymbol,
   inferActivityTokenSymbols,
   RecentActivity,
@@ -259,8 +259,8 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const titles = within(container)
       .getAllByTestId("activity-rail-row")
-      .map((row) => row.querySelector(".truncate")?.textContent)
-    expect(titles).toEqual(["Pledge AURA/WETH", "Supply USDC"])
+      .map((row) => within(row).getByTestId("activity-row-title").textContent)
+    expect(titles).toEqual(["Pledge AURA/WETH LP", "Supply USDC"])
   })
 
   it("infers both constituent icons for pool collateral activity", () => {
@@ -279,13 +279,13 @@ describe("RecentActivity whole-row navigation", () => {
     ).toEqual(["AURA", "WETH"])
   })
 
-  // SW (5 Dec): a points redemption read "Redeem AVA" beside "1,000 PTS"; it names its points, under the AVA logo.
-  it("titles a points redemption with PTS and keeps the AVA logo", () => {
-    const redeem = makeRow({ id: "redeem", txHash: "", product: "rewards", kind: "redeem", primaryLabel: "PTS" })
-    expect(activityTitleSymbol(redeem)).toBe("PTS")
+  // S7-74: reward points are AVA, so a redemption, a row saved while they read PTS included, says AVA.
+  it("names a redemption and a claim of rewards AVA, amount included", () => {
+    const redeem = makeRow({ id: "redeem", txHash: "", product: "rewards", kind: "redeem", primaryLabel: "PTS", amountUsd: 1000 })
+    expect(formatRowAmount(redeem)).toBe("1,000 AVA")
     expect(inferActivityTokenSymbol(redeem)).toBe("AVA")
     const claim = makeRow({ id: "claim", txHash: "sim-claim", product: "rewards", kind: "claim", primaryLabel: "AVA" })
-    expect(activityTitleSymbol(claim)).toBe("AVA")
+    expect(inferActivityTokenSymbol(claim)).toBe("AVA")
   })
 })
 
@@ -491,6 +491,21 @@ describe("Activity amounts, one unit", () => {
       formatRowAmount(row({ amountUsd: 1000.5 * 0.9997 })),
     )
     expect(formatRowAmount(row({ tokenAmountLabel: "0.000001 USDC" }), priceFor)).toMatch(/^</)
+  })
+
+  it("adds up a removed LP's two tokens, and never values a pair's name (S7-36, S7-41)", () => {
+    expect(usdFromTokenAmountLabel("990.21 USDC + 990.9 GHO", priceFor)).toBe(formatRowAmount(row({ amountUsd: 990.21 + 990.9 * 0.9997 })))
+    expect(usdFromTokenAmountLabel("5 USDC + 5 XYZ", priceFor)).toBeNull()
+    expect(usdFromTokenAmountLabel("USDC / USDe", priceFor)).toBeNull()
+  })
+
+  it("titles a row in full: the action, the pair and LP, or what a grant sent", () => {
+    const title = (over: Record<string, unknown>) => activityRowTitle(row(over), (key) => key)
+    expect(title({ product: "borrow", kind: "withdraw", primaryLabel: "USDC / USDT" })).toBe("Remove USDC/USDT LP")
+    expect(title({ product: "pool", kind: "withdraw", primaryLabel: "USDC / USDT" })).toBe("Remove USDC/USDT LP")
+    expect(title({ product: "pool", kind: "close", primaryLabel: "USDC / USDe" })).toBe("Close USDC/USDe")
+    expect(title({ product: "wallet", kind: "grant", primaryLabel: "USDC / DAI LP" })).toBe("Grant USDC/DAI LP")
+    expect(title({ product: "wallet", kind: "grant", primaryLabel: "Uniswap v4 LP" })).toBe("Grant Uniswap v4 LP")
   })
 
   it("keeps the token amount for a token with no price, and the row's own USD value when it has one", () => {

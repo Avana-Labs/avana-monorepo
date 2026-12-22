@@ -9,7 +9,7 @@ import {
 } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
-import { SandboxLoopEquityPublisher } from "@/app/portfolio-2/use-loops-outside-equity"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import {
   AvanaIdentityContext,
@@ -32,6 +32,14 @@ import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
 import { sandboxSwapCalls } from "./swap-bridge"
 
 const noop = () => undefined
+/**
+ * Draws nothing: it hands the account sheet its net value, which says "loading" until then. It reads through the whole
+ * dashboard, so it comes once the page has loaded, not with every Sandbox page's first script.
+ */
+const SandboxNetValuePublisher = preloadedComponent<{ walletId: string }>(
+  () => import("@/app/portfolio-2/use-net-value").then((module) => module.SandboxNetValuePublisher),
+  () => null,
+)
 const NO_UNREAD: readonly string[] = []
 
 /**
@@ -64,22 +72,27 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
   const loopAdapter = useSandboxLoopAdapter((sandbox?.multiply as any) ?? null, prices)
   const loop = useLoopSession({ walletId: SANDBOX_WALLET, adapter: loopAdapter })
 
+  // Each session is handed on by itself: a swap or an Umbrella change must not redraw what reads Borrow or Lend.
+  const lendSession = sandbox?.lend as any
+  const borrowSession = sandbox?.borrow as any
+  const swapSession = sandbox?.swap as any
+
   const lend = useMemo(() => {
-    if (!sandbox) return null
-    const session = sandbox.lend as any
+    const session = lendSession
+    if (!session) return null
     return {
       ...session,
       hydratePositions: noop,
       positionsLoaded: Boolean(session.isHydrated),
       unreadMarkets: NO_UNREAD,
     } as LendSession
-  }, [sandbox])
+  }, [lendSession])
 
   // C44: the Pledge card's "Get LP" turns the Sandbox wallet's tokens into the pool's LP (the engine's recordLpMint).
   const recordLpMint = useMutation(api.sandbox.transactions.recordLpMint)
   const borrow = useMemo(() => {
-    if (!sandbox) return null
-    const session = sandbox.borrow as any
+    const session = borrowSession
+    if (!session) return null
     return {
       ...session,
       hydrateWalletLpBalances: noop,
@@ -88,27 +101,27 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
       getLp: (marketId: string) =>
         recordLpMint({ wallet: SANDBOX_WALLET, intentId: `lp-${crypto.randomUUID()}`, marketSlug: marketId }),
     } as BorrowSession
-  }, [recordLpMint, sandbox])
+  }, [borrowSession, recordLpMint])
 
   // The app's swap forms ask on this network's chain and read fees in the input token: `sandboxSwapCalls` hands the
   // Sandbox's quotes over in those terms.
   const swap = useMemo(() => {
-    if (!sandbox) return null
-    const session = sandbox.swap as any
+    const session = swapSession
+    if (!session) return null
     return {
       ...session,
       // The Sandbox fills every swap itself, on every network.
       swapsAvailable: true,
       ...sandboxSwapCalls(session),
     } as SwapSession
-  }, [sandbox])
+  }, [swapSession])
 
   const value = useMemo<AvanaSessions | null>(
     () =>
-      sandbox && lend && borrow && swap
+      lend && borrow && swap
         ? { walletId: SANDBOX_WALLET, walletAddress: SANDBOX_WALLET, borrow, lend, swap, loop }
         : null,
-    [sandbox, lend, borrow, swap, loop],
+    [lend, borrow, swap, loop],
   )
   const identity = useMemo<AvanaIdentity>(() => ({ walletId: SANDBOX_WALLET, walletAddress: SANDBOX_WALLET }), [])
 
@@ -121,7 +134,7 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
             <SwapSessionContext.Provider value={swap}>
               <LoopSessionContext.Provider value={loop}>
                 <SandboxLoopMarketsHydrator />
-                <SandboxLoopEquityPublisher walletId={SANDBOX_WALLET} />
+                <SandboxNetValuePublisher walletId={SANDBOX_WALLET} />
                 {children}
               </LoopSessionContext.Provider>
             </SwapSessionContext.Provider>

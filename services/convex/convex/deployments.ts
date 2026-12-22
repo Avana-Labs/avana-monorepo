@@ -6,10 +6,12 @@
 // client can call either).
 
 import { v } from "convex/values";
-import { internalMutation, type MutationCtx, query } from "./_generated/server";
+import { internalMutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { explorerLinks } from "./lib/explorer.ts";
 import { SWAP_VENUE_CONTRACTS, externalAddress, swapContracts, swapPoolsOfManifest, type SwapPool } from "./lib/swapContracts.ts";
 import { chainSlug } from "./lib/format.ts";
+import { forgetSample } from "./ingest/sampler.ts";
+import { allDeployments } from "./model.ts";
 
 const lower = (x: string) => x.toLowerCase();
 const addr = v.string();
@@ -136,6 +138,8 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
   const existing = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
   if (existing) await ctx.db.replace(existing._id, row);
   else await ctx.db.insert("deployments", row);
+  // What the sampler remembers of the chain was read through the old addresses: its next run reads everything.
+  await forgetSample(ctx, a.chainId);
 }
 
 export const setDeployment = internalMutation({
@@ -219,42 +223,39 @@ export const setFromManifest = internalMutation({
  * The block explorer of every served chain, for links the app builds itself (a receipt, the dashboard's activity):
  * `{ chainId, chainSlug, explorerUrl }`, with `explorerUrl` null for a chain that has no explorer (anvil).
  */
-export const explorers = query({
-  args: {},
-  handler: async (ctx) =>
-    (await ctx.db.query("deployments").collect()).map((d) => ({ chainId: d.chainId, chainSlug: d.chainSlug, explorerUrl: explorerLinks(d.explorerUrl)?.base ?? null })),
-});
+export const readExplorers = async (ctx: QueryCtx) =>
+  (await allDeployments(ctx)).map((d) => ({ chainId: d.chainId, chainSlug: d.chainSlug, explorerUrl: explorerLinks(d.explorerUrl)?.base ?? null }));
+
+export const explorers = query({ args: {}, handler: (ctx) => readExplorers(ctx) });
 
 /**
  * How far each served chain's clock runs ahead of the wall clock, ms (`{ chainId, aheadMs }`), for ages the app shows
  * ("5 min ago", an oracle's "Last price"): a local chain whose time was advanced stamps its blocks in the future, and
  * an age against the wall clock would read as zero. Measured on the chain's most recent observation, its block time
  * minus the time Convex stored it, so it never exceeds the real lead: the newest stored log, or the sampler's last read
- * of the head block (every Hub asset row carries that block's time, rewritten at least every few minutes). The sampler's
+ * of the head block (`chainGas.blockTime`, written by every sample). The sampler's
  * read keeps the lead current when the chain's time is advanced with no new logs, which otherwise left every age small
  * and a stale price unflagged (anvil-qa F-053). 0 on a live network, whose blocks are stored after they are made, and
  * for a chain with neither. The app adds it to the wall clock.
  */
 const CLOCK_SCAN = 500;
-export const clocks = query({
-  args: {},
-  handler: async (ctx) => {
-    const chains = (await ctx.db.query("deployments").collect()).map((d) => d.chainId);
+export const clocks = query({ args: {}, handler: (ctx) => readClocks(ctx) });
+
+export async function readClocks(ctx: QueryCtx) {
+    const chains = (await allDeployments(ctx)).map((d) => d.chainId);
     const newest = new Map<number, { at: number; storedAt: number }>();
-    for (const l of await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(CLOCK_SCAN)) {
+    for (const l of await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(chains.length > 1 ? CLOCK_SCAN : 1)) {
       if (!newest.has(l.chainId)) newest.set(l.chainId, { at: l.at, storedAt: l._creationTime });
       if (newest.size === chains.length) break;
     }
     return Promise.all(chains.map(async (chainId) => {
-      const sampled = (await ctx.db.query("hubAssets").withIndex("by_hub", (q) => q.eq("chainId", chainId)).collect()).reduce<
-        { at: number; storedAt: number } | null
-      >((latest, row) => (!latest || row.updatedAt > latest.storedAt ? { at: row.timestamp * 1000, storedAt: row.updatedAt } : latest), null);
+      const head = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+      const sampled = head?.blockTime === undefined ? null : { at: head.blockTime * 1000, storedAt: head.updatedAt };
       const log = newest.get(chainId);
       const observed = sampled && (!log || sampled.storedAt > log.storedAt) ? sampled : log;
       return { chainId, aheadMs: observed ? Math.max(0, Math.round(observed.at - observed.storedAt)) : 0 };
     }));
-  },
-});
+}
 /**
  * The swap provider's contracts on a chain (lib/swapContracts.ts): each venue's router and quoter, the tokens by
  * symbol, Permit2, the v3 quoter and the pools the swap routes through; null for a chain with no deployment.

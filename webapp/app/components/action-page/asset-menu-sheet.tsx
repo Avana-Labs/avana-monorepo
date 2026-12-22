@@ -17,7 +17,7 @@ export function AssetMenuSheet({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 p-0 pt-2 sm:max-w-[420px]">
+      <DialogContent className="max-w-lg gap-0 p-0 pt-2 sm:max-w-[380px]">
         <DialogHeader className="px-4 pb-2 pt-3 text-left space-y-0">
           <DialogTitle className="text-[13px] font-medium">{title}</DialogTitle>
         </DialogHeader>

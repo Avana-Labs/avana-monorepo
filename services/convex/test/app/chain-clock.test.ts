@@ -43,11 +43,13 @@ async function chainWith(rows: { logLeadMs?: number; sampledLeadMs?: number; sam
     }
     if (rows.sampledLeadMs !== undefined) {
       const storedAt = now - (rows.sampledAgoMs ?? 0)
-      await ctx.db.insert("hubAssets", {
-        ...fixtureHubAsset,
-        lendReserves: [...fixtureHubAsset.lendReserves],
-        slug: "lend-usdc",
-        timestamp: Math.round((storedAt + rows.sampledLeadMs) / 1000),
+      await ctx.db.insert("chainGas", {
+        chainId: fixtureHubAsset.chainId,
+        baseFeeWei: "1",
+        priorityFeeWei: "1",
+        nativeUsd8: "1",
+        blockNumber: "11",
+        blockTime: Math.round((storedAt + rows.sampledLeadMs) / 1000),
         updatedAt: storedAt,
       })
     }

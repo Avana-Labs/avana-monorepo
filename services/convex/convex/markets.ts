@@ -16,7 +16,7 @@ import { chainMarketKey, marketKey as poolKey, poolSeriesKey } from "./lib/forma
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope, Visual } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
-import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
 
 const scopeArg = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"));
@@ -57,9 +57,11 @@ export function listVisuals(w: World): { slug: string; scope: PageScope; visuals
   return out;
 }
 
-export const listMarketVisuals = query({ args: {}, handler: async (ctx) => listVisuals(await loadWorld(ctx)) });
+export const listMarketVisuals = query({ args: {}, handler: async (ctx) => listVisuals(await loadValues(ctx)) });
 
-export const listMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow) });
+export const readMarketSnapshots = async (ctx: QueryCtx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow);
+
+export const listMarketSnapshots = query({ args: {}, handler: (ctx) => readMarketSnapshots(ctx) });
 
 export const listBorrowMarketSnapshots = query({
   args: {},

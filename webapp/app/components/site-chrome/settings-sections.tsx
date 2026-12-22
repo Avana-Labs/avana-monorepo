@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react"
 import { ChevronRight } from "@/app/components/icons"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
 import { useTheme, type Theme } from "@/app/components/theme-provider"
@@ -155,7 +156,7 @@ const NUMBER_INPUT_CLASS =
 /** The wallet profile keeps the first 10 characters of a name (services/convex wallet/profiles.ts), so the field stops there. */
 const DISPLAY_NAME_MAX = 10
 
-function DisplayNameRow() {
+export function DisplayNameRow() {
   const { t } = useTranslation()
   const { authedWallet, isSignedIn } = useSiweAuth()
   const profile = useSharedQuery(api.wallet.profiles.getMine, isSignedIn && authedWallet ? {} : "skip") as
@@ -176,6 +177,16 @@ function DisplayNameRow() {
     )
   }
 
+  // The stored name is still being read (S7-125): never "Not set", and no field to open. Saved from there, an empty
+  // draft erased the name.
+  if (profile === undefined && !editing) {
+    return (
+      <Row label={t("Display name")}>
+        <Skeleton className="h-4 w-16 rounded-xs" data-testid="display-name-loading" />
+      </Row>
+    )
+  }
+
   if (!editing) {
     return (
       <Row label={t("Display name")}>
@@ -187,17 +198,23 @@ function DisplayNameRow() {
           }}
           className="flex items-center gap-1 text-[13px] text-foreground hover:text-brand"
         >
-          <span className="max-w-[140px] truncate">{saved || t("Not set")}</span>
+          <span>{saved || t("Not set")}</span>
           <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
         </button>
       </Row>
     )
   }
 
+  const limit = t("Up to {count} characters").replace("{count}", String(DISPLAY_NAME_MAX))
   const save = async () => {
+    const name = draft.trim().slice(0, DISPLAY_NAME_MAX)
+    if (name === saved) {
+      setEditing(false)
+      return
+    }
     setSaving(true)
     try {
-      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name: draft.trim().slice(0, DISPLAY_NAME_MAX) } })
+      await sharedMutation(api.wallet.profiles.savePreferences, { preferences: { name } })
       setEditing(false)
     } finally {
       setSaving(false)
@@ -209,21 +226,32 @@ function DisplayNameRow() {
       <label htmlFor={id} className="sr-only">
         {t("Display name")}
       </label>
-      <input
-        id={id}
-        autoFocus
-        maxLength={DISPLAY_NAME_MAX}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void save()
-          if (event.key === "Escape") {
-            event.stopPropagation()
-            setEditing(false)
-          }
-        }}
-        className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-      />
+      <div className="relative min-w-0 flex-1">
+        <input
+          id={id}
+          autoFocus
+          aria-describedby={`${id}-limit`}
+          placeholder={limit}
+          maxLength={DISPLAY_NAME_MAX}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void save()
+            if (event.key === "Escape") {
+              event.stopPropagation()
+              setEditing(false)
+            }
+          }}
+          className="h-7 w-full rounded-md border border-border bg-background pl-2 pr-12 text-[13px] outline-none placeholder:text-[12px] focus-visible:ring-2 focus-visible:ring-brand/40"
+        />
+        {/* The field stops at the limit, so it says so (S7-97: a longer name was cut with no word). */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] tabular-nums text-muted-foreground">
+          {`${draft.length}/${DISPLAY_NAME_MAX}`}
+        </span>
+        <span id={`${id}-limit`} className="sr-only">
+          {limit}
+        </span>
+      </div>
       <button
         type="button"
         disabled={saving}

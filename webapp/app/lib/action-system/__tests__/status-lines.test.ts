@@ -114,6 +114,13 @@ function skipComment(src: string, i: number): number {
 
 const isCommentStart = (src: string, i: number) => src[i] === "/" && (src[i + 1] === "/" || src[i + 1] === "*")
 
+/** True when `index` sits in a comment: a block still open, or after `//` on its line (a URL's "://" is not one). */
+function inComment(src: string, index: number): boolean {
+  const before = src.slice(0, index)
+  if (before.lastIndexOf("/*") > before.lastIndexOf("*/")) return true
+  return /(^|[^:])\/\//.test(before.slice(before.lastIndexOf("\n") + 1))
+}
+
 /** Index of the next character that is neither space nor comment. */
 function nextSignificant(src: string, i: number): number {
   let j = i
@@ -177,6 +184,8 @@ function sitesIn(file: string, src: string): Site[] {
   }
   // A next step's `status` (ActionNextStep): a field that is translated, or that sits next to the step's `action`.
   for (const match of src.matchAll(/\bstatus\s*:/g)) {
+    // The word in a comment ("a form, not a status: only…") is not a field.
+    if (inComment(src, match.index!)) continue
     const from = match.index! + match[0].length
     const to = expressionEnd(src, from)
     const text = src.slice(from, to)
@@ -304,6 +313,9 @@ describe("the source scan for status lines", () => {
       [],
     )
     expect(check(`<ActionStatusLine>{t("Can't load")}</ActionStatusLine>`)).toEqual([])
+    // A comment that happens to say "status:" is not a site, whatever follows it.
+    expect(sitesIn("example.tsx", `{/* A form, not a status: only the card's own line. */}\n<div role="status" />, action`)).toEqual([])
+    expect(sitesIn("example.tsx", `// not a status: t("Nothing here"), action\nconst a = 1`)).toEqual([])
   })
 })
 

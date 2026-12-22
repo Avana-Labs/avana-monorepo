@@ -7,7 +7,7 @@
 // of the same bucket; and removable.
 
 import { convexTest } from "convex-test"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { fixtureHubAsset, fixtureMarkets, fixtureSlices, fixtureSpokeReserves } from "@avana/services-common/fixtures"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
@@ -242,6 +242,64 @@ describe("readers", () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ blockNumber: "90", values: REAL })
     expect(rows[0]!.seeded).toBeUndefined()
+  })
+})
+
+describe("a market nobody used at first (S7-100)", () => {
+  /** Real samples of the market: empty for its first four hours, today's figures since the last hour. */
+  async function withEmptyStart() {
+    const t = await setup()
+    const at = (bucketStart: number, resolution: "hour" | "day", full: boolean) => ({
+      chainId: CHAIN,
+      scopeKind: "market",
+      scopeKey: MARKET_KEY,
+      resolution,
+      bucketStart,
+      source: "live" as const,
+      blockNumber: "100",
+      values: { suppliedUnits: full ? MARKET.suppliedUnits : "0", acceptedPrice: MARKET.acceptedPrice, suppliedUsd8: full ? MARKET.suppliedUsd8 : "0", debtUsd8: "0", borrowers: "0" },
+    })
+    const now = hourOf(NOW)
+    await t.run(async (ctx) => {
+      for (let h = 5; h >= 2; h--) await ctx.db.insert("series", at(now - h * H, "hour", false))
+      await ctx.db.insert("series", at(now - H, "hour", true))
+      await ctx.db.insert("series", at(dayOf(NOW) - D, "day", false))
+    })
+    return { t, joined: now - H }
+  }
+
+  test("leads up to today's figure instead of 90 flat days, and removal puts the real samples back", async () => {
+    const { t, joined } = await withEmptyStart()
+    const real = await allRows(t)
+    await seedAll(t)
+    const rows = (await allRows(t)).filter((r) => r.scopeKey === MARKET_KEY)
+    const before = rows.filter((r) => r.resolution === "hour" && r.bucketStart < joined)
+    expect(before.length).toBeGreaterThan(200)
+    for (const r of [...before, ...rows.filter((x) => x.resolution === "day")]) {
+      expect(r.seeded).toBe(true)
+      expect(rel(r.values.suppliedUsd8, MARKET.suppliedUsd8)).toBeLessThanOrEqual(0.2001)
+    }
+    expect(new Set(before.map((r) => r.bucketStart)).size).toBe(before.length)
+    expect(before.filter((r) => r.real).every((r) => r.real!.values.suppliedUsd8 === "0")).toBe(true)
+    expect(rows.find((r) => r.resolution === "hour" && r.bucketStart === joined)!.seeded).toBeUndefined()
+    await t.action(internal.seed.sepoliaHistory.remove, { chainId: CHAIN })
+    expect(await allRows(t)).toEqual(real)
+  })
+})
+
+describe("the switch", () => {
+  test("MARKET_FIXTURES=off refuses a run, and removal still works", async () => {
+    const t = await setup()
+    const real = await allRows(t)
+    await seedAll(t)
+    vi.stubEnv("MARKET_FIXTURES", "off")
+    try {
+      await expect(t.mutation(internal.seed.sepoliaHistory.seedBatch, { chainId: CHAIN, nowSeconds: NOW })).rejects.toThrow(/MARKET_FIXTURES is off/)
+      await t.action(internal.seed.sepoliaHistory.remove, { chainId: CHAIN })
+      expect(await allRows(t)).toEqual(real)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 

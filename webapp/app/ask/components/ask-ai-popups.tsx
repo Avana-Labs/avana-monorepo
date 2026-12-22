@@ -129,7 +129,7 @@ export function AskAIChatSearchDialog({
             <button key={thread.threadId} type="button" className={ROW} onClick={() => pick(thread.threadId)} data-testid="ask-ai-search-result">
               <MessageSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] text-foreground">{thread.title || t("New chat")}</span>
+                <span className="block text-[14px] text-foreground [overflow-wrap:anywhere]">{thread.title || t("New chat")}</span>
                 {snippet ? <span className="block truncate text-[12px] text-muted-foreground">{snippet}</span> : null}
               </span>
               <span className="shrink-0 text-[12px] text-muted-foreground">

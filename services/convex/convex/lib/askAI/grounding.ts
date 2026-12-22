@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// Ask AI never makes a figure up: every number in an answer has to come from what the turn read (the wallet, the
+// markets, the docs) or from the question itself. This finds the ones that do not.
+
+type Kind = "usd" | "pct" | "bps" | "times" | "plain"
+
+export type AnswerNumber = {
+  /** As written in the answer: "$1,979.71", "7.56%", "2x". */
+  text: string
+  value: number
+  /** One unit of its last written digit: 0.01 for "$1,979.71", 100 for "$216.3K". A figure may be rounded this far. */
+  unit: number
+  kind: Kind
+}
+
+const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9 }
+// A number not glued to a word ("v3", "USDC2"), with an optional $ before and K/M/B, %, bps or x after.
+const NUMBER = /(?<![\w.,])(\$\s?)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?:\s?(bps|%)|([kmb])\b|(x)\b)?(?![\w]|\.\d)/gi
+// Dates, times and list numbers are not figures.
+const NOT_FIGURES = [
+  /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b/g,
+  /\b\d{1,2}:\d{2}(?::\d{2})?\s?(?:am|pm)?\b/gi,
+  /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/gi,
+  /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?:\s+\d{4})?\b/gi,
+  /^\s*\d{1,2}[.)]\s/gm,
+  /\b0x[0-9a-f]+\b/gi,
+]
+
+/** The figures written in `text`. */
+export function numbersIn(text: string): AnswerNumber[] {
+  const clean = NOT_FIGURES.reduce((rest, pattern) => rest.replace(pattern, " "), text)
+  const found: AnswerNumber[] = []
+  for (const match of clean.matchAll(NUMBER)) {
+    const [written, dollar, whole, fraction = "", unitWord, scaleLetter, times] = match
+    const scale = scaleLetter ? SCALE[scaleLetter.toLowerCase()]! : 1
+    const value = Number(`${whole!.replace(/,/g, "")}${fraction}`) * scale
+    if (!Number.isFinite(value)) continue
+    const kind: Kind = dollar ? "usd" : unitWord === "%" ? "pct" : unitWord ? "bps" : times ? "times" : "plain"
+    found.push({ text: written.trim(), value, unit: 10 ** -(fraction.length ? fraction.length - 1 : 0) * scale, kind })
+  }
+  return found
+}
+
+/** Every number in what the turn read: the values themselves and the figures written inside its texts. */
+function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
+  if (typeof source === "number") {
+    if (Number.isFinite(source)) into.push(Math.abs(source))
+  } else if (typeof source === "string") {
+    // A numeric string is a value ("1979.71"); other text carries figures ("v3 · 0.05%", a docs passage).
+    if (/^-?\d+(\.\d+)?$/.test(source)) into.push(Math.abs(Number(source)))
+    else for (const figure of numbersIn(source)) into.push(figure.value)
+  } else if (source && typeof source === "object" && depth < 12) {
+    const values = Array.isArray(source) ? source : Object.values(source)
+    for (const value of values) factsOf(value, into, depth + 1)
+    // A list's column total ("three LPs worth $5,435 together").
+    if (Array.isArray(source)) {
+      const totals = new Map<string, number>()
+      for (const row of source)
+        if (row && typeof row === "object" && !Array.isArray(row))
+          for (const [key, value] of Object.entries(row)) if (typeof value === "number" && Number.isFinite(value)) totals.set(key, (totals.get(key) ?? 0) + value)
+      if (source.length > 1) into.push(...[...totals.values()].map(Math.abs))
+    }
+  }
+  return into
+}
+
+/** Counting words need no source: "2 positions", "3 LPs", "step 1". */
+const isCount = (figure: AnswerNumber) => figure.kind === "plain" && Number.isInteger(figure.value) && figure.value <= 12
+
+const near = (figure: AnswerNumber, fact: number) => Math.abs(fact - figure.value) <= figure.unit * 1.0001
+
+/** `figure` is a fact, a fact in its other unit (0.0756 as 7.56%, 0.1% as 10 bps), or one step of arithmetic on two facts. */
+function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
+  const scales = figure.kind === "pct" ? [1, 100, 0.01] : figure.kind === "bps" ? [1, 100, 10_000] : [1]
+  if (facts.some((fact) => scales.some((scale) => near(figure, fact * scale)))) return true
+  // What one step of arithmetic on two facts gives: a total or a gap in dollars or tokens, a share in percent, a multiple.
+  // Kept to figures of four digits or more: a shorter number matches too many pairs to prove anything.
+  // Past a few thousand facts the pair check would cost seconds; the direct match above has run on all of them.
+  const precise = figure.value / figure.unit >= 1_000
+  if (!precise || facts.length > 1_500) return false
+  for (let i = 0; i < facts.length; i += 1) {
+    const a = facts[i]!
+    for (let j = 0; j < facts.length; j += 1) {
+      if (i === j) continue
+      const b = facts[j]!
+      if (figure.kind === "pct" || figure.kind === "times") {
+        if (b > 0 && near(figure, (a / b) * (figure.kind === "pct" ? 100 : 1))) return true
+      } else if (near(figure, a + b) || near(figure, a - b) || near(figure, (a * b) / 100)) return true
+    }
+  }
+  return false
+}
+
+/**
+ * The figures in `answer` that nothing the turn read accounts for, as written. `read` is everything the model was
+ * given (tool results, the prefetched data, the docs passages); the question's own numbers count as read.
+ */
+export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): string[] {
+  const figures = numbersIn(answer).filter((figure) => !isCount(figure))
+  if (figures.length === 0) return []
+  const facts = [...new Set(factsOf([read, prompt]))]
+  return [...new Set(figures.filter((figure) => !grounded(figure, facts)).map((figure) => figure.text))]
+}

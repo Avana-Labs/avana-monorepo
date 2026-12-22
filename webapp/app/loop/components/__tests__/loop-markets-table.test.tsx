@@ -92,17 +92,11 @@ describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
     render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
 
-  // Josue, 17 Dec: a row showing preview figures (M34) says so under each of them; a market on its own history does not.
-  it("labels a preview row's Net APY and Fee APR with a small Preview label, and no other row", () => {
-    const { container } = renderTable([
-      row({ protocol: "AAA/BBB", href: "/loop/markets/a", apy: "30.00%", preview: true, previewFeeApr: true }),
-      row({ protocol: "CCC/DDD", href: "/loop/markets/b", apy: "10.00%" }),
-    ])
-    const [first, second] = [...container.querySelectorAll("tbody tr")]
-    const labels = [...first!.querySelectorAll("[data-preview-label]")]
-    expect(labels.length).toBeGreaterThanOrEqual(2)
-    for (const label of labels) expect(label.textContent).toBe("Preview")
-    expect(second!.querySelector("[data-preview-label]")).toBeNull()
+  // S7-20
+  it("never says Preview, on a test network's row either", () => {
+    const { container } = renderTable([row({ apy: "30.00%", fixture: true })])
+    expect(container.textContent).toContain("30.00%")
+    expect(container.textContent).not.toMatch(/preview/i)
   })
 
   it("has no CF column, header or cell", () => {

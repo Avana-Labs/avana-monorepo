@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { debtUnitPriceUsd6, pledgeFillAmount, repayMaxFillAmount, repayUsdForTokenAmount } from "@/app/components/action-page/borrow-action-selection"
+import {
+  debtUnitPriceUsd6,
+  pledgeFillAmount,
+  repayMaxFillAmount,
+  repayUsdForTokenAmount,
+  samePairSupplyItem,
+} from "@/app/components/action-page/borrow-action-selection"
 
 describe("Borrow fill amounts (M26)", () => {
   // The float floor of 570.67 × 100 is 57066.99999999999, which filled 570.66.
@@ -23,6 +29,17 @@ describe("Borrow fill amounts (M26)", () => {
     expect(repayMaxFillAmount(0n, 1_000_000n)).toBe("0")
   })
 
+  // S7-37: Max reads "500", not "500.001215", and still repays the rest of that cent, so no dust is owed.
+  it("repays the whole debt for an amount within a cent of it, and only what is typed otherwise", () => {
+    const state = { assets: { "s:gho": { snapshot: { priceUsd6: 1_000_000n } } } } as never
+    const position = { assetId: "s:gho" }
+    const debt = 500_001_215n
+    expect(repayMaxFillAmount(debt, 1_000_000n)).toBe("500")
+    expect(repayUsdForTokenAmount(state, position, 500, debt)?.amountUsd).toBe(500.001215)
+    expect(repayUsdForTokenAmount(state, position, 499.98, debt)?.amountUsd).toBe(499.98)
+    expect(repayUsdForTokenAmount(state, position, 501, debt)?.amountUsd).toBe(501)
+  })
+
   // Debt is kept in token units: 1 stETH borrowed at $2,112.30 reads 1 stETH owed after the price moves, and Max repays
   // exactly the booked USD, so it clears.
   it("reads and repays debt in the tokens borrowed, whatever the price did since", () => {
@@ -33,5 +50,27 @@ describe("Borrow fill amounts (M26)", () => {
     expect(repayUsdForTokenAmount(state, position, 1)?.amountUsd).toBeCloseTo(2112.3, 6)
     // A position stored before the price was kept falls back to the live price.
     expect(debtUnitPriceUsd6(state, { assetId: "s:steth" })).toBe(2_108_200_000n)
+  })
+})
+
+// S7-13: USDC / USDT opened from "Uniswap v4 Stable LPs" was reviewed under "Uniswap v4 Loop Smart".
+describe("the wallet's LP of the opened pool, when the opened market holds none", () => {
+  const market = (spokeId: string, name = "USDC / USDT") => ({ spokeId, display: { name } })
+  const markets = {
+    opened: market("stable"),
+    "other-spoke": market("dynamic-stable"),
+    "same-spoke-band": market("stable"),
+    "another-pool": market("stable", "DAI / USDC"),
+  }
+
+  it("takes the LP on the opened market's own Spoke before one on another Spoke", () => {
+    const items = [{ id: "another-pool" }, { id: "other-spoke" }, { id: "same-spoke-band" }]
+    expect(samePairSupplyItem("opened", items, markets)).toBe("same-spoke-band")
+  })
+
+  it("falls back to the pool's LP on another Spoke, and to nothing for another pool", () => {
+    expect(samePairSupplyItem("opened", [{ id: "another-pool" }, { id: "other-spoke" }], markets)).toBe("other-spoke")
+    expect(samePairSupplyItem("opened", [{ id: "another-pool" }], markets)).toBeNull()
+    expect(samePairSupplyItem("unknown", [{ id: "other-spoke" }], markets)).toBeNull()
   })
 })

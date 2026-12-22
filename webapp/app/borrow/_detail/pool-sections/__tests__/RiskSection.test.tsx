@@ -119,4 +119,34 @@ describe("RiskSection (Risk Module)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Reported deficit/ }))
     expect(screen.getByText("Deficit.")).toBeInTheDocument()
   })
+
+  // S7-99: the score explains itself: a row opens to the points of each input.
+  it("lists the points behind a collateral market's score, and shows a zero premium as a plain zero", () => {
+    render(
+      <RiskSection
+        detail={{
+          risk: {
+            premiumBps: 0,
+            level: "moderate",
+            score: 38,
+            headline: "WETH/USDC",
+            summary: "",
+            breakdown: [],
+            metrics: [
+              { id: "score:pairVolatility", label: "Pair volatility", value: "Volatile", points: 24 },
+              { id: "score:poolDepth", label: "Pool depth", value: "$250K", points: 9.6 },
+            ],
+            factors: [{ id: "collateralRiskPremium", label: "Collateral risk premium", level: "low", value: "0.00% (0 bps)", description: "", ratesBorrow: true }],
+          } as unknown as RiskAssessment,
+        }}
+      />,
+    )
+    expect(screen.getByTestId("risk-premium-figure").textContent).toBe("0.00%")
+    const row = document.querySelector('[data-risk-row="riskScore"]') as HTMLElement
+    expect(row.textContent).toContain("38/100")
+    fireEvent.click(row.querySelector("button")!)
+    expect(row.textContent).toContain("Pair volatility")
+    expect(row.textContent).toContain("+24")
+    expect(row.textContent).toContain("+9.6")
+  })
 })

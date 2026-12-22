@@ -86,22 +86,14 @@ describe("Collateral table on phones", () => {
     expect(phone()?.querySelector("[role=img]")?.getAttribute("aria-label")).toMatch(/^Utilization /)
   })
 
-  // Preview (M34): a new chain's pool names its preview Fee APR on a phone as on desktop; a real one has no label.
-  it("labels a preview Fee APR Preview on a phone, and not a real one", () => {
-    const previewGroups = [
-      { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, previewFeeApr: true, preview: true }] }] },
+  // S7-20: a test network's figures carry no "Preview" word.
+  it("never says Preview, on a test network's row either", () => {
+    const fixtureGroups = [
+      { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, fixture: true }] }] },
     ] as unknown as DexGroup[]
-    const { table, unmount } = renderTable(vi.fn(), previewGroups)
-    const cell = table.querySelectorAll("tbody tr:first-child td")[3]!
+    const { table } = renderTable(vi.fn(), fixtureGroups)
     pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
-    const phone = cell.querySelector("[data-testid=phone-figure-value]")!
-    expect(phone.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
-    expect(cell.querySelectorAll("[data-preview-label]")).toHaveLength(2)
-    unmount()
-
-    const real = renderTable()
-    pickFromMenu(real.table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
-    expect(real.table.querySelector("[data-preview-label]")).toBeNull()
+    expect(table.textContent).not.toMatch(/preview/i)
   })
 
   it("captions no zero premium: a Loop-type row without a fee tier has no caption, a premium still shows", () => {

@@ -92,6 +92,8 @@ export class MemoryDatabase {
   /** Tables written since the database was seeded (drives session persistence). */
   readonly dirtyTables = new Set<string>()
   private tracking = false
+  /** Writes so far: a mutation that leaves it unchanged changed nothing. */
+  writes = 0
 
   constructor(private readonly indexes: IndexMap) {}
 
@@ -112,6 +114,7 @@ export class MemoryDatabase {
   }
 
   private record(table: string, id: string) {
+    this.writes++
     if (this.tracking) this.dirtyTables.add(table)
     if (this.undo) this.undo.push({ table, id, before: this.table(table).get(id) })
   }

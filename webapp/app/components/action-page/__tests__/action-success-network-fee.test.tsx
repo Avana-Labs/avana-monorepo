@@ -15,7 +15,8 @@ vi.mock("@/app/components/action-page/transaction-receipt", () => ({
 }))
 
 // The Network cost label Configure and Review read for an action (gas × ETH price, or Sandbox's flat cost).
-vi.mock("@/app/lib/action-system/network-cost", () => ({
+vi.mock("@/app/lib/action-system/network-cost", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/action-system/network-cost")>()),
   useNetworkCostLabel: (action: string | undefined) => (action ? `~ $0.42 (${action})` : undefined),
 }))
 

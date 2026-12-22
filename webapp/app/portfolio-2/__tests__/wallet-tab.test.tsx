@@ -164,7 +164,7 @@ describe("Portfolio 2 WalletTab", () => {
     state.basis = undefined
     const none = renderTab()
     expect(screen.queryByText("Unrealized P/L")).toBeNull()
-    for (const label of ["Wallet balance", "Fee discount", "Member since"]) {
+    for (const label of ["Tokens + LPs", "Fee discount", "Member since"]) {
       expect(screen.getByText(label)).toBeTruthy()
     }
     none.unmount()
@@ -184,11 +184,11 @@ describe("Portfolio 2 WalletTab", () => {
     state.onboarding = { sinceMs: 1_700_000_000_000, discountBps: 2 }
     renderTab()
     expect(screen.queryByText("Wallet Overview")).toBeNull()
-    for (const label of ["Wallet balance", "Fee discount", "Member since"]) {
+    for (const label of ["Tokens + LPs", "Fee discount", "Member since"]) {
       expect(screen.getByText(label)).toBeTruthy()
     }
     // Tokens $300 + $4,000 and the unpledged LP's $700.
-    expect(statText("Wallet balance")).toBe("Wallet balance$5,000")
+    expect(statText("Tokens + LPs")).toBe("Tokens + LPs$5,000")
     // No cost basis recorded: the stat is hidden, never "$0.00" or a bare dash (Josue, 17 Dec).
     expect(screen.queryByText("Unrealized P/L")).toBeNull()
     expect(screen.getByText("2 bps off")).toBeTruthy()
@@ -198,7 +198,7 @@ describe("Portfolio 2 WalletTab", () => {
   it("lists tokens ticker first, under a one-line header of their count and value", () => {
     state.balances = [usdc, weth]
     renderTab()
-    expect(screen.getByText("2 assets · $4,300")).toBeTruthy()
+    expect(screen.getByText("2 tokens · $4,300")).toBeTruthy()
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     expect(tokens.map((row) => within(row).getAllByText(/^(WETH|USDC)$/)[0].textContent)).toEqual(["WETH", "USDC"])
     expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
@@ -261,7 +261,7 @@ describe("Portfolio 2 WalletTab", () => {
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(token.className).toContain("h-[66px]")
     expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[15px]"))).toBe(true)
-    expect(within(token).getByText("300").className).toContain("text-[15px]")
+    expect(within(token).getByText("300").parentElement!.className).toContain("text-[15px]")
     const value = within(token).getByText("$300.00")
     expect(value.className).toContain("text-[15px]")
     expect(within(token).getByText(/100\.00%/).className).toContain("text-[13px]")
@@ -271,10 +271,10 @@ describe("Portfolio 2 WalletTab", () => {
     expect(swap?.className).toContain("text-[13px]")
   })
 
-  it("says 1 asset for a single token", () => {
+  it("says 1 token for a single token", () => {
     state.balances = [usdc]
     renderTab()
-    expect(screen.getByText("1 asset · $300.00")).toBeTruthy()
+    expect(screen.getByText("1 token · $300.00")).toBeTruthy()
   })
 
   it("shows each token's P/L under its value, and the wallet's in the stat, when a cost basis exists", () => {

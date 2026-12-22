@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { intentLabel, mergeInFlightIntents, withIntentTokens, type IntentActivityRow, type WalletIntent } from "../intent-rows"
+import { intentAsActivityRow, intentLabel, mergeInFlightIntents, withIntentTokens, type IntentActivityRow, type WalletIntent } from "../intent-rows"
 
 const H1 = `0x${"1".repeat(64)}`
 const H2 = `0x${"2".repeat(64)}`
@@ -96,6 +96,34 @@ describe("in-flight intents in Activity (QA F-050)", () => {
     expect(intentLabel("claimFees")).toBe("Collect fees")
     expect(intentLabel("deleverage")).toBe("Deleverage")
     expect(intentLabel("rebalance")).toBe("Rebalance")
+  })
+})
+
+describe("in-flight rows as Activity rows (S7-76)", () => {
+  it("carry the product and kind their tab reads, for every intent kind the app records", () => {
+    const kinds = ["supply", "withdraw", "pledge", "addCollateral", "withdrawCollateral", "borrow", "repay", "repayWithCollateral", "closeAccount", "claimFees", "deleverage", "loop", "close", "swap", "stake", "unstake", "cooldown", "claimRewards"]
+    const intents = kinds.map((kind, i) => intent(`0x${String(i).padStart(64, "0")}`, kind, "pending"))
+    const rows = mergeInFlightIntents(intents, []).intentRows.map(intentAsActivityRow)
+    expect(Object.fromEntries(kinds.map((kind, i) => [kind, `${rows[i]!.product}/${rows[i]!.kind}`]))).toEqual({
+      supply: "lend/supply",
+      withdraw: "lend/withdraw",
+      pledge: "borrow/pledge",
+      addCollateral: "borrow/addCollateral",
+      withdrawCollateral: "borrow/withdraw",
+      borrow: "borrow/borrow",
+      repay: "borrow/repay",
+      repayWithCollateral: "borrow/repay",
+      closeAccount: "borrow/closeAccount",
+      claimFees: "borrow/claim",
+      deleverage: "pool/deleverage",
+      loop: "pool/loop",
+      close: "pool/close",
+      swap: "swap/swap",
+      stake: "lend/stake",
+      unstake: "lend/unstake",
+      cooldown: "lend/startCooldown",
+      claimRewards: "lend/claim",
+    })
   })
 })
 

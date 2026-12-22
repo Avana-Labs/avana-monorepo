@@ -2,8 +2,9 @@ import type { TransactionReceiptData } from "@/app/components/action-page/transa
 import { inferActivityTokenSymbol, inferActivityTokenSymbols } from "@/app/dashboard/recent-activity"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
+import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { formatDisplayDate, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { mapSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
@@ -137,6 +138,25 @@ function tokenAmountLabel(row: SandboxReceiptRow, symbol: string, priceOf: Price
   return formatActionUsd(usd, { exact: true })
 }
 
+/** The wallet rows of a stored action in one token ("1,000 DAI"), or of a pledge; none where the amount is in dollars. */
+function storedFlow(kind: string, symbol: string, amountLabel: string, usd: number, pairLabel: string | null) {
+  const feeUsd = frontendFeeUsd(kind === "deposit" && !pairLabel ? "supply" : kind, usd)
+  if (pairLabel) return kind === "deposit" ? { walletSends: `${pairLabel} LP` } : {}
+  const amount = Number(amountLabel.split(" ")[0]?.replaceAll(",", ""))
+  if (!symbol || !amountLabel.endsWith(` ${symbol}`) || !(amount > 0) || !(usd > 0)) return {}
+  const moved = { symbol, amount, usd }
+  const fees = [{ symbol, amount: (feeUsd * amount) / usd, usd: feeUsd }]
+  const { walletSends, walletReceives, platformFeeTokens } = walletFlowUi(
+    kind === "deposit" || kind === "repay" || kind === "stake" ? { sends: [moved], fees } : { receives: [moved], fees },
+  )
+  return {
+    platformFeeUsd: feeUsd,
+    ...(platformFeeTokens ? { platformFeeTokens } : {}),
+    ...(walletSends ? { walletSends } : {}),
+    ...(walletReceives ? { walletReceives } : {}),
+  }
+}
+
 /** The front-end fee action of a stored transaction (a Sandbox Multiply is a Loop). */
 function feeAction(kind: string | undefined) {
   return kind === "multiply" ? "loop" : (kind ?? "")
@@ -164,7 +184,7 @@ function buildSwapReceiptData(input: {
   return {
     ...(input.succeeded ? {} : { tone: "failed" as const, statusLabel: "Failed" }),
     title: input.succeeded ? "Swap successful" : "Swap",
-    description: input.succeeded ? `${sold} swapped for ${received}.` : (input.failureReason ?? "Swap did not complete."),
+    ...(input.succeeded ? {} : { description: input.failureReason ?? "Swap did not complete." }),
     symbol: input.inputSymbol,
     amountRowLabel: "Sold",
     amountLabel: sold,
@@ -222,19 +242,15 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
 
   // A Loop reads as the Loop page's receipt: the leverage it runs at now, or that it closed.
   if (product === "multiply") {
-    const pair = pairLabel ?? symbol
     const leverage = receipt.multiplierAfter
-    const amountLabel = formatActionUsd(usd, { exact: true })
     return {
       ...common,
-      description:
-        kind === "close"
-          ? `${pair} loop closed.`
-          : typeof leverage === "number" && Number.isFinite(leverage) && leverage >= 1
-            ? `Your loop on ${pair} now runs at ${leverage.toFixed(2)}x.`
-            : `${amountLabel} processed.`,
       amountRowLabel: kind === "deleverage" ? "Debt repaid" : verb,
-      amountLabel,
+      amountLabel: formatActionUsd(usd, { exact: true }),
+      ...(kind !== "close" && typeof leverage === "number" && Number.isFinite(leverage) && leverage >= 1
+        ? { rateLabel: "Leverage", rateValue: `${leverage.toFixed(2)}x` }
+        : {}),
+      ...(kind === "close" && pairLabel ? { walletReceives: `${pairLabel} LP` } : {}),
     }
   }
 
@@ -242,17 +258,15 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
   if (product === "rewards" && kind === "redeem") {
     const points = receipt.redeemPoints ?? usd
     const bps = receipt.redeemBps
-    const until = receipt.redeemEndsAt
-      ? new Date(receipt.redeemEndsAt).toLocaleDateString(undefined, { dateStyle: "medium" })
-      : null
+    const until = receipt.redeemEndsAt ? formatDisplayDate(receipt.redeemEndsAt) : null
     return {
       ...common,
-      symbol: "PTS",
-      description: bps !== undefined && until ? `${bps} bps off until ${until}` : `${formatPointsValue(points)} PTS processed.`,
-      amountLabel: `${formatPointsValue(points)} PTS`,
+      symbol: "AVA",
+      amountLabel: `${formatPointsValue(points)} AVA`,
       amountUsd: null,
       platformFeeUsd: null,
       ...(bps !== undefined ? { rateLabel: "Fee discount", rateValue: `${bps} bps off` } : {}),
+      ...(until ? { receiptRows: [{ id: "valid-until", label: "Valid until", value: until }] } : {}),
     }
   }
 
@@ -264,7 +278,7 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
         ? // An LP moved in dollars: its pool is the market row and the two icons.
           formatActionUsd(usd, { exact: true })
         : tokenAmountLabel(receipt, symbol, priceOf)
-  return { ...common, description: `${amountLabel} processed.`, amountLabel }
+  return { ...common, amountLabel, ...storedFlow(kind, symbol, amountLabel, usd, pairLabel) }
 }
 
 export function swapTransactionToReceiptData(transaction: SwapTransactionRecord): TransactionReceiptData {

@@ -67,6 +67,9 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
     [detail.row.asset, detail.row.protocol, marketId, session?.transactionHistory, walletAddress],
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapLoopTxRow), [detail.transactions])
+  // The wallet's LP in this pool, looped or not: the Collateral section opens on its range.
+  const ownMarketId = session?.positions.find((position) => position.marketSlug === detail.market.poolSlug)?.marketId
+  const ownSlug = detail.bands.find((band) => band.marketId === ownMarketId)?.slug
 
   // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
@@ -128,6 +131,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               bands={detail.bands}
               token0Symbol={detail.market.token0.symbol}
               token1Symbol={detail.market.token1.symbol}
+              ownSlug={ownSlug}
             />
             {detail.pool ? <RiskSection detail={detail.pool} /> : null}
           </>

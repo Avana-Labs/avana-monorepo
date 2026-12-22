@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { DEFAULT_FEE_RULES, quoteFee } from "@/convex/lib/fees"
 import {
+  amountBeforeFee,
   feeActionForKind,
+  fillFeeRate,
   frontendFeeAmount,
   frontendFeeBps,
   frontendFeeRules,
@@ -74,10 +76,39 @@ describe("member fee discount", () => {
     expect(frontendFeeRules().memberDiscountBps).toBeUndefined()
   })
 
-  it("ignores a discount that is not a whole positive number of bps", () => {
-    for (const bps of [-1, 0.5, Number.NaN]) {
+  it("ignores a discount that is not a positive number", () => {
+    for (const bps of [-1, 0, Number.NaN, Number.POSITIVE_INFINITY]) {
       setFrontendMemberDiscount(bps)
       expect(frontendFeeBps("supply")).toBe(10)
     }
+  })
+
+  // S7-73: 100 AVA take 0.2 bps off. A discount with a tenth was dropped to 0, so the wallet paid the full rate.
+  it("takes a discount in tenths of a bps: the rate, the fee row and the amount sent", () => {
+    setFrontendMemberDiscount(0.2)
+    expect(statedFeeBps()).toBe(9.8)
+    expect(frontendFeeBps("supply")).toBe(9.8)
+    expect(frontendFeeUsd("supply", 10_000)).toBe(9.8)
+    expect(frontendFeeAmount("supply", 10_000_000_000n, 6)).toBe(9_800_000n)
+    // 0.2 + 0.4 + 0.6 carries no float drift.
+    setFrontendMemberDiscount(0.2 + 0.4 + 0.6)
+    expect(statedFeeBps()).toBe(8.8)
+    expect(frontendFeeBps("pledge")).toBe(8.8)
+  })
+
+  it("states a rate with a tenth to three decimals, a whole rate as before", () => {
+    expect(fillFeeRate("{bps} bps ({pct}%)", 9.8)).toBe("9.8 bps (0.098%)")
+    expect(fillFeeRate("{bps} bps ({pct}%)", 10)).toBe("10 bps (0.10%)")
+    expect(fillFeeRate("{bps} Basispunkten ({pct} %)", 9.8, "DE")).toBe("9,8 Basispunkten (0,098 %)")
+  })
+
+  // Umbrella's stake threw on BigInt(9.8).
+  it("sizes the most a wallet can send with the fee on top, at a rate with a tenth", () => {
+    expect(amountBeforeFee(1_000_000_000n, 10)).toBe(999_000_999n)
+    const most = amountBeforeFee(1_000_000_000n, 9.8)
+    expect(most).toBe(999_020_959n)
+    setFrontendMemberDiscount(0.2)
+    expect(most + frontendFeeAmount("stake", most, 6)).toBeLessThanOrEqual(1_000_000_000n)
+    expect(amountBeforeFee(0n, 9.8)).toBe(0n)
   })
 })

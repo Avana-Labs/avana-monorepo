@@ -8,8 +8,8 @@ import type { LendMarket } from "@/app/lib/lend-system/model/types"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { joinDepositableTokens } from "../use-depositable-tokens"
 
-function market(symbol: string, totalApy: number): LendMarket {
-  return { status: "active", totalApy, asset: { symbol } } as unknown as LendMarket
+function market(symbol: string, supplyApy: number, rewardsApy = 0): LendMarket {
+  return { status: "active", supplyApy, totalApy: supplyApy + rewardsApy, asset: { symbol } } as unknown as LendMarket
 }
 
 function row(symbol: string, amount: number, valueUsd: number): DashboardWalletBalanceRow {
@@ -37,5 +37,10 @@ describe("Portfolio's depositable tokens", () => {
   it("still leaves out dust and tokens no live market takes", () => {
     const tokens = joinDepositableTokens([row("USDC", 0.5, 0.5), row("LINK", 10, 100)], { a: market("USDC", 0) })
     expect(tokens).toEqual([])
+  })
+
+  it("shows the supply APY My deposits shows, not supply plus rewards (run 7: frxUSD 4.99% vs 5.99%)", () => {
+    const [token] = joinDepositableTokens([row("frxUSD", 100, 100)], { "frxusd": market("frxUSD", 0.0499, 0.01) })
+    expect(token?.apyPct).toBeCloseTo(4.99, 6)
   })
 })

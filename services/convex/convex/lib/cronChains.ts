@@ -4,7 +4,7 @@
 // from the deployment environment variable AVANA_CHAIN_IDS: comma-separated chain IDs, for example 1,8453 on the
 // production deployment and 11155111,84532 on the test deployment. Unset or blank, the deployment schedules no cron at
 // all: a development deployment does not spend function calls and RPC requests on a schedule nobody reads. The sampler
-// and the pull run every 60 s on every chain (the pull reads finalized blocks only); the intent tracker is not a cron
+// runs every 5 minutes and the pull every 3 on every chain (the pull reads finalized blocks only); the intent tracker is not a cron
 // but runs while a chain has open intents, about once a block (intents.ts). crons.ts is read when the functions are
 // pushed, so a change of AVANA_CHAIN_IDS takes effect at the next push.
 
@@ -12,8 +12,11 @@ export const CHAIN_IDS_ENV = "AVANA_CHAIN_IDS";
 
 /** Seconds between current-value samples of each chain. */
 export const SAMPLE_SECONDS = 300;
-/** Seconds between export pulls of each chain. */
-export const PULL_SECONDS = 60;
+/**
+ * Seconds between export pulls of each chain. The indexer exports finalized blocks only, and Ethereum finalizes once an
+ * epoch (6.4 minutes), so a pull a minute found nothing new five times out of six.
+ */
+export const PULL_SECONDS = 180;
 
 /** Block time in seconds of each chain a deployment may serve: the networks, the test networks and the local nodes. */
 const BLOCK_SECONDS: Readonly<Record<number, number>> = { 1: 12, 8453: 2, 11155111: 12, 84532: 2, 31337: 12, 31338: 2 };

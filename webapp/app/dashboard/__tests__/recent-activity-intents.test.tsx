@@ -5,6 +5,8 @@ import { DisplayPreferencesProvider } from "@/app/components/display-preferences
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
 import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
+import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
+import { activityRowMatches } from "@/app/transactions/activity-page-client"
 
 const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,
@@ -97,6 +99,7 @@ beforeEach(() => {
   state.queryArgs = []
   push.mockClear()
   resetIntentTokenHintsForTests()
+  resetRememberedReceiptsForTests()
 })
 afterEach(() => cleanup())
 
@@ -246,5 +249,43 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(rows[1]).toHaveTextContent("Approve GHO")
     fireEvent.click(rows[0]!)
     expect(push).toHaveBeenCalledWith(`/transactions/${H2}`)
+  })
+})
+
+// S7-76 (21 Dec, Sepolia): the Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
+// no tab: rows the indexer has not stored were dropped by every filter.
+describe("Activity: in-flight rows under a tab", () => {
+  const show = (filter: (row: PortfolioActivityRow) => boolean) =>
+    render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[]} walletId={WALLET} pageSize={20} filter={filter} />
+      </DisplayPreferencesProvider>,
+    )
+  const titles = () => screen.queryAllByTestId("activity-row-title").map((node) => node.textContent)
+
+  it("lists a swap, a Trade-page remove and a loop close under their own tabs", () => {
+    rememberIntentToken(H2, { symbol: "USDC", pairSymbol: "USDT", amountLabel: "990.21 USDC + 990.9 USDT" })
+    const H3 = `0x${"3".repeat(64)}`
+    rememberIntentToken(H3, { symbol: "USDC", pairSymbol: "USDe", amountLabel: "USDC / USDe" })
+    rememberReceipt(H3, { amountUsd: 1977.48 } as never)
+    state.intents = [intent(H1, "swap", "confirmed"), intent(H2, "withdrawCollateral", "pending"), intent(H3, "close", "included")]
+    show((row) => activityRowMatches("swap", row))
+    expect(titles()).toEqual(["Swap"])
+    cleanup()
+    show((row) => activityRowMatches("borrow", row))
+    expect(titles()).toEqual(["Remove USDC/USDT LP"])
+    expect(screen.getByTestId("activity-rail-row").textContent).not.toMatch(/\+/)
+    cleanup()
+    show((row) => activityRowMatches("loop", row))
+    expect(titles()).toEqual(["Close USDC/USDe"])
+    // Its amount in dollars, never the pair's name again.
+    expect(screen.getByTestId("activity-rail-row").textContent).toMatch(/\$[\d.,]+K?$/)
+  })
+
+  it("does not repeat a transaction whose row the filter hides", () => {
+    state.intents = [intent(H1, "withdrawCollateral", "included")]
+    state.indexed = [row({ id: "loop", txHash: H1, product: "pool", kind: "close", primaryLabel: "USDC / USDe" })]
+    show((item) => activityRowMatches("borrow", item))
+    expect(titles()).toEqual([])
   })
 })

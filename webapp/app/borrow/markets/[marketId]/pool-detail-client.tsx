@@ -54,14 +54,14 @@ function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
     pledgedUsd: detail.heroFeed?.rangeData.All.at(-1)?.value,
     borrowedUsd: detail.heroBorrowedFeed?.rangeData.All.at(-1)?.value,
     borrowCapacity: about.governanceParameters?.parameters.find((parameter) => parameter.id === "borrowCapacity")?.value,
-    // Preview (M34): the list's preview Fee APR, labelled.
-    previewFeeAprPct: detail.row.previewFeeApr ? (detail.row.aprMin + detail.row.aprMax) / 2 : null,
+    // A test network's stand-in Fee APR, the list's own figure.
+    feeAprPct: detail.row.fixture ? (detail.row.aprMin + detail.row.aprMax) / 2 : null,
   })
 }
 
 type Props = {
   detail: PoolDetail
-  /** The pool's collateral bands (the Collateral bands section). */
+  /** The pair's collateral markets, one per fee tier and range (the Collateral section). */
   bands?: readonly CollateralBand[]
   /** The pool's band market slugs, canonical first. */
   bandSlugs?: readonly string[]
@@ -183,6 +183,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               bands={bands}
               token0Symbol={detail.row.visuals[0].symbol}
               token1Symbol={detail.row.visuals[1].symbol}
+              ownSlug={band.options[0]?.marketId}
             />
             <DeferredDetailContent>
               <RiskSection detail={detail} />

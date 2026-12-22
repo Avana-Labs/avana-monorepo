@@ -50,8 +50,6 @@ export type ActionMetricRow = {
    * that the summary lists with the fee and the network cost. "detail" rows sit behind the summary's "Show more".
    */
   priority?: ActionMetricPriority
-  /** Preview (M34): the value is the market's preview figure; the label says so. */
-  preview?: boolean
 }
 
 export type ActionMetricPriority = "primary" | "detail"
@@ -73,8 +71,6 @@ export type ActionPreviewUi = {
   amountUsdLabel: string
   rateLabel: string
   rateValue: string
-  /** Preview (M34): the rate is the market's preview figure (lib/preview-series); its row says so. */
-  ratePreview?: boolean
   marketLabel: string
   marketValue: string
   marketBreakdown?: {
@@ -85,14 +81,24 @@ export type ActionPreviewUi = {
   balanceValue: string
   maxAmount: number | null
   metrics: ActionMetricRow[]
-  /** The "Avana Platform Fee" row: the Q-409 front-end fee of the action. */
+  /** The "Avana Platform Fee" row: every front-end fee the action pays, in its token and in dollars. */
   platformFeeLabel: string
+  /** The same fee apart, for the receipt: its tokens ("1 DAI") and its dollars. */
+  platformFeeTokens?: string
+  platformFeeUsd?: number
+  /** What leaves and what reaches the wallet, fees counted (`walletFlowUi`): "1,001 DAI", "USDC / USDT LP". */
+  walletSends?: string
+  walletReceives?: string
+  /** Gas the preview's own simulation used, for the network cost row. */
+  gasUnits?: number
   /** The "Network cost" row, when the action has an estimate of it (a swap quote does). */
   networkCostLabel?: string
   risk: {
     level: ActionRiskLevel
     title: string | null
     message: string | null
+    /** A note about the return, the cost or the wait, not the position's safety: the banner shows, the button does not say "Risky". */
+    about?: "rate" | "cost" | "time"
   } | null
   blockedReason: string | null
   /** Short, already translated CTA label for `blockedReason`, when the product knows the exact cause. */
@@ -108,7 +114,8 @@ export type ActionPreviewUi = {
 export type ActionSuccessUi = {
   quoteId?: string
   title: string
-  description: string
+  /** Only what the receipt's rows do not say; none for an action that went through (S7-50). */
+  description?: string
   receiptHash: string | null
   receiptChainId?: number
   metrics: ActionMetricRow[]
@@ -126,11 +133,13 @@ export type ActionSuccessUi = {
     amountLabel: string
     rateLabel: string
     rateValue: string
-    /** Preview (M34): the rate is a preview figure. */
-    ratePreview?: boolean
     marketValue: string
     /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana Platform Fee" row. */
     platformFeeUsd?: number
+    /** That fee in its token ("1 DAI"), and what the wallet sent and received. */
+    platformFeeTokens?: string
+    walletSends?: string
+    walletReceives?: string
     /** The pair ("USDC / GHO") whose icons head the receipt even when the amount is in one token (a Loop's debt moved). */
     iconPair?: string
   }
@@ -214,7 +223,7 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
     claim: {
       product: "rewards",
       kind: "claim",
-      title: "Redeem points",
+      title: "Redeem AVA",
       primaryVerb: "Redeem",
     },
   },

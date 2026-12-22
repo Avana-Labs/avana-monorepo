@@ -6,8 +6,6 @@ import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { PreferencesProfileSync } from "@/app/components/preferences-profile-sync"
 import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
 import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
-import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
-import { RoutersSync } from "@/app/lib/routers/routers-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 // Each mode's tree is its own chunk, server-rendered in the same pass as the page, so a page hydrates the same tree in
@@ -52,8 +50,6 @@ export function ProductSessionRuntime({
       <PreferencesProfileSync />
       <FrontendFeeRulesSync />
       <ReferralAttributionSync />
-      <SwapContractsSync />
-      <RoutersSync />
       <TokenPricesProvider initialPrices={initialTokenPrices}>{children}</TokenPricesProvider>
     </AvanaSessionProviders>
   )

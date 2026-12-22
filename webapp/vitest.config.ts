@@ -37,6 +37,9 @@ export default defineConfig({
     },
   },
   test: {
+    // The test networks' stand-in figures (app/lib/market-fixtures) are off, so a spec on a test chain id checks the
+    // real path; the specs about the stand-ins turn them on.
+    env: { NEXT_PUBLIC_MARKET_FIXTURES: "off" },
     // Split the suite by environment: pure-logic specs run under `node` (no jsdom
     // spin-up), DOM/React specs run under `jsdom`. Same setup file + aliases for both.
     projects: [

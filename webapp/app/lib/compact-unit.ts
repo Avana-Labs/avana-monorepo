@@ -1,5 +1,6 @@
 /** The units the compact formatters shorten to, largest first. */
 const COMPACT_UNITS = [
+  { divisor: 1_000_000_000_000, suffix: "T" },
   { divisor: 1_000_000_000, suffix: "B" },
   { divisor: 1_000_000, suffix: "M" },
   { divisor: 1_000, suffix: "K" },
@@ -8,7 +9,7 @@ const COMPACT_UNITS = [
 export type CompactUnit = (typeof COMPACT_UNITS)[number]
 
 /**
- * The K/M/B unit a compact figure of magnitude `abs` reads in, or null below 1,000. The unit is chosen after rounding:
+ * The K/M/B/T unit a compact figure of magnitude `abs` reads in, or null below 1,000. The unit is chosen after rounding:
  * a mantissa that rounds to 1,000 at the formatter's decimals moves up one unit, so 999,950 at one decimal reads
  * "1.0M", not "1000.0K". `fractionDigits` can depend on the unit, for a formatter with more decimals in K than in M.
  */

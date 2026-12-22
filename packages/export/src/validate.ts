@@ -88,8 +88,11 @@ export function validateHistoryPage(page: HistoryPage, chainId: number, wallet: 
     prev = [n, r.logIndex];
   }
   if (page.next !== null) {
+    // The next page starts below `next`. A full page drops its cut oldest block and names the block after it, so the
+    // cursor is at most the oldest record served and usually below it (services/indexer/src/lib/history.ts); one above
+    // that record would serve it twice, and one at the page's own bound would never advance.
     const next = decimal(page.next.before, "next");
-    if (next > upper || (prev !== null && next < prev[0])) throw new PageRejected("next cursor is outside the page");
+    if (next >= upper || (prev !== null && next > prev[0])) throw new PageRejected("next cursor is outside the page");
   }
 }
 

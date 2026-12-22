@@ -17,6 +17,7 @@ export function HomeActionContextBar({
   workspace = false,
   label = "Collateral",
   switchable = true,
+  showValue = true,
 }: {
   pool: HomeCollateralPool | null
   onOpenPool: () => void
@@ -24,6 +25,8 @@ export function HomeActionContextBar({
   workspace?: boolean
   label?: string
   switchable?: boolean
+  /** False on Pledge, whose amount card states the LP it moves. */
+  showValue?: boolean
 }) {
   const { t } = useTranslation()
   // Render one card in every state so the collateral input looks identical whether
@@ -71,7 +74,7 @@ export function HomeActionContextBar({
             {switchable ? <PillChevron onBrand={!pool} /> : null}
           </div>
         </button>
-        <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
+        <div className="mt-1 min-h-5 text-[13px] leading-5 text-muted-foreground">
           <AnimatedTextValue text={approxUsdLabel} />
         </div>
       </SwapStyleField>
@@ -85,7 +88,7 @@ export function HomeActionContextBar({
     <ActionContextSelectorCard
       label={t(label)}
       value={valueLabel}
-      approxUsdLabel={approxUsdLabel}
+      approxUsdLabel={showValue ? approxUsdLabel : undefined}
       collateralSymbol={collateralSymbol ?? "LP"}
       borrowSymbol={borrowSymbol}
       onClick={onOpenPool}

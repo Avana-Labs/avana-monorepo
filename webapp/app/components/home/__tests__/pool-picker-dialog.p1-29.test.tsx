@@ -97,7 +97,8 @@ describe("PoolPickerDialog", () => {
     expect(text.indexOf("In your wallet")).toBeLessThan(text.indexOf("LINK / WETH"))
 
     const walletRow = within(dialog).getByRole("button", { name: /LINK \/ WETH/ })
-    expect(walletRow).toHaveTextContent("Pledge")
+    // Its group's title says where it is: no action word under the pair (SM-1).
+    expect(walletRow).not.toHaveTextContent("Pledge")
     fireEvent.click(walletRow)
     expect(onPledge).toHaveBeenCalledWith("link-weth")
     expect(onSelect).not.toHaveBeenCalled()

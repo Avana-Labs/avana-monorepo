@@ -8,6 +8,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { hubLabel, marketKey, poolSeriesKey } from "./lib/format.ts";
+import { once } from "./lib/shareReads.ts";
 import { type PoolPricing, lpFeeAprPct } from "./lib/windows.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { MarketSnapshotRow, PageContent, PageScope, Visual } from "./lib/uiTypes.ts";
@@ -53,8 +54,38 @@ export function withVisuals(content: Doc<"marketContent">[], visuals: Doc<"marke
   });
 }
 
-/** Every scope row. The tables hold one row per Hub, Hub asset, Spoke slice, reserve and market: hundreds of rows. */
+/**
+ * A row's values with the time the sampler last found them true. A row is written only when a value changes, so its own
+ * time is that change's; the sample's (`chainGas`, written by every completed sample) is the time its price was checked.
+ * A price the chain stopped answering keeps the time it was last known.
+ */
+export function checkedRows<R extends { chainId: number; updatedAt: number; timestamp?: number; priceStaleSince?: number }>(rows: R[], samples: readonly { chainId: number; updatedAt: number; blockTime?: number }[]): R[] {
+  const byChain = new Map(samples.map((g) => [g.chainId, g]));
+  return rows.map((row) => {
+    const sample = byChain.get(row.chainId);
+    if (!sample || sample.updatedAt <= row.updatedAt || row.priceStaleSince !== undefined) return row;
+    return { ...row, updatedAt: sample.updatedAt, ...(row.timestamp !== undefined && sample.blockTime !== undefined ? { timestamp: sample.blockTime } : {}) };
+  });
+}
+
+/**
+ * Every scope row, each with the time it was last checked. The tables hold one row per Hub, Hub asset, Spoke slice,
+ * reserve and market: hundreds of rows. A query on this runs again at every sample; one that shows no such time reads
+ * `loadValues`, which runs again only when a value changes.
+ */
 export async function loadWorld(ctx: QueryCtx): Promise<World> {
+  const [w, samples] = await Promise.all([loadValues(ctx), once(ctx, "samples", () => ctx.db.query("chainGas").collect())]);
+  const hubAssets = checkedRows(w.hubAssets, samples);
+  return { ...w, hubAssets, markets: checkedRows(w.markets, samples), assetsByKey: new Map(hubAssets.map((a) => [hubAssetKey(a), a])) };
+}
+
+export function loadValues(ctx: QueryCtx): Promise<World> {
+  return once(ctx, "world", () => readWorld(ctx));
+}
+
+export const allDeployments = (ctx: QueryCtx) => once(ctx, "deployments", () => ctx.db.query("deployments").collect());
+
+async function readWorld(ctx: QueryCtx): Promise<World> {
   const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visuals] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
@@ -141,10 +172,10 @@ export function lastPoolState(buckets: ReadonlyMap<number, Values>): { sqrtPrice
 export async function pool24h(ctx: QueryCtx, w: World, m: MarketDoc, now: number): Promise<{ volumeUsd: number; feesUsd: number; lpFeeAprPct?: number }> {
   const key = poolSeriesKey(m);
   const from = Math.floor(now / 3_600) * 3_600 - 24 * 3_600;
-  const rows = await ctx.db
+  const rows = await once(ctx, `pool ${key} ${from}`, () => ctx.db
     .query("series")
     .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", key).eq("resolution", "hour").gte("bucketStart", from))
-    .collect();
+    .collect());
   const buckets = combineSources("pool", rows as StoredPoint[]);
   const pricing = poolPricing(w, m);
   if (!pricing) return { volumeUsd: 0, feesUsd: 0 };
@@ -219,7 +250,7 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
       if (slug !== undefined && m.slug !== slug) continue;
       if (!chainNow.has(m.chainId)) chainNow.set(m.chainId, Math.max(now, await seriesNow(ctx, m.chainId)));
       if (!integrations.has(m.chainId)) {
-        const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", m.chainId)).unique();
+        const deployment = (await allDeployments(ctx)).find((d) => d.chainId === m.chainId);
         integrations.set(m.chainId, deployment?.integrations);
       }
       const debts = w.debts.filter((d) => d.chainId === m.chainId && d.integrationId === m.integrationId && d.marketId === m.marketId);

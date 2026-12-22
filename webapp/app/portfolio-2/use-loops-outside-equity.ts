@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useSyncExternalStore } from "react"
+import { useMemo } from "react"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
@@ -9,14 +9,18 @@ import { loopsOutsideBorrow } from "./loop-groups"
 
 /**
  * The equity of the Sandbox's loops that its Borrow accounts do not hold, as the Portfolio hero adds it to net value
- * (`use-portfolio-figures.ts`), so the header's total is the same number (S12). Zero outside the session providers.
+ * (`use-net-value.ts`, S12). Zero outside the session providers. `loaded` is false until the Sandbox's loops are read,
+ * so net value never shows without them; a chain counts none here, so it waits for nothing.
  */
-export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): number {
+export function useLoopsOutsideEquity(walletId: string | null | undefined): { usd: number; loaded: boolean } {
   const sessions = useOptionalAvanaSessions()
   const loop = sessions?.loop
   const borrow = sessions?.borrow
   const sandbox = useIsSandbox()
-  return useMemo(() => {
+  const loaded =
+    !sandbox ||
+    (sessions != null && (!loop || (loop.marketsLoaded && (loop.markets.length === 0 || loop.positionsLoaded))))
+  const usd = useMemo(() => {
     if (!loop || !borrow || !walletId) return 0
     // The Portfolio's loop rows (buildDashboardLoopRows) without the Loop tab's imports, which the header must not load.
     const rows = loop.positions.flatMap((position) => {
@@ -32,34 +36,5 @@ export function useLoopsOutsideEquityUsd(walletId: string | null | undefined): n
     const outside = loopsOutsideBorrow(rows, withDebt, !sandbox)
     return outside.collateralUsd - outside.debtUsd
   }, [borrow, loop, sandbox, walletId])
-}
-
-/**
- * The header's account panel sits above the Sandbox's session providers, so it cannot read the loops itself: the
- * Sandbox bridge publishes the figure here (SandboxLoopEquityPublisher) and the panel reads it.
- */
-let publishedEquityUsd = 0
-const listeners = new Set<() => void>()
-
-export function SandboxLoopEquityPublisher({ walletId }: { walletId: string }) {
-  const equity = useLoopsOutsideEquityUsd(walletId)
-  useEffect(() => {
-    publishedEquityUsd = equity
-    for (const listener of [...listeners]) listener()
-  }, [equity])
-  return null
-}
-
-export function usePublishedLoopEquityUsd(enabled: boolean): number {
-  const value = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
-    () => publishedEquityUsd,
-    () => 0,
-  )
-  return enabled ? value : 0
+  return { usd, loaded }
 }

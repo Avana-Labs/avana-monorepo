@@ -17,7 +17,6 @@ import { AnimatedTextValue } from "@/app/components/action-page/action-live-valu
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { PreviewMark } from "@/app/components/preview-figure"
 import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
@@ -51,14 +50,11 @@ export function ActionInfoRow({
   value,
   tooltip,
   className,
-  preview,
 }: {
   label: string
   value: ReactNode
   tooltip?: string
   className?: string
-  /** Preview (M34): the value is a preview figure; the label says so. */
-  preview?: boolean
 }) {
   const { t } = useTranslation()
   const tip = tooltip ? (ACTION_INFO_TOOLTIPS[tooltip] ?? tooltip) : undefined
@@ -71,7 +67,6 @@ export function ActionInfoRow({
     >
       <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
         <span>{t(label)}</span>
-        <PreviewMark preview={preview} />
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
       <div className="font-medium tabular-nums text-foreground max-[360px]:w-full">
@@ -192,7 +187,6 @@ export function ActionMetricRow({
   id,
   tokenSymbols,
   liveUsd,
-  preview,
 }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
@@ -201,7 +195,6 @@ export function ActionMetricRow({
       <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
         <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
           <span>{t(label)}</span>
-          <PreviewMark preview={preview} />
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
         </div>
         <div className="min-w-0 max-[360px]:w-full">
@@ -222,7 +215,7 @@ export function ActionMetricRow({
 }
 
 /** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
-function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd, preview }: ActionMetricRow) {
+function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
@@ -232,7 +225,6 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
     >
       <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
         <span>{t(label)}</span>
-        <PreviewMark preview={preview} />
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
       <div className="min-w-0 text-right max-[360px]:w-full max-[360px]:text-left">
@@ -422,6 +414,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
     rows.push({ id: "summary-claim-total", label: preview.rateLabel, value: preview.rateValue, tooltip })
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
+  rows.push(...walletRows(preview))
   rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
   // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
   // where no estimate ever comes.
@@ -446,18 +439,14 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   return rows
 }
 
-/** True when the rows carry a "Costs" row, which includes the platform fee: the stages then drop their fee card. */
-export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
-  return rows?.some((row) => row.id === "costs") ?? false
+/** What leaves and what reaches the wallet, fees counted, as the wallet's own preview lists them (S7-33). */
+function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
+  return [
+    ...(preview.walletSends ? [{ id: "wallet-sends", label: "You send", value: preview.walletSends }] : []),
+    ...(preview.walletReceives ? [{ id: "wallet-receives", label: "You receive", value: preview.walletReceives }] : []),
+  ]
 }
 
-/**
- * The summary of an action card and of its review, in Uniswap's pattern (Josue, 2 Dec 2026). The key rows always
- * show: the rate or APY (unless it repeats a figure shown, as Repay's "Repay amount" does), the product's primary rows
- * (the amount or rate it states only here), then the platform fee (or the "Costs" row that includes it) and the
- * network cost. "Show more" under the fee opens the rest: the market first, then the product's detail rows (the
- * longer before → after rows) in its order. The health factor keeps its own bar above the card.
- */
 /**
  * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
  * fact the action changes, the health factor with its bar. `rest` is the summary without those rows and without the
@@ -473,6 +462,12 @@ export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: Action
   return { lead, rest }
 }
 
+/**
+ * The summary of an action card and of its review. First what the action changes (the product's key rows), then what the
+ * wallet sends and receives, every fee and the network cost, always shown; then the rate or APY (unless it repeats a
+ * figure shown, as Repay's "Repay amount" does), the market and the product's detail rows in its order. The health
+ * factor keeps its own bar above the rows.
+ */
 export function actionSummaryRows(
   preview: ActionPreviewUi,
   options: { showMetrics?: boolean; showFee?: boolean } = {},
@@ -480,8 +475,7 @@ export function actionSummaryRows(
   const showMetrics = options.showMetrics ?? true
   const showFee = options.showFee ?? true
   const metrics = showMetrics ? preview.metrics : []
-  const costs = metrics.find((row) => row.id === "costs")
-  const shown = metrics.filter((row) => row.priority !== "detail" && row !== costs)
+  const shown = metrics.filter((row) => row.priority !== "detail")
   const more = metrics.filter((row) => row.priority === "detail")
   const rows: ActionMetricRow[] = []
   // A rate row that only repeats a figure shown with it (the amount, or a primary row's result such as Withdraw's
@@ -489,30 +483,26 @@ export function actionSummaryRows(
   const rateValue = preview.rateValue?.trim()
   const rateRepeats =
     rateValue === preview.amountLabel?.trim() || shown.some((row) => (row.after ?? row.value)?.trim() === rateValue)
+  const rate: ActionMetricRow[] = []
   if (preview.rateLabel && preview.rateValue && !rateRepeats) {
-    rows.push({
+    rate.push({
       id: "summary-rate",
       label: preview.rateLabel,
       value: preview.rateValue,
-      ...(preview.ratePreview ? { preview: true } : {}), // Preview (M34)
       tooltip:
         /rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue)
           ? ACTION_INFO_TOOLTIPS.fxRate
           : ACTION_INFO_TOOLTIPS.rate,
-      // The rate, the fee and the network cost sit under "Show more", so the button stays above the fold (B1y).
       priority: "detail",
     })
   }
-  rows.push(...shown)
-  // A "Costs" metric row already states the platform fee in its breakdown.
-  if (costs) rows.push(costs)
-  else if (showFee && preview.platformFeeLabel) {
+  rows.push(...shown, ...(showFee ? walletRows(preview) : []))
+  if (showFee && preview.platformFeeLabel) {
     rows.push({
       id: "summary-fee",
       label: "Avana Platform Fee",
       value: preview.platformFeeLabel,
       tooltip: ACTION_INFO_TOOLTIPS.fee,
-      priority: "detail",
     })
   }
   if (showFee && preview.networkCostLabel && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
@@ -521,7 +511,6 @@ export function actionSummaryRows(
       label: "Network cost",
       value: preview.networkCostLabel,
       tooltip: ACTION_INFO_TOOLTIPS.networkCost,
-      priority: "detail",
     })
   }
   const market: ActionMetricRow[] = preview.marketBreakdown
@@ -553,7 +542,7 @@ export function actionSummaryRows(
           },
         ]
       : []
-  return [...rows, ...market, ...more]
+  return [...rows, ...rate, ...market, ...more]
 }
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
@@ -571,7 +560,6 @@ function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
           tokenSymbols={row.tokenSymbols}
           tooltip={row.tooltip}
           liveUsd={row.liveUsd}
-          preview={row.preview}
         />
       ))}
     </div>
@@ -640,7 +628,16 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
 }
 
 /** The row the closed details line leads with: the rate or APY, else a claim total, else the first key figure. */
-const DETAILS_COST_IDS = new Set(["summary-fee", "summary-network-cost", "costs"])
+const DETAILS_COST_IDS = new Set([
+  "summary-fee",
+  "summary-network-cost",
+  "execution-cost",
+  "wallet-sends",
+  "wallet-receives",
+])
+
+/** The names the closed line shortens to stay on one line on a phone, never cut (S7-127). */
+const CLOSED_LINE_LABELS: Readonly<Record<string, string>> = { "Collateral factor": "CF" }
 
 function detailsHeadline(rows: ActionMetricRow[]): ActionMetricRow | undefined {
   const listed = rows.filter((row) => !isHealthFactorMetric(row.label, row.id) && !row.tokenSymbols?.length)
@@ -661,6 +658,7 @@ function detailsHeadline(rows: ActionMetricRow[]): ActionMetricRow | undefined {
 export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
+  const { t } = useTranslation()
   if (rows.length === 0 && !more) return null
 
   const headline = detailsHeadline(rows)
@@ -676,9 +674,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   if (headline && headlineText) {
     parts.push(
       // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
-      <span key="headline" className="truncate">
+      <span key="headline">
         <span className="text-muted-foreground">
-          {headline.label} <PreviewMark preview={headline.preview} />
+          {t(CLOSED_LINE_LABELS[headline.label] ?? headline.label)}
         </span>{" "}
         {headlineText}
       </span>,
@@ -701,9 +699,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   }
   if (parts.length === 0 && !hasDetails) return null
   const closedLine = (
-    <span className="flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap" data-testid="action-details-closed">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5" data-testid="action-details-closed">
       {parts.map((part, index) => (
-        <span key={index} className={cn("inline-flex min-w-0 items-center gap-x-1.5", index > 0 && "shrink-0")}>
+        <span key={index} className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
           {index > 0 ? <span aria-hidden className="text-muted-foreground">·</span> : null}
           {part}
         </span>

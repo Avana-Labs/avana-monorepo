@@ -7,9 +7,9 @@ import { RewardsPageClient } from "./rewards-page-client"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Rewards",
-  description: "Earn points, redeem them for fee discounts, invite friends and see the referral leaderboard.",
+  description: "Earn AVA, redeem it for fee discounts, invite friends and see the referral leaderboard.",
   path: "/rewards",
-  keywords: ["Avana rewards", "points", "referrals", "leaderboard"],
+  keywords: ["Avana rewards", "AVA", "referrals", "leaderboard"],
 })
 
 export default async function RewardsPage() {

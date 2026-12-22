@@ -1,5 +1,6 @@
 import { formatUnits, keccak256, parseAbi, parseAbiItem, toHex, type Address, type Hex, type PublicClient } from "viem"
 import { lpVaultAbi, riskModuleAbi } from "@avana/protocol/abis"
+import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 import type { SwapAsset, UserAssetBalance } from "./contracts"
 
 /**
@@ -370,13 +371,25 @@ const LOG_RANGE = 5_000n
 const LOG_LOOKBACK = 50_000n
 /** Position managers whose scan from block 0 the RPC refused, by chain: they are scanned in windows from then on. */
 const windowedManagers = new Set<string>()
-/** The windowed scan of each chain, manager and wallet: the token ids received so far and the next block to read. */
-const windowedScans = new Map<string, { ids: Set<bigint>; next: bigint }>()
+/** Blocks scanned again behind the last scan, so an NFT whose block was replaced is still found. */
+const LOG_OVERLAP = 64n
+/** The scan of each chain, manager and wallet: the token ids received so far and the next block to read. */
+type TransferScan = { ids: bigint[]; next: bigint }
+const transferScans = new Map<string, TransferScan>()
+const scanKeyOf = (chainId: number, manager: Address, wallet: Address) => `${chainId}:${lower(manager)}:${lower(wallet)}`
+
+/** This visit's scan, else the one this device kept: a return visit reads only the blocks since. */
+function transferScan(chainId: number, wallet: Address, manager: Address): TransferScan | null {
+  const key = scanKeyOf(chainId, manager, wallet)
+  const known = transferScans.get(key) ?? readDeviceCopy<TransferScan>(`nfts:${chainId}:${lower(manager)}`, wallet)
+  if (known) transferScans.set(key, known)
+  return known
+}
 
 /**
  * The token ids `manager` transferred to `wallet`, minted anywhere (Avana or app.uniswap.org alike): one `eth_getLogs`
  * from block 0, which anvil and most providers answer for an indexed filter; when the RPC refuses that (a block-range
- * cap), the last LOG_LOOKBACK blocks in LOG_RANGE windows, then only the blocks since the last read.
+ * cap), the last LOG_LOOKBACK blocks in LOG_RANGE windows. A later scan reads only the blocks since the last one.
  */
 async function transferredTokenIds(
   client: BalanceChainClient,
@@ -387,30 +400,35 @@ async function transferredTokenIds(
   const getLogs = client.getLogs
   if (!getLogs) return []
   const key = `${chainId}:${lower(manager)}`
+  const known = transferScan(chainId, wallet, manager)
+  const ids = new Set(known?.ids)
+  const latest = client.getBlockNumber && (await client.getBlockNumber())
+  const scanned = (next: bigint) => {
+    const scan = { ids: [...ids], next }
+    transferScans.set(scanKeyOf(chainId, manager, wallet), scan)
+    saveDeviceCopy(`nfts:${chainId}:${lower(manager)}`, wallet, scan)
+  }
+  const caughtUp = (block: bigint) => (block > LOG_OVERLAP ? block - LOG_OVERLAP : 0n)
   if (!windowedManagers.has(key)) {
     try {
-      const logs = await getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: 0n, strict: true })
-      return logs.map((log) => log.args.tokenId)
+      const logs = await getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: known?.next ?? 0n, strict: true })
+      for (const log of logs) ids.add(log.args.tokenId)
+      if (latest !== undefined) scanned(caughtUp(latest))
+      return [...ids]
     } catch (error) {
-      if (!client.getBlockNumber) throw error
+      if (latest === undefined) throw error
       windowedManagers.add(key)
     }
   }
-  if (!client.getBlockNumber) return []
-  const latest = await client.getBlockNumber()
-  const scanKey = `${key}:${lower(wallet)}`
-  const scan = windowedScans.get(scanKey) ?? {
-    ids: new Set<bigint>(),
-    next: latest >= LOG_LOOKBACK ? latest - LOG_LOOKBACK + 1n : 0n,
-  }
-  for (let from = scan.next; from <= latest; from += LOG_RANGE) {
+  if (latest === undefined) return [...ids]
+  const start = known?.next ?? (latest >= LOG_LOOKBACK ? latest - LOG_LOOKBACK + 1n : 0n)
+  for (let from = start; from <= latest; from += LOG_RANGE) {
     const to = from + LOG_RANGE - 1n < latest ? from + LOG_RANGE - 1n : latest
     const logs = await getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: from, toBlock: to, strict: true })
-    for (const log of logs) scan.ids.add(log.args.tokenId)
-    scan.next = to + 1n
-    windowedScans.set(scanKey, scan)
+    for (const log of logs) ids.add(log.args.tokenId)
+    scanned(to === latest ? caughtUp(latest) : to + 1n)
   }
-  return [...scan.ids]
+  return [...ids]
 }
 
 async function transferOwnedNfts(
@@ -423,11 +441,17 @@ async function transferOwnedNfts(
   if (!client.getLogs || !entries.length) return []
   const balance = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "balanceOf", args: [wallet] }) as bigint
   if (!balance) return []
-  const ids = new Set(await transferredTokenIds(client, chainId, wallet, manager))
+  const owned = async (ids: readonly bigint[]) => {
+    const owners = await Promise.all(ids.map((tokenId) => (
+      client.readContract({ address: manager, abi: walletNftAbi, functionName: "ownerOf", args: [tokenId] }) as Promise<Address>
+    ).catch(() => null)))
+    return ids.filter((_, index) => owners[index] && lower(owners[index]) === lower(wallet))
+  }
+  // The NFTs already known account for the whole balance: no event scan (it is the slowest and dearest read here).
+  let ids = await owned(transferScan(chainId, wallet, manager)?.ids ?? [])
+  if (BigInt(ids.length) !== balance) ids = await owned(await transferredTokenIds(client, chainId, wallet, manager))
   const vault = entries[0]!.binding.lpVault
-  const nfts = await Promise.all([...ids].map(async (tokenId): Promise<Nft | null> => {
-    const owner = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "ownerOf", args: [tokenId] }) as Address
-    if (lower(owner) !== lower(wallet)) return null
+  const nfts = await Promise.all(ids.map(async (tokenId): Promise<Nft | null> => {
     const [poolId, tickLower, tickUpper, liquidity] = await client.readContract({
       address: vault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKeyOf(undefined, tokenId)],
     }) as readonly [Hex, number, number, bigint]

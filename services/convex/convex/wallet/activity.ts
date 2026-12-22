@@ -61,7 +61,14 @@ export function walletActivityRow(w: World, log: IngestedLog, explorerOf: (chain
 /** The LoopExecutor events (contracts/src/interfaces/ILoopExecutor.sol) that sum up a loop, deleverage or close. */
 export const LOOP_EVENT_KINDS: ReadonlySet<string> = new Set(["LoopExecutor.LoopExecuted", "LoopExecutor.UnwindExecuted"]);
 /** The AaveAdapter events a loop transaction's steps emit, which its LoopExecutor event replaces in the feed. */
-export const LOOP_STEP_KINDS: ReadonlySet<string> = new Set(["AaveAdapter.Borrowed", "AaveAdapter.Repaid", "AaveAdapter.Pledged"]);
+export const LOOP_STEP_KINDS: ReadonlySet<string> = new Set([
+  "AaveAdapter.Borrowed",
+  "AaveAdapter.Repaid",
+  "AaveAdapter.Pledged",
+  // The LP a loop adds and an unwind removes on the way: a Close also read "Remove USDC/USDe LP" (S7-77, 21 Dec).
+  "AaveAdapter.LiquidityAdded",
+  "AaveAdapter.Withdrawn",
+]);
 
 /**
  * The one row of a loop transaction: `loop` with the total borrowed over its steps, or `deleverage` / `close` with the

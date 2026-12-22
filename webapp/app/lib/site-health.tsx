@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { useMarketsLoadState, type MarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
-import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { onReadsDue, sharedReader } from "@/app/lib/chain/shared-reads"
 import { chainIds } from "@/app/lib/chains"
+import { PRICES_STALE_AFTER_MS, usePublicRead } from "@/app/lib/convex/public-reads"
 import { useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_FAILURE_EVENT } from "@/app/lib/sandbox-mode/session-signals"
@@ -19,6 +20,8 @@ export type SiteHealth = "operational" | "degraded" | "outage"
 
 /** `prices.getPriceStatus`: undefined until it answers, null when the read failed. */
 export type PriceStatusRead = { updatedAt: number | null; staleAfterMs: number; count: number } | null | undefined
+
+const NO_ARGS = {}
 
 /** How often the price age and the wallet's chain are checked again while the page is visible. */
 export const SITE_HEALTH_CHECK_MS = 60_000
@@ -57,11 +60,14 @@ export function siteHealthOf({
 export function useSiteHealth(): SiteHealth | null {
   const sandbox = useIsSandbox()
   const sandboxFailed = useSandboxFailed(sandbox)
-  const priceStatus = useSharedQuery(api.prices.getPriceStatus, sandbox ? "skip" : {}) as PriceStatusRead
+  const copy = usePublicRead("prices:getPriceStatus", sandbox ? null : NO_ARGS)
+  const subscribed = useSharedQuery(api.prices.getPriceStatus, copy?.status === "failed" ? {} : "skip") as PriceStatusRead
+  const read = copy?.status === "ready" ? (copy.value as PriceStatusRead) : subscribed
+  const priceStatus = read && { ...read, staleAfterMs: Math.max(read.staleAfterMs, PRICES_STALE_AFTER_MS) }
   const markets = useMarketsLoadState(sandbox || priceStatus !== undefined, 0)
   const now = useVisibleNow(SITE_HEALTH_CHECK_MS)
   const { isSignedIn } = useSiweAuth()
-  const walletReadsFailed = useChainUnreachable(!sandbox && isSignedIn, now)
+  const walletReadsFailed = useChainUnreachable(!sandbox && isSignedIn)
   return siteHealthOf({ markets: sandboxFailed ? "failed" : markets, priceStatus, walletReadsFailed, now })
 }
 
@@ -108,23 +114,24 @@ export const CHAIN_FAILURES_BEFORE_DEGRADED = 2
 
 /**
  * Whether the active chain failed its last checks (`CHAIN_FAILURES_BEFORE_DEGRADED` in a row), read through the client
- * the wallet's balances and positions use; checked again at each `now`, and once more soon after a first failure. A
- * chain without an RPC on this network has nothing to read, so it never fails.
+ * the wallet's balances and positions use, whenever they are read again (no request of its own: it is the block they are
+ * read at), and once more soon after a first failure. A chain without an RPC on this network has nothing to read, so it never fails.
  */
-function useChainUnreachable(enabled: boolean, now: number): boolean {
+function useChainUnreachable(enabled: boolean): boolean {
   const chainId = chainIds()[useActiveChainKey()]
   const [result, setResult] = useState<{ chainId: number; failures: number } | null>(null)
   const [retry, setRetry] = useState(0)
+  useEffect(() => (enabled ? onReadsDue(() => setRetry((n) => n + 1)) : undefined), [enabled])
   useEffect(() => {
     if (result?.failures !== 1) return
     const timer = window.setTimeout(() => setRetry((n) => n + 1), 10_000)
     return () => window.clearTimeout(timer)
   }, [result])
   useEffect(() => {
-    const client = enabled ? chainPublicClient(chainId) : null
-    if (!client) return
+    const reader = enabled ? sharedReader(chainId) : null
+    if (!reader) return
     let cancelled = false
-    client.getBlockNumber().then(
+    reader.getBlockNumber().then(
       () => {
         if (!cancelled) setResult({ chainId, failures: 0 })
       },
@@ -136,6 +143,6 @@ function useChainUnreachable(enabled: boolean, now: number): boolean {
     return () => {
       cancelled = true
     }
-  }, [enabled, chainId, now, retry])
+  }, [enabled, chainId, retry])
   return enabled && result?.chainId === chainId && result.failures >= CHAIN_FAILURES_BEFORE_DEGRADED
 }

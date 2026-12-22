@@ -37,6 +37,14 @@ describe("LP fee claim preview", () => {
     setFrontendFeeRules(DEFAULT_FEE_RULES)
   })
 
+  // SM-3: $0.06 of fees cost about $0.35 to collect, with no word of it.
+  it("warns only when collecting costs more than the fees", () => {
+    const claim = { allowed: true, claimUsd: 0.06, marketLabel: "WETH / USDC", tokenTotals: { USDC: 0.06 } }
+    expect(mapBorrowRewardsClaimPreviewToActionUi({ ...claim, networkCostUsd: 0.35 }).risk).toMatchObject({ about: "cost" })
+    expect(mapBorrowRewardsClaimPreviewToActionUi({ ...claim, networkCostUsd: 0.01 }).risk).toBeNull()
+    expect(mapBorrowRewardsClaimPreviewToActionUi({ ...claim, networkCostUsd: null }).risk).toBeNull()
+  })
+
   it("shows the per-token fee sum in the platform fee row", () => {
     const ui = mapBorrowRewardsClaimPreviewToActionUi({
       allowed: true,
@@ -44,7 +52,7 @@ describe("LP fee claim preview", () => {
       marketLabel: "WETH / USDC",
       tokenTotals: { USDC: 1_200, WETH: 800 },
     })
-    expect(ui.platformFeeLabel).toBe("~ $2.00")
+    expect(ui.platformFeeLabel).toBe("$2.00")
     expect(ui.metrics.map((row) => row.label)).toEqual(["USDC", "WETH"])
   })
 })

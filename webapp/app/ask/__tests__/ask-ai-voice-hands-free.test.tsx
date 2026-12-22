@@ -5,7 +5,7 @@ import { useState } from "react"
 /**
  * Voice end to end without a microphone (17 Dec run): the browser's speech recognition is replaced by a fake that
  * "hears" whatever the test feeds it, and the action card by one with the real card's stages (form → review →
- * wallet) and test ids. What is proven here: a spoken request sends itself, the mic reopens for the answer, and a
+ * wallet) and test ids. What is proven here: a spoken request waits for Send, the mic reopens for the answer, and a
  * spoken go-ahead takes the pending card all the way to its one wallet prompt. A real microphone and Chrome's own
  * speech engine are the only parts not covered.
  */
@@ -14,7 +14,6 @@ vi.mock("@/app/lib/settings/app-settings", () => ({ useAppSettings: () => ({ ask
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" }, askAI: {} } }))
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }))
-vi.mock("@convex-dev/agent/react", () => ({ useSmoothText: (text: string) => [text] }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 vi.mock("@/app/umbrella/umbrella-stake-card", () => ({ UmbrellaStakeCard: () => null, umbrellaCardAvailable: () => true }))
 vi.mock("../components/ask-ai-side-panel", () => ({
@@ -51,7 +50,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageCl
 
 import { AskAIActionProposal, confirmThroughCard } from "../components/ask-ai-action-proposal"
 import { Composer } from "../components/ask-ai-thread"
-import { ASK_AI_PENDING_PROPOSAL, AUTO_SEND_PAUSE_MS, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
+import { ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
 
 class FakeRecognition {
   static all: FakeRecognition[] = []
@@ -216,18 +215,37 @@ describe("the confirm walks the card to the wallet", () => {
 })
 
 describe("voice, hands-free: say the request, say yes, one wallet prompt", () => {
-  it("a spoken request sends itself after a pause", async () => {
+  const input = () => screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement
+  const send = async () => act(async () => fireEvent.click(screen.getByLabelText("Send message")))
+
+  it("a spoken request never sends itself, however long the pause; Send sends it once", async () => {
     const onSend = vi.fn()
     render(<Chat onSend={onSend} />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     const rec = FakeRecognition.last
-    expect(rec.started).toBe(true)
-    act(() => rec.hear("deposit one", false))
     act(() => rec.hear("deposit 1 GHO"))
+    await act(async () => void vi.advanceTimersByTime(60_000))
     expect(onSend).not.toHaveBeenCalled()
-    await act(async () => void vi.advanceTimersByTime(AUTO_SEND_PAUSE_MS + 50))
+    expect(input().value).toBe("deposit 1 GHO")
+    await send()
+    expect(onSend).toHaveBeenCalledTimes(1)
     expect(onSend).toHaveBeenCalledWith("deposit 1 GHO")
-    expect((screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement).value).toBe("")
+    expect(input().value).toBe("")
+  })
+
+  it("keeps listening and keeps the words when the browser ends its session in a pause", async () => {
+    render(<Chat onSend={vi.fn()} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    const rec = FakeRecognition.last
+    act(() => rec.hear("can you check if"))
+    act(() => rec.onend?.())
+    expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+    act(() => rec.hear("Aave has the best rate"))
+    expect(input().value).toBe("can you check if Aave has the best rate")
+    // Silence for good: the mic closes and the words stay for the user to send.
+    for (let i = 0; i < 4; i++) act(() => rec.onend?.())
+    expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+    expect(input().value).toBe("can you check if Aave has the best rate")
   })
 
   it("the mic reopens by itself for the card, and a spoken go-ahead opens the one wallet prompt", async () => {
@@ -236,7 +254,7 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     // 1. Speak the request.
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     act(() => FakeRecognition.last.hear("deposit 1 GHO"))
-    await act(async () => void vi.advanceTimersByTime(AUTO_SEND_PAUSE_MS + 50))
+    await send()
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(FakeRecognition.all).toHaveLength(1)
     // 2. The answer arrives with its action card: the mic opens again without a click.
@@ -252,6 +270,20 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     // Not a new question: nothing else was sent, and the input is empty.
     expect(onSend).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement).value).toBe("")
+  })
+
+  it("words that do not answer the card wait in the input: they are not sent as a second request", async () => {
+    const onSend = vi.fn()
+    const { rerender } = render(<Chat onSend={onSend} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.hear("can you borrow 10 USDC now"))
+    await send()
+    await act(async () => rerender(<Chat onSend={onSend} card />))
+    await act(async () => void vi.advanceTimersByTime(50))
+    act(() => FakeRecognition.last.hear("can you borrow 10 USDC now"))
+    await act(async () => void vi.advanceTimersByTime(60_000))
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(walletPrompt).not.toHaveBeenCalled()
   })
 
   it("a spoken no drops the card and opens no wallet prompt", async () => {
@@ -275,7 +307,7 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(input.value).toBe("yes")
     // Words still arriving from the stopped recognizer never overwrite the typed text.
     act(() => rec.hear("can you hear me"))
-    await act(async () => void vi.advanceTimersByTime(AUTO_SEND_PAUSE_MS + 50))
+    await act(async () => void vi.advanceTimersByTime(5_000))
     expect(input.value).toBe("yes")
     expect(onSend).not.toHaveBeenCalled()
   })
@@ -289,7 +321,7 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     render(<Typed />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     act(() => FakeRecognition.last.hear("deposit 1 GHO"))
-    await act(async () => void vi.advanceTimersByTime(AUTO_SEND_PAUSE_MS + 500))
+    await act(async () => void vi.advanceTimersByTime(5_0000))
     expect(onSend).not.toHaveBeenCalled()
     expect((screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement).value).toBe("please deposit 1 GHO")
   })
@@ -299,5 +331,24 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(waveBarHeight(0.07)).toBe(8)
     expect(waveBarHeight(0.5)).toBe(15)
     expect(waveBarHeight(1)).toBe(20)
+  })
+})
+
+describe("one message per Send", () => {
+  it("a second press in the instant after Send does not send the same words again", async () => {
+    const press = () => fireEvent.keyDown(screen.getByLabelText("Ask Avana a question"), { key: "Enter" })
+    let pressedAgain = false
+    const onSend = vi.fn(() => {
+      if (pressedAgain) return
+      pressedAgain = true
+      press()
+    })
+    render(<Chat onSend={onSend} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.hear("borrow 5 GHO"))
+    expect(onSend).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(screen.getByLabelText("Send message")))
+    expect(pressedAgain).toBe(true)
+    expect(onSend).toHaveBeenCalledTimes(1)
   })
 })

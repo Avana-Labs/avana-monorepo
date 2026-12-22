@@ -1,3 +1,4 @@
+import { roundBps } from "@/convex/lib/fees"
 import { codedError } from "../codedError"
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
@@ -329,10 +330,10 @@ export const redeemPoints = mutation({
     if (sinceMs === null) throw codedError("NO_MEMBERSHIP: a first action is needed before points can be redeemed")
     const rules = SANDBOX_REDEMPTION
     const points = steps * rules.pointsPerStep
-    const bps = steps * rules.bpsPerStep
+    const bps = roundBps(steps * rules.bpsPerStep)
     if (points > summary.availablePoints) throw codedError("INSUFFICIENT_POINTS: not enough points")
     const held = summary.activeRedemptions.reduce((sum, redemption) => sum + redemption.bps, 0)
-    if (held + bps > rules.maxBps) throw codedError("REDEMPTION_CAP: the discount limit is reached")
+    if (roundBps(held + bps) > rules.maxBps) throw codedError("REDEMPTION_CAP: the discount limit is reached")
     const endsAt = now + rules.days * DAY_MS
     await ctx.db.insert(REDEMPTIONS, { wallet, points, bps, startsAt: now, endsAt })
     return { points, bps, endsAt }

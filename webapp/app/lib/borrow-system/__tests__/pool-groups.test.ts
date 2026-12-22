@@ -54,6 +54,20 @@ describe("Borrow pool groups", () => {
     expect(rows[0]).toMatchObject({ tvlUsd: 400, ltv: 90, availableUsd: 1_000, feeTier: "", aprMin: 5 })
     expect(rows[0]!.capacityFilledPct).toBeCloseTo(17.5, 9)
     expect(rows[1]!.feeTier).toBe("Full range")
+    // S7-12: the row names every band market it stands for, so a wallet's LP in any of them counts.
+    expect(rows[0]!.bandIds).toEqual(["full", "custom"])
+    expect(rows[1]!.bandIds).toBeUndefined()
+  })
+
+  // S7-105: a pool listed again has two Custom range markets. It is still one row, and it stands for all three markets,
+  // so collateral and a wallet's LP in the older market keep counting.
+  it("keeps a pool with an older and a newer Custom range as one row over all its markets", () => {
+    const relisted = [...docs, { chainId: 1, slug: "newer", marketId: "12", kind: "custom-range" as const, pool: POOL }]
+    const rows = groupBorrowPoolRows([row("custom", { tvlUsd: 300 }), row("newer", { tvlUsd: 50 }), row("full"), row("other")], relisted)
+    expect(rows.map((entry) => entry.id)).toEqual(["full", "other"])
+    expect(rows[0]!.tvlUsd).toBe(450)
+    expect(rows[0]!.bandIds).toEqual(["full", "custom", "newer"])
+    expect(canonicalBandSlug("newer", relisted)).toBe("full")
   })
 
   it("gives each band its own Borrow row's figures, and a band without a row its pool's only when asked", () => {

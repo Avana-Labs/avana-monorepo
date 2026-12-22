@@ -7,7 +7,9 @@ import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
-import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { networkCostText } from "@/app/lib/action-system/network-cost-text"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
@@ -37,7 +39,13 @@ export function ActionSuccessStage({
   const receipt = success.receiptContext
   const networkCostLabel = useNetworkCostLabel(networkCost)
   const hash = success.receiptHash
-  const [confirmed, setConfirmed] = useState<{ hash: string; chainId: number; block: number; dateMs: number } | null>(null)
+  const [confirmed, setConfirmed] = useState<{
+    hash: string
+    chainId: number
+    block: number
+    dateMs: number
+    paidEth: number
+  } | null>(null)
   const chainId = success.receiptChainId
   useEffect(() => {
     if (chainId === undefined || !hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return
@@ -46,7 +54,14 @@ export function ActionSuccessStage({
     let cancelled = false
     void client.getTransactionReceipt({ hash: hash as Hex }).then(async (receipt) => {
       const block = await client.getBlock({ blockNumber: receipt.blockNumber })
-      if (!cancelled) setConfirmed({ hash, chainId, block: Number(receipt.blockNumber), dateMs: Number(block.timestamp) * 1000 })
+      if (cancelled) return
+      setConfirmed({
+        hash,
+        chainId,
+        block: Number(receipt.blockNumber),
+        dateMs: Number(block.timestamp) * 1000,
+        paidEth: Number(receipt.gasUsed * receipt.effectiveGasPrice) / 1e18,
+      })
     }).catch(() => {})
     return () => { cancelled = true }
   }, [chainId, hash])
@@ -56,7 +71,11 @@ export function ActionSuccessStage({
   const sandbox = useNetworkMode() === "sandbox"
   const simulated =
     hash && (sandbox || isSimulatedHash(hash)) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
-  const metadata = simulated ?? (confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null)
+  const mined = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
+  // What the network charged, once the receipt is read; the estimate until then (S7-25).
+  const ethUsd = useCanonicalPriceFor()("ETH")
+  const costLabel = !simulated && mined && mined.paidEth > 0 && ethUsd ? networkCostText(mined.paidEth, ethUsd) : networkCostLabel
+  const metadata = simulated ?? mined
 
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
   // ("… WETH / USDC") shows both tokens.
@@ -102,11 +121,13 @@ export function ActionSuccessStage({
     amountUsd: receipt?.amountUsd ?? null,
     rateLabel: receipt?.rateLabel ?? null,
     rateValue: receipt?.rateValue ?? null,
-    ratePreview: receipt?.ratePreview,
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
-    networkCostLabel: hash ? (networkCostLabel ?? null) : null,
+    platformFeeTokens: receipt?.platformFeeTokens ?? null,
+    walletSends: receipt?.walletSends ?? null,
+    walletReceives: receipt?.walletReceives ?? null,
+    networkCostLabel: hash && costLabel !== NETWORK_COST_UNAVAILABLE ? (costLabel ?? null) : null,
     block: metadata?.block ?? null,
     dateMs: metadata?.dateMs ?? null,
     hash,

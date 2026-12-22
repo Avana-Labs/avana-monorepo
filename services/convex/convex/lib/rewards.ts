@@ -15,8 +15,8 @@ export const QUEST_POINTS: Readonly<Record<string, number>> = {
   "first-repay": 30,
   "supply-500-lend": 100,
   "pledge-uniswap-v3-position": 60,
-  // Swap, Loop and Umbrella: with these every quest a wallet can do alone adds up to the 1,000 points one redemption
-  // step costs (`DEFAULT_REDEMPTION.pointsPerStep`), so a new wallet can redeem without inviting anyone.
+  // Swap, Loop and Umbrella: with these every quest a wallet can do alone adds up to the 1,000 points the largest
+  // redemption costs (`DEFAULT_REDEMPTION`), so a new wallet can reach it without inviting anyone.
   "first-swap": 125,
   "stake-umbrella": 200,
   "first-loop": 300,

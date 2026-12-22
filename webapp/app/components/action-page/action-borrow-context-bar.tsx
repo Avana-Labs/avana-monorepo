@@ -81,6 +81,7 @@ export function ActionBorrowContextBar({
       workspace={workspace}
       label={sharedCreditOnly ? t("Shared credit") : t("Collateral")}
       switchable={switchable}
+      showValue={kind !== "supply"}
     />
   )
 

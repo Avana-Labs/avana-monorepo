@@ -188,6 +188,15 @@ describe("Loop action page", () => {
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
   })
 
+  // S7-110: until the wallet's LP has been read, the button names no next step it may not need.
+  it("says nothing about missing LP before the wallet's LP is read", () => {
+    state.session = { ...sessionWith([]), positionsLoaded: false }
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    const button = screen.getByTestId("action-footer-primary")
+    expect(button).toBeDisabled()
+    expect(button).not.toHaveTextContent(/LP|Swap|Get/)
+  })
+
   // Empty-states capture (2 Dec 2026): the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
   // the wallet had none. A Loop acts on pledged LP only, so the next step pledges it.
   it("asks to pledge LP the wallet holds in one of the pool's bands, instead of saying it has none", () => {
@@ -427,10 +436,9 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
 
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
     expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
-    // The receipt states what was executed: the fresh quote's leverage.
-    expect(
-      await screen.findByText(`Your loop on USDC / USDT now runs at ${fresh.after.leverage.toFixed(2)}x.`),
-    ).toBeInTheDocument()
+    // The receipt states what was executed: the fresh quote's leverage, in a row (S7-50).
+    await screen.findByTestId("action-success-stage")
+    expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}x`)
   })
 
   it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
@@ -460,7 +468,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
 // M18 (3 Dec 2026): Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
 describe("Loop Review states the debt and the leverage", () => {
-  it("lists them above the health factor", async () => {
+  it("lists them in its one summary, under the health factor (S7-45)", async () => {
     const quotes = controlledQuotes()
     const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
     state.session = sessionWith([levered])
@@ -495,12 +503,13 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(down[2]).toMatchObject({ before: "2.00x", after: "1.50x" })
     const closed = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "close", targetLeverage: 1 }, levered), market)
     expect(closed[1]!.after).toMatch(/^0 GHO \(\$0/)
-    expect(closed[2]).toMatchObject({ before: "2.00x", after: "1.00x" })
+    // A closed loop has no leverage and no equity left to state (S7-32).
+    expect(closed.map((row) => row.id)).toEqual(["review-collateral", "review-debt"])
     expect(rows[2]).toMatchObject({ before: "2.00x", after: "3.00x" })
     expect(rows[3]!.before).toContain("5,000")
     expect(rows[3]!.after).toContain("3,333.33")
     const healthFactor = within(review).getByTestId("action-health-factor-card")
-    expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 })
 

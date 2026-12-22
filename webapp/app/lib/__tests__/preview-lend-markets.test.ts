@@ -1,90 +1,103 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { emptyLendSystemState, mergeConvexLendSnapshots } from "@/app/lib/lend-system/market-hydration"
-import { withLendPreviewSupplyApy } from "@/app/lib/lend-detail/detail-base"
 import { buildLendPageData } from "@/app/lib/lend-system/read-model"
+import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import {
-  lendPreviewApy,
-  lendPreviewSupplyApy,
-  previewUtilizationPct,
-  withLendMarketPreview,
-  withLendMarketsPreview,
-} from "../preview-series"
+  fixtureUtilizationPct,
+  withLendFixture,
+  withLendHistoryFixture,
+  withoutFixtureStats,
+  withRiskFixture,
+  withUtilizationFeedFixture,
+} from "@/app/lib/market-fixtures"
 
-const snap = (slug: string, symbol: string, supplyApyPct: number, utilizationPct: number) => ({
-  slug,
+const snap = (symbol: string, supplyApyPct: number, utilizationPct: number, chainId = 11155111) => ({
+  slug: symbol.toLowerCase(),
   symbol,
   name: symbol,
   scope: "lend",
-  chainId: 11155111,
+  chainId,
   assetPriceUsd: 1,
-  suppliedUsd: 50_000,
-  borrowedUsd: utilizationPct * 500,
-  availableUsd: 50_000 - utilizationPct * 500,
+  suppliedUsd: 1_000_000,
+  borrowedUsd: utilizationPct * 10_000,
+  availableUsd: 1_000_000 - utilizationPct * 10_000,
   supplyApyPct,
+  borrowAprPct: 5.2,
+  reserveFactorPct: 10,
   utilizationPct,
 })
-const stateOf = (...snaps: ReturnType<typeof snap>[]) =>
-  mergeConvexLendSnapshots(emptyLendSystemState("wallet"), snaps as unknown as Parameters<typeof mergeConvexLendSnapshots>[1])
-const rowsOf = (state: ReturnType<typeof stateOf>) =>
-  buildLendPageData("wallet", state).assetGroups.flatMap((group) => group.rows) as Array<{
-    symbol: string
-    preview?: boolean
-    supplyApyValue?: number
-    utilizationValue?: number
-    totalDepositsSortValue?: number
-  }>
+const marketsOf = (...snaps: ReturnType<typeof snap>[]) => mergeConvexLendSnapshots(emptyLendSystemState("w"), snaps)
 
-// Preview (M34): the Earn list on a new chain.
-describe("Lend markets preview", () => {
-  it("gives a market nobody borrows from its preview supply APY and utilization, and keeps its deposits", () => {
-    const state = stateOf(snap("usdt", "USDT", 0, 0), snap("usdc", "USDC", 4.2, 61))
-    const shown = withLendMarketsPreview(state)
-    const usdt = shown.markets.usdt!
-    expect(usdt.preview).toBe(true)
-    expect(usdt.supplyApy).toBeCloseTo(lendPreviewSupplyApy("USDT", "usdt")!, 12)
-    expect(usdt.supplyApy).toBeGreaterThan(0)
-    expect(usdt.totalApy).toBeCloseTo(usdt.supplyApy + usdt.rewardsApy, 12)
-    expect(usdt.utilization).toBeCloseTo(previewUtilizationPct("usdt") / 100, 12)
-    expect(usdt.totalSuppliedUsd).toBe(50_000)
-    // A market already earning is the same object, and the state passed in is not changed.
-    expect(shown.markets.usdc).toBe(state.markets.usdc)
-    expect(state.markets.usdt!.supplyApy).toBe(0)
-    expect(state.markets.usdt!.preview).toBeUndefined()
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
+afterEach(() => vi.unstubAllEnvs())
+
+describe("Earn markets on a test network (S7-09)", () => {
+  it("add up: borrowed and available split the real deposits, and the APY is what that borrowing earns", () => {
+    // GHO earned "<0.01%" with a few hundred dollars borrowed out of millions.
+    const gho = marketsOf(snap("GHO", 0.004, 0.003)).markets.gho!
+    const share = fixtureUtilizationPct(11155111, "GHO", 0)! / 100
+    expect(gho.utilization).toBeCloseTo(share, 12)
+    expect(gho.totalSuppliedUsd).toBe(1_000_000)
+    expect(gho.totalBorrowedUsd! + gho.availableLiquidityUsd!).toBeCloseTo(1_000_000, 3)
+    expect(gho.supplyApy).toBeCloseTo(0.052 * share * 0.9, 12)
+    expect(gho.totalApy).toBeCloseTo(gho.supplyApy + gho.rewardsApy, 12)
   })
 
-  it("gives the Deposit card the preview total APY on a chain, and nothing in the Sandbox or for an earning market", () => {
-    const state = stateOf(snap("usdt", "USDT", 0, 0), snap("usdc", "USDC", 4.2, 61))
-    const usdt = state.markets.usdt!
-    expect(lendPreviewApy(usdt, false)).toBeCloseTo(lendPreviewSupplyApy("USDT", "usdt")! + usdt.rewardsApy, 12)
-    expect(lendPreviewApy(usdt, true)).toBeUndefined()
-    expect(lendPreviewApy(state.markets.usdc!, false)).toBeUndefined()
+  it("leave no dead APY on the page, its hero included", () => {
+    const state = marketsOf(...["GHO", "USDC", "USDT", "USDe", "USDS", "tBTC", "WETH"].map((symbol) => snap(symbol, 0, 0)))
+    const page = buildLendPageData("w", state)
+    const rows = page.assetGroups.flatMap((group) => group.rows)
+    expect(rows).toHaveLength(7)
+    for (const row of rows) expect(row.supplyApyValue).toBeGreaterThan(0.01)
+    expect(page.featuredGho!.supplyApyPct).toBeGreaterThan(1)
   })
 
-  it("leaves a market without a configured rate as it is", () => {
-    const market = stateOf(snap("zzz", "ZZZ", 0, 0)).markets.zzz!
-    expect(withLendMarketPreview(market)).toBe(market)
+  it("show the real figures once people borrow, on a mainnet, and with the switch off", () => {
+    expect(marketsOf(snap("USDC", 3.1, 61)).markets.usdc!.supplyApy).toBeCloseTo(0.031, 12)
+    expect(marketsOf(snap("USDC", 0, 0, 1)).markets.usdc!.supplyApy).toBe(0)
+    vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "off")
+    expect(marketsOf(snap("USDC", 0, 0)).markets.usdc!.supplyApy).toBe(0)
   })
 
-  it("marks the list row of a preview market, and no other", () => {
-    const rows = rowsOf(withLendMarketsPreview(stateOf(snap("usdt", "USDT", 0, 0), snap("usdc", "USDC", 4.2, 61))))
-    const usdt = rows.find((row) => row.symbol === "USDT")!
-    expect(usdt.preview).toBe(true)
-    expect(usdt.supplyApyValue).toBeGreaterThan(0)
-    expect(usdt.utilizationValue).toBeGreaterThan(0)
-    expect(usdt.totalDepositsSortValue).toBe(50_000)
-    expect(rows.find((row) => row.symbol === "USDC")!.preview).toBeUndefined()
-    // The Sandbox reads the state as it is: no row is a preview.
-    expect(rowsOf(stateOf(snap("usdt", "USDT", 0, 0))).some((row) => row.preview)).toBe(false)
+  it("keep a page's stored stats from overwriting the figures it shows", () => {
+    const stats = [{ id: "supplyApy" }, { id: "utilization" }, { id: "borrowApy" }]
+    expect(withoutFixtureStats(stats, { fixture: true })).toEqual([{ id: "borrowApy" }])
+    expect(withoutFixtureStats(stats, {})).toBe(stats)
   })
 
-  it("shows the market page's Supply APY at the preview figure, marked, and leaves a real one alone", () => {
-    const stats = [
-      { id: "available", label: "Available Liquidity", value: "$50.0K" },
-      { id: "supplyApy", label: "Supply APY", value: "0.00%" },
-    ]
-    const shown = withLendPreviewSupplyApy(stats, { supplyApy: 0.0321, preview: true })
-    expect(shown[1]).toMatchObject({ value: "3.21%", preview: true })
-    expect(shown[0]).toBe(stats[0])
-    expect(withLendPreviewSupplyApy(stats, { supplyApy: 0 })).toEqual(stats)
+  // S7-101: the page read 61.80% on its rate card, 0.00% on its chart and 0.00% in its Risk Module.
+  describe("one utilization on the whole page", () => {
+    const days = ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
+    const flat = (id: string, v: number) => ({ id, label: id, aggregate: v, points: days.map((t) => ({ t, v })) })
+    const history = { supplied: flat("supplied", 1_000_000), borrowed: flat("borrowed", 0), utilization: flat("utilization", 0) }
+
+    it("on the charts: they end at the page's figures, and borrowed is the utilization of each day's deposits", () => {
+      const row = withLendFixture(snap("USDT", 0, 0))
+      const shown = withLendHistoryFixture(history, row)
+      expect(shown.supplied).toBe(history.supplied)
+      expect(shown.utilization.aggregate).toBe(row.utilizationPct)
+      expect(shown.utilization.points.at(-1)!.v).toBeCloseTo(row.utilizationPct, 9)
+      expect(shown.borrowed.points.at(-1)!.v).toBeCloseTo(row.borrowedUsd, 3)
+      shown.utilization.points.forEach((point, index) => {
+        expect(point.v).toBeGreaterThan(40)
+        expect(shown.borrowed.points[index]!.v).toBeCloseTo(point.v * 10_000, 3)
+      })
+      expect(withLendHistoryFixture(history, withLendFixture(snap("USDT", 3, 61)))).toBe(history)
+    })
+
+    it("on a Borrow asset's chart, on every range", () => {
+      const hours = ["2026-12-21T09:00:00Z", "2026-12-21T17:00:00Z"].map((t) => ({ t, v: 0 }))
+      const feed = buildHeroFeedFromConvexSeries(history.utilization.points, "percent", hours)!
+      const shown = withUtilizationFeedFixture(feed, { fixture: true, symbol: "USDT", utilizationPct: 61.8 })!
+      expect(shown.headlineValue).toBe("61.80%")
+      for (const points of Object.values(shown.rangeData)) expect(points.at(-1)!.value).toBeCloseTo(61.8, 9)
+      expect(withUtilizationFeedFixture(feed, { symbol: "USDT", utilizationPct: 0 })).toBe(feed)
+    })
+
+    it("in the Risk Module", () => {
+      const risk = { factors: [{ id: "debtLiquidity", value: "0.00%" }, { id: "capacityUsed", value: "12.00%" }] }
+      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["61.80%", "12.00%"])
+      expect(withRiskFixture(risk, 1, "USDT")).toEqual(risk)
+    })
   })
 })

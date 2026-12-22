@@ -17,6 +17,7 @@ import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
 import { readPointsLedger } from "../sandbox/rewards"
+import { redeemableSteps } from "@/convex/lib/redemptionRules"
 import { SANDBOX_REDEMPTION } from "../sandbox/rewardsPoints"
 import {
   catalogMultiplyNetApyPct,
@@ -1008,7 +1009,9 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     holdings,
     lendRates,
     previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
-    rewardsRedeemable: points.sinceMs !== null && points.summary.availablePoints >= SANDBOX_REDEMPTION.pointsPerStep,
+    rewardsRedeemable:
+      points.sinceMs !== null &&
+      redeemableSteps(points.summary.availablePoints, points.summary.activeRedemptions.reduce((sum, r) => sum + r.bps, 0), SANDBOX_REDEMPTION) > 0,
   }
 }
 

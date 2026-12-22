@@ -1,4 +1,5 @@
 import type { Address } from "viem"
+import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { LoopPledge, LoopRouterCall } from "./chain"
 
@@ -67,6 +68,8 @@ export type LoopTransactionPreview = {
   riskLabel: LoopRiskLabel
   before: LoopMetricsSnapshot
   after: LoopMetricsSnapshot
+  /** Gas the simulation used, when the node says. */
+  gasUnits?: number
   /** Steps in one confirmation (Loop), 1 for an unwind. */
   stepCount: number
   /** Account collateral factor (0..1): health = value × CF / debt. */
@@ -110,6 +113,12 @@ export type LoopTransactionPreview = {
   routeCostUsd?: number
   /** The front-end fee the batch sends (USD, 0 without one) and its fee action. */
   platformFee: { action: string; usd: number }
+  /** Every fee the batch pays, in its token: a Loop that pledges the NFT first pays the pledge's too (S7-115). */
+  fees?: TokenFigure[]
+  /** The tokens the action sends back to the wallet, the fee not yet taken; dust under a cent left out. */
+  receives?: TokenFigure[]
+  /** Whether the batch takes the LP NFT from the wallet first. */
+  pledges?: boolean
   reviewed: LoopReviewedCall | null
   /** The wallet prompts sending the reviewed call asks for, in order (`planLoopWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]

@@ -61,6 +61,8 @@ export type BorrowMarketRecord = {
     liquidationThresholdWad: bigint
     riskScoreWad: bigint
   }
+  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
+  fixture?: boolean
   /** List/Explore overlay from Convex `premiumBps` when snapshots carry it. */
   listPremiumBps?: number
   /** The Hub the market's Spoke borrows from (address), and its label: the Hubs filter lists these. */
@@ -116,6 +118,8 @@ export type BorrowAssetRecord = {
   borrowConfig: {
     baseBorrowAprWad: bigint
   }
+  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
+  fixture?: boolean
   /** Reserve factor as a percentage (0–100). Overlaid from Convex when the snapshot
    *  carries it; asset detail QuickStats prefer this over the catalog heuristic. */
   reserveFactorPct?: number
@@ -127,6 +131,8 @@ export type BorrowAssetRecord = {
     hubLiquidityUsd6?: bigint
     totalBorrowedUsd6: bigint
     totalDebtSharesUsd6: bigint
+    /** The Hub asset's utilization (percent), the figure its borrow rate follows and the Earn page shows. */
+    utilizationPct?: number
   }
   detail: {
     about: string

@@ -7,7 +7,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useBorrowSessionContext, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import { buildPortfolioLendData } from "@/app/lib/lend-system/read-model"
-import { buildBorrowBalanceMetrics, buildLendDashboardMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { buildBorrowBalanceMetrics, buildLendDashboardMetrics, repriceLendInvestments } from "@/app/dashboard/dashboard-tab-metrics"
 import { sumWalletValueUsd } from "@/app/dashboard/dashboard-wallet-tab"
 import { blendEquityWeightedNetApyPct, resolveDashboardNetApyPct } from "@/app/dashboard/portfolio-headline-metrics"
 
@@ -54,7 +54,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
     let positionEquityUsd = 0
 
     try {
-      const lendTab = buildPortfolioLendData(walletId, lendSession.state)
+      const lendTab = repriceLendInvestments(buildPortfolioLendData(walletId, lendSession.state), priceFor)
       const lendMetrics = buildLendDashboardMetrics(lendTab)
       if (lendMetrics.totalSuppliedUsd > 0) {
         legs.push({ equityUsd: lendMetrics.totalSuppliedUsd, netApyPct: lendMetrics.netApyPct })
@@ -77,7 +77,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
     }
 
     return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd, legCount: legs.length }
-  }, [borrowSession.state, hasMounted, lendSession.state, walletId])
+  }, [borrowSession.state, hasMounted, lendSession.state, priceFor, walletId])
 
   return {
     walletBalanceUsd,

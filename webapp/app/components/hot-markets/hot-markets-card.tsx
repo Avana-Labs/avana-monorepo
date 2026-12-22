@@ -7,7 +7,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LIST_CAPTION_CLASS, RAIL_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { LIST_CAPTION_CLASS, RAIL_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HOT_MARKET_LIMIT, hotMarketCaption, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
@@ -87,12 +87,6 @@ function HotMarketsFrame({
         <h2 id="hot-markets-title" className={RAIL_TITLE_CLASS}>
           {t("Hot markets")}
         </h2>
-        {/* Preview (M34): one label for the section while a row shows its preview, so each row keeps to two lines. */}
-        {!loading && markets.some((market) => market.preview) ? (
-          <span className={cn(STAT_LABEL_CLASS, "whitespace-nowrap")} data-preview-label="">
-            {t("Preview")}
-          </span>
-        ) : null}
       </div>
       {loading ? (
         <ul className={listClass} aria-hidden>
@@ -164,10 +158,11 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
     <Link
       href={market.href}
       className={cn(size.row, "transition-colors hover:bg-hover")}
-      data-preview={market.preview ? "true" : undefined}
     >
       <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
-      <div className="min-w-0 flex-1 whitespace-nowrap">
+      {/* The words never shrink below their width: a long caption ("Récompense de staking") narrows the trend instead
+          of running into it (run 7, French at 1280). */}
+      <div className="min-w-max flex-1 whitespace-nowrap">
         <div className="text-[14px] text-foreground" data-hot-market-name="">
           {market.name}
         </div>
@@ -185,7 +180,9 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
           </div>
         ) : null}
       </div>
-      <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
+      <span className="flex min-w-0 shrink justify-end overflow-hidden" data-hot-market-trend-box="">
+        <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
+      </span>
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}

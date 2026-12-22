@@ -13,6 +13,7 @@ import { formatLpPoolDetail } from "@/app/lib/lend-system/market-labels"
 import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 // The Swap "Select a token" picker's shape (Josue, 17 Dec): its 380 px width, on every Home pool picker. The box fits
 // its rows up to its cap, then the list scrolls (Josue, 21 Dec: no empty block under the last row).
@@ -47,7 +48,7 @@ export function PoolPickerDialog({
   /** The Borrow list, linked once under the rows. */
   browseHref?: string
 }) {
-  const { compact } = useCurrency()
+  const { exact } = useCurrency()
   const { t } = useTranslation()
 
   const title =
@@ -83,7 +84,8 @@ export function PoolPickerDialog({
     // Josue (21 Dec): two short lines, never cut. The pair alone, then the venue's logo and the pool's kind and fee
     // tier ("v3 · 0.30%", "80/20 weighted"); the Max LTV is on the review step.
     const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category })
-    const detail = formatLpPoolDetail(label.detail, t)
+    // A pool whose hook sets its fee says so: it read as a second copy of the plain pool of its pair (S7-47).
+    const detail = [formatLpPoolDetail(label.detail, t), row.dynamicFee ? t("Dynamic fee") : ""].filter(Boolean).join(" · ")
     const venueLogo = venueIdentity(pool.venue).logoSrc
 
     return (
@@ -101,26 +103,27 @@ export function PoolPickerDialog({
         )}
       >
         <PairVisual visuals={pool.visuals} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="whitespace-nowrap text-[16px] font-medium leading-6 text-foreground">{label.pair}</span>
+        {/* The names keep their width; the value takes what is left and fits it (S7-98), never cut. */}
+        <div className="flex shrink-0 flex-col">
+          <span className="whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{label.pair}</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted-foreground">
             {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local logo in a fixed box, as the venue chips draw it */}
             <img src={venueLogo} alt="" aria-hidden width={14} height={14} className="size-3.5 shrink-0 rounded-full object-contain" />
             {detail}
           </span>
         </div>
-        <div className="flex shrink-0 flex-col items-end">
+        <div className="flex min-w-0 flex-1 flex-col items-end">
           <span
-            className="whitespace-nowrap font-data text-[16px] font-medium leading-6 tabular-nums"
+            className="max-w-full whitespace-nowrap font-data text-[15px] font-normal leading-6 tabular-nums"
             // The credit shared across the pool's group, not LP held in it: said on hover, so the row keeps two lines.
             title={sharedCredit ? t("Shared credit") : undefined}
           >
-            {known ? compact(row.valueUsd ?? 0) : "—"}
+            {/* To the cent, as the token lists beside it state a balance (SM-17: "$10.0K" next to "$999.81"). */}
+            {known ? <FitFigure value={exact(row.valueUsd ?? 0)} /> : "—"}
             {sharedCredit ? <span className="sr-only"> {t("Shared credit")}</span> : null}
           </span>
-          {isWallet ? (
-            <span className="text-[11px] font-normal leading-4 text-muted-foreground">{t("Pledge")}</span>
-          ) : (
+          {/* A wallet LP has no health factor, and its section says where it is: "Pledge" here read as pledged (S7-53). */}
+          {isWallet ? null : (
             <span
               className={cn(
                 "inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-normal leading-4",

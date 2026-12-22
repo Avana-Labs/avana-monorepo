@@ -6,7 +6,8 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { assetAmount, useUmbrella, type UmbrellaEntry } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPercent } from "@/app/lib/format"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatCompactUsd, formatPct } from "./format"
@@ -15,10 +16,8 @@ function usd(entry: UmbrellaEntry, value: bigint) {
   return (assetAmount(value, entry.market!.decimals) * Number(entry.market!.priceUsd8)) / 1e8
 }
 
-/** A figure on Portfolio 2's stat row (U1): 20px, a step down as it grows, so Net Value stays the one large figure. */
-function statFigure(text: string) {
-  return cn(STAT_VALUE_CLASS, statValueSizeClass(text))
-}
+/** A figure on Portfolio 2's stat row (U1): 20px, smaller where its box is (S7-98), so Net Value stays the one large. */
+const STAT_FIGURE_CLASS = cn(STAT_VALUE_CLASS, "text-[20px]")
 
 /** The sandbox coverage overview, showing live stake and recorded deficits. */
 export function UmbrellaOverview() {
@@ -44,7 +43,9 @@ export function UmbrellaOverview() {
       <div className="rounded-radius-md bg-card px-4 py-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <p className={STAT_LABEL_CLASS}>{t("Total staked")}</p>
-          <p className={cn("text-foreground", statFigure(totalStaked))}>{totalStaked}</p>
+          <p className={cn("min-w-0 text-foreground", STAT_FIGURE_CLASS)}>
+            <FitFigure value={totalStaked} />
+          </p>
         </div>
         <div
           className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-muted/60"
@@ -61,7 +62,7 @@ export function UmbrellaOverview() {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <div className={cn("text-brand", statFigure(ofTarget))}>{ofTarget}</div>
+            <div className={cn("text-brand", STAT_FIGURE_CLASS)}>{ofTarget}</div>
             <div className={cn("mt-2 leading-4", STAT_LABEL_CLASS)}>
               {display(formatCompactUsd(staked))} {t("staked")}
               <br />
@@ -70,8 +71,8 @@ export function UmbrellaOverview() {
           </div>
           <div className="text-left sm:text-right">
             <div className={STAT_LABEL_CLASS}>{t("Recorded deficit, all reserves")}</div>
-            <div className={cn("mt-2", deficit > 0 ? "text-warning" : "text-foreground", statFigure(recordedDeficit))}>
-              {recordedDeficit}
+            <div className={cn("mt-2", deficit > 0 ? "text-warning" : "text-foreground", STAT_FIGURE_CLASS)}>
+              <FitFigure value={recordedDeficit} />
             </div>
             {/* The total is the sum of each reserve's recorded deficit, listed here so it can be checked. */}
             <div className={cn("mt-2 leading-4", STAT_LABEL_CLASS)}>
@@ -236,8 +237,8 @@ export function UmbrellaSurfaceDetails({
                 <ActionMetricHelp text={t(help)} topic={t(label)} />
               </span>
             </span>
-            <span className={cn("mt-2 block break-words", statFigure(showAmounts ? value : "••••"), tone)}>
-              {showAmounts ? value : "••••"}
+            <span className={cn("mt-2 block", STAT_FIGURE_CLASS, tone)}>
+              <FitFigure value={showAmounts ? value : "••••"} />
             </span>
           </article>
         ))}

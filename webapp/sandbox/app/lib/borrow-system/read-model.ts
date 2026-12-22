@@ -17,6 +17,7 @@ import { formatBorrowLpSymbolLabel } from "@sandbox/app/lib/borrow-system/market
 import { HOME_POOL_TO_MARKET_ID } from "@sandbox/app/lib/borrow-system/mock"
 import { listSpokeBorrowables } from "@sandbox/app/lib/borrow-system/registry"
 import type { TransactionHistoryItem, TransactionMetricsSnapshot, WalletReadSnapshot } from "./contracts"
+import { buildLegacyTransactionHistory } from "./transaction-history"
 import {
   selectBorrowCollateralPools,
   selectBorrowMarketSummaries,
@@ -42,36 +43,6 @@ function toMetricsSnapshot(state: BorrowSystemState, walletId: string): Transact
     currentLtvWad: calculateCurrentLtvWad(state, walletId),
     healthFactorWad: calculateHealthFactorWad(state, walletId),
   }
-}
-
-export function buildLegacyTransactionHistory(state: BorrowSystemState, walletId: string): TransactionHistoryItem[] {
-  return state.transactions
-    .filter((transaction) => transaction.walletId === walletId)
-    .map((transaction) => ({
-      id: transaction.id,
-      intentId: `legacy-${transaction.id}`,
-      walletId: transaction.walletId,
-      marketId: transaction.marketId,
-      assetId: transaction.assetId,
-      kind: transaction.kind,
-      status: "success",
-      requestedAmountUsd6: transaction.amountUsd6,
-      executedAmountUsd6: transaction.amountUsd6,
-      simulated: true,
-      timestamp: transaction.at,
-      hash: `sim_${transaction.id}`,
-    }))
-}
-
-export function buildSyntheticReceipts(history: TransactionHistoryItem[]) {
-  return history.map((item) => ({
-    id: item.id,
-    hash: item.hash,
-    status: item.status,
-    actionType: item.kind,
-    simulated: item.simulated,
-    timestamp: item.timestamp,
-  }))
 }
 
 function historyKindToActivityKind(kind: TransactionHistoryItem["kind"]) {

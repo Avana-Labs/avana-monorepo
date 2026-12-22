@@ -4,7 +4,6 @@ import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
-import { PreviewMark } from "@/app/components/preview-figure"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
@@ -24,11 +23,7 @@ export type KeyStat = {
   tooltip?: string
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
-  /** Preview (M34): the value is the market's preview figure; the label says so. */
-  preview?: boolean
 }
-
-export { PreviewMark }
 
 export type KeyStatGroup = { id: string; label: ReactNode; rows: readonly KeyStat[] }
 
@@ -41,7 +36,7 @@ export const KEY_STATS_GROUP_COLUMNS: Record<number, string> = { 1: "", 2: "md:g
 /** The top row's grid, the card and one of its rows: shared with the loading shell (DetailAboutPlaceholder). */
 export const KEY_STATS_HERO_GRID_CLASS = "grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8"
 export const KEY_STATS_CARD_CLASS = "grid gap-x-8 gap-y-5 rounded-radius-card border border-border px-4 py-3"
-export const KEY_STATS_ROW_CLASS = "flex h-8 items-center justify-between gap-3 border-b border-border/60 last:border-b-0"
+export const KEY_STATS_ROW_CLASS = "flex min-h-8 items-center justify-between gap-3 border-b py-1 border-border/60 last:border-b-0"
 
 /** A detail page's Key Statistics section title (the one name on every detail page). */
 export const KEY_STATISTICS_TITLE = "Key Statistics"
@@ -60,7 +55,6 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
           <article key={stat.id} className="min-w-0">
             <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
               {t(stat.label)}
-              <PreviewMark preview={stat.preview} />
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>{value}</div>
@@ -99,16 +93,15 @@ export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
                 >
                   <dt
                     className={cn(
-                      "flex min-w-0 items-center gap-1 truncate",
+                      "flex min-w-0 items-center gap-1",
                       LIST_TEXT_CLASS,
                       "text-muted-foreground dark:text-muted-foreground",
                     )}
                   >
                     {t(stat.label)}
-                    <PreviewMark preview={stat.preview} />
                     {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
                   </dt>
-                  <dd className={cn("text-right", LIST_TEXT_NUMERIC_CLASS)}>
+                  <dd className={cn("shrink-0 text-right", LIST_TEXT_NUMERIC_CLASS)}>
                     {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
                   </dd>
                 </div>

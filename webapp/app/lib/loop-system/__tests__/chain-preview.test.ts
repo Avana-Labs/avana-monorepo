@@ -108,7 +108,7 @@ const ghoRefs: ChainBorrowRefs = {
   tokenPrices: [...refs.tokenPrices!, { chainId: 1, token: USDC, priceUsd8: "100000000" }],
 }
 
-function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rejectSlippage?: boolean; gho?: boolean; noRoute?: boolean } = {}) {
+function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rejectSlippage?: boolean; gho?: boolean; noRoute?: boolean; walletDebtToken?: bigint; refs?: ChainBorrowRefs } = {}) {
   const reads: Record<string, unknown> = {
     getUserAccountData: {
       totalCollateralValue: 9_976_000_000n * 10n ** 20n,
@@ -124,6 +124,7 @@ function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rej
     extsload: `0x${(2n ** 96n).toString(16).padStart(64, "0")}`,
     quoteFee: 100,
     EXECUTOR: "0x00000000000000000000000000000000000000e0",
+    ...(options.walletDebtToken === undefined ? {} : { balanceOf: options.walletDebtToken }),
     poolKey: { currency0: USDC, currency1: USDT, fee: 8_388_608, tickSpacing: 1, hooks: HOOK },
   }
   const quotes: { path: readonly { intermediateCurrency: string; fee: number; hooks: string }[] }[] = []
@@ -148,7 +149,7 @@ function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rej
       const decoded = decodeFunctionData({ abi: avanaBorrowRouterAbi, data })
       const args = decoded.args as unknown as LoopArgs
       calls.push(args)
-      if (options.rejectTight && calls.length > 1) return { ok: false as const, error: new Error("FinalLimits") }
+      if (options.rejectTight && calls.length > 1) return { ok: false as const, error: Object.assign(new Error("reverted"), { data: `0xa771afc3${"0".repeat(192)}` }) }
       // `HealthFactorBelowThreshold()` as viem surfaces it: the revert data on a nested cause.
       if (options.rejectHealth) return { ok: false as const, error: new Error("reverted", { cause: Object.assign(new Error("execution reverted"), { data: "0x851aedc1" }) }) }
       // `V4TooLittleReceived(minOut, received)` from a route swap leg, as anvil returned it for a 2x GHO loop.
@@ -182,7 +183,7 @@ function fakeChain(options: { rejectTight?: boolean; rejectHealth?: boolean; rej
     waitForReceipt: async () => ({ status: "success", logs: [] }),
   }
   const deps: LoopExecutionDeps = {
-    refs: () => (options.gho ? ghoRefs : refs),
+    refs: () => options.refs ?? (options.gho ? ghoRefs : refs),
     chain: () => chain,
     wallet: async () => null,
     market: (slug) => (slug === market.id ? market : slug === ghoMarket.id ? ghoMarket : null),
@@ -277,7 +278,8 @@ describe("previewLoopOnChain", () => {
     const preview = await previewLoopOnChain(deps, intent)
     expect(preview.allowed).toBe(false)
     expect(preview.reviewed).toBeNull()
-    expect(preview.validationErrors[0]).toMatch(/rejected this loop/)
+    // The adapter's own limits check: a loop has a target to lower, not an amount.
+    expect(preview.validationErrors).toEqual([LOOP_LEVERAGE_TOO_HIGH])
   })
 
   it("names an unreachable leverage when the chain reports the health factor below the minimum", async () => {
@@ -292,6 +294,43 @@ describe("previewLoopOnChain", () => {
     const preview = await previewLoopOnChain(deps, intent)
     expect(preview.allowed).toBe(false)
     expect(preview.validationErrors).toEqual([LOOP_PRICE_IMPACT_TOO_HIGH])
+  })
+
+  it("names the fee a wallet cannot pay, before Review (the simulation runs without it)", async () => {
+    const { deps } = fakeChain({ gho: true, walletDebtToken: 0n })
+    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
+    expect(preview.allowed).toBe(false)
+    expect(preview.reviewed).toBeNull()
+    expect(preview.validationErrors[0]).toMatch(/^You need [\d.,]+ GHO in your wallet for the fee\.$/)
+  })
+
+  it("loops an LP still in the wallet on its own integration's Spoke, not a same-numbered market's (S7-112)", async () => {
+    // v3 and v4 both have a market 7. The v3 one was found first, so its Spoke's USDC reserve was sent as the v4 pledge's
+    // fee reserve and the chain answered NotDebtReserve.
+    const v3Spoke = "0x00000000000000000000000000000000000000e3"
+    const row = { chainId: 1, marketId: "7", poolSlug: "v4-usdc-usdt" }
+    const mixed: ChainBorrowRefs = {
+      ...ghoRefs,
+      accounts: [],
+      markets: [
+        { ...row, integrationId: 1, spoke: v3Spoke, poolSlug: "v3-usdc-usdt" },
+        { ...row, integrationId: 4, spoke: SPOKE },
+      ] as never,
+      debtReserves: [
+        { chainId: 1, spoke: v3Spoke, reserveId: "1", asset: USDC, assetSlug: "v3-usdc", decimals: 6, priceUsd8: "100000000" },
+        { chainId: 1, spoke: v3Spoke, reserveId: "3", asset: GHO, assetSlug: "v3-gho", decimals: 18, priceUsd8: "100000000" },
+        { chainId: 1, spoke: SPOKE, reserveId: "3", asset: GHO, assetSlug: "gho", decimals: 18, priceUsd8: "100000000" },
+      ],
+    }
+    const { deps } = fakeChain({ refs: mixed })
+    const chain = deps.chain(1)!
+    chain.simulateCalls = vi.fn(async ({ account, calls }) => chain.call({ account, ...calls.at(-1)! }))
+    deps.lps = () => [
+      { chainId: 1, integrationId: 4, marketId: "7", positionKey: KEY, npm: MANAGER, tokenId: 42n, valueUsd6: 9_976_000_000n } as never,
+    ]
+    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
+    expect(preview.validationErrors).toEqual([])
+    expect(preview.reviewed!.pledge!.call).toMatchObject({ feeReserveId: 3n, feeToken: GHO })
   })
 
   it("refuses a position outside the market", async () => {

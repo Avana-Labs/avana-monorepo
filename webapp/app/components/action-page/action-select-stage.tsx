@@ -143,15 +143,15 @@ export function ActionSelectStage({
                   <ActionTokenIcon symbol={item.symbol} />
                 )}
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-medium">{item.name}</div>
-                  <div className="truncate text-[13px] text-muted-foreground">{item.sublabel ?? item.symbol}</div>
+                  <div className="text-[15px] font-normal leading-6">{item.name}</div>
+                  <div className="text-[13px] text-muted-foreground">{item.sublabel ?? item.symbol}</div>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2.5">
                 {/* A guest has no wallet: the list shows market values only, never a "$0.00" balance. */}
                 {guest ? null : (
                   <div className="text-right">
-                    <div className="text-[14px] font-medium text-foreground">{item.trailingLabel}</div>
+                    <div className="text-[15px] font-normal leading-6 text-foreground">{item.trailingLabel}</div>
                     {item.trailingSublabel ? (
                       <div className="mt-0.5 text-[13px] text-muted-foreground">{item.trailingSublabel}</div>
                     ) : null}

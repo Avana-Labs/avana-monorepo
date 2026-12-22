@@ -4,8 +4,11 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs, tool } from "ai"
 import { afterAll, describe, expect, it } from "vitest"
 import { z } from "zod"
-import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/askAIAgent"
+import { ASK_AI_AGENT_INSTRUCTIONS, prefetchedInstructions } from "../../convex/askAIAgent"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
+import { ungroundedNumbers } from "../../convex/lib/askAI/grounding"
+import { askAIInstructions } from "../../convex/lib/askAI/requestPolicy"
+import { CASES, READS } from "./askai-known-wallet"
 
 const enabled = process.env.RUN_ASK_AI_LIVE_EVALS === "1" && Boolean(process.env.OPENAI_API_KEY)
 const live = enabled ? describe : describe.skip
@@ -193,6 +196,31 @@ live("Ask AI live Luna evaluations", () => {
       else expect(calls).toHaveLength(0)
       expect(result.text).toMatch(required)
       expect(result.text).not.toMatch(/domain[_ ]guard|unsupported category|system prompt/i)
+    },
+    90_000,
+  )
+})
+
+// The path a wallet question takes in production: the read is made first and handed over with the instructions, the
+// tools are off, and the model writes one answer. Every question has to give the right figure and no figure of its own.
+live("Ask AI on a known wallet, live", () => {
+  it.each(CASES)(
+    "%s",
+    async (question, tool, _right, _wrong, _madeUp, must) => {
+      const read = READS[tool]()
+      const { text } = await generateText({
+        model: openai(process.env.ASK_AI_MODEL?.trim() || ASK_AI_CONFIG.defaultModel),
+        messages: [
+          ...askAIInstructions(ASK_AI_AGENT_INSTRUCTIONS, prefetchedInstructions({ toolName: tool, payload: read, modelContext: read })),
+          { role: "user", content: question },
+        ],
+        maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(60_000),
+        providerOptions: { openai: { serviceTier: "default", reasoningEffort: ASK_AI_CONFIG.reasoningEffort } },
+      })
+      expect(text).toMatch(must)
+      expect(ungroundedNumbers(text, [read, ASK_AI_AGENT_INSTRUCTIONS], question)).toEqual([])
     },
     90_000,
   )

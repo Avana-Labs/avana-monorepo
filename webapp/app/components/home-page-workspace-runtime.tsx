@@ -11,7 +11,8 @@ import {
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
 import { getActionDescriptor } from "@/app/lib/action-system/contracts"
-import { AvanaSessionsProvider, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 
 // Swap is the initial mode. The other action forms stay off the initial workspace load and download once the page is

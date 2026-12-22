@@ -99,6 +99,8 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       availableUsd: row.availableUsd,
       utilizationPct: row.utilizationPct,
       supplyApyPct: row.supplyApyPct,
+      // The rate a test network's supply APY is computed from: without it the list read 2.97% and the page 3.23%.
+      borrowAprPct: row.borrowAprPct,
     }
   })
 }

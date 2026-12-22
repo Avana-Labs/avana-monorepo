@@ -31,6 +31,27 @@ const ids = (rows: readonly { pool: { id: string } }[]) => rows.map((row) => row
 const descending = (values: readonly (number | null)[]) =>
   values.every((value, index) => index === 0 || (values[index - 1] ?? -1) >= (value ?? -1))
 
+// S7-47: a Loop pool and the plain pool of its pair read as the same row twice.
+describe("Pools whose hook sets the fee", () => {
+  it("marks them, pledged or in the wallet, and no other row", () => {
+    const state = chainBorrowState()
+    const portfolio = buildPortfolioBorrowData(state, WALLET)
+    const { rows } = buildCollateralPicker({
+      kind: "borrow",
+      supplies: portfolio.collateralPositions,
+      debts: portfolio.debtPositions,
+      walletLpUsd: walletLpUsdByMarket(state.accounts[WALLET]?.walletLpBalancesUsd6),
+      feesUsd: {},
+      catalog: selectAllAvailableCollateralPools(state, WALLET),
+      dynamicFeeIds: new Set([CHAIN_MARKETS.large.slug, CHAIN_MARKETS.wallet.slug]),
+    })
+    expect(rows.filter((row) => row.dynamicFee).map((row) => row.pool.id)).toEqual([
+      CHAIN_MARKETS.large.slug,
+      CHAIN_MARKETS.wallet.slug,
+    ])
+  })
+})
+
 describe("C15 collateral picker, chain accounts", () => {
   const state = chainBorrowState()
 

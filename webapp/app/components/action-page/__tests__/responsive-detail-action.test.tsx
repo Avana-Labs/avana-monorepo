@@ -28,6 +28,16 @@ describe("desktop detail action hydration", () => {
     view.rerender(rail())
     expect(screen.getByRole("textbox", { name: "Borrow amount" })).toBeVisible()
   })
+  // S7-110: Loop waited as one card, so its button jumped 250px up and back as the form landed.
+  it("waits for Loop with the form's own boxes: collateral, debt and leverage", () => {
+    render(
+      <ResponsiveDetailAction product="loop" kind="loop" closeHref="/loop" loadingLabel="Collateral" sidebar>
+        <span />
+      </ResponsiveDetailAction>,
+    )
+    expect(screen.getAllByTestId("action-amount-card")).toHaveLength(2)
+    expect(screen.getByTestId("action-leverage-ruler")).toBeInTheDocument()
+  })
   it("keeps the mobile full-screen action entry", () => {
     state.desktop = false
     render(rail())

@@ -152,7 +152,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
  * 1.5 line height; the copy does the same.
  */
 export const HERO_FIGURE_CLASS =
-  "text-foreground text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
+  "min-w-0 text-foreground text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
 
 /** Every detail hero draws its chart 310px tall (MarketHeroChart height={310}). */
 const CHART_HEIGHT = 310
@@ -269,8 +269,8 @@ export function HeroChartPlaceholder({
           )}
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-            <span className="tabular-nums text-[15px] font-normal">
+          <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+            <span className="min-w-0 tabular-nums text-[15px] font-normal">
               <TextBar className="h-[1em] w-28" />
             </span>
           </div>
@@ -382,7 +382,7 @@ export function DetailAboutPlaceholder({ statistics, title }: { statistics?: Det
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           {/* The page's own heading when the name is known (a row or an earlier visit named it). */}
-          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>{title ?? <TextBar flush className="h-[1em] w-56" />}</h2>
+          <h2 className={cn("min-w-0 break-words", SECTION_TITLE_CLASS)}>{title ?? <TextBar flush className="h-[1em] w-56" />}</h2>
         </div>
         <div className="text-[15px] leading-[1.6] text-muted-foreground md:text-[16px]">
           {ABOUT_LINE_WIDTHS.map((width, index) => (

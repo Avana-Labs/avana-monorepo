@@ -15,6 +15,10 @@ import {
  * last used in this browser (localStorage) when this build deploys it, else on the default, Sandbox:
  * a remembered mode without a deployment here would open on empty states (R7). The page's mode is
  * read from `<html data-network-mode>` when needed, since an in-place switch changes it.
+ *
+ * The cookie is written through `cookieStore`, which does not stop the page while the browser stores it, as
+ * `document.cookie` does on every load and return to the tab (S7-108: a DevTools issue on every page). Right before a
+ * reload it is `document.cookie`, since the request that follows must carry it.
  */
 export function networkModeBootstrapScript(): string {
   const allowed = JSON.stringify(availableNetworkModes().map((mode) => mode.id))
@@ -23,5 +27,5 @@ export function networkModeBootstrapScript(): string {
     NETWORK_MODE_COOKIE,
   )},D=${JSON.stringify(DEFAULT_NETWORK_MODE)},L=${JSON.stringify(
     LAST_CHAIN_MODE_STORAGE_KEY,
-  )},A=${allowed},P=${deployed},R=K+".reload";var root=document.documentElement;function rendered(){return root.getAttribute("data-network-mode")}function first(){var l=null;try{l=localStorage.getItem(L)}catch(e){}return l&&P.indexOf(l)>=0?l:D}function sync(){var s=sessionStorage.getItem(K);if(A.indexOf(s)<0){s=first();sessionStorage.setItem(K,s)}document.cookie=C+"="+s+"; path=/; SameSite=Lax";return s}var s=sync(),r=rendered();if(r&&r!==s){if(sessionStorage.getItem(R)!==s){sessionStorage.setItem(R,s);location.replace(location.href);return}}else{sessionStorage.removeItem(R)}addEventListener("pageshow",function(e){if(e.persisted&&sync()!==rendered())location.reload()});addEventListener("focus",sync);document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()})}catch(e){}})();`
+  )},A=${allowed},P=${deployed},R=K+".reload";var root=document.documentElement;function rendered(){return root.getAttribute("data-network-mode")}function first(){var l=null;try{l=localStorage.getItem(L)}catch(e){}return l&&P.indexOf(l)>=0?l:D}function sync(){var s=sessionStorage.getItem(K);if(A.indexOf(s)<0){s=first();sessionStorage.setItem(K,s)}if(s===rendered()&&window.cookieStore)cookieStore.set({name:C,value:s,path:"/",sameSite:"lax"}).catch(function(){});else document.cookie=C+"="+s+"; path=/; SameSite=Lax";return s}var s=sync(),r=rendered();if(r&&r!==s){if(sessionStorage.getItem(R)!==s){sessionStorage.setItem(R,s);location.replace(location.href);return}}else{sessionStorage.removeItem(R)}addEventListener("pageshow",function(e){if(e.persisted&&sync()!==rendered())location.reload()});addEventListener("focus",sync);document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()})}catch(e){}})();`
 }

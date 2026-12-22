@@ -22,7 +22,7 @@ import type {
 } from "@sandbox/app/lib/borrow-system/contracts"
 import type { DeltaMap } from "@sandbox/app/lib/market-liquidity/apply"
 import { createExecutionFingerprint } from "@sandbox/app/lib/borrow-system/execution-guard"
-import { buildLegacyTransactionHistory, buildSyntheticReceipts } from "@sandbox/app/lib/borrow-system/read-model"
+import { buildLegacyTransactionHistory, buildSyntheticReceipts } from "@sandbox/app/lib/borrow-system/transaction-history"
 import { SandboxBorrowReadAdapter } from "@sandbox/app/lib/borrow-system/sandbox-read-adapter"
 import { SandboxTransactionAdapter } from "@sandbox/app/lib/borrow-system/sandbox-transaction-adapter"
 import {
@@ -619,10 +619,15 @@ export function useBorrowSession({
   const initialDebts = useMemo(() => selectInitialBorrowDebts(state, walletId), [state, walletId])
   const walletSnapshot = useMemo(() => selectWalletBorrowSnapshot(state, walletId), [state, walletId])
 
-  const getBorrowableAssetsForMarket = useCallback(
-    (marketId?: string) => selectBorrowableAssets(state, walletId, marketId),
-    [state, walletId],
-  )
+  // Each market's list once per state: For you and the Loop catalog ask for all 80 again at every render around them.
+  const getBorrowableAssetsForMarket = useMemo(() => {
+    const known = new Map<string | undefined, ReturnType<typeof selectBorrowableAssets>>()
+    return (marketId?: string) => {
+      let assets = known.get(marketId)
+      if (!assets) known.set(marketId, (assets = selectBorrowableAssets(state, walletId, marketId)))
+      return assets
+    }
+  }, [state, walletId])
 
   const lastReceipt = transactionReceipts[0] ?? null
   const isHydrated = hydratedWalletId === walletId

@@ -58,8 +58,8 @@ import {
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
-import { PreviewFigure } from "@/app/components/preview-figure"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { isSandboxOnlyVenue } from "@/app/lib/markets/filters"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
 type CollateralPoolsTableProps = {
@@ -122,7 +122,8 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // premium on desktop row hover (the premium has no column of its own). The venue is not repeated: the table sits in
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
-  const venue = pool.feeTier ?? ""
+  // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
+  const venue = pool.feeTier || (pool.loopPool ? t("Dynamic fee") : "")
   // A zero premium is not captioned ("Premium: 0.00%" says nothing): the row keeps its fee tier alone, or no caption.
   const premium =
     pool.riskPremiumBps === 0
@@ -151,15 +152,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       }
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
-            {/* The product name: a LoopHook pool next to a plain pool of the same pair. */}
-            {pool.loopPool ? (
-              <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] leading-4 text-muted-foreground">
-                Loop
-              </span>
-            ) : null}
-          </span>
+          <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
         </MorphPart>
       }
       caption={venue && premium ? <HoverFlip front={venue} back={premium} touch={venue} /> : venue || premium}
@@ -199,6 +192,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   const { compact } = useCurrency()
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
+  // A wallet's LP sits in one of the row's band markets (a fee tier, Full or Custom range), not always in the row's own.
+  const bandIds = pool.bandIds ?? [pool.id]
+  const pledgedMarket = wallet.pledgedIn(bandIds)
   // Get LP: the pool's venue page (Uniswap, Aerodrome), named by the row's own label; no read.
   const venueHref = venuePoolsPageHref(pool.dexLabel ?? pool.venue)
   const morph = useMorphSource({
@@ -245,7 +241,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
     <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-      <TableWalletBalanceCell wallet={wallet} lpMarketId={pool.id} />
+      <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
     </td>
     {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
@@ -254,16 +250,14 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           phoneFigure === "utilization" ? (
             <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
-            // Preview (M34): a new chain's pool names its preview Fee APR on a phone too.
-            <PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>
+            formatApy((pool.aprMin + pool.aprMax) / 2)
           ) : phoneFigure === "ltv" ? (
             formatLtvPct(pool.ltv)
           ) : (
             compact(pool.tvlUsd)
           )
         }
-        // Preview (M34): a new chain's pool names its preview Fee APR.
-        desktop={<PreviewFigure preview={pool.previewFeeApr}>{formatApy((pool.aprMin + pool.aprMax) / 2)}</PreviewFigure>}
+        desktop={formatApy((pool.aprMin + pool.aprMax) / 2)}
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
@@ -294,7 +288,8 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           className={TABLE_ACTION_BUTTON}
           onClick={(event) => {
             event.stopPropagation()
-            onUseAsCollateral(pool)
+            // Pledge opens on the band market that holds the wallet's LP, so the review names the Spoke of this row (S7-13).
+            onUseAsCollateral({ ...pool, id: wallet.lpMarketIn(bandIds) ?? pool.id })
           }}
         >
           <RowActionContent label={t("Pledge")} action="pledge" />
@@ -304,10 +299,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         label={t("More actions")}
         items={[
           { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
-          ...(wallet.pledged(pool.id)
+          ...(pledgedMarket
             ? [
-                { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pool.id, return: "/borrow" }) },
-                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pool.id, return: "/borrow" }) },
+                { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
+                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
               ]
             : []),
           ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true }] : []),
@@ -553,6 +548,7 @@ function SpokeDesktopSection({
   // Each spoke/category owns its own Collateral/Borrowable toggle. Every section renders its rows
   // right away: the page reveal already limits how many rows mount, and a lazily mounted section
   // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
+  const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
@@ -572,7 +568,13 @@ function SpokeDesktopSection({
             data-testid="borrow-spoke-title"
           >
             <VenueIcon venue={spoke.label} />
-            <span className="min-w-0 md:truncate">{spoke.label}</span>
+            <span className="min-w-0 break-words">{spoke.label}</span>
+            {/* SM-7: a venue only the Sandbox simulates; the contracts do not integrate it. */}
+            {isSandboxOnlyVenue(spoke.label) ? (
+              <span className="shrink-0 rounded-full border border-border px-2 text-[12px] leading-5 text-muted-foreground">
+                {t("Sandbox only")}
+              </span>
+            ) : null}
             <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
           </h3>
         </div>

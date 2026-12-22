@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { sameValue } from "@/app/lib/same-value"
 import { DEMO_SWAP_BALANCES } from "./wallet-balances"
 import { MockSwapProvider, type SwapQuote, type SwapQuoteRequest } from "./quote-provider"
 import {
@@ -207,13 +208,10 @@ export function useSwapSession({
 
   const hydrateBalances = useCallback(
     (balances: UserAssetBalance[]) => {
-      setState((current) => ({
-        ...current,
-        balances: balances.map((balance) => ({
-          ...balance,
-          walletId: balance.walletId || walletId,
-        })),
-      }))
+      setState((current) => {
+        const next = balances.map((balance) => ({ ...balance, walletId: balance.walletId || walletId }))
+        return sameValue(current.balances, next) ? current : { ...current, balances: next }
+      })
     },
     [walletId],
   )

@@ -8,7 +8,7 @@ export const LOOP_ACTION_MAX_LEVERAGE = 10
 /** Slider right end: the ceiling itself, so the last tick reads the same 10x the market's max leverage shows. */
 export const LOOP_ACTION_SLIDER_MAX = LOOP_ACTION_MAX_LEVERAGE
 export const LOOP_ACTION_SLIDER_STEP = 0.01
-const LOOP_DEFAULT_LEVERAGE = 1.1
+export const LOOP_DEFAULT_LEVERAGE = 1.1
 
 /**
  * Per-market public cap clamped to the global action ceiling, for defaults and display. The slider itself always

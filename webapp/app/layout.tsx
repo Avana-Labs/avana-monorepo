@@ -89,23 +89,13 @@ export const metadata: Metadata = {
     title: "Avana - Borrow Against LP Positions",
     description: "Unlock liquidity from your LP tokens on Aave v4",
   },
+  // S7-34: square icons, the white mark on brand cyan, the same two app/manifest.ts names.
   icons: {
     icon: [
-      {
-        url: "/Avana Favicon.png",
-        type: "image/png",
-      },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    shortcut: [
-      {
-        url: "/Avana Favicon.png",
-      },
-    ],
-    apple: [
-      {
-        url: "/Avana Favicon.png",
-      },
-    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192" }],
   },
 }
 

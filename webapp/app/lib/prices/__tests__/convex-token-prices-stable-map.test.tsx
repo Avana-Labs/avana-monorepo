@@ -12,6 +12,8 @@ import type { LivePrices } from "@/app/lib/prices/token-prices-context"
 describe("ConvexTokenPricesSubscriber", () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    // No published copy: the prices come from Convex itself.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }))
     const now = Date.now()
     const rows = [
       { symbol: "ETH", priceUsd: 3000, status: "fresh", fetchedAt: now, sourceUpdatedAt: now, updatedAt: now },
@@ -31,13 +33,15 @@ describe("ConvexTokenPricesSubscriber", () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
     useQuery.mockReset()
   })
 
-  it("keeps the prices map identity across the 60s validation tick when nothing changed", () => {
+  it("keeps the prices map identity across the 60s validation tick when nothing changed", async () => {
     const published: LivePrices[] = []
     const onChange = (live: LivePrices) => published.push(live)
     render(<ConvexTokenPricesSubscriber onChange={onChange} />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
     const publishedBefore = published.length
     expect(published.at(-1)?.map.eth).toBe(3000)
     expect(published.at(-1)?.status?.count).toBe(1)

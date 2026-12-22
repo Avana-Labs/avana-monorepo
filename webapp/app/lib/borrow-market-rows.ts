@@ -62,10 +62,12 @@ export type BorrowPoolEvent = {
 
 export type BorrowPoolRow = {
   id: string
+  /** Every band market the row stands for (`id` among them), when it groups more than one: a wallet's LP is in one of them. */
+  bandIds?: readonly string[]
   name: string
   venue: string
   feeTier: string
-  /** The pool is a LoopHook pool (its Loop markets borrow against it); tells it apart from a plain pool of the same pair. */
+  /** The pool's hook sets its fee (a LoopHook pool), so it has no fee tier: tells it from a plain pool of the same pair. */
   loopPool?: boolean
   tvlUsd: number
   change24hPct?: number
@@ -88,10 +90,8 @@ export type BorrowPoolRow = {
   aprMax: number
   availableUsd: number
   capacityFilledPct?: number
-  /** Preview (M34): the Fee APR, its trend or the utilization is the pool's preview (`lib/preview-series`). */
-  preview?: boolean
-  /** Preview (M34): the Fee APR is the pair's configured one, shown with the "Preview" label. */
-  previewFeeApr?: boolean
+  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
+  fixture?: boolean
   riskPremiumBps: number
   visuals: [BorrowAssetVisual, BorrowAssetVisual]
   /**
@@ -183,6 +183,8 @@ export type BorrowableAsset = {
   /** The asset's chain and its Spoke's label as the Borrow asset hero names them (T4: the detail shell's chips). */
   chain?: string
   contextLabel?: string
+  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
+  fixture?: boolean
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [

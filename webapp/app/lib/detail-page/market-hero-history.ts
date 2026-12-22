@@ -36,14 +36,17 @@ async function readHistory(client: PublicReadClient, scope: MarketHistoryScope, 
   return { heroFeed: feed(supplied), heroBorrowedFeed: feed(borrowed), heroUtilizationFeed: feed(utilization, "percent") }
 }
 
-/** Cache only public chart history. Action quotes, risk parameters and balances stay live. */
+/**
+ * Cache only public chart history. Action quotes, risk parameters and balances stay live. Five minutes, as often as
+ * Convex samples the chain: read again every 30 s, a whole history (its points by the hundred) never held anything newer.
+ */
 export async function loadMarketHeroHistory(scope: MarketHistoryScope, slug: string): Promise<HeroFeeds> {
   // The network mode is read here, outside the cross-request cache (which cannot read cookies).
   const { client, scopeKey } = await scopedPublicConvexClient()
   if (!client) return {}
   const keyParts = ["market-hero-v1", scopeKey, scope, slug]
   const read = unstable_cache(() => readHistory(client, scope, slug), keyParts, {
-    revalidate: 30,
+    revalidate: 300,
     tags: [MARKET_HISTORY_TAG, marketHistoryTag(scope, slug)],
   })
   // Catch outside the cache so a failed read is never cached as an empty result.
@@ -61,7 +64,7 @@ export async function loadPoolBandsHeroHistory(slugs: readonly string[]): Promis
   if (!client) return {}
   const keyParts = ["market-hero-bands-v1", scopeKey, ...slugs]
   const read = unstable_cache(() => readBandsHistory(client, slugs), keyParts, {
-    revalidate: 30,
+    revalidate: 300,
     tags: [MARKET_HISTORY_TAG, ...slugs.map((slug) => marketHistoryTag("pool", slug))],
   })
   return shareMarketRead(keyParts, read).catch(() => ({}))

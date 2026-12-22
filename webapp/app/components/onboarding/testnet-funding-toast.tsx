@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Check, LoaderCircle, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { lastLpLine, useLpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import {
   dismissTestnetFunding,
@@ -43,16 +44,25 @@ function useInPageNoticeShown(): boolean {
   )
 }
 
-/** The grant's line: sending, landed, failed with Retry, or no faucet on this network; closable once it is not sending. */
+/**
+ * The grant's line: sending, landed, failed with Retry, or no faucet on this network; closable once it is not sending.
+ * A wallet that came in from the onboarding with LPs still on their way reads the done screen's own line while they
+ * are sent (`lastLpLine`), then the landed note.
+ */
 function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { status: "idle" }> }) {
   const { t } = useTranslation()
+  const greeting = useLpGreeting()
   const message =
     funding.status === "funding"
-      ? t("Sending test funds to your wallet…")
+      ? greeting
+        ? lastLpLine(t, greeting)
+        : t("Sending test funds to your wallet…")
       : funding.status === "funded"
         ? t("Your test funds are in your wallet.")
         : funding.status === "failed"
-          ? t("Test funds could not be sent.")
+          ? funding.partial
+            ? t("Some of your test funds did not arrive.")
+            : t("Test funds could not be sent.")
           : t("This network has no faucet yet.")
   return (
     <div className="flex items-center gap-3">

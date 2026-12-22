@@ -236,7 +236,8 @@ describe("Borrow pool card with no LP in the wallet", () => {
 // SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
   // An LP position is pledged whole on a live chain: the amount is filled with the wallet's LP and read-only.
-  it("names the pool and fills the wallet's whole LP position", async () => {
+  // S7-103, S7-110: it opens at 0 like Trade; one tap on the balance fills the whole position.
+  it("names the pool, opens at 0, and one tap fills the wallet's whole LP position", async () => {
     const session = sessionWith({ pledged: false })
     session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
     state.session = session
@@ -244,11 +245,28 @@ describe("Pledge with LP in the wallet", () => {
     await act(async () => undefined)
 
     const card = screen.getAllByTestId("action-amount-card")[0]!
+    expect(session.previewTransaction).not.toHaveBeenCalled()
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    fireEvent.click(within(card).getByRole("button", { name: /32,330|Max/ }))
     // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
     expect(within(card).queryByText("USD")).toBeNull()
     expect(within(card).getByText("LP")).toBeInTheDocument()
     expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
     expect(card).toHaveTextContent("32,330")
+  })
+})
+
+// S7-103: a funded wallet read "Get test funds" for seconds, until its LP had been read.
+describe("Pledge before the wallet's LP is read", () => {
+  it.each(["ethereum-sepolia", "sandbox"])("on %s, never asks for funds or LP it may already hold", async (mode) => {
+    state.mode = mode
+    state.session = { ...sessionWith({ pledged: false }), getLp: vi.fn(), lpBalancesLoaded: false }
+    renderPledge()
+    await act(async () => undefined)
+
+    expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Get LP" })).toBeNull()
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
   })
 })
 
@@ -335,6 +353,35 @@ describe("Borrow Review (M21)", () => {
     expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
     // The two cards keep the form's gap between them.
     expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-1")
+  })
+})
+
+describe("Borrow in an Ask AI card with nothing pledged", () => {
+  it("opens on a wallet LP that lends the asset, keeps the amount, and quotes the pledge and borrow together", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const marketId = largestAccount(borrowState)
+    const assetId = borrowState.markets[marketId]!.relations.supportedBorrowAssetIds[0]!
+    const account = borrowState.accounts[state.wallet]!
+    borrowState.accounts[state.wallet] = {
+      ...account,
+      collateralPositions: [],
+      debtPositions: [],
+      walletLpBalancesUsd6: { [marketId]: 2_000_000_000n },
+    }
+    const session = sandboxSession(borrowState)
+    const createIntent = vi.spyOn(session, "createIntent")
+    state.session = session
+    render(<BorrowActionPageClient kind="borrow" embedded pledgeInPlace closeHref="/ask" initialAssetId={assetId} initialAmount="10" />)
+
+    const button = await screen.findByTestId("action-footer-primary")
+    await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
+    expect(screen.queryByText("Select a pool")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(within(screen.getByTestId("action-amount-card")).getByRole("textbox")).toHaveValue("10")
+    expect(createIntent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "borrow", marketId, pledgeLpUsd6: 2_000_000_000n }),
+    )
   })
 })
 

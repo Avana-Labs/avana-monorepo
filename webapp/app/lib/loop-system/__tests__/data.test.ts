@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest"
 import {
   LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
   loopFeeModeOf,
-  loopRangeOf,
   loopMarketsFromRow,
   loopMarketSlug,
   parseLoopMarketSlug,
   loopMarketsFromRows,
+  loopMarketForBand,
   defaultLoopDebtMarket,
   loopMaxLeverageFromLtv,
   loopPositionCashflowUsd,
@@ -21,7 +21,7 @@ import {
   loopFeeModeLabel,
 } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
-import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 
 const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
@@ -106,6 +106,20 @@ describe("loop markets from services/convex", () => {
     expect(usdc.tvlUsd).toBe(1_400_000)
   })
 
+  // S7-105: a pool listed again has an older Custom range market that takes no new LP. The row quoted its best band,
+  // which could be that older one; the older market stays in `bands` so a position in it still finds its market.
+  it("quotes the pool's newest Custom range, and keeps the replaced one for its positions", () => {
+    const full: ServerLoopMarketRow = { ...row, marketId: "8", slug: "full", kind: "full-range", maxLtvPct: 50, tvlUsd: 400_000, band: { lower: -887272, upper: 887272 } }
+    const older: ServerLoopMarketRow = { ...row, marketId: "9", slug: "older", swapFeeAprPct: 30, maxLtvPct: 90, tvlUsd: 50_000, band: { lower: -10000, upper: 10000 } }
+    const newer: ServerLoopMarketRow = { ...row, marketId: "12", slug: "newer", swapFeeAprPct: 8, maxLtvPct: 80, tvlUsd: 1_000_000 }
+    const usdc = loopMarketsFromRows([older, newer, full]).find((entry) => entry.debt.symbol === "USDC")!
+    const alone = loopMarketsFromRows([newer, full]).find((entry) => entry.debt.symbol === "USDC")!
+    expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "12", "9"])
+    for (const key of ["maxLeverage", "swapFeeApr", "netApyAtMax", "collateralFactor"] as const) expect(usdc[key]).toBe(alone[key])
+    expect(usdc.tvlUsd).toBe(1_450_000)
+    expect(loopMarketForBand(usdc, "9")?.tickLower).toBe(-10000)
+  })
+
   it("leaves out a debt reserve that is neither a pool token nor GHO", () => {
     // A second band of the same pool whose Spoke lends only another asset adds no market of its own.
     const noDebt = {
@@ -130,24 +144,12 @@ describe("loop markets from services/convex", () => {
       assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
     }).find((entry) => entry.debt.symbol === "USDT")
     expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
-    expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
+    // The rate is the market's own (its collateral premium included), the one the review and Portfolio use.
+    expect(usdt!.debt.borrowApy).toBeCloseTo(0.06, 9)
   })
 
-  it("labels the Full range and Custom band markets of a pool apart", () => {
-    const identity = (key: string) => key
-    expect(
-      translateLoopRangeLabel(identity, loopRangeOf({ kind: "full-range", band: { lower: -887272, upper: 887272 } })),
-    ).toBe("Full range")
-    expect(
-      translateLoopRangeLabel(identity, loopRangeOf({ kind: "custom-range", band: { lower: -101, upper: 100 } })),
-    ).toBe("Custom ±1.0%")
-    expect(
-      translateLoopRangeLabel(
-        identity,
-        loopRangeOf({ kind: "custom-range", band: { lower: -206900, upper: -185616 } }),
-      ),
-    ).toBe("Custom −65.5% / +189.8%")
-    expect(translateLoopMarketTitle(identity, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
+  it("names a market by its pool and the debt it borrows", () => {
+    expect(translateLoopMarketTitle((key) => key, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
   })
 
   it("round-trips the market slug", () => {
