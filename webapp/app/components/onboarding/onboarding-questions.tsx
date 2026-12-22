@@ -1,0 +1,246 @@
+"use client"
+
+/* eslint-disable @next/next/no-img-element -- small local logos at fixed boxes, as the onboarding card's token icons */
+import { useState } from "react"
+import { useMutation } from "convex/react"
+import { api } from "@/convex/_generated/api"
+import { Check, ChevronDown, LoaderCircle } from "@/app/components/icons"
+import {
+  CURRENCY_OPTIONS,
+  LANGUAGE_OPTIONS,
+  useOptionalLocaleDisplayPreferences,
+  type CurrencyCode,
+} from "@/app/components/display-preferences"
+import { CurrencyFlag } from "@/app/components/currency-flag"
+import { useThemeOptional } from "@/app/components/theme-provider"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { DEX_SOURCES, MAX_NAME_LENGTH } from "@/app/lib/onboarding/dex-sources"
+
+/**
+ * The two questions of the first onboarding (removed on 2 Dec 2026, back on 21 Dec 2026 for the wait while a wallet's
+ * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses. Their layout, classes
+ * and words are the first onboarding's; only the DEX logos are new.
+ */
+
+/** What the wallet answered, for the line that greets it when the questions end. */
+export type OnboardingAnswers = { name?: string; dexSources?: readonly string[] }
+
+type SavedPreferences = { name?: string; dexSources?: readonly string[] } | null | undefined
+
+// White on the brand cyan, as every brand-colored button.
+const PRIMARY =
+  "inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+const SECONDARY =
+  "inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-muted/75 disabled:opacity-50"
+const FIELD_LABEL = "block text-[13px] font-medium text-muted-foreground"
+const FIELD_CONTROL =
+  "mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand"
+
+function Headline({ muted, active }: { muted: string; active: string }) {
+  return (
+    <h1 className="max-w-[560px] text-balance text-[clamp(1.4rem,2.3vw,1.75rem)] font-medium leading-[1.16] tracking-[-0.03em]">
+      <span className="text-muted-foreground">{muted}</span>
+      <br />
+      <span className="text-foreground">{active}</span>
+    </h1>
+  )
+}
+
+/**
+ * A labelled dropdown field that mirrors the header's language and currency pickers (the same DropdownMenu, rounded
+ * rows, CurrencyFlag, and a check on the active option) instead of a browser-native select.
+ */
+function PickerField({
+  label,
+  value,
+  options,
+  onSelect,
+  withFlag = false,
+}: {
+  label: string
+  value: string
+  options: ReadonlyArray<{ code: string; label: string }>
+  onSelect: (code: string) => void
+  withFlag?: boolean
+}) {
+  const current = options.find((option) => option.code === value) ?? options[0]!
+  return (
+    <div>
+      <span className={FIELD_LABEL}>{label}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className={`${FIELD_CONTROL} flex items-center justify-between gap-2 text-left`}>
+            <span className="flex min-w-0 items-center gap-2">
+              {withFlag ? <CurrencyFlag code={current.code as CurrencyCode} className="size-5 shrink-0" /> : null}
+              <span className="truncate">{current.label}</span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          side="bottom"
+          sideOffset={8}
+          avoidCollisions={false}
+          className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-2xl border border-border bg-background/98 p-2 text-foreground shadow-2xl backdrop-blur dark:border-white/10 dark:bg-[#121212]/98 dark:text-white"
+        >
+          {options.map((option) => (
+            <DropdownMenuItem
+              key={option.code}
+              onSelect={() => onSelect(option.code)}
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 text-[14px] text-foreground hover:bg-hover focus:bg-hover dark:text-white"
+            >
+              <span className="flex items-center gap-2">
+                {withFlag ? <CurrencyFlag code={option.code as CurrencyCode} className="size-5" /> : null}
+                {option.label}
+              </span>
+              {option.code === value ? <Check className="size-4 text-brand" /> : null}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+/**
+ * The steps' action row: a primary "Continue", always leftmost so it never shifts between steps, and an optional
+ * "Back".
+ */
+function StepActions({
+  onContinue,
+  onBack,
+  saving = false,
+  disabled = false,
+}: {
+  onContinue: () => void
+  onBack?: () => void
+  saving?: boolean
+  disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+      <button className={PRIMARY} disabled={saving || disabled} onClick={onContinue} type="button">
+        {saving ? <LoaderCircle className="me-2 size-4 animate-spin" /> : null}
+        {t("Continue")}
+      </button>
+      {onBack ? (
+        <button className={SECONDARY} disabled={saving} onClick={onBack} type="button">
+          {t("Back")}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The first question: a short display name, the language and currency, and the light or dark theme. Language, currency
+ * and theme apply app-wide at once through the shared providers (this screen itself changes as you pick), and all four
+ * are saved to services/convex on Continue, so they follow the wallet. The name is required and capped at 10 characters.
+ */
+export function PersonalizeStep({
+  existing,
+  onContinue,
+}: {
+  existing: SavedPreferences
+  onContinue: (answers: OnboardingAnswers) => void
+}) {
+  const { t } = useTranslation()
+  const savePreferences = useMutation(api.wallet.profiles.savePreferences)
+  const prefs = useOptionalLocaleDisplayPreferences()
+  const themeCtx = useThemeOptional()
+  const setTheme = themeCtx?.setTheme ?? (() => {})
+  const [name, setName] = useState(existing?.name ?? "")
+  const [saving, setSaving] = useState(false)
+  const trimmedName = name.trim().slice(0, MAX_NAME_LENGTH)
+  const canContinue = trimmedName.length > 0
+
+  const language = prefs?.language ?? "EN"
+  const currency = prefs?.currency ?? "USD"
+  const isDark = themeCtx?.resolvedTheme === "dark"
+
+  const submit = async () => {
+    if (!canContinue) return
+    setSaving(true)
+    try {
+      await savePreferences({
+        preferences: { name: trimmedName, language, currency, theme: isDark ? "dark" : "light" },
+      })
+    } catch {
+      // Best-effort: a save that fails must never trap the user on this screen.
+    } finally {
+      setSaving(false)
+      onContinue({ name: trimmedName })
+    }
+  }
+
+  return (
+    <div data-testid="onboarding-personalize">
+      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:items-start">
+        <div>
+          <Headline muted={t("Nice, your wallet's connected.")} active={t("Now let's make Avana yours.")} />
+        </div>
+        <div className="w-full max-w-[420px] space-y-4">
+          <div>
+            <label className={FIELD_LABEL} htmlFor="onboarding-name">
+              {t("What should we call you?")}
+            </label>
+            <input
+              id="onboarding-name"
+              className={FIELD_CONTROL}
+              value={name}
+              maxLength={MAX_NAME_LENGTH}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t("Your name")}
+              autoComplete="off"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <PickerField
+              label={t("Language")}
+              value={language}
+              options={LANGUAGE_OPTIONS}
+              onSelect={(code) => prefs?.setLanguage(code as typeof language)}
+            />
+            <PickerField
+              label={t("Currency")}
+              value={currency}
+              options={CURRENCY_OPTIONS}
+              onSelect={(code) => prefs?.setCurrency(code as typeof currency)}
+              withFlag
+            />
+          </div>
+          <div>
+            <span className={FIELD_LABEL}>{t("Appearance")}</span>
+            <div className="mt-2 inline-flex rounded-full border border-border bg-surface p-1">
+              <button
+                type="button"
+                onClick={() => setTheme("light")}
+                aria-pressed={!isDark}
+                className={`rounded-full px-5 py-2 text-[14px] font-medium transition-colors ${
+                  isDark ? "text-muted-foreground" : "bg-foreground text-background"
+                }`}
+              >
+                {t("Light")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme("dark")}
+                aria-pressed={isDark}
+                className={`rounded-full px-5 py-2 text-[14px] font-medium transition-colors ${
+                  isDark ? "bg-foreground text-background" : "text-muted-foreground"
+                }`}
+              >
+                {t("Dark")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <StepActions onContinue={() => void submit()} saving={saving} disabled={!canContinue} />
+    </div>
+  )
+}
