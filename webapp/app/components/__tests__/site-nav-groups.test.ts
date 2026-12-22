@@ -15,7 +15,7 @@ describe("desktop header links", () => {
     ])
     expect(HEADER_NAV_LINKS.map((link) => link.href)).toEqual([
       "/",
-      "/lend",
+      "/earn",
       "/borrow",
       "/loop",
       "/portfolio",
@@ -29,14 +29,14 @@ describe("desktop header links", () => {
     const trade = HEADER_NAV_LINKS[0]!
     expect(isNavLinkActive("/", trade)).toBe(true)
     expect(isNavLinkActive("/swap", trade)).toBe(true)
-    expect(isNavLinkActive("/lend", trade)).toBe(false)
+    expect(isNavLinkActive("/earn", trade)).toBe(false)
     expect(isNavLinkActive("/borrow/x", HEADER_NAV_LINKS[2]!)).toBe(true)
   })
 
   it("marks Earn current on its list and on a Hub asset's page", () => {
     const earn = HEADER_NAV_LINKS[1]!
-    expect(isNavLinkActive("/lend", earn)).toBe(true)
-    expect(isNavLinkActive("/hub/assets/sepolia-ethereum-usde", earn)).toBe(true)
+    expect(isNavLinkActive("/earn", earn)).toBe(true)
+    expect(isNavLinkActive("/earn/assets/sepolia-ethereum-usde", earn)).toBe(true)
     expect(isNavLinkActive("/borrow/collateral/sepolia-market-3-11", earn)).toBe(false)
   })
 

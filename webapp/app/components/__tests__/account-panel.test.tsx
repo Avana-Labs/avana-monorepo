@@ -24,7 +24,6 @@ vi.mock("@/app/lib/network-mode/try-testnet", () => ({ requestConnectAfterSwitch
 import {
   ACCOUNT_ACTIVITY_HREF,
   AccountPanelMenu,
-  ACCOUNT_PORTFOLIO_HREF,
   QUICK_ACTION_ACCENT_TILE_CLASS,
   QUICK_ACTION_TILE_CLASS,
 } from "@/app/components/site-chrome/account-panel"
@@ -115,8 +114,8 @@ describe("account panel", () => {
     expect(classes(panel())).toEqual(expect.arrayContaining([...frame, "w-[340px]", "overflow-y-auto"]))
   })
 
-  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; View portfolio; then Activity.
-  it("shows the testnet banner, the address with copy and Log out, then the value, tiles, View portfolio and Activity", () => {
+  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; View activity; then Activity.
+  it("shows the testnet banner, the address with copy and Log out, then the value, tiles, View activity and Activity", () => {
     const { panel } = open()
     const content = panel()
     expect(content).toHaveAccessibleName(`Account: ${SHORT}`)
@@ -135,17 +134,14 @@ describe("account panel", () => {
     const titles = within(content).getAllByRole("heading", { level: 3 })
     expect(titles.map((title) => title.textContent)).toEqual(["Recent activity"])
     expect(classes(titles[0]!)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
-    const portfolio = within(content).getByRole("link", { name: "View portfolio" })
-    expect(portfolio).toHaveAttribute("href", ACCOUNT_PORTFOLIO_HREF)
-    const all = within(content).getByRole("link", { name: "View all activity" })
-    expect(all).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
-    expect(ACCOUNT_ACTIVITY_HREF.startsWith("/portfolio#")).toBe(true)
+    // One button opens the Activity page (Josue, 22 Dec 2026): View activity, with no View all activity under the rows.
+    const portfolio = within(content).getByRole("link", { name: "View activity" })
+    expect(portfolio).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
+    expect(ACCOUNT_ACTIVITY_HREF).toBe("/activity")
+    expect(within(content).queryByRole("link", { name: "View all activity" })).toBeNull()
     // Both the shared Button's gray secondary look (light gray fill, subtle border; its size sets the corner); the pill
     // is the small size.
-    for (const link of [portfolio, all]) {
-      expect(classes(link)).toEqual(expect.arrayContaining(["bg-control-secondary", "border", "border-border"]))
-    }
-    expect(classes(all)).toContain("h-7")
+    expect(classes(portfolio)).toEqual(expect.arrayContaining(["bg-control-secondary", "border", "border-border"]))
     expect(shownSlots.map((slot) => slot.kind).sort()).toEqual(["activity", "value"])
     for (const slot of shownSlots) expect(content.contains(slot.element)).toBe(true)
     const value = content.querySelector('[data-account-slot="value"]')!

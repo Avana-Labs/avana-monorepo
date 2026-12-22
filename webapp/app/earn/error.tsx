@@ -9,5 +9,5 @@ export default function LendError({ error, reset }: { error: Error; reset: () =>
     if (process.env.NODE_ENV !== "production") console.error(error)
   }, [error])
 
-  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/lend" homeLabel="Back to lend" />
+  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/earn" homeLabel="Back to lend" />
 }

@@ -11,7 +11,7 @@ import { ActivityPageContent } from "./activity-page-content"
 export const metadata: Metadata = buildSeoMetadata({
   title: "Activity",
   description: "Every transaction your wallet made on Avana.",
-  path: "/transactions",
+  path: "/activity",
   keywords: ["Avana activity", "transactions", "history"],
 })
 

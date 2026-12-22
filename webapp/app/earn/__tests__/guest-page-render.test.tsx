@@ -12,9 +12,9 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }))
 vi.mock("@/app/lib/data/providers/lend", () => ({ fetchLendPage }))
-vi.mock("@/app/lend/lend-client", () => ({ LendClient: () => null }))
+vi.mock("@/app/earn/lend-client", () => ({ LendClient: () => null }))
 
-import LendPage from "@/app/lend/page"
+import LendPage from "@/app/earn/page"
 
 describe("lend page SSR for guests", () => {
   it("fetches and renders the real page without a session", async () => {

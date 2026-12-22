@@ -922,7 +922,19 @@ async function multiplyLiquidDebit(
   return { assetId, symbol: liquid.symbol, tokenAmount: Math.min(liquid.amount, increaseUsd / priceUsd) }
 }
 
-function _canonicalLedgerDelta(
+/** The most an action's fee can be, of its amount: the routers' own cap. */
+export const MAX_ACTION_FEE_BPS = 25
+
+/** The stablecoins a pledge's or a Remove's fee is paid in, in order. */
+const LP_FEE_ASSETS = ["usdc", "gho", "usdt", "dai"] as const
+
+/** The client's fee (USD) kept within the cap; 0 when absent or not a positive number. */
+export function boundedFeeUsd(feeUsd: number | undefined, amountUsd: number): number {
+  if (typeof feeUsd !== "number" || !Number.isFinite(feeUsd) || feeUsd <= 0 || !(amountUsd > 0)) return 0
+  return Math.min(feeUsd, (amountUsd * MAX_ACTION_FEE_BPS) / 10_000)
+}
+
+function canonicalLedgerDelta(
   args: {
     product: "borrow" | "lend" | "multiply"
     kind: string
@@ -1309,6 +1321,12 @@ export const recordTransaction = mutation({
      *  before→after instead of a constant 1 × the position's current multiplier. */
     multiplierBefore: v.optional(v.number()),
     multiplierAfter: v.optional(v.number()),
+    /**
+     * The Avana fee the review showed for this action (USD), so the fee shown is the fee charged (N5): out of what a
+     * borrow pays out, on top of a repayment, and from the wallet's USDC (else another stablecoin) for a pledge or a
+     * Remove, as the router charges it on chain. Never more than `MAX_ACTION_FEE_BPS` of the amount.
+     */
+    feeUsd: v.optional(v.number()),
     position: v.optional(positionPayload),
     /**
      * The `positions.revision` the client read before computing this write. If the stored
@@ -1577,6 +1595,12 @@ export const recordTransaction = mutation({
 
       // Unify products on the shared aggregate ledger (auth-gated, attributed write).
       if (status === "success") {
+        // N3: the market's totals move with the visitor's own action. The delta is worked out here, never taken from
+        // the client; the row is written directly (no cache rebuild is scheduled: readers fold the rows themselves).
+        const ledgerDelta = canonicalLedgerDelta({ ...args, marketSlug }, existingPosition)
+        if (ledgerDelta && (ledgerDelta.borrowedDeltaUsd !== 0 || ledgerDelta.suppliedDeltaUsd !== 0)) {
+          await ctx.db.insert("marketLiquidityDeltas", { ...ledgerDelta, updatedAt: now })
+        }
         if (args.product === "borrow" && args.kind === "claim" && args.rewardClaims?.length) {
           await applyRewardClaims(ctx, wallet, args.rewardClaims, now)
         }
@@ -1611,7 +1635,14 @@ export const recordTransaction = mutation({
             clientTokens && clientPriceUsd && Math.abs(clientPriceUsd / priceUsd - 1) < 0.02
               ? clientTokens
               : args.amountUsd / priceUsd
-          const signed = args.kind === "deposit" || args.kind === "repay" ? -tokenAmount : tokenAmount
+          // The Avana fee, in the action's own token: a borrow lands net of it, a repayment pays it on top.
+          // As a share of the tokens moved, so "borrow 100 USDC" at 10 bps lands 99.9 whatever USDC's quote is.
+          const feeTokens =
+            args.product === "borrow" && args.amountUsd > 0
+              ? (tokenAmount * boundedFeeUsd(args.feeUsd, args.amountUsd)) / args.amountUsd
+              : 0
+          const signed =
+            args.kind === "deposit" || args.kind === "repay" ? -(tokenAmount + feeTokens) : tokenAmount - feeTokens
           // Affordability: a deposit/repay debit must be backed by an existing authenticated-wallet
           // liquid row holding the tokens it debits. Never fail open when the row is absent: clamping
           // that nonexistent source to zero while crediting the product bucket mints net worth. Tokens,
@@ -1626,7 +1657,7 @@ export const recordTransaction = mutation({
           if (
             signed < 0 &&
             !(args.product === "lend" && args.kind === "deposit") &&
-            (!liquid || liquid.amount + 1e-9 < tokenAmount)
+            (!liquid || liquid.amount + 1e-9 < tokenAmount + feeTokens)
           ) {
             throw codedError("INSUFFICIENT_BALANCE: not enough liquid balance for this action.")
           }
@@ -1641,6 +1672,20 @@ export const recordTransaction = mutation({
             now,
             entryPriceUsd,
           )
+        }
+        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in USDC, else another stablecoin
+        // it holds, as on chain (`lpValueFee`).
+        if (args.product === "borrow" && args.kind !== "borrow" && args.kind !== "repay" && args.kind !== "claim") {
+          const feeUsd = boundedFeeUsd(args.feeUsd, args.amountUsd)
+          if (feeUsd > 0) {
+            for (const assetId of LP_FEE_ASSETS) {
+              const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
+              const priceUsd = (await validatedTokenPriceUsd(ctx, assetId, now)) ?? 1
+              if (!liquid || !(priceUsd > 0) || liquid.amount < feeUsd / priceUsd) continue
+              await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
+              break
+            }
+          }
         }
         if (multiplyDebit) {
           await applyLiquidAssetDelta(

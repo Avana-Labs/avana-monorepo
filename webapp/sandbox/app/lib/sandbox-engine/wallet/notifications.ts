@@ -24,6 +24,7 @@ import {
   getMultiplyMarketById,
   MULTIPLY_MARKET_CATALOG,
 } from "@sandbox/app/lib/multiply-system/catalog"
+import { sandboxLoopMarketHref } from "@sandbox/app/lib/multiply-system/loop-links"
 import {
   criticalOf,
   DIGEST_PERIOD_MS,
@@ -259,7 +260,7 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
         claim: "Rewards claimed",
       }
       const token = names.market("lend", tx.marketSlug) ?? symbolOf(tx.marketSlug)
-      return { category: "earn", title: titles[tx.kind] ?? "Transaction confirmed", body: line(token, amount), href: "/lend" }
+      return { category: "earn", title: titles[tx.kind] ?? "Transaction confirmed", body: line(token, amount), href: "/earn" }
     }
     case "borrow": {
       const titles: Record<string, Phrase> = {
@@ -717,6 +718,12 @@ export const clearAll = mutation({
 export const PREVIEW_CRITICAL_MS = 10 * 60 * 1000
 /** The scripted health a preview shows, so it reads like the real moment (labelled Preview, never stored). */
 export const PREVIEW_HEALTH_FACTOR = 1.08
+/** A loop's page. The Loop market id is `<multiply id>--<debt symbol>`; an id the catalog lost opens the Loop list. */
+function loopHref(multiplyId: string): string {
+  const market = getMultiplyMarketById(multiplyId)
+  return market ? sandboxLoopMarketHref(market.id, market.borrowAsset.symbol) : "/loop"
+}
+
 /** A held token worth less than this is not an opportunity. */
 const IDLE_MIN_USD = 50
 /** A Lend rate below this is not worth suggesting. */
@@ -801,7 +808,7 @@ export function buildDigest(input: DigestInputs): Digest {
 
   for (const tx of input.transactions) {
     if (tx.intentId?.startsWith("seed-")) continue
-    const href = `/transactions/${encodeURIComponent(tx.syntheticTxHash ?? tx.id)}`
+    const href = `/activity/${encodeURIComponent(tx.syntheticTxHash ?? tx.id)}`
     if (tx.status === "pending" && now - tx.at > STUCK_TX_MS) {
       needs.push({ id: `tx-pending:${tx.id}`, kind: "tx-pending", urgency: 70, subject: "", action: tx.kind, href, at: tx.at })
     } else if (tx.status === "failed" && tx.at > since) {
@@ -826,7 +833,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "earn-idle",
       urgency: supplied.has(rate.slug) ? 15 : 25,
       subject: h.symbol.toUpperCase(),
-      href: `/hub/assets/${rate.slug}`,
+      href: `/earn/assets/${rate.slug}`,
       at: now,
       amountUsd: h.valueUsd,
       ratePct: rate.apyPct,
@@ -843,7 +850,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "loop-fit",
       urgency: 20,
       subject: `${loopFit.collateralAsset.symbol}/${loopFit.borrowAsset.symbol}`,
-      href: `/loop/markets/${loopFit.id}`,
+      href: sandboxLoopMarketHref(loopFit.id, loopFit.borrowAsset.symbol),
       at: now,
       // The catalog keeps rates as fractions.
       ratePct: loopFit.economics.estimatedMaxApy * 100,
@@ -855,9 +862,9 @@ export function buildDigest(input: DigestInputs): Digest {
     input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
     input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
   const performers = [
-    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/hub/assets/${s.slug}`, weight: s.valueUsd })),
+    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/earn/assets/${s.slug}`, weight: s.valueUsd })),
     ...input.loops.flatMap((l) =>
-      l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: `/loop/markets/${l.slug}`, weight: l.equityUsd }],
+      l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: loopHref(l.slug), weight: l.equityUsd }],
     ),
   ].filter((p) => p.weight > 0 && Number.isFinite(p.apyPct))
   const best = performers.sort((a, b) => b.apyPct - a.apyPct)[0] ?? null
@@ -873,7 +880,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "rate-move",
       urgency: delta < 0 ? 30 : 20,
       subject: s.subject,
-      href: `/hub/assets/${rate.slug}`,
+      href: `/earn/assets/${rate.slug}`,
       at: now,
       side: "supply",
       ratePct: rate.apyPct,
@@ -988,7 +995,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `loop:${p.marketSlug}`,
       subject: records.names.market("multiply", p.marketSlug) ?? p.marketSlug,
-      href: `/loop/markets/${p.marketSlug}`,
+      href: loopHref(p.marketSlug),
       healthFactor: hf,
       at: p.lastUpdatedAt,
     })

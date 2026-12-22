@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/lend",
+  usePathname: () => "/earn",
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 

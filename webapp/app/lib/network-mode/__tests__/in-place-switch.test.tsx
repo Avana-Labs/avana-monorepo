@@ -31,7 +31,8 @@ vi.mock("@/app/lib/sandbox-mode/reads", () => ({
   getSandboxEngine: () => engine.ready,
   warmSandboxEngine: vi.fn(),
 }))
-vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClient: vi.fn() }))
+// The bell's digest (CriticalMomentBanner, loaded lazily) reads the Sandbox client: none here, so it reads nothing.
+vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClient: vi.fn(), getSandboxConvexClient: () => null }))
 // A switch to Sandbox loads the session providers ahead; the real module brings the Sandbox's engines.
 vi.mock("@/app/lib/sandbox-mode/sandbox-session-providers", () => ({
   SandboxSessionProviders: ({ children }: { children: ReactNode }) => children,

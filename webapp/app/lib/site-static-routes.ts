@@ -11,7 +11,7 @@ export type SiteRoute = {
 export const SITE_STATIC_ROUTES: SiteRoute[] = [
   { route: "", priority: 1.0, indexable: true },
   { route: "/borrow", priority: 0.9, indexable: true },
-  { route: "/lend", priority: 0.85, indexable: true },
+  { route: "/earn", priority: 0.85, indexable: true },
   { route: "/loop", priority: 0.84, indexable: true },
   { route: "/swap", priority: 0.82 },
   { route: "/portfolio", priority: 0.72 },

@@ -7,6 +7,7 @@ import { requireSandboxWallet } from "./auth"
 import { liquidCostAfterMove, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
 import { priceSourceSymbol } from "../priceAliases"
 import { validatedTokenPriceUsd } from "./oraclePrice"
+import { SANDBOX_HUB_DEFICIT_USD } from "@sandbox/app/lib/sandbox-data/hub-deficits"
 
 const SECONDS_PER_YEAR = 365 * 24 * 60 * 60
 const COOLDOWN_MS = 20 * 24 * 60 * 60 * 1000
@@ -40,7 +41,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 250_000,
     hubTailTargetUsd: 30_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 146,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.gho!,
     deficitOffsetUsd: 1_000_000,
     amountInCooldownUsd: 2_500_000,
   },
@@ -61,7 +62,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 100_000,
     hubTailTargetUsd: 15_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 51_371,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.usdc!,
     deficitOffsetUsd: 500_000,
     amountInCooldownUsd: 1_150_000,
   },
@@ -82,7 +83,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 100_000,
     hubTailTargetUsd: 14_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 32_420,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.usdt!,
     deficitOffsetUsd: 400_000,
     amountInCooldownUsd: 980_000,
   },
@@ -106,7 +107,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 150_000,
     hubTailTargetUsd: 10_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 52_973,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.eth!,
     deficitOffsetUsd: 250_000,
     amountInCooldownUsd: 520_000,
   },

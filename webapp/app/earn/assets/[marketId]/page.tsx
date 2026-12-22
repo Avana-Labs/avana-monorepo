@@ -24,13 +24,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getLendMarketDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Earn market · Avana",
+      title: "Earn market",
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
   return buildSeoMetadata({
-    title: `${detail.hero.name} · Avana Earn`,
+    title: `${detail.hero.name} · Earn`,
     description: detail.about.description,
-    path: `/hub/assets/${marketId}`,
+    path: `/earn/assets/${marketId}`,
     index: true,
     keywords: [detail.hero.name, "supply yield", "DeFi lend market"],
   })
@@ -57,7 +57,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     baselinePriceSymbol: detailRaw.hero.symbol,
   })
   const detailWithFeeds = { ...detail, ...feeds }
-  const canonicalUrl = `${SITE_URL}/hub/assets/${marketId}`
+  const canonicalUrl = `${SITE_URL}/earn/assets/${marketId}`
   return (
     <PageTransition>
       <>

@@ -176,7 +176,7 @@ function AssetRowView({
   const router = useRouter()
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
-  const detailHref = row.href ?? `/hub/assets/${marketId}`
+  const detailHref = row.href ?? `/earn/assets/${marketId}`
   const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const morph = useMorphSource({
     href: detailHref,
@@ -225,12 +225,12 @@ function AssetRowView({
             className="block rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
           >
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block break-words">{row.name}</span>
+              <span className="block truncate">{row.name}</span>
             </MorphPart>
           </MarketDetailLink>
         }
         caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
-        // DS1: a long name ("Coinbase Wrapped ETH") wraps on a phone rather than ending in an ellipsis.
+        // DS1: a long name ("Coinbase Wrapped ETH") stays whole on one line; the column widens rather than stack 3 lines.
         wrap
       />
     </td>
@@ -322,10 +322,10 @@ function lendRowMenu(
   detailHref: string,
 ): RowMoreItem[] {
   const debt = wallet.debtIn(symbol)
-  const swap = swapFromHref(symbol, "/lend")
+  const swap = swapFromHref(symbol, "/earn")
   return [
-    { label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/lend" }) },
-    ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/lend") }] : []),
+    { label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/earn" }) },
+    ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/earn") }] : []),
     { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
     ...(swap ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swap }] : []),
   ]

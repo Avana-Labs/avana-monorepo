@@ -6,7 +6,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: router.push, replace: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/lend",
+  usePathname: () => "/earn",
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
@@ -90,7 +90,7 @@ describe("Lend table on phones", () => {
     const { table } = renderTable()
     const apy = table.querySelectorAll("tbody tr:first-child td")[2]
     if (apy) fireEvent.click(apy)
-    expect(router.push).toHaveBeenCalledWith("/hub/assets/usdc", expect.anything())
+    expect(router.push).toHaveBeenCalledWith("/earn/assets/usdc", expect.anything())
   })
 })
 

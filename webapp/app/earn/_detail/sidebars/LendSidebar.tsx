@@ -38,7 +38,7 @@ export function LendSidebar({ detail, className }: Props) {
 /** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
 function LendActionRail({ detail, className }: Props) {
   const marketId = detail.row.marketId
-  const closeHref = `/hub/assets/${marketId}`
+  const closeHref = `/earn/assets/${marketId}`
   const [tab, setTab] = useDetailRailTab<SidebarTab>("deposit", LEND_TAB_IDS)
   // A row read before its asset is hydrated has no symbol yet: the loading card then shows no token.
   const symbol = (detail.row.asset as { symbol?: string } | undefined)?.symbol

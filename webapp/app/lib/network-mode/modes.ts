@@ -156,9 +156,9 @@ const MODE_SCOPED_ROUTES = [
   "/actions/",
   "/borrow/assets/",
   "/borrow/collateral/",
-  "/hub/assets/",
+  "/earn/assets/",
   "/loop/markets/",
-  "/transactions/",
+  "/activity/",
 ]
 
 /**
@@ -171,8 +171,8 @@ export function networkSwitchDestination(pathname: string, target: NetworkModeId
   if (target === "sandbox" && (pathname === "/onboarding" || pathname.startsWith("/onboarding/"))) return "/"
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
   // A market of one deployment opens its product's list in the new mode, so the user stays where they were. A Hub
-  // asset (/hub/assets/<id>) is listed on Earn, at /lend.
-  const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap|hub)\b/)?.[1]
-  if (product === "hub") return "/lend"
+  // asset (/earn/assets/<id>) and a deposit (/actions/lend/...) are listed on Earn, at /earn.
+  const product = pathname.match(/^\/(?:actions\/)?(lend|earn|borrow|loop|umbrella|swap)\b/)?.[1]
+  if (product === "lend") return "/earn"
   return product ? `/${product}` : "/portfolio"
 }

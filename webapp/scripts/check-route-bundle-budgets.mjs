@@ -18,13 +18,13 @@ const KiB = 1024
 
 /** Page entry (relative to app/) → max first-load gzip bytes. Measured value in the comment. */
 export const ROUTE_BUDGETS = {
-  "lend/page": 430 * KiB, // 414
+  "earn/page": 430 * KiB, // 414 (as lend/page; Earn moved to /earn on 22 Dec 2026)
   "borrow/page": 430 * KiB, // 416
   // Not measured yet: set at the old Portfolio page it replaced (443 KiB); lower after the first build.
   "portfolio/page": 460 * KiB,
   "swap/page": 540 * KiB, // 520 on CI (3 Dec 2026, was 414); back toward 430 is open work
   "ask/page": 265 * KiB, // 256 on CI (3 Dec 2026, was 230); back toward 245 is open work
-  "hub/assets/[marketId]/page": 485 * KiB, // 467
+  "earn/assets/[marketId]/page": 485 * KiB, // 467
   "borrow/collateral/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
   // 560 on CI (3 Dec 2026, was 451); back toward 465 is open work. The Loop action client loads dynamically, outside

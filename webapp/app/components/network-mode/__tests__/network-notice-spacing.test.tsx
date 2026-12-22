@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const nav = vi.hoisted(() => ({ pathname: "/lend" }))
+const nav = vi.hoisted(() => ({ pathname: "/earn" }))
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
   sessionStorage.clear()
   localStorage.clear()
-  nav.pathname = "/lend"
+  nav.pathname = "/earn"
 })
 
 afterEach(() => {
@@ -51,7 +51,7 @@ describe("the gap under the network notice", () => {
   )
 
   // MB3: on a phone the market lists' hero figures sat ~60px under the strip.
-  it.each(["/lend", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
+  it.each(["/earn", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
     nav.pathname = pathname
     renderSlot("sandbox")
     const names = screen.getByTestId("network-notice-slot").className.split(/\s+/)

@@ -8,8 +8,8 @@ describe("takePageBeforeOnboarding", () => {
   afterEach(() => window.sessionStorage.clear())
 
   it("returns the page the Sepolia switch left, once (#3: back to Sandbox from /lend went home)", () => {
-    window.sessionStorage.setItem(KEY, "/lend?tab=markets")
-    expect(takePageBeforeOnboarding()).toBe("/lend?tab=markets")
+    window.sessionStorage.setItem(KEY, "/earn?tab=markets")
+    expect(takePageBeforeOnboarding()).toBe("/earn?tab=markets")
     expect(takePageBeforeOnboarding()).toBe("/")
   })
 

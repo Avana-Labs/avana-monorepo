@@ -203,7 +203,7 @@ export function NetworkNoticeSlot({
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
   // MB3: below md the market lists (Earn, Borrow, Loop) open on their hero figures, which read as floating ~60px under
   // the strip; there the gap is 16px, and the page's own 24px top padding makes 40px. From md every page keeps 64px.
-  const listPage = /^\/(lend|borrow|loop)\/?$/.test(pathname)
+  const listPage = /^\/(earn|borrow|loop)\/?$/.test(pathname)
   return (
     <>
       {walletNotice}

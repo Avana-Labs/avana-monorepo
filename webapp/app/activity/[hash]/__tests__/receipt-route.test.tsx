@@ -140,7 +140,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe("/transactions/[hash] in Sandbox", () => {
+describe("/activity/[hash] in Sandbox", () => {
   it("renders the Sandbox engine's stored receipt, with no explorer button", async () => {
     state.sandboxRow = {
       at: 1_700_000_000_000,
@@ -168,7 +168,7 @@ describe("/transactions/[hash] in Sandbox", () => {
       rateLabel: "Borrow APR",
       rateValue: "5.20%",
       hash: "sim-multiply-multiply-abc",
-      hashHref: "/transactions/sim-multiply-multiply-abc",
+      hashHref: "/activity/sim-multiply-multiply-abc",
       compact: true,
     })
     await renderPage("sim-multiply-multiply-abc")
@@ -196,7 +196,7 @@ describe("/transactions/[hash] in Sandbox", () => {
   })
 })
 
-describe("/transactions/[hash] on a chain", () => {
+describe("/activity/[hash] on a chain", () => {
   it("reads a mined deposit from the RPC and opens it on Etherscan with a brand button", async () => {
     state.mode = "ethereum-sepolia"
     state.deployments = [{ chainId: 11155111, explorerUrl: "https://sepolia.etherscan.io" }]

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const nav = vi.hoisted(() => ({
-  pathname: "/lend",
+  pathname: "/earn",
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() },
 }))
 
@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
   sessionStorage.clear()
   document.cookie = "avana_network_mode=; max-age=0; path=/"
-  nav.pathname = "/lend"
+  nav.pathname = "/earn"
   nav.router.push.mockReset()
   nav.router.refresh.mockReset()
   resetOnboardingAfterSwitchForTests()

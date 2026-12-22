@@ -42,7 +42,7 @@ afterEach(() => {
 })
 
 describe("ProductRuntimeProviders for guests", () => {
-  it.each(["/borrow/collateral/usdc-usdt", "/borrow/assets/usdc", "/hub/assets/usdc"])("keeps the page mounted across the desktop breakpoint on %s", async (pathname) => {
+  it.each(["/borrow/collateral/usdc-usdt", "/borrow/assets/usdc", "/earn/assets/usdc"])("keeps the page mounted across the desktop breakpoint on %s", async (pathname) => {
     state.pathname = pathname
     const { rerender } = render(<ProductRuntimeProviders><p>page</p></ProductRuntimeProviders>)
     const page = await screen.findByText("page")
@@ -60,7 +60,7 @@ describe("ProductRuntimeProviders for guests", () => {
     expect(screen.getByText("page")).toBeInTheDocument()
   })
 
-  it.each(["/borrow", "/lend", "/borrow/collateral/usdc-usdt", "/borrow/assets/usdc", "/hub/assets/usdc"])("mounts only live public prices on %s", async (pathname) => {
+  it.each(["/borrow", "/earn", "/borrow/collateral/usdc-usdt", "/borrow/assets/usdc", "/earn/assets/usdc"])("mounts only live public prices on %s", async (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
     expect(await screen.findByTestId("public-prices")).toHaveTextContent("page")
@@ -73,7 +73,7 @@ describe("ProductRuntimeProviders for guests", () => {
     expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
   })
 
-  it.each(["/borrow", "/borrow/collateral/usdc-usdt", "/hub/assets/usdc"])("keeps the signed-in session on %s", async (pathname) => {
+  it.each(["/borrow", "/borrow/collateral/usdc-usdt", "/earn/assets/usdc"])("keeps the signed-in session on %s", async (pathname) => {
     state.pathname = pathname
     state.isSignedIn = true
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
@@ -85,18 +85,18 @@ describe("ProductRuntimeProviders for guests", () => {
 // The session's code starts loading as the layout's code runs only where the page mounts it whoever the visitor is:
 // a guest's Borrow, Earn or Ask page in a chain mode never runs it, and must not download it.
 describe("where the session's code starts loading with the page", () => {
-  it.each(["/", "/borrow", "/hub/assets/usdc", "/ask", "/support-center"])("starts on every Sandbox page (%s)", (pathname) => {
+  it.each(["/", "/borrow", "/earn/assets/usdc", "/ask", "/support-center"])("starts on every Sandbox page (%s)", (pathname) => {
     expect(mountsSessionAtOnce(pathname, true)).toBe(true)
   })
 
-  it.each(["/loop", "/swap", "/portfolio", "/actions/lend/deposit", "/transactions/abc"])(
+  it.each(["/loop", "/swap", "/portfolio", "/actions/lend/deposit", "/activity/abc"])(
     "starts in a chain mode on %s, which has no guest view",
     (pathname) => {
       expect(mountsSessionAtOnce(pathname, false)).toBe(true)
     },
   )
 
-  it.each(["/", "/borrow", "/borrow/collateral/usdc-usdt", "/lend", "/ask", "/support-center"])(
+  it.each(["/", "/borrow", "/borrow/collateral/usdc-usdt", "/earn", "/ask", "/support-center"])(
     "waits for the render in a chain mode on %s",
     (pathname) => {
       expect(mountsSessionAtOnce(pathname, false)).toBe(false)

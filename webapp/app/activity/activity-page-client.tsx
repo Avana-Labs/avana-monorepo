@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import {
   activityRowTitle,
@@ -22,12 +23,16 @@ import {
   type MarketFilterState,
 } from "@/app/lib/markets/filters"
 import { PAGE_TITLE_CLASS, TAB_CLASS, TAB_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { cn } from "@/lib/utils"
+import { RewardsHistoryList } from "./rewards-history-list"
 
 /** The full page's rows a page. */
 export const ACTIVITY_PAGE_ROWS = 20
 
 export type ActivityFilterId = "all" | "swap" | "lend" | "borrow" | "loop" | "umbrella" | "rewards"
+const ACTIVITY_FILTER_IDS: readonly ActivityFilterId[] = ["all", "swap", "lend", "borrow", "loop", "umbrella", "rewards"]
 
 /** Loop actions are Borrow-product rows named by their kind. */
 const LOOP_KINDS: ReadonlySet<string> = new Set(["loop", "deleverage", "closeLoop", "close"])
@@ -82,7 +87,20 @@ const NO_ROWS: readonly PortfolioActivityRow[] = []
 export function ActivityPageClient() {
   const { t } = useTranslation()
   const { rows, walletId } = useSessionActivityRows()
-  const [tab, setTab] = useState<ActivityFilterId>("all")
+  const rewardsWallet = useRewardsWallet()
+  // The address can open a tab (/activity?tab=rewards, where the Rewards page's old History tab lands); a tap keeps
+  // the address in step without a server round trip.
+  const searchParams = useSearchParams()
+  const [tab, setTabState] = useState<ActivityFilterId>(
+    () => ACTIVITY_FILTER_IDS.find((id) => id === searchParams.get("tab")) ?? "all",
+  )
+  const setTab = useCallback((next: ActivityFilterId) => {
+    setTabState(next)
+    const url = new URL(window.location.href)
+    if (next === "all") url.searchParams.delete("tab")
+    else url.searchParams.set("tab", next)
+    window.history.replaceState(window.history.state, "", url)
+  }, [])
   const [filters, setFilters] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
   const [search, setSearch] = useState("")
   const [feedRows, setFeedRows] = useState<readonly PortfolioActivityRow[]>(NO_ROWS)
@@ -137,42 +155,60 @@ export function ActivityPageClient() {
           tabClassName={TAB_CLASS}
         />
       </div>
-      <MarketFiltersBar
-        items={filterItems}
-        value={filters}
-        onChange={setFilters}
-        marketOptions={actionOptions}
-        assetOptions={assetOptions}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t("Search activity")}
-        showChains={false}
-        marketsTitle="Actions"
-      />
-      <div className="overflow-hidden rounded-radius-md border border-border">
-        <RecentActivity
-          rows={rows}
-          walletId={walletId}
-          pageSize={ACTIVITY_PAGE_ROWS}
-          filter={rowFilter}
-          groupByDate
-          onFeedRows={onFeedRows}
-          emptyState={
-            feedRows.length > 0 ? (
-              <MarketFiltersEmptyState
-                message={t("No activity matches these filters.")}
-                onClear={() => {
-                  setFilters(EMPTY_MARKET_FILTERS)
-                  setSearch("")
-                  setTab("all")
-                }}
-              />
-            ) : (
-              <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No recent activity.")}</p>
-            )
-          }
+      {tab === "rewards" ? (
+        // Rewards: the wallet's AVA history (moved here from the Rewards page), in the feed's rows; its filters name
+        // transactions, so they stay off.
+        <div className="overflow-hidden rounded-radius-md border border-border">
+          {!rewardsWallet ? (
+            <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
+              {t("Connect a wallet to see your AVA history.")}
+            </p>
+          ) : hasConvexClient ? (
+            <RewardsHistoryList wallet={rewardsWallet} pageSize={ACTIVITY_PAGE_ROWS} />
+          ) : (
+            <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Not available")}</p>
+          )}
+        </div>
+      ) : (
+        <>
+        <MarketFiltersBar
+          items={filterItems}
+          value={filters}
+          onChange={setFilters}
+          marketOptions={actionOptions}
+          assetOptions={assetOptions}
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={t("Search activity")}
+          showChains={false}
+          marketsTitle="Actions"
         />
-      </div>
+        <div className="overflow-hidden rounded-radius-md border border-border">
+          <RecentActivity
+            rows={rows}
+            walletId={walletId}
+            pageSize={ACTIVITY_PAGE_ROWS}
+            filter={rowFilter}
+            groupByDate
+            onFeedRows={onFeedRows}
+            emptyState={
+              feedRows.length > 0 ? (
+                <MarketFiltersEmptyState
+                  message={t("No activity matches these filters.")}
+                  onClear={() => {
+                    setFilters(EMPTY_MARKET_FILTERS)
+                    setSearch("")
+                    setTab("all")
+                  }}
+                />
+              ) : (
+                <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No recent activity.")}</p>
+              )
+            }
+          />
+        </div>
+        </>
+      )}
     </section>
   )
 }

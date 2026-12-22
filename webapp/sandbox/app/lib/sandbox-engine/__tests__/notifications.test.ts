@@ -480,7 +480,7 @@ describe("buildDigest", () => {
     expect(d.critical).toMatchObject({ subject: "WBTC/USDC" })
     expect(d.critical?.preview).toBeUndefined()
     expect(d.watch.map((w) => w.kind)).toContain("earn-idle")
-    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/hub/assets/usdt")
+    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/assets/usdt")
   })
 
   it("follows a per-position alert level, and previews the riskiest position on demand", () => {

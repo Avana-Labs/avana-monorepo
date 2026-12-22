@@ -64,7 +64,7 @@ describe("rewards quests", () => {
     expect(byId([], "pledge-uniswap-v3-position")).toMatchObject({ status: "available", cta: "Pledge" })
     expect(byId(["first-borrow"], "first-borrow")).toMatchObject({ status: "claimed", cta: "Earned" })
     expect(byId(["first-borrow"], "first-repay")).toMatchObject({ status: "available" })
-    expect(questHref("first-lend-deposit")).toBe("/lend")
+    expect(questHref("first-lend-deposit")).toBe("/earn")
     expect(questHref("first-borrow")).toBe("/borrow")
   })
 

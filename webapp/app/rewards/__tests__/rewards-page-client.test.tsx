@@ -178,16 +178,6 @@ describe("Rewards in Sandbox", () => {
     }
   })
 
-  it("lists the points history and never asks for a wallet", () => {
-    renderPage("history")
-    expect(screen.queryByText(/Connect a wallet/)).toBeNull()
-    expect(screen.getByText("Fees paid")).toBeInTheDocument()
-    // A quest row names its quest, not just "Quest".
-    expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
-    expect(screen.queryByText("Quest")).toBeNull()
-    expect(screen.getByText("+41 AVA")).toBeInTheDocument()
-  })
-
   it("shows the Sandbox referral link, the invited friends and what they did", async () => {
     renderPage("referral")
     expect(screen.queryByText(/Connect a wallet/)).toBeNull()
@@ -215,13 +205,13 @@ describe("Rewards in Sandbox", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Leaderboard" }))
     expect(selected()).toBe("Leaderboard")
     // A link to another tab while the tapped one shows: the address wins.
-    state.params = new URLSearchParams("tab=history")
+    state.params = new URLSearchParams("tab=rewards")
     page.rerender(
       <DisplayPreferencesProvider>
         <RewardsPageClient />
       </DisplayPreferencesProvider>,
     )
-    expect(selected()).toBe("History")
+    expect(selected()).toBe("Season 1")
     state.params = new URLSearchParams("tab=referral")
     page.rerender(
       <DisplayPreferencesProvider>
@@ -254,12 +244,9 @@ describe("Rewards leaderboard on a chain", () => {
 })
 
 describe("Rewards on a chain without a sign-in", () => {
-  it("still asks for a wallet for the history and the invite link", () => {
+  it("still asks for a wallet for the invite link", () => {
     state.sandbox = false
     state.reads = {}
-    renderPage("history")
-    expect(screen.getByText("Connect a wallet to see your AVA history.")).toBeInTheDocument()
-    cleanup()
     renderPage("referral")
     expect(screen.getByText("Connect a wallet to get your invite link.")).toBeInTheDocument()
   })
@@ -292,7 +279,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(balance.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it.each(["referral", "leaderboard", "history"])("keeps the balance the only large figure on the %s tab", async (tab) => {
+  it.each(["referral", "leaderboard"])("keeps the balance the only large figure on the %s tab", async (tab) => {
     const { container } = renderPage(tab)
     if (tab === "referral") await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     const figures = largeFigures(container)
@@ -304,7 +291,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
   it("draws the tabs at 17px/18px normal, muted until chosen", () => {
     renderPage()
     const tabs = within(screen.getByRole("tablist", { name: "Rewards tabs" })).getAllByRole("tab")
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Season 1", "Referral", "Leaderboard", "History"])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Season 1", "Referral", "Leaderboard"])
     for (const tab of tabs) {
       const classes = classesOf(tab)
       expect(classes).toEqual(expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]))
@@ -339,18 +326,6 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(rows).toHaveLength(2)
     for (const row of rows) expect(classesOf(row)).toContain("h-[66px]")
     expect(classesOf(rows[1])).toContain("text-brand")
-  })
-
-  it("lists the history in 66px rows of 15px text, with an h-7 13px Load more that is not brand", () => {
-    state.historyStatus = "CanLoadMore"
-    renderPage("history")
-    const table = screen.getByRole("table")
-    expect(classesOf(table)).toContain("text-[15px]")
-    expect(classesOf(within(table).getAllByRole("row")[0])).toContain("h-[34px]")
-    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-[66px]")
-    const more = classesOf(screen.getByRole("button", { name: "Load more" }))
-    expect(more).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
-    expect(more).not.toContain("bg-brand")
   })
 
   it("sets the referral panel on the scale: a 17px/18px title, 12px labels over 20px counts, an h-7 13px Copy link, 66px rows", async () => {

@@ -19,7 +19,7 @@ describe("activity receipt links", () => {
 
   it("opens every Sandbox row in the in-app receipt", () => {
     expect(activityReceiptLink("sim-key/456", { sandbox: true, explorerBase: null })).toEqual({
-      href: "/transactions/sim-key%2F456",
+      href: "/activity/sim-key%2F456",
       external: false,
     })
     expect(activityReceiptLink(MINED, { sandbox: true, explorerBase: "https://sepolia.etherscan.io" })).toEqual({
@@ -29,7 +29,7 @@ describe("activity receipt links", () => {
   })
 
   it("opens a mined hash in the in-app receipt in a chain mode, with or without an explorer", () => {
-    const inApp = { href: `/transactions/${MINED.toLowerCase()}`, external: false }
+    const inApp = { href: `/activity/${MINED.toLowerCase()}`, external: false }
     expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: "https://sepolia.etherscan.io" })).toEqual(inApp)
     // Anvil has no explorer; its receipt page still reads the chain.
     expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: null })).toEqual(inApp)

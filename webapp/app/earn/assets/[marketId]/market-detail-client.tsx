@@ -8,7 +8,7 @@ import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
-import { LendHero, LendHeroIdentity, LendHeroLinks, LendSidebar } from "@/app/lend/_detail"
+import { LendHero, LendHeroIdentity, LendHeroLinks, LendSidebar } from "@/app/earn/_detail"
 import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -88,13 +88,13 @@ export function LendMarketDetailClient({ detail }: Props) {
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
 
-  const closeHref = `/hub/assets/${marketId}`
+  const closeHref = `/earn/assets/${marketId}`
 
   // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
     <DetailPageFrame
       crumbLabel={t("Earn")}
-      crumbHref="/lend"
+      crumbHref="/earn"
       name={detail.hero.name}
       identity={<LendHeroIdentity detail={detail} className="pb-0" />}
       crumbLinks={<LendHeroLinks detail={detail} />}

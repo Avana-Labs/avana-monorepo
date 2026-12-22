@@ -29,10 +29,8 @@ export function panelAddress(address: string): string {
   return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address
 }
 
-/** Recent activity's full list: Portfolio's Activity rail. */
-export const ACCOUNT_ACTIVITY_HREF = "/portfolio#portfolio2-activity-title"
-/** View portfolio. */
-export const ACCOUNT_PORTFOLIO_HREF = "/portfolio"
+/** View activity: the full Activity page (Josue, 22 Dec 2026). */
+export const ACCOUNT_ACTIVITY_HREF = "/activity"
 /** Ethereum and Base mainnet: every other chain the app is built for is a test network. */
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
@@ -87,7 +85,7 @@ function useLeaveSandbox(): () => void {
 /**
  * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
  * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
- * three across; View portfolio; then the last eight rows of Activity and View all activity. The value and the rows read
+ * three across; View activity; then the last eight rows of Activity. The value and the rows read
  * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
  * panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it.
  */
@@ -253,8 +251,8 @@ function AccountPanelBody({
       </ul>
       <div className="px-4 pt-2">
         <Button asChild variant="secondary" className="h-8 w-full gap-1.5 text-[13px]">
-          <Link href={ACCOUNT_PORTFOLIO_HREF} prefetch={false} onClick={onClose}>
-            <span>{t("View portfolio")}</span>
+          <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose}>
+            <span>{t("View activity")}</span>
             <ArrowRight aria-hidden />
           </Link>
         </Button>
@@ -265,14 +263,6 @@ function AccountPanelBody({
           {t("Recent activity")}
         </h3>
         <div ref={activitySlot} data-account-slot="activity" />
-        <div className="px-4 pt-2.5">
-          <Button asChild variant="secondary" size="sm" className="gap-1.5 px-3">
-            <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose}>
-              <span>{t("View all activity")}</span>
-              <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        </div>
       </section>
     </div>
   )

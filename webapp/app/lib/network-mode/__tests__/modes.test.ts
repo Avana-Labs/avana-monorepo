@@ -107,13 +107,13 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
     expect(networkSwitchDestination("/borrow/collateral/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
-    expect(networkSwitchDestination("/hub/assets/usdc", "sandbox")).toBe("/lend")
+    expect(networkSwitchDestination("/earn/assets/usdc", "sandbox")).toBe("/earn")
     expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
     // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
-    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")
-    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/portfolio")
+    expect(networkSwitchDestination(`/activity/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")
+    expect(networkSwitchDestination("/activity/sim_lend_abc123", "anvil")).toBe("/portfolio")
   })
 
   // UX10 (Josue, 5 Dec): Sandbox picked on the testnet's onboarding stayed on it, and the page switched back to Anvil.

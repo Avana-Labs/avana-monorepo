@@ -312,7 +312,7 @@ describe("account panel total", () => {
   it.each([false, true])(
     "draws the same total and rows on /portfolio, /lend and /umbrella (Sandbox: %s)",
     (sandbox) => {
-      const shown = ["/portfolio", "/lend", "/umbrella"].map((pathname) => {
+      const shown = ["/portfolio", "/earn", "/umbrella"].map((pathname) => {
         state.pathname = pathname
         state.sandbox = sandbox
         const { value, activity, list } = slots()

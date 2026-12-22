@@ -39,7 +39,7 @@ export default function NotFound() {
               <Link href="/borrow" className="text-sm font-medium text-foreground transition hover:text-brand-readable">
                 Borrow
               </Link>
-              <Link href="/lend" className="text-sm font-medium text-foreground transition hover:text-brand-readable">
+              <Link href="/earn" className="text-sm font-medium text-foreground transition hover:text-brand-readable">
                 Earn
               </Link>
               <Link

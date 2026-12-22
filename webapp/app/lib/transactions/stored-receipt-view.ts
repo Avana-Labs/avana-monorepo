@@ -4,7 +4,7 @@ import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { formatDisplayDate, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { formatDisplayDate, formatMultiple, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { mapSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
@@ -248,7 +248,7 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
       amountRowLabel: kind === "deleverage" ? "Debt repaid" : verb,
       amountLabel: formatActionUsd(usd, { exact: true }),
       ...(kind !== "close" && typeof leverage === "number" && Number.isFinite(leverage) && leverage >= 1
-        ? { rateLabel: "Leverage", rateValue: `${leverage.toFixed(2)}x` }
+        ? { rateLabel: "Leverage", rateValue: formatMultiple(leverage) }
         : {}),
       ...(kind === "close" && pairLabel ? { walletReceives: `${pairLabel} LP` } : {}),
     }

@@ -15,8 +15,8 @@ export type HeaderNavLink = {
 /** The desktop header's menu, left to right. Every item looks the same: Ask AI is a plain item too. */
 export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
   { href: "/", label: "Trade", alsoActiveOn: ["/swap"] },
-  // Also current on a Hub asset's page (/hub/assets/<id>), Earn's detail page.
-  { href: "/lend", label: "Earn", alsoActiveOn: ["/hub"] },
+  // Also current on a Hub asset's page (/earn/assets/<id>), Earn's detail page.
+  { href: "/earn", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/loop", label: "Loop" },
   // Also current at /dashboard, the old address next.config.mjs rewrites to the Portfolio.
