@@ -246,6 +246,11 @@ export function NotificationsPanel({
           <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Connect a wallet to see what needs you.")}</p>
         ) : digest === undefined ? (
           <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Loading…")}</p>
+        ) : digest === null ? (
+          // The read failed (S7-69): never "Nothing needs you right now" for a wallet that may be near liquidation.
+          <p role="status" data-testid="notifications-failed" className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">
+            {t("Notifications did not load. Try again in a moment.")}
+          </p>
         ) : (
           <>
             <div data-testid="notifications-brief" className="px-4 pb-4 pt-2">

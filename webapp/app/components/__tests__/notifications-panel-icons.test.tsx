@@ -5,7 +5,7 @@ import { NotificationsPanel } from "@/app/components/site-chrome/notifications-p
 import { stillDismissed } from "@/app/components/site-chrome/critical-moment-banner"
 
 const setPositionAlert = vi.fn()
-let digest: Digest
+let digest: Digest | null
 
 vi.mock("@/app/components/site-chrome/use-notification-digest", () => ({
   useNotificationDigest: () => ({
@@ -53,6 +53,15 @@ describe("NotificationsPanel", () => {
     fireEvent.click(within(items[0]!).getByRole("radio", { name: /2\.00/ }))
     expect(setPositionAlert).toHaveBeenCalledWith("market:wbtc-usdc", 2)
     expect(screen.queryAllByTestId("notification-icon-glyph").length).toBeLessThan(3)
+  })
+
+  // S7-69: a failed read fell into the empty digest's branch and told the wallet that nothing was wrong.
+  it("says the read failed, never that nothing needs the visitor", () => {
+    digest = null
+    render(<NotificationsPanel onClose={() => {}} />)
+    expect(screen.getByTestId("notifications-failed").textContent).toBe("Notifications did not load. Try again in a moment.")
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull()
+    expect(screen.queryByTestId("notifications-brief")).toBeNull()
   })
 
   it("stays short when nothing needs the visitor", () => {
