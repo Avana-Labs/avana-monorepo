@@ -99,12 +99,13 @@ const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 export const LOOP_COLUMN_CLASS = {
   // From lg every column has a measured width, so no auto column soaks up the spare room (a ~150px hole opened
   // between Borrowable and Max multiple). Collateral gets the most, as the pair name plus CF is the widest content.
-  collateral: "sm:w-[34%] md:w-[30%] lg:w-[22%]",
-  deposit: "hidden lg:table-column lg:w-[12%]",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[16%]",
-  leverage: "hidden sm:table-column lg:w-[11%]",
+  // Utilization's column shows from md, with its cells: hidden until xl, its ring sat under the Loop button at 1024.
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-[21%] xl:w-[22%]",
+  deposit: "hidden lg:table-column lg:w-[11%] xl:w-[12%]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[15%]",
+  leverage: "hidden sm:table-column lg:w-[10%] xl:w-[11%]",
   netApy: "w-[116px] sm:w-auto lg:w-[10%]",
-  utilization: "hidden xl:table-column xl:w-[13%]",
+  utilization: "hidden md:table-column lg:w-[12%]",
   action: "hidden lg:table-column lg:w-[150px]",
 } as const
 

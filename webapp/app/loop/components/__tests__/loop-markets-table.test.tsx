@@ -172,8 +172,13 @@ describe("Loop markets table columns and row action", () => {
       LOOP_COLUMN_CLASS.action,
     ])
     // From lg every data column has its own width (no auto column soaks up the spare room), and they add up to the
-    // table minus the index and the px action column, so the gaps between columns stay even.
-    const pct = (className: string) => Number(/\b(?:lg|xl):w-\[(\d+)%\]/.exec(className)?.[1] ?? 0)
+    // table minus the index and the px action column, so the gaps between columns stay even: at lg (a 1000px table
+    // on a 1024 screen) and at xl (1120px). A breakpoint without its own width keeps the one below it.
+    const pct = (className: string, at: "lg" | "xl") => {
+      const xl = /\bxl:w-\[(\d+)%\]/.exec(className)?.[1]
+      const lg = /\blg:w-\[(\d+)%\]/.exec(className)?.[1]
+      return Number((at === "xl" ? (xl ?? lg) : lg) ?? 0)
+    }
     const data = [
       LOOP_COLUMN_CLASS.collateral,
       LOOP_COLUMN_CLASS.deposit,
@@ -182,9 +187,15 @@ describe("Loop markets table columns and row action", () => {
       LOOP_COLUMN_CLASS.netApy,
       LOOP_COLUMN_CLASS.utilization,
     ]
-    for (const column of data) expect(pct(column)).toBeGreaterThan(0)
-    const used = (data.map(pct).reduce((sum, width) => sum + width, 0) / 100) * 1120 + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
-    expect(Math.abs(used - 1120)).toBeLessThanOrEqual(24)
+    for (const [at, table] of [["lg", 1000], ["xl", 1120]] as const) {
+      for (const column of data) expect(pct(column, at)).toBeGreaterThan(0)
+      const share = data.reduce((sum, column) => sum + pct(column, at), 0) / 100
+      const used = share * table + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
+      expect(used).toBeLessThanOrEqual(table)
+      expect(table - used).toBeLessThanOrEqual(24)
+    }
+    // Utilization's column shows with its cells (md), so its ring never spills under the Loop button.
+    expect(LOOP_COLUMN_CLASS.utilization).toMatch(/^hidden md:table-column\b/)
     // The action column, and its header, show from lg with the figure columns; the header row ends on it.
     expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
     const lastHeader = container.querySelector("thead tr")!.lastElementChild!
