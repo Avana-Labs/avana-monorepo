@@ -1184,7 +1184,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} مراكز",
   "{count} rewards": "{count} مكافآت",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} مكتمل",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1ي",
+  "1W": "1أ",
+  "1M": "1ش",
+  "3M": "3ش",
+  "1Y": "1س",
   "30 Days": "30 يومًا",
   "90 Days": "90 يومًا",
   "A position is near liquidation (health factor {hf}).": "أحد المراكز قريب من التصفية (عامل السلامة {hf}).",

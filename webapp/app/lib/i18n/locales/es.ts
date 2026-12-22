@@ -1529,7 +1529,12 @@ const dict: TranslationDictionary = {
     "El valor de tu colateral menos lo que debes: el capital que esta pestaña añade a tu cartera",
   "Your exposure by asset": "Tu exposición por activo",
   "Your Portfolio": "Tu cartera",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
   "1D": "1D",
+  "1W": "1S",
+  "1M": "1M",
+  "3M": "3M",
+  "1Y": "1A",
   CF: "CF",
   "Liq.": "Liq.",
   LT: "LT",

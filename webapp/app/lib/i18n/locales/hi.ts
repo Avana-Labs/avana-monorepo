@@ -1193,7 +1193,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} पोज़िशन",
   "{count} rewards": "{count} रिवॉर्ड्स",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} पूर्ण",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1दि",
+  "1W": "1स",
+  "1M": "1मा",
+  "3M": "3मा",
+  "1Y": "1व",
   "30 Days": "30 दिन",
   "90 Days": "90 दिन",
   "A position is near liquidation (health factor {hf}).": "एक पोज़िशन लिक्विडेशन के करीब है (हेल्थ फैक्टर {hf})।",

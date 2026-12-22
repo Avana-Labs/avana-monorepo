@@ -1475,7 +1475,12 @@ const dict: TranslationDictionary = {
   "Your exposure by asset": "Sua exposição por ativo",
   "Your Portfolio": "Sua carteira",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} alcançado",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
   "1D": "1D",
+  "1W": "1S",
+  "1M": "1M",
+  "3M": "3M",
+  "1Y": "1A",
   CF: "CF",
   HF: "HF",
   "Liq.": "Liq.",

@@ -1214,7 +1214,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} позиций",
   "{count} rewards": "{count} наград",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} выполнено",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1Д",
+  "1W": "1Н",
+  "1M": "1М",
+  "3M": "3М",
+  "1Y": "1Г",
   "30 Days": "30 дней",
   "90 Days": "90 дней",
   "A position is near liquidation (health factor {hf}).": "Позиция близка к ликвидации (health factor {hf}).",

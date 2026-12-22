@@ -1209,7 +1209,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} posisi",
   "{count} rewards": "{count} hadiah",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} tercapai",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1H",
+  "1W": "1M",
+  "1M": "1B",
+  "3M": "3B",
+  "1Y": "1T",
   "30 Days": "30 Hari",
   "90 Days": "90 Hari",
   "A position is near liquidation (health factor {hf}).": "Sebuah posisi mendekati likuidasi (faktor kesehatan {hf}).",
