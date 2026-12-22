@@ -193,7 +193,7 @@ const RATE_UNITS_PER_BPS = 10;
 export const roundBps = (bps: number): number => Math.round(bps * RATE_UNITS_PER_BPS) / RATE_UNITS_PER_BPS;
 
 /** `⌊amount × bps / 10⁴⌋` for a rate that may carry a tenth of a bps; the same units as before for a whole rate. */
-export function feeOfAmount(amount: bigint, bps: number): bigint {
+function feeOfAmount(amount: bigint, bps: number): bigint {
   return (amount * BigInt(Math.round(bps * RATE_UNITS_PER_BPS))) / BigInt(10_000 * RATE_UNITS_PER_BPS);
 }
 

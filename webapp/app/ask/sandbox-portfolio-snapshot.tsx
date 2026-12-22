@@ -179,7 +179,7 @@ export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnaps
 const PERSONAL = /\b(?:i|i['\u2019]?(?:m|ve|d|ll)|my|mine|me|our|we|it|that|pledge|borrow|repay|withdraw|loops?|deleverage|unstake|lps?|portfolio|position|collateral)\b|[\u0370-\uffff]/i
 
 /** How long a question about the wallet waits for positions that are still loading. */
-export const SNAPSHOT_WAIT_MS = 6_000
+const SNAPSHOT_WAIT_MS = 6_000
 
 /**
  * The asker's positions for this question. Just after the page opens they are still being read: a question about them

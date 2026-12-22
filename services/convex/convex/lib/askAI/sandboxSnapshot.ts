@@ -201,13 +201,13 @@ function positionsOf(snapshot: SandboxSnapshot) {
 }
 
 /** The LPs an answer lists by name; the totals count every one. */
-export const PLEDGEABLE_ROWS = 20
+const PLEDGEABLE_ROWS = 20
 
 /**
  * The wallet's unpledged LPs, largest first: what "which LPs can I pledge" lists and what "how much can I borrow if I
  * pledge it" answers from. Nothing is said when the tab did not send them, so an unknown is never read as none.
  */
-export function pledgeableOf(snapshot: SandboxSnapshot) {
+function pledgeableOf(snapshot: SandboxSnapshot) {
   const unread = snapshot.notReadYet?.length ? { notReadYet: snapshot.notReadYet } : {}
   if (!snapshot.walletLps) return unread
   const lps = [...snapshot.walletLps].sort((a, b) => b.valueUsd - a.valueUsd)
