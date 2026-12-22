@@ -42,6 +42,13 @@ describe("the check a finished answer gets", () => {
     expect(unverifiedAnswerFigures(wrong, "hi", { read: [undefined, undefined, undefined, []], tools: [] })).toEqual([])
     expect(unverifiedAnswerFigures(wrong, "news", { read: [portfolio()], tools: ["read_portfolio", "web_search"] })).toEqual([])
   })
+
+  it("takes a figure repeated from earlier in the chat as read, since the model is given those messages", () => {
+    const answer = "GHO earns 2.92% here, on top of the $223,852.57 net value I gave you."
+    const markets = { markets: [{ symbol: "GHO", supplyApyPct: 2.92 }] }
+    expect(unverifiedAnswerFigures(answer, "and GHO?", { read: [markets], tools: ["search_markets"] })).toEqual(["$223,852.57"])
+    expect(unverifiedAnswerFigures(answer, "and GHO?", { read: [markets, ["Your net value is $223,852.57."]], tools: ["search_markets"] })).toEqual([])
+  })
 })
 
 describe("the check on an answer's figures", () => {

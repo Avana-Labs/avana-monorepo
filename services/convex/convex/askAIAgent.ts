@@ -5,7 +5,7 @@ import { AaveMcpClient, sanitizeAaveData } from "./lib/askAI/aaveMcp"
 import { createAaveModelTools, isAaveModelTool } from "./lib/askAI/aaveTools"
 import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRouting"
 import { askAIInstructions, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
-import { Agent } from "@convex-dev/agent"
+import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
 import { ConvexError, v } from "convex/values"
@@ -883,10 +883,19 @@ export const generateTurn = internalAction({
         })[0]
       // Mode-run cards (Risk/Returns/Stress) need wallet positions, which Ask AI does not read yet.
       const modeRun: AskAiRun | null = null
-      const unverifiedFigures = unverifiedAnswerFigures(await result.text, turn.prompt, {
-        read: [prefetched?.payload, prefetched?.modelContext, toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))],
-        tools,
-      })
+      const answer = await result.text
+      const read = [prefetched?.payload, prefetched?.modelContext, toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
+      let unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read, tools })
+      if (unverifiedFigures.length > 0) {
+        // The model is also given the chat's recent messages: a figure repeated from them was read in its own turn.
+        const { page } = await listMessages(ctx, components.agent, {
+          threadId: turn.threadId,
+          excludeToolMessages: true,
+          paginationOpts: { cursor: null, numItems: ASK_AI_CONFIG.recentMessageLimit + 2 },
+        })
+        const earlier = page.filter((message) => message._id !== assistantMessage._id).map((message) => message.text ?? "")
+        unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read: [...read, earlier], tools })
+      }
       if (unverifiedFigures.length > 0) console.warn(`ask ai: ${unverifiedFigures.length} figure(s) in a ${route.intent} answer match nothing the turn read`)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
@@ -922,7 +931,7 @@ export const generateTurn = internalAction({
         toolBudget: route.tools.length,
       })
       return {
-        text: await result.text,
+        text: answer,
         promptMessageId: turn.promptMessageId,
         assistantMessageId: assistantMessage._id,
         usage,
