@@ -1,7 +1,6 @@
 "use client"
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
-import { useSmoothText } from "@convex-dev/agent/react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
@@ -32,6 +31,7 @@ import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
 import { AskAIMarkdown } from "./ask-ai-markdown"
+import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
 import type { AaveApyVisual } from "@/convex/lib/askAI/aaveMcp"
 import { sanitizeAskAISources } from "@/convex/lib/askAI/sources"
@@ -152,10 +152,7 @@ function SourcesPart({ sources }: { sources: Source[] }) {
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
 }
 
-/**
- * A reply still being written: the server sends it in word chunks every quarter second, so the text is played out
- * at a steady pace instead of jumping in blocks (B1z15). A finished reply shows whole.
- */
+/** A reply still being written is played out word by word (`useRevealedText`); a finished one shows whole. */
 function StreamingText({
   text,
   streaming,
@@ -166,13 +163,13 @@ function StreamingText({
   /** Told while the words are still playing out, so the reply's actions wait for its last word. */
   onPlayingChange?: (playing: boolean) => void
 }) {
-  // Set once: a reply that finishes mid-play keeps playing to its end instead of jumping.
-  const [visible, smooth] = useSmoothText(text, { startStreaming: streaming })
-  const playing = Boolean(smooth?.isStreaming)
+  const [visible, playing] = useRevealedText(text, streaming)
+  // Set once: the reply written in this visit keeps its word spans, so its last words finish fading.
+  const written = useRef(streaming).current
   useEffect(() => {
     onPlayingChange?.(playing)
   }, [playing, onPlayingChange])
-  return <AskAIMarkdown text={visible} />
+  return <AskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
 }
 
 function DirectAssistantPart({

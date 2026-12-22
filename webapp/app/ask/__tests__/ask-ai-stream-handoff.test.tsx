@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 // A streamed reply is listed as `stream:<id>` while it streams and under its saved message id once it is saved; its
@@ -29,13 +29,14 @@ vi.mock("convex/react", () => ({
 
 const messagesMock = vi.fn()
 const smoothTextMounts = vi.hoisted(() => ({ count: 0 }))
-vi.mock("@convex-dev/agent/react", async () => {
+vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() }))
+vi.mock("../components/ask-ai-reveal", async () => {
   const { useState } = await import("react")
   return {
-    useUIMessages: () => messagesMock(),
-    useSmoothText: (text: string) => {
+    settleMarkdown: (text: string) => text,
+    useRevealedText: (text: string) => {
       useState(() => (smoothTextMounts.count += 1))
-      return [text, { cursor: text.length, isStreaming: false }]
+      return [text, false]
     },
   }
 })
@@ -65,7 +66,8 @@ describe("Ask AI streamed reply hand-off", () => {
       ],
     })
     const { rerender } = render(<AskAIPageClient />)
-    expect(screen.getByText("Avana lends against")).toBeInTheDocument()
+    // The reply being written holds each word in its own node, so it is read as the text of the page.
+    expect(document.body).toHaveTextContent("Avana lends against")
     const mountsWhileStreaming = smoothTextMounts.count
 
     messagesMock.mockReturnValue({
@@ -78,7 +80,7 @@ describe("Ask AI streamed reply hand-off", () => {
     })
     rerender(<AskAIPageClient />)
 
-    expect(screen.getByText("Avana lends against AMM liquidity.")).toBeInTheDocument()
+    expect(document.body).toHaveTextContent("Avana lends against AMM liquidity.")
     expect(smoothTextMounts.count).toBe(mountsWhileStreaming)
   })
 })
