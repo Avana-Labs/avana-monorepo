@@ -165,8 +165,8 @@ describe("rate changes", () => {
     expect(await notes(t)).toHaveLength(0)
     await t.run((ctx) => ctx.db.patch(assetId, { supplyRateRay: (30n * 10n ** 24n).toString() }))
     vi.useFakeTimers()
-    // Both holders are scheduled; the batch writes only for the wallet with rate alerts on.
-    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, scheduled: 2 })
+    // The moved side's holders are paged through; the page writes only for the wallet with rate alerts on.
+    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, scheduled: 1 })
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     vi.useRealTimers()
     const [row] = await notes(t)

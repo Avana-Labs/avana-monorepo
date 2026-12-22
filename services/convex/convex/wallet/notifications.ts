@@ -209,7 +209,7 @@ export const digest = query({
       const units = sharesToAddedAssets(BigInt(b.shares), asset.added, asset.addedShares);
       supplies.push({
         subject: reserve.slug.split("-").pop()!.toUpperCase(),
-        href: `/hub/assets/${asset.slug}`,
+        href: `/earn/assets/${asset.slug}`,
         valueUsd: usdOf(units, reserve.decimals, reserve.debtPrice),
         apyPct: rayToApyPct(asset.supplyRateRay),
       });

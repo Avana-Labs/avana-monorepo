@@ -38,12 +38,12 @@ describe("digest helpers", () => {
   test("Lend supplies give the brief a day of interest and the best performer", () => {
     expect(supplyBrief([])).toEqual({ earnedUsd: null, best: null })
     const brief = supplyBrief([
-      { subject: "USDC", href: "/hub/assets/usdc", valueUsd: 3650, apyPct: 4 },
-      { subject: "WETH", href: "/hub/assets/weth", valueUsd: 1000, apyPct: 2 },
-      { subject: "DAI", href: "/hub/assets/dai", valueUsd: 0, apyPct: 9 },
+      { subject: "USDC", href: "/earn/assets/usdc", valueUsd: 3650, apyPct: 4 },
+      { subject: "WETH", href: "/earn/assets/weth", valueUsd: 1000, apyPct: 2 },
+      { subject: "DAI", href: "/earn/assets/dai", valueUsd: 0, apyPct: 9 },
     ])
     expect(brief.earnedUsd).toBeCloseTo((3650 * 0.04 + 1000 * 0.02) / 365, 9)
-    expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/hub/assets/usdc" })
+    expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/earn/assets/usdc" })
   })
 
   test("per-position levels are bounded and fall back to the wallet's", () => {

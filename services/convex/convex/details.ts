@@ -10,7 +10,8 @@ import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
 import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
-import { assetRiskParameters, atRisk, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
+import { marketRisk } from "./lib/riskTotals.ts";
+import { assetRiskParameters, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
@@ -263,11 +264,9 @@ export async function readLiquidationRisk(ctx: QueryCtx, w: World, slug: string)
   // Each event is valued at the price of its hour (rollups.ts), not today's price.
   const pricing = await liquidationPricing(ctx, w, m, now - 2 * 86_400_000);
   const window = (from: number, to: number): LiquidationWindow => liquidationTotals(logs as never, from, to, pricing);
-  const positions = await ctx.db
-    .query("positions")
-    .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
-    .collect();
-  const risk = atRisk(positions, m.collateralFactorBps);
+  // The market's stored sums, not every position (lib/riskTotals.ts).
+  const { walletsAtRisk, collateralAtRiskUsd } = await marketRisk(ctx, m);
+  const risk = { walletsAtRisk, collateralAtRiskUsd };
   const day = new Date(now).toISOString().slice(0, 10);
   return liquidationRisk(slug, day, { ...window(now - 86_400_000, now), ...risk }, { ...window(now - 2 * 86_400_000, now - 86_400_000), ...risk });
 }
