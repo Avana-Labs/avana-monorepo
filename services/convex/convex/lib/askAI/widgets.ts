@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { v } from "convex/values"
 import {
   computeBorrowCapacity,
   computeFeePerDay,
@@ -50,8 +51,56 @@ export type AskAiWidget =
       feeWindowDays: number
       provenance: string
     }
+  | {
+      /** A token price chart from CoinGecko (lib/askAI/priceChart.ts): at most 3 series of at most 200 points. */
+      type: "price_chart"
+      range: "1D" | "7D" | "30D" | "90D" | "1Y"
+      currency: "usd"
+      series: {
+        symbol: string
+        name: string
+        coingeckoId: string
+        /** "BINANCE:ETHUSDT" or "COINBASE:BTCUSD" where a major exchange lists the token, else null. */
+        tradingViewSymbol: string | null
+        /** `t` in ms, `v` in USD, oldest first. */
+        points: { t: number; v: number }[]
+      }[]
+      /** When the oldest series was read from CoinGecko, in ms. */
+      asOf: number
+    }
 
 type AskAiWidgetType = AskAiWidget["type"]
+
+/** The persisted price_chart widget (askAI.completeGeneratedTurn's richParts.widgets). */
+export const priceChartWidgetValidator = v.object({
+  type: v.literal("price_chart"),
+  range: v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y")),
+  currency: v.literal("usd"),
+  series: v.array(
+    v.object({
+      symbol: v.string(),
+      name: v.string(),
+      coingeckoId: v.string(),
+      tradingViewSymbol: v.union(v.string(), v.null()),
+      points: v.array(v.object({ t: v.number(), v: v.number() })),
+    }),
+  ),
+  asOf: v.number(),
+})
+
+/** Bounds a persisted chart: at most 3 series of at most 200 finite points. */
+export function isValidPriceChartWidget(widget: Extract<AskAiWidget, { type: "price_chart" }>): boolean {
+  return (
+    widget.series.length >= 1 &&
+    widget.series.length <= 3 &&
+    widget.series.every(
+      (series) =>
+        series.points.length >= 2 &&
+        series.points.length <= 200 &&
+        series.points.every((point) => Number.isFinite(point.t) && Number.isFinite(point.v)),
+    )
+  )
+}
 
 /** Every known widget discriminant. The `satisfies` keeps it in sync with the union. */
 export const ASK_AI_WIDGET_TYPES = [
@@ -64,6 +113,7 @@ export const ASK_AI_WIDGET_TYPES = [
   "stress_tiles",
   "comparable_lp",
   "assumptions",
+  "price_chart",
 ] as const satisfies readonly AskAiWidgetType[]
 
 export type AskAiActionKind = "repay" | "add_collateral" | "borrow" | "reduce_leverage" | "review"

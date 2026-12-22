@@ -25,8 +25,8 @@ export type PledgeProposal = {
 }
 
 export type PledgeAnswer =
-  /** The LP is clear: its card. `others`: how many more the wallet could pledge. */
-  | { kind: "card"; proposal: PledgeProposal; lp: UnpledgedLp; others: number }
+  /** The LP is clear: its card. `others`: how many more the wallet could pledge. `pledged`: the LP is already pledged. */
+  | { kind: "card"; proposal: PledgeProposal; lp: UnpledgedLp; others: number; pledged?: true }
   /** The question points at one of several LPs without naming it ("pledge it"): the chat so far says which. */
   | { kind: "choose" }
   /** It names a pair the wallet does not hold unpledged, or the wallet holds none. */
@@ -70,21 +70,50 @@ function lpPart(prompt: string): string {
 /** The LP's value as the Pledge form fills it: cut to whole cents, never rounded above the LP. */
 const pledgeAmount = (usd: number) => (Math.floor(Math.round(usd * 1_000_000) / 10_000) / 100).toFixed(2)
 
-export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[]): PledgeAnswer {
-  const held = lps.filter((row) => row.valueUsd >= 0.01).sort((a, b) => b.valueUsd - a.valueUsd)
-  if (!held.length) return { kind: "none" }
-  const named = tokensIn(lpPart(prompt))
-  const borrow = borrowAsk(prompt)
+/** An LP already pledged in a Borrow account: a borrow against it opens on that account's market. */
+export type PledgedLp = { pair: string; venue: string; marketId: string; valueUsd: number; availableUsd?: number }
+
+/** The rows whose pair holds every token the question names (and its Uniswap version, when it names one). */
+function rowsNamed<T extends { pair: string; venue: string }>(rows: readonly T[], named: readonly string[], prompt: string): T[] {
   const version = /\bv([234])\b/i.exec(prompt)?.[1]
-  let matches = held.filter((row) => {
+  const matches = rows.filter((row) => {
     const pair = pairSymbols(row.pair).map(wrapped)
     return named.every((symbol) => pair.includes(symbol))
   })
-  if (version) {
-    const onVersion = matches.filter((row) => new RegExp(`\\bv${version}\\b`, "i").test(`${row.venue} ${row.pair}`))
-    if (onVersion.length) matches = onVersion
+  if (!version) return matches
+  const onVersion = matches.filter((row) => new RegExp(`\\bv${version}\\b`, "i").test(`${row.venue} ${row.pair}`))
+  return onVersion.length ? onVersion : matches
+}
+
+export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[], pledged: readonly PledgedLp[] = []): PledgeAnswer {
+  const held = lps.filter((row) => row.valueUsd >= 0.01).sort((a, b) => b.valueUsd - a.valueUsd)
+  const named = tokensIn(lpPart(prompt))
+  const borrow = borrowAsk(prompt)
+  const matches = rowsNamed(held, named, prompt)
+  if (!matches.length) {
+    // "Borrow 100 GHO against my EURC / USDC LP" with that LP already pledged: the Borrow card on its account. Only for
+    // a named LP, so an unnamed one never lands on whichever account comes first.
+    const onPledged = named.length && borrow ? rowsNamed(pledged, named, prompt).sort((a, b) => b.valueUsd - a.valueUsd)[0] : undefined
+    if (onPledged && borrow)
+      return {
+        kind: "card",
+        lp: { pair: onPledged.pair, venue: onPledged.venue, marketId: onPledged.marketId, valueUsd: onPledged.valueUsd },
+        others: held.length,
+        pledged: true,
+        proposal: {
+          proposed: true,
+          type: "action",
+          product: "borrow",
+          kind: "borrow",
+          marketId: onPledged.marketId,
+          assetId: borrow.assetId,
+          amount: borrow.amount,
+          label: onPledged.pair,
+          confirm: "wallet",
+        },
+      }
+    return { kind: "none" }
   }
-  if (!matches.length) return { kind: "none" }
   if (matches.length > 1 && !named.length && POINTS_BACK.test(prompt.replace(DESCRIBES, " "))) return { kind: "choose" }
   const lp = SMALLEST.test(prompt) ? matches[matches.length - 1]! : matches[0]!
   return {
@@ -98,6 +127,54 @@ export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[]): Pledg
       marketId: lp.marketId,
       ...(borrow ? { kind: "borrow" as const, assetId: borrow.assetId, amount: borrow.amount } : { kind: "supply" as const, amount: pledgeAmount(lp.valueUsd) }),
       label: lp.pair,
+      confirm: "wallet",
+    },
+  }
+}
+
+/** A Loop market a Loop request can open on: one the wallet already loops, or one of the Sandbox's Loop markets. */
+export type LoopMarketRow = { pair: string; marketId: string; held?: boolean }
+
+export type LoopProposal = {
+  proposed: true
+  type: "action"
+  product: "loop"
+  kind: "loop"
+  marketId: string
+  leverage?: string
+  label: string
+  confirm: "wallet"
+}
+
+/**
+ * "Loop ETH / GHO at 2x using 1 ETH": the Loop card on that pair's market, at its multiple. A loop the wallet
+ * already holds on that pair comes first. Null when no market here has that pair, so the reply says so and no card is
+ * promised (22 Dec live Sandbox: the reply spoke of a card and none showed).
+ */
+export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]): { proposal: LoopProposal; pair: string } | null {
+  const pairText = /\bloop\s+(?:on\s+|in\s+)?(?:my\s+)?(.{1,40}?)(?=\s+(?:at|using|with|for|of|x)\b|\s+\d|$)/i.exec(prompt)?.[1] ?? ""
+  const named = tokensIn(pairText)
+  if (named.length < 2) return null
+  const matches = markets.filter((row) => {
+    const pair = pairSymbols(row.pair).map(wrapped)
+    return pair.length === named.length && named.every((symbol) => pair.includes(symbol))
+  })
+  // The pair in the order asked ("ETH / GHO": ETH is the collateral), then a loop the wallet holds.
+  const inOrder = (row: LoopMarketRow) => (pairSymbols(row.pair).map(wrapped)[0] === named[0] ? 1 : 0)
+  const market = [...matches].sort((a, b) => inOrder(b) - inOrder(a) || Number(Boolean(b.held)) - Number(Boolean(a.held)))[0]
+  if (!market) return null
+  // The multiple prefills the card; the Loop card takes no amount, so the user enters it there.
+  const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(prompt)?.[1]
+  return {
+    pair: market.pair,
+    proposal: {
+      proposed: true,
+      type: "action",
+      product: "loop",
+      kind: "loop",
+      marketId: market.marketId,
+      ...(leverage ? { leverage } : {}),
+      label: market.pair,
       confirm: "wallet",
     },
   }

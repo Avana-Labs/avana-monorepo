@@ -6,6 +6,7 @@ import { z } from "zod"
 import type { Id } from "./_generated/dataModel"
 import { api, internal } from "./_generated/api"
 import { createAskAIActionTools } from "./lib/askAI/actionTools"
+import { PRICE_CHART_RANGES, loadPriceChart } from "./lib/askAI/priceChart"
 
 export const readPortfolioTool: Tool = createTool({
   description:
@@ -134,10 +135,25 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
       // The server already owns the exact user prompt. Do not let the model
       // weaken "AAVE token price" into "Aave markets" and change retrieval.
       inputSchema: z.object({ limit: z.number().int().min(1).max(20).optional() }),
+      // A Sandbox turn reads the Sandbox markets its tab sent; any other turn the chain's.
       execute: (ctx, input): Promise<unknown> =>
-        ctx.runQuery(api.askAITools.searchMarkets, { query: prompt, limit: input.limit }),
+        ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId, query: prompt, limit: input.limit }),
     }),
     read_pool_metrics: readPoolMetricsTool,
+    price_chart: createTool({
+      description:
+        "Draw a USD price chart (CoinGecko history) for 1 to 3 tokens over 1D, 7D, 30D, 90D or 1Y. Returns the chart and each token's first, last, low and high price.",
+      inputSchema: z.object({
+        symbols: z.array(z.string().min(1).max(20)).min(1).max(3),
+        range: z.enum(PRICE_CHART_RANGES).optional(),
+      }),
+      execute: async (ctx, input): Promise<unknown> => loadPriceChart(ctx, input),
+      // The model reads the summary; the points (up to 600) go only to the chart under the reply.
+      toModelOutput: (_ctx, { output }) => {
+        const { summary, unavailable } = (output ?? {}) as { summary?: unknown; unavailable?: unknown }
+        return { type: "json", value: JSON.parse(JSON.stringify({ summary: summary ?? null, unavailable: unavailable ?? [] })) }
+      },
+    }),
     read_activity: createTool({
       description: "Read the user's latest on-chain Avana Activity (supplies, borrows, repays, swaps), newest first.",
       inputSchema: z.object({ limit: z.number().int().min(1).max(25).optional() }),

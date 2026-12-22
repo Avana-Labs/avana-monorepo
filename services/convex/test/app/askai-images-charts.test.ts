@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+/** Images on a question (upload, checks, kept with the chat) and the CoinGecko price chart (parse, cache, widget). */
+import { register as registerAgent } from "@convex-dev/agent/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
+import { describe, expect, it } from "vitest"
+import schema from "../../convex/schema"
+import { api, internal } from "../../convex/_generated/api"
+import type { Id } from "../../convex/_generated/dataModel"
+import { ASK_AI_IMAGE_LIMITS } from "../../convex/lib/askAI/config"
+import {
+  chartRangeFromPrompt,
+  downsamplePoints,
+  fetchCoinGeckoChart,
+  isPriceChartRequest,
+  loadPriceChart,
+  parseLlamaChart,
+  parseMarketChart,
+} from "../../convex/lib/askAI/priceChart"
+import { isValidPriceChartWidget } from "../../convex/lib/askAI/widgets"
+import { ASK_AI_NEWS_DOMAINS } from "../../convex/askAIAgent"
+
+const modules = import.meta.glob("../../convex/**/*.*s")
+function setup() {
+  const t = convexTest(schema, modules)
+  registerAgent(t)
+  registerRateLimiter(t)
+  return t
+}
+
+type T = ReturnType<typeof setup>
+/**
+ * An uploaded file. The deployment records the upload's Content-Type on its `_storage` row; convex-test records
+ * only size and hash, so the test writes the type onto the row itself.
+ */
+const store = (t: T, bytes: number, type: string) =>
+  t.run(async (ctx) => {
+    const id = await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type }))
+    await (ctx.db as unknown as { patch: (id: string, value: object) => Promise<void> }).patch(id, { contentType: type })
+    return id
+  })
+
+describe("images on a question", () => {
+  it("hands out upload URLs with no daily limit per person, only to a session", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:images-quota" })
+    for (let i = 0; i < 25; i += 1) expect(typeof (await guest.mutation(api.askAI.generateImageUploadUrl, {}))).toBe("string")
+    await expect(t.mutation(api.askAI.generateImageUploadUrl, {})).rejects.toThrow()
+  })
+
+  it("stores checked images on the turn, shows them in the chat, and passes their URLs to the model", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:images-send" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const png = await store(t, 1_000, "image/png")
+    const jpeg = await store(t, 2_000, "image/jpeg")
+    // An image with no words still asks something.
+    const turn = await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: " ", clientRequestId: "img-1", imageStorageIds: [png, jpeg] })
+    const row = await t.run((ctx) => ctx.db.get(turn.turnId))
+    expect(row).toMatchObject({ prompt: ASK_AI_IMAGE_LIMITS.defaultPrompt, imageStorageIds: [png, jpeg] })
+    const shown = await guest.query(api.askAI.messageImages, { threadId: thread.threadId })
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ promptMessageId: turn.promptMessageId })
+    expect(shown[0]!.images.map((image) => image.contentType)).toEqual(["image/png", "image/jpeg"])
+    expect(shown[0]!.images.every((image) => typeof image.url === "string")).toBe(true)
+    const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+    expect(claimed?.imageUrls).toHaveLength(2)
+  })
+
+  it("refuses files that are not small images and another asker's upload, and takes any number of images", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:images-checks" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const send = (ids: Id<"_storage">[], id: string, who = guest, threadId = thread.threadId) =>
+      who.mutation(api.askAI.enqueueTurn, { threadId, prompt: "What is this?", clientRequestId: id, imageStorageIds: ids })
+    await expect(send([await store(t, 10, "text/plain")], "c1")).rejects.toThrow(/PNG, JPEG, WebP or GIF/)
+    // No size limit: a 6 MB image goes through.
+    await send([await store(t, 6 * 1024 * 1024, "image/png")], "c2")
+    const three = [await store(t, 10, "image/png"), await store(t, 10, "image/webp"), await store(t, 10, "image/gif")]
+    await send(three, "c3")
+    const other = t.withIdentity({ subject: "ask-guest:images-other" })
+    const otherThread = await other.mutation(api.askAI.create, {})
+    await expect(send([three[0]!], "c5", other, otherThread.threadId)).rejects.toThrow(/no longer available/)
+  })
+
+  it("keeps a deleted chat, its turns, messages and images stored, and hides it from its owner", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:images-delete" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const image = await store(t, 10, "image/png")
+    await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: "Look", clientRequestId: "d1", imageStorageIds: [image] })
+    await t.run(async (ctx) => {
+      for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "failed" })
+    })
+    expect((await guest.mutation(api.askAI.forget, { threadId: thread.threadId })).forgotten).toBe(true)
+
+    // Everything stays stored as a record.
+    expect(await t.run((ctx) => ctx.db.system.get(image))).not.toBeNull()
+    expect(await t.run((ctx) => ctx.db.query("askAIImages").collect())).toHaveLength(1)
+    expect(await t.run((ctx) => ctx.db.query("askAITurns").collect())).toHaveLength(1)
+    const row = await t.run((ctx) => ctx.db.query("askAIThreads").first())
+    expect(row).toMatchObject({ threadId: thread.threadId, status: "deleted" })
+    expect(typeof row?.deletedAt).toBe("number")
+
+    // Gone for its owner: list, search and direct reads.
+    expect(await guest.query(api.askAI.list, { includeArchived: true })).toEqual([])
+    expect(await guest.query(api.askAI.searchThreads, { query: "Look" })).toEqual([])
+    await expect(guest.query(api.askAI.messageImages, { threadId: thread.threadId })).rejects.toThrow(/Thread not found/)
+  })
+})
+
+const DAY = 86_400_000
+const body = (n: number, start = 1_797_000_000_000, step = DAY / 24) => ({ prices: Array.from({ length: n }, (_, i) => [start + i * step, 3_000 + i]) })
+const fetcherFor = (calls: string[], fail = false) => async (url: string) => {
+  calls.push(url)
+  if (fail) return new Response("rate limited", { status: 429 })
+  return new Response(JSON.stringify(body(721)), { status: 200, headers: { "content-type": "application/json" } })
+}
+
+describe("price charts", () => {
+  it("reads CoinGecko rows, keeps them in order and at most 200 points", () => {
+    expect(parseMarketChart({ prices: [[2, 5], [1, 4], [3, Number.NaN], ["x", 1], [4, -1]] })).toEqual([{ t: 1, v: 4 }, { t: 2, v: 5 }])
+    const points = parseMarketChart(body(721))
+    const down = downsamplePoints(points)
+    expect(down).toHaveLength(200)
+    expect(down[0]).toEqual(points[0])
+    expect(down.at(-1)).toEqual(points.at(-1))
+  })
+
+  it("picks the range and tells a chart from a rate question", () => {
+    expect(chartRangeFromPrompt("ETH last 14 days")).toBe("30D")
+    expect(chartRangeFromPrompt("BTC over the past year")).toBe("1Y")
+    expect(chartRangeFromPrompt("ETH today")).toBe("1D")
+    expect(chartRangeFromPrompt("chart ETH")).toBe("30D")
+    expect(isPriceChartRequest("chart the USDC supply APY")).toBe(false)
+    expect(isPriceChartRequest("ETH vs BTC")).toBe(true)
+    expect(isPriceChartRequest("what's the ETH price")).toBe(false)
+  })
+
+  it("sends the CoinGecko key in its header, never in the URL", async () => {
+    const seen: Array<{ url: string; headers: Record<string, string> }> = []
+    const fetcher = async (url: string, init?: RequestInit) => {
+      seen.push({ url, headers: init?.headers as Record<string, string> })
+      return new Response(JSON.stringify(body(10)))
+    }
+    await fetchCoinGeckoChart("ethereum", "7D", { fetcher, env: { COINGECKO_API_KEY: "demo-key" } })
+    await fetchCoinGeckoChart("ethereum", "7D", { fetcher, env: { COINGECKO_PRO_API_KEY: "pro-key" } })
+    expect(seen[0]!.url).toBe("https://api.coingecko.com/api/v3/coins/ethereum/market_chart?vs_currency=usd&days=7")
+    expect(seen[0]!.headers["x-cg-demo-api-key"]).toBe("demo-key")
+    expect(seen[1]!.url.startsWith("https://pro-api.coingecko.com/")).toBe(true)
+    expect(seen[1]!.headers["x-cg-pro-api-key"]).toBe("pro-key")
+    expect(seen.every((row) => !row.url.includes("key"))).toBe(true)
+  })
+
+  it("builds the widget, caches each series, and serves a stale one when CoinGecko fails", async () => {
+    const t = setup()
+    const ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Parameters<typeof loadPriceChart>[0]
+    const calls: string[] = []
+    const now = 1_797_100_000_000
+    const first = await loadPriceChart(ctx, { symbols: ["WBTC", "cbBTC", "NOPE"], range: "30D" }, { fetcher: fetcherFor(calls), env: {}, now })
+    expect(calls).toHaveLength(2)
+    expect(first.unavailable).toEqual(["NOPE"])
+    expect(isValidPriceChartWidget(first.widget!)).toBe(true)
+    expect(first.widget).toMatchObject({ type: "price_chart", range: "30D", currency: "usd", asOf: now })
+    expect(first.widget!.series.map((s) => [s.symbol, s.coingeckoId, s.tradingViewSymbol])).toEqual([
+      ["WBTC", "wrapped-bitcoin", null],
+      ["cbBTC", "coinbase-wrapped-btc", null],
+    ])
+    expect(first.widget!.series[0]!.points).toHaveLength(200)
+    expect(first.summary!.series[0]).toMatchObject({ symbol: "WBTC", firstUsd: 3_000, lastUsd: 3_720 })
+    // Inside the TTL the cache answers.
+    await loadPriceChart(ctx, { symbols: ["WBTC"], range: "30D" }, { fetcher: fetcherFor(calls), env: {}, now: now + 60_000 })
+    expect(calls).toHaveLength(2)
+    // Past it, a failed read falls back to the cached series.
+    const stale = await loadPriceChart(ctx, { symbols: ["WBTC"], range: "30D" }, { fetcher: fetcherFor(calls, true), env: {}, now: now + 2 * DAY })
+    // CoinGecko, then DefiLlama, both refused.
+    expect(calls).toHaveLength(4)
+    expect(calls[3]).toBe("https://coins.llama.fi/chart/coingecko:wrapped-bitcoin?span=120&period=6h")
+    expect(stale.widget?.asOf).toBe(now)
+    // Nothing cached and nothing read: no chart.
+    const none = await loadPriceChart(ctx, { symbols: ["SOL"], range: "1Y" }, { fetcher: fetcherFor(calls, true), env: {}, now })
+    expect(none).toEqual({ widget: null, summary: null, unavailable: ["SOL"] })
+  })
+
+  it("draws from DefiLlama when CoinGecko refuses the server ('Chart ETH, 30 days' had no chart, 22 Dec localhost)", async () => {
+    const t = setup()
+    const ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Parameters<typeof loadPriceChart>[0]
+    const calls: string[] = []
+    const fetcher = async (url: string) => {
+      calls.push(url)
+      if (url.includes("coingecko.com")) return new Response("forbidden", { status: 403 })
+      const prices = Array.from({ length: 120 }, (_, i) => ({ timestamp: 1_797_000_000 + i * 21_600, price: 1_500 + i }))
+      return new Response(JSON.stringify({ coins: { "coingecko:ethereum": { symbol: "ETH", prices } } }), { status: 200 })
+    }
+    const chart = await loadPriceChart(ctx, { symbols: ["ETH"], range: "30D" }, { fetcher, env: {}, now: 1_797_100_000_000 })
+    expect(calls).toEqual([
+      "https://api.coingecko.com/api/v3/coins/ethereum/market_chart?vs_currency=usd&days=30",
+      "https://coins.llama.fi/chart/coingecko:ethereum?span=120&period=6h",
+    ])
+    expect(chart.unavailable).toEqual([])
+    expect(chart.widget!.series[0]!.points).toHaveLength(120)
+    // Seconds become milliseconds, as CoinGecko's rows are.
+    expect(chart.widget!.series[0]!.points[0]).toEqual({ t: 1_797_000_000_000, v: 1_500 })
+    expect(chart.summary!.series[0]).toMatchObject({ symbol: "ETH", firstUsd: 1_500, lastUsd: 1_619 })
+    expect(parseLlamaChart({ coins: { "coingecko:ethereum": { prices: [{ timestamp: 2, price: 5 }, { timestamp: 1, price: -1 }] } } }, "ethereum")).toEqual([
+      { t: 2_000, v: 5 },
+    ])
+  })
+
+  it("rejects a widget beyond the contract's bounds", () => {
+    const series = (n: number) => ({ symbol: "ETH", name: "Ethereum", coingeckoId: "ethereum", tradingViewSymbol: null, points: Array.from({ length: n }, (_, i) => ({ t: i, v: 1 })) })
+    const ok = { type: "price_chart" as const, range: "7D" as const, currency: "usd" as const, series: [series(2)], asOf: 1 }
+    expect(isValidPriceChartWidget(ok)).toBe(true)
+    expect(isValidPriceChartWidget({ ...ok, series: [series(201)] })).toBe(false)
+    expect(isValidPriceChartWidget({ ...ok, series: [series(2), series(2), series(2), series(2)] })).toBe(false)
+  })
+})
+
+describe("news search", () => {
+  it("keeps to finance and crypto newsrooms", () => {
+    for (const domain of ["finance.yahoo.com", "reuters.com", "coindesk.com", "theblock.co", "bloomberg.com", "cnbc.com"]) expect(ASK_AI_NEWS_DOMAINS).toContain(domain)
+    expect(ASK_AI_NEWS_DOMAINS.length).toBeLessThanOrEqual(100)
+  })
+})

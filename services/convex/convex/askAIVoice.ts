@@ -28,7 +28,8 @@ export const transcribe = action({
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)
-    form.append("model", "gpt-4o-transcribe")
+    // OpenAI's model for recorded speech (gpt-4o-transcribe shuts down on 26 Feb 2027); $0.0045 a minute.
+    form.append("model", "gpt-transcribe")
     form.append("prompt", VOICE_VOCABULARY)
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",

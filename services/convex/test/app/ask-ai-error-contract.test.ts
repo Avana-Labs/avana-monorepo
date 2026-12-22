@@ -81,11 +81,13 @@ describe("Ask AI turn error contract", () => {
     test("per-subject daily request limiter tripped -> ASK_AI_RATE_LIMITED", async () => {
       const t = askAITest()
       const owner = t.withIdentity({ subject: "ask-guest:enqueue-ratelimit" })
-      // perSubjectDaily allows 20 requests/day. Spread one enqueue across 20
-      // separate threads so the per-thread queue-full guard (>= 10 queued) is
-      // never the thing that trips — the 21st enqueue must fail on the limiter.
-      for (let i = 0; i < 20; i += 1) {
-        const thread = await owner.mutation(api.askAI.create, {})
+      // perSubjectDaily allows ASK_AI_CONFIG.limits.messagesPerDay (50) requests/day. Spread them 5 to a thread so
+      // neither the per-thread queue-full guard (>= 10 queued) nor the new-chat limit (30 an hour) is the thing that
+      // trips: the next enqueue must fail on the daily limiter.
+      const daily = ASK_AI_CONFIG.limits.messagesPerDay
+      let thread = await owner.mutation(api.askAI.create, {})
+      for (let i = 0; i < daily; i += 1) {
+        if (i > 0 && i % 5 === 0) thread = await owner.mutation(api.askAI.create, {})
         await owner.mutation(api.askAI.enqueueTurn, {
           threadId: thread.threadId,
           prompt: `Q${i}`,

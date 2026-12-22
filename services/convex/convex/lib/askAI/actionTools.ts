@@ -15,7 +15,8 @@ export const ACTION_PROPOSAL_KINDS = {
   lend: ["deposit", "withdraw"],
   borrow: ["supply", "borrow", "repay", "remove", "claim"],
   loop: ["loop", "deleverage", "close"],
-  umbrella: ["stake", "unstake"],
+  // The Umbrella card's four tabs (webapp/app/lib/umbrella/tab-param.ts UMBRELLA_TABS).
+  umbrella: ["stake", "cooldown", "unstake", "claim"],
 } as const
 
 const amount = z
@@ -25,7 +26,7 @@ const amount = z
 
 export const proposeActionInput = z.object({
   product: z.enum(["lend", "borrow", "loop", "umbrella"]),
-  kind: z.enum(["deposit", "withdraw", "supply", "borrow", "repay", "remove", "claim", "loop", "deleverage", "close", "stake", "unstake"]),
+  kind: z.enum(["deposit", "withdraw", "supply", "borrow", "repay", "remove", "claim", "loop", "deleverage", "close", "stake", "cooldown", "unstake"]),
   assetId: z.string().min(1).max(40).optional(),
   marketId: z.string().min(1).max(160).optional(),
   amount: amount.optional(),
@@ -57,7 +58,7 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
   return {
     propose_action: createTool({
       description:
-        "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Loop loop/deleverage/close, Umbrella stake/unstake). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
+        "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Loop loop/deleverage/close, Umbrella stake/cooldown/unstake/claim). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
       inputSchema: proposeActionInput,
       execute: async (_ctx, input): Promise<unknown> => proposeAction(input),
     }),

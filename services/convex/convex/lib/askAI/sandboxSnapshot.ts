@@ -37,6 +37,34 @@ export const sandboxSnapshotValidator = v.object({
       }),
     ),
   ),
+  /** Every unpledged LP's count and totals: `walletLps` holds at most 40 rows, the wallet can hold more. */
+  walletLpTotals: v.optional(v.object({ count: v.number(), valueUsd: v.number(), canBorrowUsd: v.number() })),
+  /**
+   * The Sandbox's own markets the question may be about (the tab's market list, which Ask AI's backend does not hold):
+   * Borrow rows per Spoke (borrow APR, borrowed, draw cap, utilization), Earn rows per Hub asset, Loop rows per market.
+   * Sandbox tabs only; absent from tabs before this field.
+   */
+  markets: v.optional(
+    v.array(
+      v.object({
+        kind: v.union(v.literal("borrow"), v.literal("earn"), v.literal("loop")),
+        /** The asset (Borrow, Earn) or the pair ("ETH / GHO", Loop). */
+        name: v.string(),
+        /** The market's id: the Spoke asset slug, the Hub asset slug, or the Loop market id a Loop card opens on. */
+        slug: v.string(),
+        spoke: v.optional(v.string()),
+        borrowAprPct: optionalNumber,
+        supplyApyPct: optionalNumber,
+        /** Earn: what is supplied to the Hub asset. */
+        suppliedUsd: optionalNumber,
+        borrowedUsd: optionalNumber,
+        drawCapUsd: optionalNumber,
+        availableUsd: optionalNumber,
+        utilizationPct: optionalNumber,
+        maxLeverage: optionalNumber,
+      }),
+    ),
+  ),
   /** What the tab had not finished reading when the question was sent ("loops", "wallet LPs"): unknown, not zero. */
   notReadYet: v.optional(v.array(v.string())),
   netValueUsd: v.number(),
@@ -221,11 +249,48 @@ function pledgeableOf(snapshot: SandboxSnapshot) {
       valueUsd: wholeCents(row.valueUsd),
       ...(row.canBorrowUsd !== undefined ? { canBorrowIfPledgedUsd: wholeCents(row.canBorrowUsd) } : {}),
     })),
-    unpledgedLpTotals: {
-      count: lps.length,
-      valueUsd: cents(sum(lps.map((row) => row.valueUsd))),
-      canBorrowIfPledgedUsd: cents(sum(lps.map((row) => row.canBorrowUsd ?? 0))),
-    },
+    // The tab's totals count every LP, past the 40 rows it sends (43 LPs read as 40, 22 Dec live Sandbox).
+    unpledgedLpTotals: snapshot.walletLpTotals
+      ? {
+          count: snapshot.walletLpTotals.count,
+          valueUsd: cents(snapshot.walletLpTotals.valueUsd),
+          canBorrowIfPledgedUsd: cents(snapshot.walletLpTotals.canBorrowUsd),
+        }
+      : {
+          count: lps.length,
+          valueUsd: cents(sum(lps.map((row) => row.valueUsd))),
+          canBorrowIfPledgedUsd: cents(sum(lps.map((row) => row.canBorrowUsd ?? 0))),
+        },
+  }
+}
+
+/**
+ * What a Pledge or Borrow-against-an-LP request can open on: every unpledged LP the tab sent (not only the 20 an answer
+ * lists) and the LPs already pledged, by their Borrow account's market. A named LP past the first 20, or one already
+ * pledged, found no LP and the answer still spoke of a card (22 Dec live Sandbox).
+ */
+export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
+  return {
+    ...sandboxBase(snapshot),
+    ...(snapshot.notReadYet?.length ? { notReadYet: snapshot.notReadYet } : {}),
+    ...(snapshot.walletLps
+      ? {
+          unpledgedLps: [...snapshot.walletLps]
+            .sort((a, b) => b.valueUsd - a.valueUsd)
+            .map((row) => ({
+              pair: row.pair,
+              venue: row.venue,
+              marketId: row.marketId,
+              valueUsd: wholeCents(row.valueUsd),
+              ...(row.canBorrowUsd !== undefined ? { canBorrowIfPledgedUsd: wholeCents(row.canBorrowUsd) } : {}),
+            })),
+        }
+      : {}),
+    pledgedLps: snapshot.borrow.flatMap((row) =>
+      row.marketId && row.collateralUsd > 0
+        ? [{ pair: row.pair, venue: row.venue, marketId: row.marketId, valueUsd: cents(row.collateralUsd), availableUsd: cents(row.availableUsd) }]
+        : [],
+    ),
   }
 }
 
@@ -343,6 +408,86 @@ export function sandboxEngineSnapshot(snapshot: SandboxSnapshot, lendProjectionD
   }
 }
 
+type SandboxMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
+
+const MARKET_ROWS_SHOWN = 8
+
+/** The token families a market question can name loosely: WBTC is asked as BTC, WETH as ETH. */
+function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): number {
+  let score = 0
+  for (const symbol of symbols) {
+    if (words.has(symbol)) score += 2
+    else {
+      const family = Object.values(SHOCK_ALIASES).find((list) => list.includes(symbol))
+      if (family?.some((member) => words.has(member))) score += 1
+    }
+  }
+  return score
+}
+
+/**
+ * A market question in Sandbox, answered from the Sandbox markets the tab sent (the backend holds only the chain's
+ * markets, so "the cheapest place to borrow WBTC" said it had no WBTC figures, 22 Dec live Sandbox). Rows the question
+ * names come first; a borrow question ranks by the lowest borrow APR, a yield one by the highest supply APY. Shaped
+ * like the market search's rows, so the same Market results card shows them. Null when the tab sent no markets.
+ */
+export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
+  if (snapshot.source === "wallet" || !snapshot.markets?.length) return null
+  const text = prompt.toLowerCase()
+  const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
+  const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b/.test(text)
+  const wantsBorrow = !wantsLoop && /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text)
+  const wantsYield = /\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) && !wantsBorrow
+  const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
+  const rate = (row: SandboxMarketRow) => (row.kind === "earn" ? -(row.supplyApyPct ?? 0) : (row.borrowAprPct ?? Number.POSITIVE_INFINITY))
+  const ranked = snapshot.markets
+    .map((row, index) => {
+      const named = symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words)
+      const kind = kindWanted && row.kind === kindWanted ? 1 : 0
+      // A row of another kind that names the token ("cbBTC / WBTC" Loop, the WBTC Earn row) never outranks the kind
+      // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes (22 Dec localhost).
+      return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, kind }
+    })
+    .sort((a, b) => b.named - a.named || b.kind - a.kind || rate(a.row) - rate(b.row) || a.index - b.index)
+    .slice(0, MARKET_ROWS_SHOWN)
+  const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
+  const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
+  return {
+    ...sandboxBase(snapshot),
+    note: "Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap.",
+    markets: ranked.map(({ row }) => ({
+      kind: row.kind,
+      scope: scopeOf[row.kind],
+      slug: row.slug,
+      name: row.name,
+      symbol: row.name,
+      ...(row.spoke ? { venueLabel: row.spoke } : {}),
+      ...(row.kind === "earn"
+        ? row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}
+        : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
+      // The list's TVL column: a Spoke's draw cap, a Hub asset's supplied.
+      ...usd("tvlUsd", row.kind === "earn" ? row.suppliedUsd : row.drawCapUsd),
+      ...usd("suppliedUsd", row.suppliedUsd),
+      ...usd("borrowedUsd", row.borrowedUsd),
+      ...usd("drawCapUsd", row.drawCapUsd),
+      ...usd("availableUsd", row.availableUsd),
+      ...(row.utilizationPct !== undefined ? { utilizationPct: Math.round(row.utilizationPct * 100) / 100 } : {}),
+      ...(row.maxLeverage !== undefined ? { maxLeverage: row.maxLeverage } : {}),
+    })),
+    providerData: [],
+  }
+}
+
+/**
+ * The market search's answer without its Avana market rows, keeping token prices and other protocols' reference rows.
+ * In Sandbox the chain's Avana markets are Sepolia's: "the cheapest place to borrow WBTC" was answered with the
+ * "Sepolia Ethereum WBTC Spoke" (22 Dec).
+ */
+export function withoutChainMarkets<T>(payload: T): T {
+  if (!payload || typeof payload !== "object" || !Array.isArray((payload as { markets?: unknown }).markets)) return payload
+  return { ...payload, markets: [] }
+}
+
 export function sandboxSimulationUnavailable(snapshot: SandboxSnapshot) {
   return { ...sandboxBase(snapshot), unavailable: true as const, message: SANDBOX_SIMULATION_UNAVAILABLE }
 }
@@ -352,13 +497,33 @@ const SHOCK_ALIASES: Record<string, string[]> = {
   btc: ["btc", "wbtc", "cbbtc", "tbtc", "lbtc"],
 }
 
+/** A weighted pool's weights before its pair: "80/20 AURA/WETH". */
+const WEIGHTS = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})\s+/
+
+/** A weighted pool's token weights as fractions ("80/20 AURA/WETH" → [0.8, 0.2]); undefined for an even pair. */
+export function pairWeights(pair: string): [number, number] | undefined {
+  const label = pair.includes("·") ? pair.slice(pair.lastIndexOf("·") + 1) : pair
+  const match = WEIGHTS.exec(label)
+  if (!match) return undefined
+  const [a, b] = [Number(match[1]), Number(match[2])]
+  return a + b === 100 ? [a / 100, b / 100] : undefined
+}
+
 /** The tokens a pair label names: "Smart · USDC / WETH" → ["usdc", "weth"]. */
 export function pairSymbols(pair: string): string[] {
-  const label = pair.includes("·") ? pair.slice(pair.lastIndexOf("·") + 1) : pair
+  // A weighted pool's weights are not tokens: "80/20 AURA/WETH" read as ["80", "20", "weth"], so a 20% ETH fall listed
+  // it as moving with its value unchanged (22 Dec localhost).
+  const label = (pair.includes("·") ? pair.slice(pair.lastIndexOf("·") + 1) : pair).replace(WEIGHTS, "")
   return label
     .split(/[\/\-–]/)
     .map((part) => part.trim().split(/\s+/)[0]?.toLowerCase() ?? "")
     .filter((symbol) => /^[a-z0-9.]{2,12}$/.test(symbol))
+}
+
+/** Two tokens that move together in a stress test (WETH and stETH, WBTC and cbBTC). */
+function sameFamily(a: string, b: string): boolean {
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()]
+  return x === y || Object.values(SHOCK_ALIASES).some((list) => list.includes(x) && list.includes(y))
 }
 
 function shockFor(symbol: string, changes: ReadonlyArray<{ symbol: string; change: number }>): number {
@@ -376,11 +541,17 @@ function shockFor(symbol: string, changes: ReadonlyArray<{ symbol: string; chang
  * one token of a full-range pair costs the position about 10.6%), which already counts the pool rebalancing into the
  * falling token. A concentrated range can lose somewhat more, so the result is labelled an estimate.
  */
-export function stressedValueFactor(symbols: readonly string[], changes: ReadonlyArray<{ symbol: string; change: number }>): number {
+export function stressedValueFactor(
+  symbols: readonly string[],
+  changes: ReadonlyArray<{ symbol: string; change: number }>,
+  weights?: readonly [number, number],
+): number {
   if (symbols.length === 0) return 1
   const moves = symbols.map((symbol) => Math.max(0.05, 1 + shockFor(symbol, changes)))
   if (moves.length === 1) return moves[0]!
-  return Math.sqrt(moves[0]! * moves[1]!)
+  // A weighted pool (80/20) follows each token's move to the power of its weight; an even pair is the square root.
+  const [w0, w1] = weights ?? [0.5, 0.5]
+  return moves[0]! ** w0 * moves[1]! ** w1
 }
 
 /**
@@ -410,7 +581,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   ].filter((row) => row.collateralUsd > 0)
   const positions = rows.map((row) => {
     const symbols = pairSymbols(row.pair)
-    const factor = stressedValueFactor(symbols, changes)
+    const factor = stressedValueFactor(symbols, changes, pairWeights(row.pair))
     const collateralAfter = row.collateralUsd * factor
     const debtAfter = row.debts.length
       ? sum(row.debts.map((d) => d.usd * Math.max(0.05, 1 + shockFor(d.symbol, changes))))
@@ -422,10 +593,14 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     // How far the first shocked token can fall (alone) before this position reaches a health factor of 1.
     const shocked = symbols.find((symbol) => shockFor(symbol, changes) !== 0)
     let liquidationFallPct: number | null = null
-    if (before !== null && shocked && before > 1) {
+    // Debt owed in the falling token falls with it, so that fall alone never liquidates: "Smart Loop · ETH / wstETH"
+    // kept its health factor at 2.52 on a 20% ETH fall yet read "liquidation at ETH −84.22%" (22 Dec localhost).
+    const debtFallsToo = shocked !== undefined && row.debts.some((d) => sameFamily(d.symbol, shocked))
+    if (before !== null && shocked && before > 1 && !debtFallsToo) {
       // Collateral must fall to 1/HF of today's value; a pair's value follows the square root of one token's price.
       const valueLeft = 1 / before
-      const priceLeft = symbols.length === 1 ? valueLeft : valueLeft * valueLeft
+      const weight = symbols.length === 1 ? 1 : (pairWeights(row.pair) ?? [0.5, 0.5])[symbols.indexOf(shocked)] ?? 0.5
+      const priceLeft = valueLeft ** (1 / weight)
       const fallPct = Math.round((1 - priceLeft) * 10_000) / 100
       // Past a 95% fall the answer is "not on any realistic move", so no figure is given.
       if (fallPct <= 95) liquidationFallPct = fallPct
@@ -444,6 +619,12 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     }
   })
   const withDebt = positions.filter((p) => p.healthFactorAfter !== null)
+  // "Which loop would be liquidated first": the positions with debt, the nearest to liquidation first (the smallest
+  // fall that liquidates, then the lowest health factor after the move).
+  const nearest = (p: (typeof positions)[number]) => ("liquidationFallPct" in p ? p.liquidationFallPct! : 100)
+  const liquidationOrder = [...withDebt]
+    .sort((a, b) => nearest(a) - nearest(b) || a.healthFactorAfter! - b.healthFactorAfter!)
+    .map((p) => p.where)
   return {
     ...sandboxBase(snapshot),
     stress: {
@@ -455,6 +636,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       lowestHealthFactorAfter: lowest(withDebt.map((p) => p.healthFactorAfter ?? undefined)),
       anyLiquidated: positions.some((p) => p.liquidated),
       exposedCount: positions.filter((p) => p.exposed).length,
+      liquidationOrder,
     },
   }
 }

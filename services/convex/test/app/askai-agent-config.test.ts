@@ -6,7 +6,7 @@ import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 describe("Ask AI Agent configuration", () => {
   test("uses GPT-5.6 Luna without exposing a model choice", () => {
-    expect(ASK_AI_CONFIG.defaultModel).toBe("gpt-5.6-luna")
+    expect(ASK_AI_CONFIG.defaultModel).toBe("gpt-6-luna")
   })
 
   test("allows relevant current events and requires authoritative financial tools", () => {
@@ -14,7 +14,11 @@ describe("Ask AI Agent configuration", () => {
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("web search only for genuinely recent public events")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("deterministic tools")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("search_avana_knowledge")
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Never write the poem, story, or other off-topic content")
+    // Everyday questions get a short answer; only harmful or illegal requests and sends to a given address are declined.
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Everyday questions")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("Decline only what is harmful or illegal")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("send or move funds to an address you were given")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).not.toContain("Never write the poem")
   })
 
   test("only proposes actions for the wallet to confirm and does not promise forecasts", () => {

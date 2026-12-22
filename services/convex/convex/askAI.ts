@@ -18,8 +18,9 @@ import { ConvexError, v, type GenericId } from "convex/values"
 import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { ASK_AI_CONFIG } from "./lib/askAI/config"
+import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS } from "./lib/askAI/config"
 import { assertSandboxSnapshotBounds, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
@@ -31,7 +32,8 @@ import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 type AskAICtx = QueryCtx | MutationCtx
 
 const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
-  perSubjectDaily: {
+  // Renamed from perSubjectDaily when the limit went 20 → 50 (22 Dec 2026), so today's counts start at 50 at once.
+  messagesDaily: {
     kind: "fixed window",
     rate: ASK_AI_CONFIG.limits.messagesPerDay,
     period: 24 * 60 * 60 * 1_000,
@@ -63,6 +65,52 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
   // Voice transcription (the mic fallback where the browser has no speech recognition), per signed-in or guest session.
   voicePerSubjectDaily: { kind: "fixed window", rate: 60, period: 24 * 60 * 60 * 1_000, start: 0 },
   voiceGlobalDaily: { kind: "fixed window", rate: 20_000, period: 24 * 60 * 60 * 1_000 },
+})
+
+/** Generates a one-time upload URL for an image a question will carry: no count or size limit (Josue, 22 Dec 2026). */
+export const generateImageUploadUrl = mutation({
+  args: {},
+  handler: async (ctx): Promise<string> => {
+    await requireOwnerSubject(ctx)
+    return await ctx.storage.generateUploadUrl()
+  },
+})
+
+/**
+ * Checks the images a question carries (any number, any size): each an uploaded PNG, JPEG, WebP or GIF, and not
+ * claimed by another asker. Returns each one's type and size for its `askAIImages` row.
+ */
+async function checkTurnImages(ctx: MutationCtx, ownerSubject: string, ids: readonly Id<"_storage">[]) {
+  const unique = [...new Set(ids)]
+  const checked: Array<{ storageId: Id<"_storage">; contentType: string; size: number; claimed: boolean }> = []
+  for (const storageId of unique) {
+    const file = await ctx.db.system.get(storageId)
+    const contentType = file?.contentType?.toLowerCase().split(";")[0]?.trim() ?? ""
+    if (!file) throw askAIError("ASK_AI_GENERATION_FAILED", "That image is no longer available. Attach it again.")
+    if (!(ASK_AI_IMAGE_LIMITS.contentTypes as readonly string[]).includes(contentType))
+      throw askAIError("ASK_AI_GENERATION_FAILED", "Images must be PNG, JPEG, WebP or GIF.")
+    const claim = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", storageId)).first()
+    if (claim && claim.ownerSubject !== ownerSubject)
+      throw askAIError("ASK_AI_GENERATION_FAILED", "That image is no longer available. Attach it again.")
+    checked.push({ storageId, contentType, size: file.size, claimed: Boolean(claim) })
+  }
+  return checked
+}
+
+/** The images sent in a chat, by the user message they came with; a URL is null once the image was deleted. */
+export const messageImages = query({
+  args: { threadId: v.string() },
+  handler: async (ctx, { threadId }) => {
+    await requireOwnedThread(ctx, threadId)
+    const rows = await ctx.db.query("askAIImages").withIndex("by_thread", (q) => q.eq("threadId", threadId)).collect()
+    const byMessage = new Map<string, Array<{ storageId: Id<"_storage">; url: string | null; contentType: string }>>()
+    for (const row of rows) {
+      const images = byMessage.get(row.promptMessageId) ?? []
+      images.push({ storageId: row.storageId, url: await ctx.storage.getUrl(row.storageId), contentType: row.contentType })
+      byMessage.set(row.promptMessageId, images)
+    }
+    return [...byMessage].map(([promptMessageId, images]) => ({ promptMessageId, images }))
+  },
 })
 
 /** Takes one voice transcription from the session's daily allowance; false once it is used up. */
@@ -138,7 +186,7 @@ async function enforceAskAICostGate(
     await assertConcurrentGenerationCapacity(ctx, ownerSubject)
   }
 
-  await enforceAskAIRateLimit(() => askAIRateLimiter.limit(ctx, "perSubjectDaily", { key: ownerSubject, throws: true }))
+  await enforceAskAIRateLimit(() => askAIRateLimiter.limit(ctx, "messagesDaily", { key: ownerSubject, throws: true }))
   if (options.enforceBurst) {
     await enforceAskAIRateLimit(() =>
       askAIRateLimiter.limit(ctx, "perSubjectBurst", { key: ownerSubject, throws: true }),
@@ -322,7 +370,8 @@ async function requireOwnedThread(ctx: AskAICtx, threadId: string) {
     .query("askAIThreads")
     .withIndex("by_thread", (q) => q.eq("threadId", threadId))
     .unique()
-  if (!thread || thread.ownerSubject !== ownerSubject) throw new Error("Thread not found")
+  // A chat its owner deleted stays stored (every chat is kept as a record) but is gone for them.
+  if (!thread || thread.ownerSubject !== ownerSubject || thread.status === "deleted") throw new Error("Thread not found")
   return { ownerSubject, thread }
 }
 
@@ -330,10 +379,13 @@ export const create = mutation({
   args: {},
   handler: async (ctx) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    const existing = await ctx.db
-      .query("askAIThreads")
-      .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject))
-      .take(MAX_THREADS_PER_SUBJECT)
+    // Deleted chats stay stored but don't count against the owner's chats.
+    const shown = async (status: "active" | "archived") =>
+      await ctx.db
+        .query("askAIThreads")
+        .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
+        .take(MAX_THREADS_PER_SUBJECT)
+    const existing = [...(await shown("active")), ...(await shown("archived"))]
     if (existing.length >= MAX_THREADS_PER_SUBJECT) {
       throw askAIError("ASK_AI_RATE_LIMITED", "Ask AI thread limit reached. Archive and reuse an existing chat.")
     }
@@ -366,7 +418,7 @@ export const list = query({
         .query("askAIThreads")
         .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject))
         .take(500)
-      return rows.sort((a, b) => b.updatedAt - a.updatedAt)
+      return rows.filter((row) => row.status !== "deleted").sort((a, b) => b.updatedAt - a.updatedAt)
     }
     return await ctx.db
       .query("askAIThreads")
@@ -392,6 +444,11 @@ export const searchThreads = query({
     for (const turn of turns) {
       if (seen.has(turn.threadId)) continue
       seen.add(turn.threadId)
+      const thread = await ctx.db
+        .query("askAIThreads")
+        .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
+        .first()
+      if (!thread || thread.status === "deleted") continue
       hits.push({ threadId: turn.threadId, snippet: turn.prompt.slice(0, 140) })
     }
     return hits.slice(0, 20)
@@ -449,7 +506,7 @@ export const quota = query({
   args: {},
   handler: async (ctx) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    const current = await askAIRateLimiter.getValue(ctx, "perSubjectDaily", { key: ownerSubject })
+    const current = await askAIRateLimiter.getValue(ctx, "messagesDaily", { key: ownerSubject })
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
     const remaining = Math.max(0, Math.min(limit, Math.floor(current.value)))
     const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, Date.now())
@@ -497,11 +554,14 @@ export const enqueueTurn = mutation({
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
+    /** Images uploaded through generateImageUploadUrl (any number and size: PNG, JPEG, WebP or GIF). */
+    imageStorageIds: v.optional(v.array(v.id("_storage"))),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, memory }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, memory, imageStorageIds }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
-    const text = prompt.trim()
+    // An image sent without words still asks something.
+    const text = prompt.trim() || (imageStorageIds?.length ? ASK_AI_IMAGE_LIMITS.defaultPrompt : "")
     const requestId = clientRequestId.trim()
     if (!requestId || requestId.length > 100)
       throw askAIError("ASK_AI_GENERATION_FAILED", "Message request ID is invalid")
@@ -526,6 +586,8 @@ export const enqueueTurn = mutation({
         throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Sandbox snapshot is invalid")
       }
     }
+    // Checked before the cost gate, so a bad image never spends a message.
+    const images = imageStorageIds?.length ? await checkTurnImages(ctx, ownerSubject, imageStorageIds) : []
     const [queued, threadTurns] = await Promise.all([
       ctx.db
         .query("askAITurns")
@@ -567,11 +629,25 @@ export const enqueueTurn = mutation({
       ...(turnAaveData ? {} : { aaveData: false }),
       ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
       ...(memory ? { memory: true } : {}),
+      ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
       updatedAt: now,
     })
+    for (const image of images) {
+      if (image.claimed) continue
+      await ctx.db.insert("askAIImages", {
+        storageId: image.storageId,
+        ownerSubject,
+        threadId,
+        turnId,
+        promptMessageId: saved.messageId,
+        contentType: image.contentType,
+        size: image.size,
+        createdAt: now,
+      })
+    }
     if (thread.title === "New Chat") {
       const title = titleFromPrompt(text)
       await ctx.db.patch(thread._id, { title, updatedAt: now })
@@ -635,7 +711,12 @@ export const claimQueuedTurn = internalMutation({
       updatedAt: Date.now(),
     })
     await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS, internal.askAI.timeoutRunningTurn, { turnId })
+    // The model reads each image from its storage URL; one deleted meanwhile is left out.
+    const imageUrls = (await Promise.all((turn.imageStorageIds ?? []).map((id) => ctx.storage.getUrl(id)))).filter(
+      (url): url is string => typeof url === "string",
+    )
     return {
+      ...(imageUrls.length ? { imageUrls } : {}),
       turnId: turn._id,
       threadId: turn.threadId,
       ownerSubject: turn.ownerSubject,
@@ -646,6 +727,8 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.model ? { model: turn.model } : {}),
       ...(turn.aaveData === false ? { aaveData: false } : {}),
       ...(turn.memory ? { memory: true } : {}),
+      // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
+      ...(turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? { sandbox: true } : {}),
     }
   },
 })
@@ -844,6 +927,8 @@ export const completeGeneratedTurn = internalMutation({
             asOf: v.optional(v.number()),
           }),
         ),
+        // Typed widgets shown under the answer; today the CoinGecko price chart (lib/askAI/widgets.ts).
+        widgets: v.optional(v.array(priceChartWidgetValidator)),
         // Deterministic mode-run (Risk / Stress / Returns), stored structurally like
         // financialResults.payload. Only written when the mode-runs flag is on.
         modeRun: v.optional(v.any()),
@@ -942,9 +1027,9 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  const current = await askAIRateLimiter.getValue(ctx, "perSubjectDaily", { key: ownerSubject })
+  const current = await askAIRateLimiter.getValue(ctx, "messagesDaily", { key: ownerSubject })
   if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
-  await askAIRateLimiter.limit(ctx, "perSubjectDaily", { key: ownerSubject, count: -1 })
+  await askAIRateLimiter.limit(ctx, "messagesDaily", { key: ownerSubject, count: -1 })
 }
 
 const FEEDBACK_CATEGORIES = [
@@ -1049,9 +1134,9 @@ function cleanThreadTitle(value: string) {
 }
 
 /**
- * Deletes one chat when its owner asks for it: the thread row, its messages (the agent component), its rich parts and
- * its finished turns. Usage rows stay, as the quota is counted from them. The app never calls this by itself: chats
- * are kept whatever the Memory switch says (17 Dec 2026).
+ * Removes one chat for its owner: it disappears from their list, search and links, but nothing is erased. The thread,
+ * its messages, rich parts, turns and images all stay stored as a record (Josue, 22 Dec 2026: deleted and archived
+ * chats are kept to study from).
  */
 export const forget = mutation({
   args: { threadId: v.string() },
@@ -1062,12 +1147,8 @@ export const forget = mutation({
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
       .first()
     if (busy) return { forgotten: false }
-    for (const part of await ctx.db.query("askAIMessageParts").withIndex("by_thread", (q) => q.eq("threadId", threadId)).take(500))
-      await ctx.db.delete(part._id)
-    for (const turn of await ctx.db.query("askAITurns").withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId)).take(500))
-      await ctx.db.delete(turn._id)
-    await ctx.db.delete(thread._id)
-    await ctx.runMutation(components.agent.threads.deleteAllForThreadIdAsync, { threadId })
+    const now = Date.now()
+    await ctx.db.patch(thread._id, { status: "deleted", deletedAt: now, updatedAt: now })
     return { forgotten: true }
   },
 })

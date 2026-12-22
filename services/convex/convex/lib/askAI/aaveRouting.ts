@@ -47,12 +47,14 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   if (/\b(e.?mode)\b/i.test(prompt) && /\b(categories|parameters|reserves|assets|list)\b/i.test(prompt))
     return "get_emode_categories"
   // Aave V4 risk-configuration vocabulary: a question naming any concrete
-  // reserve parameter is a live parameter read, not an explanation.
+  // reserve parameter is a live parameter read, not an explanation. "What is the
+  // Aave WETH LTV" names a reserve, so it asks for the value, not the concept.
   if (
     /\b(ltv|liquidation (?:threshold|bonus|penalty|fee|config)|close factor|caps?|supply cap|borrow cap|debt ceiling|reserve factor|risk premium|collateral risk|price source|interest rate (?:strategy|data|model)|kink|isolation mode|e-?mode|decimals|risk parameters|reserve details|reserve config|borrowable|frozen|paused|halted)\b/i.test(
       prompt,
     ) &&
-    !/\b(what is|explain|how does)\b/i.test(prompt)
+    (!/\b(what is|explain|how does)\b/i.test(prompt) ||
+      (!/\b(explain|how does)\b/i.test(prompt) && /\b(?:w?eth|w?btc|usdc|usdt|dai|gho|wsteth|cbbtc|link|usde|aave)\b.{0,30}\b(?:ltv|liquidation|caps?|reserve factor|e-?mode)\b/i.test(prompt.replace(/\baave\s+(?=\w+\s)/i, ""))))
   )
     return "get_reserve_details"
   if (/\b(apy|apr|rate|rates|yield|yields)\b/i.test(prompt) && !/\b(how|explain|work|works)\b/i.test(prompt))

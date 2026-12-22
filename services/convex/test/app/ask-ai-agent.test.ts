@@ -84,7 +84,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     await t.mutation(internal.askAI.completeGeneratedTurn, {
       turnId: turn.turnId,
       assistantMessageId: "message:late-timeout",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
     })
 
@@ -167,7 +167,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     await t.mutation(internal.askAI.completeGeneratedTurn, {
       turnId: turn.turnId,
       assistantMessageId: "message:rich",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       usage: { inputTokens: 5, outputTokens: 7, totalTokens: 12 },
       richParts: {
         sources: [{ domain: "avana", title: "Docs", locator: "L1" }],
@@ -197,7 +197,7 @@ describe("Ask AI generated-turn lifecycle", () => {
         ownerSubject,
         threadId: "thread-usage",
         messageId: "message-usage",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         provider: "openai",
         inputTokens: 120,
         outputTokens: 30,

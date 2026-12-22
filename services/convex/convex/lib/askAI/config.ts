@@ -6,8 +6,8 @@
  */
 export const ASK_AI_CONFIG = {
   agentName: "avana-ask-ai",
-  defaultModel: "gpt-5.6-luna",
-  fastModel: "gpt-5.6-luna",
+  defaultModel: "gpt-6-luna",
+  fastModel: "gpt-6-luna",
   openAIServiceTier: "default",
   contextWindowTokens: 1_050_000,
   maxInputCharacters: 2_000,
@@ -28,12 +28,12 @@ export const ASK_AI_CONFIG = {
   // How often streamed words are written for the client to show; lower reads as live typing.
   streamThrottleMs: 150,
   limits: {
-    messagesPerDay: 20,
+    messagesPerDay: 50,
     minimumMessageIntervalMs: 5_000,
     // Cost backstop, sized so `messagesPerDay` is the limit users actually hit: a RAG + tool turn
-    // can spend several thousand tokens, so 20 msgs/day needs generous headroom (30k blocked
-    // usage after ~3 questions and surfaced as a confusing "limit reached" error).
-    dailyTokenBudget: 500_000,
+    // can spend several thousand tokens, so it covers every message at the per-turn reservation
+    // (50 × 25k; a smaller budget blocked usage first and surfaced as a confusing "limit reached" error).
+    dailyTokenBudget: 1_250_000,
     reservedTokensPerTurn: 25_000,
     globalReservedTokensPerDay: 100_000_000,
     globalMessagesPerDay: 20_000,
@@ -45,6 +45,13 @@ export const ASK_AI_CONFIG = {
     poolMetricsStaleAfterMs: 90 * 60 * 1_000,
     aaveMarketStaleAfterMs: 45 * 60 * 1_000,
   },
+} as const
+
+/** Images a question may carry (askAI.generateImageUploadUrl / enqueueTurn). */
+export const ASK_AI_IMAGE_LIMITS = {
+  contentTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+  /** The question saved for an image sent without words. */
+  defaultPrompt: "What can you tell me about this image?",
 } as const
 
 export const ASK_AI_WALLET_REQUIRED =

@@ -3,7 +3,7 @@
 import { v } from "convex/values"
 import { ASK_AI_CONFIG, ASK_AI_WALLET_REQUIRED } from "./lib/askAI/config"
 import type { AskAIMarketSource } from "./lib/askAI/providers/contracts"
-import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
+import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { getSessionWallet } from "./walletAuth"
 import { loadWorld, snapshotRows } from "./model.ts"
 import type { Id } from "./_generated/dataModel"
@@ -11,10 +11,13 @@ import {
   sandboxBorrowCapacity,
   sandboxEngineSnapshot,
   sandboxActivity,
+  sandboxMarkets,
+  sandboxPledgeTargets,
   sandboxPortfolio,
   sandboxPositionRisk,
   sandboxSimulationUnavailable,
   sandboxStress,
+  withoutChainMarkets,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
@@ -431,7 +434,107 @@ export function marketsForQuestion<T extends RankedMarket>(
 
 export const searchMarkets = query({
   args: { query: v.string(), limit: v.optional(v.number()) },
-  handler: async (ctx, { query: rawQuery, limit }) => {
+  handler: (ctx, args) => searchMarketsFor(ctx, args),
+})
+
+/**
+ * A market question about another lending protocol (Aave's own markets), not Avana's. DEX names are left out: the
+ * Sandbox's Spokes carry them ("Uniswap v2", "Curve Stable"), and a pool question already reads the pool search.
+ */
+export function asksOtherProtocol(text: string): boolean {
+  return /\b(?:aave|compound|morpho|spark)\b/i.test(text) && !/\bavana\b/i.test(text)
+}
+
+/**
+ * A turn's market search. A Sandbox turn whose tab sent its markets is answered from them: the chain's market rows are
+ * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures, 22 Dec live Sandbox). Any other turn reads
+ * the chain's markets, as searchMarkets does.
+ */
+export const searchMarketsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { turnId, query: text, limit }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    // Token prices are the same everywhere: a price question keeps the price read.
+    const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
+    // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's
+    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes (22 Dec localhost).
+    const otherProtocol = asksOtherProtocol(text)
+    const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
+    if (sandbox) return sandbox
+    const chain = await searchMarketsFor(ctx, { query: text, limit })
+    // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
+    return turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? withoutChainMarkets(chain) : chain
+  },
+})
+
+/** What a Pledge or Borrow-against-an-LP request can open on: every unpledged LP and the ones already pledged. */
+export const pledgeTargetsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxPledgeTargets),
+})
+
+/** The Loop markets a Loop request can open on: the wallet's own loops first, then the Sandbox's Loop markets the tab sent. */
+export const loopMarketsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const shot = (await readRunningTurn(ctx, turnId)).sandboxSnapshot
+    // `listed`: the tab sent the Sandbox's Loop markets, so a pair missing from them has no market here.
+    if (!shot) return { markets: [], listed: false }
+    return {
+      markets: [
+        ...shot.loops.flatMap((row) => (row.marketId ? [{ pair: row.pair, marketId: row.marketId, held: true }] : [])),
+        ...(shot.markets ?? []).flatMap((row) => (row.kind === "loop" ? [{ pair: row.name, marketId: row.slug, held: false }] : [])),
+      ],
+      listed: Boolean(shot.markets?.some((row) => row.kind === "loop")),
+    }
+  },
+})
+
+/**
+ * What an action request can open on (lib/askAI/actionIntent.ts): the positions the asker's tab sent, or the indexed
+ * chain positions of the turn's wallet. Null when neither is there; `wallet` says whether a wallet asked.
+ */
+export const actionTargetsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<{ snapshot: SandboxSnapshot | null; wallet: boolean }> => {
+    const turn = await readRunningTurn(ctx, turnId)
+    if (turn.sandboxSnapshot) return { snapshot: turn.sandboxSnapshot, wallet: Boolean(turn.wallet) }
+    if (!turn.wallet) return { snapshot: null, wallet: false }
+    return { snapshot: (await chainSnapshot(ctx, turn.wallet)) ?? null, wallet: true }
+  },
+})
+
+const chartRange = v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y"))
+const chartPoints = v.array(v.object({ t: v.number(), v: v.number() }))
+
+/** Cached price-chart series by key (`coingeckoId:range`), at most 3 per chart. */
+export const priceChartCache = internalQuery({
+  args: { keys: v.array(v.string()) },
+  handler: async (ctx, { keys }) => {
+    const rows = await Promise.all(
+      keys.slice(0, 3).map((key) => ctx.db.query("askAIPriceCharts").withIndex("by_key", (q) => q.eq("key", key)).unique()),
+    )
+    return rows.flatMap((row) => (row ? [{ key: row.key, points: row.points, fetchedAt: row.fetchedAt }] : []))
+  },
+})
+
+/** Writes fetched price-chart series over the cached ones: one row per coin and range, so the table stays small. */
+export const savePriceCharts = internalMutation({
+  args: {
+    rows: v.array(v.object({ key: v.string(), coingeckoId: v.string(), range: chartRange, points: chartPoints, fetchedAt: v.number() })),
+  },
+  handler: async (ctx, { rows }) => {
+    for (const row of rows.slice(0, 3)) {
+      if (row.points.length < 2 || row.points.length > 200) continue
+      const existing = await ctx.db.query("askAIPriceCharts").withIndex("by_key", (q) => q.eq("key", row.key)).unique()
+      if (existing) await ctx.db.patch(existing._id, { points: row.points, fetchedAt: row.fetchedAt })
+      else await ctx.db.insert("askAIPriceCharts", row)
+    }
+  },
+})
+
+async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
+  {
     const queryText = rawQuery.trim().toLowerCase()
     if (!queryText || queryText.length > 200) throw new Error("Market query must contain 1 to 200 characters")
     const boundedLimit = Math.min(Math.max(limit ?? 10, 1), 20)
@@ -626,8 +729,8 @@ export const searchMarkets = query({
       .map((entry) => entry.row)
 
     return { markets: matchingMarkets, providerData }
-  },
-})
+  }
+}
 
 export const poolMetrics = query({
   args: { marketId: v.string() },

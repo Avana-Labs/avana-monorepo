@@ -19,7 +19,7 @@ describe("Ask AI server configuration", () => {
     delete process.env.ASK_AI_MODEL
 
     expect(getAskAIServerConfig()).toMatchObject({
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       providers: {
         openAIConfigured: false,
       },

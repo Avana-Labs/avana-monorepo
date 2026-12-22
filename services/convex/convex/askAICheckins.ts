@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v } from "convex/values"
+import { internal } from "./_generated/api"
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { notify } from "./lib/notifications"
@@ -29,7 +30,15 @@ export function crossed(c: Pick<Checkin, "direction" | "threshold">, value: numb
   return c.direction === "above" ? value > c.threshold : value < c.threshold
 }
 
-async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin): Promise<number | null> {
+/** The Aave market rows a rate check-in compares, read once per run (`run` passes a shared reader). */
+type MarketRows = () => Promise<Doc<"askAIMarketSnapshots">[]>
+
+const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
+  let rows: Promise<Doc<"askAIMarketSnapshots">[]> | undefined
+  return () => (rows ??= ctx.db.query("askAIMarketSnapshots").withIndex("by_kind_key", (q) => q.eq("kind", "lending_market")).take(2000))
+}
+
+async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx)): Promise<number | null> {
   if (c.kind === "health") {
     const day = await ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", c.wallet)).order("desc").first()
     return day?.lowestHealthFactor ?? null
@@ -41,7 +50,7 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin): Promise<numb
   }
   // Aave rows are keyed `version:chainId:reserveId`; the symbol lives in the payload. Watch the best supply APY.
   const symbol = c.symbol.toLowerCase()
-  const rows = await ctx.db.query("askAIMarketSnapshots").withIndex("by_kind_key", (q) => q.eq("kind", "lending_market")).take(2000)
+  const rows = await markets()
   let best: number | null = null
   for (const row of rows) {
     const p = (row.payload ?? {}) as { symbol?: unknown; supplyApyPct?: unknown; apyPct?: unknown }
@@ -142,16 +151,21 @@ export const updateForWallet = internalMutation({
   },
 })
 
-/** The cron: every active check-in, read once; a crossing notifies at most once per refire window. */
+/** Active check-ins one run step reads; a full page schedules the next, so every active check-in is checked. */
+export const CHECKIN_PAGE = 200
+
+/** The cron: every active check-in, a page at a time; a crossing notifies at most once per refire window. */
 export const run = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
     const now = Date.now()
-    const active = await ctx.db.query("askAICheckins").withIndex("by_paused", (q) => q.eq("paused", false)).take(500)
+    const page = await ctx.db.query("askAICheckins").withIndex("by_paused", (q) => q.eq("paused", false)).paginate({ cursor: cursor ?? null, numItems: CHECKIN_PAGE })
+    const active = page.page
+    const markets = marketRowsOf(ctx)
     let fired = 0
     for (const c of active) {
       if (c.lastFiredAt && now - c.lastFiredAt < REFIRE_MS) continue
-      const value = await currentValue(ctx, c)
+      const value = await currentValue(ctx, c, markets)
       if (value === null || !crossed(c, value)) continue
       await notify(ctx, {
         wallet: c.wallet,
@@ -166,6 +180,7 @@ export const run = internalMutation({
       await ctx.db.patch(c._id, { lastFiredAt: now })
       fired++
     }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.askAICheckins.run, { cursor: page.continueCursor })
     return { checked: active.length, fired }
   },
 })

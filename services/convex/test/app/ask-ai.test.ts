@@ -93,7 +93,7 @@ describe("Ask AI turn lifecycle", () => {
     await t.mutation(internal.askAI.completeGeneratedTurn, {
       turnId,
       assistantMessageId: "late-assistant-message",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
       richParts: { sources: [], usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 } },
     })
