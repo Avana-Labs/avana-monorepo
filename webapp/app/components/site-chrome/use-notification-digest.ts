@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { makeFunctionReference } from "convex/server"
 import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
@@ -45,7 +46,7 @@ export function useNotificationDigest(): NotificationDigest {
     | null
     | undefined
   // The quota is the wallet's own (its session's subject); the Sandbox wallet has none.
-  const served = useSharedQuery(api.askAI.quota, wallet && !sandbox ? {} : "skip") as
+  const served = useTabRead(api.askAI.quota, wallet && !sandbox ? {} : "skip") as
     | { used: number; limit: number }
     | null
     | undefined

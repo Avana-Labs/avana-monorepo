@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }))
 const switchTo = vi.hoisted(() => vi.fn())
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/onboarding" }))
 vi.mock("next/dynamic", () => ({
   default: () => (props: { wallet: string }) => <div data-testid="connected-onboarding" data-wallet={props.wallet} />,

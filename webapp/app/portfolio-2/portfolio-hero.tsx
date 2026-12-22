@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { useConvexAuth, useQuery } from "convex/react"
+import { useConvexAuth } from "convex/react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import type { ChartValueFormat } from "@/app/components/charts/types"
@@ -14,6 +14,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitText } from "@/app/lib/ui/fit-text"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
@@ -57,7 +58,7 @@ function useDisplayNameWithConvex(): DisplayName {
   const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
   const asked = isAuthenticated && Boolean(walletId)
-  const profile = useQuery(api.wallet.profiles.getMine, asked ? {} : "skip") as
+  const profile = useTabRead(api.wallet.profiles.getMine, asked ? {} : "skip") as
     | { preferences?: { name?: string } }
     | null
     | undefined

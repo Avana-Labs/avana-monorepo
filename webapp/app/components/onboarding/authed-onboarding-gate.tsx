@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { useConvexAuth, useQuery } from "convex/react"
+import { useConvexAuth } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { onboardingPath, requiresOnboarding } from "@/app/lib/route-access"
 import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-started-intent"
@@ -69,7 +70,7 @@ function CheckerBody({
   const { isAuthenticated } = useConvexAuth()
   // Onboarding is per network: a wallet done on Sandbox still meets the Sepolia welcome (Sepolia run S2).
   const network = useNetworkMode() ?? undefined
-  const gate = useQuery(api.onboarding.getOnboardingGateState, isAuthenticated ? { wallet, network } : "skip") as
+  const gate = useTabRead(api.onboarding.getOnboardingGateState, isAuthenticated ? { wallet, network } : "skip") as
     | (OnboardingGateState & { economy: OnboardingGateState["economy"] | null })
     | undefined
   const walletState = gate as WalletOnlyState | undefined

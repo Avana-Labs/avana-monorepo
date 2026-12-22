@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   convex: true,
 }))
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("next/dynamic", () => ({
   default: (load: () => Promise<unknown>) => {

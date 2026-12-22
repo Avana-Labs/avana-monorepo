@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect } from "react"
-import { useConvexAuth, useQuery } from "convex/react"
+import { useConvexAuth } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 import { isAddress } from "viem"
@@ -24,7 +25,7 @@ function FrontendMemberDiscountQuery() {
   const { walletId } = useAvanaSessions()
   const { isAuthenticated } = useConvexAuth()
   const wallet = walletId && isAddress(walletId, { strict: false }) ? walletId : null
-  const membership = useQuery(api.wallet.membership.get, wallet && isAuthenticated ? { wallet } : "skip")
+  const membership = useTabRead(api.wallet.membership.get, wallet && isAuthenticated ? { wallet } : "skip")
   const discountBps = membership?.discountBps ?? 0
   useEffect(() => {
     setFrontendMemberDiscount(discountBps)

@@ -8,9 +8,9 @@
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { useSandboxWalletBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
-import { useQuery } from "convex/react"
 import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
@@ -52,7 +52,7 @@ function useLiveWalletOnboardingSummary(
   walletId: string | null | undefined,
 ): { sinceMs: number | null; discountBps: number | null } | undefined {
   const wallet = walletId && isAddress(walletId, { strict: false }) ? walletId : null
-  const membership = useQuery(api.wallet.membership.get, wallet ? { wallet } : "skip")
+  const membership = useTabRead(api.wallet.membership.get, wallet ? { wallet } : "skip")
   return useMemo(
     () =>
       wallet === null

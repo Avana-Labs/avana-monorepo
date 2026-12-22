@@ -1,8 +1,9 @@
 "use client"
 
-import { useConvexAuth, useMutation, useQuery } from "convex/react"
+import { useConvexAuth, useMutation } from "convex/react"
 import { useEffect, useRef } from "react"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { useTheme } from "@/app/components/theme-provider"
 import {
@@ -34,7 +35,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
   const { theme, setTheme } = useTheme()
   const { language, setLanguage, currency, setCurrency, showDollarAmounts, setShowDollarAmounts } =
     useDisplayPreferences()
-  const profile = useQuery(api.wallet.profiles.getMine, isAuthenticated ? {} : "skip") as
+  const profile = useTabRead(api.wallet.profiles.getMine, isAuthenticated ? {} : "skip") as
     { preferences?: StoredPreferences & Record<string, unknown>; preferencesUpdatedAt?: number } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const bootstrappedWalletRef = useRef<string | null>(null)

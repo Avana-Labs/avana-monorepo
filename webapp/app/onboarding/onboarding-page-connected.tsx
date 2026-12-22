@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { OnboardingFlow, type OnboardingGateState } from "@/app/components/onboarding/onboarding-flow"
 import { TestnetWelcomeSkeleton } from "@/app/components/onboarding/testnet-welcome"
@@ -14,7 +14,7 @@ const NO_ECONOMY: OnboardingGateState["economy"] = { userCount: 0, perUserTarget
 export function OnboardingPageConnected({ wallet }: { wallet: string }) {
   const router = useRouter()
   const network = useNetworkMode() ?? undefined
-  const gate = useQuery(api.onboarding.getOnboardingGateState, { wallet, network }) as
+  const gate = useTabRead(api.onboarding.getOnboardingGateState, { wallet, network }) as
     (OnboardingGateState & { economy: OnboardingGateState["economy"] | null }) | undefined
   // Whether the wallet had entered the testnet before this visit, from the first answer. One that had goes to its
   // Portfolio; one that enters here stays on the card while its funds arrive, though its step turns "done" meanwhile.

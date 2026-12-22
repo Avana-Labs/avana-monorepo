@@ -3,7 +3,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react"
 import type { OptimisticLocalStore } from "convex/browser"
 import { api } from "@/convex/_generated/api"
-import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { useTabRead } from "@/app/lib/convex/tab-state"
+import { sharedMutation } from "@/app/lib/convex/shared-client-query"
 import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
@@ -91,7 +92,7 @@ export function useNotificationFeed(): NotificationFeed {
   // The Sandbox wallet is always connected, so the Sandbox never asks to connect one.
   const wallet = sandbox ? SANDBOX_WALLET_ADDRESS : isSignedIn && authedWallet ? authedWallet : null
   const alerts = useSandboxAlertArgs()
-  const served = useSharedQuery(
+  const served = useTabRead(
     api.wallet.notifications.list,
     wallet ? { wallet, limit: NOTIFICATION_FEED_LIMIT, ...alerts } : "skip",
   ) as NotificationRow[] | null | undefined
