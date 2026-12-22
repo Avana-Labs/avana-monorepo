@@ -100,6 +100,41 @@ describe("FeedMirror", () => {
     expect(await mirror.step(1_030_000)).toEqual([]);
   });
 
+  // COST BUDGET: after the first pass, a pass reads no aggregator of ours, only the sources.
+  it("reads each aggregator of ours once, then knows its answer from its own reports", async () => {
+    const reads: string[] = [];
+    const counting = { ...chain, readContract: async (call: { address: Address; functionName: string }) => (reads.push(`${call.functionName}:${call.address}`), chain.readContract(call)) };
+    const sent: Address[] = [];
+    const mirror = new FeedMirror({ feeds, ...C, intervalMs: 0 }, { chain: counting as never, source: source as never, signers, send: async (aggregator) => (sent.push(aggregator), "0x01"), log: () => {} });
+    expect((await mirror.step(1)).map((o) => o.kind)).toEqual(["updated", "current"]);
+    const first = reads.filter((r) => r.startsWith("latestRoundData:") && (r.endsWith(A(0x10)) || r.endsWith(A(0x11))));
+    expect(first).toHaveLength(2);
+    reads.length = 0;
+    // The feed it updated is current now: its answer is the one it sent.
+    for (let pass = 2; pass < 14; pass++) expect((await mirror.step(pass)).map((o) => o.kind)).toEqual(["current", "current"]);
+    expect(reads.filter((r) => r.endsWith(A(0x10)) || r.endsWith(A(0x11)))).toEqual([]);
+    expect(sent).toEqual([A(0x10)]);
+  });
+
+  it("reads the feed sources on the batched client when there is one", async () => {
+    const onFeeds: string[] = [];
+    const feedsClient = { readContract: async (call: { address: Address; functionName: string }) => (onFeeds.push(call.address), chain.readContract(call)) };
+    const mirror = new FeedMirror({ feeds, ...C, intervalMs: 0 }, { chain: chain as never, source: source as never, feeds: feedsClient as never, signers, send: async () => "0x01", log: () => {} });
+    await mirror.step(1);
+    expect(onFeeds).toEqual([A(0xf0)]);
+  });
+
+  it("reads an aggregator again after a report that failed", async () => {
+    const reads: string[] = [];
+    const counting = { ...chain, readContract: async (call: { address: Address; functionName: string }) => (reads.push(`${call.functionName}:${call.address}`), chain.readContract(call)) };
+    const mirror = new FeedMirror({ feeds, ...C, intervalMs: 0 }, { chain: counting as never, source: source as never, signers, send: async () => { throw new Error("reverted"); }, log: () => {} });
+    expect((await mirror.step(1)).map((o) => o.kind)).toEqual(["failed", "current"]);
+    reads.length = 0;
+    await mirror.step(2);
+    expect(reads).toContain(`latestRoundData:${A(0x10)}`);
+    expect(reads).not.toContain(`latestRoundData:${A(0x11)}`);
+  });
+
   it("asks an oracle for all its assets in one call", async () => {
     asked.length = 0;
     const second = { name: "UNI primary", aggregator: A(0x10), source: { kind: "aaveOracle", oracle: A(0xa0), asset: A(0xa2) } } as const;

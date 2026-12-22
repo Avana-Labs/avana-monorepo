@@ -123,6 +123,11 @@ export interface MirrorDeps {
   readonly chain: PublicClient;
   /** The `aaveOracle` sources' chain. */
   readonly source: PublicClient;
+  /**
+   * This chain for the `feed` sources only, batched into Multicall3 (Chainlink's feeds answer any caller; ours answer
+   * only an allowed one, so they stay on `chain`). Without it the sources are read on `chain`.
+   */
+  readonly feeds?: PublicClient;
   readonly signers: readonly HashSigner[];
   /** Sends `transmit` from oracle 0; returns the transaction hash once mined successfully. */
   readonly send: (aggregator: Address, args: TransmitArgs) => Promise<Hex>;
@@ -143,6 +148,11 @@ type OraclePrices = ReadonlyMap<Address, Promise<ReadonlyMap<Address, bigint>>>;
 export class FeedMirror {
   #last = 0;
   #running = false;
+  /**
+   * Our aggregators' answers, as last read or as last sent. Only our oracles transmit to them, so after the first read
+   * each answer changes only by our own mined report: a pass reads the sources alone, not 56 aggregators every 5 minutes.
+   */
+  readonly #known = new Map<Address, { answer: bigint; updatedAt: bigint }>();
 
   constructor(
     private readonly config: Pick<MirrorConfig, "feeds" | "deviationBps" | "heartbeatSeconds" | "intervalMs">,
@@ -178,16 +188,22 @@ export class FeedMirror {
 
   async #price(s: MirrorSource, prices: OraclePrices): Promise<bigint> {
     if (s.kind === "aaveOracle") return (await prices.get(s.oracle)!).get(s.asset)!;
-    const [, answer] = await this.deps.chain.readContract({ address: s.address, abi: OCR2_ABI, functionName: "latestRoundData" });
+    const [, answer] = await (this.deps.feeds ?? this.deps.chain).readContract({ address: s.address, abi: OCR2_ABI, functionName: "latestRoundData" });
     return answer;
   }
 
   async #read(f: MirroredFeed, prices: OraclePrices): Promise<{ source: bigint; answer: bigint; updatedAt: bigint }> {
-    const [source, [, answer, , updatedAt]] = await Promise.all([
-      this.#price(f.source, prices),
-      this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestRoundData" }),
-    ]);
-    return { source, answer, updatedAt };
+    const [source, round] = await Promise.all([this.#price(f.source, prices), this.#round(f.aggregator)]);
+    return { source, ...round };
+  }
+
+  async #round(aggregator: Address): Promise<{ answer: bigint; updatedAt: bigint }> {
+    const known = this.#known.get(aggregator);
+    if (known) return known;
+    const [, answer, , updatedAt] = await this.deps.chain.readContract({ address: aggregator, abi: OCR2_ABI, functionName: "latestRoundData" });
+    const round = { answer, updatedAt };
+    this.#known.set(aggregator, round);
+    return round;
   }
 
   async #one(f: MirroredFeed, now: bigint, read: ({ ok: true } & { source: bigint; answer: bigint; updatedAt: bigint }) | { ok: false; error: unknown }): Promise<MirrorOutcome> {
@@ -198,7 +214,10 @@ export class FeedMirror {
       if (!why) return { name: f.name, kind: "current", detail: `${answer}` };
       const [, digest, epoch] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestConfigDigestAndEpoch" });
       const args = await reportArgs(digest, epoch, Number(now), source, this.deps.signers);
+      // Forgotten first: a send that fails may still have been mined, so the next pass reads the aggregator again.
+      this.#known.delete(f.aggregator);
       const hash = await this.deps.send(f.aggregator, args);
+      this.#known.set(f.aggregator, { answer: source, updatedAt: now });
       this.deps.log("feed mirrored", { feed: f.name, from: answer.toString(), to: source.toString(), why, hash });
       return { name: f.name, kind: "updated", detail: `${answer} -> ${source} (${why})` };
     } catch (e) {
