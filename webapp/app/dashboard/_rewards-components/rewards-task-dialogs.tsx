@@ -13,6 +13,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
+/** The width of the Trade picker (Select a token, Choose collateral), so every small pop-up is one size (S7-66). */
+const POPUP_WIDTH = "w-[calc(100vw-24px)] max-w-[380px]"
+
 const rewardsPrimaryButtonClass =
   "bg-brand font-normal text-white shadow-none hover:bg-brand/90 disabled:bg-muted/60 disabled:text-muted-foreground"
 
@@ -31,7 +34,7 @@ export function RewardsEducationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={POPUP_WIDTH}>
         <DialogHeader>
           <DialogTitle>{t("Risk primer")}</DialogTitle>
           <DialogDescription>{t("60-second briefing before you pledge an LP position.")}</DialogDescription>
@@ -79,7 +82,7 @@ export function RewardsPinMarketDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={POPUP_WIDTH}>
         <DialogHeader>
           <DialogTitle>{t("Pin a market")}</DialogTitle>
           <DialogDescription>{t("Choose one market to add to your watchlist.")}</DialogDescription>
@@ -112,9 +115,9 @@ export function RewardsPinMarketDialog({
                   </span>
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[15px] font-medium leading-5 text-foreground">{market.label}</span>
+                  <span className="break-words text-[15px] font-medium leading-5 text-foreground">{market.label}</span>
                   {market.detail ? (
-                    <span className="truncate text-[13px] leading-5 text-muted-foreground">{market.detail}</span>
+                    <span className="break-words text-[13px] leading-5 text-muted-foreground">{market.detail}</span>
                   ) : null}
                 </span>
               </button>
@@ -154,7 +157,7 @@ export function RewardsReferralDialog({
         onOpenChange(next)
       }}
     >
-      <DialogContent>
+      <DialogContent className={POPUP_WIDTH}>
         <DialogHeader>
           <DialogTitle>{t("Invite friends")}</DialogTitle>
           <DialogDescription>
