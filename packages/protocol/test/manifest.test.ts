@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contractTable, parseManifest, releaseManifestSchema, validate } from "../src/manifest/index.ts";
 import { integrationArtifacts } from "../src/manifest/produce.ts";
+import { routedMarketCheck } from "../src/manifest/verify.ts";
 import { A, H, sampleManifest } from "./fixtures/manifest.ts";
 
 describe("release manifest schema", () => {
@@ -113,6 +114,32 @@ describe("release manifest schema", () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
     const committed = JSON.parse(readFileSync(join(root, "contracts/deployments/release-manifest.schema.json"), "utf8"));
     expect(committed).toEqual(JSON.parse(JSON.stringify(releaseManifestSchema)));
+  });
+});
+
+// S7-105: the chain check compared every Custom range row with the routed market, so a pool listed again failed it.
+describe("a market row against its pool's route", () => {
+  const markets = (() => {
+    const m = structuredClone(sampleManifest()) as Record<string, any>;
+    m.markets.push({ ...structuredClone(m.markets[1]), marketId: "3", bandLower: -10, bandUpper: 10 });
+    return m.markets as ReturnType<typeof sampleManifest>["markets"];
+  })();
+  const [full, older, newer] = markets;
+
+  it("passes the routed market, and an older Custom range market whose newer row holds the route", () => {
+    expect(routedMarketCheck(markets, newer!, 3n)).toEqual({ ok: true, detail: "" });
+    expect(routedMarketCheck(markets, older!, 3n)).toEqual({ ok: true, detail: "replaced by market 3" });
+    expect(routedMarketCheck(markets, full!, 1n)).toEqual({ ok: true, detail: "" });
+  });
+
+  it("fails a row the pool does not route to when no newer row of the manifest holds the route", () => {
+    // The chain routes to a market the manifest does not list, or back to an older id, or to another pool's market.
+    expect(routedMarketCheck(markets, older!, 4n)).toEqual({ ok: false, detail: "the pool routes to market 4" });
+    expect(routedMarketCheck(markets, newer!, 2n).ok).toBe(false);
+    expect(routedMarketCheck(markets.slice(0, 2), older!, 3n).ok).toBe(false);
+    expect(routedMarketCheck([full!, older!, { ...newer!, pool: H(99) }], older!, 3n).ok).toBe(false);
+    // A Full range market is never replaced.
+    expect(routedMarketCheck([...markets, { ...full!, marketId: "5" }], full!, 5n).ok).toBe(false);
   });
 });
 
