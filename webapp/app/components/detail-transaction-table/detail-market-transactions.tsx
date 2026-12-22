@@ -15,8 +15,11 @@ import { enrichDetailTransactionRow } from "@/app/lib/detail-page/transaction-hi
 import { useDetailMarketTransactions } from "@/app/lib/detail-page/use-detail-market-transactions"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
+import { useUmbrellaActivityRows, type UmbrellaActivityTarget } from "@/app/lib/umbrella/use-umbrella-activity-rows"
 
 type Scope = "asset" | "pool" | "lend"
+
+const NO_SESSION_ROWS: DetailTransactionRow[] = []
 
 type Props = {
   scope: Scope
@@ -27,6 +30,8 @@ type Props = {
   kindConfig: TransactionKindConfig
   context?: Record<string, string>
   title?: string
+  /** An Earn market: the wallet's Umbrella actions on its asset join its own Supply and Withdraw rows. */
+  umbrella?: UmbrellaActivityTarget
 }
 
 /** Provides live public activity when the surrounding page has no wallet runtime. */
@@ -42,17 +47,25 @@ function MarketTransactions({
   scope,
   slug,
   seedRows,
-  sessionRows = [],
+  sessionRows = NO_SESSION_ROWS,
   preset = "standard",
   kindConfig,
   context,
   title,
+  umbrella,
 }: Props) {
+  // Umbrella is in no indexed export: its rows are the wallet's own, merged like the session's (newest first, one per hash).
+  const umbrellaRows = useUmbrellaActivityRows(scope === "lend" && umbrella ? umbrella : null)
+  const walletRows = React.useMemo(() => {
+    if (umbrellaRows.length === 0) return sessionRows
+    const hashes = new Set(sessionRows.flatMap((row) => (row.txHash ? [row.txHash.toLowerCase()] : [])))
+    return [...sessionRows, ...umbrellaRows.filter((row) => !row.txHash || !hashes.has(row.txHash.toLowerCase()))]
+  }, [sessionRows, umbrellaRows])
   const transactions = useDetailMarketTransactions({
     scope,
     slug,
     seedRows,
-    sessionRows,
+    sessionRows: walletRows,
     mapConvexRow: (row) => ({
       id: row.id,
       at: row.at,

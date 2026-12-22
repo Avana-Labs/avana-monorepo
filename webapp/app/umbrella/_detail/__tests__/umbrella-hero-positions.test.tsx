@@ -79,7 +79,7 @@ describe("Umbrella values", () => {
       "guest",
     )
     expect(hero).toHaveTextContent("Connect a wallet to see your positions.")
-    expect(within(hero).queryByText("Net Value")).not.toBeInTheDocument()
+    expect(within(hero).queryByText("Net value")).not.toBeInTheDocument()
     expect(hero).not.toHaveTextContent("$0.00")
     expect(positions).not.toHaveTextContent("Connect a wallet to see your positions.")
     expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")

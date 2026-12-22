@@ -15,11 +15,19 @@ export const LEND_KIND_CONFIG: TransactionKindConfig = {
     supply: "Supply",
     withdraw: "Withdraw",
     rewards: "Rewards",
+    // The wallet's Umbrella actions on the same asset (mapUmbrellaActivityRows), named as Portfolio's Activity names them.
+    stake: "Stake",
+    unstake: "Unstake",
+    cooldown: "Cooldown",
+    claim: "Claim",
   },
   tones: {
     supply: INFLOW_TONE,
     withdraw: OUTFLOW_TONE,
     rewards: INFLOW_TONE,
+    stake: INFLOW_TONE,
+    unstake: OUTFLOW_TONE,
+    claim: INFLOW_TONE,
   },
   describeFor: (row, { assetSymbol }) => {
     if (row.tokenSymbol && row.tokenAmountLabel) return `${row.tokenAmountLabel} ${row.tokenSymbol}`

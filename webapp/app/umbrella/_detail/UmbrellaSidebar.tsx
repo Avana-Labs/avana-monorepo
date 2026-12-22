@@ -367,8 +367,9 @@ export function UmbrellaSidebar({
     assetSymbol: market.symbol,
     amountUsd: amountUsd ?? undefined,
     amountUsdLabel: formatUsd(amountUsd),
-    rateLabel: tab === "claim" ? "Claim total" : "Reward APR",
-    rateValue: tab === "claim" ? formatUsd(claimValue) : formatPct(market.rewardApr),
+    // A cooldown moves nothing and earns nothing new: no rate line on its tab.
+    rateLabel: tab === "claim" ? "Claim total" : tab === "cooldown" ? "" : "Reward APR",
+    rateValue: tab === "claim" ? formatUsd(claimValue) : tab === "cooldown" ? "" : formatPct(market.rewardApr),
     marketLabel: "Covered reserve",
     marketValue: `${market.symbol} Hub Reserve`,
     // Claim's balance line is what it claims, not the stake.
@@ -392,6 +393,17 @@ export function UmbrellaSidebar({
             // one's (the review read 9d · 2,500 while the confirmed cooldown was 20d for all 5,005).
             ...(tab === "cooldown" && canCooldown && amount > 0n
               ? [
+                  // The running cooldown first, so a restart is never a surprise: what it covers and when it ends.
+                  ...(cooldownEnds
+                    ? [
+                        {
+                          id: "active-cooldown",
+                          label: "Active cooldown",
+                          value: `${tokenAmount(plan.cooling, decimals, symbol)} · ${cooldown.cooldown}`,
+                          tooltip: "A new cooldown replaces this one and restarts the timer for your whole stake.",
+                        },
+                      ]
+                    : []),
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
                   ...(cooldownEnds
                     ? [{ id: "cooldown", label: "Cooldown ends", value: cooldownEnds.after, ...cooldownEnds }]

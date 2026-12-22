@@ -124,7 +124,7 @@ describe("Umbrella's type scale", () => {
     expect(classes(grid)).toEqual(expect.arrayContaining(["grid", "grid-cols-4", "max-sm:hidden"]))
     const cells = Array.from(grid?.children ?? [])
     expect(cells.map((cell) => cell.firstElementChild?.textContent)).toEqual([
-      "Net Value",
+      "Net value",
       "Weighted APR",
       "In cooldown",
       "Ready to unstake",

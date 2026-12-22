@@ -7,6 +7,7 @@ import {
   formatRelativeTime,
   mapBorrowSessionRows,
   mapLendSessionRows,
+  mapUmbrellaActivityRows,
   mergeTransactionRows,
   scopedAssetKeysMatch,
 } from "@/app/lib/detail-page/transaction-history"
@@ -74,6 +75,80 @@ describe("transaction-history helpers", () => {
     expect(rows[0]?.tokenAmountLabel).toBe("1,200")
     expect(rows[0]?.amountLabel).toBe("$1.2K")
     expect(rows[0]?.walletLabel).toBe("0x1234…5678")
+  })
+
+  // 22 Dec 2026: a Sandbox stake of 100 GHO in Umbrella was missing from the GHO Earn page's Activity History.
+  it("mapUmbrellaActivityRows lists the wallet's Umbrella actions on the page's asset, newest first", () => {
+    const now = Date.parse("2026-12-22T12:00:00Z")
+    const item = (id: string, kind: string, marketSlug: string, amountUsd: number, minutesAgo: number, extra = {}) => ({
+      id,
+      product: "umbrella",
+      kind,
+      status: "success",
+      amountUsd,
+      marketSlug,
+      hash: `0xsandbox${id}`,
+      at: now - minutesAgo * 60_000,
+      ...extra,
+    })
+    const rows = mapUmbrellaActivityRows({
+      sandboxItems: [
+        item("s1", "stake", "gho", 100, 30),
+        item("s2", "startCooldown", "gho", 40, 10),
+        item("s3", "stake", "usdc", 50, 5),
+        item("s4", "deposit", "gho", 1, 20, { product: "lend" }),
+        item("s5", "unstake", "gho", 20, 1, { status: "failed" }),
+      ],
+      marketId: "gho",
+      assetSymbol: "GHO",
+      // The engine's ledger is at GHO's $1 reference: 100 GHO staked is 100 GHO, valued at the page's live price.
+      priceUsd: 0.998,
+      walletAddress: "0x1234567890abcdef1234567890abcdef12345678",
+      nowMs: now,
+    })
+    expect(rows.map((row) => [row.kind, row.tokenAmountLabel, row.amountLabel, row.timeLabel])).toEqual([
+      ["cooldown", "40", "$39.92", "10m ago"],
+      ["stake", "100", "$99.80", "30m ago"],
+    ])
+    expect(rows[1]).toMatchObject({ tokenSymbol: "GHO", walletLabel: "0x1234…5678", txHash: "0xsandboxs1" })
+  })
+
+  it("mapUmbrellaActivityRows names a chain Umbrella intent by its receipt's token, once per hash", () => {
+    const now = Date.parse("2026-12-22T12:00:00Z")
+    const hash = (n: number) => `0x${String(n).repeat(64)}`
+    const intent = (n: number, kind: string, status = "confirmed") => ({
+      chainId: 11155111,
+      txHash: hash(n),
+      kind,
+      status,
+      submittedAt: now - n * 60_000,
+    })
+    const rows = mapUmbrellaActivityRows({
+      intents: [
+        intent(1, "claimRewards"),
+        intent(2, "stake"),
+        intent(2, "stake"),
+        intent(3, "stake", "pending"),
+        intent(4, "stake"),
+        intent(5, "deposit"),
+        intent(6, "unstake"),
+      ],
+      hints: {
+        [hash(1)]: { symbol: "GHO", amountLabel: "0.5 GHO" },
+        [hash(2)]: { symbol: "GHO", amountLabel: "1,000 GHO" },
+        [hash(3)]: { symbol: "GHO", amountLabel: "5 GHO" },
+        [hash(4)]: { symbol: "USDC", amountLabel: "10 USDC" },
+        [hash(5)]: { symbol: "GHO", amountLabel: "1 GHO" },
+      },
+      marketId: "ethereum-hub:gho",
+      assetSymbol: "GHO",
+      priceUsd: 1,
+      nowMs: now,
+    })
+    expect(rows.map((row) => [row.kind, row.tokenAmountLabel, row.amountLabel])).toEqual([
+      ["claim", "0.5", "$0.50"],
+      ["stake", "1,000", "$1.0K"],
+    ])
   })
 
   // 7 Dec 2026: a Sandbox Get LP ("addLiquidity") reached a pool's Activity History unnamed and broke the page.

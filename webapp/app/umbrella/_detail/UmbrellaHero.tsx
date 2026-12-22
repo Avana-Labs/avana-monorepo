@@ -87,7 +87,7 @@ export function UmbrellaHero() {
       : null
   const weightedApr = value > 0 ? stakedApr : 0
   const stats: Tile[] = [
-    { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
+    { label: "Net value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {
       label: "Weighted APR",
       hint: "Current reward emissions, weighted by the value of your stake. Rates can change.",
