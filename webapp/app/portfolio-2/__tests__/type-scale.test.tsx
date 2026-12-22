@@ -72,10 +72,10 @@ describe("Portfolio 2's type scale", () => {
           icon={<span />}
           title="USDC"
           subtitle="USD Coin"
-          href="/lend"
+          href="/earn"
           linkLabel="Deposit USDC"
           cells={[<AccountFigure key="value" value="$1,000" caption="In range" />]}
-          action={<AccountAction href="/lend" icon="deposit" label="Deposit" primary />}
+          action={<AccountAction href="/earn" icon="deposit" label="Deposit" primary />}
         />
       </AccountTable>,
     )
@@ -87,7 +87,7 @@ describe("Portfolio 2's type scale", () => {
     const button = screen.getByRole("link", { name: "Deposit" })
     expect(button.className).toContain("text-[13px]")
     expect(button.className).toContain("h-7")
-    expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/lend")
+    expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/earn")
   })
 
   it("draws an account table's figures at 15px and its row buttons at h-7 and 13px", () => {

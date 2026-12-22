@@ -1,6 +1,6 @@
 "use client"
 
-import { LiveAccruingUsd, LiveEarnedTodayUsd } from "@/app/dashboard/live-accrual"
+import { LiveAccruingUsd, LiveEarnedTodayUsd, blendedAsOfMs } from "@/app/dashboard/live-accrual"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -117,6 +117,11 @@ export function EarnTab({
               <LiveAccruingUsd
                 baseUsd={metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd}
                 ratePerYearUsd={metrics.totalSuppliedUsd * (metrics.netApyPct / 100)}
+                // Each deposit's interest is as of its own last accrual: the sum counts from their blended time (N4).
+                asOfMs={blendedAsOfMs(
+                  deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
+                )}
+                monotonic
               />
             ) : (
               MASK
@@ -153,7 +158,7 @@ export function EarnTab({
                     <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
                     <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
                     // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
-                    // counting up live (Josue, 22 Dec).
+                    // counting up live (Josue, 22 Dec). The green line has no "today" word: it cut the line off.
                     <AccountFigure
                       key="earned"
                       value={
@@ -161,6 +166,8 @@ export function EarnTab({
                           <LiveAccruingUsd
                             baseUsd={earned ?? 0}
                             ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                            asOfMs={inv.interestAsOfMs}
+                            monotonic
                             fractionDigits={2}
                           />
                         ) : (
@@ -169,10 +176,11 @@ export function EarnTab({
                       }
                       caption={
                         showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
-                          <span className="whitespace-nowrap">
-                            <LiveEarnedTodayUsd ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)} totalUsd={earned ?? 0} />{" "}
-                            {t("today")}
-                          </span>
+                          <LiveEarnedTodayUsd
+                            ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                            totalUsd={earned ?? 0}
+                            asOfMs={inv.interestAsOfMs}
+                          />
                         ) : undefined
                       }
                     />,

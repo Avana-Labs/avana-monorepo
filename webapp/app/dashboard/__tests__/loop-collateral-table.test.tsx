@@ -75,7 +75,7 @@ describe("LoopCollateralTable", () => {
     expect(screen.getByRole("columnheader", { name: "#" })).toBeTruthy()
     // Loop identity is a compact "COLLATERAL / BORROW" pair with leverage on the caption line below it.
     expect(screen.getAllByText("ETH / USDT")).toHaveLength(1)
-    expect(screen.getAllByText(/2\.00x leverage/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/2\.00× leverage/).length).toBeGreaterThan(0)
     // Value cell = equity primary + exposure ("Exp.") subtitle.
     expect(screen.getAllByText("$3.5K").length).toBeGreaterThan(0)
     expect(screen.getAllByText(/\$7\.0K/).length).toBeGreaterThan(0)

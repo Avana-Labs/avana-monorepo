@@ -292,8 +292,8 @@ export function AccountFigure({
       </div>
       {caption != null ? (
         <div
-          // Never cut (SW6): a caption longer than its column ("USDC · 5.21% APR") wraps onto a further line.
-          className={cn(TABLE_CAPTION_CLASS, "break-words max-sm:hidden")}
+          // One line, never a third (Josue, 22 Dec 2026): a caption longer than its column ends in an ellipsis.
+          className={cn(TABLE_CAPTION_CLASS, "truncate max-sm:hidden")}
         >
           {caption}
         </div>

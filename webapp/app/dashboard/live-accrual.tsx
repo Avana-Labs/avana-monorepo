@@ -125,23 +125,53 @@ export function LiveYieldGeneratedPct({
 }
 
 /**
- * A figure that is right as of now and grows at `ratePerYearUsd`: interest earned or owed, counting up from the
- * recorded amount. The counter starts when the figure arrives (and again whenever it changes), so the interest already
- * in `baseUsd` is never counted twice. Portfolio's Earn and Borrow tabs (Josue, 22 Dec: bring the live count back).
+ * The time a sum of figures, each right as of its own time, is right as of when it grows at their summed rate:
+ * `Σ base + (now − asOf) × Σ rate` equals `Σ (base + (now − asOfᵢ) × rateᵢ)`. Null when none carries a time (N4).
+ */
+export function blendedAsOfMs(items: ReadonlyArray<{ asOfMs?: number | null; ratePerYearUsd: number }>): number | null {
+  let rate = 0
+  let weighted = 0
+  for (const item of items) {
+    if (item.asOfMs == null || !Number.isFinite(item.asOfMs) || !(item.ratePerYearUsd > 0)) continue
+    rate += item.ratePerYearUsd
+    weighted += item.ratePerYearUsd * item.asOfMs
+  }
+  return rate > 0 ? weighted / rate : null
+}
+
+/**
+ * A figure that grows at `ratePerYearUsd`: interest earned or owed, counting up from the recorded amount. It counts
+ * from `asOfMs`, when `baseUsd` was right (the position's last accrual), else from when the figure arrives, so the
+ * interest already in `baseUsd` is never counted twice and a reload never reads less than before it (N4: $211.69 fell
+ * to $206.39 on reload when it counted from the page's load). With `monotonic` it never steps back while its rate holds
+ * (a new rate is a deposit or a withdrawal, where it may). Portfolio's Earn and Borrow tabs.
  */
 export function LiveAccruingUsd({
   baseUsd,
   ratePerYearUsd,
+  asOfMs = null,
+  monotonic = false,
   fractionDigits = 4,
   fit = false,
 }: {
   baseUsd: number
   ratePerYearUsd: number
+  asOfMs?: number | null
+  monotonic?: boolean
   fractionDigits?: number
   fit?: boolean
 }) {
-  const anchorMs = React.useMemo(() => Date.now(), [baseUsd])
-  const value = useAccruedUsd(ratePerYearUsd > 0 ? anchorMs : null, Math.max(0, ratePerYearUsd), baseUsd)
+  const arrivedMs = React.useMemo(() => Date.now(), [baseUsd])
+  // Never a time ahead of now (a clock skew would read the figure below its base).
+  const anchorMs = asOfMs != null && Number.isFinite(asOfMs) ? Math.min(asOfMs, arrivedMs) : arrivedMs
+  const raw = useAccruedUsd(ratePerYearUsd > 0 ? anchorMs : null, Math.max(0, ratePerYearUsd), baseUsd)
+  const shown = React.useRef<{ rate: number; value: number } | null>(null)
+  let value = raw
+  if (monotonic) {
+    const last = shown.current
+    value = last && last.rate === ratePerYearUsd ? Math.max(last.value, raw) : raw
+    shown.current = { rate: ratePerYearUsd, value }
+  }
   return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
 }
 
@@ -150,11 +180,20 @@ export function LiveAccruingUsd({
  * change sits under a token's Value (Josue, 22 Dec). `ratePerYearUsd` = supplied × APY. Never more than the position's
  * whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then.
  */
-export function LiveEarnedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
-  const today = useTodayUsd(ratePerYearUsd, totalUsd)
+export function LiveEarnedTodayUsd({
+  ratePerYearUsd,
+  totalUsd,
+  asOfMs = null,
+}: {
+  ratePerYearUsd: number
+  totalUsd: number
+  /** When `totalUsd` was right (ms), as `LiveAccruingUsd` takes it. */
+  asOfMs?: number | null
+}) {
+  const today = useTodayUsd(ratePerYearUsd, totalUsd, asOfMs)
   return (
     <span className="whitespace-nowrap tabular-nums text-success">
-      ▲ +<LiveUsd value={today} fractionDigits={4} />
+      ▲ +<LiveUsd value={today} fractionDigits={todayDigits(ratePerYearUsd)} />
     </span>
   )
 }
@@ -168,19 +207,25 @@ export function LiveOwedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd:
   const today = useTodayUsd(ratePerYearUsd, totalUsd)
   return (
     <span className="whitespace-nowrap tabular-nums text-orange-600 dark:text-orange-400">
-      +<LiveUsd value={today} fractionDigits={4} />
+      +<LiveUsd value={today} fractionDigits={todayDigits(ratePerYearUsd)} />
     </span>
   )
 }
 
+/** A "today" line's decimals: four while it counts up, the usual two when nothing accrues ("+$0.00", not "+$0.0000"). */
+function todayDigits(ratePerYearUsd: number): number {
+  return ratePerYearUsd > 0 ? 4 : 2
+}
+
 /** Interest since midnight at `ratePerYearUsd`, never more than `totalUsd` (as of when it arrived) plus what has accrued since. */
-function useTodayUsd(ratePerYearUsd: number, totalUsd: number): number {
+function useTodayUsd(ratePerYearUsd: number, totalUsd: number, asOfMs: number | null = null): number {
   const midnight = React.useMemo(() => {
     const day = new Date()
     day.setHours(0, 0, 0, 0)
     return day.getTime()
   }, [])
-  const arrivedMs = React.useMemo(() => Date.now(), [totalUsd])
+  const receivedMs = React.useMemo(() => Date.now(), [totalUsd])
+  const arrivedMs = asOfMs != null && Number.isFinite(asOfMs) ? Math.min(asOfMs, receivedMs) : receivedMs
   const rate = Math.max(0, ratePerYearUsd)
   const sinceMidnight = useAccruedUsd(rate > 0 ? midnight : null, rate, 0)
   const total = totalUsd + Math.max(0, (Date.now() - arrivedMs) / YEAR_MS) * rate

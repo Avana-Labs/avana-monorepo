@@ -9,7 +9,7 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { formatHealthFactor } from "@/app/lib/home-view-model"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitText } from "@/app/lib/ui/fit-text"
@@ -21,7 +21,6 @@ import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { chartStart, fundedPoints, rangeLine, valueAt, type ComboLineId } from "./chart/combo-chart-model"
 import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
-import { cn } from "@/lib/utils"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
@@ -45,6 +44,10 @@ export type PortfolioFigures = {
   pledgedUsd?: number
   stakedUsd?: number
   lpBorrowUsd?: number
+  /** The wallet's tokens and unpledged LPs, and the collateral of loops no Borrow account holds (N12): with them the
+   * summary's rows add up to net value (Borrowed, which counts those loops' debt, taken off). */
+  walletUsd?: number
+  loopUsd?: number
 }
 
 /** The wallet's chosen name, and whether it is still being read (the greeting waits for it, never adds it later). */
@@ -186,10 +189,6 @@ export function PortfolioHero({
     for (const id of ALL_LINES) {
       series[id] = rangeLine(id === "netValue" ? net : history[id], today[id], start, nowMs, label)
     }
-    // Not drawn (the chart reads only its own lines): the summary's Pledged and Staked at the hovered time, ending on
-    // today's sums. With nothing recorded yet (points kept before they were), each runs flat at today's.
-    series.pledged = rangeLine(history.pledged ?? [], figures.pledgedUsd ?? null, start, nowMs, label)
-    series.staked = rangeLine(history.staked ?? [], figures.stakedUsd ?? null, start, nowMs, label)
     return { series, domain: { min: start, max: nowMs } }
   }
   const shown: readonly ComboLineId[] = picked ? [picked] : ALL_LINES
@@ -263,76 +262,47 @@ export function PortfolioHero({
   )
 }
 
-type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd" | "availableToBorrowUsd" | "pledgedUsd" | "stakedUsd">
+type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd"> & { healthFactor: number | null }
 
 /**
- * The summary at a hovered time: Supplied, Borrowed, Pledged and Staked read their lines' points (the same step value
- * the chart's dots show). Pledged and Staked are kept point by point but not drawn; at a time before their first kept
- * point (a chain wallet's older points have none) they hold that first point's value, and with no point at all today's
- * sum. The history keeps no borrow capacity, so Available to borrow is derived: today's capacity share of the supply
- * ((borrowed + available) / supplied) applied to the hovered supply, less the hovered debt, never below 0.
+ * The summary at a hovered time: Supplied, Borrowed and Health read their lines' points (the same values the chart's
+ * dots show); with no point there, today's figure.
  */
-export function summaryAtTime(series: PortfolioSeries, time: number | null, live: SummaryFigures): SummaryFigures {
-  if (time == null) return live
-  const suppliedUsd = valueAt(series.supplied, time) ?? live.suppliedUsd
-  const borrowedUsd = valueAt(series.borrowed, time) ?? live.borrowedUsd
-  const pledgedUsd = valueAt(series.pledged ?? [], time) ?? live.pledgedUsd ?? 0
-  const stakedUsd = valueAt(series.staked ?? [], time) ?? live.stakedUsd ?? 0
-  const share = live.suppliedUsd > 0 ? (live.borrowedUsd + live.availableToBorrowUsd) / live.suppliedUsd : 0
+export function summaryAtTime(series: PortfolioSeries, time: number | null, live: PortfolioFigures): SummaryFigures {
+  const today = { suppliedUsd: live.suppliedUsd, borrowedUsd: live.borrowedUsd, healthFactor: live.lowestHealthFactor }
+  if (time == null) return today
   return {
-    suppliedUsd,
-    borrowedUsd,
-    availableToBorrowUsd: Math.max(0, suppliedUsd * share - borrowedUsd),
-    pledgedUsd,
-    stakedUsd,
+    suppliedUsd: valueAt(series.supplied, time) ?? today.suppliedUsd,
+    borrowedUsd: valueAt(series.borrowed, time) ?? today.borrowedUsd,
+    healthFactor: valueAt(series.healthFactor, time) ?? today.healthFactor,
   }
 }
 
-type SummaryRowId = keyof SummaryFigures | "lpBorrowUsd"
+type SummaryRowId = keyof SummaryFigures
 
 /**
- * The summary's rows (S7-89): every place the wallet has money, in one order, at least three. A row at zero gives way
- * to one that is not, so a wallet with only LPs and a stake reads its stake and what its LPs can borrow, never three
- * lines of $0.00.
+ * The summary's rows: only the chart's own lines (Josue, 22 Dec 2026: "i asked for what only the graphs had"). Net
+ * value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows
+ * as the figures load. Health reads "—" with no debt (the chart draws no health line then).
  */
-export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; label: string; usd: number }[] {
-  const lpBorrowUsd = figures.lpBorrowUsd ?? 0
-  const rows: { id: SummaryRowId; label: string; usd: number }[] = [
-    { id: "suppliedUsd", label: "Supplied", usd: figures.suppliedUsd },
-    { id: "pledgedUsd", label: "Pledged", usd: figures.pledgedUsd ?? 0 },
-    { id: "stakedUsd", label: "Staked", usd: figures.stakedUsd ?? 0 },
-    { id: "borrowedUsd", label: "Borrowed", usd: figures.borrowedUsd },
-    // One "available" line: the accounts' own room, or, with nothing pledged, what the wallet's LPs would open.
-    figures.availableToBorrowUsd > 0 || lpBorrowUsd <= 0
-      ? { id: "availableToBorrowUsd", label: "Available to borrow", usd: figures.availableToBorrowUsd }
-      : { id: "lpBorrowUsd", label: "Your LPs can borrow", usd: lpBorrowUsd },
-  ]
-  const kept = new Set(rows.filter((row) => row.usd > 0).map((row) => row.id))
-  for (const id of ["suppliedUsd", "borrowedUsd", "availableToBorrowUsd"] as const) {
-    if (kept.size < 3 && rows.some((row) => row.id === id)) kept.add(id)
+const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
+  { id: "suppliedUsd", label: "Supplied" },
+  { id: "borrowedUsd", label: "Borrowed" },
+  { id: "healthFactor", label: "Health" },
+]
+
+export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; label: string; value: number | null }[] {
+  const today: SummaryFigures = {
+    suppliedUsd: figures.suppliedUsd,
+    borrowedUsd: figures.borrowedUsd,
+    healthFactor: figures.lowestHealthFactor,
   }
-  return rows.filter((row) => kept.has(row.id))
+  return SUMMARY_ROWS.map((row) => ({ ...row, value: today[row.id] }))
 }
 
-const SUMMARY_LABELS: Record<Exclude<SummaryRowId, "lpBorrowUsd">, string> = {
-  suppliedUsd: "Supplied",
-  pledgedUsd: "Pledged",
-  stakedUsd: "Staked",
-  borrowedUsd: "Borrowed",
-  availableToBorrowUsd: "Available to borrow",
-}
-
-/**
- * The summary's frame while the figures load. Its rows are not known yet, so it holds the ones the wallet will most
- * likely fill: all five in the Sandbox (every first visit opens the starter wallet, which fills them), and the three
- * every wallet shows on a network. The frame used to follow the half-loaded figures: it grew from three rows to five
- * as they arrived and pushed the chart, For you and the tabs down a phone (a layout shift on every first visit).
- */
-export function pendingSummaryRows(sandbox: boolean): { id: SummaryRowId; label: string; usd: number }[] {
-  const ids = sandbox
-    ? (["suppliedUsd", "pledgedUsd", "stakedUsd", "borrowedUsd", "availableToBorrowUsd"] as const)
-    : (["suppliedUsd", "borrowedUsd", "availableToBorrowUsd"] as const)
-  return ids.map((id) => ({ id, label: SUMMARY_LABELS[id], usd: 0 }))
+/** The summary's frame while the figures load: the same three rows, each a grey bar. */
+export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: number | null }[] {
+  return SUMMARY_ROWS.map((row) => ({ ...row, value: null }))
 }
 
 /** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
@@ -351,8 +321,8 @@ function SummaryRow({ label, value, pending = false }: { label: string; value: s
 }
 
 /**
- * UX13: the position under the balance, after Aave Pro's home: what is supplied, owed and still to borrow. UX23 (Josue,
- * 5 Dec): no health factor row here. Amounts mask with the page's hidden amounts.
+ * UX13: the position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered
+ * time. Amounts mask with the page's hidden amounts; the health factor is not an amount.
  */
 function PortfolioHeroSummary({
   figures,
@@ -368,21 +338,21 @@ function PortfolioHeroSummary({
 }) {
   const { t } = useTranslation()
   const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
-  const sandbox = useIsSandbox()
-  const rows = pending ? pendingSummaryRows(sandbox) : summaryRows(figures)
+  const rows = pending ? pendingSummaryRows() : summaryRows(figures)
   return (
     <div className="mt-5" data-testid="portfolio2-hero-summary">
-      <dl className={cn("mb-0 border-t border-border pt-4", rows.length > 4 ? "space-y-1" : "space-y-2.5")}>
-        {rows.map((row) => (
-          <SummaryRow
-            key={row.id}
-            label={t(row.label)}
-            // Supplied, Pledged, Staked, Borrowed and Available follow the hovered time. The history keeps no record of
-            // what unpledged LPs could borrow, so at a past time that row alone shows a dash, not today's sum.
-            value={hovered ? (row.id === "lpBorrowUsd" ? "—" : usd(hovered[row.id] ?? 0)) : usd(row.usd)}
-            pending={pending}
-          />
-        ))}
+      <dl className="mb-0 space-y-2.5">
+        {rows.map((row) => {
+          const value = hovered ? hovered[row.id] : row.value
+          return (
+            <SummaryRow
+              key={row.id}
+              label={t(row.label)}
+              value={row.id === "healthFactor" ? formatHealthFactor(value) : usd(value ?? 0)}
+              pending={pending}
+            />
+          )
+        })}
       </dl>
     </div>
   )

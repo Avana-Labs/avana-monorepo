@@ -205,20 +205,19 @@ describe("Portfolio 2 hero", () => {
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
 
-  it("lists what is supplied, owed and still to borrow, with no health factor", () => {
+  // Josue, 22 Dec 2026: only the chart's lines (Supplied, Borrowed, Health); Net value is the balance above them.
+  it("lists only the chart's lines: Supplied, Borrowed and Health", () => {
     const view = renderSummary()
     const summary = view.getByTestId("portfolio2-hero-summary")
     expect(summary).toHaveTextContent("Supplied$400.00")
     expect(summary).toHaveTextContent("Borrowed$100.00")
-    expect(summary).toHaveTextContent("Available to borrow$300.00")
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
+    expect(summary).toHaveTextContent("Health—")
+    expect(summary).not.toHaveTextContent("Available to borrow")
   })
 
-  // UX23 (Josue, 5 Dec): no health factor row, even while something is owed.
-  it("shows no health factor while something is owed", () => {
+  it("shows the health factor while something is owed", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
-    expect(view.getByTestId("portfolio2-hero-summary")).not.toHaveTextContent("Health factor")
+    expect(view.getByTestId("portfolio2-hero-summary")).toHaveTextContent("Health1.95")
   })
 })
 
@@ -232,7 +231,9 @@ describe("Portfolio 2's vertical rhythm", () => {
       '<PoolHero detail={detail} hideIdentity className="mb-12" />',
     )
     const client = read("../portfolio-2-client.tsx")
-    expect(client).toContain('<div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">')
+    // 32px either side of the lines between the hero, For you and the tabs (Josue, 22 Dec).
+    expect(client).toContain('<div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">')
+    expect(client.match(/data-testid="portfolio2-divider"/g)).toHaveLength(2)
     // The hero, For you and the tabs are the column's own sections: For you no longer hangs 18px under the hero.
     expect(client).not.toContain("space-y-[18px]")
     // P14 retired the switch link: the page ends on Learn.

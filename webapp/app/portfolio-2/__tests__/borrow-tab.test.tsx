@@ -264,13 +264,13 @@ describe("borrowTabTotals", () => {
     expect(totals.lowestHealthFactor).toBe(1.8)
   })
 
-  it("shows the loop part under Total debt, and nothing extra without one", () => {
+  it("shows no second line under Total debt, with loop debt or without (Josue, 22 Dec)", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded loopDebt={{ debtUsd: 125_000, lowestHealthFactor: 1.8 }} />
       </DisplayPreferencesProvider>,
     )
-    expect(screen.getByTestId("tab-stat-caption").textContent).toMatch(/^Loop \$125,000/)
+    expect(screen.queryByTestId("tab-stat-caption")).toBeNull()
     expect(screen.queryByText("No debt")).toBeNull()
     cleanup()
     render(

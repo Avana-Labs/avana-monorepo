@@ -25,7 +25,7 @@ export default function PortfolioBriefPublisher() {
       subject: inv.symbol,
       valueUsd: inv.suppliedUsd,
       apyPct: inv.apyPct,
-      href: `/hub/assets/${depositMarketId(inv)}`,
+      href: `/earn/assets/${depositMarketId(inv)}`,
     }))
     const loopRows = loops.rows.map((row) => ({
       subject: row.market.pairLabel,

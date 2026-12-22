@@ -32,7 +32,7 @@ export function ActivityRail() {
           {t("Activity")}
         </h2>
         {/* 21 Dec (Josue): no "⋯" menu to open first; Show more goes straight to the Activity page, as For you's did. */}
-        <Link href="/transactions" className="text-[13px] text-brand hover:underline">
+        <Link href="/activity" className="tap-area-y relative text-[13px] text-brand [--tap-min:32px] hover:underline">
           {t("Show more")}
         </Link>
       </div>

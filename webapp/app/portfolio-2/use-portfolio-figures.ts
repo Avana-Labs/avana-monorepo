@@ -80,9 +80,13 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       pledgedUsd: borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0),
       stakedUsd: stakeUsd,
       lpBorrowUsd: unpledged.borrowUsd,
+      // The rest of net value, so the summary's rows add up to it (N12): the wallet, and the loops' collateral whose
+      // debt Borrowed already counts.
+      walletUsd: summary.walletBalanceUsd,
+      loopUsd: loopsOutside.collateralUsd,
       spokeCount: borrow.groups.length,
     }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
+  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
 
   // One number only (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
   // in. On a chain, this device's last full figures stand in until then. The Sandbox keeps no copy (its wallet is the

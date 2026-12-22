@@ -69,7 +69,7 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const row = container.querySelector('[role="link"]') as HTMLElement
     fireEvent.click(row)
-    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${realHash}`)
     expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
@@ -82,7 +82,7 @@ describe("RecentActivity whole-row navigation", () => {
       </DisplayPreferencesProvider>,
     )
     fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
-    expect(push).toHaveBeenCalledWith("/transactions/sim_lend_abc123")
+    expect(push).toHaveBeenCalledWith("/activity/sim_lend_abc123")
   })
 
   it("opens a mined row's receipt on Anvil too, where there is no explorer", () => {
@@ -93,7 +93,7 @@ describe("RecentActivity whole-row navigation", () => {
       </DisplayPreferencesProvider>,
     )
     fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
-    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${realHash}`)
   })
 
   it("keeps a row without a receipt non-clickable (a simulated hash outside Sandbox)", () => {

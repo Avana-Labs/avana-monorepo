@@ -112,7 +112,7 @@ describe("Portfolio 2 Loop tab", () => {
     expect(within(rows[0]!).getByText("$10,000.00")).toBeTruthy()
     expect(within(rows[0]!).getByText("Debt $5,000")).toBeTruthy()
     expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
-    expect(within(rows[0]!).getByText("at 2.0×")).toBeTruthy()
+    expect(within(rows[0]!).getByText("at 2.00×")).toBeTruthy()
     expect(rows[0]).not.toHaveTextContent("Fee APR")
   })
 
@@ -147,7 +147,7 @@ describe("Portfolio 2 Loop tab", () => {
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.80Moderate")
-    expect(cell("Leverage").textContent).toBe("2.0×")
+    expect(cell("Leverage").textContent).toBe("2.00×")
     // $5,000 of the $9,000 limit.
     expect(cell("Used").textContent).toBe("$5,00055.6%")
     expect(cell("Fee APR").textContent).toBe("+0.79%")

@@ -21,7 +21,7 @@ import {
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { fixedDigits, formatApy } from "@/app/lib/format"
+import { fixedDigits, formatApy, formatMultiple } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
@@ -231,7 +231,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       // The leverage its rate is earned at, not the most the market allows.
                       detail={t("{amount} available · at {leverage}×")
                         .replace("{amount}", m(summary(row.valueUsd)))
-                        .replace("{leverage}", fixedDigits(row.market.targetLeverage ?? row.market.maxLeverage, 1))}
+                        .replace("{leverage}", fixedDigits(row.market.targetLeverage ?? row.market.maxLeverage, 2))}
                       figure={signedPct(netPct)}
                       figureToneClassName={netClass(netPct)}
                     />
@@ -265,14 +265,16 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                     }
                     cells={[
                       <LpFigure key="available" label={t("Available")} value={available} />,
-                      <LpFigure key="leverage" label={t("Max leverage")} value={`${fixedDigits(row.market.maxLeverage, 1)}×`} />,
+                      <LpFigure key="leverage" label={t("Max leverage")} value={formatMultiple(row.market.maxLeverage)} />,
                       <LpFigure
                         key="apr"
                         label={t("Net APY")}
                         value={signedPct(netPct)}
                         toneClassName={netClass(netPct)}
                         caption={
-                          row.market.targetLeverage ? `${t("at")} ${fixedDigits(row.market.targetLeverage, 1)}×` : undefined
+                          row.market.targetLeverage
+                            ? t("at {leverage}").replace("{leverage}", formatMultiple(row.market.targetLeverage))
+                            : undefined
                         }
                       />,
                     ]}
@@ -375,7 +377,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
         icon={<LoopPairIcon market={market} />}
         title={pair}
         venue={loopVenue(market)}
-        detail={`${loopDetail(market, t)} · ${fixedDigits(position.leverage, 1)}×`}
+        detail={`${loopDetail(market, t)} · ${formatMultiple(position.leverage)}`}
         healthFactor={position.healthFactor}
         figures={[
           { label: t("Collateral"), value: m(exact(position.collateralValueUsd)) },
@@ -425,7 +427,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
           label={t("Net APY")}
           value={formatApy(row.netApyPct)}
           toneClassName={netClass(row.netApyPct)}
-          caption={`${t("at")} ${fixedDigits(position.leverage, 1)}×`}
+          caption={t("at {leverage}").replace("{leverage}", formatMultiple(position.leverage))}
         />,
       ]}
       action={rowLoop}
@@ -434,7 +436,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
           cells={
             <>
               <LpHealthCell healthFactor={position.healthFactor} />
-              <LpCardCell label={t("Leverage")}>{`${fixedDigits(position.leverage, 1)}×`}</LpCardCell>
+              <LpCardCell label={t("Leverage")}>{formatMultiple(position.leverage)}</LpCardCell>
               <LpCardCell label={t("Used")}>
                 <span>{m(summary(position.debtValueUsd))}</span>
                 {figures.usedPct != null ? (

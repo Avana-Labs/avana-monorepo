@@ -6,7 +6,7 @@ import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
 import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
-import { activityRowMatches } from "@/app/transactions/activity-page-client"
+import { activityRowMatches } from "@/app/activity/activity-page-client"
 
 const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,
@@ -145,7 +145,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Supply: Pending")
 
     fireEvent.click(intentRow)
-    expect(push).toHaveBeenCalledWith(`/transactions/${H1}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${H1}`)
     expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
@@ -248,7 +248,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(rows[0]!.querySelector("img, [data-token-icon], svg")).not.toBeNull()
     expect(rows[1]).toHaveTextContent("Approve GHO")
     fireEvent.click(rows[0]!)
-    expect(push).toHaveBeenCalledWith(`/transactions/${H2}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${H2}`)
   })
 })
 

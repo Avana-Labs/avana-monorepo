@@ -99,7 +99,7 @@ const NO_LOOP_DEBT: LoopDebtOutsideBorrow = { debtUsd: 0, lowestHealthFactor: nu
 
 /**
  * The Borrow tab's totals over every group: what its four figures show. Total debt and the lowest health factor count
- * every loan the wallet has, its loops' too, as the hero's Borrowed does; the debt's loop part is named under it.
+ * every loan the wallet has, its loops' too, as the hero's Borrowed does. No second line under the figures (Josue, 22 Dec).
  */
 export function borrowTabTotals(groups: readonly BorrowSpokeGroup[], loopDebt: LoopDebtOutsideBorrow = NO_LOOP_DEBT) {
   const healths = groups.map((group) => group.lowestHealthFactor).filter((value): value is number => value != null)
@@ -168,13 +168,11 @@ function BorrowTabStats({
         label={t("Total debt")}
         value={
           showDollarAmounts && perYearUsd > 0 ? (
-            <LiveAccruingUsd baseUsd={totals.borrowedUsd} ratePerYearUsd={perYearUsd} fit />
+            <LiveAccruingUsd baseUsd={totals.borrowedUsd} ratePerYearUsd={perYearUsd} fractionDigits={2} fit />
           ) : (
             m(summary(totals.borrowedUsd))
           )
         }
-        // The part the accounts below do not list: the loops' debt, on the Loop tab.
-        caption={totals.loopDebtUsd > 0 ? `${t("Loop")} ${m(summary(totals.loopDebtUsd))}` : undefined}
       />
       <TabStat label={t("Available to borrow")} value={m(summary(totals.availableUsd))} />
       <TabStat

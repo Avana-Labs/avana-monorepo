@@ -123,7 +123,7 @@ function AvanaQuestCard({
         )}
       </div>
 
-      <Card className="flex flex-1 flex-col items-center rounded-radius-md border border-border/60 bg-card p-3 text-center shadow-none">
+      <Card className="relative flex flex-1 flex-col items-center rounded-radius-md border border-border/60 bg-card p-3 text-center shadow-none">
         <h3
           className={
             compact
@@ -177,16 +177,38 @@ function AvanaQuestCard({
               : isDisabled
                 ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
                 : SECONDARY_BUTTON_LOOK_CLASS,
+            // Phones read the card's state as a line, not a button (the card is the button there).
+            "hidden sm:inline-flex",
           )}
         >
           {t(quest.cta)}
           {!isDisabled ? <ArrowRight /> : null}
         </button>
+        <span
+          aria-hidden
+          className={cn(
+            "mt-2 inline-flex items-center gap-1 text-[13px] sm:hidden [&_svg]:size-3.5",
+            isDisabled ? "text-muted-foreground" : "text-brand",
+          )}
+        >
+          {t(quest.cta)}
+          {!isDisabled ? <ArrowRight /> : null}
+        </span>
 
         {quest.expiration ? (
           <div className={compact ? cn(LIST_CAPTION_CLASS, "mt-2") : "mt-2 text-[10px] text-muted-foreground"}>
             {t("Expiration")} · {quest.expiration}
           </div>
+        ) : null}
+        {/* On a phone the card itself acts, with no button inside it (owner rule): a tap anywhere on it does what the
+            desktop button does. */}
+        {canAct ? (
+          <button
+            type="button"
+            onClick={() => void onTaskAction(quest.id)}
+            aria-label={`${t(quest.cta)}: ${t(quest.title)}`}
+            className="absolute inset-0 z-10 rounded-radius-md sm:hidden"
+          />
         ) : null}
       </Card>
     </div>

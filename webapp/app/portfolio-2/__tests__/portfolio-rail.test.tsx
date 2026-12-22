@@ -125,11 +125,11 @@ describe("Portfolio 2's rail", () => {
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
     expect(rail).not.toContain("maxRows")
-    expect(rail).toContain('<Link href="/transactions"')
+    expect(rail).toContain('<Link href="/activity"')
     expect(rail).toContain('{t("Show more")}')
     expect(rail).not.toContain("MoreHorizontal")
     const config = readFileSync(resolve(__dirname, "../../../next.config.mjs"), "utf8")
-    expect(config).not.toContain('{ source: "/transactions", destination: "/portfolio"')
+    expect(config).not.toContain('{ source: "/activity", destination: "/portfolio"')
   })
 
   // M4: a row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older

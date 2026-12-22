@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
@@ -37,18 +37,19 @@ const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toIS
 
 export function Portfolio2Client() {
   const { t } = useTranslation()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const searchTab = searchParams.get("tab")
   const [tab, setTab] = useState<TabId>(() => resolveTab(searchTab))
   useEffect(() => setTab(resolveTab(searchTab)), [searchTab])
-  const handleTab = useCallback(
-    (next: TabId) => {
-      setTab(next)
-      router.replace(`/portfolio?tab=${next}`, { scroll: false })
-    },
-    [router],
-  )
+  // P8: the tab lives in the address only, so it changes with `history.replaceState`, which Next folds into
+  // `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
+  // A deep link and the back and forward buttons still read it through `searchTab` above.
+  const handleTab = useCallback((next: TabId) => {
+    setTab(next)
+    const params = new URLSearchParams(window.location.search)
+    params.set("tab", next)
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
+  }, [])
 
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
@@ -105,9 +106,12 @@ export function Portfolio2Client() {
           over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}
-        <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+        {/* Lines between the hero, For you and the tabs (Josue, 22 Dec); none beside the rail. */}
+        <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
+          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
           <ForYouSection />
+          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">

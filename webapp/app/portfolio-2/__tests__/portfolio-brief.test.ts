@@ -5,7 +5,7 @@ import { portfolioBrief, withPortfolioBrief } from "../portfolio-brief"
 // Audit 22 Dec (Sandbox): the drawer read "AAVE / GHO is your best performer at 9.39% APY" and "earned about $34.29"
 // while the Loop tab showed AAVE/GHO at 25.59% and ETH/GHO at 44.79%, on $300K supplied at 4.82% and $250K of loops.
 describe("portfolioBrief", () => {
-  const supplies = [{ subject: "USDT", valueUsd: 300_000, apyPct: 4.82, href: "/hub/assets/usdt" }]
+  const supplies = [{ subject: "USDT", valueUsd: 300_000, apyPct: 4.82, href: "/earn/assets/usdt" }]
   const loops = [
     { subject: "AAVE / GHO", equityUsd: 100_000, netApyPct: 25.59, href: "/loop/markets/aave-gho" },
     { subject: "ETH / GHO", equityUsd: 150_000, netApyPct: 44.79, href: "/loop/markets/eth-gho" },
