@@ -169,7 +169,7 @@ const sandboxSessions = (loaded: boolean) => ({
     positionsLoaded: loaded,
     state: {
       markets: {
-        usdc: { asset: { symbol: "USDC" }, totalApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
+        usdc: { asset: { symbol: "USDC" }, supplyApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
       },
     },
   },
@@ -199,7 +199,7 @@ describe("useHotMarkets in Sandbox", () => {
         positionsLoaded: true,
         state: {
           markets: {
-            usdc: { asset: { symbol: "USDC" }, totalApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
+            usdc: { asset: { symbol: "USDC" }, supplyApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
           },
         },
       },

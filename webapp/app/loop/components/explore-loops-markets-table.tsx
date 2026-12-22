@@ -19,8 +19,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
-import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { HoverFlip, TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
@@ -524,12 +523,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
                   subline
                 )}
               </span>
-              {/* Phones have no Debt column: the debt token takes the sub-line. */}
-              <span className="block truncate sm:hidden">
-                {t("Borrowable")} · {formatTokenDisplaySymbol(row.asset)}
-              </span>
-              {/* Phones have no Your deposit column: the wallet's LP in this pool takes a line of its own. */}
-              <LoopDepositCell poolSlug={row.poolSlug} phone />
+              {/* Phones have no Debt or Your deposit column: the debt token takes the sub-line, and the wallet's LP in
+                  this pool joins it on that one line (a third line stacked the cell: never three lines). */}
+              <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} />
             </>
           }
         />,
@@ -540,12 +536,12 @@ const LoopTableRow = React.memo(function LoopTableRow({
     {connected ? <td className="hidden p-0 lg:table-cell">{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
     <td className="hidden p-0 sm:table-cell">
       {cell(
-        // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
-        // column is too narrow for the name on top).
+        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (Josue:
+        // name big, ticker small). A long name is cut on its one line.
         <AssetCell
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
-          name={formatTokenDisplaySymbol(row.asset)}
-          caption={<DebtPriceLine symbol={row.asset} />}
+          name={<span className="block truncate">{tokenDisplayName(row.asset) ?? formatTokenDisplaySymbol(row.asset)}</span>}
+          caption={<TokenTickerPriceLabel symbol={row.asset} />}
         />,
       )}
     </td>
@@ -626,7 +622,16 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
  * the session already makes): its USD value, with a muted "Not pledged" line when it is still in the wallet. A dash
  * with none or no wallet; a skeleton while the positions load. `phone`: one muted line under the pair, only when held.
  */
-function LoopDepositCell({ poolSlug, phone = false }: { poolSlug?: string; phone?: boolean }) {
+function LoopDepositCell({
+  poolSlug,
+  phone = false,
+  debtSymbol = "",
+}: {
+  poolSlug?: string
+  phone?: boolean
+  /** The phone sub-line's debt token: "Borrowable · USDT", or "USDT · Your deposit $1.2K" with an LP in the pool. */
+  debtSymbol?: string
+}) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const session = useLoopSessionContextOptional()
@@ -635,11 +640,12 @@ function LoopDepositCell({ poolSlug, phone = false }: { poolSlug?: string; phone
   const usd = held.reduce((sum, position) => sum + position.collateralValueUsd, 0)
   const unpledged = held.length > 0 && held.every((position) => position.unpledged)
   if (phone) {
-    if (loading || usd <= 0) return null
+    const ticker = formatTokenDisplaySymbol(debtSymbol)
     return (
-      <span className="block truncate text-[12px] text-muted-foreground sm:hidden">
-        {t("Your deposit")} {compact(usd)}
-        {unpledged ? ` · ${t("Not pledged")}` : ""}
+      <span className="block truncate sm:hidden">
+        {loading || usd <= 0
+          ? `${t("Borrowable")} · ${ticker}`
+          : `${ticker} · ${t("Your deposit")} ${compact(usd)}${unpledged ? ` · ${t("Not pledged")}` : ""}`}
       </span>
     )
   }
@@ -660,11 +666,3 @@ function LoopDepositCell({ poolSlug, phone = false }: { poolSlug?: string; phone
   )
 }
 
-/** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
-function DebtPriceLine({ symbol }: { symbol: string }) {
-  const priceFor = useCanonicalPriceFor()
-  const { price: formatPrice } = useCurrency()
-  const name = tokenDisplayName(symbol) ?? formatTokenDisplaySymbol(symbol)
-  const price = priceFor(symbol)
-  return price === undefined ? <>{name}</> : <HoverFlip front={name} back={formatPrice(price)} />
-}

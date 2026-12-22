@@ -1,6 +1,7 @@
 import { withLendFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
 
 /**
@@ -37,8 +38,8 @@ export type MarketSnapshotRowLike = {
 
 /**
  * Lend and Borrow pool candidates from the public market rows, valued as the sessions value the same rows
- * (`lendMarketFromSnapshot`, `selectBorrowMarketSummaries`): a Lend market's supply plus rewards APY over its deposits,
- * a pool's fee APY over its TVL. Every listed row is live, as the sessions read it.
+ * (`lendMarketFromSnapshot`, `selectBorrowMarketSummaries`): a Lend market's supply APY over its deposits (the figure
+ * the Earn list shows; its rewards are not added), a pool's fee APY over its TVL. Every listed row is live, as the sessions read it.
  */
 export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], priceFor: PriceFor): HotMarketCandidate[] {
   return rows.flatMap((stored): HotMarketCandidate[] => {
@@ -54,8 +55,8 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
         {
           id: row.slug,
           product: "lend",
-          name: symbol,
-          apyPct: (finite(row.supplyApyPct) ?? 0) + (finite(row.rewardsApyPct) ?? 0),
+          name: formatTokenDisplaySymbol(symbol),
+          apyPct: finite(row.supplyApyPct) ?? 0,
           tvlUsd: row.suppliedUsd,
           priceUsd: finite(priceFor(symbol)),
           active: true,
@@ -73,7 +74,10 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
         {
           id: row.slug,
           product: "borrow",
-          name: symbols.length >= 2 ? pairName(symbols) : compactPairLabel(row.name?.trim() || row.symbol || row.slug),
+          name:
+            symbols.length >= 2
+              ? pairName(symbols.map(formatTokenDisplaySymbol))
+              : compactPairLabel(row.name?.trim() || row.symbol || row.slug),
           apyPct: finite(row.supplyApyPct) ?? 0,
           tvlUsd: row.tvlUsd,
           active: true,
@@ -92,7 +96,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
 export type LendMarketLike = {
   asset: { symbol: string }
   hubLabel?: string
-  totalApy: number
+  supplyApy: number
   totalSuppliedUsd?: number
   totalSupplied: number
   assetPriceUsd: number
@@ -103,8 +107,9 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
   return {
     id: slug,
     product: "lend",
-    name: market.asset.symbol,
-    apyPct: market.totalApy * 100,
+    name: formatTokenDisplaySymbol(market.asset.symbol),
+    // The Earn list's Supply APY: with the rewards added, frxUSD read 3.51% here and 2.51% on Earn.
+    apyPct: market.supplyApy * 100,
     tvlUsd: market.totalSuppliedUsd ?? market.totalSupplied * (market.assetPriceUsd || 0),
     // The Lend page's price: the session's asset price, else the canonical one.
     priceUsd: market.assetPriceUsd > 0 ? market.assetPriceUsd : finite(priceFor(market.asset.symbol)),
@@ -133,7 +138,7 @@ export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor):
   return {
     id: pool.id,
     product: "borrow",
-    name: symbols.length >= 2 ? pairName(symbols) : compactPairLabel(pool.name),
+    name: symbols.length >= 2 ? pairName(symbols.map(formatTokenDisplaySymbol)) : compactPairLabel(pool.name),
     apyPct: pool.aprMax,
     tvlUsd: pool.tvlUsd,
     active: true,
@@ -168,7 +173,7 @@ export function umbrellaCandidate(
   return {
     id: market.id,
     product: "umbrella",
-    name: market.symbol,
+    name: formatTokenDisplaySymbol(market.symbol),
     apyPct: market.apyPct,
     tvlUsd: market.tvlUsd,
     priceUsd: finite(priceFor(market.symbol)),

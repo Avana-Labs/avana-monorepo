@@ -16,7 +16,9 @@ import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governan
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import {
@@ -61,6 +63,17 @@ type Props = {
   className?: string
 }
 
+const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
+
+/** A suffixed compact USD label ("$21M", "-$1.5K") as dollars; null for any other value. */
+export function compactUsdAmount(value: string): number | null {
+  const match = /^(-?)\$([\d,]+(?:\.\d+)?)([KMB])$/.exec(value.trim())
+  if (!match) return null
+  const usd = Number(match[2]!.replace(/,/g, "")) * SUFFIX_MULTIPLIER[match[3] as keyof typeof SUFFIX_MULTIPLIER]
+  if (!Number.isFinite(usd)) return null
+  return match[1] ? -usd : usd
+}
+
 export function AboutNewsSection({
   about,
   newsImageUrl,
@@ -81,9 +94,16 @@ export function AboutNewsSection({
   const { t, language } = useTranslation()
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const { ctx } = useCurrency()
+  // A Sandbox change's transaction is simulated: no explorer has it, so its date carries no link.
+  const sandbox = useNetworkMode() === "sandbox"
+  const exactCompact = useExactCompact()
   // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; a reserve status reads as
   // words ("Borrowable"); a plain cap amount is grouped ("1,000,000 DAI"); other values translate.
   const shownValue = (value: string, parameter?: string) => {
+    // A suffixed amount reads at one precision, whichever way the change recorded it ("$21M" beside "$25.0M"): the
+    // page's own two decimals, as Key Statistics ("$21.00M").
+    const compactUsd = compactUsdAmount(value)
+    if (compactUsd !== null) return exactCompact(compactUsd)
     const money = redenominateCompactUsd(value, ctx)
     if (money !== value) return money
     const status = reserveStatusKeys(value)
@@ -209,7 +229,7 @@ export function AboutNewsSection({
                     const date = (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         {t(formatChangelogDate(entry.date, locale))}
-                        {entry.href ? (
+                        {entry.href && !sandbox ? (
                           <a
                             href={entry.href}
                             target="_blank"
@@ -226,15 +246,18 @@ export function AboutNewsSection({
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
                       <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
-                        <span className="block text-[13px] font-medium text-foreground">{t(entry.parameter)}</span>
-                        <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
+                        {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375). */}
+                        <span className="block truncate text-[13px] font-medium text-foreground" title={t(entry.parameter)}>
+                          {t(entry.parameter)}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
                         </span>
                       </th>
                       <PhoneFigureColumnCell className="py-2.5 align-top">
                         <span
                           className={cn(
-                            "font-data text-[13px] font-medium leading-snug tabular-nums [overflow-wrap:anywhere]",
+                            "block truncate font-data text-[13px] font-medium leading-snug tabular-nums",
                             phoneFigure === "current" ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
@@ -243,10 +266,16 @@ export function AboutNewsSection({
                             : shownValue(phoneFigure === "previous" ? entry.previous : entry.current, entry.parameter)}
                         </span>
                       </PhoneFigureColumnCell>
-                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell [overflow-wrap:anywhere]">
+                      <td
+                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell"
+                        title={shownValue(entry.previous, entry.parameter)}
+                      >
                         {shownValue(entry.previous, entry.parameter)}
                       </td>
-                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal sm:table-cell [overflow-wrap:anywhere]">
+                      <td
+                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground sm:table-cell"
+                        title={shownValue(entry.current, entry.parameter)}
+                      >
                         {shownValue(entry.current, entry.parameter)}
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">

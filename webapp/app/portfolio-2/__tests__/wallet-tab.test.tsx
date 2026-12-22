@@ -259,7 +259,10 @@ describe("Portfolio 2 WalletTab", () => {
     renderTab()
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(token.className).toContain("h-[66px]")
-    expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[15px]"))).toBe(true)
+    // The name big, the ticker under it (Josue: name over ticker, as on Earn).
+    const name = within(token).getByText("USD Coin")
+    expect(name.closest("[class*='text-[15px]']")).toBeTruthy()
+    expect(within(token).getAllByText("USDC").length).toBeGreaterThan(0)
     expect(within(token).getByText("300").parentElement!.className).toContain("text-[15px]")
     const value = within(token).getByText("$300.00")
     expect(value.className).toContain("text-[15px]")

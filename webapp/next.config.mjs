@@ -128,6 +128,7 @@ const nextConfig = {
       // which the borrow actions call Remove.
       { source: "/lend", destination: "/earn", permanent: true },
       { source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true },
+      { source: "/lend/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
       { source: "/hub", destination: "/earn", permanent: true },
       { source: "/hub/assets", destination: "/earn", permanent: true },
       { source: "/hub/assets/:path*", destination: "/earn/assets/:path*", permanent: true },

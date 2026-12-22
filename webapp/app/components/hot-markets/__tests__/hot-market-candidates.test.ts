@@ -15,7 +15,7 @@ const row = (overrides: Partial<MarketSnapshotRowLike>): MarketSnapshotRowLike =
 
 // Josue (2 Dec 2026), R9: list pages rank every kind from the public rows, without hydrating other products' sessions.
 describe("snapshotCandidates", () => {
-  it("reads a Lend market as supply plus rewards APY over its deposits", () => {
+  it("reads a Lend market as its supply APY over its deposits, the figure Earn shows (rewards not added)", () => {
     const [lend] = snapshotCandidates([row({ symbol: "USDC", hubLabel: "Ethereum Hub", rewardsApyPct: 0.22 })], noPrice)
     expect(lend).toMatchObject({
       id: "usdc",
@@ -25,7 +25,7 @@ describe("snapshotCandidates", () => {
       active: true,
       href: "/earn/assets/usdc",
     })
-    expect(lend.apyPct).toBeCloseTo(5.22)
+    expect(lend.apyPct).toBeCloseTo(5)
   })
 
   it("reads a Borrow pool as its fee APY over its TVL, named by its pair alone", () => {

@@ -193,7 +193,9 @@ function ProviderValue({ provider }: { provider: string }) {
 
 /** The feed's name, linked to its contract on the explorer when it has one. */
 function FeedName({ feed }: { feed: OracleFeed }) {
-  if (feed.address && feed.href) {
+  // The Sandbox's oracle is simulated: no explorer link there (its reads are not the network the explorer shows).
+  const sandbox = useNetworkMode() === "sandbox"
+  if (feed.address && feed.href && !sandbox) {
     return (
       <a
         href={feed.href}
@@ -389,8 +391,8 @@ export function OracleConfigurationSection({
               address={contract.address}
               label={t("Oracle Contract")}
               help={lp ? HELP.lpSource : HELP.assetSource}
-              explorerHref={contract.href ?? null}
-              iconSrc={aboutChipIconSrc(contract.href ?? null, mode, contract.address)}
+              explorerHref={mode === "sandbox" ? null : (contract.href ?? null)}
+              iconSrc={aboutChipIconSrc(mode === "sandbox" ? null : (contract.href ?? null), mode, contract.address)}
               testId="oracle-address-chip"
             />
           </div>

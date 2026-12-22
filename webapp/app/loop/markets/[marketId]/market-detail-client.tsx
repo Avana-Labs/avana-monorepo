@@ -173,6 +173,9 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
               token0Symbol={detail.market.token0.symbol}
               token1Symbol={detail.market.token1.symbol}
               ownSlug={ownSlug}
+              // Key Statistics cover every band (Total Deposits $7.42M, Max LTV the best band's 73%); this section
+              // shows one ($4.6M at 70%), so it says so, as on the Borrow pool page.
+              keyStatisticsAddBands
             />
             {detail.pool ? <RiskSection detail={detail.pool} /> : null}
           </>

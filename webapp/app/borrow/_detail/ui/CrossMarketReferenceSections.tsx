@@ -59,7 +59,7 @@ export function AssetsYouCanBorrowSection({
   const [phoneFigure, setPhoneFigure] = useState<"apy" | "wallet">("apy")
   const shownPhoneFigure = phoneFigure === "wallet" && wallet.connected ? "wallet" : "apy"
   const phoneFigures = [
-    { id: "apy" as const, label: t("APY") },
+    { id: "apy" as const, label: t("Borrow APR") },
     ...(wallet.connected ? [{ id: "wallet" as const, label: t("Wallet balance") }] : []),
   ]
 
@@ -120,7 +120,7 @@ export function AssetsYouCanBorrowSection({
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <SortHeaderButton
-                    label={t("APY")}
+                    label={t("Borrow APR")}
                     active={sortKey === "apy"}
                     direction={sortDirection}
                     onClick={() => toggleSort("apy")}

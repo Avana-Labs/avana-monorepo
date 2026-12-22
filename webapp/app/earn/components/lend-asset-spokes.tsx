@@ -49,6 +49,8 @@ import {
   SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MarketFiltersBar, MarketFiltersEmptyState } from "@/app/lib/ui/market-filters"
 import {
@@ -155,6 +157,51 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
   return <TokenIcon symbol={row.symbol} size="md" eager={eager} />
 }
 
+/**
+ * A row's token amounts at the unit price its caption shows. The USD totals are the reported figures; the server
+ * divided them by its own price, and a live quote that lands later (a tokenized stock's) left 15.76K GOOGL at $289
+ * reading $5.2M. Dividing by the shown price keeps amount × price = USD on every row.
+ */
+export function rowTokenAmounts(
+  row: Pick<
+    AssetRow,
+    | "symbol"
+    | "unitPriceUsd"
+    | "totalDepositsLabel"
+    | "totalDepositsPrimary"
+    | "totalDepositsValue"
+    | "totalDepositsSortValue"
+    | "availableLiquidityLabel"
+    | "availableLiquidityPrimary"
+    | "availableLiquidityValue"
+    | "availableLiquiditySortValue"
+  >,
+  shownPriceUsd: number | undefined,
+): { deposits: string; available: string } {
+  const deposits = row.totalDepositsLabel ?? row.totalDepositsPrimary
+  const available = row.availableLiquidityLabel ?? row.availableLiquidityPrimary
+  const repriced =
+    shownPriceUsd !== undefined &&
+    Number.isFinite(shownPriceUsd) &&
+    shownPriceUsd > 0 &&
+    row.unitPriceUsd !== undefined &&
+    shownPriceUsd !== row.unitPriceUsd
+  if (!repriced) return { deposits, available }
+  const depositsUsd = row.totalDepositsSortValue ?? row.totalDepositsValue
+  const availableUsd = row.availableLiquiditySortValue ?? row.availableLiquidityValue
+  return {
+    deposits: Number.isFinite(depositsUsd) ? formatTokenQuantity(depositsUsd / shownPriceUsd, row.symbol) : deposits,
+    available: Number.isFinite(availableUsd)
+      ? formatTokenQuantity(availableUsd / shownPriceUsd, row.symbol)
+      : available,
+  }
+}
+
+function useRowTokenAmounts(row: AssetRow) {
+  const priceFor = useCanonicalPriceFor()
+  return rowTokenAmounts(row, priceFor(row.symbol) ?? row.unitPriceUsd)
+}
+
 /** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). */
 type EarnPhoneFigure = "deposits" | "apy" | "available" | "utilization"
 
@@ -178,6 +225,7 @@ function AssetRowView({
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/earn/assets/${marketId}`
   const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
+  const amounts = useRowTokenAmounts(row)
   const morph = useMorphSource({
     href: detailHref,
     title: row.name,
@@ -264,7 +312,7 @@ function AssetRowView({
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.totalDepositsLabel ?? row.totalDepositsPrimary)}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(amounts.deposits)}</div>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
       </MorphPart>
@@ -278,7 +326,7 @@ function AssetRowView({
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.availableLiquidityLabel ?? row.availableLiquidityPrimary)}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(amounts.available)}</div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
         {serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
       </div>

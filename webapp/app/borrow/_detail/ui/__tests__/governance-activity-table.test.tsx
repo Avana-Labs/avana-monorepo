@@ -78,3 +78,48 @@ describe("Governance Activity's rows", () => {
     expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe(cells[3]!.textContent)
   })
 })
+
+// QA 22 Dec: rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
+// simulated transaction on Etherscan (F16).
+describe("Governance Activity (QA 22 Dec)", () => {
+  const mixed: AboutCard = {
+    ...about,
+    governanceParameters: {
+      parameters: [],
+      changelog: [
+        {
+          id: "c",
+          parameter: "Supply cap",
+          date: "2026-03-01",
+          previous: "$21M",
+          current: "$25.0M",
+          source: "Risk parameter review",
+          executor: "Governance executor",
+          href: "https://etherscan.io/tx/0xabc",
+        },
+      ],
+    },
+  }
+
+  it("cuts each line of a row on its own, so a row is two lines at most", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    const parameter = within(table).getByRole("rowheader")
+    expect(classesOf(within(parameter).getByText("Supply cap"))).toContain("truncate")
+    expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("truncate")
+  })
+
+  it("writes every amount at the page's two decimals", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    expect(within(table).getAllByText("$21.00M").length).toBeGreaterThan(0)
+    expect(within(table).getAllByText("$25.00M").length).toBeGreaterThan(0)
+    expect(within(table).queryByText("$21M")).toBeNull()
+  })
+
+  it("links no explorer in the Sandbox", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    expect(table.querySelector("a[href*='etherscan']")).toBeNull()
+  })
+})

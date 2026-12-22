@@ -172,6 +172,11 @@ export type Ledger = {
   poolPremiumBps: Map<string, number>
   /** Collateral pool slug → the rate it quotes: its main debt asset's (`POOL_MAIN_DEBT`) Hub rate × its premium. */
   poolBorrowAprPct: Map<string, number>
+  /**
+   * Collateral pool slug → its main debt asset's Hub utilization: the Risk Module's "Hub utilization" row, as the
+   * chain's reads it (services/convex `riskModule`, the Spoke's headline reserve), not the pool's own borrowed ÷ pledged.
+   */
+  poolHubUtilizationPct: Map<string, number>
   /** Multiply (Loop) market slug → the rate its debt pays: its debt asset's Hub rate × its premium. */
   loopBorrowAprPct: Map<string, number>
 }
@@ -445,6 +450,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   // asset's (a dollar: USDC, then GHO, USDT, DAI), not the cheapest: a WETH/USDC pool read WBTC's 0.30% before.
   const poolPremiumBps = new Map<string, number>()
   const poolBorrowAprPct = new Map<string, number>()
+  const poolHubUtilizationPct = new Map<string, number>()
   const spokeAssets = new Map<string, Row[]>()
   for (const row of rows) {
     if (row?.scope === "asset" && typeof row.spokeId === "string") spokeAssets.set(row.spokeId, [...(spokeAssets.get(row.spokeId) ?? []), row])
@@ -461,6 +467,8 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
       .filter((entry): entry is { symbol: string; rate: number } => typeof entry.rate === "number")
     const main = POOL_MAIN_DEBT.map((symbol) => rated.find((entry) => entry.symbol === symbol)).find(Boolean) ?? rated[0]
     if (main) poolBorrowAprPct.set(row.slug, withPremiumPct(main.rate, premiumBps))
+    const mainHub = main ? hubs.get(hubSlugOf(main.symbol)) : undefined
+    if (mainHub) poolHubUtilizationPct.set(row.slug, mainHub.utilizationPct)
   }
   // A Loop market's debt pays its debt asset's Hub rate × the market's premium.
   const loopBorrowAprPct = new Map<string, number>()
@@ -470,7 +478,17 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
     const hub = record ? hubs.get(hubSlugOf(record.borrowAsset.symbol)) : undefined
     if (hub) loopBorrowAprPct.set(row.slug, withPremiumPct(hub.borrowAprPct, row.premiumBps))
   }
-  const ledger: Ledger = { spokes, loops, loopSpokes, hubDelta, hubs, poolPremiumBps, poolBorrowAprPct, loopBorrowAprPct }
+  const ledger: Ledger = {
+    spokes,
+    loops,
+    loopSpokes,
+    hubDelta,
+    hubs,
+    poolPremiumBps,
+    poolBorrowAprPct,
+    poolHubUtilizationPct,
+    loopBorrowAprPct,
+  }
   const cached = ledgerCache.get(rows) ?? new Map<string, Ledger>()
   // Only the captured ledger and the session's latest one are kept.
   for (const key of [...cached.keys()]) if (key !== "" && key !== cacheKey) cached.delete(key)
@@ -558,13 +576,27 @@ export function ledgerLoopRow(row: Row, delta: LedgerDelta | undefined): Row {
 export function ledgerMultiplyRow(row: Row, ledger: Ledger, delta: LedgerDelta | undefined): Row {
   const own = ledgerLoopRow(row, delta)
   const rate = ledger.loopBorrowAprPct.get(row?.slug)
-  return own && rate != null ? { ...own, borrowAprPct: rate } : own
+  // Its Risk Module's "Hub utilization" is its debt asset's Hub (USDT's 70.9%), not its own borrowed ÷ deposits (57.1%).
+  const line = ledger.loops.get(row?.slug)
+  const hubUtilizationPct = line ? ledger.hubs.get(line.hubSlug)?.utilizationPct : undefined
+  if (!own || (rate == null && hubUtilizationPct == null)) return own
+  return {
+    ...own,
+    ...(rate != null ? { borrowAprPct: rate } : {}),
+    ...(hubUtilizationPct != null ? { hubUtilizationPct } : {}),
+  }
 }
 
 /** A collateral pool row on the ledger: its borrow rate is its main debt asset's Hub rate × its premium. */
 export function ledgerPoolRow(row: Row, ledger: Ledger): Row {
   const rate = ledger.poolBorrowAprPct.get(row?.slug)
-  return row && rate != null ? { ...row, borrowAprPct: rate } : row
+  const hubUtilizationPct = ledger.poolHubUtilizationPct.get(row?.slug)
+  if (!row || (rate == null && hubUtilizationPct == null)) return row
+  return {
+    ...row,
+    ...(rate != null ? { borrowAprPct: rate } : {}),
+    ...(hubUtilizationPct != null ? { hubUtilizationPct } : {}),
+  }
 }
 
 /** The captured market list, every scope, on the ledger: Spoke lines rewritten, Hub markets sized, derived ones added. */

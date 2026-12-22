@@ -33,6 +33,7 @@ import {
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { marketTokenName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
@@ -241,7 +242,15 @@ function rowTicker(row: DashboardWalletBalanceRow) {
 }
 
 /**
- * The wallet's tokens in the Portfolio's one table (P32): #, ticker over name, balance, value over P/L, then Swap.
+ * The name a token row leads with: the catalog's (Aave's) name, the one Earn shows, so a wallet row never reads
+ * "stETH / stETH". An Umbrella stake row keeps its own ("Staked GHO"): its symbol is the staked asset's, for the icon.
+ */
+function rowName(row: DashboardWalletBalanceRow) {
+  return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
+}
+
+/**
+ * The wallet's tokens in the Portfolio's one table (P32): #, name over ticker, balance, value over P/L, then Swap.
  */
 function TokensTable({
   rows,
@@ -280,6 +289,8 @@ const TokenRow = memo(function TokenRow({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
   const action = tokenRowAction(row, t)
+  const ticker = rowTicker(row)
+  const name = rowName(row)
   return (
     <AccountTableRow
       testId="portfolio2-wallet-token"
@@ -287,13 +298,10 @@ const TokenRow = memo(function TokenRow({
       href={action.href}
       linkLabel={`${action.label} ${rowTicker(row)}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
-      title={rowTicker(row)}
-      // The name, turning to the unit price while the row is hovered, as the ticker does today.
-      subtitle={
-        <span title={row.name}>
-          {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
-        </span>
-      }
+      // The name big, the ticker small, as on Earn (Josue: name over ticker); the ticker turns to the unit price while
+      // the row is hovered.
+      title={<span title={name}>{name}</span>}
+      subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}
       cells={[
         <AccountFigure key="balance" value={m(formatTokenAmount(row.amount, undefined, { display: true }))} />,
         <div key="value">

@@ -307,8 +307,10 @@ function AboutLinkChips({
   const { t } = useTranslation()
   const mode = useNetworkMode()
 
+  // The Sandbox's contracts are simulated: their addresses are not on the network an explorer shows, so no link.
+  const sandbox = mode === "sandbox"
   const address = token ? statAddress(token) : null
-  const explorerHref = token && isSafeExternalUrl(token.href) ? token.href : null
+  const explorerHref = !sandbox && token && isSafeExternalUrl(token.href) ? token.href : null
   const websiteUrl = isSafeExternalUrl(links?.websiteUrl) ? links.websiteUrl : null
   const xUrl = isSafeExternalUrl(links?.xUrl) ? links.xUrl : null
 
@@ -343,7 +345,7 @@ function AboutLinkChips({
   }
   for (const stat of others) {
     const statAddr = statAddress(stat)
-    const href = isSafeExternalUrl(stat.href) ? stat.href : null
+    const href = !sandbox && isSafeExternalUrl(stat.href) ? stat.href : null
     if (statAddr) {
       chips.push(
         <AddressChip

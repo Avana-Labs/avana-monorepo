@@ -5,7 +5,7 @@ import Image from "next/image"
 import { usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
-import { formatDate, formatPointsValue } from "@/app/lib/format"
+import { formatDate, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { rewardsHistoryLabel, type RewardsHistoryRow } from "@/app/lib/rewards/history-rows"
@@ -91,7 +91,7 @@ export function RewardsHistoryList({ wallet, pageSize }: { wallet: string; pageS
                 redemption && row.bps
                   ? t("{bps} bps off until {date}")
                       .replace("{bps}", String(row.bps))
-                      .replace("{date}", formatDate(row.endsAt ?? row.at))
+                      .replace("{date}", formatDisplayDate(row.endsAt ?? row.at))
                   : null
               return (
                 <li
