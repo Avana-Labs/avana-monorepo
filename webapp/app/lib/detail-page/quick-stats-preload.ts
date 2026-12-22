@@ -1,7 +1,7 @@
 import "server-only"
 import type { Preloaded } from "convex/react"
 import { getFunctionName } from "convex/server"
-import { convexToJson } from "convex/values"
+import { convexToJson, type Value } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import { publicConvexClient } from "@/app/lib/convex/server-client"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
@@ -20,11 +20,11 @@ export async function preloadDetailQuickStats(scope: QuickStatsScope, slug: stri
   if (await isSandboxRequest()) return sandboxQuickStats(scope, slug)
   try {
     // Through the shared reader (server-client.ts), not `preloadQuery`: one Convex call a minute per market, not one
-    // per view. The shape is the one `preloadQuery` returns.
+    // per view. The shape is the one `preloadQuery` returns; a Convex answer is always a Convex value.
     const args = { scope, slug }
     const value = await publicConvexClient()?.query(api.markets.getQuickStats, args)
     if (value == null) return null
-    return { _name: getFunctionName(api.markets.getQuickStats), _argsJSON: convexToJson(args), _valueJSON: convexToJson(value) } as unknown as QuickStatsPreload
+    return { _name: getFunctionName(api.markets.getQuickStats), _argsJSON: convexToJson(args), _valueJSON: convexToJson(value as unknown as Value) } as unknown as QuickStatsPreload
   } catch {
     return null
   }
