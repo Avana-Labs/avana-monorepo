@@ -11,11 +11,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { consumeEnterTestnetIntent, markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { gasAndTokensLanded, grantRows, holdsWholeGrant, missingRows } from "@/app/lib/onboarding/grant-progress"
-import { rememberLpGreeting } from "@/app/lib/onboarding/last-lp-line"
+import { rememberLpGreeting, type LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { fundTestnetWallet, useGrantLines, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
 import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
-import { LiquiditySourceStep, PersonalizeStep, type OnboardingAnswers } from "./onboarding-questions"
+import { LiquiditySourceStep, PersonalizeStep } from "./onboarding-questions"
 import { OnboardingCard, TestnetWelcome, type SetupFailure } from "./testnet-welcome"
 
 type BasketSlot = { tokenId: string; weight: number }
@@ -160,7 +160,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const profile = useQuery(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
     { preferences?: WalletPreferences } | null | undefined
   const [question, setQuestion] = useState<QuestionStep | null>(null)
-  const [answers, setAnswers] = useState<OnboardingAnswers>({})
+  const [answers, setAnswers] = useState<LpGreeting>({})
   const holdings = useGrantHoldings(entered ? wallet : null)
   // Gas and tokens are in: the user may enter while the LP positions finish in the background (Sepolia run S1).
   // The faucet's own lines say it first; the wallet read can lag them by blocks.

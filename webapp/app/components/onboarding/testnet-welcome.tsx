@@ -51,10 +51,8 @@ const WELCOME_TITLE_CLASS =
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
-const PRIMARY_CLASS = ONBOARDING_PRIMARY_CLASS
 export const ONBOARDING_SECONDARY_CLASS =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-field-bottom px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-hover"
-const SECONDARY_CLASS = ONBOARDING_SECONDARY_CLASS
 /**
  * The box of the card under the funding screen's headline: the grant's rows, and each question asked while the LPs
  * arrive. One class for all of them, so the card keeps its place and width from step to step (S7-04).
@@ -476,11 +474,11 @@ export function TestnetWelcome({
             }
           />
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/" className={cn(PRIMARY_CLASS, "mt-0")}>
+            <Link href="/" className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")}>
               {t("Enter the platform")}
             </Link>
             {onRetryMissing ? (
-              <button type="button" onClick={onRetryMissing} className={SECONDARY_CLASS}>
+              <button type="button" onClick={onRetryMissing} className={ONBOARDING_SECONDARY_CLASS}>
                 {t("Try again")}
               </button>
             ) : null}
@@ -565,7 +563,7 @@ export function TestnetWelcome({
         <button
           type="button"
           data-testid="onboarding-button"
-          className={PRIMARY_CLASS}
+          className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
           onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
         >
@@ -634,7 +632,7 @@ export function TestnetWelcomeSkeleton() {
           </li>
         ))}
       </ul>
-      <div aria-hidden className={cn(PRIMARY_CLASS, "skeleton-shimmer bg-field-bottom shadow-none")}>
+      <div aria-hidden className={cn(ONBOARDING_PRIMARY_CLASS, "skeleton-shimmer bg-field-bottom shadow-none")}>
         <SkeletonText>{t("Enter the testnet")}</SkeletonText>
       </div>
     </OnboardingCard>

@@ -16,6 +16,7 @@ import { useThemeOptional } from "@/app/components/theme-provider"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DEX_SOURCES, MAX_NAME_LENGTH } from "@/app/lib/onboarding/dex-sources"
+import type { LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDARY_CLASS } from "./testnet-welcome"
 import styles from "./onboarding-flow.module.css"
@@ -29,10 +30,6 @@ import styles from "./onboarding-flow.module.css"
  * were, with today's buttons under it, so the block stays as high as on every other step and nothing above it moves.
  */
 
-/** What the wallet answered, for the line that greets it when the questions end. */
-export type OnboardingAnswers = { name?: string; dexSources?: readonly string[] }
-
-type SavedPreferences = { name?: string; dexSources?: readonly string[] } | null | undefined
 
 /** A question's card: the funding screen's card box, padded as the grant's rows are. */
 const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4", styles.reveal)
@@ -149,8 +146,8 @@ export function PersonalizeStep({
   existing,
   onContinue,
 }: {
-  existing: SavedPreferences
-  onContinue: (answers: OnboardingAnswers) => void
+  existing: LpGreeting | null
+  onContinue: (answers: LpGreeting) => void
 }) {
   const { t } = useTranslation()
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
@@ -280,9 +277,9 @@ export function LiquiditySourceStep({
   onBack,
   onContinue,
 }: {
-  existing: SavedPreferences
+  existing: LpGreeting | null
   onBack: () => void
-  onContinue: (answers: OnboardingAnswers) => void
+  onContinue: (answers: LpGreeting) => void
 }) {
   const { t } = useTranslation()
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
