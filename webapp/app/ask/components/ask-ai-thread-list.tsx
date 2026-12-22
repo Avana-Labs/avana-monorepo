@@ -19,7 +19,7 @@ type AskAIThreadSummary = {
 const NAV_ROW =
   "group/nav flex h-11 lg:h-9 min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
 const NAV_ICON = "size-[18px] shrink-0 text-foreground/70 transition-colors group-hover/nav:text-foreground"
-const THREAD_ROW = "group flex h-11 lg:h-9 min-w-0 items-center rounded-lg transition-colors hover:bg-muted"
+const THREAD_ROW = "group flex min-h-11 lg:min-h-9 min-w-0 items-center rounded-lg transition-colors hover:bg-muted"
 // Rename and archive show on hover only; hidden (not just transparent) on desktop so a title keeps its full width.
 const THREAD_ACTION =
   "mr-1 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:hidden lg:size-7 lg:group-focus-within:inline-flex lg:group-hover:inline-flex"
@@ -186,7 +186,7 @@ export function AskAIThreadList({
                         if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) onClose()
                       }}
                       title={thread.title}
-                      className="h-11 lg:h-9 min-w-0 flex-1 truncate px-2.5 text-left text-[14px] leading-5"
+                      className="min-h-11 lg:min-h-9 min-w-0 flex-1 px-2.5 py-2 text-left text-[14px] leading-5 [overflow-wrap:anywhere]"
                     >
                       {thread.title}
                     </button>
@@ -240,7 +240,7 @@ export function AskAIThreadList({
                       key={thread.threadId}
                       className={THREAD_ROW}
                     >
-                      <span className="min-w-0 flex-1 truncate px-2.5 text-[14px] leading-5 text-muted-foreground">
+                      <span className="min-w-0 flex-1 px-2.5 py-2 text-[14px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
                         {thread.title}
                       </span>
                       <button

@@ -7,7 +7,7 @@ import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRout
 import { askAIInstructions, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
 import { Agent } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
-import { stepCountIs } from "ai"
+import { generateText, stepCountIs } from "ai"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
@@ -16,6 +16,7 @@ import { pledgeAnswer, type UnpledgedLp } from "./lib/askAI/pledge"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
 import { shocksFromPrompt } from "./lib/askAI/sandboxSnapshot"
+import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
 import { api, components, internal } from "./_generated/api"
 import { internalAction } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
@@ -383,6 +384,32 @@ type GeneratedTurn = {
   assistantMessageId: string
   usage: { inputTokens: number; outputTokens: number; totalTokens: number }
 }
+
+/**
+ * Names a chat after its first message, once per chat, beside the answer and never in its way: any failure leaves the
+ * title the message gave it.
+ */
+export const nameThread = internalAction({
+  args: { threadId: v.string(), prompt: v.string(), title: v.string() },
+  handler: async (ctx, { threadId, prompt, title }): Promise<null> => {
+    if (!process.env.OPENAI_API_KEY) return null
+    try {
+      const { text } = await generateText({
+        model: openai(FAST_MODEL),
+        instructions: THREAD_TITLE_INSTRUCTIONS,
+        prompt: prompt.slice(0, 500),
+        maxOutputTokens: 300,
+        maxRetries: 0,
+        providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
+      })
+      const next = titleFromModel(text)
+      if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
+    } catch (error) {
+      console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
+    }
+    return null
+  },
+})
 
 export const generateTurn = internalAction({
   args: {

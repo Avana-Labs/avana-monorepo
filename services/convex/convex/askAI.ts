@@ -20,6 +20,7 @@ import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
 import { assertSandboxSnapshotBounds, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
@@ -309,20 +310,6 @@ async function assertConcurrentGenerationCapacity(ctx: MutationCtx, ownerSubject
   }
 }
 
-function titleFromPrompt(prompt: string) {
-  const compact = prompt
-    .replace(/[\r\n]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[?.!]+$/, "")
-  if (compact.length <= 44) return compact
-  const shortened = compact
-    .slice(0, 44)
-    .replace(/\s+\S*$/, "")
-    .trim()
-  return `${shortened || compact.slice(0, 44)}…`
-}
-
 async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
   const identity = await getSessionIdentity(ctx)
   if (!identity?.subject) throw new Error("Ask AI session required")
@@ -585,9 +572,24 @@ export const enqueueTurn = mutation({
       createdAt: now,
       updatedAt: now,
     })
-    if (thread.title === "New Chat") await ctx.db.patch(thread._id, { title: titleFromPrompt(text), updatedAt: now })
+    if (thread.title === "New Chat") {
+      const title = titleFromPrompt(text)
+      await ctx.db.patch(thread._id, { title, updatedAt: now })
+      await ctx.scheduler.runAfter(0, internal.askAIAgent.nameThread, { threadId, prompt: text, title })
+    }
     await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
     return { turnId, promptMessageId: saved.messageId, duplicate: false }
+  },
+})
+
+/** Puts the model's title on a chat that still has the one its first message gave it (a rename meanwhile wins). */
+export const setThreadTitle = internalMutation({
+  args: { threadId: v.string(), from: v.string(), title: v.string() },
+  handler: async (ctx, { threadId, from, title }) => {
+    const thread = await ctx.db.query("askAIThreads").withIndex("by_thread", (q) => q.eq("threadId", threadId)).unique()
+    if (!thread || thread.title !== from || title === from) return false
+    await ctx.db.patch(thread._id, { title: cleanThreadTitle(title) })
+    return true
   },
 })
 
