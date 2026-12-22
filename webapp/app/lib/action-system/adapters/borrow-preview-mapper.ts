@@ -11,7 +11,7 @@ import {
   borrowRiskZone,
   liquidationValueUsd,
 } from "@/app/lib/borrow-system/borrow-limits"
-import { tokenFigure, walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
+import { walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import {
   formatActionApproxUsd,
   formatActionAmount,

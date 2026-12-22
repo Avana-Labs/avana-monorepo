@@ -288,14 +288,16 @@ export function useSandboxLoopAdapter(
   // The engine opens on an empty wallet and fills it a moment later: until then "no loops" and "no funds" are not
   // known, and the forms read "Open a loop" and "Swap for ETH" for a wallet that holds both. A wallet that stays empty
   // is taken at its word after a short wait.
-  const filled = positionsKey.length > 2 || budgetKey.length > 2
+  const budgetFilled = budgetKey.length > 2
   const [waited, setWaited] = useState(false)
   useEffect(() => {
-    if (!multiply || filled || waited) return undefined
+    if (!multiply || budgetFilled || waited) return undefined
     const timer = setTimeout(() => setWaited(true), EMPTY_WALLET_WAIT_MS)
     return () => clearTimeout(timer)
-  }, [Boolean(multiply), filled, waited])
-  const walletRead = filled || waited
+  }, [Boolean(multiply), budgetFilled, waited])
+  // The loops can land before the funds, which wait for the markets' prices.
+  const budgetRead = budgetFilled || waited
+  const walletRead = positionsKey.length > 2 || budgetRead
 
   return useMemo<LoopSessionAdapter>(() => {
     const session = () => {
@@ -437,11 +439,11 @@ export function useSandboxLoopAdapter(
       openingBudgetUsd: (walletId: string, market: LoopMarket) => {
         const budgets = latest.current?.state.walletBalancesUsd?.[walletId.toLowerCase()]
         // Not read yet: no budget to state, so the form does not ask to swap for a token the wallet may hold.
-        if (!budgets || !walletRead) return null
+        if (!budgets || !budgetRead) return null
         const budget = budgets[market.poolSlug]
         return typeof budget === "number" && Number.isFinite(budget) ? Math.max(0, budget) : 0
       },
     }
     // Rebuilt when the Sandbox positions, prices or wallet budget change, so the Loop session re-reads them.
-  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply), walletRead])
+  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply), walletRead, budgetRead])
 }
