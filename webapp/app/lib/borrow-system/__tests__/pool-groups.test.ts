@@ -59,6 +59,17 @@ describe("Borrow pool groups", () => {
     expect(rows[1]!.bandIds).toBeUndefined()
   })
 
+  // S7-105: a pool listed again has two Custom range markets. It is still one row, and it stands for all three markets,
+  // so collateral and a wallet's LP in the older market keep counting.
+  it("keeps a pool with an older and a newer Custom range as one row over all its markets", () => {
+    const relisted = [...docs, { chainId: 1, slug: "newer", marketId: "12", kind: "custom-range" as const, pool: POOL }]
+    const rows = groupBorrowPoolRows([row("custom", { tvlUsd: 300 }), row("newer", { tvlUsd: 50 }), row("full"), row("other")], relisted)
+    expect(rows.map((entry) => entry.id)).toEqual(["full", "other"])
+    expect(rows[0]!.tvlUsd).toBe(450)
+    expect(rows[0]!.bandIds).toEqual(["full", "custom", "newer"])
+    expect(canonicalBandSlug("newer", relisted)).toBe("full")
+  })
+
   it("gives each band its own Borrow row's figures, and a band without a row its pool's only when asked", () => {
     const rows = [row("full", { tvlUsd: 100, capacityFilledPct: 40 }), row("other", { capacityFilledPct: 5 })]
     // A chain lists every band as a row: a missing one has no figures rather than another band's.
