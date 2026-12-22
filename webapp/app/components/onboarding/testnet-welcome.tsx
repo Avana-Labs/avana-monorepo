@@ -45,6 +45,9 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 
 const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
 const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
+/** The first screen's title: the first onboarding's headline size, smaller on a phone (22px) and up to 28px. */
+const WELCOME_TITLE_CLASS =
+  "mt-4 text-[clamp(1.4rem,2.3vw,1.75rem)] font-medium leading-[1.16] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 const PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
@@ -99,10 +102,10 @@ function ProgressRail({ pct, running = false, cap = pct }: { pct: number; runnin
 }
 
 /** The screen's title, and a plain line under it. */
-function Headline({ title, line }: { title: string; line: string }) {
+function Headline({ title, line, titleClass = TITLE_CLASS }: { title: string; line: string; titleClass?: string }) {
   return (
     <>
-      <h1 className={TITLE_CLASS}>{title}</h1>
+      <h1 className={titleClass}>{title}</h1>
       <p className={SUBTITLE_CLASS}>{line}</p>
     </>
   )
@@ -509,7 +512,8 @@ export function TestnetWelcome({
       <div key="welcome" className={styles.reveal}>
         {network ? <NetworkPill mode={network} /> : null}
         <Headline
-          title={failure ? t("Not finished yet") : `${t("Welcome to")} ${networkName}`}
+          title={failure ? t("Not finished yet") : t("Try Avana {network}").replace("{network}", networkName)}
+          titleClass={failure ? undefined : WELCOME_TITLE_CLASS}
           line={failure ? t(failure.reason) : t("Every action is a real transaction with free test tokens.")}
         />
         {failure ? null : (
@@ -581,8 +585,8 @@ export function TestnetWelcomeSkeleton() {
       <span aria-hidden className={cn(NETWORK_PILL_FRAME_CLASS, "skeleton-shimmer w-36")}>
         <span className="size-[18px] shrink-0" />
       </span>
-      <div aria-hidden className={TITLE_CLASS}>
-        <SkeletonText>{`${t("Welcome to")} Sepolia`}</SkeletonText>
+      <div aria-hidden className={WELCOME_TITLE_CLASS}>
+        <SkeletonText>{t("Try Avana {network}").replace("{network}", "Sepolia")}</SkeletonText>
       </div>
       <div aria-hidden className={SUBTITLE_CLASS}>
         <SkeletonText>{t("Every action is a real transaction with free test tokens.")}</SkeletonText>
