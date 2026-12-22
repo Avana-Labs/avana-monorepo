@@ -26,18 +26,32 @@ function deltaTone(pct: number): "positive" | "negative" {
   return pct < 0 ? "negative" : "positive"
 }
 
+/** Labels already written, by kind and time: the ranges of one feed, and a page's feeds, share their days. */
+const pointLabels = new Map<string, string>()
+
+/**
+ * A hero point's label on a range, from its time (epoch milliseconds). `timed` is a point of an intraday series, which
+ * reads as a time of day on 1D; a day reads as a day there.
+ */
+export function heroPointLabel(time: number, range: ChartRangeOption, timed = false): string {
+  // Full year ("Sep 2026") on 1Y and All, never "Sep 26": a 2-digit year reads as a day-of-month next to the
+  // shorter ranges' "Sep 16" labels.
+  const kind = range === "1D" && timed ? "time" : range === "1Y" || range === "All" ? "month" : "day"
+  const key = `${kind}:${time}`
+  const known = pointLabels.get(key)
+  if (known !== undefined) return known
+  const formatter = kind === "time" ? utcTimeFormatter : kind === "month" ? utcMonthFormatter : utcDayFormatter
+  const label = formatter.format(time)
+  if (pointLabels.size > 4000) pointLabels.clear()
+  pointLabels.set(key, label)
+  return label
+}
+
 function formatConvexPointLabel(value: string, range: ChartRangeOption): string {
-  const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`)
-  if (Number.isNaN(date.getTime())) return value
-  if (range === "1D" && value.includes("T")) {
-    return utcTimeFormatter.format(date)
-  }
-  if (range === "1Y" || range === "All") {
-    // Full year ("Sep 2026"), never "Sep 26" — a 2-digit year reads as a day-of-month
-    // next to the shorter ranges' "Sep 16" labels.
-    return utcMonthFormatter.format(date)
-  }
-  return utcDayFormatter.format(date)
+  const timed = value.includes("T")
+  const time = Date.parse(timed ? value : `${value}T00:00:00Z`)
+  if (Number.isNaN(time)) return value
+  return heroPointLabel(time, range, timed)
 }
 
 // ---------------------------------------------------------------------------
