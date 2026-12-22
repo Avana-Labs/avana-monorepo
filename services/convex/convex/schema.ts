@@ -20,6 +20,9 @@ const dec = v.string();
 /** The block a row was read at; every row of one refresh carries the same one. */
 const read = { blockNumber: dec, updatedAt: v.number() };
 
+/** One market's sums over its positions (`marketRiskTotals`): accounts and collateral below a health factor of 1.10, all debt and theirs. */
+const riskSums = { positions: v.number(), walletsAtRisk: v.number(), collateralAtRiskUsd8: dec, debtUsd8: dec, atRiskDebtUsd8: dec };
+
 export default defineSchema({
   /**
    * Per chain: the addresses the sampler reads and the RPC/explorer settings, from the verified release manifest
@@ -277,6 +280,23 @@ export default defineSchema({
     .index("by_market", ["chainId", "integrationId", "marketId"])
     .index("by_wallet", ["wallet"]),
 
+  /**
+   * Per market, the sums over its `positions` that the risk score and the liquidation card read (lib/riskTotals.ts), so
+   * neither reads every position. The import moves them with each position it writes. `collateralFactorBps` is the
+   * factor the sums were computed with, absent until the first rebuild ends: a row with another factor than the
+   * market's is out of date, and `rebuild` then recomputes it page by page (`through`: the last position read, by
+   * creation time).
+   */
+  marketRiskTotals: defineTable({
+    chainId: v.number(),
+    integrationId: v.number(),
+    marketId: dec,
+    collateralFactorBps: v.optional(v.number()),
+    ...riskSums,
+    rebuild: v.optional(v.object({ collateralFactorBps: v.number(), through: v.number(), ...riskSums })),
+    updatedAt: v.number(),
+  }).index("by_market", ["chainId", "integrationId", "marketId"]),
+
   /** Every chart point, by scope. `source` separates a pool's pre-listing history from its live buckets. */
   series: defineTable({
     chainId: v.number(),
@@ -452,6 +472,26 @@ export default defineSchema({
     .index("by_chain_block", ["chainId", "blockNumber"]),
 
   /**
+   * Where each pledged NFT is held now, folded from its `positionEvents` (lib/pledgeCounts.ts): the market of its latest
+   * pledge, absent once released. `marketPledges` counts the rows per market.
+   */
+  nftPledges: defineTable({
+    chainId: v.number(),
+    lpVault: address,
+    positionKey: hex,
+    integrationId: v.optional(v.number()),
+    marketId: v.optional(dec),
+  }).index("by_position", ["chainId", "lpVault", "positionKey"]),
+
+  /** Pledged NFTs a market holds now: its `nftPledges` rows, counted as they move (lib/pledgeCounts.ts). */
+  marketPledges: defineTable({
+    chainId: v.number(),
+    integrationId: v.number(),
+    marketId: dec,
+    held: v.number(),
+  }).index("by_market", ["chainId", "integrationId", "marketId"]),
+
+  /**
    * A Spoke's logs of one announced account (PositionProxy), one row per log: borrowed (`Borrow.drawnAmount`), repaid
    * (`Repay.totalAmountRepaid`, `LiquidationCall.debtAmountRestored`), a reported deficit, the risk premium.
    */
@@ -515,9 +555,39 @@ export default defineSchema({
     blockNumber: dec,
   })
     .index("by_reserve", ["chainId", "spoke", "reserveId", "side"])
+    .index("by_reserve_holder", ["chainId", "spoke", "reserveId", "side", "holder"])
     .index("by_key", ["chainId", "spoke", "reserveId", "side", "user"])
     .index("by_holder", ["holder"])
     .index("by_user", ["chainId", "spoke", "side", "user"]),
+
+  /**
+   * Per (Spoke, reserve, side, holder): the positive shares of the holder's accounts there, summed from `shareBalances`
+   * (lib/holders.ts `refreshHolder`), so a top-holder list reads the largest holders by `rank` and never all of them.
+   */
+  reserveHolders: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    holder: address,
+    shares: dec,
+    /** `shares` as 78 digits, so the index orders a reserve's holders by size. */
+    rank: v.string(),
+    /** The latest activity of the holder's accounts there, ms. */
+    lastActivityAt: v.number(),
+  })
+    .index("by_key", ["chainId", "spoke", "reserveId", "side", "holder"])
+    .index("by_rank", ["chainId", "spoke", "reserveId", "side", "rank"]),
+
+  /** Per (Spoke, reserve, side): the sum of its `reserveHolders` shares and how many holders there are. */
+  shareTotals: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    shares: dec,
+    holders: v.number(),
+  }).index("by_key", ["chainId", "spoke", "reserveId", "side"]),
 
   /**
    * The price source of each Lend and debt reserve: the Spoke's AaveOracle and its `getReserveSource`, with the
@@ -1320,7 +1390,9 @@ export default defineSchema({
     threadId: v.string(),
     ownerSubject: v.string(),
     title: v.string(),
-    status: v.union(v.literal("active"), v.literal("archived")),
+    /** "deleted": hidden from its owner but kept, like every chat (askAI.forget). */
+    status: v.union(v.literal("active"), v.literal("archived"), v.literal("deleted")),
+    deletedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1387,6 +1459,8 @@ export default defineSchema({
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
     /** True when the asker's Memory switch was on: the answer may draw on their earlier chats. */
     memory: v.optional(v.boolean()),
+    /** Images sent with the question (checked in askAI.enqueueTurn); the model sees them on this turn only. */
+    imageStorageIds: v.optional(v.array(v.id("_storage"))),
     /** Why a failed turn failed, when the reason is a server setting the asker should hear about (no model key). */
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     status: v.union(
@@ -1407,6 +1481,34 @@ export default defineSchema({
     // The Ask AI Search pop-up: a wallet's own questions, by their words.
     .searchIndex("search_prompt", { searchField: "prompt", filterFields: ["ownerSubject"] })
     .index("by_wallet", ["wallet", "createdAt"]),
+
+  /**
+   * Images uploaded to Ask AI (askAI.generateImageUploadUrl). A row claims the file for its owner when a turn sends
+   * it. Images are never deleted: they stay as part of the chat's record.
+   */
+  askAIImages: defineTable({
+    storageId: v.id("_storage"),
+    ownerSubject: v.string(),
+    threadId: v.string(),
+    turnId: v.id("askAITurns"),
+    /** The user message the image was sent with (askAI.messageImages). */
+    promptMessageId: v.string(),
+    contentType: v.string(),
+    size: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_storage", ["storageId"])
+    .index("by_thread", ["threadId"])
+    .index("by_created", ["createdAt"]),
+
+  /** Cached CoinGecko price history for Ask AI's price charts, one row per coin and range (lib/askAI/priceChart.ts). */
+  askAIPriceCharts: defineTable({
+    key: v.string(),
+    coingeckoId: v.string(),
+    range: v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y")),
+    points: v.array(v.object({ t: v.number(), v: v.number() })),
+    fetchedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   askAIFeedback: defineTable({
     ownerSubject: v.string(),

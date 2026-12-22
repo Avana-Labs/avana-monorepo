@@ -5,6 +5,8 @@
 // into `shareBalances`; `rewindShareRows` deletes the rows above a checkpoint and refolds the users they touched.
 // Supplied shares come from `Supply`, `Withdraw` and a liquidation's collateral shares; drawn shares from `Borrow`,
 // `Repay`, a liquidation's debt shares and `ReportDeficit` (a reset to zero, as the indexer's `account_debt` does).
+// Each balance written here is summed into its holder's `reserveHolders` row and its reserve's `shareTotals`, so a
+// top-holder list reads the largest holders and the totals, never every holder.
 
 import { RAY } from "@avana/services-common/views";
 import type { Doc } from "../_generated/dataModel";
@@ -106,9 +108,57 @@ export async function recordShareLog(ctx: MutationCtx, chainId: number, r: Share
     const existing = await balanceOf(ctx, chainId, m);
     const shares = m.reset ? 0n : BigInt(existing?.shares ?? "0") + m.delta;
     const row = { shares: shares.toString(10), lastActivityAt: Math.max(existing?.lastActivityAt ?? 0, at), blockNumber: r.blockNumber };
+    const holder = existing?.holder ?? (await holderOf(ctx, chainId, m.spoke, m.user));
     if (existing) await ctx.db.patch(existing._id, row);
-    else await ctx.db.insert("shareBalances", { chainId, spoke: m.spoke, reserveId: m.reserveId, side: m.side, user: m.user, holder: await holderOf(ctx, chainId, m.spoke, m.user), ...row });
+    else await ctx.db.insert("shareBalances", { chainId, spoke: m.spoke, reserveId: m.reserveId, side: m.side, user: m.user, holder, ...row });
+    await refreshHolder(ctx, chainId, m, holder);
   }
+}
+
+/** Shares as an index key: 78 digits (a uint256 has at most 78). */
+export function rankOf(shares: bigint): string {
+  return shares.toString(10).padStart(78, "0");
+}
+
+export type ReserveSide = { readonly spoke: string; readonly reserveId: string; readonly side: ShareSide };
+
+/**
+ * Sums a holder's accounts in one reserve into its `reserveHolders` row (positive shares, latest activity) and moves the
+ * reserve's `shareTotals` by the change. Read again from the balances each time, so a rerun changes nothing.
+ */
+export async function refreshHolder(ctx: MutationCtx, chainId: number, m: ReserveSide, holder: string): Promise<void> {
+  const balances = await ctx.db
+    .query("shareBalances")
+    .withIndex("by_reserve_holder", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("reserveId", m.reserveId).eq("side", m.side).eq("holder", holder))
+    .collect();
+  let shares = 0n;
+  let lastActivityAt = 0;
+  for (const b of balances) {
+    const s = BigInt(b.shares);
+    if (s > 0n) shares += s;
+    lastActivityAt = Math.max(lastActivityAt, b.lastActivityAt);
+  }
+  const row = await ctx.db
+    .query("reserveHolders")
+    .withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("reserveId", m.reserveId).eq("side", m.side).eq("holder", holder))
+    .unique();
+  const before = row ? BigInt(row.shares) : 0n;
+  if (shares !== before) {
+    const totals = await ctx.db
+      .query("shareTotals")
+      .withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("reserveId", m.reserveId).eq("side", m.side))
+      .unique();
+    const holders = (shares > 0n ? 1 : 0) - (before > 0n ? 1 : 0);
+    if (totals) await ctx.db.patch(totals._id, { shares: (BigInt(totals.shares) + shares - before).toString(10), holders: totals.holders + holders });
+    else await ctx.db.insert("shareTotals", { chainId, spoke: m.spoke, reserveId: m.reserveId, side: m.side, shares: (shares - before).toString(10), holders });
+  }
+  if (shares === 0n) {
+    if (row) await ctx.db.delete(row._id);
+    return;
+  }
+  const next = { shares: shares.toString(10), rank: rankOf(shares), lastActivityAt };
+  if (!row) await ctx.db.insert("reserveHolders", { chainId, spoke: m.spoke, reserveId: m.reserveId, side: m.side, holder, ...next });
+  else if (row.shares !== next.shares || row.lastActivityAt !== lastActivityAt) await ctx.db.patch(row._id, next);
 }
 
 function balanceOf(ctx: MutationCtx, chainId: number, m: { spoke: string; reserveId: string; side: ShareSide; user: string }) {
@@ -142,12 +192,12 @@ export async function rewindShareRows(ctx: MutationCtx, chainId: number, through
         .collect()
     ).sort(byLog);
     if (!balance) continue;
-    if (rest.length === 0) {
-      await ctx.db.delete(balance._id);
-      continue;
+    if (rest.length === 0) await ctx.db.delete(balance._id);
+    else {
+      const last = rest.at(-1)!;
+      await ctx.db.patch(balance._id, { shares: foldShares(rest).toString(10), lastActivityAt: Math.max(...rest.map((e) => e.at)), blockNumber: last.blockNumber });
     }
-    const last = rest.at(-1)!;
-    await ctx.db.patch(balance._id, { shares: foldShares(rest).toString(10), lastActivityAt: Math.max(...rest.map((e) => e.at)), blockNumber: last.blockNumber });
+    await refreshHolder(ctx, chainId, m, balance.holder);
   }
 }
 
@@ -221,7 +271,10 @@ export interface TopHolders {
  * Groups the inputs by holder (amounts add up, the latest activity wins), drops non-positive amounts and returns the
  * page `offset..offset+limit` ranked by amount, each with its share of the total.
  */
-export function rankHolders(inputs: readonly HolderInput[], o: { decimals: number; priceUsd8: string | bigint; limit: number; offset: number; leverage: boolean }): TopHolders {
+export function rankHolders(
+  inputs: readonly HolderInput[],
+  o: { decimals: number; priceUsd8: string | bigint; limit: number; offset: number; leverage: boolean; totals?: { readonly holders: number; readonly amount: bigint } },
+): TopHolders {
   const grouped = new Map<string, { amount: bigint; lastActivityAt: number; debtUsd: number }>();
   for (const x of inputs) {
     const g = grouped.get(x.holder) ?? { amount: 0n, lastActivityAt: 0, debtUsd: 0 };
@@ -231,7 +284,8 @@ export function rankHolders(inputs: readonly HolderInput[], o: { decimals: numbe
     grouped.set(x.holder, g);
   }
   const ranked = [...grouped.entries()].filter(([, g]) => g.amount > 0n).sort(([a, x], [b, y]) => (y.amount > x.amount ? 1 : y.amount < x.amount ? -1 : a.localeCompare(b)));
-  const total = ranked.reduce((s, [, g]) => s + g.amount, 0n);
+  // `totals`: the inputs are only the largest holders, and the scope's stored totals say how many there are and what they hold.
+  const total = o.totals?.amount ?? ranked.reduce((s, [, g]) => s + g.amount, 0n);
   const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
     const amountUsd = usdOf(g.amount, o.decimals, o.priceUsd8);
     const equity = amountUsd - g.debtUsd;
@@ -245,7 +299,7 @@ export function rankHolders(inputs: readonly HolderInput[], o: { decimals: numbe
       debtUsd: o.leverage ? g.debtUsd : null,
     };
   });
-  return { total: ranked.length, decimals: o.decimals, totalAmount: tokenUnits(total, o.decimals), totalUsd: usdOf(total, o.decimals, o.priceUsd8), rows };
+  return { total: o.totals?.holders ?? ranked.length, decimals: o.decimals, totalAmount: tokenUnits(total, o.decimals), totalUsd: usdOf(total, o.decimals, o.priceUsd8), rows };
 }
 
 export interface LoopHolderInput {
@@ -262,7 +316,7 @@ const usdUnits = (usd: number) => usd.toFixed(2);
  * activity wins), ranked by collateral value, each with its share of the total and its leverage (collateral over
  * equity). The bands' vault tokens differ, so `amount` and `totalAmount` are USD with 2 decimals.
  */
-export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: number; offset: number }): TopHolders {
+export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: number; offset: number; totals?: { readonly holders: number; readonly usd: number } }): TopHolders {
   const grouped = new Map<string, { usd: number; debtUsd: number; lastActivityAt: number }>();
   for (const x of inputs) {
     const g = grouped.get(x.holder) ?? { usd: 0, debtUsd: 0, lastActivityAt: 0 };
@@ -272,7 +326,7 @@ export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: numb
     grouped.set(x.holder, g);
   }
   const ranked = [...grouped.entries()].filter(([, g]) => g.usd > 0).sort(([a, x], [b, y]) => y.usd - x.usd || a.localeCompare(b));
-  const total = ranked.reduce((s, [, g]) => s + g.usd, 0);
+  const total = o.totals?.usd ?? ranked.reduce((s, [, g]) => s + g.usd, 0);
   const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
     const equity = g.usd - g.debtUsd;
     return {
@@ -285,5 +339,5 @@ export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: numb
       debtUsd: g.debtUsd,
     };
   });
-  return { total: ranked.length, decimals: 2, totalAmount: usdUnits(total), totalUsd: total, rows };
+  return { total: o.totals?.holders ?? ranked.length, decimals: 2, totalAmount: usdUnits(total), totalUsd: total, rows };
 }
