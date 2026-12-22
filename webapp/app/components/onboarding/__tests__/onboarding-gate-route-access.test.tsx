@@ -9,7 +9,12 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }))
-vi.mock("next/dynamic", () => ({ default: () => () => <div data-testid="signed-in-host" /> }))
+vi.mock("next/dynamic", () => ({
+  default: (load: () => Promise<unknown>) => {
+    const testId = String(load).includes("GuestOnboardingFlow") ? "guest-onboarding" : "signed-in-host"
+    return () => <div data-testid={testId} />
+  },
+}))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => state.auth }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({
   get hasConvexClient() {
@@ -25,7 +30,6 @@ vi.mock("convex/react", () => ({
   useQuery: () => state.gate,
 }))
 vi.mock("@/convex/_generated/api", () => ({ api: { onboarding: { getOnboardingGateState: {} } } }))
-vi.mock("../guest-onboarding-flow", () => ({ GuestOnboardingFlow: () => <div data-testid="guest-onboarding" /> }))
 vi.mock("../onboarding-flow", () => ({
   OnboardingFlow: () => <div data-testid="wallet-onboarding" />,
   OnboardingUnavailable: () => null,
