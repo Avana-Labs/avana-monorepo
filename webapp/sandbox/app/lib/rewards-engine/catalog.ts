@@ -237,12 +237,12 @@ export function buildDefaultRewardsCatalog(now = Date.now()): RewardTask[] {
 }
 
 export const REWARD_TASK_DEEP_LINKS: Record<string, string> = {
-  "first-lend-deposit": "/lend",
+  "first-lend-deposit": "/earn",
   "first-borrow": "/borrow",
   "first-multiply": "/loop",
   "first-repay": "/borrow",
   "first-deleverage": "/loop",
-  "supply-5k-lend": "/lend",
+  "supply-5k-lend": "/earn",
 }
 
 export const REWARD_SANDBOX_TOURS: Record<string, { marketId: string; href: string; label: string }> = {

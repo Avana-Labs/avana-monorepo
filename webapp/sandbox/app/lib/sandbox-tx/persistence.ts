@@ -10,6 +10,7 @@ import type { MultiplySandboxActionResult } from "@sandbox/app/lib/multiply-syst
 import { RAY, TOKEN_SCALE } from "@sandbox/app/lib/credit-engine/units"
 import { totalDebtValueUsd6 } from "@sandbox/app/lib/credit-engine/valuation"
 import { getSwapAsset } from "@sandbox/app/lib/swap-system/catalog"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import type { SwapTransactionRecord } from "@sandbox/app/lib/swap-system/transaction-adapter"
 
 type RecordTransactionArgs = {
@@ -25,6 +26,8 @@ type RecordTransactionArgs = {
   executedAmountUsd6: string
   amountUsd: number
   tokenAmount?: number
+  /** The Avana fee the review showed (USD): the engine charges exactly it (N5). */
+  feeUsd?: number
   simulated: boolean
   /** Optimistic-concurrency token: the position revision this write was computed from.
    *  The server rejects the write (STALE_WRITE) if the stored position has advanced past it. */
@@ -200,8 +203,20 @@ function borrowHistoryItemToRecordArgs(item: TransactionHistoryItem, wallet: str
     requestedAmountUsd6: item.requestedAmountUsd6.toString(),
     executedAmountUsd6: item.executedAmountUsd6.toString(),
     amountUsd: usd6ToNumber(item.executedAmountUsd6),
+    // The review's own fee (`borrow-preview-mapper`): borrow and repay on the amount, pledge and Remove on the LP value.
+    ...(BORROW_FEE_ACTION[item.kind]
+      ? { feeUsd: frontendFeeUsd(BORROW_FEE_ACTION[item.kind]!, usd6ToNumber(item.executedAmountUsd6)) }
+      : {}),
     simulated: item.simulated,
   }
+}
+
+/** The fee action of a Borrow history kind (`front-end-fee`); a claim's fee is taken from the claimed tokens elsewhere. */
+const BORROW_FEE_ACTION: Readonly<Record<string, string>> = {
+  borrow: "borrow",
+  repay: "repay",
+  deposit: "pledge",
+  withdraw: "withdrawCollateral",
 }
 
 export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: string): RecordTransactionArgs {

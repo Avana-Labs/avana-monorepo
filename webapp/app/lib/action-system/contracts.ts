@@ -260,7 +260,7 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
-  lend: "/lend",
+  lend: "/earn",
   loop: "/loop",
   rewards: "/rewards",
 }

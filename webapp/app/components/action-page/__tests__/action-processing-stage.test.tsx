@@ -31,7 +31,7 @@ afterEach(cleanup)
 
 describe("ActionProcessingStage", () => {
   it("renders pending hero with amount context", async () => {
-    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/lend" />)
+    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/earn" />)
 
     expect(screen.getByTestId("action-processing-stage")).toBeInTheDocument()
     expect(screen.queryByText("Pending")).not.toBeInTheDocument()
@@ -65,7 +65,7 @@ describe("ActionProcessingStage", () => {
   // 17 Dec Sepolia run: after signing, the button still read "Confirm in wallet" while the block was awaited, and
   // a batch's pending line had no hash.
   it("stops asking for the wallet once it has signed, and links the hash as soon as it is known", () => {
-    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/lend" />)
+    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/earn" />)
     expect(screen.getByTestId("action-footer-primary").textContent).toContain("Confirm in wallet")
 
     act(() => reportChainProgress({ sentAt: Date.now(), chainId: 11155111 }))

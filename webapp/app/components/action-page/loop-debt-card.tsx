@@ -1,5 +1,6 @@
 "use client"
 
+import { formatMultiple } from "@/app/lib/format"
 import type { ReactNode } from "react"
 import { ActionConfigureAmountSection } from "@/app/components/action-page/action-configure-stage"
 import { groupDecimalInput, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
@@ -126,8 +127,8 @@ export function LoopDebtCard({
             ? leverageBefore != null &&
               Number.isFinite(leverageBefore) &&
               leverageBefore.toFixed(2) !== leverage.toFixed(2)
-              ? `${leverageBefore.toFixed(2)}x → ${leverage.toFixed(2)}x`
-              : `${leverage.toFixed(2)}x`
+              ? `${formatMultiple(leverageBefore)} → ${formatMultiple(leverage)}`
+              : formatMultiple(leverage)
             : undefined
         }
         amountFooter={footer}

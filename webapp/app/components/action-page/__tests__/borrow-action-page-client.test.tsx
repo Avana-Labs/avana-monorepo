@@ -383,6 +383,32 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
       expect.objectContaining({ type: "borrow", marketId, pledgeLpUsd6: 2_000_000_000n }),
     )
   })
+
+  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged (22 Dec localhost)", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const account = borrowState.accounts[state.wallet]!
+    expect(account.collateralPositions.length).toBeGreaterThan(0)
+    const pledgedIds = new Set(account.collateralPositions.map((position) => position.marketId))
+    const named = Object.keys(borrowState.markets).find(
+      (id) => !pledgedIds.has(id) && borrowState.markets[id]!.relations.supportedBorrowAssetIds.length > 0,
+    )!
+    const assetId = borrowState.markets[named]!.relations.supportedBorrowAssetIds[0]!
+    borrowState.accounts[state.wallet] = { ...account, debtPositions: [], walletLpBalancesUsd6: { [named]: 2_000_000_000n } }
+    const session = sandboxSession(borrowState)
+    const createIntent = vi.spyOn(session, "createIntent")
+    state.session = session
+    render(
+      <BorrowActionPageClient kind="borrow" embedded pledgeInPlace closeHref="/ask" initialMarketId={named} initialAssetId={assetId} initialAmount="10" />,
+    )
+
+    const button = await screen.findByTestId("action-footer-primary")
+    await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(createIntent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "borrow", marketId: named, pledgeLpUsd6: 2_000_000_000n }),
+    )
+  })
 })
 
 /** The wallet's largest Borrow account, as Portfolio reads it. */

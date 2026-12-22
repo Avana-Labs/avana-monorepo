@@ -153,7 +153,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     // Once the quote lands both read "current → quoted": short collateral figures, the leverage from the loop's own.
     await waitFor(() => expect(screen.getByText("Total collateral: $40.2K → $101.2K")).toBeInTheDocument())
-    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 1\.50x → 3\.80x/)
+    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 1\.50× → 3\.80×/)
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 

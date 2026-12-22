@@ -305,8 +305,8 @@ describe("Loop action page", () => {
       fireEvent.click(picker.getByText("USDC / USDT"))
 
       // Neutral until the user acts: the ruler at the loop's own 1.50x and the Debt empty.
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5x")
-      expect(screen.getByText("1.50x")).toBeInTheDocument()
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5×")
+      expect(screen.getByText("1.50×")).toBeInTheDocument()
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -320,7 +320,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5×")
     })
   })
 })
@@ -438,7 +438,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
     // The receipt states what was executed: the fresh quote's leverage, in a row (S7-50).
     await screen.findByTestId("action-success-stage")
-    expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}x`)
+    expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}×`)
   })
 
   it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
@@ -484,13 +484,13 @@ describe("Loop Review states the debt and the leverage", () => {
     // $10,000 at 3x leaves $6,666.67 of GHO debt: two decimals, a stablecoin.
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
-    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00×")
     // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
     // One line: the symbol once, no dollars (Josue, 18 Dec).
     expect(debt).toHaveTextContent("5,000→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
     expect(within(review).queryByTestId("metric-position-debt")).toBeNull()
-    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00x")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00×")
     const rows = loopReviewLeadRows(quoteFor(first.intent, levered), market)
     expect(rows.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
     expect(rows[1]!.before).toBe("5,000 GHO")
@@ -500,12 +500,12 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(down.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
     expect(down[1]!.before).toBe("5,000 GHO")
     expect(down[1]!.after).toMatch(/^3,333\.33 GHO \(\$/)
-    expect(down[2]).toMatchObject({ before: "2.00x", after: "1.50x" })
+    expect(down[2]).toMatchObject({ before: "2.00×", after: "1.50×" })
     const closed = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "close", targetLeverage: 1 }, levered), market)
     expect(closed[1]!.after).toMatch(/^0 GHO \(\$0/)
     // A closed loop has no leverage and no equity left to state (S7-32).
     expect(closed.map((row) => row.id)).toEqual(["review-collateral", "review-debt"])
-    expect(rows[2]).toMatchObject({ before: "2.00x", after: "3.00x" })
+    expect(rows[2]).toMatchObject({ before: "2.00×", after: "3.00×" })
     expect(rows[3]!.before).toContain("5,000")
     expect(rows[3]!.after).toContain("3,333.33")
     const healthFactor = within(review).getByTestId("action-health-factor-card")

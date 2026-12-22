@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode, useEffect, useSyncExternalStore } from "react"
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
 import { actionFailure, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
@@ -82,6 +82,14 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   // The notice belongs to this review only: leaving it clears it.
   useEffect(() => () => reportActionFailure(null), [])
+  // A review is taller than the form it replaces, and in a detail page's sidebar its buttons opened below the window,
+  // under the fixed desktop footer (U5). Bring them into view as it opens; globals.css's scroll-padding keeps them
+  // clear of the footer. A phone's buttons are a sticky bar already, in view.
+  const stageRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function" || !window.matchMedia("(min-width: 768px)").matches) return
+    stageRef.current?.querySelector('[data-testid="action-footer"]')?.scrollIntoView?.({ block: "nearest" })
+  }, [])
   const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits })
   // A preview that carries its own network cost (a swap quote's) keeps it.
   const costed =
@@ -134,7 +142,7 @@ export function ActionReviewStage({
   )
 
   return (
-    <div className="space-y-4" data-testid="action-review-stage">
+    <div ref={stageRef} className="space-y-4" data-testid="action-review-stage">
       {/* The heading alone: no description line under it (C24). */}
       {!hideHeader ? (
         <div className="pb-1">

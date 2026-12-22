@@ -152,13 +152,15 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
 
   // Every receipt shows the hash shortened (0x1234…abcd); the full hash stays in the tooltip.
   const shortHash = data.hash ? shortReceiptHash(data.hash) : data.hash
+  // A simulated id ("sim-umbrella-stake-gho-…") is the app's own bookkeeping, not a hash to read: no tooltip for it.
+  const hashTitle = data.hash && /^0x[0-9a-fA-F]*$/.test(data.hash) ? data.hash : undefined
   const hashNode = data.hash ? (
     hashLink ? (
-      <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
+      <Link href={data.hashHref ?? "#"} className={linkClass} title={hashTitle}>
         {shortHash}
       </Link>
     ) : (
-      <span className="text-foreground" title={data.hash}>
+      <span className="text-foreground" title={hashTitle}>
         {shortHash}
       </span>
     )

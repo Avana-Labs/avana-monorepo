@@ -1,5 +1,6 @@
 "use client"
 
+import { formatMultiple } from "@/app/lib/format"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
@@ -145,8 +146,8 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
   const debtAfter = debtWithUsd(debtUsd)
   const debtBefore = debtLabel(quote.before.debtValueUsd) === debtLabel(debtUsd) ? debtAfter : debtLabel(quote.before.debtValueUsd)
   const leverageBefore =
-    Number.isFinite(quote.before.leverage) && quote.before.leverage >= 1 ? `${quote.before.leverage.toFixed(2)}x` : "1.00x"
-  const leverageAfter = `${leverage.toFixed(2)}x`
+    Number.isFinite(quote.before.leverage) && quote.before.leverage >= 1 ? formatMultiple(quote.before.leverage) : formatMultiple(1)
+  const leverageAfter = formatMultiple(leverage)
   const equity = (collateralUsd: number, owedUsd: number) =>
     formatActionUsd(Math.max(0, collateralUsd - owedUsd), { exact: true })
   const equityBefore = equity(quote.before.collateralValueUsd, quote.before.debtValueUsd)
@@ -740,7 +741,7 @@ export function LoopActionPageClient({
                 ? {}
                 : {
                     receiptRows: [
-                      { id: "leverage", label: "Leverage", value: `${target.toFixed(2)}x` },
+                      { id: "leverage", label: "Leverage", value: formatMultiple(target) },
                       ...(success.receiptRows ?? []),
                     ],
                   }),
@@ -841,7 +842,7 @@ export function LoopActionPageClient({
             sublabel: mine
               ? `${entry.debt.symbol} · ${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}`
               : entry.debt.symbol,
-            trailingLabel: `${entry.maxLeverage.toFixed(2)}x`,
+            trailingLabel: formatMultiple(entry.maxLeverage),
             trailingSublabel: t("Max leverage"),
           }
         })
@@ -856,7 +857,7 @@ export function LoopActionPageClient({
           name: short ? `${entryMarket.pairLabel} · ${short}` : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           pairSymbols: [entryMarket.token0.symbol, entryMarket.token1.symbol] as [string, string],
-          sublabel: `${entry.leverage.toFixed(2)}x · ${formatActionUsd(entry.collateralValueUsd)}${
+          sublabel: `${formatMultiple(entry.leverage)} · ${formatActionUsd(entry.collateralValueUsd)}${
             entry.healthFactor != null ? ` · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}` : ""
           }`,
           trailingLabel: formatActionUsd(entry.debtValueUsd),

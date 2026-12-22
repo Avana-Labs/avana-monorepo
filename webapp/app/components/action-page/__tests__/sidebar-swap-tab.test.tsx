@@ -43,7 +43,7 @@ function renderTab(symbols: string[], balances: Record<string, number>) {
   return render(
     <TokenPricesContext.Provider value={PRICES}>
       <SwapSessionContext.Provider value={sandboxSwapSession(balances)}>
-        <SidebarSwapAction symbols={symbols} returnHref="/hub/assets/test" />
+        <SidebarSwapAction symbols={symbols} returnHref="/earn/assets/test" />
       </SwapSessionContext.Provider>
     </TokenPricesContext.Provider>,
   )

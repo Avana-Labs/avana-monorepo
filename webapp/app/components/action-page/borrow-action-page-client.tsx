@@ -1091,13 +1091,21 @@ export function BorrowActionPageClient({
   const pledgePickedRef = useRef(false)
   useEffect(() => {
     if (!pledgeInPlace || kind !== "borrow" || pledgePickedRef.current || !picker) return
-    if (!borrowAccounts.loaded || !session.positionsLoaded || defaultMarketId) return
+    if (!borrowAccounts.loaded || !session.positionsLoaded) return
     const wanted = assetId.trim()
     const lends = (id: string) => {
       const first = selectHomeBorrowTokensForMarket(session.state, walletId, id)[0]?.id
       return Boolean(first) && (!wanted || borrowAssetForPool(session.state, wanted, id, first).unavailableSymbol === null)
     }
     const held = picker.rows.filter((row) => row.source === "wallet" && lends(row.pool.id))
+    // An unpledged LP the question named is pledged in the borrow's own batch even when other LPs are pledged already:
+    // "Borrow 100 GHO against my TRUMP / USDC LP" showed a "Pledge LP" button over "Available to borrow: 0", a second
+    // step, for a wallet with eight pledged LPs (22 Dec localhost Ask AI).
+    const namedUnpledged =
+      Boolean(initialMarketId) &&
+      held.some((row) => row.pool.id === initialMarketId) &&
+      !(session.state.accounts[walletId]?.collateralPositions ?? []).some((position) => position.marketId === initialMarketId)
+    if (defaultMarketId && !namedUnpledged) return
     const row = held.find((entry) => entry.pool.id === initialMarketId) ?? held[0]
     const usd6 = row ? (walletLpBalancesUsd6?.[row.pool.id] ?? 0n) : 0n
     if (!row || usd6 <= 0n) return

@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
-import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
@@ -82,7 +82,7 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   }
 }
 
-const leverageLabel = (value: number) => (Number.isFinite(value) ? `${value.toFixed(2)}x` : "—")
+const leverageLabel = (value: number) => formatMultiple(value)
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, String(value)), text)
 
@@ -408,7 +408,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       { id: "repay", label: t("Repay debt") },
     ],
     allowed: preview.allowed,
-    amountLabel: `${options.targetLeverage.toFixed(2)}x ${options.collateralSymbol}`,
+    amountLabel: `${formatMultiple(options.targetLeverage)} ${options.collateralSymbol}`,
     // The Collateral card shows the collateral left in dollars, beside the pair's pill; the target leverage has its own
     // row. It read "1.11x LP" (AN-13), then a bare figure under a "USD" pill (SQ19).
     amountValue: exactUsd(preview.after.collateralValueUsd),
@@ -421,7 +421,7 @@ export function mapLoopDeleveragePreviewToActionUi(
     marketLabel: t("Market"),
     marketValue: "",
     balanceLabel: t("Target leverage"),
-    balanceValue: `${options.targetLeverage.toFixed(2)}x`,
+    balanceValue: formatMultiple(options.targetLeverage),
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(

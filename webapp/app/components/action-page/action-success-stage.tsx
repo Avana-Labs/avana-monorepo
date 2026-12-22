@@ -100,7 +100,7 @@ export function ActionSuccessStage({
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const explorerHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
   // The hash opens the app's own transaction page (#30); the explorer stays one click away on its button.
-  const hashHref = hash ? `/transactions/${encodeURIComponent(hash)}` : null
+  const hashHref = hash ? `/activity/${encodeURIComponent(hash)}` : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 
   // The Activity list's in-flight row for this hash shows the same token until the indexer names it.
@@ -145,7 +145,7 @@ export function ActionSuccessStage({
     quoteId: success.quoteId,
   }
 
-  // The Activity row for this hash opens this same receipt (/transactions/[hash]).
+  // The Activity row for this hash opens this same receipt (/activity/[hash]).
   const remembered = hash ? JSON.stringify(data) : null
   useEffect(() => {
     if (!hash || !remembered) return

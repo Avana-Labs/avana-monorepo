@@ -28,7 +28,7 @@ vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWal
 vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (v: number) => `$${v}` }) }))
 
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
-import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
+import { LendSidebar } from "@/app/earn/_detail/sidebars/LendSidebar"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 import { AssetTokenSidebar } from "@/app/borrow/_detail/sidebars/AssetTokenSidebar"
 
@@ -127,7 +127,7 @@ describe("Swap tab bundle", () => {
   it("loads the Swap form only when the tab opens", () => {
     for (const file of [
       "app/loop/_detail/sidebars/MarketSidebar.tsx",
-      "app/lend/_detail/sidebars/LendSidebar.tsx",
+      "app/earn/_detail/sidebars/LendSidebar.tsx",
       "app/borrow/_detail/sidebars/AssetTokenSidebar.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")

@@ -193,14 +193,14 @@ describe("loop preview mappers", () => {
     expect(ui.metrics.map((row) => row.id)).not.toContain("swap-fees-earned")
     expect(ui.amountUsdLabel).toBe("$10,000")
     expect(ui.balanceLabel).toBe("Selected leverage")
-    expect(ui.balanceValue).toBe("2.50x")
+    expect(ui.balanceValue).toBe("2.50×")
     expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998")
     // Capacity left = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling: borrowing power after.
     const power = ui.metrics.find((row) => row.id === "borrowing-power")
     expect(power?.value).toBe("$9,000 → $7,500")
     // Less left to borrow is never green.
     expect(power?.tone).toBe("default")
-    expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00x → 2.50x")
+    expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00× → 2.50×")
     expect(ui.metrics.find((row) => row.id === "net-apy")?.value).toBe("8.00% → 12.00%")
     // Each cost has its own row (S7-115): the platform fee the batch sends and the one-time execution cost.
     expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$0.75")
@@ -347,7 +347,7 @@ describe("loop preview mappers", () => {
       "Rate",
       "Price difference",
     ])
-    expect(ui.amountLabel).toBe("1.50x USDC / USDT")
+    expect(ui.amountLabel).toBe("1.50× USDC / USDT")
     // AN-13: the Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
     expect(ui.amountUnitLabel).toBeUndefined()
     expect(Number(ui.amountValue?.replace(/[$,]/g, ""))).toBeCloseTo(ui.amountUsd, 2)

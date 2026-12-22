@@ -88,8 +88,8 @@ describe("rewards catalog audit", () => {
   })
 
   it("provides deterministic routes for tracked product quests with clickable CTAs", () => {
-    expect(getTaskDeepLink("first-lend-deposit")).toBe("/lend")
-    expect(getTaskDeepLink("supply-5k-lend")).toBe("/lend")
+    expect(getTaskDeepLink("first-lend-deposit")).toBe("/earn")
+    expect(getTaskDeepLink("supply-5k-lend")).toBe("/earn")
     expect(getTaskDeepLink("first-borrow")).toBe("/borrow")
     expect(getTaskDeepLink("first-multiply")).toBe("/loop")
     expect(getTaskDeepLink("first-deleverage")).toBe("/loop")

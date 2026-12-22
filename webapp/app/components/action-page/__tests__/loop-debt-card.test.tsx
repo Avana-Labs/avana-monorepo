@@ -14,7 +14,7 @@ describe("LoopDebtCard", () => {
     const card = screen.getByTestId("loop-debt-card")
     expect(within(card).getByText("Debt")).toBeInTheDocument()
     expect(within(card).getByTitle("4")).toBeInTheDocument()
-    expect(within(card).getByText(/5\.00x/)).toBeInTheDocument()
+    expect(within(card).getByText(/5\.00×/)).toBeInTheDocument()
     // The secondary (gray) surface, under the white collateral card.
     expect(within(card).getByTestId("action-amount-card")).toHaveAttribute("data-tone", "inset")
     // Locked to the market's debt: a fixed pill, no picker.

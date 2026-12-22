@@ -68,7 +68,7 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
 
 export function LendActionPageClient({
   kind,
-  closeHref = "/lend",
+  closeHref = "/earn",
   embedded = false,
   sidebar = false,
   layout = "default",

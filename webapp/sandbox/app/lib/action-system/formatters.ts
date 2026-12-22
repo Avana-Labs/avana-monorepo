@@ -1,5 +1,6 @@
 import { getActiveCurrency, withCurrencySymbol } from "@sandbox/app/lib/currency/active-rate"
 import { formatHealthFactor } from "@sandbox/app/lib/home-sim"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
 export function formatActionInputAmount(value: number, maxDecimals = 6) {
   if (!Number.isFinite(value)) return "0"
@@ -69,16 +70,16 @@ export function formatActionNetworkFee(value: number) {
  */
 export const SANDBOX_NETWORK_FEE_USD = 0.03
 
-/** Avana interface fee: 15 bps of the transaction's USD value (see the fee tooltip). */
-export const AVANA_PLATFORM_FEE_BPS = 15
-
+/**
+ * The Avana fee on an action's USD amount, at the app's one rate (`front-end-fee`, 10 bps by default). A separate
+ * 15 bps constant lived here and showed a fee no action charged (N5).
+ */
 export function avanaPlatformFeeUsd(amountUsd: number) {
-  if (!Number.isFinite(amountUsd) || amountUsd <= 0) return 0
-  return (amountUsd * AVANA_PLATFORM_FEE_BPS) / 10_000
+  return frontendFeeUsd("loop", amountUsd)
 }
 
 /**
- * The "Avana Platform Fee" row: 15 bps of the action's USD amount. It read a flat "~$0.03" for
+ * The "Avana Platform Fee" row: the app's fee on the action's USD amount. It read a flat "~$0.03" for
  * $100 and $5,000 alike. The extra params are kept for call-site compatibility.
  */
 export function formatActionFeeSummary(amountUsd: number, _networkFeeUsd?: number, _bps?: number) {

@@ -18,7 +18,11 @@ import {
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
 import { SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
-import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
+import {
+  isSnapshotPath,
+  resolveSnapshotQuery,
+  setSnapshotLedgerDeltas,
+} from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { canonicalPriceMap } from "@/app/lib/prices/canonical"
 import { purgeLegacyLocalSessionCaches } from "@sandbox/app/lib/safe-local-storage"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
@@ -203,6 +207,11 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     else window.setTimeout(refreshVisible, NEW_SESSION_REFRESH_MS)
     window.setInterval(refreshVisible, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
+    // The market figures follow the visitor's own actions (N3): what a restored session already moved, then every
+    // change. Set before the change's readers reload (they are subscribed after the engine resolves).
+    await syncLedgerDeltas(engine)
+    engine.subscribe(() => void syncLedgerDeltas(engine))
+    bootedEngine = engine
     return engine
   })()
   enginePromise = booting
@@ -211,6 +220,33 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     if (enginePromise === booting) enginePromise = null
   })
   return booting
+}
+
+/** The engine once it runs: a market read never waits for it to boot, it only carries what the engine has reported. */
+let bootedEngine: SandboxEngine | null = null
+
+/**
+ * What the visitor's own actions moved in each market (the engine's `marketLiquidityDeltas`, folded with its
+ * compacted baseline), handed to the snapshot so the Hub, Spoke and Loop figures move with them on every page.
+ */
+async function syncLedgerDeltas(engine: SandboxEngine) {
+  try {
+    const rows = [
+      ...((await engine.db.query("marketLiquidityBaseline").collect()) as any[]),
+      ...((await engine.db.query("marketLiquidityDeltas").collect()) as any[]),
+    ]
+    const deltas = new Map<string, { borrowedDeltaUsd: number; suppliedDeltaUsd: number }>()
+    for (const row of rows) {
+      const at = deltas.get(row.marketSlug) ?? { borrowedDeltaUsd: 0, suppliedDeltaUsd: 0 }
+      deltas.set(row.marketSlug, {
+        borrowedDeltaUsd: at.borrowedDeltaUsd + (row.borrowedDeltaUsd ?? 0),
+        suppliedDeltaUsd: at.suppliedDeltaUsd + (row.suppliedDeltaUsd ?? 0),
+      })
+    }
+    setSnapshotLedgerDeltas(deltas)
+  } catch {
+    // The market figures stay as captured.
+  }
 }
 
 /** Market reads whose rows carry `lpPriceUsd`; the engine keeps those prices live. */
@@ -250,6 +286,8 @@ function overlayLpPrices(value: any, prices: Map<string, number>): any {
 export async function runSandboxQuery(ref: unknown, args: Record<string, unknown> = {}): Promise<any> {
   const path = typeof ref === "string" ? ref : getFunctionName(ref)
   if (isSnapshotPath(path) && !isEnginePath(path)) {
+    // After the visitor's own action its readers reload at once: the deltas are read again first.
+    if (bootedEngine) await syncLedgerDeltas(bootedEngine)
     const value = await resolveSnapshotQuery(path, args)
     return LP_PRICED_PATHS.has(path) ? overlayLpPrices(value, await livePoolPrices()) : value
   }

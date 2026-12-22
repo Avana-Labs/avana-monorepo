@@ -22,11 +22,11 @@ const THUMB_PX = 44
 
 /** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 10x). */
 function formatMultiplier(value: number) {
-  if (!Number.isFinite(value)) return "—x"
+  if (!Number.isFinite(value)) return "—×"
   const rounded = Math.round(value * 100) / 100
-  if (Number.isInteger(rounded)) return `${rounded}x`
+  if (Number.isInteger(rounded)) return `${rounded}×`
   const fixed = rounded.toFixed(2).replace(/\.?0+$/, "")
-  return `${fixed}x`
+  return `${fixed}×`
 }
 
 function formatRulerValue(value: number, suffix?: string) {
@@ -41,19 +41,19 @@ function formatRulerValue(value: number, suffix?: string) {
 /** The thumb's value: a multiplier keeps one decimal at least ("2.0x", "2.35x"); a percent stays whole ("25%"). */
 function formatThumbValue(value: number, suffix?: string) {
   if (suffix) return formatRulerValue(value, suffix)
-  if (!Number.isFinite(value)) return "—x"
+  if (!Number.isFinite(value)) return "—×"
   const rounded = Math.round(value * 100) / 100
-  return `${Number.isInteger(rounded * 10) ? rounded.toFixed(1) : rounded.toFixed(2)}x`
+  return `${Number.isInteger(rounded * 10) ? rounded.toFixed(1) : rounded.toFixed(2)}×`
 }
 
 /** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.75x, 10x). */
 function formatTickLabel(value: number) {
   if (!Number.isFinite(value)) return "—"
   const rounded = Math.round(value * 100) / 100
-  if (Number.isInteger(rounded)) return `${rounded}x`
+  if (Number.isInteger(rounded)) return `${rounded}×`
   const asOne = Math.round(rounded * 10) / 10
-  if (Math.abs(asOne - rounded) < 1e-9) return `${asOne.toFixed(1)}x`
-  return `${rounded.toFixed(2)}x`
+  if (Math.abs(asOne - rounded) < 1e-9) return `${asOne.toFixed(1)}×`
+  return `${rounded.toFixed(2)}×`
 }
 
 function formatRulerTickLabel(value: number, suffix?: string) {
