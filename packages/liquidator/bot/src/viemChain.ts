@@ -9,6 +9,10 @@ import type { Chain } from "./chain.ts";
 /** Multicall3's canonical address, on the chains where it is deployed (a local node may not have it). */
 export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 const MULTICALL3_CHAINS: ReadonlySet<number> = new Set([1, 8453, 11155111, 84532]);
+/** Calldata bytes viem puts in one Multicall3 call before it starts another. */
+const MULTICALL_BYTES = 16_384;
+/** Health reads (`getUserAccountData(address)`: a 4-byte selector and one 32-byte word) that fit in one such call. */
+export const HEALTH_READS_PER_CALL = Math.floor(MULTICALL_BYTES / 36);
 
 /**
  * Reads issued in the same tick go out as one Multicall3 `eth_call` where the chain has Multicall3: an RPC plan bills
@@ -17,7 +21,7 @@ const MULTICALL3_CHAINS: ReadonlySet<number> = new Set([1, 8453, 11155111, 84532
  */
 export function multicallBatch(chainId: number) {
   return MULTICALL3_CHAINS.has(chainId)
-    ? { contracts: { multicall3: { address: MULTICALL3 } }, batch: { multicall: { batchSize: 16_384, wait: 5 } } as const }
+    ? { contracts: { multicall3: { address: MULTICALL3 } }, batch: { multicall: { batchSize: MULTICALL_BYTES, wait: 5 } } as const }
     : { contracts: {}, batch: undefined };
 }
 

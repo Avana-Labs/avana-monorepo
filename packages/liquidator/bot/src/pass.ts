@@ -13,6 +13,7 @@ import { type Decision, ONE, decide, minProfit } from "./decide.ts";
 import type { Account } from "./discovery.ts";
 import { type PoolKey, RouteFinder } from "./routes.ts";
 import { type Route, buildSwaps } from "./swaps.ts";
+import { HEALTH_READS_PER_CALL } from "./viemChain.ts";
 
 export interface Outcome {
   readonly account: Address;
@@ -36,8 +37,9 @@ type Candidate = { reserveId: bigint; debt: bigint; asset: Address; value: bigin
 type ExecutableDecision = Extract<Decision, { kind: "direct" | "flash" }>;
 type Prepared = { call: WriteCall; approval: boolean; sales?: readonly InventorySale[] };
 type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision; sales?: readonly InventorySale[] };
-// Health reads of one batch go out together, as one Multicall3 call where the chain has it (viemChain).
-const HEALTH_READ_BATCH = 512;
+// Health reads of one batch go out together, as one Multicall3 call where the chain has it (viemChain). The batch is
+// what one such call holds (HEALTH_READS_PER_CALL): at 512, every batch went out as two requests, 455 reads and 57.
+const HEALTH_READ_BATCH = HEALTH_READS_PER_CALL;
 
 export class LiquidationBot {
   private contracts?: Promise<readonly [Address, Address]>;
