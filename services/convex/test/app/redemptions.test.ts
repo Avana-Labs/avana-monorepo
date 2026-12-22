@@ -27,14 +27,14 @@ async function member(extra = 0) {
 }
 
 describe("redemption rules", () => {
-  test("default to 1,000 points for 2 bps over 30 days, at most 2 bps at once, so one redemption at a time", () => {
-    expect(DEFAULT_REDEMPTION).toEqual({ pointsPerStep: 1000, bpsPerStep: 2, days: 30, maxBps: 2 })
+  test("default to blocks of 100 points for 0.2 bps over 30 days, at most 2 bps at once", () => {
+    expect(DEFAULT_REDEMPTION).toEqual({ pointsPerStep: 100, bpsPerStep: 0.2, days: 30, maxBps: 2 })
     expect(() => checkRedemptionRules(DEFAULT_REDEMPTION, 10)).not.toThrow()
     expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, maxBps: 6 }, 10)).not.toThrow()
     expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, maxBps: 7 }, 10)).toThrow(/below the 10 bps base fee/)
     expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, maxBps: 7 }, 12)).not.toThrow()
     expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, days: 0 }, 10)).toThrow()
-    expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, bpsPerStep: 1.5 }, 10)).toThrow()
+    expect(() => checkRedemptionRules({ ...DEFAULT_REDEMPTION, bpsPerStep: 0.25 }, 10)).toThrow(/tenths/)
   })
 })
 
@@ -42,7 +42,7 @@ describe("redeeming points", () => {
   test("spends the points, starts the discount and counts it with the tenure discount", async () => {
     const { t, asUser } = await member()
     const before = Date.now()
-    const r = await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })
+    const r = await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
     expect(r).toMatchObject({ points: 1000, bps: 2 })
     expect(r.endsAt).toBeGreaterThanOrEqual(before + 30 * DAY)
     const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET })
@@ -51,11 +51,32 @@ describe("redeeming points", () => {
     expect(await asUser.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 3 + 2 })
   })
 
+  test("redeems 100 points at any time, one block after another up to the cap, with no float drift", async () => {
+    const { t, asUser } = await member()
+    const bps: number[] = []
+    for (let block = 1; block <= 10; block += 1) {
+      expect(await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })).toMatchObject({ points: 100, bps: 0.2 })
+      bps.push(await t.run((ctx) => discountBpsOf(ctx, WALLET, Date.now())))
+    }
+    expect(bps).toEqual([3.2, 3.4, 3.6, 3.8, 4, 4.2, 4.4, 4.6, 4.8, 5])
+    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })).rejects.toThrow(/REDEMPTION_CAP/)
+    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ redeemedPoints: 1000, availablePoints: 300 })
+  })
+
+  test("a redemption made under the 1,000 point rule keeps its 2 bps to its end, and fills the cap until then", async () => {
+    const { t, asUser } = await member()
+    const endsAt = Date.now() + 5 * DAY
+    await t.run((ctx) => ctx.db.insert("rewardRedemptions", { wallet: WALLET.toLowerCase(), points: 1000, bps: 2, startsAt: 1, endsAt }))
+    expect(await t.run((ctx) => discountBpsOf(ctx, WALLET, Date.now()))).toBe(3 + 2)
+    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })).rejects.toThrow(/REDEMPTION_CAP/)
+    expect(await t.run((ctx) => discountBpsOf(ctx, WALLET, endsAt + 1))).toBe(3)
+  })
+
   test("refuses more than the balance, more than the cap, a bad step count, a wallet without membership", async () => {
     const { t, asUser } = await member(3_000)
-    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 5 })).rejects.toThrow(/INSUFFICIENT_POINTS/)
-    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 2 })).rejects.toThrow(/REDEMPTION_CAP/)
-    await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })
+    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 50 })).rejects.toThrow(/INSUFFICIENT_POINTS/)
+    await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 11 })).rejects.toThrow(/REDEMPTION_CAP/)
+    await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
     await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })).rejects.toThrow(/REDEMPTION_CAP/)
     for (const steps of [0, 101, 1.5]) await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps })).rejects.toThrow(/INVALID_REDEMPTION/)
     await t.run((ctx) => awardPoints(ctx, { wallet: OTHER, kind: "quest", key: "quest:y", points: 5_000, at: 1 }))
@@ -76,7 +97,7 @@ describe("redeeming points", () => {
       await ctx.db.insert("rewardTotals", { wallet: "0xdead", questPoints: 0, feePoints: 0, questIds: [], updatedAt: 0 })
     })
     expect(await t.run((ctx) => discountBpsOf(ctx, WALLET, Date.now()))).toBe(3)
-    await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })
+    await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
     expect(await t.run((ctx) => discountBpsOf(ctx, WALLET, Date.now()))).toBe(3 + 2)
     expect(await t.run((ctx) => discountBpsOf(ctx, WALLET, Date.now() + 31 * DAY))).toBe(3)
     expect(await t.run((ctx) => discountBpsOf(ctx, OTHER, Date.now()))).toBe(0)

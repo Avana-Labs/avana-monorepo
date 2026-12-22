@@ -31,10 +31,10 @@ describe("quest points", () => {
     expect(Object.keys(QUEST_POINTS).sort()).toEqual(["first-borrow", "first-lend-deposit", "first-loop", "first-repay", "first-swap", "pledge-uniswap-v3-position", "stake-umbrella", "supply-500-lend"]);
   });
 
-  test("every quest a wallet can do alone adds up to one redemption step", () => {
+  test("every quest a wallet can do alone adds up to the largest redemption", () => {
     const solo = ["connect-wallet", "review-risk-basics", "favorite-market", "favorite-lend-market", "share-referral-link"];
     const total = Object.values(QUEST_POINTS).reduce((sum, p) => sum + p, 0) + solo.reduce((sum, id) => sum + CLIENT_QUEST_POINTS[id]!, 0);
-    expect(total).toBeGreaterThanOrEqual(DEFAULT_REDEMPTION.pointsPerStep);
+    expect(total).toBeGreaterThanOrEqual((DEFAULT_REDEMPTION.pointsPerStep * DEFAULT_REDEMPTION.maxBps) / DEFAULT_REDEMPTION.bpsPerStep);
   });
 
   test("a swap, a loop and an Umbrella stake each complete their quest", async () => {

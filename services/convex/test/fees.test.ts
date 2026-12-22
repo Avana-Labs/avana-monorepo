@@ -247,7 +247,17 @@ describe("member fee discount", () => {
     expect(feeBpsFor({ ...DEFAULT_FEE_RULES, actionBps: { repay: 2 }, memberDiscountBps: 3 }, "repay")).toBe(0);
   });
 
-  it("refuses a discount that is negative, fractional or above the ceiling", () => {
-    for (const memberDiscountBps of [-1, 0.5, MAX_FEE_BPS + 1]) expect(() => feeBpsFor({ ...DEFAULT_FEE_RULES, memberDiscountBps }, "supply")).toThrow();
+  it("takes a tenth of a bps off, rounded down in the wallet's favour, on both fee bases", () => {
+    for (const [discount, bps] of [[0.2, 9.8], [0.6, 9.4], [1.2, 8.8], [3 + 0.2 * 7, 5.6]] as const)
+      expect(feeBpsFor({ ...DEFAULT_FEE_RULES, memberDiscountBps: discount }, "supply")).toBe(bps);
+    const rules = { ...DEFAULT_FEE_RULES, memberDiscountBps: 0.2 };
+    expect(quoteFee(rules, { action: "supply", basis: amount(usdc(10_000)), gas }).feeAmount).toBe(9_800_000n);
+    expect(quoteFee(rules, { action: "pledge", basis: lpValue(10_000n * ONE), gas }).feeAmount).toBe(9_800_000n);
+    // 1.111111 USDC at 9.8 bps is 1,088.88 units.
+    expect(quoteFee(rules, { action: "supply", basis: amount(1_111_111n), gas }).feeAmount).toBe(1_088n);
+  });
+
+  it("refuses a discount that is negative, not a number or above the ceiling", () => {
+    for (const memberDiscountBps of [-1, Number.NaN, MAX_FEE_BPS + 1]) expect(() => feeBpsFor({ ...DEFAULT_FEE_RULES, memberDiscountBps }, "supply")).toThrow();
   });
 });

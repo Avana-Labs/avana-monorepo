@@ -186,11 +186,22 @@ export function tenureDiscountBps(sinceMs: number, nowMs: number): number {
   return TENURE_DISCOUNT_TIERS.find((t) => days >= t.minDays)?.bps ?? 0;
 }
 
-/** The rate after the member discount; at least 0. A discount outside 0..MAX_FEE_BPS or not whole throws. */
+/** Rates count in tenths of a bps: a redemption of 100 points takes 0.2 bps off. */
+const RATE_UNITS_PER_BPS = 10;
+
+/** `bps` to the tenth a rate counts in, so sums of discounts carry no float drift (0.2 + 0.4 is 0.6). */
+export const roundBps = (bps: number): number => Math.round(bps * RATE_UNITS_PER_BPS) / RATE_UNITS_PER_BPS;
+
+/** `⌊amount × bps / 10⁴⌋` for a rate that may carry a tenth of a bps; the same units as before for a whole rate. */
+export function feeOfAmount(amount: bigint, bps: number): bigint {
+  return (amount * BigInt(Math.round(bps * RATE_UNITS_PER_BPS))) / BigInt(10_000 * RATE_UNITS_PER_BPS);
+}
+
+/** The rate after the member discount; at least 0. A discount outside 0..MAX_FEE_BPS throws. */
 function discounted(rate: number, rules: FeeRules): number {
   const d = rules.memberDiscountBps ?? 0;
-  if (!Number.isInteger(d) || d < 0 || d > MAX_FEE_BPS) throw new Error(`member discount ${d} bps is outside 0..${MAX_FEE_BPS}`);
-  return Math.max(0, rate - d);
+  if (!Number.isFinite(d) || d < 0 || d > MAX_FEE_BPS) throw new Error(`member discount ${d} bps is outside 0..${MAX_FEE_BPS}`);
+  return Math.max(0, roundBps(rate - d));
 }
 
 /** The rate that applies to an action: 0 when fees are off or the action is exempt, else the rate less the member discount. Rules above the ceiling throw. */
@@ -206,7 +217,8 @@ export function feeBpsFor(rules: FeeRules, action: FeeAction): number {
  */
 export function lpValueFee(valueUsd8: bigint, bps: number, decimals: number, priceUsd8: bigint): bigint {
   if (priceUsd8 <= 0n) throw new Error("stablecoin price must be positive");
-  return (valueUsd8 * BigInt(bps) * 10n ** BigInt(decimals)) / (10_000n * priceUsd8);
+  const rate = BigInt(Math.round(bps * RATE_UNITS_PER_BPS));
+  return (valueUsd8 * rate * 10n ** BigInt(decimals)) / (BigInt(10_000 * RATE_UNITS_PER_BPS) * priceUsd8);
 }
 
 /**
@@ -228,7 +240,7 @@ export function quoteFee(rules: FeeRules, q: FeeQuoteInput): FeeQuote {
     amountUsd = Number(b.valueUsd8) / 1e8;
   } else {
     if (b.amount < 0n) throw new Error("amount must be non-negative");
-    feeAmount = (b.amount * BigInt(feeBps)) / 10_000n;
+    feeAmount = feeOfAmount(b.amount, feeBps);
     amountUsd = usd(b.amount, b.decimals, b.priceUsd8);
   }
   let capped = false;

@@ -1,4 +1,5 @@
 import { api } from "@/convex/_generated/api"
+import { redeemableSteps } from "@/convex/lib/redemptionRules"
 import { rewardsWriteTarget } from "./rewards-write-target"
 
 /** The redemption rules Convex reports (`feeConfig.redemption`, with defaults): the app never assumes the numbers. */
@@ -6,15 +7,8 @@ export type RedemptionRules = { pointsPerStep: number; bpsPerStep: number; days:
 
 export type RedeemOutcome = { ok: true; points: number; bps: number; endsAt: number } | { ok: false }
 
-/**
- * The most steps a wallet can redeem now: what its points pay for, within the cap on the discount it may hold at once.
- * Zero when it cannot redeem.
- */
-export function maxRedeemSteps(availablePoints: number, heldBps: number, rules: RedemptionRules): number {
-  const byPoints = Math.floor(availablePoints / rules.pointsPerStep)
-  const byCap = Math.floor((rules.maxBps - heldBps) / rules.bpsPerStep)
-  return Math.max(0, Math.min(byPoints, byCap))
-}
+/** The most steps a wallet can redeem now, by the rule Convex applies; zero when it cannot redeem. */
+export const maxRedeemSteps = redeemableSteps
 
 /**
  * Spends `steps` steps of points for the temporary fee discount (Convex `wallet.redemptions.redeem`, or the Sandbox

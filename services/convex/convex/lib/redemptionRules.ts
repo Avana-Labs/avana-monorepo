@@ -11,5 +11,19 @@ export interface RedemptionRules {
   readonly maxBps: number;
 }
 
-/** 1,000 points = 2 bps off for 30 days; at most 2 bps of redeemed discount at once, so one redemption at a time. */
-export const DEFAULT_REDEMPTION: RedemptionRules = { pointsPerStep: 1000, bpsPerStep: 2, days: 30, maxBps: 2 };
+/**
+ * Each 100 AVA (reward points) = 0.2 bps off for 30 days, at any time; at most 2 bps of redeemed discount at once, so
+ * 1,000 AVA fill it. Redemptions made under earlier rules keep the bps and the end date stored with them.
+ */
+export const DEFAULT_REDEMPTION: RedemptionRules = { pointsPerStep: 100, bpsPerStep: 0.2, days: 30, maxBps: 2 };
+
+/**
+ * The most steps a wallet can redeem now: what its points pay for, within the cap on the discount it may hold at once.
+ * Zero when it cannot redeem.
+ */
+export function redeemableSteps(availablePoints: number, heldBps: number, rules: RedemptionRules): number {
+  const byPoints = Math.floor(availablePoints / rules.pointsPerStep);
+  // The bps are tenths, which a float cannot hold exactly: (2 - 0.6) / 0.2 comes to 6.999…, and it is 7 steps.
+  const byCap = Math.floor((rules.maxBps - heldBps) / rules.bpsPerStep + 1e-9);
+  return Math.max(0, Math.min(byPoints, byCap));
+}

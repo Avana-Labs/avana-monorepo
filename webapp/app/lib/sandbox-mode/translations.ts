@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { tenureDiscountBps } from "@/convex/lib/fees"
+import { roundBps, tenureDiscountBps } from "@/convex/lib/fees"
 import { DEFAULT_REDEMPTION } from "@/convex/lib/redemptionRules"
 import { sandboxCollateralMarketDocs } from "./collateral-bands"
 
@@ -91,9 +91,9 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     if (!(Number.isFinite(firstLoginAt) && firstLoginAt > 0)) return null
     const points = await ctx.read("sandbox/rewards:getPoints", { wallet }).catch(() => null)
     const held = Array.isArray(points?.activeRedemptions)
-      ? points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0)
+      ? roundBps(points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0))
       : 0
-    return { sinceMs: firstLoginAt, discountBps: tenureDiscountBps(firstLoginAt, Date.now()) + held }
+    return { sinceMs: firstLoginAt, discountBps: roundBps(tenureDiscountBps(firstLoginAt, Date.now()) + held) }
   },
   /**
    * The band markets of the Sandbox Borrow pools: a Full range and a Custom range market per pool, built from the

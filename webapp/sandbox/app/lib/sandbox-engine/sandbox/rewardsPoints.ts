@@ -1,4 +1,4 @@
-import { DEFAULT_FEE_RULES, feeBpsFor, tenureDiscountBps, type FeeAction } from "@/convex/lib/fees"
+import { DEFAULT_FEE_RULES, feeBpsFor, roundBps, tenureDiscountBps, type FeeAction } from "@/convex/lib/fees"
 import { DEFAULT_REDEMPTION, type RedemptionRules } from "@/convex/lib/redemptionRules"
 
 /**
@@ -112,7 +112,7 @@ export function tenurePoints(sinceMs: number | null, nowMs: number): number {
 function discountBpsAt(at: number, sinceMs: number | null, redemptions: readonly PointsRedemption[]): number {
   const tenure = sinceMs === null ? 0 : tenureDiscountBps(sinceMs, at)
   const redeemed = redemptions.filter((r) => r.startsAt <= at && at < r.endsAt).reduce((sum, r) => sum + r.bps, 0)
-  return tenure + redeemed
+  return roundBps(tenure + redeemed)
 }
 
 /**
