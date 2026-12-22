@@ -43,7 +43,7 @@ describe("detail hero morph handoff", () => {
 
   it("keeps the hero unnamed while the shell carries the arrival, then hands the names over", () => {
     vi.useFakeTimers()
-    navigation.pathname = "/lend/markets/gho"
+    navigation.pathname = "/hub/assets/gho"
     const key = morphKey(navigation.pathname)
     render(
       <>
@@ -65,7 +65,7 @@ describe("detail hero morph handoff", () => {
   })
 
   it("hands the names to the page's hero when the page replaces the shell", () => {
-    navigation.pathname = "/borrow/markets/weth-usdt"
+    navigation.pathname = "/borrow/collateral/weth-usdt"
     const key = morphKey(navigation.pathname)
     const { rerender } = render(
       <MorphHandoff>
@@ -149,7 +149,7 @@ describe("a morph part's name change", () => {
 
   it("remounts the part when it gives up its name, rather than renaming it in place", () => {
     vi.useFakeTimers()
-    navigation.pathname = "/borrow/markets/uni-v2-wbtc-usdc"
+    navigation.pathname = "/borrow/collateral/uni-v2-wbtc-usdc"
     const key = morphKey(navigation.pathname)
     const mounts: string[] = []
     render(
@@ -167,7 +167,7 @@ describe("a morph part's name change", () => {
   })
 
   it("keeps the part mounted while its name stays the same", () => {
-    navigation.pathname = "/borrow/markets/uni-v2-wbtc-usdc"
+    navigation.pathname = "/borrow/collateral/uni-v2-wbtc-usdc"
     const key = morphKey(navigation.pathname)
     const mounts: string[] = []
     const part = (

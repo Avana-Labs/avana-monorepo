@@ -33,10 +33,10 @@ const WARMUP = process.env.WARMUP !== "0"
 /** Routes Instant Paint cares about most (subset of config/performance-routes.json). */
 const ROUTES = [
   { route: "/borrow", label: "borrow-catalog" },
-  { route: "/borrow/markets/uni-v3-bluechip-weth-usdc", label: "borrow-market-detail" },
+  { route: "/borrow/collateral/uni-v3-bluechip-weth-usdc", label: "borrow-market-detail" },
   { route: "/borrow/assets/usdc", label: "borrow-asset-detail" },
   { route: "/lend", label: "lend-catalog" },
-  { route: "/lend/markets/usdc", label: "lend-market-detail" },
+  { route: "/hub/assets/usdc", label: "lend-market-detail" },
   { route: "/portfolio", label: "portfolio" },
 ]
 

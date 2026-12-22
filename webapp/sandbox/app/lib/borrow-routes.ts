@@ -23,5 +23,5 @@ export function normalizeBorrowMarketRouteId(raw: string): string {
 
 /** Canonical href for a collateral market detail page. */
 export function borrowMarketDetailPath(marketId: string): string {
-  return `/borrow/markets/${encodeURIComponent(marketId)}`
+  return `/borrow/collateral/${encodeURIComponent(marketId)}`
 }

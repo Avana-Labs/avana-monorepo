@@ -18,7 +18,7 @@ export function deployedMarkets(): Promise<Market[]> {
 
 export function marketPath(market: Market): string {
   const prefix =
-    market.scope === "lend" ? "/lend/markets/" : market.scope === "asset" ? "/borrow/assets/" : "/borrow/markets/"
+    market.scope === "lend" ? "/hub/assets/" : market.scope === "asset" ? "/borrow/assets/" : "/borrow/collateral/"
   return prefix + encodeURIComponent(market.slug)
 }
 
@@ -27,10 +27,10 @@ export async function resolveMarketRoute(route: string): Promise<string> {
   if (!process.env.PLAYWRIGHT_CONVEX_URL) return route
   const markets = await deployedMarkets()
   let selected: Market | undefined
-  if (route.startsWith("/lend/markets/")) selected = markets.find((m) => m.scope === "lend" && m.symbol === "USDC")
+  if (route.startsWith("/hub/assets/")) selected = markets.find((m) => m.scope === "lend" && m.symbol === "USDC")
   if (route.startsWith("/borrow/assets/"))
     selected = markets.find((m) => m.scope === "asset" && m.symbol === (route.endsWith("wbtc") ? "WBTC" : "USDC"))
-  if (route.startsWith("/borrow/markets/"))
+  if (route.startsWith("/borrow/collateral/"))
     selected = markets.find(
       (m) => m.scope === "pool" && m.venueLabel === (route.includes("uni-v2") ? "Uniswap v2" : "Uniswap v3"),
     )

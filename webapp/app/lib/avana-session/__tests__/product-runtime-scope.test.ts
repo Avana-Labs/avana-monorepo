@@ -52,7 +52,7 @@ describe("Portfolio lend market scope", () => {
       kind === "chain"
         ? await import("../product-runtime-scope")
         : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
-    for (const path of ["/portfolio", "/dashboard", "/lend", "/actions/lend/deposit"]) {
+    for (const path of ["/portfolio", "/dashboard", "/lend", "/hub/assets/usdc", "/actions/lend/deposit"]) {
       expect((scopes.resolveProductRuntimeScope(path) as Record<string, boolean>).hydrateLendMarkets, path).toBe(true)
     }
   })

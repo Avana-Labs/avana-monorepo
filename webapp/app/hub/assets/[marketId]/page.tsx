@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSeoMetadata({
     title: `${detail.hero.name} · Avana Earn`,
     description: detail.about.description,
-    path: `/lend/markets/${marketId}`,
+    path: `/hub/assets/${marketId}`,
     index: true,
     keywords: [detail.hero.name, "supply yield", "DeFi lend market"],
   })
@@ -57,7 +57,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     baselinePriceSymbol: detailRaw.hero.symbol,
   })
   const detailWithFeeds = { ...detail, ...feeds }
-  const canonicalUrl = `${SITE_URL}/lend/markets/${marketId}`
+  const canonicalUrl = `${SITE_URL}/hub/assets/${marketId}`
   return (
     <PageTransition>
       <>

@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSeoMetadata({
     title: `${detail.hero.name} · Avana Borrow`,
     description: detail.about.description,
-    path: `/borrow/markets/${marketId}`,
+    path: `/borrow/collateral/${marketId}`,
     index: true,
     keywords: [detail.hero.name, "LP collateral", "borrow against AMM positions"],
   })
@@ -49,7 +49,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const slug = decodeURIComponent(marketId)
   const docs = await fetchCollateralMarketDocs()
   const canonical = canonicalBandSlug(slug, docs)
-  if (canonical !== slug) permanentRedirect(`/borrow/markets/${encodeURIComponent(canonical)}`)
+  if (canonical !== slug) permanentRedirect(`/borrow/collateral/${encodeURIComponent(canonical)}`)
   const bandSlugs = poolBandSlugs(slug, docs)
 
   const detailPromise = getPoolDetailFromConvex(marketId)
@@ -78,7 +78,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
       ).find((row) => row.id === slug)
     : undefined
   const pageDetail = poolRow ? { ...detail, row: { ...detail.row, ...poolRow } } : detail
-  const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`
+  const canonicalUrl = `${SITE_URL}/borrow/collateral/${marketId}`
   return (
     <PageTransition>
       <>

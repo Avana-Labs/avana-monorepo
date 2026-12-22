@@ -24,8 +24,8 @@ export const ROUTE_BUDGETS = {
   "portfolio/page": 460 * KiB,
   "swap/page": 540 * KiB, // 520 on CI (3 Dec 2026, was 414); back toward 430 is open work
   "ask/page": 265 * KiB, // 256 on CI (3 Dec 2026, was 230); back toward 245 is open work
-  "lend/markets/[marketId]/page": 485 * KiB, // 467
-  "borrow/markets/[marketId]/page": 490 * KiB, // 475
+  "hub/assets/[marketId]/page": 485 * KiB, // 467
+  "borrow/collateral/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
   // 560 on CI (3 Dec 2026, was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
   // this set.

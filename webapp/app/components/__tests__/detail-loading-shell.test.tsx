@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/x" }))
+const navigation = vi.hoisted(() => ({ pathname: "/hub/assets/x" }))
 
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -19,9 +19,9 @@ afterEach(cleanup)
 // page's parts in app/borrow/_detail/ui/__tests__/detail-shell-parity.test.tsx.
 describe("detail page loading shell", () => {
   it.each<[string, string, string, string, string, string[]]>([
-    ["/lend/markets/chain-1-gho", "lend-market-detail-skeleton", "mt-0", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
+    ["/hub/assets/chain-1-gho", "lend-market-detail-skeleton", "mt-0", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
     [
-      "/borrow/markets/pool-1",
+      "/borrow/collateral/pool-1",
       "borrow-pool-detail-skeleton",
       "mt-0",
       "mb-12",
@@ -63,7 +63,8 @@ describe("detail page loading shell", () => {
     expect(getByTestId("hero-chart-frame-skeleton").style.height).toBe("310px")
     expect(shell.querySelector('[data-testid="chart-skeleton"]')).toBeNull()
     expect(within(hero).getByRole("tablist", { name: "Time range", hidden: true })).toBeTruthy()
-    expect(within(hero).getByText("Deposited")).toBeTruthy()
+    // The page's first chart tab: a Borrow asset page leads with its Spoke's borrows, as AssetHero does.
+    expect(within(hero).getByText(pathname.startsWith("/borrow/assets/") ? "Borrowed" : "Deposited")).toBeTruthy()
 
     // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (QA window,
     // 2 Dec 2026: they sat 19px low when the shell's line was shorter than the page's).
@@ -111,11 +112,11 @@ function PressableRow({ href }: { href: string }) {
 describe("detail page loading shell after a row is pressed", () => {
   it("draws the row's title, icon and figure where the page draws its own", () => {
     navigation.pathname = "/lend"
-    const { unmount } = render(<PressableRow href="/lend/markets/gho-pressed" />)
+    const { unmount } = render(<PressableRow href="/hub/assets/gho-pressed" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     unmount()
 
-    navigation.pathname = "/lend/markets/gho-pressed"
+    navigation.pathname = "/hub/assets/gho-pressed"
     const { getByTestId } = render(<RouteContentSkeleton />)
     const shell = getByTestId("lend-market-detail-skeleton")
     expect(shell.querySelector("h1")?.textContent).toBe("Gho Token")

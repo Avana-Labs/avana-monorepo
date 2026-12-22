@@ -88,7 +88,7 @@ export function LendMarketDetailClient({ detail }: Props) {
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
 
-  const closeHref = `/lend/markets/${marketId}`
+  const closeHref = `/hub/assets/${marketId}`
 
   // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
@@ -157,6 +157,8 @@ export function LendMarketDetailClient({ detail }: Props) {
             seedRows={seedRows}
             sessionRows={sessionRows}
             marketId={marketId}
+            priceUsd={priceUsd}
+            walletAddress={walletAddress}
           />
         </DeferredDetailContent>
       </section>

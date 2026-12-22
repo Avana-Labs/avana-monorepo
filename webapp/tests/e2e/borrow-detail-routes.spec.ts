@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test"
 import { deployedMarkets, marketPath } from "./helpers/market-routes"
 
 const routes = [
-  "/borrow/markets/uni-v2-wbtc-usdc",
-  "/borrow/markets/uni-v3-bluechip-weth-usdc",
+  "/borrow/collateral/uni-v2-wbtc-usdc",
+  "/borrow/collateral/uni-v3-bluechip-weth-usdc",
   "/borrow/assets/usdc",
   "/borrow/assets/wbtc",
 ]

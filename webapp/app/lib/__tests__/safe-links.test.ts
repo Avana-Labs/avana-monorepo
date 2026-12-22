@@ -23,7 +23,7 @@ describe("safeInternalHref", () => {
   })
 
   it("keeps same-origin paths with query and hash", () => {
-    expect(safeInternalHref("/borrow/markets/eth-usdc?tab=risk#about")).toBe("/borrow/markets/eth-usdc?tab=risk#about")
+    expect(safeInternalHref("/borrow/collateral/eth-usdc?tab=risk#about")).toBe("/borrow/collateral/eth-usdc?tab=risk#about")
     expect(safeInternalHref("/")).toBe("/")
   })
 
@@ -40,8 +40,8 @@ describe("resolveActionCloseHref", () => {
   })
 
   it("keeps a same-origin return path", () => {
-    expect(resolveActionCloseHref("borrow", "/borrow/markets/eth-usdc")).toBe("/borrow/markets/eth-usdc")
-    expect(resolveActionCloseHref("lend", "/lend/markets/usdc")).toBe("/lend/markets/usdc")
+    expect(resolveActionCloseHref("borrow", "/borrow/collateral/eth-usdc")).toBe("/borrow/collateral/eth-usdc")
+    expect(resolveActionCloseHref("lend", "/hub/assets/usdc")).toBe("/hub/assets/usdc")
   })
 })
 

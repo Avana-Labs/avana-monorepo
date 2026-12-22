@@ -121,6 +121,14 @@ const nextConfig = {
       // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
       // docs site, which the footer and the More menu link to.
       { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
+      // A detail page's address says what the page is (Josue, 22 Dec 2026): an Earn market is a Hub asset at
+      // /hub/assets/<id>, a Borrow market is a collateral at /borrow/collateral/<id>. The old addresses (shared links,
+      // search results, notifications already sent) keep working, query string included.
+      { source: "/lend/markets/:path*", destination: "/hub/assets/:path*", permanent: true },
+      { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },
+      // /hub and /hub/assets name no page of their own: the Hub's assets are listed on Earn.
+      { source: "/hub", destination: "/lend", permanent: false },
+      { source: "/hub/assets", destination: "/lend", permanent: false },
       // The nav says Earn, so /earn is a natural guess; Earn lives at /lend. Withdraw is the common word for taking
       // collateral back, which the borrow actions call Remove.
       { source: "/earn", destination: "/lend", permanent: false },

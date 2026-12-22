@@ -11,13 +11,15 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
- * /borrow/pool (market pages are /borrow/markets/<id>). No route folder stays, and no code links to one.
+ * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
+ * /lend/markets and /borrow/markets moved to /hub/assets and /borrow/collateral (22 Dec 2026); next.config.mjs
+ * redirects them, so no route folder stays for them either.
  */
 
 const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
-const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool"]
+const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend/markets", "app/borrow/markets"]
 
 /** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
 const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
@@ -47,6 +49,12 @@ function linksIn(root: string, pattern: RegExp): string[] {
 describe("old routes", () => {
   it("have no route folder left", () => {
     for (const route of GONE_ROUTES) expect(existsSync(path.join(WEBAPP, route)), route).toBe(false)
+  })
+
+  it("send an old Earn or Borrow market address to its page, permanently", () => {
+    const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
+    expect(config).toContain('{ source: "/lend/markets/:path*", destination: "/hub/assets/:path*", permanent: true }')
+    expect(config).toContain('{ source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true }')
   })
 
   it("are linked from no code in the app or its tests", () => {

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
-const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/gho" }))
+const navigation = vi.hoisted(() => ({ pathname: "/hub/assets/gho" }))
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -16,8 +16,8 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import LendLoading from "@/app/lend/markets/[marketId]/loading"
-import PoolLoading from "@/app/borrow/markets/[marketId]/loading"
+import LendLoading from "@/app/hub/assets/[marketId]/loading"
+import PoolLoading from "@/app/borrow/collateral/[marketId]/loading"
 import AssetLoading from "@/app/borrow/assets/[assetId]/loading"
 import LoopLoading from "@/app/loop/markets/[marketId]/loading"
 import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailProduct } from "../DetailPageFrame"
@@ -34,14 +34,14 @@ const WEBAPP = resolve(__dirname, "../../../../..")
 const PAGES: ReadonlyArray<{ product: DetailProduct; path: string; source: string; testId: string }> = [
   {
     product: "lend",
-    path: "/lend/markets/gho",
-    source: "app/lend/markets/[marketId]/market-detail-client.tsx",
+    path: "/hub/assets/gho",
+    source: "app/hub/assets/[marketId]/market-detail-client.tsx",
     testId: "lend-market-detail-skeleton",
   },
   {
     product: "pool",
-    path: "/borrow/markets/weth-usdt",
-    source: "app/borrow/markets/[marketId]/pool-detail-client.tsx",
+    path: "/borrow/collateral/weth-usdt",
+    source: "app/borrow/collateral/[marketId]/pool-detail-client.tsx",
     testId: "borrow-pool-detail-skeleton",
   },
   {
@@ -189,8 +189,8 @@ describe("detail round links on phones", () => {
 
   // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
-    ["/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton"],
-    ["/lend/markets/gho", "lend-market-detail-skeleton"],
+    ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
+    ["/hub/assets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
   ])("%s keeps its round links in the identity row from lg and on the back row below it (C40)", (path, testId) => {
@@ -201,7 +201,7 @@ describe("detail round links on phones", () => {
     // The page's three links: drawn as the page's when the route tells them (token pages, Loop), else three slots
     // (a Borrow pool whose venue no row named yet).
     expect(crumbLinks?.querySelectorAll('[data-testid^="hero-link-"]')).toHaveLength(3)
-    if (!path.startsWith("/borrow/markets/")) {
+    if (!path.startsWith("/borrow/collateral/")) {
       expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(0)
     }
   })

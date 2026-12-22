@@ -7,6 +7,7 @@ import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import type { AboutCard, PoolDetail } from "@/app/lib/borrow-detail"
@@ -33,8 +34,10 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
-const PledgedLiquidityIncrease = dynamic(() =>
-  import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+// The sidebar's forms draw in place once downloaded: never suspend the page to its loading stand-in.
+const PledgedLiquidityIncrease = preloadedComponent(
+  () => import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+  () => null,
 )
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -44,8 +47,9 @@ const PoolAnalyticsStack = dynamic(() => import("./pool-analytics-stack").then((
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
 })
-const UniswapV2PositionActions = dynamic(() =>
-  import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
+const UniswapV2PositionActions = preloadedComponent(
+  () => import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
+  () => null,
 )
 
 /** Key Statistics at the chart's latest Total Pledged and Total Borrowed, with the market's Borrow capacity. */
@@ -130,7 +134,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
             href={(kind) =>
               actionPagePath("borrow", kind, {
                 market: band.bandFor(kind) || detail.id,
-                return: `/borrow/markets/${detail.id}`,
+                return: `/borrow/collateral/${detail.id}`,
               })
             }
             more={
@@ -149,7 +153,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                   marketId={detail.id}
                   positions={pledgedPositions}
                   valuesUsd={pledgedValuesUsd}
-                  closeHref={`/borrow/markets/${detail.id}`}
+                  closeHref={`/borrow/collateral/${detail.id}`}
                 />
               </SheetContent>
             </Dialog>
@@ -184,6 +188,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               token0Symbol={detail.row.visuals[0].symbol}
               token1Symbol={detail.row.visuals[1].symbol}
               ownSlug={band.options[0]?.marketId}
+              keyStatisticsAddBands
             />
             <DeferredDetailContent>
               <RiskSection detail={detail} />

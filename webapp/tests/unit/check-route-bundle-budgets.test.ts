@@ -63,36 +63,36 @@ function writeUmbrellaBuild(distDir: string) {
 describe("product route bundle budgets", () => {
   it("counts the runtime, every layout on the route's path and the page, not sibling routes", () => {
     const files = collectRouteInitialFiles({
-      route: "lend/markets/[marketId]/page",
+      route: "hub/assets/[marketId]/page",
       clientManifest: {
         entryJSFiles: {
           "[project]/app/layout": ["static/root.js"],
-          "[project]/app/lend/layout": ["static/lend-layout.js"],
-          "[project]/app/lend/markets/[marketId]/page": ["static/detail.js", "static/root.js"],
+          "[project]/app/hub/layout": ["static/hub-layout.js"],
+          "[project]/app/hub/assets/[marketId]/page": ["static/detail.js", "static/root.js"],
           "[project]/app/borrow/layout": ["static/borrow-layout.js"],
           "[project]/app/lend/page": ["static/lend-index.js"],
         },
       },
       routeBuildManifest: { rootMainFiles: ["static/runtime.js"] },
     })
-    expect(files).toEqual(["static/runtime.js", "static/root.js", "static/lend-layout.js", "static/detail.js"])
+    expect(files).toEqual(["static/runtime.js", "static/root.js", "static/hub-layout.js", "static/detail.js"])
   })
 
   it("reads entries named from the monorepo root, as every build names them", () => {
     const files = collectRouteInitialFiles({
-      route: "lend/markets/[marketId]/page",
+      route: "hub/assets/[marketId]/page",
       clientManifest: {
         entryJSFiles: {
           "[project]/webapp/app/layout": ["static/root.js"],
-          "[project]/webapp/app/lend/layout": ["static/lend-layout.js"],
-          "[project]/webapp/app/lend/markets/[marketId]/page": ["static/detail.js"],
+          "[project]/webapp/app/hub/layout": ["static/hub-layout.js"],
+          "[project]/webapp/app/hub/assets/[marketId]/page": ["static/detail.js"],
           "[project]/webapp/app/lend/page": ["static/lend-index.js"],
           "[project]/webapp/app/opengraph-image--metadata": ["static/og.js"],
         },
       },
       routeBuildManifest: { rootMainFiles: ["static/runtime.js"] },
     })
-    expect(files).toEqual(["static/runtime.js", "static/root.js", "static/lend-layout.js", "static/detail.js"])
+    expect(files).toEqual(["static/runtime.js", "static/root.js", "static/hub-layout.js", "static/detail.js"])
   })
 
   it("fails when the manifest names no entry for the page or the root layout", () => {

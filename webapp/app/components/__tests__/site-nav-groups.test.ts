@@ -33,6 +33,13 @@ describe("desktop header links", () => {
     expect(isNavLinkActive("/borrow/x", HEADER_NAV_LINKS[2]!)).toBe(true)
   })
 
+  it("marks Earn current on its list and on a Hub asset's page", () => {
+    const earn = HEADER_NAV_LINKS[1]!
+    expect(isNavLinkActive("/lend", earn)).toBe(true)
+    expect(isNavLinkActive("/hub/assets/sepolia-ethereum-usde", earn)).toBe(true)
+    expect(isNavLinkActive("/borrow/collateral/sepolia-market-3-11", earn)).toBe(false)
+  })
+
   // Josue, 2 Dec 2026: Ask AI is a plain menu item, like Trade.
   it("gives Ask AI no icon and no colour of its own", () => {
     const ask = HEADER_NAV_LINKS.find((link) => link.label === "Ask AI")!

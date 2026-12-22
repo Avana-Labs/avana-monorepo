@@ -29,6 +29,8 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/actions",
   "/borrow",
   "/lend",
+  // A Hub asset's page (Earn's detail page).
+  "/hub",
   "/loop",
   "/swap",
   "/portfolio",
@@ -64,7 +66,7 @@ function needsProductRuntime(pathname: string) {
 }
 
 /** Routes where a chain-mode guest gets a lighter tree than the session (the two guest branches below). */
-const GUEST_VIEW_ROUTES = ["/borrow", "/lend", "/ask"]
+const GUEST_VIEW_ROUTES = ["/borrow", "/lend", "/hub", "/ask"]
 
 /**
  * Whether the page this tab opened on mounts the session whoever the visitor is: every Sandbox page (its visitor is
@@ -91,7 +93,7 @@ export function ProductRuntimeProviders({
   seedCanonicalPrices(initialTokenPrices)
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  const isMarketRoute = isUnder(pathname, ["/borrow", "/lend"])
+  const isMarketRoute = isUnder(pathname, ["/borrow", "/lend", "/hub"])
   if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute) {
     return (
       <PublicMarketPrices

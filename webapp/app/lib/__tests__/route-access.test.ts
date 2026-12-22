@@ -19,9 +19,9 @@ describe("requiresOnboarding", () => {
     "/",
     "/ask",
     "/borrow",
-    "/borrow/markets/ethereum-usdc-usdt",
+    "/borrow/collateral/ethereum-usdc-usdt",
     "/lend",
-    "/lend/markets/ethereum-usdc",
+    "/hub/assets/ethereum-usdc",
     "/loop",
     "/umbrella",
     "/rewards",
@@ -53,7 +53,7 @@ describe("requiresWallet", () => {
     expect(requiresWallet(pathname)).toBe(true)
   })
 
-  it.each(["/", "/lend", "/borrow", "/borrow/markets/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
+  it.each(["/", "/lend", "/borrow", "/borrow/collateral/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
     "leaves %s open to a guest",
     (pathname) => {
       expect(requiresWallet(pathname)).toBe(false)

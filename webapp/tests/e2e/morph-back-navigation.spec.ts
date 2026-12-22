@@ -9,8 +9,8 @@ type Flow = { name: string; list: string; detailPrefix: string; reveal?: RegExp 
 
 const flows: Flow[] = [
   { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/assets/", reveal: /^Borrowable/ },
-  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/markets/" },
-  { name: "Lend", list: "/lend", detailPrefix: "/lend/markets/" },
+  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/" },
+  { name: "Lend", list: "/lend", detailPrefix: "/hub/assets/" },
   { name: "Loop", list: "/loop", detailPrefix: "/loop/markets/" },
 ]
 

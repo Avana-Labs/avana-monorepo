@@ -31,7 +31,7 @@ function Row({ target, testId }: { target: MorphTarget; testId: string }) {
 }
 
 const GHO: MorphTarget = {
-  href: "/lend/markets/handoff-gho",
+  href: "/hub/assets/handoff-gho",
   title: "Gho Token",
   subtitle: "GHO",
   icons: [{ label: "GHO", url: "/icons/gho.png" }],
@@ -39,7 +39,7 @@ const GHO: MorphTarget = {
 }
 
 const USDC: MorphTarget = {
-  href: "/lend/markets/handoff-usdc",
+  href: "/hub/assets/handoff-usdc",
   title: "USD Coin",
   subtitle: "USDC",
   icons: [{ label: "USDC", url: "/icons/usdc.png" }],
@@ -85,7 +85,7 @@ describe("detail hand-over from a list row", () => {
       navigation.pathname = "/lend"
       render(
         <Row
-          target={{ ...GHO, href: "/lend/markets/handoff-icons", icons: [{ label: "WRM", url: "/icons/warm-test.png" }] }}
+          target={{ ...GHO, href: "/hub/assets/handoff-icons", icons: [{ label: "WRM", url: "/icons/warm-test.png" }] }}
           testId="row"
         />,
       )
@@ -135,7 +135,7 @@ describe("detail hand-over from a list row", () => {
     filled.unmount()
 
     // A direct visit: no row left an entry for this page.
-    navigation.pathname = "/lend/markets/handoff-direct-visit"
+    navigation.pathname = "/hub/assets/handoff-direct-visit"
     const empty = render(<RouteContentSkeleton />)
     expect(frameClasses(empty.container)).toEqual(filledClasses)
     expect(filledClasses.every(([, className]) => className !== null)).toBe(true)
@@ -161,7 +161,7 @@ function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
 // T4 (3 Dec 2026): the shell draws the page's own chips, which the page hands over on its visit (a row has none).
 describe("the identity chips in the hand-over", () => {
   it("draws the page's chips in the shell of a later visit, after a row press", () => {
-    const href = "/lend/markets/handoff-chips"
+    const href = "/hub/assets/handoff-chips"
     navigation.pathname = href
     const page = render(
       <HereHero
@@ -208,7 +208,7 @@ function ListRow({ href }: { href: string }) {
 // click capture) must leave that as it was.
 describe("the morph back into the list row", () => {
   it("names the detail hero and the pressed row once the arrival has landed", () => {
-    const href = "/lend/markets/morph-back"
+    const href = "/hub/assets/morph-back"
     const key = morphKey(href)
     navigation.pathname = "/lend"
     const list = render(<ListRow href={href} />)
@@ -233,7 +233,7 @@ describe("the morph back into the list row", () => {
 // T4 part 2: a first visit's shell holds the page's chips and figure format, and the symbol flies with the title.
 describe("a first visit's shell from the row's data", () => {
   it("draws the row's chips without placeholder bars, keeps the address chip's box, and formats the figure as the page", () => {
-    const href = "/lend/markets/handoff-first-visit"
+    const href = "/hub/assets/handoff-first-visit"
     navigation.pathname = "/lend"
     const row = render(
       <Row
@@ -265,7 +265,7 @@ describe("a first visit's shell from the row's data", () => {
 
   it("makes the whole title row, title and symbol, the one title part", () => {
     navigation.pathname = "/lend"
-    const href = "/lend/markets/handoff-title-row"
+    const href = "/hub/assets/handoff-title-row"
     const row = render(<Row target={{ ...GHO, href }} testId="row" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     row.unmount()
@@ -282,7 +282,7 @@ describe("a first visit's shell from the row's data", () => {
 // so the button never reads one thing then another), or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
   const shellButton = (access: TransactAccess) => {
-    navigation.pathname = "/lend/markets/handoff-button"
+    navigation.pathname = "/hub/assets/handoff-button"
     const { getByTestId } = render(
       <TransactAccessContext.Provider value={access}>
         <RouteContentSkeleton />

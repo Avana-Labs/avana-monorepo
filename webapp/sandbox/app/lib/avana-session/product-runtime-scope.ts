@@ -48,7 +48,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/lend") || pathPrefix(pathname, "/actions/lend")) {
+  // Earn: its list at /lend and a Hub asset's page at /hub/assets/<id>.
+  if (pathPrefix(pathname, "/lend") || pathPrefix(pathname, "/hub") || pathPrefix(pathname, "/actions/lend")) {
     return {
       ...IDLE,
       walletSession: true,

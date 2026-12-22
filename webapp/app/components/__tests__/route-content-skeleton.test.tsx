@@ -35,9 +35,9 @@ describe("Route content skeleton", () => {
   )
 
   it.each([
-    ["/borrow/markets/uni-v3-bluechip-weth-usdt", "borrow-pool-detail-skeleton"],
+    ["/borrow/collateral/uni-v3-bluechip-weth-usdt", "borrow-pool-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
-    ["/lend/markets/eth", "lend-market-detail-skeleton"],
+    ["/hub/assets/eth", "lend-market-detail-skeleton"],
     ["/loop/markets/v4-usdc-usdt--gho", "loop-market-detail-skeleton"],
   ])("renders the %s detail shell", (pathname, testId) => {
     navigation.pathname = pathname
@@ -66,7 +66,7 @@ describe("Route content skeleton", () => {
   // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
   // the line is the identity row of chips: the shell's row and every chip in it are one chip tall (min-h-6, h-6), as
   // the loaded row's are, so the page replaces the shell without moving.
-  it.each(["/borrow/markets/uni-v3-bluechip-weth-usdt", "/lend/markets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
+  it.each(["/borrow/collateral/uni-v3-bluechip-weth-usdt", "/hub/assets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
     "keeps the identity row one chip tall in the %s shell",
     (pathname) => {
       navigation.pathname = pathname

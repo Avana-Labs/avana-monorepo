@@ -6,7 +6,7 @@ import { onboardingPath } from "@/app/lib/route-access"
 import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
 import { networkSwitchDestination, type NetworkModeId } from "./modes"
-import { requestOnboardingAfterSwitch } from "./onboarding-after-switch"
+import { requestOnboardingAfterSwitch, takePageBeforeOnboarding } from "./onboarding-after-switch"
 
 /**
  * Boots the tab's Sandbox engine alongside the server refresh, so its first reads find it ready, and loads the
@@ -46,7 +46,9 @@ export function useSwitchNetworkMode(): {
       requestOnboardingAfterSwitch(target === "sandbox" ? null : target)
       if (target === "sandbox") warmSandbox()
       else warmChain()
-      const destination = networkSwitchDestination(pathname, target)
+      // Back to Sandbox from the onboarding page a Sepolia switch opened: the page it opened over, not home.
+      const fromOnboarding = target === "sandbox" && pathname === onboardingPath()
+      const destination = networkSwitchDestination(fromOnboarding ? takePageBeforeOnboarding() : pathname, target)
       if (destination !== pathname) router.push(destination)
       // A navigation keeps the shared root layout; the refresh renders it (and the page) for the new mode.
       router.refresh()
