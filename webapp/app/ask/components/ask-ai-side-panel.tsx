@@ -183,7 +183,7 @@ export function useHasAvanaSession() {
  */
 const SOURCES = [
   { name: "Aave MCP", note: "Markets, rates", icon: Plug },
-  { name: "DeFi Llama", note: "Pool yields", icon: ChartLine },
+  { name: "DefiLlama", note: "Pool yields", icon: ChartLine },
   { name: "Avana docs", note: "Knowledge", icon: BookOpen },
 ] as const
 

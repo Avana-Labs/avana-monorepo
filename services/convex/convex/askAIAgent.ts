@@ -110,7 +110,7 @@ export type PrefetchedTurnData = {
 }
 
 /**
- * Rates and pools from other protocols (the cached Aave and DeFi Llama rows) are mainnet figures from other networks.
+ * Rates and pools from other protocols (the cached Aave and DefiLlama rows) are mainnet figures from other networks.
  * They stay in a market answer only when the question names that protocol; token prices always stay. So a question
  * about the markets here is answered with Avana's own markets, never padded with Aave rows from Avalanche or Base.
  */
