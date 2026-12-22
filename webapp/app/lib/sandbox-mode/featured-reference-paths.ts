@@ -11,18 +11,27 @@ export const SANDBOX_FEATURED_REFERENCE_PATHS: readonly string[] = [
 /** Points each side a reference line is averaged over: wide enough that no step or one-sample dip survives. */
 const SMOOTH_RADIUS = 10
 
-/** The reference line `index` as values ending at `endValue`: the line's shape, a third of a point tall at most. */
-export function sandboxFeaturedReferenceSeries(index: number, endValue: number): number[] {
+/**
+ * The reference line `index` as values ending at `endValue`: the line's shape, a third of a point tall at most.
+ * `smooth: false` keeps the recorded line as drawn, steps included (the Loop Featured cards, Josue 22 Dec).
+ */
+export function sandboxFeaturedReferenceSeries(
+  index: number,
+  endValue: number,
+  { smooth = true }: { smooth?: boolean } = {},
+): number[] {
   const path = SANDBOX_FEATURED_REFERENCE_PATHS[index % SANDBOX_FEATURED_REFERENCE_PATHS.length]!
   const ys = Array.from(path.matchAll(/[ML][\d.]+,([\d.]+)/g), (match) => Number(match[1]))
   // As the cards' tooltip read it: 60 px of the box is 0.34 points of rate, up the screen is up the rate.
   const raw = ys.map((y) => ((60 - y) / 60) * 0.34)
   // The recorded lines hold rate steps and one-sample dips; a card stretches its range to full height, so they read
   // as crashes on a stand-in line. Averaged, each keeps its rise and fall and drops the jumps.
-  const deviation = raw.map((_, i) => {
-    const window = raw.slice(Math.max(0, i - SMOOTH_RADIUS), i + SMOOTH_RADIUS + 1)
-    return window.reduce((sum, value) => sum + value, 0) / window.length
-  })
+  const deviation = !smooth
+    ? raw
+    : raw.map((_, i) => {
+        const window = raw.slice(Math.max(0, i - SMOOTH_RADIUS), i + SMOOTH_RADIUS + 1)
+        return window.reduce((sum, value) => sum + value, 0) / window.length
+      })
   const shift = endValue - deviation[deviation.length - 1]!
   return deviation.map((value) => value + shift)
 }

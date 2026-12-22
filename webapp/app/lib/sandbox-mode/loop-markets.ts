@@ -31,6 +31,8 @@ export type SandboxMultiplySnapshotRow = {
   availableUsd?: number
   tvlUsd?: number
   utilizationPct?: number
+  /** Its Loop Spoke's utilization on the debt asset (borrowed ÷ draw cap), from the Sandbox ledger. */
+  spokeUtilizationPct?: number
   supplyApyPct?: number
   borrowAprPct?: number
 }
@@ -143,7 +145,9 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     targetLeverage: quote.leverage,
     tvlUsd,
     availableLiquidityUsd: available,
-    ...(row?.utilizationPct != null ? { utilizationPct: row.utilizationPct } : {}),
+    ...((row?.spokeUtilizationPct ?? row?.utilizationPct) != null
+      ? { utilizationPct: row?.spokeUtilizationPct ?? row?.utilizationPct }
+      : {}),
     status: record.ui.status === "active" ? "active" : "paused",
   }
 }

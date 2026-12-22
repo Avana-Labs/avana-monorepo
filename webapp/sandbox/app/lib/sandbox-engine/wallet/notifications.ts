@@ -826,7 +826,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "earn-idle",
       urgency: supplied.has(rate.slug) ? 15 : 25,
       subject: h.symbol.toUpperCase(),
-      href: `/lend/markets/${rate.slug}`,
+      href: `/hub/assets/${rate.slug}`,
       at: now,
       amountUsd: h.valueUsd,
       ratePct: rate.apyPct,
@@ -855,7 +855,7 @@ export function buildDigest(input: DigestInputs): Digest {
     input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
     input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
   const performers = [
-    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/lend/markets/${s.slug}`, weight: s.valueUsd })),
+    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/hub/assets/${s.slug}`, weight: s.valueUsd })),
     ...input.loops.flatMap((l) =>
       l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: `/loop/markets/${l.slug}`, weight: l.equityUsd }],
     ),
@@ -873,7 +873,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "rate-move",
       urgency: delta < 0 ? 30 : 20,
       subject: s.subject,
-      href: `/lend/markets/${rate.slug}`,
+      href: `/hub/assets/${rate.slug}`,
       at: now,
       side: "supply",
       ratePct: rate.apyPct,
@@ -976,7 +976,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `market:${m.marketSlug}`,
       subject: records.names.market("pool", m.marketSlug) ?? m.marketSlug,
-      href: `/borrow/markets/${m.marketSlug}`,
+      href: `/borrow/collateral/${m.marketSlug}`,
       healthFactor: healthOf(m.healthFactorWad),
       at: latest!.at,
     })

@@ -77,7 +77,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
       supplyApyPct: supplyApy * 100,
       tone: featured.tone,
       iconUrl: featured.iconUrl,
-      href: `/lend/markets/${market?.marketId ?? featuredId}`,
+      href: `/hub/assets/${market?.marketId ?? featuredId}`,
       sparklinePath: featured.path,
     }
   })
@@ -97,7 +97,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = market.totalSupplied * market.assetPriceUsd
   return {
     marketId: market.marketId,
-    href: `/lend/markets/${market.marketId}`,
+    href: `/hub/assets/${market.marketId}`,
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),

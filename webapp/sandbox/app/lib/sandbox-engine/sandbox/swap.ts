@@ -9,6 +9,7 @@ import {
   SWAP_PROVIDER,
   SWAP_QUOTE_TTL_MS,
   computeSwapQuoteMath,
+  isWrapPair,
   getSwapEngineAsset,
   isSwapPairRoutable,
 } from "./swapQuoteEngine"
@@ -78,7 +79,13 @@ export const getQuote = query({
       return { ...empty, status: "error" as const }
     }
 
-    const math = computeSwapQuoteMath({ inputAmount: args.inputAmount, inputPriceUsd, outputPriceUsd, slippageBps })
+    const math = computeSwapQuoteMath({
+      wrap: isWrapPair(inputSymbol, outputSymbol),
+      inputAmount: args.inputAmount,
+      inputPriceUsd,
+      outputPriceUsd,
+      slippageBps,
+    })
     return {
       ...base,
       status: "valid" as const,

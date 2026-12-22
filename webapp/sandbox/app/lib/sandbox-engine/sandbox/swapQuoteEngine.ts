@@ -68,7 +68,15 @@ export function swapPriceImpactPct(amountUsd: number, multiplier = 1): number {
   return 0.5 * multiplier
 }
 
+/** ETH and WETH are the same asset: a swap between them is a 1:1 wrap or unwrap, never a pool trade. */
+export function isWrapPair(inputSymbol: string, outputSymbol: string): boolean {
+  const pair = [inputSymbol.toUpperCase(), outputSymbol.toUpperCase()].sort().join("/")
+  return pair === "ETH/WETH"
+}
+
 export type SwapQuoteMathInput = {
+  /** A wrap or unwrap (ETH <-> WETH): 1:1, no fee, no price impact. */
+  wrap?: boolean
   inputAmount: number
   inputPriceUsd: number
   outputPriceUsd: number
@@ -92,6 +100,20 @@ export type SwapQuoteMath = {
 
 /** The authoritative swap computation. Callers supply the resolved leg prices. */
 export function computeSwapQuoteMath(input: SwapQuoteMathInput): SwapQuoteMath {
+  if (input.wrap) {
+    const amount = Math.max(0, input.inputAmount)
+    return {
+      amountUsd: amount * input.inputPriceUsd,
+      grossOutputAmount: amount,
+      feeAmount: 0,
+      feeBps: 0,
+      priceImpactPct: 0,
+      estimatedOutputAmount: amount,
+      minimumOutputAmount: amount,
+      exchangeRate: amount > 0 ? 1 : 0,
+      networkFeeUsd: input.networkFeeUsd ?? SWAP_NETWORK_FEE_USD,
+    }
+  }
   const feeBps = input.feeBps ?? SWAP_FEE_BPS
   const networkFeeUsd = input.networkFeeUsd ?? SWAP_NETWORK_FEE_USD
   const amountUsd = input.inputAmount * input.inputPriceUsd

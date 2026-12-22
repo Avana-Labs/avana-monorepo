@@ -26,6 +26,14 @@ import {
 type Points = ReadonlyArray<{ t: string; v: number }>
 type Series = { points?: Points } | null
 type ContractRows = Parameters<typeof heroContractFromRows>[0]
+type SandboxDebtSpoke = {
+  name: string
+  loopBorrowedUsd: number
+  borrowedUsd: number
+  drawCapUsd: number
+  utilizationPct: number
+  loopMarkets: string[]
+}
 
 // The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
 type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
@@ -116,7 +124,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     (await sandboxServerQuery("markets:getMultiplyHeroSeries", { slug: market.poolSlug, metric, range: "ALL" }).catch(
       () => null,
     )) as Series
-  const [supply, utilization, supplyBorrow, { pool, parameters }, activity, contractRows] = await Promise.all([
+  const [supply, utilization, supplyBorrow, { pool, parameters }, activity, contractRows, spoke] = await Promise.all([
     series("supply"),
     series("utilization"),
     sandboxServerQuery("markets:getMultiplySupplyBorrow", { slug: market.poolSlug }).catch(() => null) as Promise<{
@@ -129,10 +137,23 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     sandboxServerQuery("contractAddresses:listMultiplyAddresses", { marketSlug: market.poolSlug }).catch(
       () => null,
     ) as Promise<ContractRows>,
+    sandboxServerQuery("loop/debtSpokeBySlug", { slug: market.poolSlug }).catch(() => null) as Promise<SandboxDebtSpoke | null>,
   ])
   const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
   const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
   const heroUtilizationFeed = buildHeroFeedFromConvexSeries(utilization?.points ?? [], "percent") ?? undefined
+  // The debt side (Josue, 22 Dec): its Loop Spoke's draw cap and utilization. The market's own supply and utilization
+  // history, each scaled so it ends on the Spoke's figure today.
+  const endOn = (points: Points, target: number) => {
+    const last = points.at(-1)?.v
+    return last && last > 0 ? points.map((point) => ({ t: point.t, v: (point.v * target) / last })) : []
+  }
+  const heroDrawCapFeed = spoke
+    ? (buildHeroFeedFromConvexSeries(endOn(supply?.points ?? [], spoke.drawCapUsd), "usdCompact") ?? undefined)
+    : undefined
+  const heroSpokeUtilizationFeed = spoke
+    ? (buildHeroFeedFromConvexSeries(endOn(utilization?.points ?? [], spoke.utilizationPct), "percent") ?? undefined)
+    : undefined
   return {
     id: market.id,
     market,
@@ -145,6 +166,18 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     ...(heroFeed ? { heroFeed } : {}),
     ...(heroBorrowedFeed ? { heroBorrowedFeed } : {}),
     ...(heroUtilizationFeed ? { heroUtilizationFeed } : {}),
+    ...(heroDrawCapFeed ? { heroDrawCapFeed } : {}),
+    ...(heroSpokeUtilizationFeed ? { heroSpokeUtilizationFeed } : {}),
+    debtSpoke: spoke
+      ? {
+          name: spoke.name,
+          marketBorrowedUsd: spoke.loopBorrowedUsd,
+          borrowedUsd: spoke.borrowedUsd,
+          drawCapUsd: spoke.drawCapUsd,
+          utilizationPct: spoke.utilizationPct,
+          loopMarkets: spoke.loopMarkets,
+        }
+      : null,
     cashflow: {
       swapFeeApr: market.swapFeeApr,
       borrowApr: market.debt.borrowApy,

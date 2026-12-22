@@ -106,6 +106,12 @@ export function useWalletHydrationScope(walletId: string) {
   }
 }
 
+/** Runs `apply` (as a transition) one task later, after the providers' own mount effects; the cleanup cancels it. */
+function afterRestore(apply: () => void): () => void {
+  const timer = setTimeout(() => startTransition(apply), 0)
+  return () => clearTimeout(timer)
+}
+
 /**
  * Returns the previous reference while `value` is structurally equal, so an effect keyed on it
  * re-runs only when the content changes. Convex hands back a fresh object on every result, even
@@ -193,6 +199,10 @@ export function ConvexWalletHydrators({
       ) as HydratableTransaction[],
     }
   }, [session, liquidRows])
+  // Each hydrator applies its data one task later. On a remount (a network switch back to Sandbox) the tab's cached
+  // reads answer in the first commit, and each session's own restore-from-storage effect (in the provider above, so it
+  // runs after these) then replaced the hydrated wallet with the saved, empty one: balances stayed "—" until a reload
+  // (Josue, 22 Dec). Deferred, the hydration lands after the restore.
   const canApplyHydration = useCallback(() => {
     if (!session) return false
     const { borrow: borrowHistory, lend: lendHistory, multiply: multiplyHistory } = historiesRef.current
@@ -202,7 +212,7 @@ export function ConvexWalletHydrators({
 
   useEffect(() => {
     if (!productSession || !borrowRows || !canApplyHydration()) return
-    startTransition(() =>
+    return afterRestore(() =>
       borrow.hydrateWalletData({
         ...productSession,
         borrowBalances: borrowRows.map((row) => ({
@@ -220,7 +230,7 @@ export function ConvexWalletHydrators({
 
   useEffect(() => {
     if (!productSession || !lendRows || !canApplyHydration()) return
-    startTransition(() =>
+    return afterRestore(() =>
       lend.hydrateWalletData({
         ...productSession,
         lendBalances: lendRows.map((row) => ({
@@ -238,7 +248,7 @@ export function ConvexWalletHydrators({
 
   useEffect(() => {
     if (!productSession || !multiplyRows || !canApplyHydration()) return
-    startTransition(() =>
+    return afterRestore(() =>
       multiply.hydrateWalletData({
         ...productSession,
         multiplyBalances: multiplyRows.map((row) => ({
@@ -256,7 +266,7 @@ export function ConvexWalletHydrators({
   // Declared after the three hydrators so it runs after them in the same commit.
   useEffect(() => {
     if (!session || !productSession || !borrowRows || !lendRows || !multiplyRows || !canApplyHydration()) return
-    startTransition(() => onWalletHydrated(session.positions))
+    return afterRestore(() => onWalletHydrated(session.positions))
   }, [onWalletHydrated, canApplyHydration, session, productSession, borrowRows, lendRows, multiplyRows])
 
   useEffect(() => {

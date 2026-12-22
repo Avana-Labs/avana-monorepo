@@ -98,8 +98,9 @@ function premium(snapshot: any): Factor {
 }
 
 function debtLiquidity(snapshot: any): Factor {
-  const u = num(snapshot.utilizationPct)
-  return factor("debtLiquidity", "Debt reserve utilization", up(u, THRESHOLDS.debtLiquidity), pctShort(u))
+  // A Spoke line reads its Hub market's utilization (`hub-spoke-ledger`): the row describes the Hub's liquidity.
+  const u = num(snapshot.hubUtilizationPct ?? snapshot.utilizationPct)
+  return factor("debtLiquidity", "Hub utilization", up(u, THRESHOLDS.debtLiquidity), pctShort(u))
 }
 
 /** A capacity label ("$781.0M", "$25K", "1,200,000") in USD; null when it is not a figure. */
@@ -120,10 +121,22 @@ export function depositCapacityUsd(riskParameters: any): number | null {
   return value != null && value > 0 ? value : null
 }
 
-/** Deposit capacity used: Total Pledged (supplied) over the market's Deposit capacity. */
+/** The market's Borrow capacity in USD, from its Protocol Parameters; null when not listed. */
+export function borrowCapacityUsd(riskParameters: any): number | null {
+  const rows: any[] = Array.isArray(riskParameters) ? riskParameters : (riskParameters?.parameters ?? [])
+  const row = rows.find((parameter) => parameter?.id === "borrowCapacity" || parameter?.id === "borrowCap")
+  const value = parseUsdLabel(row?.value)
+  return value != null && value > 0 ? value : null
+}
+
+/**
+ * Capacity used. A Spoke borrowable asset: borrowed over its Borrow capacity (its credit line). Any other market: Total
+ * Pledged (supplied) over its Deposit capacity.
+ */
 function capacityUsedPct(snapshot: any, capacityUsd: number | null): number | null {
   if (capacityUsd == null) return null
-  return (num(snapshot.suppliedUsd ?? snapshot.tvlUsd) / capacityUsd) * 100
+  const used = snapshot.scope === "asset" ? num(snapshot.borrowedUsd) : num(snapshot.suppliedUsd ?? snapshot.tvlUsd)
+  return (used / capacityUsd) * 100
 }
 
 function capacity(snapshot: any, capacityUsd: number | null): { pct: number | null; factor: Factor } {
@@ -225,7 +238,8 @@ export function withSandboxRiskModule(
   const snapshot = snapshotOf(value)
   if (!snapshot?.slug) return value
   const scope = snapshot.scope as string
-  const capacityUsd = depositCapacityUsd(riskParametersOf(value))
+  const capacityUsd =
+    scope === "asset" ? borrowCapacityUsd(riskParametersOf(value)) : depositCapacityUsd(riskParametersOf(value))
   const factors =
     scope === "pool"
       ? sandboxPoolFactors(snapshot, capacityUsd)

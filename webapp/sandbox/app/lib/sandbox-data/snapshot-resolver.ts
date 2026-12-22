@@ -13,6 +13,15 @@ import { aliasPriceRows } from "@sandbox/app/lib/sandbox-engine/priceAliases"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
 import {
+  DERIVED_LEND_MARKETS,
+  buildLedger,
+  derivedLendFile,
+  ledgerAssetFile,
+  ledgerLendFile,
+  ledgerListRows,
+} from "./hub-spoke-ledger"
+import { canonicalPriceUsd as liveTokenPriceUsd } from "@/app/lib/prices/canonical"
+import {
   scalePoolHeroSeries,
   withSandboxPoolFeeApr,
   withSandboxPoolQuickStats,
@@ -106,9 +115,34 @@ const LIST_SCOPES: Record<string, readonly MarketScope[]> = {
   "markets.listLendMarketSnapshots": ["lend"],
 }
 
+let rawGlobalsPromise: Promise<Record<string, any>> | null = null
+function loadRawGlobals() {
+  rawGlobalsPromise ??= import("./snapshot/globals.json").then((m: any) => m.default ?? m)
+  return rawGlobalsPromise
+}
+
+/** The captured market list's Hub / Spoke ledger (`hub-spoke-ledger`). */
+async function loadLedger() {
+  return buildLedger((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [])
+}
+
 let globalsPromise: Promise<Record<string, any>> | null = null
+/** The global reads, the market list on the Hub / Spoke ledger (DAI and crvUSD Earn markets included). */
 function loadGlobals() {
-  globalsPromise ??= import("./snapshot/globals.json").then((m: any) => m.default ?? m)
+  globalsPromise ??= loadRawGlobals().then((raw) => {
+    const ledger = buildLedger(raw["markets.listMarketSnapshots"] ?? [])
+    return {
+      ...raw,
+      "markets.listMarketSnapshots": ledgerListRows(raw["markets.listMarketSnapshots"] ?? []),
+      // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column
+      // (Josue, 22 Dec), the same figure as its Spoke's row in the Hub asset's Spoke distribution.
+      "markets.listMultiplyMarketSnapshots": (raw["markets.listMultiplyMarketSnapshots"] ?? []).map((row: any) => {
+        const loop = ledger.loops.get(row?.slug)
+        const spoke = loop && ledger.loopSpokes.get(loop.hubSlug)?.find((line) => line.spokeKey === loop.spokeKey)
+        return spoke ? { ...row, spokeUtilizationPct: spoke.utilizationPct } : row
+      }),
+    }
+  })
   return globalsPromise
 }
 
@@ -116,14 +150,19 @@ function loadGlobals() {
 export const LEND_APY_TAILS = "markets.getLendApyTails"
 let lendTailsPromise: Promise<Record<string, Array<{ t: string; v: number }>>> | null = null
 function loadLendTails() {
-  lendTailsPromise ??= import("./snapshot/lend-apy-tails.json").then((m: any) => m.default ?? m)
+  lendTailsPromise ??= import("./snapshot/lend-apy-tails.json").then((m: any) => {
+    const tails = { ...(m.default ?? m) }
+    // A derived Earn market (DAI, crvUSD) reads its template's supply APY, as its rate figures do.
+    for (const [slug, spec] of Object.entries(DERIVED_LEND_MARKETS)) tails[slug] ??= tails[spec.from]
+    return tails
+  })
   return lendTailsPromise
 }
 
-const marketCache = new Map<string, Promise<Record<string, any> | null>>()
-function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
+const rawMarketCache = new Map<string, Promise<Record<string, any> | null>>()
+function loadRawMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
   const key = `${scope}/${slug}`
-  let hit = marketCache.get(key)
+  let hit = rawMarketCache.get(key)
   if (!hit) {
     const loader = MARKET_SNAPSHOT_LOADERS[`${scope}/${slug.replaceAll(":", "__")}`]
     if (!loader) return Promise.resolve(null)
@@ -131,6 +170,39 @@ function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, an
       (m: any) => m.default ?? m,
       () => null,
     )
+    rawMarketCache.set(key, hit)
+  }
+  return hit
+}
+
+/**
+ * A market's file on the Hub / Spoke ledger: a Spoke asset at its own line (its borrowed, draw cap and utilization), a Hub
+ * market at its size, a derived Earn market (DAI, crvUSD) from its template. Other scopes as captured.
+ */
+async function ledgerMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
+  if (scope === "lend") {
+    const derived = DERIVED_LEND_MARKETS[slug]
+    const own = derived ? null : await loadRawMarket(scope, slug)
+    const ledger = await loadLedger()
+    if (derived) {
+      const template = await loadRawMarket("lend", derived.from)
+      return template ? derivedLendFile(template, slug, ledger.hubScale.get(slug) ?? 1) : null
+    }
+    return own ? ledgerLendFile(own, ledger.hubScale.get(slug)) : null
+  }
+  const raw = await loadRawMarket(scope, slug)
+  if (scope !== "asset" || !raw) return raw
+  const line = (await loadLedger()).spokes.get(slug)
+  if (!line) return raw
+  return ledgerAssetFile(raw, line)
+}
+
+const marketCache = new Map<string, Promise<Record<string, any> | null>>()
+function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
+  const key = `${scope}/${slug}`
+  let hit = marketCache.get(key)
+  if (!hit) {
+    hit = ledgerMarket(scope, slug).catch(() => null)
     marketCache.set(key, hit)
   }
   return hit
@@ -145,9 +217,20 @@ function restampPrices(key: string, value: any) {
   if (!value) return value
   const now = Date.now()
   if (key === "prices.getPriceStatus") return { ...value, updatedAt: now, checkedAt: now }
+  // The live quote where the app has one (the server's price seed, the browser's oracle): a token reads one price on
+  // every surface, and the Earn list's token amounts are its USD over that price (ETH was $1,651 here, $1,472 beside it).
+  const live = (symbol: unknown) => {
+    const price = typeof symbol === "string" ? liveTokenPriceUsd(symbol) : undefined
+    return price !== undefined && Number.isFinite(price) && price > 0 ? price : undefined
+  }
   return {
     ...value,
-    prices: aliasPriceRows<any>(value.prices ?? []).map((row: any) => ({ ...row, updatedAt: now, status: "fresh" })),
+    prices: aliasPriceRows<any>(value.prices ?? []).map((row: any) => ({
+      ...row,
+      priceUsd: live(row.symbol) ?? row.priceUsd,
+      updatedAt: now,
+      status: "fresh",
+    })),
     status: { ...value.status, updatedAt: now },
   }
 }
@@ -207,6 +290,103 @@ function reanchor(value: any, offsetMs: number): any {
   return value
 }
 
+/** A Hub market's split across the Spokes that borrow it, for the Earn page's Spoke distribution table. */
+export const HUB_ALLOCATION = "hubAssets.allocationBySlug"
+
+/** Umbrella's staked cover per Hub asset in the Sandbox (its markets' totals, sandbox-engine/sandbox/umbrella.ts). */
+const SANDBOX_UMBRELLA_STAKED_USD: Readonly<Record<string, number>> = { gho: 25_000_000, usdc: 12_000_000, usdt: 11_000_000, eth: 7_000_000 }
+
+/** One row of the Spoke distribution table: a Borrow Spoke, a Loop Spoke, or Umbrella (`hubAssets.allocationBySlug`). */
+type AllocationRow = {
+  spoke: string
+  name?: string
+  slug?: string
+  kind: "cdp" | "umbrella"
+  owedUsd: number
+  headroomUsd: number
+  drawCapUsd?: number
+  utilizationPct?: number
+  loop?: boolean
+  loopMarkets?: string[]
+  stakedUsd?: number
+}
+
+/**
+ * A Hub asset's split by Spoke, from the Sandbox ledger: each Borrow Spoke's line, each Loop Spoke's (its loops named),
+ * and Umbrella's staked cover. Borrowed rows add up to the Hub's borrowed; the idle figure is the Hub's own.
+ */
+async function sandboxHubAllocation(slug: unknown) {
+  if (typeof slug !== "string") return null
+  const raw = (await loadRawGlobals())["markets.listMarketSnapshots"] ?? []
+  const ledger = await loadLedger()
+  const spokeNames = new Map<string, string>()
+  for (const row of raw) {
+    if (row?.scope === "pool" && typeof row.spokeId === "string" && typeof row.venueLabel === "string" && !spokeNames.has(row.spokeId)) {
+      spokeNames.set(row.spokeId, row.venueLabel.replace(/\s+LPs?$/i, "").trim())
+    }
+  }
+  const assetRows = new Map<string, any>(raw.filter((row: any) => row?.scope === "asset").map((row: any) => [row.slug, row]))
+  const rows: AllocationRow[] = []
+  for (const [assetSlug, line] of ledger.spokes) {
+    if (line.hubSlug !== slug) continue
+    const spokeId = String(assetRows.get(assetSlug)?.spokeId ?? assetSlug.split(":")[0])
+    const name = spokeNames.get(spokeId)
+    rows.push({
+      spoke: spokeId,
+      ...(name ? { name } : {}),
+      slug: assetSlug,
+      kind: "cdp",
+      owedUsd: line.borrowedUsd,
+      headroomUsd: line.availableUsd,
+      drawCapUsd: line.suppliedUsd,
+      utilizationPct: line.utilizationPct,
+    })
+  }
+  for (const line of ledger.loopSpokes.get(slug) ?? []) {
+    rows.push({
+      spoke: line.spokeKey,
+      name: line.spokeName,
+      kind: "cdp",
+      owedUsd: line.borrowedUsd,
+      headroomUsd: line.availableUsd,
+      drawCapUsd: line.drawCapUsd,
+      utilizationPct: line.utilizationPct,
+      loop: true,
+      loopMarkets: line.pairLabels,
+    })
+  }
+  if (rows.length === 0) return null
+  const staked = SANDBOX_UMBRELLA_STAKED_USD[slug]
+  if (staked) rows.push({ spoke: "umbrella", name: "Umbrella", kind: "umbrella", owedUsd: 0, headroomUsd: 0, stakedUsd: staked })
+  const hub = (await loadGlobals())["markets.listMarketSnapshots"].find((row: any) => row?.scope === "lend" && row.slug === slug)
+  const idleUsd = typeof hub?.availableUsd === "number" ? hub.availableUsd : 0
+  return { rows, idleUsd }
+}
+
+/** A Loop market's debt Spoke in the Sandbox, for the Loop page's Debt section and charts. */
+export const LOOP_DEBT_SPOKE = "loop.debtSpokeBySlug"
+
+/**
+ * The Loop Spoke a Sandbox Loop market borrows through (ledger): this market's own borrowed, and the Spoke's draw cap
+ * and utilization on the debt asset, the same figures as its row in the Hub asset's Spoke distribution.
+ */
+async function sandboxLoopDebtSpoke(slug: unknown) {
+  if (typeof slug !== "string") return null
+  const ledger = await loadLedger()
+  const loop = ledger.loops.get(slug)
+  if (!loop) return null
+  const spoke = ledger.loopSpokes.get(loop.hubSlug)?.find((line) => line.spokeKey === loop.spokeKey)
+  if (!spoke) return null
+  return {
+    name: spoke.spokeName,
+    loopBorrowedUsd: loop.borrowedUsd,
+    borrowedUsd: spoke.borrowedUsd,
+    drawCapUsd: spoke.drawCapUsd,
+    utilizationPct: spoke.utilizationPct,
+    loopMarkets: spoke.pairLabels,
+  }
+}
+
 /** Backend path (`a/b:fn`) → snapshot key (`a.b.fn`). */
 export function snapshotKey(path: string) {
   return path.replace(/[/:]/g, ".")
@@ -215,6 +395,8 @@ export function snapshotKey(path: string) {
 export function isSnapshotPath(path: string) {
   const key = snapshotKey(path)
   return (
+    key === HUB_ALLOCATION ||
+    key === LOOP_DEBT_SPOKE ||
     GLOBAL_FNS.has(key) ||
     key === LEND_APY_TAILS ||
     key in HERO_FN ||
@@ -248,6 +430,8 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
   }
 
   if (key === LEND_APY_TAILS) return loadLendTails()
+  if (key === HUB_ALLOCATION) return sandboxHubAllocation(args.slug)
+  if (key === LOOP_DEBT_SPOKE) return sandboxLoopDebtSpoke(args.slug)
 
   const heroScope = HERO_FN[key]
   if (heroScope) {

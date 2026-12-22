@@ -61,10 +61,13 @@ const NO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address
 const NO_KEY = `0x${"0".repeat(64)}` as Hex
 /** A reviewed call stands for the simulated action; nothing is ever sent to a chain. */
 const SIMULATED_DEADLINE_SECONDS = 600
-/** How long an empty Sandbox wallet is taken as not read yet. */
+/** How long a Sandbox wallet still empty once its session has hydrated is taken as not read yet. */
 const EMPTY_WALLET_WAIT_MS = 600
-/** At or above the market's maximum by less than this, a position has no leverage left to add. */
-const MAX_LEVERAGE_EPSILON = 0.005
+/**
+ * Under the market's maximum by less than this, a position has no leverage left to add: the engine stops looping 0.02
+ * short of its target (multiply-engine/formulas.ts), so a loop sent to the max lands there, and must read "at max".
+ */
+const MAX_LEVERAGE_EPSILON = 0.025
 
 export const SANDBOX_LOOP_MESSAGES = {
   aboveCurrent: "Choose a leverage above the position's current leverage.",
@@ -295,15 +298,17 @@ export function useSandboxLoopAdapter(
   const pricesKey = JSON.stringify((prices ?? []).map((row) => [row.symbol, row.priceUsd]))
   const budgetKey = multiply ? JSON.stringify(multiply.state.walletBalancesUsd?.[SANDBOX_WALLET] ?? {}) : ""
   // The engine opens on an empty wallet and fills it a moment later: until then "no loops" and "no funds" are not
-  // known, and the forms read "Open a loop" and "Swap for ETH" for a wallet that holds both. A wallet that stays empty
-  // is taken at its word after a short wait.
+  // known, and the forms read "Open a loop" and "Swap for ETH" for a wallet that holds both. The session says when
+  // the saved wallet has arrived (`isHydrated` stays false until Convex hands it over, 1.5-2 s on a cold load); a
+  // wallet still empty a short wait after that is taken at its word.
   const budgetFilled = budgetKey.length > 2
+  const hydrated = Boolean(multiply) && (multiply as { isHydrated?: boolean }).isHydrated !== false
   const [waited, setWaited] = useState(false)
   useEffect(() => {
-    if (!multiply || budgetFilled || waited) return undefined
+    if (!hydrated || budgetFilled || waited) return undefined
     const timer = setTimeout(() => setWaited(true), EMPTY_WALLET_WAIT_MS)
     return () => clearTimeout(timer)
-  }, [Boolean(multiply), budgetFilled, waited])
+  }, [hydrated, budgetFilled, waited])
   // The loops can land before the funds, which wait for the markets' prices.
   const budgetRead = budgetFilled || waited
   const walletRead = positionsKey.length > 2 || budgetRead

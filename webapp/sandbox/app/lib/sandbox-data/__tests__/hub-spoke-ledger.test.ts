@@ -1,0 +1,93 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, expect, it } from "vitest"
+import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
+import { hubSlugOf, MIN_HUB_COVER, rateAt } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
+import { SPOKE_RATE_MODELS } from "@sandbox/app/lib/sandbox-data/spoke-rate-models"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+
+/** The Sandbox Hub (Earn) and its Spokes (Borrow) tell one story: Spokes borrow what the Hub lends. */
+
+async function listRows() {
+  return (await resolveSnapshotQuery("markets:listMarketSnapshots", {})) as any[]
+}
+
+describe("Sandbox Hub / Spoke ledger", () => {
+  it("lends every borrowable asset from an Earn market, the Spokes' borrows adding up to the Hub's", async () => {
+    const rows = await listRows()
+    const lend = new Map(rows.filter((row) => row.scope === "lend").map((row) => [row.slug, row]))
+    const spokes = rows.filter((row) => row.scope === "asset")
+    const byHub = new Map<string, { borrowed: number; available: number }>()
+    // The Hub also lends to the Loop Spokes (Josue, 22 Dec): their debt counts toward its borrowed figure.
+    const allocations = await Promise.all(
+      [...lend.keys()].map(async (slug) => [slug, await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug })] as const),
+    )
+    for (const [slug, allocation] of allocations) {
+      const loopRows = ((allocation as any)?.rows ?? []).filter((row: any) => row.loop)
+      if (loopRows.length === 0) continue
+      const loopBorrowed = loopRows.reduce((total: number, row: any) => total + row.owedUsd, 0)
+      const loopAvailable = loopRows.reduce((total: number, row: any) => total + row.headroomUsd, 0)
+      byHub.set(slug, { borrowed: loopBorrowed, available: loopAvailable })
+    }
+    for (const row of spokes) {
+      const hub = hubSlugOf(row.symbol)
+      expect(lend.has(hub), `${row.slug} draws on ${hub}`).toBe(true)
+      const sum = byHub.get(hub) ?? { borrowed: 0, available: 0 }
+      byHub.set(hub, { borrowed: sum.borrowed + row.borrowedUsd, available: sum.available + row.availableUsd })
+    }
+    for (const [hub, sum] of byHub) {
+      const market = lend.get(hub)
+      expect(Math.abs(sum.borrowed - market.borrowedUsd), hub).toBeLessThanOrEqual(spokes.length)
+      expect(sum.available, hub).toBeLessThanOrEqual(market.availableUsd + spokes.length)
+    }
+  })
+
+  it("adds DAI and crvUSD Earn markets, served on their detail pages", async () => {
+    const rows = await listRows()
+    for (const slug of ["dai", "crvusd"]) {
+      const row = rows.find((entry) => entry.scope === "lend" && entry.slug === slug)
+      expect(row?.suppliedUsd).toBeGreaterThan(0)
+      const detail = await resolveSnapshotQuery("detailHydration:getLendDetail", { slug })
+      expect(detail.snapshot.slug).toBe(slug)
+      expect(detail.snapshot.suppliedUsd).toBe(row.suppliedUsd)
+    }
+  })
+
+  it("gives each Spoke its own GHO line", async () => {
+    const gho = (await listRows()).filter((row) => row.scope === "asset" && row.symbol === "GHO")
+    expect(gho.length).toBeGreaterThan(9)
+    expect(new Set(gho.map((row) => row.borrowedUsd)).size).toBe(gho.length)
+  })
+
+  it("grows a Hub market too small for its Spokes to lend at least MIN_HUB_COVER of their captured demand", async () => {
+    const gho = (await listRows()).find((row) => row.scope === "lend" && row.slug === "gho")
+    expect(gho.borrowedUsd).toBeGreaterThan(MIN_HUB_COVER * 13_000_000 * 9)
+    expect(gho.borrowedUsd / gho.suppliedUsd).toBeCloseTo(0.6723, 3)
+  })
+
+  it("reads a Spoke line's Borrow capacity as its credit line, its APR off its rate model, the same on every section", async () => {
+    const slug = "uni-v3-bluechip:usdc"
+    const row = (await listRows()).find((entry) => entry.slug === slug)
+    const detail = await resolveSnapshotQuery("detailHydration:getBorrowAssetDetail", { slug })
+    const capacity = detail.riskParameters.parameters.find((parameter: any) => parameter.id === "borrowCapacity")
+    expect(capacity.value).toBe(`$${(row.suppliedUsd / 1e6).toFixed(1)}M`)
+    expect(row.borrowAprPct).toBe(rateAt(SPOKE_RATE_MODELS[slug], row.utilizationPct))
+    expect(detail.snapshot.borrowAprPct).toBe(row.borrowAprPct)
+    expect(detail.interestRateModel.borrowAprPct).toBe(row.borrowAprPct)
+    const used = detail.risk.factors.find((factor: any) => factor.id === "capacityUsed")
+    // Borrowed over the Borrow capacity as Protocol Parameters write it ("$12.5M"): the line's utilization, near enough.
+    expect(Math.abs(Number.parseFloat(used.value) - row.utilizationPct)).toBeLessThan(1)
+  })
+})
+
+describe("Sandbox Loop max multiple", () => {
+  it("is 1 / (1 − max LTV), as on Sepolia, cut to the 0.01 step", () => {
+    for (const market of MULTIPLY_MARKET_CATALOG) {
+      const exact = 1 / (1 - market.risk.maxLtv)
+      // 1 / (1 − 0.84) is 6.25 but reads 6.2499…9 in floating point: compare within 1e-9.
+      expect(market.risk.publicMaxMultiplier).toBeLessThanOrEqual(exact + 1e-9)
+      expect(exact - market.risk.publicMaxMultiplier).toBeLessThan(0.01)
+      // The max multiple can be opened: its health factor (LT / max LTV) clears the market's minimum.
+      expect(market.risk.liquidationThreshold / market.risk.maxLtv).toBeGreaterThan(market.risk.minHealthFactor)
+    }
+  })
+})

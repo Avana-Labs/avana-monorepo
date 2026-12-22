@@ -26,7 +26,7 @@ import {
   upsertLiquidWalletBalance,
 } from "../wallet/balances"
 import { requireSandboxWallet } from "./auth"
-import { computeSwapQuoteMath, getSwapEngineAsset, isSwapPairRoutable, SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
+import { computeSwapQuoteMath, getSwapEngineAsset, isWrapPair, isSwapPairRoutable, SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
 import { tokenNotionalToUsd } from "./collateralUsd"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
 import type { Doc } from "../_generated/dataModel"
@@ -2222,6 +2222,7 @@ export const recordSwap = mutation({
         throw codedError("INSUFFICIENT_BALANCE: not enough liquid input token for this swap.")
       }
       const math = computeSwapQuoteMath({
+        wrap: isWrapPair(inputSymbol, outputSymbol),
         inputAmount: args.inputAmount,
         inputPriceUsd: inputPrice,
         outputPriceUsd: outputPrice,
@@ -2435,7 +2436,7 @@ const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "strin
  * When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures, else
  * its last starter row. `seededAt` is 0 without fixtures.
  */
-function sessionStart(transactions: ReadonlyArray<{ intentId?: string; at?: number }>) {
+export function sessionStart(transactions: ReadonlyArray<{ intentId?: string; at?: number }>) {
   const seededAt = transactions.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
   const startAt =
     seededAt ||
@@ -2454,7 +2455,7 @@ const REDEMPTION_HASH_PREFIX = "sim-redeem-"
  * The filled swap a new wallet opens with (notifications `starterHistory`: "2,500 USDC → 2,497.10 USDT", nine hours
  * before the session opened), as a stored swap row, so its Activity row opens the same receipt a swap does.
  */
-function starterSwapRow(startAt: number) {
+export function starterSwapRow(startAt: number) {
   return {
     syntheticTxHash: `${STARTER_SWAP_HASH_PREFIX}${startAt.toString(36)}`,
     at: startAt - 9 * 60 * 60 * 1000,

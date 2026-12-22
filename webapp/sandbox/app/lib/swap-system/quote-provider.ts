@@ -5,6 +5,7 @@ import {
   SWAP_PROVIDER,
   SWAP_QUOTE_TTL_MS,
   computeSwapQuoteMath,
+  isWrapPair,
 } from "@sandbox/app/lib/sandbox-engine/sandbox/swapQuoteEngine"
 
 export type SwapQuoteStatus = "idle" | "loading" | "valid" | "stale" | "expired" | "unsupported" | "error"
@@ -111,6 +112,7 @@ export class MockSwapProvider implements SwapProvider {
     }
 
     const math = computeSwapQuoteMath({
+      wrap: isWrapPair(inputAsset.symbol, outputAsset.symbol),
       inputAmount: request.inputAmount,
       inputPriceUsd: inputAsset.priceUsd,
       outputPriceUsd: outputAsset.priceUsd,

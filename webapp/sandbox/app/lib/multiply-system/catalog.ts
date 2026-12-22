@@ -7,6 +7,7 @@ import {
 import { MULTIPLY_CATALOG_LEVERAGE_SCALE } from "@sandbox/app/lib/multiply-system/leverage-limits"
 import { MULTIPLY_COLLATERAL_FACTORS } from "@sandbox/app/lib/multiply-sim"
 import { SANDBOX_BASELINE_PRICES_USD as ASSET_PRICES_USD } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
+import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
 
 type CatalogSeed = {
@@ -437,17 +438,36 @@ const CATALOG_SEEDS: CatalogSeed[] = [
   },
 ]
 
+/**
+ * A market's max multiple, as Sepolia's Loop markets define it: 1 / (1 − collateral factor), the leverage at which the
+ * debt reaches the collateral factor (73% → 3.70x, 88% → 8.33x). Cut to the slider's 0.01 step, so the largest
+ * multiple offered never sits a rounding above the market's max LTV.
+ */
+export function loopMaxMultiplier(maxLtv: number): number {
+  return Math.floor((calculateTheoreticalMaxMultiplier(maxLtv) + 1e-9) * 100) / 100
+}
+
+/** A token's price: the live quote every other surface reads, the reference price only without one. */
+function livePrice(symbol: string, reference: number): number {
+  const price = canonicalPriceUsd(symbol)
+  return price !== undefined && Number.isFinite(price) && price > 0 ? price : reference
+}
+
 function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
-  const publicMaxMultiplier = seed.publicMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE
-  const hardMaxMultiplier = seed.hardMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE
   const theoreticalMaxMultiplier = calculateTheoreticalMaxMultiplier(seed.maxLtv)
+  // The advertised max multiple is the market's own 1 / (1 − CF) (the seed's hand-set caps read 2.20x at 73%).
+  const publicMaxMultiplier = loopMaxMultiplier(seed.maxLtv) * MULTIPLY_CATALOG_LEVERAGE_SCALE
+  const hardMaxMultiplier = Math.max(seed.hardMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE, publicMaxMultiplier)
+  // At that multiple the health factor is LT / max LTV: the market's minimum sits just under it, so the max multiple
+  // offered can be opened (a 1.3 minimum blocked ETH / GHO above 2.4x).
+  const minHealthFactor = Math.min(seed.minHealthFactor, 1 + (seed.liquidationThreshold / seed.maxLtv - 1) * 0.9)
   // Use the real (un-scaled) public cap here: recommendedMaxMultiplier must not
   // exceed the leverage the action-page slider actually lets a user select
   // (resolveMultiplyMarketMaxLeverage divides the inflated catalog label back down).
   const safeMaxMultiplier = calculateSafeMaxMultiplier({
-    publicMaxMultiplier: seed.publicMaxMultiplier,
+    publicMaxMultiplier,
     theoreticalMaxMultiplier,
-    minHealthFactor: seed.minHealthFactor,
+    minHealthFactor,
     liquidationThreshold: seed.liquidationThreshold,
   })
   // Normalize the declared collateral symbol to its canonical map key so the per-token factor resolves
@@ -464,17 +484,23 @@ function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
   return {
     id: seed.id,
     rank: seed.rank,
+    // Prices read live at each use: the seed's are the reference prices (ETH at $1,934), which the Loop oracle
+    // showed while every other surface read the live quote.
     collateralAsset: {
       symbol: seed.collateral,
       name: seed.collateralName,
       apy: seed.supplyApy,
-      priceUsd: seed.collateralPriceUsd,
+      get priceUsd() {
+        return livePrice(seed.collateral, seed.collateralPriceUsd)
+      },
     },
     borrowAsset: {
       symbol: seed.borrow,
       name: seed.borrowName,
       borrowApy: seed.borrowApy,
-      priceUsd: seed.borrowPriceUsd,
+      get priceUsd() {
+        return livePrice(seed.borrow, seed.borrowPriceUsd)
+      },
     },
     risk: {
       maxLtv: seed.maxLtv,
@@ -483,7 +509,7 @@ function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
       hardMaxMultiplier,
       publicMaxMultiplier,
       recommendedMaxMultiplier: safeMaxMultiplier,
-      minHealthFactor: seed.minHealthFactor,
+      minHealthFactor,
       riskTier: seed.riskTier,
     },
     economics: {
