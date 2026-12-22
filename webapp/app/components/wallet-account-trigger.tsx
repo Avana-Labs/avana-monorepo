@@ -4,7 +4,8 @@ import { forwardRef, type ButtonHTMLAttributes } from "react"
 import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { truncateAddress, walletButtonClasses, walletGradient, type WalletControlSize } from "./wallet-control-shared"
+import { truncateAddress, walletButtonClasses, type WalletControlSize } from "./wallet-control-shared"
+import { WalletAvatar } from "./wallet-avatar"
 
 type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size: WalletControlSize
@@ -37,11 +38,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
       className={cn(chip ? classes.chip : classes.pill, className)}
       {...props}
     >
-      <span
-        aria-hidden
-        className="size-5 shrink-0 rounded-full ring-1 ring-border"
-        style={{ background: walletGradient(address) }}
-      />
+      <WalletAvatar address={address} className="size-6" />
       <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
       <ChevronDown
         aria-hidden

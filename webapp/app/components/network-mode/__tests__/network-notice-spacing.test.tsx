@@ -13,7 +13,7 @@ vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => vi.fn
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => null }))
 vi.mock("@/app/lib/web3/wallet-gate", () => ({ useOptionalWalletGate: () => ({ modalOpen: false }) }))
 
-import { NetworkNoticeSlot } from "../network-notice"
+import { NetworkNotice, NetworkNoticeSlot } from "../network-notice"
 import { NetworkModeProvider } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 
@@ -97,5 +97,40 @@ describe("the gap under the network notice", () => {
     nav.pathname = "/ask"
     renderSlot("sandbox")
     expect(screen.queryByTestId("network-notice-slot")).toBeNull()
+  })
+})
+
+// Escape that closed Settings, the language menu or the account panel also closed the strip under them.
+describe("Escape on the notice", () => {
+  const press = (init: KeyboardEventInit = {}, prevent = false) => {
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init })
+    if (prevent) event.preventDefault()
+    window.dispatchEvent(event)
+  }
+
+  it("closes the strip when nothing else is open", () => {
+    const onDismiss = vi.fn()
+    render(<NetworkNotice mode="sandbox" onDismiss={onDismiss} />)
+    press()
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves it for an Escape a popover or menu already used, an open menu, or a focused field", () => {
+    const onDismiss = vi.fn()
+    render(
+      <>
+        <NetworkNotice mode="sandbox" onDismiss={onDismiss} />
+        <input aria-label="name" />
+      </>,
+    )
+    press({}, true)
+    const menu = document.createElement("div")
+    menu.setAttribute("role", "menu")
+    document.body.append(menu)
+    press()
+    menu.remove()
+    screen.getByLabelText("name").focus()
+    press()
+    expect(onDismiss).not.toHaveBeenCalled()
   })
 })

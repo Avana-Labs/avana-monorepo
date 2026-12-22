@@ -6,6 +6,7 @@ import type { HomeMode } from "@/app/lib/home-view-model"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
 import {
+  ActionLoadingCollateralContext,
   ActionLoadingLabelContext,
   ActionSessionLoading,
   ActionSessionUnavailable,
@@ -79,8 +80,13 @@ function BorrowWorkspaceAction({ mode }: { mode: Exclude<HomeMode, "swap"> }) {
 
   // A failed read is the card's own state, not a full-page error inside the card (empty-states spec, state 5).
   if (load === "failed") return <ActionSessionUnavailable onRetry={() => setAttempt((n) => n + 1)} />
-  if (load === "loading") return <ActionSessionLoading />
+  // While the markets load, the form itself is drawn (its collateral card waits as empty boxes): a guest has no wallet
+  // to read, and the generic "Loading wallet position" card without the Collateral box showed for ~1.5 s first.
   // One instance per tab: switching tabs starts that action fresh instead of carrying the last
   // tab's amount, stage or Review screen over.
-  return <BorrowActionPageClient key={mode} kind={mode} embedded layout="home" closeHref="/" />
+  return (
+    <ActionLoadingCollateralContext.Provider value="above">
+      <BorrowActionPageClient key={mode} kind={mode} embedded layout="home" closeHref="/" />
+    </ActionLoadingCollateralContext.Provider>
+  )
 }

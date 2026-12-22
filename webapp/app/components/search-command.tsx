@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
+import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
@@ -92,7 +93,7 @@ async function getSearchResults(
       .join(" / "),
     eyebrow: "Collateral pool",
     metric: `${formatLtvPct(pool.ltv)} LTV`,
-    href: `/borrow/markets/${pool.id}`,
+    href: `/borrow/collateral/${pool.id}`,
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)
       .join(" ")}`,
@@ -128,7 +129,7 @@ async function getSearchResults(
     subtitle: `${market.asset.symbol} ${t("lending market")} / ${Math.round(market.utilization * 100)}% ${t("utilization")}`,
     eyebrow: "Lend asset",
     metric: `${formatApy(market.supplyApy * 100)} APY`,
-    href: `/lend/markets/${market.marketId}`,
+    href: `/hub/assets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: tokenVisual(market.asset.symbol),
   }))
@@ -255,6 +256,10 @@ function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
   return <Sparkles className="h-3.5 w-3.5" />
 }
 
+/** A key in the palette's footer hints. */
+const SEARCH_KEY_CLASS =
+  "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-border bg-background px-1 font-sans text-[11px] leading-none text-muted-foreground"
+
 export function SearchCommand({
   iconOnly = false,
   tone = "nav",
@@ -268,9 +273,12 @@ export function SearchCommand({
   const [open, setOpen] = useState(initialOpen)
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
+  const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
   const [results, setResults] = useState<SearchResult[] | null>(null)
   const [loadingResults, setLoadingResults] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  // The highlighted result's soft pill glides from row to row, with the pointer or the arrow keys.
+  const rowPill = useSlidingIndicator<HTMLDivElement>(open ? `${activeTab}:${query}:${activeIndex}:${results?.length ?? -1}` : null)
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
   const [recentIds, setRecentIds] = useState<string[]>([])
   useEffect(() => {
@@ -437,7 +445,10 @@ export function SearchCommand({
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={SEARCH_MODAL_CLASS}>
+        <DialogContent
+          // Opens as a plain dialog (Josue, 22 Dec: no growing-from-the-button animation on search).
+          className={SEARCH_MODAL_CLASS}
+        >
           <DialogTitle className="sr-only">{t("Explore Avana")}</DialogTitle>
           <DialogDescription className="sr-only">
             {t("Search collateral pools, assets to borrow, and assets to lend.")}
@@ -461,17 +472,25 @@ export function SearchCommand({
             />
           </div>
 
-          <div className="flex gap-1 border-b border-border px-3 py-2">
+          <div ref={tabPill.containerRef} className="relative flex gap-1 border-b border-border px-3 py-2">
+            {/* The active tab's pill slides from tab to tab. */}
+            <span
+              aria-hidden
+              className="sliding-indicator rounded-full bg-field-bottom"
+              data-instant={tabPill.instant || undefined}
+              style={tabPill.style}
+            />
             {TABS.map((tab) => {
               const isActive = tab.id === activeTab
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  data-active={isActive ? "true" : undefined}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-                    isActive ? "bg-field-bottom text-foreground" : "text-muted-foreground hover:text-foreground",
+                    "relative rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                    isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t(tab.label)}
@@ -481,10 +500,17 @@ export function SearchCommand({
           </div>
 
           <div
+            ref={rowPill.containerRef}
             id="search-command-results"
             role="listbox"
-            className="min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5"
+            className="relative min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5"
           >
+            <span
+              aria-hidden
+              className="sliding-indicator rounded-radius-md bg-field-bottom"
+              data-instant={rowPill.instant || undefined}
+              style={rowPill.style}
+            />
             {resultsPending ? (
               <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center">
                 <div>
@@ -549,10 +575,8 @@ export function SearchCommand({
                           type="button"
                           onClick={() => goToResult(result.href, result.id)}
                           onMouseMove={() => setActiveIndex(flatIndex)}
-                          className={cn(
-                            "group flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left transition-colors hover:bg-hover",
-                            isActive && "bg-field-bottom",
-                          )}
+                          style={{ ["--i" as string]: flatIndex }}
+                          className="group relative flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left"
                         >
                           <ResultIcon result={result} />
                           <span className="min-w-0 flex-1">
@@ -587,6 +611,26 @@ export function SearchCommand({
                 </p>
               </div>
             )}
+          </div>
+
+          {/* The keys, as a desktop palette shows them; touch screens have no keyboard to hint at. */}
+          <div
+            aria-hidden
+            className="flex items-center gap-4 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground max-md:hidden"
+          >
+            <span className="flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>↑</kbd>
+              <kbd className={SEARCH_KEY_CLASS}>↓</kbd>
+              {t("Navigate")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>↵</kbd>
+              {t("Select")}
+            </span>
+            <span className="ms-auto flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>Esc</kbd>
+              {t("Close")}
+            </span>
           </div>
         </DialogContent>
       </Dialog>

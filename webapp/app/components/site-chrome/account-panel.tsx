@@ -7,7 +7,8 @@ import { ActionIcon } from "@/app/components/action-icon"
 import { ArrowRight, Check, Copy, Globe2, Power } from "@/app/components/icons"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
-import { truncateAddress, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import { truncateAddress, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import { WalletAvatar } from "@/app/components/wallet-avatar"
 import { Button } from "@/components/ui/button"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -191,11 +192,7 @@ function AccountPanelBody({
           its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden
-            className="block size-8 shrink-0 rounded-full ring-1 ring-border"
-            style={{ background: walletGradient(address) }}
-          />
+          <WalletAvatar address={address} className="size-9" />
           <div className="flex min-w-0 items-center gap-0.5">
             {/* The address short and small (Josue, 5 Dec): its first and last four characters at 13px. Hovering shows it
                 whole and the copy button copies it whole; its accessible name stays the account's usual short form. */}

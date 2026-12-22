@@ -8,14 +8,9 @@ import { IconTrigger } from "./chrome-triggers"
 import { NotificationsPanel } from "./notifications-panel"
 import { useUnreadNotifications } from "./unread-notifications"
 
-/** Opens the Settings panel (the gear in the drawer goes to the alerts that drive these notifications). */
-function openSettingsPanel() {
-  document.querySelector<HTMLButtonElement>('[data-header-trigger="settings"]')?.click()
-}
-
 /**
  * The notifications drawer: on the right edge between the header and the footer, 380px wide, flat, no overlay. It
- * closes on Escape, on a click outside and from its close button.
+ * closes on Escape, on a click outside and from the bell (no close or gear icon inside it, Josue, 22 Dec).
  */
 export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
@@ -37,13 +32,7 @@ export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boo
           className="fixed bottom-8 right-0 top-12 z-40 w-[380px] max-w-[100vw] border-s border-border bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right-4 data-[state=open]:fade-in-0"
         >
           <DialogPrimitive.Title className="sr-only">{t("Notifications")}</DialogPrimitive.Title>
-          <NotificationsPanel
-            onClose={() => setOpen(false)}
-            onOpenSettings={() => {
-              setOpen(false)
-              window.setTimeout(openSettingsPanel, 0)
-            }}
-          />
+          <NotificationsPanel onClose={() => setOpen(false)} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

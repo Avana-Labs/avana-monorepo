@@ -182,6 +182,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     }, 260)
   }
   const selectorSheet = useSheetDrag(closeSelectorSheet)
+  // The menu itself is a bottom sheet: dragged down past its grabber's threshold, it closes.
+  const menuSheet = useSheetDrag(() => onCloseRef.current())
 
   // The rows' icons are always cyan and never sit on a box; on hover (a pointer, not a tap) they move as the desktop
   // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
@@ -224,10 +226,10 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                   prefetch={prefetchNavigation(link.href)}
                   {...intentPrefetch(link.href)}
                   onClick={onClose}
-                  className="flex items-end justify-between gap-5 py-3"
+                  className="flex items-end justify-between gap-5 py-2.5"
                 >
                   <span
-                    className={`text-[clamp(1.5rem,6.1vw,2.1rem)] font-normal leading-[1.04] tracking-[-0.04em] ${
+                    className={`text-[clamp(1.4rem,5.6vw,1.85rem)] font-normal leading-[1.04] tracking-[-0.04em] ${
                       isActive ? "text-foreground" : "text-foreground"
                     }`}
                   >
@@ -245,7 +247,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           })}
         </ol>
 
-        <ul className="mt-8 space-y-5">
+        <ul className="mt-6 space-y-5">
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length)}>
             <button type="button" onClick={() => setView("notifications")} className={rootSettingsButtonClass}>
               <span className={rootSettingsLabelClass}>
@@ -417,7 +419,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       <button
         ref={menuButtonRef}
         type="button"
-        className="inline-flex h-10 w-10 items-center justify-center text-[#01AACF] transition hover:text-[#01AACF]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
+        className="inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
         aria-label={t("Toggle menu")}
         aria-expanded={open}
         aria-controls="mobile-site-nav"
@@ -436,21 +438,45 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
       {renderMenu ? (
         <div
-          className={`fixed inset-x-0 bottom-0 top-14 z-[60] bg-background text-foreground transition-opacity duration-300 ease-out xl:hidden ${
-            isVisible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+          className={`fixed inset-x-0 bottom-0 top-14 z-[60] text-foreground xl:hidden ${
+            isVisible ? "pointer-events-auto" : "pointer-events-none"
           }`}
           role="dialog"
           aria-label={t("Mobile menu")}
         >
-          <nav
-            id="mobile-site-nav"
-            aria-label={t("Mobile navigation")}
-            className={`h-full overflow-y-auto px-4 pb-10 pt-10 transition-all duration-300 ease-out sm:px-6 ${
-              isVisible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
-            } ${isSelectorSheetOpen ? "pointer-events-none opacity-35 blur-[1px]" : ""}`}
+          {/* The page stays in view behind a scrim, under the live header; a tap on it closes the menu. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t("Close menu")}
+            onClick={onClose}
+            className={`absolute inset-0 ${OVERLAY_SCRIM_CLASS} transition-opacity duration-300 ease-out ${
+              isVisible ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          {/* The menu rises from the bottom as a sheet, with a grabber to drag it closed. */}
+          <div
+            ref={(node) => {
+              menuSheet.sheetRef.current = node
+            }}
+            data-mobile-menu-sheet=""
+            className={`mobile-menu-sheet absolute inset-x-0 bottom-0 flex max-h-full flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_48px_rgba(15,23,42,0.18)] sm:inset-x-3 ${
+              menuSheet.dragging ? "mobile-menu-sheet-dragging" : ""
+            }`}
+            data-shown={isVisible ? "true" : "false"}
+            style={menuSheet.style}
           >
-            {renderRootMenu()}
-          </nav>
+            <SheetHandle className="absolute inset-x-0 top-0 z-10" {...menuSheet.handleProps} />
+            <nav
+              id="mobile-site-nav"
+              aria-label={t("Mobile navigation")}
+              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-7 transition-[opacity,filter] duration-300 ease-out sm:px-6 ${
+                isSelectorSheetOpen ? "pointer-events-none opacity-35 blur-[1px]" : ""
+              }`}
+            >
+              {renderRootMenu()}
+            </nav>
+          </div>
 
           {view === "language" ? renderLanguageList() : null}
           {view === "currency" ? renderCurrencyList() : null}

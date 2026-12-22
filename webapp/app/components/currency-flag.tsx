@@ -1,5 +1,6 @@
 "use client"
 
+import { useId } from "react"
 import type { CurrencyCode } from "./display-preferences"
 
 type CurrencyFlagProps = {
@@ -8,14 +9,16 @@ type CurrencyFlagProps = {
 }
 
 export function CurrencyFlag({ code, className = "h-6 w-6" }: CurrencyFlagProps) {
+  // Its own clip id: the same flag drawn twice on a page (currency and language menus) must not share one.
+  const clip = `flag-${code}-${useId().replace(/:/g, "")}`
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <defs>
-        <clipPath id={`flag-${code}`}>
+        <clipPath id={clip}>
           <circle cx="12" cy="12" r="10" />
         </clipPath>
       </defs>
-      <g clipPath={`url(#flag-${code})`}>
+      <g clipPath={`url(#${clip})`}>
         {code === "USD" ? <UsdFlag /> : null}
         {code === "ARS" ? <ArsFlag /> : null}
         {code === "AUD" ? <AudFlag /> : null}
@@ -31,7 +34,9 @@ export function CurrencyFlag({ code, className = "h-6 w-6" }: CurrencyFlagProps)
         {code === "JPY" ? <JpyFlag /> : null}
         {code === "KRW" ? <KrwFlag /> : null}
       </g>
-      <circle cx="12" cy="12" r="10" fill="none" stroke="rgba(15,23,42,0.08)" />
+      {/* An outline strong enough that the white flags (Japan, Korea, Indonesia's lower half) keep their round
+          shape on a white menu. */}
+      <circle cx="12" cy="12" r="10" fill="none" className="stroke-black/20 dark:stroke-white/15" strokeWidth="1" />
     </svg>
   )
 }
@@ -195,12 +200,23 @@ function JpyFlag() {
 }
 
 function KrwFlag() {
+  // The taegeuk (red above, blue below, joined by an S) and a trigram at each corner, turned along the diagonals.
+  const bars = (x: number, y: number, angle: number) => (
+    <g transform={`rotate(${angle} ${x} ${y})`} stroke="#111827" strokeWidth="0.9" strokeLinecap="butt">
+      <path d={`M${x - 2} ${y - 1.3}h4M${x - 2} ${y}h4M${x - 2} ${y + 1.3}h4`} />
+    </g>
+  )
   return (
     <>
       <rect width="24" height="24" fill="#fff" />
-      <path d="M12 8a4 4 0 0 1 0 8 4 4 0 0 0 0-8z" fill="#d62839" />
-      <path d="M12 16a4 4 0 0 1 0-8 4 4 0 0 0 0 8z" fill="#2563eb" />
-      <path d="M5 7h3M5.5 8.3h3M16 15.7h3M15.5 17h3" stroke="#111827" strokeWidth="1" strokeLinecap="round" />
+      <path d="M8 12a4 4 0 0 1 8 0z" fill="#cd2e3a" />
+      <path d="M8 12a4 4 0 0 0 8 0z" fill="#0047a0" />
+      <circle cx="10" cy="12" r="2" fill="#cd2e3a" />
+      <circle cx="14" cy="12" r="2" fill="#0047a0" />
+      {bars(6.2, 6.6, -55)}
+      {bars(17.8, 6.6, 55)}
+      {bars(6.2, 17.4, 55)}
+      {bars(17.8, 17.4, -55)}
     </>
   )
 }

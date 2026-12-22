@@ -29,7 +29,11 @@ export const POSITION_ALERT_PRESETS = [
 ] as const
 
 /** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */
+/** Past this many characters a name takes the short "Hi, {name}" instead of "Good morning, {name}". */
+export const LONG_GREETING_NAME = 14
+
 export function greeting(name: string | null, hour: number, t: T): string {
+  if (name && name.length > LONG_GREETING_NAME) return fill(t("Hi, {name}"), { name })
   const part = dayPartFromLocalHour(hour)
   const evening = part === "evening" || part === "late"
   const morning = part === "morning"
@@ -84,7 +88,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "health-low":
       return {
         title: t("Below your alert level"),
-        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 1.5) }),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 2) }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "warning",
       }
@@ -216,3 +220,23 @@ export const DIGEST_PHRASES = [
   "Liquidation {hf}",
   "Your alert",
 ] as const
+
+/** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */
+export const WATCH_MARGIN = 1.1
+/** Things to watch stays short: the positions nearest their alert, then the rest (offers, rate moves). */
+export const WATCH_LIMIT = 3
+
+/**
+ * Things to watch, quiet (Josue, 22 Dec: it listed every pool): only positions drifting toward their own alert level,
+ * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
+ */
+export function watchItems(watch: readonly DigestItem[]): DigestItem[] {
+  const near = watch.filter(
+    (item) =>
+      item.kind !== "position" ||
+      (typeof item.healthFactor === "number" && item.healthFactor < (item.alertBelow ?? 2) * WATCH_MARGIN),
+  )
+  const positions = near.filter((item) => item.kind === "position")
+  const others = near.filter((item) => item.kind !== "position")
+  return [...positions, ...others].slice(0, WATCH_LIMIT)
+}

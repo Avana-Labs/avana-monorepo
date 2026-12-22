@@ -55,7 +55,7 @@ afterEach(() => {
 const page = <div data-testid="page" />
 
 describe("OnboardingGate for guests", () => {
-  it.each(["/", "/borrow", "/lend/markets/usdc", "/swap", "/support-center"])(
+  it.each(["/", "/borrow", "/hub/assets/usdc", "/swap", "/support-center"])(
     "renders %s for a guest",
     (pathname) => {
       state.pathname = pathname

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation"
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react"
-import { Check, LoaderCircle, X } from "@/app/components/icons"
+import { LoaderCircle, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { lastLpLine, useLpGreeting } from "@/app/lib/onboarding/last-lp-line"
@@ -15,6 +15,7 @@ import {
   type TestnetFunding,
 } from "@/app/lib/onboarding/testnet-funding"
 import { cn } from "@/lib/utils"
+import { DrawnCheck } from "@/app/components/motion/drawn-check"
 
 /** How long the "funds are in your wallet" and "no faucet" notes stay before they close themselves. */
 export const FUNDING_NOTE_MS = 8_000
@@ -69,9 +70,14 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
       {funding.status === "funding" ? (
         <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" />
       ) : funding.status === "funded" ? (
-        <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-500" strokeWidth={2.75} />
+        <span className="check-pop inline-flex" data-checked="true">
+          <DrawnCheck drawn drawIn className="size-4 shrink-0 text-brand" strokeWidth={2.75} />
+        </span>
       ) : null}
-      <p className="min-w-0 flex-1 text-[14px] leading-5 text-foreground">{message}</p>
+      {/* Each new status line rises in out of a blur. */}
+      <p key={message} className="text-swap-in min-w-0 flex-1 text-[14px] leading-5 text-foreground">
+        {message}
+      </p>
       {funding.status === "failed" ? (
         <button
           type="button"
@@ -128,7 +134,7 @@ export function TestnetFundingToast() {
       data-testid="testnet-funding-toast"
       data-state={funding.status}
       // Under the header, never over a card's buttons, which sit at the bottom of the card and the screen.
-      className="fixed inset-x-4 top-20 z-[60] rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
+      className="toast-in fixed inset-x-4 top-20 z-[60] rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
     >
       <FundingStatusLine funding={funding} />
     </div>

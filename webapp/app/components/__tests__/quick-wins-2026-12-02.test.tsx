@@ -60,10 +60,10 @@ describe("labels (Josue, 2 Dec 2026)", () => {
     expect(container.textContent).not.toMatch(/deposit-weighted/)
   })
 
-  it("calls Umbrella's total Net Value", () => {
+  it("calls Umbrella's total Net value", () => {
     const { container } = render(<UmbrellaHero />)
     // The desktop row and a phone's large figure (C27) both carry the label.
-    expect(screen.getAllByText("Net Value").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Net value").length).toBeGreaterThan(0)
     expect(container.textContent).not.toMatch(/Total position value/)
   })
 })

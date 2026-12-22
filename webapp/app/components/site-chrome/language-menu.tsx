@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Check, GlobeOutline } from "@/app/components/icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
+import { LanguageFlag } from "@/app/components/language-flag"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, HEADER_PANEL_ITEM_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
@@ -51,7 +52,10 @@ export function LanguageMenu({ initialOpen = false }: { initialOpen?: boolean })
             className={cn(HEADER_PANEL_ITEM_CLASS, "justify-between")}
             onSelect={() => setLanguage(option.code)}
           >
-            <span lang={option.code.toLowerCase()}>{LANGUAGE_NATIVE_NAMES[option.code]}</span>
+            <span className="flex items-center gap-2.5">
+              <LanguageFlag code={option.code} className="size-4 shrink-0" />
+              <span lang={option.code.toLowerCase()}>{LANGUAGE_NATIVE_NAMES[option.code]}</span>
+            </span>
             {option.code === language ? <Check className="text-brand" aria-label={t("Selected")} /> : null}
           </DropdownMenuItem>
         ))}

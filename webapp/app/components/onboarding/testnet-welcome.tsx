@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
+import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import Link from "next/link"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
@@ -565,7 +566,11 @@ export function TestnetWelcome({
           data-testid="onboarding-button"
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
-          onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
+          onClick={(event) => {
+            // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec).
+            if (!failure) void playDistortionWave(event.currentTarget)
+            ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
+          }}
         >
           {noFaucet
             ? t("No faucet here")

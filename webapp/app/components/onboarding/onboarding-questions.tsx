@@ -1,6 +1,7 @@
 "use client"
 
 /* eslint-disable @next/next/no-img-element -- small local logos at fixed boxes, as the onboarding card's token icons */
+import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { useState } from "react"
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
@@ -124,7 +125,11 @@ function StepActions({
   const { t } = useTranslation()
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
-      <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={onContinue} type="button">
+      <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={(event) => {
+          // Each step hands over to the next inside the cyan wave (Josue, 22 Dec).
+          void playDistortionWave(event.currentTarget)
+          onContinue()
+        }} type="button">
         {saving ? <LoaderCircle className="me-2 size-4 animate-spin" /> : null}
         {t("Continue")}
       </button>

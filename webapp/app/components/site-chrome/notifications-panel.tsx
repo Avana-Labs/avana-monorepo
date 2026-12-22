@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
-import { Settings, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { NotificationIcon } from "@/app/components/notification-icon"
@@ -19,8 +18,10 @@ import {
   iconRowOf,
   itemCopy,
   POSITION_ALERT_PRESETS,
+  watchItems,
   type DigestItem,
 } from "./notification-digest"
+import { usePublishedPortfolioBrief, withPortfolioBrief } from "@/app/portfolio-2/portfolio-brief"
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
 
@@ -137,7 +138,7 @@ function ItemRow({
                 onClick={onToggle}
                 className="block w-full rounded-md text-start focus-visible:outline-2 focus-visible:outline-brand"
               >
-                <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 1.5} t={t} />
+                <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 2} t={t} />
               </button>
               {expanded && onSetAlert && item.positionKey ? (
                 <div id={`alert-level-${item.id}`} className="mt-2 flex items-center justify-between gap-2">
@@ -191,16 +192,21 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  */
 export function NotificationsPanel({
   onClose,
-  onOpenSettings,
   showHeader = true,
 }: {
   onClose: () => void
-  onOpenSettings?: () => void
   /** The mobile sheet has its own title and back button. */
   showHeader?: boolean
 }) {
   const { t } = useTranslation()
-  const { wallet, digest, quota, setPositionAlert, previewCritical } = useNotificationDigest()
+  const { wallet, digest: readDigest, quota, setPositionAlert, previewCritical } = useNotificationDigest()
+  // The brief's earnings and best performer as the Portfolio shows them, where its sessions publish them (the
+  // Sandbox): its engine's digest priced loops from another catalog (9.39% beside the Loop tab's 25.59%).
+  const portfolioBrief = usePublishedPortfolioBrief()
+  const digest = useMemo(() => {
+    if (!readDigest || portfolioBrief === null) return readDigest
+    return portfolioBrief === "pending" ? undefined : withPortfolioBrief(readDigest, portfolioBrief)
+  }, [portfolioBrief, readDigest])
   const push = usePushNotifications(wallet)
   const formatters = useDigestFormatters()
   const [hour, setHour] = useState<number | null>(null)
@@ -211,34 +217,18 @@ export function NotificationsPanel({
   const toggle = (id: string) => setOpenAlert((current) => (current === id ? null : id))
   const lines = digest ? briefLines(digest, t, formatters) : []
   const needs = digest?.needs ?? []
-  const watch = digest?.watch ?? []
+  const watch = watchItems(digest?.watch ?? [])
   const quiet = needs.length === 0
 
   return (
     <div className="flex h-full flex-col">
-      <div className={cn("flex items-center justify-between gap-3 px-4 pb-2 pt-4", !showHeader && "hidden")}>
-        <h2 className="text-[16px] font-medium text-foreground">{t("Notifications")}</h2>
-        <div className="flex items-center gap-1">
-          {onOpenSettings ? (
-            <button
-              type="button"
-              aria-label={t("Notification settings")}
-              title={t("Notification settings")}
-              onClick={onOpenSettings}
-              className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-            >
-              <Settings className="size-4" />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label={t("Close")}
-            onClick={onClose}
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+      {/* The greeting is the drawer's title (Josue, 22 Dec); the dialog keeps "Notifications" as its name. No gear or
+          close icon beside it (Josue, 22 Dec): the drawer closes on Escape or a click outside, and the settings live in
+          the header. It sits a little lower so the greeting isn't pressed to the top. */}
+      <div className={cn("flex items-center justify-between gap-3 px-4 pb-2 pt-7", !showHeader && "hidden")}>
+        <h2 data-testid="notifications-title" className="min-w-0 truncate text-[18px] font-medium leading-tight text-foreground">
+          {hour === null ? "\u00a0" : greeting(digest?.name ?? null, hour, t)}
+        </h2>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -253,16 +243,19 @@ export function NotificationsPanel({
           </p>
         ) : (
           <>
-            <div data-testid="notifications-brief" className="px-4 pb-4 pt-2">
-              <p className="mb-0 text-[18px] font-medium leading-tight text-foreground">
-                {hour === null ? "\u00a0" : greeting(digest?.name ?? null, hour, t)}
-              </p>
-              {lines.map((line) => (
-                <p key={line} className="mb-0 mt-1.5 text-[13px] leading-snug text-muted-foreground">
+            <div data-testid="notifications-brief" className={cn("px-4 pb-4", showHeader ? "pt-0" : "pt-2")}>
+              {/* The phone's sheet has its own title, so the greeting leads the brief there. */}
+              {showHeader ? null : (
+                <p className="mb-1.5 text-[18px] font-medium leading-tight text-foreground">
+                  {hour === null ? "\u00a0" : greeting(digest?.name ?? null, hour, t)}
+                </p>
+              )}
+              {lines.map((line, index) => (
+                <p key={line} className={cn("mb-0 text-[13px] leading-snug text-muted-foreground", index > 0 && "mt-1.5")}>
                   {line}
                 </p>
               ))}
-              {quiet ? <p className="mb-0 mt-1.5 text-[13px] leading-snug text-foreground">{t("Nothing needs you right now.")}</p> : null}
+              {quiet ? <p className={cn("mb-0 text-[13px] leading-snug text-foreground", lines.length > 0 && "mt-1.5")}>{t("Nothing needs you right now.")}</p> : null}
               {quota ? (
                 <p className="mb-0 mt-3 text-[12px] text-muted-foreground">
                   {fill(t("{left} of {limit} Ask AI questions left today."), {

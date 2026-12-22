@@ -20,7 +20,7 @@ vi.mock("@/app/components/site-chrome/push-notifications", () => ({
   usePushNotifications: () => ({ supported: false, state: "idle", enable: vi.fn() }),
 }))
 
-const BRIEF: Digest["brief"] = { periodMs: 86_400_000, netValueUsd: null, changeUsd: null, earnedUsd: 4.2, best: { subject: "USDC", apyPct: 5.1, href: "/lend/markets/usdc" }, rateMoves: [] }
+const BRIEF: Digest["brief"] = { periodMs: 86_400_000, netValueUsd: null, changeUsd: null, earnedUsd: 4.2, best: { subject: "USDC", apyPct: 5.1, href: "/hub/assets/usdc" }, rateMoves: [] }
 
 afterEach(() => cleanup())
 
@@ -30,21 +30,22 @@ describe("NotificationsPanel", () => {
       name: "Josue",
       brief: BRIEF,
       needs: [
-        { id: "liquidation-risk:market:wbtc-usdc", kind: "liquidation-risk", urgency: 100, subject: "WBTC/USDC", href: "/borrow/markets/wbtc-usdc", at: 1, healthFactor: 1.04, alertBelow: 1.5, positionKey: "market:wbtc-usdc" },
+        { id: "liquidation-risk:market:wbtc-usdc", kind: "liquidation-risk", urgency: 100, subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", at: 1, healthFactor: 1.04, alertBelow: 1.5, positionKey: "market:wbtc-usdc" },
         { id: "tx-failed:1", kind: "tx-failed", urgency: 50, subject: "", href: "/transactions/0xabc", at: 1 },
       ],
-      watch: [{ id: "earn-idle:usdt", kind: "earn-idle", urgency: 25, subject: "USDT", href: "/lend/markets/usdt", at: 1, amountUsd: 900, ratePct: 4 }],
+      watch: [{ id: "earn-idle:usdt", kind: "earn-idle", urgency: 25, subject: "USDT", href: "/hub/assets/usdt", at: 1, amountUsd: 900, ratePct: 4 }],
       critical: null,
     }
     render(<NotificationsPanel onClose={() => {}} />)
-    expect(screen.getByTestId("notifications-brief").textContent).toMatch(/Josue/)
+    // The greeting is the drawer's title now (Josue, 22 Dec), not a line in the brief.
+    expect(screen.getByTestId("notifications-title").textContent).toMatch(/Josue/)
     expect(screen.getByText("USDC is your best performer at 5.10% APY.")).toBeTruthy()
     expect(screen.getByText("17 of 20 Ask AI questions left today.")).toBeTruthy()
     const items = screen.getAllByRole("listitem")
     expect(items).toHaveLength(3)
-    expect(within(items[0]!).getByRole("link", { name: "Repay now" }).getAttribute("href")).toBe("/borrow/markets/wbtc-usdc")
+    expect(within(items[0]!).getByRole("link", { name: "Repay now" }).getAttribute("href")).toBe("/borrow/collateral/wbtc-usdc")
     expect(within(items[1]!).getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/transactions/0xabc")
-    expect(within(items[2]!).getByRole("link", { name: "Supply now" }).getAttribute("href")).toBe("/lend/markets/usdt")
+    expect(within(items[2]!).getByRole("link", { name: "Supply now" }).getAttribute("href")).toBe("/hub/assets/usdt")
     expect(within(items[0]!).queryAllByRole("radio")).toHaveLength(0)
     const toggle = within(items[0]!).getByRole("button", { name: "Alert me below" })
     expect(toggle.getAttribute("aria-expanded")).toBe("false")

@@ -80,6 +80,7 @@ describe("account trigger", () => {
     expect(classes(trigger)).toEqual(expect.arrayContaining(WALLET_TRIGGER_WIDTH.desktop.split(" ")))
     const parts = [...trigger.children]
     expect(parts).toHaveLength(3)
+    expect(parts[0]).toHaveAttribute("data-testid", "wallet-avatar")
     expect(parts[1]).toHaveTextContent(TRIGGER_SHORT)
     expect(parts[2]).toHaveAttribute("data-account-chevron")
     expect(classes(parts[2]!)).toEqual(expect.arrayContaining(["size-3", "group-data-[state=open]/account:rotate-180"]))

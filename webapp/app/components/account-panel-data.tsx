@@ -61,12 +61,14 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
     const parsed = JSON.parse(raw) as { wallet?: unknown; at?: unknown; figures?: Partial<HistoryFigures> }
     const figures = parsed.figures
     if (parsed.wallet !== walletId || typeof parsed.at !== "number" || !figures) return null
-    const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = figures
+    const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd } = figures
     if (
       ![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))
     ) {
       return null
     }
+    // Pledged and staked shape the seeded net value too: read them as Portfolio does, so both draw the same line.
+    const kept = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0
     return {
       at: parsed.at,
       figures: {
@@ -75,6 +77,8 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
         borrowedUsd: borrowedUsd ?? 0,
         lowestHealthFactor:
           typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
+        ...(kept(pledgedUsd) ? { pledgedUsd } : {}),
+        ...(kept(stakedUsd) ? { stakedUsd } : {}),
       },
     }
   } catch {

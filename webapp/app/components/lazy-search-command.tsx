@@ -4,7 +4,11 @@ import { useEffect, useState, type ComponentType } from "react"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 
-type SearchComponent = ComponentType<{ iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean }>
+type SearchComponent = ComponentType<{
+  iconOnly?: boolean
+  tone?: "nav" | "brand" | "header"
+  initialOpen?: boolean
+}>
 let searchPromise: Promise<SearchComponent> | null = null
 const loadSearchCommand = () => {
   searchPromise ??= import("./search-command").then((mod) => mod.SearchCommand)
@@ -34,7 +38,14 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   }, [requested])
 
   if (Loaded) return <Loaded iconOnly={iconOnly} tone={tone} initialOpen />
-  return <SearchTrigger iconOnly={iconOnly} tone={tone} onIntent={() => void loadSearchCommand()} onClick={request} />
+  return (
+    <SearchTrigger
+      iconOnly={iconOnly}
+      tone={tone}
+      onIntent={() => void loadSearchCommand()}
+      onClick={request}
+    />
+  )
 }
 
 /** The full search trigger. In the desktop header (`tone="header"`) it is a field that turns into the icon when the header is narrow. */
