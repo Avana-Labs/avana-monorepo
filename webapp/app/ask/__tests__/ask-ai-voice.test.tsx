@@ -9,7 +9,7 @@ vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => (backend
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
 import { useState } from "react"
-import { AskAIVoiceBar, AskAIVoiceButton, joinText, transcriptOf, useVoiceInput, voiceErrorOf } from "../components/ask-ai-voice"
+import { AskAIVoiceBar, AskAIVoiceButton, avanaWords, joinText, transcriptOf, useVoiceInput, voiceErrorOf } from "../components/ask-ai-voice"
 
 function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?: (t: string) => void }) {
   const [value, setValue] = useState(initial)
@@ -71,10 +71,24 @@ afterEach(() => {
 })
 
 describe("Ask AI voice", () => {
+  it.each([
+    ["can I borrow 10 u s d c on ave", "can I borrow 10 USDC on Aave"],
+    ["pledge my lp on uni swap and stake gho in umbrella", "pledge my LP on Uniswap and stake GHO in Umbrella"],
+    ["what is the apy of U.S.D.T. on havana", "what is the APY of USDT on Avana"],
+    ["which lps can I pledge for dai or eth.", "which LPs can I pledge for DAI or ETH."],
+    ["a a v e and w e t h on sepolia", "Aave and WETH on Sepolia"],
+    // Everyday words that only look like them are left alone.
+    ["help me save on the avenue, I used to go", "help me save on the avenue, I used to go"],
+  ])("writes %j as %j", (heard, written) => {
+    expect(avanaWords(heard)).toBe(written)
+    expect(avanaWords(written)).toBe(written)
+  })
+
   it("helpers join, read and map errors", () => {
     expect(joinText("hi", "there")).toBe("hi there")
     expect(joinText("", "there")).toBe("there")
     expect(transcriptOf([result("borrow", true), result(" 100 GHO", false)] as never)).toBe("borrow 100 GHO")
+    expect(transcriptOf([result("supply u s d c on", true), result(" ave", false)] as never)).toBe("supply USDC on Aave")
     expect(voiceErrorOf("not-allowed")).toBe("blocked")
     expect(voiceErrorOf("no-speech")).toBe("silent")
     expect(voiceErrorOf("aborted")).toBeNull()

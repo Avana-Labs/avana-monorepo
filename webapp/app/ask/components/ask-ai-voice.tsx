@@ -156,13 +156,36 @@ async function toBase64(blob: Blob): Promise<string> {
   return btoa(binary)
 }
 
+/** A ticker as the browser hears it: whole ("usdc") or letter by letter ("u s d c", "U.S.D.C."). */
+const spelled = (word: string) => `\\b(?:${word}|${[...word].join("(?:\\. ?| )")}\\.?)(?!\\w)`
+
+/** Avana's words as a general speech service writes them, and how they are written (Josue, 21 Dec: "ave" for Aave). */
+const SPOKEN_WORDS: Array<[RegExp, string]> = [
+  [/\b(?:aave|a(?:\. ?| )a(?:\. ?| )v(?:\. ?| )e\.?|ave|ah ?vay|ah ?veh)(?!\w)/gi, "Aave"],
+  [/\b(?:avana|havana|avanna|a vana)(?!\w)/gi, "Avana"],
+  [/\buni ?swap(?!\w)/gi, "Uniswap"],
+  [/\bumbrella(?!\w)/gi, "Umbrella"],
+  [/\bsepolia(?!\w)/gi, "Sepolia"],
+  [/\b(?:lp|l(?:\. ?| )p\.?)(s?)(?!\w)/gi, "LP$1"],
+  ...["USDC", "USDT", "USDe", "USDS", "DAI", "GHO", "WETH", "ETH", "WBTC", "APY", "APR", "LTV"].map(
+    (ticker): [RegExp, string] => [new RegExp(spelled(ticker.toLowerCase()), "gi"), ticker],
+  ),
+]
+
+/** The words the browser heard, with Avana's own names and tickers written the way the app writes them. */
+export function avanaWords(heard: string): string {
+  return SPOKEN_WORDS.reduce((text, [said, written]) => text.replace(said, written), heard)
+}
+
 /** All transcript text so far, finals and the live interim tail, in order. */
 export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
-  return Array.from(results)
-    .map((r) => r[0]?.transcript ?? "")
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
+  return avanaWords(
+    Array.from(results)
+      .map((r) => r[0]?.transcript ?? "")
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
 }
 
 /** Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella). Null on any failure. */
