@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { CurrencyDisplayBoundary } from "../currency-display-boundary"
 import { applyLiveRates } from "@/app/lib/currency/rates"
 
-const preferences = vi.hoisted(() => ({ currency: "USD", ratesVersion: 0 }))
+const preferences = vi.hoisted(() => ({ currency: "USD", ratesVersion: 0, language: "EN" }))
 vi.mock("../display-preferences", () => ({ useLocaleDisplayPreferences: () => preferences }))
 afterEach(() => {
   cleanup()
   preferences.currency = "USD"
   preferences.ratesVersion = 0
+  preferences.language = "EN"
 })
 
 function Draft() {
@@ -46,6 +47,17 @@ describe("currency page lifetime", () => {
 
     applyLiveRates({ EUR: 0.95 })
     preferences.ratesVersion++
+    rerender(<Page />)
+    expect(screen.getByLabelText("Draft")).toHaveValue("")
+  })
+
+  // Run 9: a figure a table memoised kept its English digits after a switch to French ("$78.1K" beside "$435,3M").
+  it("rebuilds module-based displays after changing language", () => {
+    const { rerender } = render(<Page />)
+    fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "100" } })
+    rerender(<Page />)
+    expect(screen.getByLabelText("Draft")).toHaveValue("100")
+    preferences.language = "FR"
     rerender(<Page />)
     expect(screen.getByLabelText("Draft")).toHaveValue("")
   })
