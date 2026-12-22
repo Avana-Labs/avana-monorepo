@@ -129,13 +129,16 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   // reads again when they land (17 Dec: the card said "No LP", then "Pledge LP" four seconds later).
   useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
+  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another
+  // kind of session only, never for a new adapter (S7-110: the loops blinked to "Open a loop" and back).
+  const simulated = Boolean(injected)
   useEffect(() => {
     // The positions this device last read stand in until the chain answers. An empty copy says nothing: a loop may
     // have been opened since, so "No open loops" waits for the chain.
-    const copy = injected || !isAddress(walletId) ? null : readDeviceCopy<LoopPosition[]>(DEVICE_COPY, walletId)
+    const copy = simulated || !isAddress(walletId) ? null : readDeviceCopy<LoopPosition[]>(DEVICE_COPY, walletId)
     setPositions(copy ?? [])
     setPositionsLoaded(Boolean(copy?.length))
-  }, [injected, walletId])
+  }, [simulated, walletId])
 
   useEffect(() => {
     // A guest (no wallet address) has no positions: done at once, so the actions show the Get Started state

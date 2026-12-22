@@ -619,7 +619,8 @@ export function useUmbrellaSession({
   useEffect(() => {
     if (remoteState !== undefined) {
       remoteSettledRef.current = true
-      setIsHydrated(true)
+      // With the state itself (below), so "hydrated" never arrives a render before the balances it speaks for.
+      startTransition(() => setIsHydrated(true))
     } else if (!persistState && !expectsRemoteState) {
       remoteSettledRef.current = false
       setIsHydrated(true)
