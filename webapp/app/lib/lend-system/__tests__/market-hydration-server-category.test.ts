@@ -2,19 +2,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const queries: Record<string, unknown> = {}
 
-vi.mock("convex/browser", () => ({
-  ConvexHttpClient: class {
-    async query(ref: unknown) {
-      return queries[String((ref as { _name?: string })?._name ?? ref)]
-    }
-  },
-}))
-vi.mock("@/convex/_generated/api", () => ({
-  api: {
-    markets: { listLendMarketSnapshots: { _name: "lend" } },
-    prices: { getPriceSnapshot: { _name: "prices" } },
-  },
-}))
+vi.mock("convex/browser", async () => {
+  const { getFunctionName } = await import("convex/server")
+  return {
+    ConvexHttpClient: class {
+      async query(ref: unknown) {
+        return queries[getFunctionName(ref as never)]
+      }
+    },
+  }
+})
+// Real function references: the server's shared reader keys each read on its function's name.
+vi.mock("@/convex/_generated/api", async () => {
+  const { makeFunctionReference } = await import("convex/server")
+  return {
+    api: {
+      markets: { listLendMarketSnapshots: makeFunctionReference<"query">("lend") },
+      prices: { getPriceSnapshot: makeFunctionReference<"query">("prices") },
+    },
+  }
+})
 
 describe("fetchLendMarketSnapshots", () => {
   beforeEach(() => {

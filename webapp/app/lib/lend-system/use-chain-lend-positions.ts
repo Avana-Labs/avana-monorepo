@@ -97,6 +97,11 @@ export function useChainLendPositions(walletId: string) {
     basis.current = { wallet, cursors }
     // The last principal stands until the new one is known: it counts only while its shares are the chain's.
     if (principal.current?.wallet !== wallet) principal.current = { wallet, value: readBasisCopy(wallet) }
+    // COST: this device already added up every lend action the wallet's recent activity names, so the history is not
+    // read again. It was read in full on every page load (an action per chain per page of 100 records, each with a
+    // rate-limit write); now it is read once per device and again only after a new supply or withdrawal.
+    const known = readBasisKeys(wallet)
+    if (principal.current.value && known && latestLendKeys.split(",").every((key) => !key || known.has(key))) return
     const allDone = () => [...cursors.values()].every((cursor) => cursor.done)
     const again = () => {
       clearTimeout(timer)
@@ -124,7 +129,7 @@ export function useChainLendPositions(walletId: string) {
             wallet,
             value: { units: lendPrincipal(wallet, history, hubAssets), shares: lendHistoryShares(wallet, history) },
           }
-          saveDeviceCopy(BASIS_COPY, wallet, { ...principal.current.value, shares: [...principal.current.value!.shares] })
+          saveDeviceCopy(BASIS_COPY, wallet, { ...principal.current.value, shares: [...principal.current.value!.shares], keys: [...keys] })
           redraw.current?.()
         } else {
           // The recent index and archive can catch up on different ticks. Resume from their shared head.
@@ -241,6 +246,12 @@ export function useChainLendPositions(walletId: string) {
 
 /** What the wallet put in per market, and the shares its history adds up to. */
 type LendBasis = { units: Record<string, number>; shares: ReadonlyMap<string, bigint> }
+
+/** The history records the device's principal was added up from; null for a copy saved before they were kept. */
+function readBasisKeys(wallet: string): ReadonlySet<string> | null {
+  const keys = readDeviceCopy<{ keys?: string[] }>(BASIS_COPY, wallet)?.keys
+  return keys ? new Set(keys) : null
+}
 
 function readBasisCopy(wallet: string): LendBasis | null {
   const copy = readDeviceCopy<{ units: Record<string, number>; shares: [string, bigint][] }>(BASIS_COPY, wallet)
