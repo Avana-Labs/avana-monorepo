@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   buildCollateralBands,
+  tierBand,
   priceAtTick,
   venuePoolHref,
   type CollateralMarketDoc,
@@ -27,6 +28,33 @@ const doc = (overrides: Partial<CollateralMarketDoc>): CollateralMarketDoc => ({
   frozen: false,
   integrationKind: "uniswap-v4",
   ...overrides,
+})
+
+// S7-105: a pool listed again routes to its newest Custom range (RiskModule.marketsOf, the highest market id), whatever
+// its width; the older market keeps its positions. The section showed the narrowest, which is wrong once a pool is
+// listed a third time with a wider range.
+describe("the market a tier shows", () => {
+  const bands = buildCollateralBands(
+    [
+      doc({ marketId: "6", slug: "full", kind: "full-range", bandLower: -887272, bandUpper: 887272 }),
+      doc({ marketId: "7", slug: "first", bandLower: -10000, bandUpper: 10000 }),
+      doc({ marketId: "20", slug: "second", bandLower: -100, bandUpper: 100 }),
+      doc({ marketId: "31", slug: "third", bandLower: -5000, bandUpper: 5000 }),
+    ],
+    { chainId: 1, pool: POOL },
+  )
+
+  it("is the pool's newest active Custom range, by market id", () => {
+    expect(tierBand(bands, "", "custom")?.slug).toBe("third")
+    expect(tierBand(bands.filter((band) => band.slug !== "third"), "", "custom")?.slug).toBe("second")
+    expect(tierBand(bands, "", "full")?.slug).toBe("full")
+  })
+
+  it("is the wallet's own market when its LP is in an older one, and an active one before a newer inactive one", () => {
+    expect(tierBand(bands, "", "custom", "first")?.slug).toBe("first")
+    const pending = bands.map((band) => (band.slug === "third" ? { ...band, status: "inactive" as const } : band))
+    expect(tierBand(pending, "", "custom")?.slug).toBe("second")
+  })
 })
 
 describe("collateral bands", () => {

@@ -107,7 +107,7 @@ describe("CollateralBandsSection", () => {
     expect(screen.getByText("Only the 0.05% fee tier can be pledged")).toBeInTheDocument()
   })
 
-  it("shows the narrower active range when a pool lists two Custom ranges", () => {
+  it("shows the newer active range when a pool lists two Custom ranges", () => {
     show([
       band({ slug: "wide", marketId: "8", feeTier: "0.05%", tickLower: -10643, tickUpper: 10641 }),
       band({ slug: "narrow", marketId: "9", feeTier: "0.05%", tickLower: -101, tickUpper: 100, tvlUsd: 0 }),

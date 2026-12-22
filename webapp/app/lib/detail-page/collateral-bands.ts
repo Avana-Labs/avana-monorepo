@@ -215,8 +215,9 @@ export function bandTiers(bands: readonly CollateralBand[]): string[] {
 }
 
 /**
- * The market a tier shows for a range kind: the wallet's own, else the active one with the narrowest range (a pool can
- * list a newer Custom range beside an older, wider one), else any. The tier's other kind when it lists only one.
+ * The market a tier shows for a range kind: the wallet's own, else the newest active one (a pool listed again routes
+ * new LPs to its newest Custom range, the highest market id; the older market keeps its positions), else any. The
+ * tier's other kind when it lists only one.
  */
 export function tierBand(
   bands: readonly CollateralBand[],
@@ -229,10 +230,10 @@ export function tierBand(
   const pool = ofKind.length > 0 ? ofKind : inTier
   const own = pool.find((band) => band.slug === ownSlug)
   if (own) return own
-  const width = (band: CollateralBand) => band.tickUpper - band.tickLower
   return (
     [...pool].sort(
-      (a, b) => Number(b.status === "active") - Number(a.status === "active") || width(a) - width(b),
+      (a, b) =>
+        Number(b.status === "active") - Number(a.status === "active") || Number(b.marketId) - Number(a.marketId),
     )[0] ?? null
   )
 }
