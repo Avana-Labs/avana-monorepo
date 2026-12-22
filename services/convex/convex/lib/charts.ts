@@ -106,16 +106,17 @@ const delta = (curr: number, prev: number | undefined): QuickStat["delta"] => {
  */
 export function quickStats(current: MarketSnapshotRow, previous: MarketSnapshotRow | null): QuickStat[] {
   const isPool = current.scope === "pool";
+  const isSpoke = current.scope === "asset";
   const stats: QuickStat[] = [
-    { id: "supplied", label: isPool ? "Collateral" : "Total Supplied", value: compactUsd(current.suppliedUsd), delta: delta(current.suppliedUsd, previous?.suppliedUsd) },
+    { id: "supplied", label: isPool ? "Collateral" : isSpoke ? "Credit Line" : "Total Supplied", value: compactUsd(current.suppliedUsd), delta: delta(current.suppliedUsd, previous?.suppliedUsd) },
     {
       id: "borrowed",
       label: isPool ? "Debt Backed" : current.scope === "asset" ? "Borrowed via this Spoke" : "Total Borrowed",
       value: compactUsd(current.borrowedUsd),
       delta: delta(current.borrowedUsd, previous?.borrowedUsd),
     },
-    { id: "available", label: isPool ? "Cap Headroom" : "Available Liquidity", value: compactUsd(current.availableUsd), delta: delta(current.availableUsd, previous?.availableUsd) },
-    { id: "utilization", label: isPool ? "LTV" : "Utilization", value: pct(current.utilizationPct), delta: delta(current.utilizationPct, previous?.utilizationPct) },
+    { id: "available", label: isPool ? "Cap Headroom" : isSpoke ? "Can Still Draw" : "Available Liquidity", value: compactUsd(current.availableUsd), delta: delta(current.availableUsd, previous?.availableUsd) },
+    { id: "utilization", label: isPool ? "LTV" : isSpoke ? "Credit Used" : "Utilization", value: pct(current.utilizationPct), delta: delta(current.utilizationPct, previous?.utilizationPct) },
   ];
   if (!isPool) stats.push({ id: "supplyApy", label: "Supply APY", value: pct(current.supplyApyPct), delta: delta(current.supplyApyPct, previous?.supplyApyPct) });
   stats.push({ id: "borrowApy", label: isPool ? "Borrow APR" : "Borrow APR (base)", value: pct(current.borrowAprPct), delta: delta(current.borrowAprPct, previous?.borrowAprPct) });

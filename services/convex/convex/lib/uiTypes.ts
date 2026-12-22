@@ -215,6 +215,8 @@ export interface AllocationRow {
   readonly valueUsd: number;
   readonly utilizationPct: number;
   readonly borrowAprPct: number;
+  /** The pool's two token symbols, so the page shows one row per pair (its bands and fee tiers folded together). */
+  readonly tokenSymbols?: readonly string[];
 }
 
 export interface PoolBorrowable {

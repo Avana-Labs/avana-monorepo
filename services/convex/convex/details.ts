@@ -248,7 +248,7 @@ export function readAllocationForAsset(w: World, slug: string) {
   return marketAllocation(r, a, w.markets.filter((m) => m.chainId === r.chainId && m.spoke === r.spoke), w.debts, (s) => {
     const m = w.markets.find((x) => x.slug === s);
     return m ? contentOf(w, "pool", m.chainId, marketKey(m)) : null;
-  });
+  }, (token) => symbolOf(w, r.chainId, token));
 }
 
 /** Liquidation activity of one market over the last 24 h and the 24 h before, and accounts below 1.10. */

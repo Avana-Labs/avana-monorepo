@@ -172,7 +172,7 @@ export const digest = query({
       accounts.push({
         key,
         subject: market?.symbol ?? "Borrow",
-        href: market ? `/borrow/markets/${market.slug}` : "/borrow",
+        href: market ? `/borrow/collateral/${market.slug}` : "/borrow",
         healthFactor: seen?.hf ?? null,
         alertBelow: positionAlertBelow(alerts, key),
         at: seen?.at ?? p.updatedAt ?? now,
@@ -209,7 +209,7 @@ export const digest = query({
       const units = sharesToAddedAssets(BigInt(b.shares), asset.added, asset.addedShares);
       supplies.push({
         subject: reserve.slug.split("-").pop()!.toUpperCase(),
-        href: `/lend/markets/${asset.slug}`,
+        href: `/hub/assets/${asset.slug}`,
         valueUsd: usdOf(units, reserve.decimals, reserve.debtPrice),
         apyPct: rayToApyPct(asset.supplyRateRay),
       });

@@ -20,9 +20,9 @@ const HASH = `0x${"22".repeat(32)}`
 describe("digest helpers", () => {
   test("a position below its own level needs the wallet; below 1.1 it is the critical moment", () => {
     const { needs, watch } = positionItems([
-      { key: "a", subject: "WBTC/USDC", href: "/borrow/markets/a", healthFactor: 1.08, alertBelow: 1.5, at: 1 },
-      { key: "b", subject: "ETH/USDC", href: "/borrow/markets/b", healthFactor: 1.8, alertBelow: 1.5, at: 1 },
-      { key: "c", subject: "GHO/USDC", href: "/borrow/markets/c", healthFactor: 1.3, alertBelow: 1.25, at: 1 },
+      { key: "a", subject: "WBTC/USDC", href: "/borrow/collateral/a", healthFactor: 1.08, alertBelow: 1.5, at: 1 },
+      { key: "b", subject: "ETH/USDC", href: "/borrow/collateral/b", healthFactor: 1.8, alertBelow: 1.5, at: 1 },
+      { key: "c", subject: "GHO/USDC", href: "/borrow/collateral/c", healthFactor: 1.3, alertBelow: 1.25, at: 1 },
     ])
     expect(needs.map((n) => [n.kind, n.subject])).toEqual([["health-low", "WBTC/USDC"]])
     expect(watch.map((n) => n.subject)).toEqual(["ETH/USDC", "GHO/USDC"])
@@ -38,19 +38,19 @@ describe("digest helpers", () => {
   test("Lend supplies give the brief a day of interest and the best performer", () => {
     expect(supplyBrief([])).toEqual({ earnedUsd: null, best: null })
     const brief = supplyBrief([
-      { subject: "USDC", href: "/lend/markets/usdc", valueUsd: 3650, apyPct: 4 },
-      { subject: "WETH", href: "/lend/markets/weth", valueUsd: 1000, apyPct: 2 },
-      { subject: "DAI", href: "/lend/markets/dai", valueUsd: 0, apyPct: 9 },
+      { subject: "USDC", href: "/hub/assets/usdc", valueUsd: 3650, apyPct: 4 },
+      { subject: "WETH", href: "/hub/assets/weth", valueUsd: 1000, apyPct: 2 },
+      { subject: "DAI", href: "/hub/assets/dai", valueUsd: 0, apyPct: 9 },
     ])
     expect(brief.earnedUsd).toBeCloseTo((3650 * 0.04 + 1000 * 0.02) / 365, 9)
-    expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/lend/markets/usdc" })
+    expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/hub/assets/usdc" })
   })
 
   test("per-position levels are bounded and fall back to the wallet's", () => {
     const kept = sanitizePositionAlerts([{ key: " a ", below: 1.3 }, { key: "", below: 2 }, { key: "a", below: 1.9 }])
     expect(kept).toEqual([{ key: "a", below: 2 }])
     expect(positionAlertBelow({ ...DEFAULT_ALERTS, positions: kept }, "a")).toBe(2)
-    expect(positionAlertBelow(DEFAULT_ALERTS, "b")).toBe(1.5)
+    expect(positionAlertBelow(DEFAULT_ALERTS, "b")).toBe(2)
   })
 })
 

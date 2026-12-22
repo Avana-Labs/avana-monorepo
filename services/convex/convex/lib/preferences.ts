@@ -38,7 +38,7 @@ export interface AlertSettings {
   readonly positions?: Array<{ key: string; below: number }>;
 }
 
-export const DEFAULT_ALERTS: AlertSettings = { healthFactorBelow: 1.5, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true };
+export const DEFAULT_ALERTS: AlertSettings = { healthFactorBelow: 2, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true };
 
 /** The stored fields beyond display: spread into the schema's preferences object. */
 export const storedPreferenceFields = {

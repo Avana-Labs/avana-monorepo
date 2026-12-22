@@ -1003,6 +1003,9 @@ export default defineSchema({
     suppliedUsd: v.number(),
     borrowedUsd: v.number(),
     lowestHealthFactor: v.union(v.number(), v.null()),
+    /** The LPs pledged on Borrow and the Umbrella stake (USD), for the hero's summary at a hovered time; older rows lack them. */
+    pledgedUsd: v.optional(v.number()),
+    stakedUsd: v.optional(v.number()),
     recordedAt: v.number(),
   }).index("by_wallet_day", ["wallet", "day"]),
 

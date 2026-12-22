@@ -7,6 +7,7 @@
 // `deployments` row; a chain without one is skipped. The app features add: off-protocol token prices every 10 minutes
 // (and a daily close), FX hourly, and the Ask AI market cache (DefiLlama pools hourly, Aave markets twice an hour).
 // Notifications add the rate-change scan every 10 minutes and a daily rewards-ready sweep (alerts.ts).
+// The team's weekly report email runs Mondays at 08:00 UTC (weeklyReport.ts).
 // The per-chain jobs run on the chains of AVANA_CHAIN_IDS (lib/cronChains.ts). A deployment without AVANA_CHAIN_IDS (a
 // development deployment) schedules no cron at all.
 
@@ -39,6 +40,9 @@ if (chains.length > 0) {
   crons.interval("notify rate changes", { minutes: 10 }, internal.alerts.scanRates, {});
   crons.daily("notify rewards ready", { hourUTC: 9, minuteUTC: 15 }, internal.alerts.sweepRewardsReady, {});
   crons.daily("prune notifications older than 90 days", { hourUTC: 3, minuteUTC: 40 }, internal.wallet.notifications.prune, {});
+
+  // The team's weekly report email (weeklyReport.ts): two bounded reads and one email a week.
+  crons.weekly("email the weekly report", { dayOfWeek: "monday", hourUTC: 8, minuteUTC: 0 }, internal.weeklyReport.sendWeeklyReport, {});
 }
 
 export default crons;

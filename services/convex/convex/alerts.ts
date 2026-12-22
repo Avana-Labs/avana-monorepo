@@ -234,7 +234,7 @@ export const scanRates = internalMutation({
           category: side === "supply" ? ("earn" as const) : ("borrow" as const),
           title: `${symbol} ${what} ${direction}`,
           body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
-          href: side === "supply" ? `/lend/markets/${a.slug}` : "/borrow",
+          href: side === "supply" ? `/hub/assets/${a.slug}` : "/borrow",
           dedupeKey: `rate:${key}:${now}`,
           at: now,
         };

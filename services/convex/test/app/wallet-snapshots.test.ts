@@ -59,6 +59,21 @@ describe("wallet snapshots", () => {
     ])
   })
 
+  // The hero's Pledged and Staked follow the chart's hover: a point keeps them when sent; an older row has neither.
+  test("keeps pledged and staked when sent, and lists a row without them as it was", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const t = harness()
+    const asA = t.withIdentity({ subject: A })
+    vi.setSystemTime(NOON - DAY)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(100) })
+    vi.setSystemTime(NOON)
+    await asA.mutation(api.wallet.snapshots.record, { wallet: A, ...figures(150), pledgedUsd: 2_500, stakedUsd: 5_000 })
+    const rows = await asA.query(api.wallet.snapshots.list, { wallet: A })
+    expect(rows[0]).not.toHaveProperty("pledgedUsd")
+    expect(rows[0]).not.toHaveProperty("stakedUsd")
+    expect(rows[1]).toMatchObject({ netValueUsd: 150, pledgedUsd: 2_500, stakedUsd: 5_000 })
+  })
+
   test("folds days older than a week to their last point", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const t = harness()
@@ -107,6 +122,8 @@ describe("wallet snapshots", () => {
       { ...figures(2e12) },
       { ...figures(1, 0) },
       { ...figures(1, -2) },
+      { ...figures(1), pledgedUsd: -1 },
+      { ...figures(1), stakedUsd: Number.NaN },
     ]
     for (const args of bad) {
       await expect(asA.mutation(api.wallet.snapshots.record, { wallet: A, ...args })).rejects.toThrow(/INVALID_SNAPSHOT/)

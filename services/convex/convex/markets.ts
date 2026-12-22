@@ -13,7 +13,8 @@ import { type RangeId, type Values, combineSources, daySeries, filledBuckets, qu
 import { feedRow, type IngestedLog, type Pricing } from "./lib/activity.ts";
 import { explorerLinks } from "./lib/explorer.ts";
 import { chainMarketKey, marketKey as poolKey, poolSeriesKey } from "./lib/format.ts";
-import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
+import { type HubAssetRow, type HubAssetSpokeRow } from "@avana/services-common/views";
+import { drawCapUnits, hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope, Visual } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
 import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
@@ -100,6 +101,67 @@ async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market"
 
 const list = (m: Map<number, Values>) => [...m.entries()].map(([t, values]) => ({ t, values }));
 
+/** The last 24 hourly buckets of a scope, gaps filled. */
+async function hourBuckets(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool", key: string, now: number): Promise<{ t: number; values: Values }[]> {
+  const from = Math.floor(now / 3600) * 3600 - 23 * 3600;
+  const stored = await scopePoints(ctx, kind, key, "hour", from - 48 * 3600);
+  return filledBuckets(kind, combineSources(kind, stored), from, now, "hour");
+}
+
+/**
+ * A Spoke slice bucket joined with the Hub asset's bucket at the same time: the Hub's price and liquidity (each
+ * Spoke's draw cap is bounded by the liquidity every Spoke shares), the current ones before the Hub's series starts.
+ * A bucket stored before the slice series carried `drawCap` takes the slice's current cap.
+ */
+export function spokeLineJoin(a: HubAssetRow, slice: { readonly drawCap: string }, hub: ReadonlyMap<number, Values>): (t: number, values: Values) => Values {
+  return (t, values) => {
+    const h = hub.get(t);
+    return { ...values, drawCap: values.drawCap ?? slice.drawCap, priceUsd8: h?.priceUsd8 ?? a.priceUsd8, liquidity: h?.liquidity ?? a.liquidity };
+  };
+}
+
+/** A Spoke's line metrics on joined buckets: its draw cap in USD, and its owed share of that cap in percent. */
+export function spokeLineMetric(metric: "drawCap" | "utilization", decimals: number): (x: Values) => number {
+  return (x) => {
+    const cap = drawCapUnits(x, x.liquidity, decimals);
+    if (metric === "drawCap") return usdOf(cap.toString(), decimals, x.priceUsd8);
+    return cap > 0n ? Math.min(100, Number((BigInt(x.owed ?? "0") * 1_000_000n) / cap) / 10_000) : 0;
+  };
+}
+
+/**
+ * One Spoke's draw cap or utilization of a Hub asset over a range, from its slice series joined with the Hub's, with
+ * the live tip; the ALL range also carries the last 24 hours hour by hour.
+ */
+export async function spokeLineSeries(
+  ctx: QueryCtx,
+  a: HubAssetRow,
+  slice: HubAssetSpokeRow,
+  metric: "drawCap" | "utilization",
+  id: string,
+  label: string,
+  range: RangeId,
+  live: number,
+): Promise<DaySeries> {
+  const now = await seriesNow(ctx, a.chainId);
+  const sliceKey = `${hubAssetKey(a)}:${slice.spoke}`;
+  const value = spokeLineMetric(metric, a.decimals);
+  if (range === "1D" || range === "ALL") {
+    const hubHours = new Map((await hourBuckets(ctx, "hubAsset", hubAssetKey(a), now)).map((d) => [d.t, d.values]));
+    const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, label, now, value, live, spokeLineJoin(a, slice, hubHours));
+    if (range === "1D") return intraday;
+    const daily = await spokeLineDays(ctx, a, slice, id, label, value, range, now, live);
+    return { ...daily, intradayPoints: intraday.points };
+  }
+  return spokeLineDays(ctx, a, slice, id, label, value, range, now, live);
+}
+
+async function spokeLineDays(ctx: QueryCtx, a: HubAssetRow, slice: HubAssetSpokeRow, id: string, label: string, value: (x: Values) => number, range: RangeId, now: number, live: number): Promise<DaySeries> {
+  const [hub, sliceDays] = await Promise.all([days(ctx, "hubAsset", hubAssetKey(a)), days(ctx, "hubAssetSpoke", `${hubAssetKey(a)}:${slice.spoke}`)]);
+  const join = spokeLineJoin(a, slice, hub);
+  return daySeries(id, label, list(sliceDays).map(({ t, values }) => ({ t, values: join(t, values) })), value, range, now, live);
+}
+
 async function intradaySeries(
   ctx: QueryCtx,
   kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool",
@@ -109,12 +171,11 @@ async function intradaySeries(
   now: number,
   metric: (values: Values) => number,
   live: number | null,
+  join?: (t: number, values: Values) => Values,
 ): Promise<DaySeries> {
-  const from = Math.floor(now / 3600) * 3600 - 23 * 3600;
-  const stored = await scopePoints(ctx, kind, key, "hour", from - 48 * 3600);
-  const points = filledBuckets(kind, combineSources(kind, stored), from, now, "hour")
+  const points = (await hourBuckets(ctx, kind, key, now))
     .filter(({ t }) => live === null || t < now)
-    .map(({ t, values }) => ({ t: new Date(t * 1000).toISOString(), v: metric(values) }));
+    .map(({ t, values }) => ({ t: new Date(t * 1000).toISOString(), v: metric(join ? join(t, values) : values) }));
   if (live !== null) points.push({ t: new Date(now * 1000).toISOString(), v: live });
   return { id, label, points };
 }
@@ -223,7 +284,10 @@ export const getLendSparklines = query({
   },
 });
 
-/** Borrow asset page: Hub supply, utilization, price and base rate from the Hub series; "borrow" is this Spoke's draw. */
+/**
+ * Borrow asset page: "supply" is this Spoke's draw cap, "utilization" its owed share of it, "borrow" what its users
+ * owe; price and base rate are the Hub's.
+ */
 export const getAssetHeroSeries = query({
   args: { slug: v.string(), metric: v.union(v.literal("price"), v.literal("supply"), v.literal("borrow"), v.literal("utilization"), v.literal("apy")), range: rangeArg },
   handler: async (ctx, { slug, metric, range }) => {
@@ -248,7 +312,13 @@ export const getAssetHeroSeries = query({
       const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, metric, now, borrowed, live.borrowedUsd);
       return { ...daily, intradayPoints: intraday.points };
     }
-    const tip = metric === "supply" ? live.suppliedUsd : metric === "utilization" ? live.utilizationPct : metric === "price" ? Number(BigInt(a.priceUsd8)) / 1e8 : live.borrowAprPct;
+    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (Josue, 22 Dec: the Spoke's own line,
+    // never the Hub's deposits), from its slice series joined with the Hub's liquidity and price; the tip is the
+    // header's figure. Price and rate stay the Hub's.
+    if (metric === "supply" || metric === "utilization") {
+      return spokeLineSeries(ctx, a, s, metric === "supply" ? "drawCap" : "utilization", id, metric, range, metric === "supply" ? live.suppliedUsd : live.utilizationPct);
+    }
+    const tip = metric === "price" ? Number(BigInt(a.priceUsd8)) / 1e8 : live.borrowAprPct;
     const value = hubMetric(metric === "apy" ? "borrowApr" : metric, a.decimals);
     const daily = daySeries(id, metric, list(hub), value, range, now, tip);
     if (range !== "ALL") return daily;
@@ -268,8 +338,8 @@ export const getPoolHeroSeries = query({
     const w = await loadDetailWorld(ctx, "pool", slug);
     const m = w.markets.find((x) => x.slug === slug);
     if (!m) return null;
-    const live = (await readMarketSnapshot(ctx, w, "pool", slug))!;
     const id = `${slug}:hero:${metric}:${range}`;
+    const live = (await readMarketSnapshot(ctx, w, "pool", slug))!;
     const now = await seriesNow(ctx, m.chainId);
     if (metric === "volume" || metric === "fees") {
       const key = poolSeriesKey(m);
@@ -319,10 +389,13 @@ async function supplyBorrow(ctx: QueryCtx, w: World, scope: "lend" | "asset", sl
   const slice = await days(ctx, "hubAssetSpoke", `${hubAssetKey(a)}:${r.spoke}`);
   const now = await seriesNow(ctx, a.chainId);
   const sliceJoined = list(slice).map(({ t, values }) => ({ t, values: { ...values, priceUsd8: hub.get(t)?.priceUsd8 ?? a.priceUsd8 } }));
+  const line = spokeLineJoin(a, s, hub);
+  const lineDays = list(slice).map(({ t, values }) => ({ t, values: line(t, values) }));
+  // The Spoke's own line: "Supplied" is its draw cap and "Utilization" its owed share of it, as the header shows.
   return {
-    supplied: make(daySeries("", "", list(hub), hubMetric("supply", a.decimals), "1Y", now, live.suppliedUsd), "Supplied"),
+    supplied: make(daySeries("", "", lineDays, spokeLineMetric("drawCap", a.decimals), "1Y", now, live.suppliedUsd), "Supplied"),
     borrowed: make(daySeries("", "", sliceJoined, hubMetric("borrow", a.decimals), "1Y", now, live.borrowedUsd), "Borrowed"),
-    utilization: make(daySeries("", "", list(hub), hubMetric("utilization", a.decimals), "1Y", now, live.utilizationPct), "Utilization"),
+    utilization: make(daySeries("", "", lineDays, spokeLineMetric("utilization", a.decimals), "1Y", now, live.utilizationPct), "Utilization"),
   };
 }
 

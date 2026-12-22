@@ -115,6 +115,7 @@ import type * as lib_riskViews from "../lib/riskViews.js";
 import type * as lib_rollups from "../lib/rollups.js";
 import type * as lib_rpc from "../lib/rpc.js";
 import type * as lib_seedHistory from "../lib/seedHistory.js";
+import type * as lib_supportEmail from "../lib/supportEmail.js";
 import type * as lib_swapContracts from "../lib/swapContracts.js";
 import type * as lib_uiTypes from "../lib/uiTypes.js";
 import type * as lib_wallet from "../lib/wallet.js";
@@ -163,6 +164,7 @@ import type * as wallet_referrals from "../wallet/referrals.js";
 import type * as wallet_rewards from "../wallet/rewards.js";
 import type * as wallet_snapshots from "../wallet/snapshots.js";
 import type * as walletAuth from "../walletAuth.js";
+import type * as weeklyReport from "../weeklyReport.js";
 import type * as windows from "../windows.js";
 import type * as writeRateLimit from "../writeRateLimit.js";
 
@@ -280,6 +282,7 @@ declare const fullApi: ApiFromModules<{
   "lib/rollups": typeof lib_rollups;
   "lib/rpc": typeof lib_rpc;
   "lib/seedHistory": typeof lib_seedHistory;
+  "lib/supportEmail": typeof lib_supportEmail;
   "lib/swapContracts": typeof lib_swapContracts;
   "lib/uiTypes": typeof lib_uiTypes;
   "lib/wallet": typeof lib_wallet;
@@ -328,6 +331,7 @@ declare const fullApi: ApiFromModules<{
   "wallet/rewards": typeof wallet_rewards;
   "wallet/snapshots": typeof wallet_snapshots;
   walletAuth: typeof walletAuth;
+  weeklyReport: typeof weeklyReport;
   windows: typeof windows;
   writeRateLimit: typeof writeRateLimit;
 }>;

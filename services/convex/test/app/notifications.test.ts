@@ -50,7 +50,7 @@ describe("preferences", () => {
     p = (await asUser.query(api.wallet.profiles.getMine, {}))!.preferences!
     expect(p.slippageBps).toBeUndefined()
     expect(p.deadlineMinutes).toBe(180)
-    expect(alertSettingsFor(null)).toEqual({ healthFactorBelow: 1.5, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true })
+    expect(alertSettingsFor(null)).toEqual({ healthFactorBelow: 2, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true })
   })
 })
 

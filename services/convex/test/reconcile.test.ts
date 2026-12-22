@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The Lend page and the Borrow pages on one fixture snapshot: the Borrow asset pages' "borrowed via this Spoke"
-// add up to the Lend page's borrowed total, both read the same Hub supply, utilization and rates, the Lend page's
+// add up to the Lend page's borrowed total, both read the same Hub rates, the Lend page's
 // allocation by Spoke adds up to the Hub, and a Spoke's split by market adds up to the Spoke's owed amount.
 
 import { describe, expect, it } from "vitest";
@@ -34,10 +34,12 @@ describe("Spoke slices reconcile to the Hub totals the Lend page shows", () => {
     expect(reconcileHubAsset(asset, fixtureSlices).owedReconciles).toBe(true);
   });
 
-  it("shows the same Hub supply, utilization and rates on the Lend page and every Borrow asset page", () => {
+  it("gives each Borrow asset page its Spoke's own draw cap and utilization, and the Hub's rates", () => {
     for (const b of [borrowU, borrowX]) {
-      expect(b.suppliedUsd).toBe(lend.suppliedUsd);
-      expect(b.utilizationPct).toBe(lend.utilizationPct);
+      // The Spoke's draw cap is what it owes plus what it can still draw; its utilization is its owed share of that.
+      expect(b.suppliedUsd).toBeCloseTo(b.borrowedUsd + b.availableUsd, 5);
+      expect(b.utilizationPct).toBeCloseTo(b.suppliedUsd > 0 ? (b.borrowedUsd / b.suppliedUsd) * 100 : 0, 5);
+      expect(b.tvlUsd).toBe(b.borrowedUsd);
       expect(b.supplyApyPct).toBe(lend.supplyApyPct);
       expect(b.borrowAprPct).toBe(lend.borrowAprPct);
     }

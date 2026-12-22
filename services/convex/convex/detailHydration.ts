@@ -14,7 +14,7 @@ import { readRiskModuleFactors, withRiskModule } from "./lib/riskModule.ts";
 
 const args = { slug: v.string() };
 
-/** `/lend/markets/[slug]`: one Hub asset. */
+/** `/hub/assets/[slug]`: one Hub asset. */
 export const getLendDetail = query({
   args,
   handler: async (ctx, { slug }) => {
@@ -33,7 +33,7 @@ export const getLendDetail = query({
   },
 });
 
-/** `/borrow/pool/[slug]`: one collateral market. */
+/** `/borrow/collateral/[slug]`: one collateral market. */
 export const getBorrowPoolDetail = query({
   args,
   handler: async (ctx, { slug }) => {
