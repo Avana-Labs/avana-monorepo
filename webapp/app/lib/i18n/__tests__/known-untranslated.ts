@@ -36,8 +36,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Details",
   // Wallet Overview tiles — new copy awaiting the locale backfill.
   "Wallet Overview",
-  "Unrealized P/L",
-  "Member since",
   // Per-collateral borrow-power utilization caption.
   "used",
   // Position column headers/captions.
