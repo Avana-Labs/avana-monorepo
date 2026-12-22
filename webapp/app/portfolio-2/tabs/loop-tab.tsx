@@ -213,9 +213,10 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       icon={<LoopPairIcon market={row.market} />}
                       title={row.market.pairLabel}
                       venue={loopVenue(row.market)}
-                      detail={t("{amount} available · up to {leverage}×")
+                      // The leverage its rate is earned at, not the most the market allows.
+                      detail={t("{amount} available · at {leverage}×")
                         .replace("{amount}", m(summary(row.valueUsd)))
-                        .replace("{leverage}", row.market.maxLeverage.toFixed(1))}
+                        .replace("{leverage}", (row.market.targetLeverage ?? row.market.maxLeverage).toFixed(1))}
                       figure={signedPct(netPct)}
                       figureToneClassName={netClass(netPct)}
                     />

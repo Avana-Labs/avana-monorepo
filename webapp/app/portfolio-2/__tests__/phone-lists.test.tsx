@@ -197,6 +197,7 @@ const loopMarket = (netApyAtMax: number): LoopMarket =>
     bands: [],
     collateralFactor: 0.8,
     maxLeverage: 6.7,
+    targetLeverage: 5.1,
     swapFeeApr: 0.08,
     netApyAtMax,
     status: "active",
@@ -221,7 +222,7 @@ describe("Available to loop on a phone", () => {
     const rows = screen.getAllByTestId("portfolio2-loop-available")
     expect(rows[0]!.textContent).toContain("USDC / WETH")
     expect(rows[0]!.textContent).not.toContain("GHO")
-    expect(rows[0]!.textContent).toContain("$13,022 available · up to 6.7×")
+    expect(rows[0]!.textContent).toContain("$13,022 available · at 5.1×")
     expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-success")
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")
