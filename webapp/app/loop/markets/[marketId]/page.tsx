@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
-import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
+import { isSandboxRequest, networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { notFound, permanentRedirect } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -17,7 +17,8 @@ type PageProps = {
   params: Promise<{ marketId: string }>
 }
 
-const FALLBACK_TITLE = "Loop market · Avana"
+// The root layout's title template adds " | Avana".
+const FALLBACK_TITLE = "Loop market"
 
 /** "USDC / USDT · Borrow USDC": the pool and the debt it borrows (English, for SEO). */
 function loopPageTitle(detail: LoopMarketDetail) {
@@ -32,12 +33,28 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
   if (!detail) return { title: FALLBACK_TITLE, description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
-    title: `${loopPageTitle(detail)} · Avana Loop`,
+    title: `${loopPageTitle(detail)} · Loop`,
     description: loopAboutDescription(detail.market),
     path: `/loop/markets/${detail.id}`,
     index: true,
     keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "loop market", "Uniswap v4"],
   })
+}
+
+/** Today's id of a Sandbox loop named by its old Multiply id ("eth-gho" is now "eth-gho--gho"), when that page exists. */
+async function renamedLoopMarketId(marketId: string): Promise<string | null> {
+  let id = marketId.toLowerCase()
+  try {
+    id = decodeURIComponent(marketId).toLowerCase()
+  } catch {
+    // A malformed escape: the address is read as given.
+  }
+  if (id.includes("--") || !(await isSandboxRequest())) return null
+  const { getMultiplyMarketById } = await import("@sandbox/app/lib/multiply-system/catalog")
+  const market = getMultiplyMarketById(id)
+  if (!market) return null
+  const renamed = `${market.id}--${market.borrowAsset.symbol}`.toLowerCase()
+  return (await fetchLoopMarketDetail(renamed).catch(() => null)) ? renamed : null
 }
 
 export default async function LoopMarketDetailPage({ params }: PageProps) {
@@ -47,6 +64,9 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
 
   const detail = await fetchLoopMarketDetail(marketId)
   if (!detail) {
+    // An id from before the debt was part of it ("eth-gho": old /multiply links, notifications already sent).
+    const renamed = await renamedLoopMarketId(marketId)
+    if (renamed) permanentRedirect(`/loop/markets/${renamed}`)
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />

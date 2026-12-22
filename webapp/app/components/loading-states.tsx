@@ -458,9 +458,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
                   </h1>
                 ) : (
-                  <h1 className={HERO_TITLE_CLASS}>
+                  // Not an h1: a first visit's HTML holds this shell beside the page that replaces it, and an empty
+                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place.
+                  <div className={HERO_TITLE_CLASS} data-shell-title>
                     <LineBar className="h-6 w-48" />
-                  </h1>
+                  </div>
                 )
               }
               subtitle={subtitle}
@@ -533,7 +535,7 @@ export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
   if (pathname.startsWith("/borrow/collateral/")) return <DetailPageSkeleton product="pool" />
   if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
-  if (pathname.startsWith("/hub/assets/")) return <DetailPageSkeleton product="lend" />
+  if (pathname.startsWith("/earn/assets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
   if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real

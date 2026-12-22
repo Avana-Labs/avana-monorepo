@@ -24,7 +24,7 @@ describe("Route content skeleton", () => {
   // T1 (3 Dec 2026): only the detail pages have a route loading state, and only the Portfolio waits behind the
   // onboarding gate. The list pages, home, Rewards, Ask and action pages draw their own page (or keep the one being
   // left) instead of a generic skeleton that looked like none of them.
-  it.each(["/", "/lend", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow/borrow", "/portfolio-2"])(
+  it.each(["/", "/earn", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow/borrow", "/portfolio-2"])(
     "draws nothing for %s, which has no loading shell",
     (pathname) => {
       navigation.pathname = pathname
@@ -37,7 +37,7 @@ describe("Route content skeleton", () => {
   it.each([
     ["/borrow/collateral/uni-v3-bluechip-weth-usdt", "borrow-pool-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
-    ["/hub/assets/eth", "lend-market-detail-skeleton"],
+    ["/earn/assets/eth", "lend-market-detail-skeleton"],
     ["/loop/markets/v4-usdc-usdt--gho", "loop-market-detail-skeleton"],
   ])("renders the %s detail shell", (pathname, testId) => {
     navigation.pathname = pathname
@@ -66,7 +66,7 @@ describe("Route content skeleton", () => {
   // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
   // the line is the identity row of chips: the shell's row and every chip in it are one chip tall (min-h-6, h-6), as
   // the loaded row's are, so the page replaces the shell without moving.
-  it.each(["/borrow/collateral/uni-v3-bluechip-weth-usdt", "/hub/assets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
+  it.each(["/borrow/collateral/uni-v3-bluechip-weth-usdt", "/earn/assets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
     "keeps the identity row one chip tall in the %s shell",
     (pathname) => {
       navigation.pathname = pathname

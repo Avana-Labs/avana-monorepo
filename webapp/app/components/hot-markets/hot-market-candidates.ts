@@ -61,7 +61,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           active: true,
           depegged: hasDepeggedToken([symbol], priceFor),
           iconSymbols: [symbol],
-          href: `/hub/assets/${row.slug}`,
+          href: `/earn/assets/${row.slug}`,
           ...(row.fixture ? { fixture: true } : {}),
         },
       ]
@@ -111,7 +111,7 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
     active: market.status === "active",
     depegged: hasDepeggedToken([market.asset.symbol], priceFor),
     iconSymbols: [market.asset.symbol],
-    href: `/hub/assets/${slug}`,
+    href: `/earn/assets/${slug}`,
   }
 }
 

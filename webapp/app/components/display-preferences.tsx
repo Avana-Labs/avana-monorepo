@@ -5,7 +5,7 @@ import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
 import { writeLanguageCookie } from "@/app/lib/i18n/language-cookie"
-import { isLocaleSettled, loadLocale } from "@/app/lib/i18n/locale-loader"
+import { loadLocale } from "@/app/lib/i18n/locale-loader"
 import {
   getCompactNumbers,
   registerServerLocaleReader,
@@ -121,7 +121,10 @@ export function DisplayPreferencesProvider({
   if (typeof window === "undefined") setActiveLocale(language)
   // The server-rendered language's words must be in memory before its page renders or hydrates: wait for them here
   // (the server's import, or the download locale-loader started as it loaded) instead of hydrating in English.
-  if (!isLocaleSettled(initialLanguage) && typeof reactUse === "function") reactUse(loadLocale(initialLanguage))
+  // `use` runs on every render, with the one promise this page started with: calling it only while the download was
+  // pending changed the order of hooks once it landed. A settled promise is read without waiting.
+  const [localeReady] = useState(() => loadLocale(initialLanguage))
+  if (typeof reactUse === "function") reactUse(localeReady)
   const [currency, setCurrencyState] = useState<CurrencyCode>("USD")
   const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)

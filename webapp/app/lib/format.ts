@@ -33,6 +33,11 @@ export function fixedDigits(value: number, dp: number): string {
   return Number.isFinite(value) ? localeFixed(value, dp) : "—"
 }
 
+/** Canonical multiple (leverage, max multiple): 2 decimals and the multiplication sign ("1.93×"), one style everywhere. */
+export function formatMultiple(value: number): string {
+  return Number.isFinite(value) ? `${localeFixed(value, 2)}×` : "—"
+}
+
 /** Canonical asset APY/APR convention: 2 decimals (e.g. `"5.30%"`). */
 export function formatApy(value: number): string {
   return formatPercent(value, { dp: 2 })

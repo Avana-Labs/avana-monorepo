@@ -64,7 +64,7 @@ it("shows the desktop header's items in order and the You rows, with no More gro
 it("keeps the lazy menu open on its first tap and closes it after navigation", () => {
   const { container, rerender } = render(<MobileMenu initialOpen />)
   expect(container.querySelector('[role="dialog"]')).not.toBeNull()
-  route.pathname = "/lend"
+  route.pathname = "/earn"
   rerender(<MobileMenu initialOpen />)
   expect(container.querySelector('[role="dialog"]')).toBeNull()
 })
@@ -73,7 +73,7 @@ describe.each([false, true])("navigation prefetch with signed-in=%s", (isSignedI
   it.each(["desktop", "mobile"])("warms full product routes only for signed-in %s users", (surface) => {
     session.isSignedIn = isSignedIn
     const { container } = render(surface === "desktop" ? <Header /> : <MobileMenu initialOpen />)
-    for (const href of ["/borrow", "/lend", "/portfolio"]) {
+    for (const href of ["/borrow", "/earn", "/portfolio"]) {
       const links = container.querySelectorAll(`a[href="${href}"]`)
       expect(links.length).toBeGreaterThan(0)
       for (const link of links) {

@@ -4,6 +4,7 @@ import { lazy, Suspense, useState, type ComponentProps } from "react"
 import { HomeSwapAction } from "./home/home-swap-action"
 import { HomeWorkspaceCard } from "./home/home-workspace-card"
 import { ActionSessionLoading } from "./action-page/action-session-loading"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 type HomeMode = ComponentProps<typeof HomeWorkspaceCard>["mode"]
 
@@ -15,7 +16,7 @@ const HomePageGuestRuntime = lazy(async () => ({
 export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; onModeChange?: (mode: HomeMode) => void }) {
   return (
     <main className="bg-background">
-      <h1 className="sr-only">Avana workspace</h1>
+      {/* No h1 here: the server's HTML holds this loading state beside the page that replaces it, and a page has one. */}
       <HomeWorkspaceCard mode={mode} onModeChange={onModeChange ?? (() => {})}>
         {/* Swap waits as the Swap form itself (it needs no wallet session), not a generic "Amount · Continue" card
             that turned into Sell and Buy a moment later (B1c / B1z5, 15 Dec Sepolia run). */}
@@ -28,6 +29,7 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
 /** The guest swap preview uses oracle prices without starting a wallet session. */
 export function HomePageGuestWorkspace() {
   const [mode, setMode] = useState<HomeMode>("swap")
+  const { t } = useTranslation()
 
   // Once a product tab is requested, keep the normal workspace mounted so its
   // sessions and tab switching have exactly the same lifetime as before.
@@ -41,7 +43,8 @@ export function HomePageGuestWorkspace() {
 
   return (
     <main className="bg-background">
-      <h1 className="sr-only">Avana workspace</h1>
+      {/* The page's one title, in the reader's language: the nav's own name for this page. */}
+      <h1 className="sr-only">{t("Trade")}</h1>
       <HomeWorkspaceCard mode={mode} onModeChange={setMode}>
         <HomeSwapAction />
       </HomeWorkspaceCard>

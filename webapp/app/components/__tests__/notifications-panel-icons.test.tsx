@@ -20,7 +20,7 @@ vi.mock("@/app/components/site-chrome/push-notifications", () => ({
   usePushNotifications: () => ({ supported: false, state: "idle", enable: vi.fn() }),
 }))
 
-const BRIEF: Digest["brief"] = { periodMs: 86_400_000, netValueUsd: null, changeUsd: null, earnedUsd: 4.2, best: { subject: "USDC", apyPct: 5.1, href: "/hub/assets/usdc" }, rateMoves: [] }
+const BRIEF: Digest["brief"] = { periodMs: 86_400_000, netValueUsd: null, changeUsd: null, earnedUsd: 4.2, best: { subject: "USDC", apyPct: 5.1, href: "/earn/assets/usdc" }, rateMoves: [] }
 
 afterEach(() => cleanup())
 
@@ -31,9 +31,9 @@ describe("NotificationsPanel", () => {
       brief: BRIEF,
       needs: [
         { id: "liquidation-risk:market:wbtc-usdc", kind: "liquidation-risk", urgency: 100, subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", at: 1, healthFactor: 1.04, alertBelow: 1.5, positionKey: "market:wbtc-usdc" },
-        { id: "tx-failed:1", kind: "tx-failed", urgency: 50, subject: "", href: "/transactions/0xabc", at: 1 },
+        { id: "tx-failed:1", kind: "tx-failed", urgency: 50, subject: "", href: "/activity/0xabc", at: 1 },
       ],
-      watch: [{ id: "earn-idle:usdt", kind: "earn-idle", urgency: 25, subject: "USDT", href: "/hub/assets/usdt", at: 1, amountUsd: 900, ratePct: 4 }],
+      watch: [{ id: "earn-idle:usdt", kind: "earn-idle", urgency: 25, subject: "USDT", href: "/earn/assets/usdt", at: 1, amountUsd: 900, ratePct: 4 }],
       critical: null,
     }
     render(<NotificationsPanel onClose={() => {}} />)
@@ -44,8 +44,8 @@ describe("NotificationsPanel", () => {
     const items = screen.getAllByRole("listitem")
     expect(items).toHaveLength(3)
     expect(within(items[0]!).getByRole("link", { name: "Repay now" }).getAttribute("href")).toBe("/borrow/collateral/wbtc-usdc")
-    expect(within(items[1]!).getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/transactions/0xabc")
-    expect(within(items[2]!).getByRole("link", { name: "Supply now" }).getAttribute("href")).toBe("/hub/assets/usdt")
+    expect(within(items[1]!).getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/activity/0xabc")
+    expect(within(items[2]!).getByRole("link", { name: "Supply now" }).getAttribute("href")).toBe("/earn/assets/usdt")
     expect(within(items[0]!).queryAllByRole("radio")).toHaveLength(0)
     const toggle = within(items[0]!).getByRole("button", { name: "Alert me below" })
     expect(toggle.getAttribute("aria-expanded")).toBe("false")

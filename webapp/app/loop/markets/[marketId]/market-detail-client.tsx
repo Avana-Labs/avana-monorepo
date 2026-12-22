@@ -1,14 +1,18 @@
 "use client"
 
 import * as React from "react"
+import { makeFunctionReference } from "convex/server"
 import dynamic from "next/dynamic"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
-import { KeyStatisticsPanel } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
+import { KeyStatisticsPanel, KeyStatsHeroRow } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { AvanaIdentityContext, useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapLoopSessionRows, mapLoopTxRow } from "@/app/lib/detail-page/transaction-history"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   DeferredDetailContent,
   DeferredDetailPlaceholder,
@@ -33,7 +37,35 @@ const LoopAnalyticsStack = dynamic(() => import("./loop-analytics-stack").then((
   loading: () => <DeferredDetailPlaceholder />,
 })
 
-export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
+/** The Sandbox's read of a Loop market's debt Spoke (`sandbox-data/snapshot-resolver.ts`); other networks never call it. */
+const SANDBOX_DEBT_SPOKE = makeFunctionReference<
+  "query",
+  { slug: string },
+  { name: string; loopBorrowedUsd: number; borrowedUsd: number; drawCapUsd: number; utilizationPct: number; loopMarkets: string[] } | null
+>("loop:debtSpokeBySlug")
+
+export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetail }) {
+  // N3: in the Sandbox the debt Spoke's figures follow the visitor's own loops, as the Hub's Spoke distribution does:
+  // the browser reads them again (the server's copy cannot know this tab's session).
+  const sandbox = useIsSandbox()
+  const liveSpoke = useFastQuery(SANDBOX_DEBT_SPOKE, sandbox ? { slug: served.market.poolSlug } : "skip")
+  const detail = React.useMemo<LoopMarketDetail>(
+    () =>
+      liveSpoke
+        ? {
+            ...served,
+            debtSpoke: {
+              name: liveSpoke.name,
+              marketBorrowedUsd: liveSpoke.loopBorrowedUsd,
+              borrowedUsd: liveSpoke.borrowedUsd,
+              drawCapUsd: liveSpoke.drawCapUsd,
+              utilizationPct: liveSpoke.utilizationPct,
+              loopMarkets: liveSpoke.loopMarkets,
+            },
+          }
+        : served,
+    [liveSpoke, served],
+  )
   const session = useLoopSessionContextOptional()
   const { walletAddress = "" } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
@@ -113,8 +145,8 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
         newsImageLabel={detail.hero.name}
         afterAbout={
           <>
-            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees, the collateral
-                pool and the debt asset in one card. Borrow APY shows once, in the debt asset group. */}
+            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the collateral
+                pool in one card. The debt asset has its own section under it. */}
             <KeyStatisticsPanel
               testId="loop-key-statistics"
               hero={keyStatistics.hero}
@@ -123,13 +155,19 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
                 ...(detail.pool
                   ? [{ id: "pool", label: t("Collateral pool"), rows: keyStatistics.pool, spare: keyStatistics.poolSpare }]
                   : []),
-                {
-                  id: "debt",
-                  label: `${t("Debt asset")} · ${detail.market.debt.symbol}`,
-                  rows: keyStatistics.debt,
-                },
               ]}
             />
+            {/* The debt in its own section, like the Collateral one under it, its figures drawn big (Josue, 22 Dec 2026):
+                this market's borrowed, then its Loop Spoke's borrowed, draw cap, utilization and room, and the borrow
+                APY. Borrow APY shows only here. */}
+            {keyStatistics.debt.length > 0 ? (
+              <section aria-label={t("Debt")} className="space-y-6" data-testid="loop-debt-section">
+                <h2 className={SECTION_TITLE_CLASS}>
+                  {detail.market.debt.symbol} {t("Debt")}
+                </h2>
+                <KeyStatsHeroRow stats={keyStatistics.debt} />
+              </section>
+            ) : null}
             <CollateralBandsSection
               bands={detail.bands}
               token0Symbol={detail.market.token0.symbol}

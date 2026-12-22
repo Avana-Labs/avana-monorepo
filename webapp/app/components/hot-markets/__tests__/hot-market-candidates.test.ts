@@ -23,7 +23,7 @@ describe("snapshotCandidates", () => {
       name: "USDC",
       tvlUsd: 1_000_000,
       active: true,
-      href: "/hub/assets/usdc",
+      href: "/earn/assets/usdc",
     })
     expect(lend.apyPct).toBeCloseTo(5.22)
   })

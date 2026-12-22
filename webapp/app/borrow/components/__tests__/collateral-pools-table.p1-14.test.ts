@@ -27,7 +27,7 @@ describe("collateral pool label disambiguation", () => {
       expect.arrayContaining(["sticky", "top-14", "lg:top-12", "bg-background"]),
     )
     expect(SECTION_STICKY_BAR_CLASS).not.toMatch(/rounded/)
-    for (const file of ["../collateral-pools-table.tsx", "../../../lend/components/lend-asset-spokes.tsx"]) {
+    for (const file of ["../collateral-pools-table.tsx", "../../../earn/components/lend-asset-spokes.tsx"]) {
       const source = readFileSync(resolve(__dirname, file), "utf8")
       expect(source, file).toContain("cn(SECTION_STICKY_BAR_CLASS,")
       expect(source, file).not.toMatch(/sticky top-16/)

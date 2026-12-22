@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const navigation = vi.hoisted(() => ({ pathname: "/hub/assets/x" }))
+const navigation = vi.hoisted(() => ({ pathname: "/earn/assets/x" }))
 
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -19,7 +19,7 @@ afterEach(cleanup)
 // page's parts in app/borrow/_detail/ui/__tests__/detail-shell-parity.test.tsx.
 describe("detail page loading shell", () => {
   it.each<[string, string, string, string, string, string[]]>([
-    ["/hub/assets/chain-1-gho", "lend-market-detail-skeleton", "mt-0", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
+    ["/earn/assets/chain-1-gho", "lend-market-detail-skeleton", "mt-0", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
     [
       "/borrow/collateral/pool-1",
       "borrow-pool-detail-skeleton",
@@ -111,12 +111,12 @@ function PressableRow({ href }: { href: string }) {
 
 describe("detail page loading shell after a row is pressed", () => {
   it("draws the row's title, icon and figure where the page draws its own", () => {
-    navigation.pathname = "/lend"
-    const { unmount } = render(<PressableRow href="/hub/assets/gho-pressed" />)
+    navigation.pathname = "/earn"
+    const { unmount } = render(<PressableRow href="/earn/assets/gho-pressed" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     unmount()
 
-    navigation.pathname = "/hub/assets/gho-pressed"
+    navigation.pathname = "/earn/assets/gho-pressed"
     const { getByTestId } = render(<RouteContentSkeleton />)
     const shell = getByTestId("lend-market-detail-skeleton")
     expect(shell.querySelector("h1")?.textContent).toBe("Gho Token")

@@ -562,7 +562,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
               localizeFigureLabel(row.partnerRewards ?? "—")
 
             ) : (
-              <span className={negative ? "text-destructive" : "text-foreground"}>{localizeFigureLabel(row.apy ?? "—")}</span>
+              <span className={negative ? "text-destructive" : "text-foreground"}>
+                {localizeFigureLabel(row.apy ?? "—")}
+              </span>
             )
           }
           desktop={

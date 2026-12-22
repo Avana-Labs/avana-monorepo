@@ -1,6 +1,6 @@
 import "server-only"
 import { api } from "@/convex/_generated/api"
-import { publicConvexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { bandFiguresFromRows, groupBorrowPoolRows, pairKeyOf } from "@/app/lib/borrow-system/pool-groups"
@@ -14,8 +14,7 @@ import {
 } from "./collateral-bands"
 
 /** Every listed band market (`collateralMarkets.list`); empty when Convex cannot be read. */
-export async function fetchCollateralMarketDocs(): Promise<CollateralMarketDoc[]> {
-  const client = publicConvexClient()
+export async function fetchCollateralMarketDocs(client: PublicReadClient | null = publicConvexClient()): Promise<CollateralMarketDoc[]> {
   if (!client) return []
   try {
     return (await client.query(api.collateralMarkets.list, {})) as unknown as CollateralMarketDoc[]
@@ -25,8 +24,7 @@ export async function fetchCollateralMarketDocs(): Promise<CollateralMarketDoc[]
 }
 
 /** The LoopHook pools (`chainId:poolId`, lower case) of the Loop markets; empty when Convex cannot be read. */
-async function fetchLoopPoolKeys(): Promise<Set<string>> {
-  const client = publicConvexClient()
+async function fetchLoopPoolKeys(client: PublicReadClient | null = publicConvexClient()): Promise<Set<string>> {
   if (!client) return new Set()
   try {
     const rows = (await client.query(api.loop.markets, {})) as ReadonlyArray<{ chainId: number; poolId: string }>
@@ -40,8 +38,12 @@ async function fetchLoopPoolKeys(): Promise<Set<string>> {
  * The Borrow rows as one row per pair on its Spoke (every band of each of its pools, one pool per fee tier); the rows
  * as they are when the band markets cannot be read. A LoopHook pool's row is marked.
  */
-export async function groupBorrowRowsByPool(rows: readonly BorrowPoolRow[]): Promise<BorrowPoolRow[]> {
-  const [docs, loopPools] = await Promise.all([fetchCollateralMarketDocs(), fetchLoopPoolKeys()])
+export async function groupBorrowRowsByPool(
+  rows: readonly BorrowPoolRow[],
+  /** A reader with its network mode resolved, for a cross-request cache; the request's own by default. */
+  client: PublicReadClient | null = publicConvexClient(),
+): Promise<BorrowPoolRow[]> {
+  const [docs, loopPools] = await Promise.all([fetchCollateralMarketDocs(client), fetchLoopPoolKeys(client)])
   const grouped = groupBorrowPoolRows(rows, docs).map((row) =>
     // A test network's pool has no fee history: its trend is the stand-in line, ending at the row's Fee APR.
     row.fixture ? { ...row, trendValues: fixtureLine(row.id, row.aprMax, 0).values, trendUp: true } : row,

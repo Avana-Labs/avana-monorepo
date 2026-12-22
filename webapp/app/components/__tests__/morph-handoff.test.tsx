@@ -43,7 +43,7 @@ describe("detail hero morph handoff", () => {
 
   it("keeps the hero unnamed while the shell carries the arrival, then hands the names over", () => {
     vi.useFakeTimers()
-    navigation.pathname = "/hub/assets/gho"
+    navigation.pathname = "/earn/assets/gho"
     const key = morphKey(navigation.pathname)
     render(
       <>

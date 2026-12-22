@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import type { HomeMode } from "@/app/lib/home-view-model"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
 import {
@@ -43,6 +44,7 @@ export function HomePageWorkspaceRuntime({
 
 function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
   const [mode, setMode] = useState<HomeMode>(initialMode)
+  const { t } = useTranslation()
   // `cacheComponents` keeps a visited page alive (hidden) in React Activity, so Home came back on the last tab with
   // its receipt ("Remove successful" after Earn → Trade). Effects clean up when the page is hidden: reset there, and a
   // new visit key gives every form a fresh start.
@@ -57,7 +59,7 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
 
   return (
     <main className="bg-background">
-      <h1 className="sr-only">Avana workspace</h1>
+      <h1 className="sr-only">{t("Trade")}</h1>
       <HomeWorkspaceCard key={visit} mode={mode} onModeChange={setMode}>
         {mode === "swap" ? (
           <HomeSwapAction />

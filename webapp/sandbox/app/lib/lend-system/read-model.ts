@@ -77,7 +77,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
       supplyApyPct: supplyApy * 100,
       tone: featured.tone,
       iconUrl: featured.iconUrl,
-      href: `/hub/assets/${market?.marketId ?? featuredId}`,
+      href: `/earn/assets/${market?.marketId ?? featuredId}`,
       sparklinePath: featured.path,
     }
   })
@@ -97,7 +97,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = market.totalSupplied * market.assetPriceUsd
   return {
     marketId: market.marketId,
-    href: `/hub/assets/${market.marketId}`,
+    href: `/earn/assets/${market.marketId}`,
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),
@@ -272,6 +272,8 @@ export function buildPortfolioLendData(
       principalUsd: position.principalAmount * market.assetPriceUsd,
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
+      // The interest is as of the position's last accrual, not of this read (N4).
+      ...(position.updatedAt > 0 ? { interestAsOfMs: position.updatedAt } : {}),
       rewardsEarnedUsd: position.rewardsEarnedUsd,
       // Supply APY, not totalApy, is the canonical lend rate — the same number /lend and the
       // deposit action show. Rewards are surfaced separately.

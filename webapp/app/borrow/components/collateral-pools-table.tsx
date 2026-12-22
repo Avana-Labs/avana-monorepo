@@ -59,7 +59,6 @@ import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morp
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
-import { isSandboxOnlyVenue } from "@/app/lib/markets/filters"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
 type CollateralPoolsTableProps = {
@@ -152,7 +151,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       }
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
+          <span className="block min-w-0 truncate">{formatBorrowPairLabel(pool)}</span>
         </MorphPart>
       }
       // A zero premium is only ever the back of the flip: alone it would caption a row with nothing worth saying.
@@ -563,7 +562,6 @@ function SpokeDesktopSection({
   // Each spoke/category owns its own Collateral/Borrowable toggle. Every section renders its rows
   // right away: the page reveal already limits how many rows mount, and a lazily mounted section
   // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
-  const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
@@ -584,12 +582,7 @@ function SpokeDesktopSection({
           >
             <VenueIcon venue={spoke.label} />
             <span className="min-w-0 break-words">{spoke.label}</span>
-            {/* SM-7: a venue only the Sandbox simulates; the contracts do not integrate it. */}
-            {isSandboxOnlyVenue(spoke.label) ? (
-              <span className="shrink-0 rounded-full border border-border px-2 text-[12px] leading-5 text-muted-foreground">
-                {t("Sandbox only")}
-              </span>
-            ) : null}
+            {/* No "Sandbox only" chip: the banner on top already says Sandbox (Josue, 22 Dec 2026). */}
             <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
           </h3>
         </div>

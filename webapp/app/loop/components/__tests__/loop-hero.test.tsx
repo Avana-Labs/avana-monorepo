@@ -23,6 +23,6 @@ describe("the Loop hero on phones", () => {
     expect(within(row).getByText("Avg Net APY")).toBeInTheDocument()
     expect(within(row).getByText("8.42%")).toBeInTheDocument()
     expect(within(row).getByText("Avg Leverage")).toBeInTheDocument()
-    expect(within(row).getByText("4.37x")).toBeInTheDocument()
+    expect(within(row).getByText("4.37×")).toBeInTheDocument()
   })
 })

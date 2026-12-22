@@ -7,8 +7,8 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 
 const FACE =
   "block min-w-0 [grid-area:1/1] transition-[transform,opacity] duration-300 ease-out [backface-visibility:hidden] motion-reduce:transition-none"
-/** A face's line: cut with an ellipsis, or with `wrap` onto a further line, never cut (DS1). */
-const LINE = { cut: "truncate", wrap: "break-words" } as const
+/** A face's line: cut with an ellipsis, or with `wrap` kept whole on its one line (DS1, and never a third line). */
+const LINE = { cut: "truncate", wrap: "truncate" } as const
 
 /**
  * Secondary line in a table row. Touch / phone: `touch` (defaults to `back`). Desktop
@@ -25,7 +25,7 @@ export function HoverFlip({
   front: string
   back: string
   touch?: string
-  /** Wrap a long line instead of cutting it (DS1: a pool's venue and fee tier are never cut). */
+  /** Keep a long line whole instead of cutting it (DS1: a pool's venue and fee tier are never cut), on one line. */
   wrap?: boolean
 }) {
   const line = LINE[wrap ? "wrap" : "cut"]

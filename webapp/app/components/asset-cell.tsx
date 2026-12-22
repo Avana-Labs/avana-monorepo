@@ -39,17 +39,17 @@ export function AssetCell({
   /** Keep the name whole on one line, never cut with an ellipsis: its column sizes to it (a detail page's tables). */
   fullName?: boolean
   /**
-   * Never cut the name or the caption (DS1): in a column too narrow for them they wrap onto a further line instead of
-   * ending in an ellipsis (list tables whose asset column shares the width with figures).
+   * Never stack a third line (Josue, 22 Dec 2026): the name and the caption each keep to one line. The market lists size
+   * their asset column so both show whole; a column too narrow for one cuts it with an ellipsis, never a wrap.
    */
   wrap?: boolean
 }) {
   const nameClass = wrap
-    ? cn("block break-words", TABLE_CELL_CLASS)
+    ? cn("block truncate", TABLE_CELL_CLASS)
     : fullName
       ? cn("block whitespace-nowrap", TABLE_CELL_CLASS)
       : ASSET_CELL_NAME_CLASS
-  const captionClass = wrap ? cn("block break-words", TABLE_CAPTION_CLASS) : ASSET_CELL_CAPTION_CLASS
+  const captionClass = wrap ? cn("block truncate", TABLE_CAPTION_CLASS) : ASSET_CELL_CAPTION_CLASS
   return (
     <span className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS, className)}>
       <span className="flex shrink-0 items-center">{icon}</span>

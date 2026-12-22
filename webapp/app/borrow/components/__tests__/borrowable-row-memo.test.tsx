@@ -46,7 +46,7 @@ const assetB: BorrowableAsset = {
   ...assetA,
   id: "uni-v3-bluechip:cbbtc",
   symbol: "CBBTC",
-  name: "Coinbase Wrapped BTC",
+  name: "Coinbase BTC",
   borrowApr: 5.5,
 }
 

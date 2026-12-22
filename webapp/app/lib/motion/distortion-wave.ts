@@ -138,7 +138,8 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
   const previousFilter = surface.style.filter
   if (filter) surface.style.filter = `url(#${FILTER_ID})`
 
-  running = new Promise<void>((resolve) => {
+  const run: Promise<void> = new Promise<void>((resolve) => {
+    let done = false
     const start = performance.now()
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / DURATION_MS)
@@ -150,24 +151,24 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
         filter.turbulence.setAttribute("baseFrequency", `${(0.006 + 0.004 * t).toFixed(4)} ${(0.018 - 0.008 * t).toFixed(4)}`)
       }
       if (t < 1) {
-        requestAnimationFrame(tick)
+        if (!done) requestAnimationFrame(tick)
         return
       }
+      finish()
+    }
+    // Once per run: a later wave's filter and overlay are never touched by this one's cleanup.
+    const finish = () => {
+      if (done) return
+      done = true
       surface.style.filter = previousFilter
       overlay.remove()
-      running = null
+      if (running === run) running = null
       resolve()
     }
     requestAnimationFrame(tick)
     // A hidden tab never paints: clean up on time anyway.
-    window.setTimeout(() => {
-      if (running) {
-        surface.style.filter = previousFilter
-        overlay.remove()
-        running = null
-        resolve()
-      }
-    }, DURATION_MS + 400)
+    window.setTimeout(finish, DURATION_MS + 400)
   })
-  return running
+  running = run
+  return run
 }

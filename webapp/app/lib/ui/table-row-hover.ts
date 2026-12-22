@@ -120,8 +120,8 @@ export const TABLE_ROW_HOVER_RIGHT = TABLE_ROW_HOVER_BG
  * column on Lend is as wide as the APY column on Borrow.
  */
 export const TABLE_COLUMN_MIN_PX = {
-  /** `#` row index. */
-  index: 56,
+  /** `#` row index (one or two digits): narrow, so a market list's asset name fits whole on its one line. */
+  index: 44,
   /** `#` row index in the narrower dashboard column (pairs with `identityCompactIndexed`). */
   indexCompact: 48,
   /** Asset / pool / loop identity (icon + two text lines). Pinned while the rest scrolls. */
@@ -133,8 +133,11 @@ export const TABLE_COLUMN_MIN_PX = {
    * 24px leading inset, so the pair adds only 4px and every dashboard table still fits its column.
    */
   identityCompactIndexed: 204,
-  /** Market list identity (Earn, Borrow, Loop): the widest name plus one even gap, so Asset isn't a wide void. */
-  identityMarket: 208,
+  /**
+   * Market list identity (Earn, Borrow, Loop): the widest name on its one line ("Coinbase Wrapped ETH", never wrapped to
+   * a third line) plus one even gap, so Asset isn't a wide void.
+   */
+  identityMarket: 222,
   /** Short single value: APY, fees, LTV, leverage, premium. */
   compact: 104,
   /** Token amount over a USD sub-line. */

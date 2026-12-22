@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { formatNumber } from "@/app/lib/currency/format"
 import { fixedDigits } from "@/app/lib/format"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -110,8 +111,9 @@ export function CollateralBandsSection({
       note: priceNote || undefined,
       noteTone: isInside === false ? "text-warning" : undefined,
     },
-    { label: "Max LTV", value: pct(band.ltv) },
-    { label: "Liquidation threshold", value: pct(band.liquidationThreshold) },
+    // The Borrow list's precision (N9: 93.5% there read 94% here).
+    { label: "Max LTV", value: formatLtvPct(band.ltv * 100) },
+    { label: "Liquidation threshold", value: formatLtvPct(band.liquidationThreshold * 100) },
     { label: "Liquidation bonus", value: pct(band.liquidationBonus) },
   ]
   const named = tiers.filter((entry) => entry !== "")

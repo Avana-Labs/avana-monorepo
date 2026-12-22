@@ -5,6 +5,7 @@ import { BorrowPageHero } from "./borrow-page-hero"
 import { BorrowWorkspaceShell } from "./borrow-workspace-shell"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { BorrowCatalogData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 export function BorrowPageClient({
   pageData,
@@ -13,6 +14,7 @@ export function BorrowPageClient({
   pageData: BorrowCatalogData
   initialIsDesktop: boolean
 }) {
+  const { t } = useTranslation()
   const walletId = useContext(AvanaIdentityContext)?.walletId ?? pageData.walletId
   // The markets list's chain filter, shared with the Trending carousel so one chain shows one chain's cards.
   const [chains, setChains] = useState<readonly string[]>([])
@@ -29,6 +31,8 @@ export function BorrowPageClient({
 
   return (
     <>
+      {/* The page's heading for screen readers, in the reader's language (P7). */}
+      <h1 className="sr-only">{t("Borrow")}</h1>
       <BorrowPageHero pageData={pageData} chains={chains} />
       <BorrowWorkspaceShell pageData={workspaceData} initialIsDesktop={initialIsDesktop} onChainsChange={setChains} />
     </>

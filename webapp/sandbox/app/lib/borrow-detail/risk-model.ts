@@ -226,7 +226,7 @@ export function buildMultiplyRiskAssessment(market: MultiplyMarketRecord): RiskA
       },
     ],
     metrics: [
-      { id: "leverage", label: "Max leverage", value: `${market.risk.publicMaxMultiplier.toFixed(2)}x` },
+      { id: "leverage", label: "Max leverage", value: `${market.risk.publicMaxMultiplier.toFixed(2)}×` },
       {
         id: "collateralFactor",
         label: "Collateral factor",

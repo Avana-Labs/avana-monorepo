@@ -418,7 +418,10 @@ export function UmbrellaSidebar({
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
-            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
+            // A stake is locked for the cooldown before it can leave: its review shows the period up front (U10).
+            tab === "stake"
+              ? { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }
+              : { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
           ]),
       // The slashing risk is a row with its explanation, not a note box over the buttons (no note boxes; #86).

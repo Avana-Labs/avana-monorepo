@@ -72,7 +72,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const { language, setLanguage, currency, setCurrency } = useLocaleDisplayPreferences()
   const { t } = useTranslation()
-  const accentClass = "text-[#01AACF]"
+  const accentClass = "text-brand"
 
   useEffect(() => {
     setMounted(true)
@@ -237,7 +237,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                   </span>
                   <span
                     aria-hidden="true"
-                    className="shrink-0 pb-0.5 text-[0.88rem] font-medium tracking-[-0.02em] text-[#01AACF]"
+                    className="shrink-0 pb-0.5 text-[0.88rem] font-medium tracking-[-0.02em] text-brand"
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>

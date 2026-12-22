@@ -28,11 +28,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getPoolDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Market · Avana",
+      title: "Market",
       description: "Explore borrow market details, supported collateral, and available liquidity on Avana.",
     }
   return buildSeoMetadata({
-    title: `${detail.hero.name} · Avana Borrow`,
+    title: `${detail.hero.name} · Borrow`,
     description: detail.about.description,
     path: `/borrow/collateral/${marketId}`,
     index: true,

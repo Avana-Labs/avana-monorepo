@@ -10,6 +10,7 @@ import { SearchTrigger } from "./search-trigger"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { fixedDigits, formatApy } from "@/app/lib/format"
@@ -102,6 +103,13 @@ async function getSearchResults(
 
   // One row per asset as it reads: each Spoke lists USDC as its own asset with the same name, figures and rate, and
   // search showed seven identical USDC rows (Sepolia run, 20 Dec 2026).
+  // Its Spoke's name goes on each row: one asset is borrowed from many Spokes, and "gho" listed twelve rows that
+  // differed only in their figures. The name is the asset's own label, else that of a pool on the same Spoke.
+  const venueBySpoke = new Map(
+    hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
+  )
+  const spokeName = (asset: BorrowableAsset) =>
+    heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? ""
   const seenBorrow = new Set<string>()
   const borrowResults = hydratedAssets.filter((asset) => {
     const key = `${asset.symbol}|${asset.subtitle}|${Math.round(asset.availableUsd)}|${asset.borrowApr}`
@@ -112,7 +120,7 @@ async function getSearchResults(
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    subtitle: [asset.symbol, asset.subtitle, `${formatCompactCurrency(asset.availableUsd)} ${t("available")}`]
+    subtitle: [asset.symbol, spokeName(asset), asset.subtitle, `${formatCompactCurrency(asset.availableUsd)} ${t("available")}`]
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Borrow asset",
@@ -129,7 +137,7 @@ async function getSearchResults(
     subtitle: `${market.asset.symbol} ${t("lending market")} / ${Math.round(market.utilization * 100)}% ${t("utilization")}`,
     eyebrow: "Lend asset",
     metric: `${formatApy(market.supplyApy * 100)} APY`,
-    href: `/hub/assets/${market.marketId}`,
+    href: `/earn/assets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: tokenVisual(market.asset.symbol),
   }))

@@ -322,10 +322,9 @@ export function MarketHeroChart({
   if (aside) {
     return (
       <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10" data-hero-chart-split="">
-        {/* The left column spans the chart's height: its title starts level with the rail's first title (Portfolio's Hot
-            markets, 6px under the column's top) and its aside ends level with the metric tabs. Stacked on a phone, it
-            is only as tall as its content. */}
-        <div className="flex min-w-0 flex-col md:justify-between md:pt-1.5" data-hero-chart-aside="">
+        {/* The left column's title starts level with the rail's first title (Portfolio's Hot markets, 6px under the
+            column's top); its aside follows the balance 20px below, not pushed down to the metric tabs (Josue, 22 Dec). */}
+        <div className="flex min-w-0 flex-col gap-5 md:pt-1.5" data-hero-chart-aside="">
           <div>
             {asideTitle}
             {balance}

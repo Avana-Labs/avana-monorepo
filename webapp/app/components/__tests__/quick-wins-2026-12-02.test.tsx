@@ -21,7 +21,7 @@ vi.mock("@/app/lib/umbrella/session", () => ({
 }))
 
 import { headerEndRect } from "@/app/components/site-chrome/settings-menu"
-import { LendHero } from "@/app/lend/components/lend-hero"
+import { LendHero } from "@/app/earn/components/lend-hero"
 import { UmbrellaHero } from "@/app/umbrella/_detail/UmbrellaHero"
 
 afterEach(() => {

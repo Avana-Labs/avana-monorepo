@@ -159,7 +159,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           }
           name={
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block break-words">{asset.name}</span>
+              <span className="block truncate">{asset.name}</span>
             </MorphPart>
           }
           caption={

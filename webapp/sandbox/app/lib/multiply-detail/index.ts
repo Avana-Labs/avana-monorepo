@@ -154,7 +154,7 @@ function buildMarketRates(row: MultiplyMarketRow, marketId: string): QuickStat[]
     { id: "supplyApy", label: "Supply APY", value: formatPct(supplyApyPct, 2), delta: deltaFromPct(0.1) },
     { id: "borrowApy", label: "Borrow APY", value: formatPct(borrowApyPct, 2), delta: deltaFromPct(0.08) },
     { id: "netApy", label: "Net APY", value: formatPct(netApyPct, 2), delta: deltaUp(1.1) },
-    { id: "maxMultiplier", label: "Max Multiplier", value: `${maxMultiplier.toFixed(2)}x` },
+    { id: "maxMultiplier", label: "Max Multiplier", value: `${maxMultiplier.toFixed(2)}×` },
     { id: "collateralFactor", label: "Collateral Factor", value: `${collateralFactorPct}%` },
     { id: "liquidationLtv", label: "Liquidation LTV", value: `${liquidationLtvPct}%` },
   ]
@@ -316,7 +316,7 @@ function buildGovernanceParameters(
   const maxLtvPct = Math.round((record?.risk.maxLtv ?? row.collateralFactor) * 100)
   const liquidationThresholdPct = Math.round((record?.risk.liquidationThreshold ?? row.liquidationThreshold) * 100)
   const maxLeverage =
-    record != null ? `${record.risk.publicMaxMultiplier.toFixed(2)}x` : (row.rewardRows?.[0]?.value ?? "—")
+    record != null ? `${record.risk.publicMaxMultiplier.toFixed(2)}×` : (row.rewardRows?.[0]?.value ?? "—")
   const availableUsd = record?.economics.availableLiquidityUsd
   const supplyCapUsd = Math.max(25_000_000, Math.ceil(((availableUsd ?? 6_000_000) * 1.75) / 1_000_000) * 1_000_000)
   const liquidationBonusPct = record?.risk.riskTier === "low" ? 5 : record?.risk.riskTier === "medium" ? 6 : 7
@@ -370,7 +370,7 @@ function buildAbout(row: MultiplyMarketRow, marketId: string): AboutCard {
   const collateralName = row.protocolName ?? record?.collateralAsset.name ?? row.protocol
   const borrowName = row.assetName ?? record?.borrowAsset.name ?? row.asset
   const maxLeverage =
-    record != null ? `${record.risk.publicMaxMultiplier.toFixed(2)}x` : (row.rewardRows?.[0]?.value ?? "—")
+    record != null ? `${record.risk.publicMaxMultiplier.toFixed(2)}×` : (row.rewardRows?.[0]?.value ?? "—")
 
   return {
     description: buildMultiplyAboutDescription({

@@ -119,8 +119,9 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
         .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
         .slice(0, 5)
         .map((asset) => visualToUi(asset.display.visual)),
-      aprMin: Math.max(0, feeApyPct - 0.6),
-      aprMax: feeApyPct + 0.6,
+      // The pool's one fee APR, as its list row and page read it (N8: Hot markets read 35.40% for a 34.80% pool).
+      aprMin: feeApyPct,
+      aprMax: feeApyPct,
       availableUsd: fixedToNumber(market.snapshot.availableUsd6, 6),
       capacityFilledPct:
         market.snapshot.totalLiquidityUsd6 > 0n

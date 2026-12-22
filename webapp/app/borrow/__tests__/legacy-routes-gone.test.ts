@@ -12,7 +12,7 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
  * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
- * /lend/markets and /borrow/markets moved to /hub/assets and /borrow/collateral (22 Dec 2026); next.config.mjs
+ * /lend/markets and /borrow/markets moved to /earn/assets and /borrow/collateral (22 Dec 2026); next.config.mjs
  * redirects them, so no route folder stays for them either.
  */
 
@@ -53,7 +53,7 @@ describe("old routes", () => {
 
   it("send an old Earn or Borrow market address to its page, permanently", () => {
     const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
-    expect(config).toContain('{ source: "/lend/markets/:path*", destination: "/hub/assets/:path*", permanent: true }')
+    expect(config).toContain('{ source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true }')
     expect(config).toContain('{ source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true }')
   })
 

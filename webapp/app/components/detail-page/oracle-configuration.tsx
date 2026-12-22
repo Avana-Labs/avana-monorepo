@@ -200,7 +200,7 @@ function FeedName({ feed }: { feed: OracleFeed }) {
         target="_blank"
         rel="noopener noreferrer"
         title={feed.address}
-        className="inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+        className="tap-area-y relative inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors [--tap-min:24px] hover:decoration-foreground"
         data-testid="oracle-feed-link"
       >
         <span className="min-w-0 break-words">{feed.pair}</span>

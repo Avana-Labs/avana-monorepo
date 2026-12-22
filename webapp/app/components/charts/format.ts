@@ -59,7 +59,7 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
     case "ratio":
       // A plain unitless ratio (e.g. a health factor 1.60). Not a currency, not a
       // percent — rendered with an "x" suffix so it reads as a multiple.
-      return `${fixedDigits(value, 2)}x`
+      return `${fixedDigits(value, 2)}×`
     case "usdCompact":
       return formatCompactUsd(value)
     case "price":

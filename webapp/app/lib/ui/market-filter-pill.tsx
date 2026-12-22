@@ -17,7 +17,8 @@ export function CloseIcon({ className }: { className?: string }) {
 }
 
 export const PILL_BASE =
-  "group/pill inline-flex h-9 shrink-0 items-center rounded-full border text-[14px] font-medium tracking-[-0.01em] transition-colors " +
+  // The size of "How it works" beside them: 32px tall, 13px text (Josue, 22 Dec).
+  "group/pill inline-flex h-8 shrink-0 items-center rounded-full border text-[13px] font-medium transition-colors " +
   // The page's own surface and a hairline, as the header's menus: no gray slab (Josue, 22 Dec).
   "border-border bg-background text-foreground hover:bg-hover " +
   "dark:border-white/10 dark:text-white"
@@ -42,8 +43,8 @@ export function showsClear(facet: FacetId, selectedCount: number) {
 
 export function pillTriggerClass(facet: FacetId, selectedCount: number) {
   return cn(
-    "inline-flex h-full items-center gap-2 rounded-full pl-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    showsClear(facet, selectedCount) ? "pr-1" : "pr-3.5",
+    "inline-flex h-full items-center gap-1.5 rounded-full pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    showsClear(facet, selectedCount) ? "pr-1" : "pr-3",
   )
 }
 

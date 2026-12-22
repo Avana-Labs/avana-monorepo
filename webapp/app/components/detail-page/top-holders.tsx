@@ -1,6 +1,6 @@
 "use client"
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -232,7 +232,7 @@ export function TopHoldersSection({
                     </span>
                     {holder.leverage != null ? (
                       <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
-                        {fixedDigits(holder.leverage, 2)}x
+                        {formatMultiple(holder.leverage)}
                       </span>
                     ) : null}
                   </div>
