@@ -8,6 +8,7 @@ import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { TAB_CLASS, TAB_FILL_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
@@ -49,6 +50,7 @@ export function Portfolio2Client() {
   )
 
   const { walletId } = useAvanaIdentity()
+  const sandbox = useIsSandbox()
   const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
     usePortfolioFigures(walletId)
 
@@ -147,6 +149,8 @@ export function Portfolio2Client() {
         loopable={loopable}
         deposits={deposits}
         depositable={depositable}
+        // Only where the second action is all but certain: a wallet on a network may well have none.
+        holdSecond={figuresPending && sandbox}
       />
     </>
   )

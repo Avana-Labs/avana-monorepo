@@ -77,13 +77,21 @@ function useSandboxHistory(
   const [anchor, setAnchor] = useState<{ at: number; figures: HistoryFigures } | null>(() => readSandboxAnchor(walletId))
   const latest = useRef(figures)
   latest.current = figures
+  // A new session draws its history from the moment its figures are ready, on those figures; it is kept a second
+  // later, on the figures as they then stand (their prices can land just after the balances). The hero used to stay a
+  // loading frame for that whole second: the total showed a second after everything it needs had arrived.
+  const opened = useRef<{ at: number; figures: HistoryFigures } | null>(null)
+  if (!anchor && ready) {
+    const now = finiteFigures(figures)
+    if (now) opened.current = { at: opened.current?.at ?? Date.now(), figures: now }
+  }
   useEffect(() => {
     if (anchor || !ready) return
     // One more frame of settling: the wallet's balances and its positions arrive in the same tick, their prices just after.
     const timer = window.setTimeout(() => {
       const settled = finiteFigures(latest.current)
       if (!settled) return
-      const next = { wallet: walletId, at: Date.now(), figures: settled }
+      const next = { wallet: walletId, at: opened.current?.at ?? Date.now(), figures: settled }
       try {
         window.sessionStorage.setItem(SANDBOX_ANCHOR_KEY, JSON.stringify(next))
       } catch {
@@ -93,6 +101,7 @@ function useSandboxHistory(
     }, 1_000)
     return () => window.clearTimeout(timer)
   }, [anchor, ready, walletId])
+  const drawn = anchor ?? opened.current
   const [points, setPoints] = useState<FigurePoint[]>(() => readSandboxPoints(walletId))
   useRecordPoints(ready && anchor !== null, figures, points.at(-1) ?? anchor, (point) => {
     setPoints((current) => {
@@ -106,12 +115,28 @@ function useSandboxHistory(
     })
     return Promise.resolve()
   })
+  // Keyed by the figures themselves: the page hands a new object on every draw, and the year is drawn once per change.
+  const drawnAt = drawn?.at ?? null
+  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = drawn?.figures ?? NO_FIGURES
   const history = useMemo(
-    () => (anchor ? withPoints(seededSandboxHistory(anchor, `${walletId}:portfolio`, label), points, label) : EMPTY_HISTORY),
-    [anchor, label, points, walletId],
+    () =>
+      drawnAt === null
+        ? EMPTY_HISTORY
+        : withPoints(
+            seededSandboxHistory(
+              { at: drawnAt, figures: { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } },
+              `${walletId}:portfolio`,
+              label,
+            ),
+            points,
+            label,
+          ),
+    [borrowedUsd, drawnAt, label, lowestHealthFactor, netValueUsd, points, suppliedUsd, walletId],
   )
-  return { history, pending: anchor === null }
+  return { history, pending: drawn === null }
 }
+
+const NO_FIGURES: HistoryFigures = { netValueUsd: 0, suppliedUsd: 0, borrowedUsd: 0, lowestHealthFactor: null }
 
 function readSandboxPoints(walletId: string): FigurePoint[] {
   try {
