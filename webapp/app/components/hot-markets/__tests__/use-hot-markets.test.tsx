@@ -220,7 +220,7 @@ describe("useHotMarkets in Sandbox", () => {
     // P34b: the Lend row's caption reads the session's asset price, as the Lend page does.
     expect(result.current.markets.find((entry) => entry.id === "usdc")?.priceUsd).toBe(1)
     expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
-    // M34: the Sandbox keeps exactly what it drew; no row reads as a preview.
-    expect(result.current.markets.some((entry) => entry.preview)).toBe(false)
+    // The Sandbox keeps exactly what it drew: no row is a test network's stand-in.
+    expect(result.current.markets.some((entry) => entry.fixture)).toBe(false)
   })
 })

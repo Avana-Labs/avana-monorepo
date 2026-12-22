@@ -35,8 +35,6 @@ export type HotMarketCandidate = {
   href: string
   /** Its rate is a test network's stand-in (lib/market-fixtures): no trend is stored, and it skips the TVL floor. */
   fixture?: boolean
-  /** @deprecated Never set; kept until portfolio-2/for-you.tsx stops reading it. */
-  preview?: boolean
 }
 
 export type HotMarket = HotMarketCandidate & {
