@@ -64,9 +64,54 @@ it("takes a revert as the answer: no second node is asked", async () => {
   expect(sent).toEqual(["node:eth_call"])
 })
 
-it("reads a chain without a public node through the relay alone", async () => {
+it("reads a chain without a public node (a local fork) through the relay alone", async () => {
   const { chainTransport } = await import("@/app/lib/chain/public-client")
-  const mainnet = createPublicClient({ chain: { ...chain, id: 1 }, transport: chainTransport(1, RELAY) })
-  await mainnet.getBalance({ address: TOKEN })
+  const local = createPublicClient({ chain: { ...chain, id: 31337 }, transport: chainTransport(31337, RELAY) })
+  await local.getBalance({ address: TOKEN })
   expect(sent).toEqual(["relay:eth_getBalance"])
 })
+
+// The paid node and the relay are per-deployment costs; the public nodes are asked from each visitor's own address.
+it.each([1, 8453, 11155111, 84532])("has a public node for chain %i, so its visitors' reads never start at the relay", async (id) => {
+  const { chainTransport } = await import("@/app/lib/chain/public-client")
+  const reads = createPublicClient({ chain: { ...chain, id }, transport: chainTransport(id, RELAY) })
+  await reads.getBalance({ address: TOKEN })
+  expect(sent).toEqual(["node:eth_getBalance"])
+})
+
+it("asks Ethereum's second public node before the relay when the first is down", async () => {
+  const { PUBLIC_NODES } = await import("@/lib/public-nodes.mjs")
+  const [first, second] = PUBLIC_NODES[1]!
+  expect(second).toBeDefined()
+  const asked: string[] = []
+  vi.stubGlobal("fetch", async (url: string | URL, init: { body: string }) => {
+    asked.push(String(url))
+    if (String(url).startsWith(first!)) return new Response("no", { status: 503 })
+    const body = JSON.parse(init.body) as Call[]
+    return new Response(JSON.stringify(body.map(({ id }) => ({ jsonrpc: "2.0", id, result: "0x7" }))), { headers: { "content-type": "application/json" } })
+  })
+  const { chainTransport } = await import("@/app/lib/chain/public-client")
+  const reads = createPublicClient({ chain: { ...chain, id: 1 }, transport: chainTransport(1, RELAY) })
+  expect(await reads.getBalance({ address: TOKEN })).toBe(7n)
+  expect(asked.map((url) => url.replace(/\/$/, ""))).toEqual([first, second])
+})
+
+/**
+ * COST BUDGET: 10,000 open tabs each refresh their wallet's figures; the relay (a server function per request, with the
+ * paid node behind it) is asked 0 times while the public node answers.
+ */
+it("costs the relay nothing with 10,000 tabs reading", async () => {
+  const { chainTransport } = await import("@/app/lib/chain/public-client")
+  for (const id of [1, 8453]) {
+    await Promise.all(
+      Array.from({ length: 10_000 }, (_, tab) => {
+        // Each tab is its own page: its own transport, as in its own browser.
+        const reads = createPublicClient({ chain: { ...chain, id }, transport: chainTransport(id, RELAY) })
+        return reads.request({ method: "eth_call", params: [{ to: TOKEN, data: `0x${tab.toString(16).padStart(8, "0")}` }, "latest"] })
+      }),
+    )
+  }
+  expect(sent.filter((entry) => entry.startsWith("relay"))).toHaveLength(0)
+  // Every read was answered by the public node (one process batches what separate browsers would send apart).
+  expect(sent.flatMap((entry) => entry.slice("node:".length).split("+"))).toHaveLength(20_000)
+}, 60_000)

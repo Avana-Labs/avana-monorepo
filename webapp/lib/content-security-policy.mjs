@@ -72,7 +72,7 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
     }),
     ...thirdPartyConnectOrigins,
     // The keyless nodes a visitor's chain reads go to first (app/lib/chain/public-client.ts).
-    ...Object.values(PUBLIC_NODES).map((url) => new URL(url).origin),
+    ...Object.values(PUBLIC_NODES).flatMap((urls) => urls.map((url) => new URL(url).origin)),
     // Dev only: local Convex (http/ws on 127.0.0.1), the Next dev/HMR websocket, and blob: workers.
     ...(isDev ? ["ws:", "http:", "blob:"] : []),
   ].join(" ")

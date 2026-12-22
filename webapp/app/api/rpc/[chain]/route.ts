@@ -6,6 +6,9 @@ import { serverFreeRpcUrls, serverRpcUrls } from "@/app/lib/web3/server-rpc"
  * the page (16 Dec: the QuickNode URL was in the public bundle). Only reads pass; a wallet sends through its own RPC.
  * Identical calls within a couple of seconds share one answer, so many open tabs cost one read, not one each. A node
  * that fails is passed over for 30 s, and the paid node has a per-instance budget and an off switch (RPC_PAID_DISABLED).
+ *
+ * The paid node never answers a read about one wallet (see PAID_METHODS): those are as many as there are visitors, so
+ * they go to the free nodes alone and the paid plan's bill does not grow with the number of people using the app.
  */
 
 const READ_METHODS = new Set([
@@ -56,6 +59,30 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   return HEAD_MS
 }
 
+/**
+ * What the paid node may answer when every free node failed: reads that are the same for every visitor (the head, fees,
+ * a block, a transaction by its hash), which the sharing above keeps to a few calls a minute per instance whatever the
+ * number of visitors, and `eth_getLogs`, because no free node serves history from block 0 and a wallet asks for it once
+ * per device (its v4 LP NFTs; the device keeps the answer and later reads only the newer blocks from the free node).
+ * Every other read is about one wallet (its calls, balances, simulations, nonce): free nodes only, and an error the page
+ * retries when they are all down. RPC_PAID_USER_READS=1 lets the paid node answer those too, within the budget below:
+ * a switch for an outage of the free nodes, off by default.
+ */
+const PAID_METHODS = new Set([
+  "eth_blockNumber",
+  "eth_chainId",
+  "eth_feeHistory",
+  "eth_gasPrice",
+  "eth_getBlockByHash",
+  "eth_getBlockByNumber",
+  "eth_getLogs",
+  "eth_getTransactionByHash",
+  "eth_getTransactionReceipt",
+  "eth_maxPriorityFeePerGas",
+  "net_version",
+])
+const paidMayAnswer = (method: string) => PAID_METHODS.has(method) || process.env.RPC_PAID_USER_READS?.trim() === "1"
+
 const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
 /** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
@@ -67,12 +94,13 @@ const NODE_COOLDOWN_MS = 30_000
 /** A failed answer is shared this long, so one failing read is not re-asked once per visitor. */
 const ERROR_SHARE_MS = 2_000
 /**
- * The paid node's budget on this instance, calls a minute (RPC_PAID_CALLS_PER_MINUTE, default 3000): past it, the
+ * The paid node's budget on this instance, calls a minute (RPC_PAID_CALLS_PER_MINUTE, default 600): past it, the
  * minute's remaining reads go to the free node(s) only. RPC_PAID_DISABLED=1 turns the paid node off altogether.
  */
+const PAID_CALLS_PER_MINUTE = 600
 function paidBudget(): number {
   const n = Number(process.env.RPC_PAID_CALLS_PER_MINUTE)
-  return Number.isFinite(n) && n >= 0 && process.env.RPC_PAID_CALLS_PER_MINUTE?.trim() ? n : 3_000
+  return Number.isFinite(n) && n >= 0 && process.env.RPC_PAID_CALLS_PER_MINUTE?.trim() ? n : PAID_CALLS_PER_MINUTE
 }
 
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
@@ -124,8 +152,9 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
   const now = Date.now()
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now)
   // Every node cooling down: try them anyway rather than fail outright.
+  const paidAllowed = paidMayAnswer(String(call.method))
   for (const url of open.length > 0 ? open : urls) {
-    if (!free.has(url) && !spendPaid()) continue
+    if (!free.has(url) && (!paidAllowed || !spendPaid())) continue
     try {
       const r = await fetch(url, {
         method: "POST",

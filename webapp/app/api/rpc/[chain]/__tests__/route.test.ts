@@ -52,6 +52,7 @@ describe("browser RPC relay", () => {
   // Loop checks a pledge and its loop together with eth_simulateV1 (one wallet confirmation). The relay refused it,
   // so the Loop page fell back to "Pledge first" (17 Dec Sepolia run).
   it("relays eth_simulateV1, and asks the next node when the first does not know the method", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
     const { POST } = await import("../route")
     upstream.mockImplementation(async (url: string) =>
       url.startsWith("https://free.test")
@@ -81,6 +82,7 @@ describe("browser RPC relay", () => {
   })
 
   it("passes over a failing node for 30 s, then asks it again", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
     vi.useFakeTimers({ toFake: ["Date"] })
     const { POST } = await import("../route")
     upstream.mockImplementation(async (url: string) =>
@@ -108,6 +110,7 @@ describe("browser RPC relay", () => {
 
   // S7-107: the page reads at the block that mined an action, and a load-balanced node may not have it for a moment.
   it("asks the next node for a block the first does not have yet, without setting the first aside", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
     const { POST } = await import("../route")
     upstream.mockImplementation(async (url: string) =>
       url.startsWith("https://free.test")
@@ -163,6 +166,7 @@ describe("browser RPC relay", () => {
   })
 
   it("stops calling the paid node once the minute's budget is spent", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
     vi.stubEnv("RPC_PAID_CALLS_PER_MINUTE", "1")
     const { POST } = await import("../route")
     upstream.mockImplementation(async (url: string) =>
@@ -171,5 +175,72 @@ describe("browser RPC relay", () => {
     await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "latest"] }), ctx)
     await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: "0x2" }, "latest"] }), ctx)
     expect(upstream.mock.calls.filter((c) => String(c[0]).startsWith("https://node.test"))).toHaveLength(1)
+  })
+})
+
+/**
+ * COST BUDGET. The paid node's bill must not grow with the number of people using the app: with every free node down
+ * (the worst case for the relay), 10,000 visitors reading their own positions cost the paid node nothing, and what
+ * they all read alike costs it one call per answer shared.
+ */
+describe("the paid node's bill with 10,000 visitors and the free node down", () => {
+  const VISITORS = 10_000
+  let paidCalls: string[]
+  beforeEach(() => {
+    vi.resetModules()
+    paidCalls = []
+    vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+      if (String(url).startsWith("https://free.test")) return new Response("", { status: 503 })
+      paidCalls.push((JSON.parse(init.body) as { method: string }).method)
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  })
+  const wallet = (i: number) => `0x${i.toString(16).padStart(40, "0")}`
+  /** One visitor's refresh: the head, the fee, then its own positions, balance, simulation and nonce. */
+  const refresh = (i: number) => [
+    { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] },
+    { jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] },
+    { jsonrpc: "2.0", id: 3, method: "eth_call", params: [{ to: "0xcA11bde05977b3631167028862bE2a173976CA11", data: `0x82ad56cb${wallet(i).slice(2)}` }, "0x64"] },
+    { jsonrpc: "2.0", id: 4, method: "eth_getBalance", params: [wallet(i), "0x64"] },
+    { jsonrpc: "2.0", id: 5, method: "eth_simulateV1", params: [{ blockStateCalls: [{ calls: [{ from: wallet(i) }] }] }, "latest"] },
+    { jsonrpc: "2.0", id: 6, method: "eth_getTransactionCount", params: [wallet(i), "latest"] },
+  ]
+
+  it("is 2 calls in one sharing window, none of them about a wallet", async () => {
+    // The clock stands still: the 10,000 refreshes land within the 4 s a head answer is shared.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const { POST } = await import("../route")
+    for (let i = 0; i < VISITORS; i++) {
+      const res = await POST(call(refresh(i), `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`), ctx)
+      const answers = (await res.json()) as { id: number; result?: string; error?: unknown }[]
+      // What everyone reads alike is answered; a wallet's own reads fail until a free node is back, and the page retries.
+      expect(answers.filter((a) => a.result !== undefined).map((a) => a.id)).toEqual([1, 2])
+    }
+    expect(paidCalls.sort()).toEqual(["eth_blockNumber", "eth_gasPrice"])
+    // The budget: the paid node is asked at most once per shared answer per window, whatever the number of visitors.
+    // That is 2 answers every 4 s, 30 calls a minute per server instance, with 10 visitors or 10,000.
+    expect(paidCalls.length).toBeLessThanOrEqual(2)
+  }, 60_000)
+
+  it("answers a wallet's one-off history read (its LP NFTs from block 0) from the paid node, within the minute's budget", async () => {
+    vi.stubEnv("RPC_PAID_CALLS_PER_MINUTE", "25")
+    const { POST } = await import("../route")
+    for (let i = 0; i < 200; i++) {
+      await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ address: "0x1", topics: ["0xddf2", null, wallet(i)], fromBlock: "0x0" }] }, `10.9.0.${i}`), ctx)
+    }
+    expect(paidCalls).toHaveLength(25)
+  })
+
+  it("lets the paid node answer wallet reads only with the outage switch on", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
+    const { POST } = await import("../route")
+    const answers = (await (await POST(call(refresh(1)), ctx)).json()) as { result?: string }[]
+    expect(answers.every((a) => a.result !== undefined)).toBe(true)
+    expect(paidCalls).toHaveLength(6)
   })
 })

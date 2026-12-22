@@ -52,13 +52,13 @@ function publicNode(url: string): Transport {
 }
 
 /**
- * How the browser reads a chain: from its keyless public node when it has one, and through the app's relay when that
- * node fails or lacks what is asked (viem's `fallback`; a revert is an answer and is not asked twice). A visitor's reads
- * then cost neither the paid node nor a server function. `url` is the relay (`chainRpcUrl`).
+ * How the browser reads a chain: from its keyless public nodes in their order, and through the app's relay when they
+ * fail or lack what is asked (viem's `fallback`; a revert is an answer and is not asked twice). A visitor's reads then
+ * cost neither the paid node nor a server function, however many visitors there are. `url` is the relay (`chainRpcUrl`).
  */
 export function chainTransport(chainId: number, url: string | undefined): Transport {
-  const node = typeof window === "undefined" ? undefined : PUBLIC_NODES[chainId]
-  return node ? fallback([publicNode(node), readTransport(url)], { retryCount: 1 }) : readTransport(url)
+  const nodes = typeof window === "undefined" ? [] : (PUBLIC_NODES[chainId] ?? [])
+  return nodes.length > 0 ? fallback([...nodes.map(publicNode), readTransport(url)], { retryCount: 1 }) : readTransport(url)
 }
 
 const clients = new Map<number, PublicClient>()
