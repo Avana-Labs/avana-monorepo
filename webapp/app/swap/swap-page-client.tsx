@@ -57,7 +57,7 @@ import {
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
 import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
@@ -288,7 +288,7 @@ export function SwapPageClient({
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${priceImpactPct.toFixed(2)}%`,
+          value: `${fixedDigits(priceImpactPct, 2)}%`,
           tone: priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },

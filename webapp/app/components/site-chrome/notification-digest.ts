@@ -4,6 +4,7 @@
  * change per language; names, pairs and amounts fill the slots and are never translated.
  */
 
+import { fixedDigits } from "@/app/lib/format"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 
@@ -17,7 +18,7 @@ export function fill(sentence: string, slots: Record<string, string>): string {
   return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => slots[name] ?? whole)
 }
 
-export const pct = (value: number) => `${value.toFixed(2)}%`
+export const pct = (value: number) => `${fixedDigits(value, 2)}%`
 export const hf = (value: number) => value.toFixed(2)
 
 /** The alert levels a position can take in Things to watch, safest first. */

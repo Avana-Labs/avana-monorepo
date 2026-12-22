@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useMemo, useState } from "react"
 import { Check } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -9,7 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 
-const pct = (fraction: number) => `${(fraction * 100).toFixed(2)}%`
+const pct = (fraction: number) => `${fixedDigits((fraction * 100), 2)}%`
 const ROW_CLASS = "flex items-center justify-between gap-3 text-[14px]"
 
 /**

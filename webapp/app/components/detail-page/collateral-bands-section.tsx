@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { formatNumber } from "@/app/lib/currency/format"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -16,7 +17,7 @@ const UNAVAILABLE = "—"
 /** Both ends of a range at the same precision, four significant digits ("0.99–1.01", "1,035–8,699"). */
 function formatPrice(value: number | null) {
   if (value == null || !Number.isFinite(value) || value <= 0) return null
-  return value.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+  return formatNumber(value, { maximumSignificantDigits: 4 })
 }
 
 /**

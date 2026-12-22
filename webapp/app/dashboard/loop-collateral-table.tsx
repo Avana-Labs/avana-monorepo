@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -99,7 +100,7 @@ function positionEquityUsd(position: LoopPosition) {
 }
 
 function formatNetApyPct(pct: number) {
-  return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`
+  return `${pct >= 0 ? "+" : ""}${fixedDigits(pct, 2)}%`
 }
 
 function netApyToneClass(pct: number) {

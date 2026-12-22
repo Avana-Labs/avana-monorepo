@@ -19,7 +19,7 @@ const dict: TranslationDictionary = {
   "Stake in umbrella": "Staken in Protectie",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Stake, claim beloningen, start de cooldown of unstake uit de Protectie-veiligheidsmodule.",
-  "Umbrella Cooldown": "Protectie-cooldown",
+  "Umbrella Cooldown": "Umbrella-wachttijd",
   "Umbrella Overview": "Umbrella-overzicht",
   "Umbrella actions": "Protectie-acties",
   "Umbrella positions": "Protectie-posities",
@@ -1063,7 +1063,7 @@ const dict: TranslationDictionary = {
   Repay: "Terugbetaling",
   Supply: "Storten",
   Remove: "Verwijderen",
-  Claim: "Claim",
+  Claim: "Opeisen",
   Deposit: "Storting",
   Withdraw: "Opname",
   Deleverage: "Hefboom verlagen",
@@ -1140,7 +1140,7 @@ const dict: TranslationDictionary = {
   "Includes active stake and cooldown": "Inclusief actieve stake en cooldown",
   "Amount Avana covers first before user-staked coverage is exposed. Stakers only take losses once realized deficits exceed this offset.":
     "Bedrag dat Avana eerst dekt voordat door gebruikers gestakete dekking wordt blootgesteld. Stakers dragen pas verlies wanneer gerealiseerde tekorten deze offset overschrijden.",
-  Cooldown: "Cooldown",
+  Cooldown: "Wachttijd",
   Cooling: "In cooldown",
   Coverage: "Dekking",
   "Coverage currently in cooldown across all stakers of this asset. Cooldown positions still absorb losses until they finish the 20-day wait and are unstaked.":
@@ -1166,7 +1166,7 @@ const dict: TranslationDictionary = {
   "Removes in": "Verwijderd over",
   Restart: "Opnieuw",
   "Restart cooldown": "Wachttijd opnieuw starten",
-  Stake: "Stake",
+  Stake: "Staken",
   "Stake, claim, cooldown, unstake": "Staken, claimen, cooldown, unstaken",
   "Start cooldown before withdrawing. During cooldown, the position keeps earning incentives and remains slashable.":
     "Start de cooldown voordat je opneemt. Tijdens de cooldown blijft de positie incentives verdienen en blijft ze onderworpen aan slashing.",
@@ -1717,7 +1717,7 @@ const dict: TranslationDictionary = {
   "We can't reach Avana right now.": "We kunnen Avana nu niet bereiken.",
   "Previous featured": "Vorig uitgelicht item",
   "Next featured": "Volgend uitgelicht item",
-  "Earn": "Verdienen",
+  Earn: "Rendement",
   "Staking target": "Staking-doel",
   "Avana Deficits Offset": "Avana-tekort-offset",
   "Recorded deficit": "Geregistreerd tekort",
@@ -1794,7 +1794,7 @@ const dict: TranslationDictionary = {
   "Cooldown ends in": "Cooldown eindigt over",
   "Unstake in {time}": "Unstaken over {time}",
   "Window closes in": "Venster sluit over",
-  "Cooldown period": "Cooldownperiode",
+  "Cooldown period": "Wachttijd",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Je stake in een actieve cooldown of unstake-venster. Deze blijft slashbaar.",
   "Staked {amount}": "{amount} gestaket",
   "Unstaked {amount}": "Unstake van {amount} bevestigd",
@@ -2710,6 +2710,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Wat je met Avana kunt",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "Uitlenen voor rendement, lenen tegen LP-onderpand of tokens ruilen, alles op één plek.",
   "Health": "Health factor",
+  "Not found in your data, check before relying on it: {figures}": "Niet gevonden in je gegevens, controleer het voordat je erop vertrouwt: {figures}",
+  "One more second, your last LP is on its way.": "Nog één seconde, je laatste LP is onderweg.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Gesproken als een echte LP, {name}. Je laatste {dex}-positie is onderweg.",
+  "Try Avana {network}": "Probeer Avana {network}",
 }
 
 export default dict

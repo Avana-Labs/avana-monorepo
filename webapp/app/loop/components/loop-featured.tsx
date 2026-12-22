@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -50,7 +51,7 @@ function strokeOf(index: number, netApyPct: number) {
   return index % 3 === 2 ? "#78c9e8" : "#58d89a"
 }
 
-const formatPct = (value: number) => `${value.toFixed(2)}%`
+const formatPct = (value: number) => `${fixedDigits(value, 2)}%`
 
 function HoverTooltip({ market, pointIndex, left }: { market: LoopFeaturedMarket; pointIndex: number; left: number }) {
   const { t } = useTranslation()

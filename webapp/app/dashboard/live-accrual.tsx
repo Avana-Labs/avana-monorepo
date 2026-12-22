@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { formatFixedCurrency } from "@/app/lib/currency/format"
+import { formatFixedCurrency, formatNumber } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000
@@ -115,7 +115,7 @@ export function LiveYieldGeneratedPct({
   const digits = pct > 0 && pct < 0.01 ? 6 : pct < 1 ? 4 : 2
   return (
     <span className="tabular-nums">
-      {pct.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%
+      {formatNumber(pct, { minimumFractionDigits: digits, maximumFractionDigits: digits })}%
     </span>
   )
 }

@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import {
   formatChartPointLabel,
   formatChartValue,
@@ -32,7 +33,7 @@ export function buildFeedFromSeries(series: Series, valueFormat: ChartValueForma
 
   return {
     headlineValue: formatChartValue(valueFormat, latest),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
+    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
     deltaTone: pct < 0 ? "negative" : "positive",
     rangeData: makeRangeData(points.length ? points : fallback.rangeData["1D"]),
     valueFormat,
@@ -61,7 +62,7 @@ export function buildFeedFromRangeSeries(
 
   return {
     headlineValue: formatChartValue(valueFormat, latest),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
+    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
     deltaTone: pct < 0 ? "negative" : "positive",
     rangeData,
     valueFormat,

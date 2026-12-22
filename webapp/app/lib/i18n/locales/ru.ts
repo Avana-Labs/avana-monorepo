@@ -2710,6 +2710,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Что можно делать в Avana",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "Давайте в долг ради дохода, занимайте под LP-залог или обменивайте токены в одном месте.",
   "Health": "Фактор здоровья",
+  "Not found in your data, check before relying on it: {figures}": "Нет в ваших данных, проверьте, прежде чем полагаться: {figures}",
+  "One more second, your last LP is on its way.": "Ещё секунду, ваш последний LP уже в пути.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Сказано как настоящий LP, {name}. Ваша последняя позиция {dex} уже в пути.",
+  "Try Avana {network}": "Попробовать Avana {network}",
 }
 
 export default dict

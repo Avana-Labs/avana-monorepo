@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { HoverActionGroup } from "@/app/components/market-table-primitives"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
@@ -353,7 +354,7 @@ export function LpUsageBar({
   const tone = usageClasses(usageLevel(figures.usedPct))
   const fill = figures.barFillPct
   const tick = figures.tickPct
-  const at = (value: number) => `${value.toFixed(2)}%`
+  const at = (value: number) => `${fixedDigits(value, 2)}%`
   return (
     <div className="mt-4" data-testid="portfolio2-lp-bar">
       <div className="relative">

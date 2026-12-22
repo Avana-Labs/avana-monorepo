@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { memo, useMemo } from "react"
+import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -42,6 +42,10 @@ import {
 } from "./for-you-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { useSteadyFigures } from "./use-steady-figures"
+import { SANDBOX_STARTER_CARDS } from "./for-you-starter"
+import { hasSandboxSession } from "@/app/lib/sandbox-session-key"
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 const RETURN_HREF = "/portfolio"
 
@@ -200,7 +204,15 @@ export const ForYouSection = memo(function ForYouSection() {
     // The Sandbox's wallet is the tab's own: another tab's cards would name balances this one does not hold.
     keepCopy: mode !== null && mode !== "sandbox",
   })
-  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
+  // A fresh Sandbox tab's cards are known before its engine starts: the server draws the starter wallet's, so a phone's
+  // largest picture is in the first HTML. A tab that already holds a session drops them before the first paint and
+  // waits for its own.
+  const [ownSession, setOwnSession] = useState(false)
+  useIsomorphicLayoutEffect(() => {
+    if (mode === "sandbox" && hasSandboxSession()) setOwnSession(true)
+  }, [mode])
+  const starter = mode === "sandbox" && !ownSession ? SANDBOX_STARTER_CARDS : null
+  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : starter
 
   return (
     // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint

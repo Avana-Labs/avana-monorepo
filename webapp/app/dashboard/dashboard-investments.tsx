@@ -1,5 +1,6 @@
 "use client"
 
+import { formatNumber } from "@/app/lib/currency/format"
 import { useRouter } from "next/navigation"
 import { ActionIcon } from "@/app/components/action-icon"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
@@ -13,7 +14,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import type { PortfolioLendTabData, PortfolioSupplyPosition } from "@/app/lib/data/providers/portfolio"
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
 import {
   DASHBOARD_TABLE_REFERENCE_PX,
@@ -73,7 +74,7 @@ function InvestmentsMetricHeader({
 function formatClaimableUsd(value: number) {
   const { rate, symbol, zeroDecimal } = getActiveCurrency()
   const digits = zeroDecimal ? 0 : 2
-  return `${symbol}${(value * rate).toLocaleString("en-US", {
+  return `${symbol}${formatNumber(value * rate, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })}`
@@ -255,7 +256,7 @@ export function DashboardInvestments({
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{token.apyPct.toFixed(2)}%</div>
+                        <div className={TABLE_CELL_NUMERIC}>{fixedDigits(token.apyPct, 2)}%</div>
                         <EarnedCell
                           token={token}
                           anchorMs={accrualSinceMs}

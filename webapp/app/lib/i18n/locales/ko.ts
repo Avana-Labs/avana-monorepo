@@ -2666,6 +2666,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Avana 활용법",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "수익을 위한 예치, LP 담보 대출, 토큰 스왑을 한곳에서.",
   "Health": "헬스 팩터",
+  "Not found in your data, check before relying on it: {figures}": "데이터에서 찾을 수 없습니다. 사용하기 전에 확인하세요: {figures}",
+  "One more second, your last LP is on its way.": "1초만요, 마지막 LP가 오고 있어요.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "역시 LP답네요, {name}님. 마지막 {dex} 포지션이 오고 있어요.",
+  "Try Avana {network}": "Avana {network} 체험하기",
 }
 
 export default dict

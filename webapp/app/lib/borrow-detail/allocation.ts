@@ -8,7 +8,7 @@
 
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { RiskLevel } from "./types"
-import { formatPercent } from "@/app/lib/format"
+import { formatPercent, fixedDigits } from "@/app/lib/format"
 
 /**
  * Maps a risk premium (bps) to a qualitative bucket. The bounds are kept in
@@ -62,5 +62,5 @@ export function formatPct(value: number, digits = 1): string {
 /** Compact bps label (e.g. "+0.80%"). */
 export function formatBpsAsPct(bps: number): string {
   if (!Number.isFinite(bps)) return "—"
-  return `${bps >= 0 ? "+" : ""}${(bps / 100).toFixed(2)}%`
+  return `${bps >= 0 ? "+" : ""}${fixedDigits((bps / 100), 2)}%`
 }

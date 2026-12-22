@@ -320,6 +320,24 @@ describe("For you", () => {
   })
 
   // S7-96 (Josue): every visit waited for the slowest read before a card showed.
+  // Portfolio's phone painted its largest picture at 5 s, after the in-tab engine started: a fresh Sandbox tab draws the
+  // starter wallet's cards from the first HTML, and a tab with its own session waits for its own.
+  it("draws a fresh Sandbox tab's starter cards before its data is in, and never over a tab's own session", async () => {
+    const { renderToString } = await import("react-dom/server")
+    state.mode = "sandbox"
+    state.loading = true
+    const html = renderToString(<ForYouSection />)
+    expect(html).not.toContain("for-you-card-skeleton")
+    expect(html).toContain('data-product="lend"')
+    render(<ForYouSection />)
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["lend", "borrow", "loop"])
+    cleanup()
+    window.sessionStorage.setItem("avana.sandbox.session.v1", "{}")
+    render(<ForYouSection />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+    window.sessionStorage.clear()
+  })
+
   it("shows this wallet's last cards at once on the next visit, then the live ones", () => {
     state.mode = "sepolia"
     render(<ForYouSection />)

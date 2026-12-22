@@ -79,7 +79,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { formatLtvPct, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
-import { formatPercent, formatTokenAmount } from "@/app/lib/format"
+import { formatPercent, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -402,7 +402,7 @@ function PnlLine({
   return (
     <span className={cn(sizeClass, "tabular-nums", toneClass, className)}>
       {arrow} {sign}
-      {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {Math.abs(pnl.pnlPct).toFixed(2)}%
+      {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {fixedDigits(Math.abs(pnl.pnlPct), 2)}%
     </span>
   )
 }

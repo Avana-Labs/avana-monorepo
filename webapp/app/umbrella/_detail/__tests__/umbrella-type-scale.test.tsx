@@ -224,7 +224,8 @@ describe("Umbrella's type scale", () => {
     expect(classes(name)).toContain("text-[15px]")
     expect(classes(within(table).getByText("Aave GHO"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
-      expect.arrayContaining(ROW_BUTTON_CLASS.split(" ")),
+      // Below lg the pinned bar holds Claim: the row's button only shows from lg (run 7, 768px).
+      expect.arrayContaining([...ROW_BUTTON_CLASS.split(" "), "max-lg:hidden"]),
     )
     // 32px icons, as every table's rows.
     expect(row?.querySelector('[class*="h-12 w-12"]')).toBeNull()

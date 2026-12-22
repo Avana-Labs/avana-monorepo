@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useConvexAuth, useQuery } from "convex/react"
@@ -44,7 +45,7 @@ export function portfolioDayChange(
   const points = portfolioChartFeed({ history, today, valueFormat: "usd", nowMs }).rangeData["1D"]
   const { changeAbs, pct } = resolveSeriesChange(points)
   const abs = formatChartValue("usd", changeAbs)
-  return { text: pct == null ? abs : `${abs} (${Math.abs(pct).toFixed(2)}%)`, tone: resolveSeriesTone(points) }
+  return { text: pct == null ? abs : `${abs} (${fixedDigits(Math.abs(pct), 2)}%)`, tone: resolveSeriesTone(points) }
 }
 
 /** The day's net values the change is measured on, for the wallet card's little chart (UX30). */

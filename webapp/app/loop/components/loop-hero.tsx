@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -21,7 +22,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   const stats = [
     {
       label: t("Avg Net APY"),
-      value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`,
+      value: `${fixedDigits((metrics.averageMaxApy * 100), 2)}%`,
       sensitive: false,
     },
     { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },

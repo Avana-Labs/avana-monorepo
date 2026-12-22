@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -204,7 +205,7 @@ export function MarketHeroChart({
 
   const formatValue = useCallback((v: number) => formatChartValue(feed.valueFormat, v), [feed.valueFormat])
   const formatDeltaAbs = useCallback((v: number) => formatChartValue(feed.valueFormat, Math.abs(v)), [feed.valueFormat])
-  const formatDeltaPct = useCallback((v: number) => `${Math.abs(v).toFixed(2)}%`, [])
+  const formatDeltaPct = useCallback((v: number) => `${fixedDigits(Math.abs(v), 2)}%`, [])
 
   const valueText = formatValue(displayValue)
 

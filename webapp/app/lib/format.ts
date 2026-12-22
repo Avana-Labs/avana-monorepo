@@ -27,6 +27,11 @@ export function formatPercent(value: number, opts: { dp?: number; sign?: boolean
   return sign && rounded > 0 ? `+${body}%` : `${body}%`
 }
 
+/** A number at `dp` fixed decimals in the viewer's locale, for a figure written next to "%" or "x" ("2,92" in French). */
+export function fixedDigits(value: number, dp: number): string {
+  return Number.isFinite(value) ? localeFixed(value, dp) : "—"
+}
+
 /** Canonical asset APY/APR convention: 2 decimals (e.g. `"5.30%"`). */
 export function formatApy(value: number): string {
   return formatPercent(value, { dp: 2 })

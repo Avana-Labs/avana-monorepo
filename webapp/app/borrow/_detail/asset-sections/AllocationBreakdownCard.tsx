@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { useMemo, useState } from "react"
@@ -256,7 +257,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           <span className={DETAIL_FIGURE_CLASS}>
                             {shownPhoneFigure === "cf"
                               ? `${Math.round(row.collateralFactorPct)}%`
-                              : `${row.sharePct.toFixed(2)}%`}
+                              : `${fixedDigits(row.sharePct, 2)}%`}
                           </span>
                         )}
                       </PhoneFigureColumnCell>
@@ -278,7 +279,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           wallet.connected ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                         )}
                       >
-                        {row.sharePct.toFixed(2)}%
+                        {fixedDigits(row.sharePct, 2)}%
                       </td>
                       {wallet.connected ? (
                         <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>

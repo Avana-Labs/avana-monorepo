@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { fixedDigits } from "@/app/lib/format"
 import { liquidationBonusRange } from "@sandbox/app/lib/borrow-detail/risk-parameters"
 import { depositCapacityUsd, sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 import type { PoolDetail, RiskAssessment } from "@/app/lib/borrow-detail/types"
@@ -224,7 +225,7 @@ export function sandboxLoopRisk(
     premiumBps,
     level: premiumBps >= 100 ? "moderate" : "low",
     score: Math.min(100, Math.round(10 + premiumBps / 3)),
-    headline: `${premiumBps >= 100 ? "Moderate" : "Low"} risk · +${(premiumBps / 100).toFixed(2)}% premium`,
+    headline: `${premiumBps >= 100 ? "Moderate" : "Low"} risk · +${fixedDigits((premiumBps / 100), 2)}% premium`,
     summary: `${market.pairLabel} inherits leverage risk from the borrow leg and price-movement risk from the collateral leg.`,
     breakdown: [],
     metrics: [

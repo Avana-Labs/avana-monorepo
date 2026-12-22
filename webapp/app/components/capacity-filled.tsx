@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 
 type CapacityFilledProps = {
@@ -11,7 +12,7 @@ type CapacityFilledProps = {
 /** Whole percent, except a value above 0 and under 1, which keeps two decimals so it never reads as 0%. */
 export function formatCapacityFilled(percentage: number): string {
   if (percentage > 0 && percentage < 0.01) return "<0.01%"
-  if (percentage > 0 && percentage < 1) return `${percentage.toFixed(2)}%`
+  if (percentage > 0 && percentage < 1) return `${fixedDigits(percentage, 2)}%`
   return `${Math.round(percentage)}%`
 }
 

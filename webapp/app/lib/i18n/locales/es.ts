@@ -19,7 +19,7 @@ const dict: TranslationDictionary = {
   "Stake in umbrella": "Hacer stake en Protección",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Haz stake, reclama recompensas, inicia el cooldown o retira del módulo de seguridad Protección.",
-  "Umbrella Cooldown": "Cooldown de Protección",
+  "Umbrella Cooldown": "Espera de Umbrella",
   "Umbrella Overview": "Resumen de Umbrella",
   "Umbrella actions": "Acciones de Protección",
   "Umbrella positions": "Posiciones de Protección",
@@ -1254,7 +1254,7 @@ const dict: TranslationDictionary = {
   "Includes active stake and cooldown": "Incluye stake activo y período de cooldown",
   "Amount Avana covers first before user-staked coverage is exposed. Stakers only take losses once realized deficits exceed this offset.":
     "Cantidad que Avana cubre primero antes de exponer la cobertura aportada por los usuarios. Los stakers solo asumen pérdidas cuando los déficits realizados superan este offset.",
-  Cooldown: "Cooldown",
+  Cooldown: "Espera",
   Cooling: "Enfriando",
   Coverage: "Cobertura",
   "Coverage currently in cooldown across all stakers of this asset. Cooldown positions still absorb losses until they finish the 20-day wait and are unstaked.":
@@ -1280,7 +1280,7 @@ const dict: TranslationDictionary = {
   "Removes in": "Se elimina en",
   Restart: "Reiniciar",
   "Restart cooldown": "Reiniciar período de espera",
-  Stake: "Stake",
+  Stake: "Staking",
   "Stake, claim, cooldown, unstake": "Stake, reclamar, enfriamiento, retirar",
   "Start cooldown before withdrawing. During cooldown, the position keeps earning incentives and remains slashable.":
     "Inicia el enfriamiento antes de retirar. Durante el enfriamiento, la posición sigue ganando incentivos y sigue expuesta a slashing.",
@@ -1892,7 +1892,7 @@ const dict: TranslationDictionary = {
   "Cooldown ends in": "El cooldown termina en",
   "Unstake in {time}": "Retirar en {time}",
   "Window closes in": "La ventana cierra en",
-  "Cooldown period": "Periodo de cooldown",
+  "Cooldown period": "Periodo de espera",
   "Your stake in an active cooldown or unstake window. It remains slashable.": "Tu stake en un cooldown activo o en una ventana de retiro. Sigue sujeto a slashing.",
   "Staked {amount}": "{amount} en staking",
   "Unstaked {amount}": "Retiro de {amount} confirmado",
@@ -2803,6 +2803,10 @@ const dict: TranslationDictionary = {
   "Ways to use Avana": "Qué puedes hacer con Avana",
   "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.": "Presta para obtener rendimiento, pide prestado con garantía LP o intercambia tokens, todo en un lugar.",
   "Health": "Factor de salud",
+  "Not found in your data, check before relying on it: {figures}": "No aparece en tus datos, compruébalo antes de fiarte: {figures}",
+  "One more second, your last LP is on its way.": "Un segundo más, tu último LP está en camino.",
+  "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Hablas como un LP, {name}. Tu última posición de {dex} está en camino.",
+  "Try Avana {network}": "Prueba Avana {network}",
 }
 
 export default dict

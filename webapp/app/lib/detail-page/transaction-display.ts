@@ -1,3 +1,5 @@
+import { formatNumber } from "@/app/lib/currency/format"
+import { compactUnit } from "@/app/lib/compact-unit"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -16,8 +18,10 @@ export function formatCompactTokenAmount(value: number): string {
   const abs = Math.abs(value)
   if (abs === 0) return "0"
   if (abs < 0.01) return "<0.01"
-  if (abs < 1) return abs.toFixed(2)
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 }).format(abs)
+  if (abs < 1) return formatNumber(abs, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const unit = compactUnit(abs, 1)
+  if (unit) return `${formatNumber(abs / unit.divisor, { maximumSignificantDigits: 3 })}${unit.suffix}`
+  return formatNumber(abs, { maximumSignificantDigits: 3 })
 }
 
 export function formatDetailTokenAmount(value: number, priceUsd?: number): string {
@@ -27,7 +31,7 @@ export function formatDetailTokenAmount(value: number, priceUsd?: number): strin
   if (priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0) {
     const decimals = Math.min(4, Math.max(2, Math.floor(Math.log10(priceUsd)) + 2))
     if (abs === 0 || abs >= 10 ** -decimals) {
-      return abs.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      return formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     }
   }
   return formatTokenAmount(abs)
