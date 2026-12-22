@@ -1,4 +1,6 @@
 import { connection } from "next/server"
+import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -44,7 +46,12 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     loadMarketHeroHistory("lend", marketId),
     preloadDetailQuickStats("lend", marketId),
   ])
-  if (!detailRaw) notFound()
+  if (!detailRaw) {
+    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
+    const elsewhere = await networkOfMissingMarket(marketId)
+    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    notFound()
+  }
   const detail = applyLendPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
     baselinePriceSymbol: detailRaw.hero.symbol,

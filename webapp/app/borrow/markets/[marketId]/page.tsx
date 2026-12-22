@@ -1,4 +1,6 @@
 import { connection } from "next/server"
+import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -57,7 +59,12 @@ export default async function MarketDetailPage({ params }: PageProps) {
     detailPromise,
     fetchBorrowPage().catch(() => null),
   ])
-  if (!detailRaw) notFound()
+  if (!detailRaw) {
+    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
+    const elsewhere = await networkOfMissingMarket(marketId)
+    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    notFound()
+  }
   const bands = await fetchCollateralBands(slug, { docs, borrow })
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),

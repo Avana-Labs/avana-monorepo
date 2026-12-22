@@ -1,4 +1,6 @@
 import { connection } from "next/server"
+import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -47,7 +49,12 @@ export default async function BorrowAssetPage({ params }: PageProps) {
     preloadDetailQuickStats("asset", canonicalSlug),
   ])
   // No services/convex row for this debt reserve: 404, like the pool and lend routes.
-  if (!detailRawConvex) notFound()
+  if (!detailRawConvex) {
+    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
+    const elsewhere = await networkOfMissingMarket(assetId)
+    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    notFound()
+  }
   const detailBase = detailRawConvex
   const detail = applyAssetPreloadedOverlays(detailBase, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
