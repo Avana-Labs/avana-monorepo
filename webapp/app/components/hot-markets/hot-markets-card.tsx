@@ -160,7 +160,9 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
       className={cn(size.row, "transition-colors hover:bg-hover")}
     >
       <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
-      <div className="min-w-0 flex-1 whitespace-nowrap">
+      {/* The words never shrink below their width: a long caption ("Récompense de staking") narrows the trend instead
+          of running into it (run 7, French at 1280). */}
+      <div className="min-w-max flex-1 whitespace-nowrap">
         <div className="text-[14px] text-foreground" data-hot-market-name="">
           {market.name}
         </div>
@@ -178,7 +180,9 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
           </div>
         ) : null}
       </div>
-      <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
+      <span className="flex min-w-0 shrink justify-end overflow-hidden" data-hot-market-trend-box="">
+        <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
+      </span>
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">
         <div className="text-[14px] leading-5 text-brand" data-hot-market-apy="">
           {formatApy(market.apyPct)}
