@@ -8,6 +8,7 @@ import {
   FACET_TITLES,
   PILL_BASE,
   PILL_OPEN,
+  PILL_SELECTED,
   PillClearButton,
   pillTriggerClass,
   showsClear,
@@ -20,9 +21,11 @@ import { RAIL_FADE_PX } from "@/app/lib/ui/use-rail-fade"
 // the Lend / Borrow first load; `StaticFacetPill` renders the closed pill until then.
 
 const PANEL_CLASS =
-  "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden rounded-[14px] border border-border bg-popover text-popover-foreground shadow-elev-2 outline-none " +
-  "max-h-[min(380px,var(--radix-popover-content-available-height))] dark:border-white/[0.08] dark:bg-[#1c1c1c] " +
-  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-98 data-[state=open]:zoom-in-98 data-[side=bottom]:slide-in-from-top-1"
+  "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-elev-2 outline-none " +
+  // The header language menu's surface (the page's own, a hairline), not the old gray panel (Josue, 22 Dec).
+  "max-h-[min(380px,var(--radix-popover-content-available-height))] dark:border-white/10 " +
+  // The panel grows out of its pill and its rows settle in (globals.css, the motion kit).
+  "menu-morph"
 
 /** Height of the sticky site header the pills scroll under. */
 const SITE_HEADER_PX = 64
@@ -134,7 +137,7 @@ export default function FacetPopover({
       <PopoverPrimitive.Anchor asChild>
         <span
           ref={anchorRef}
-          className={cn(PILL_BASE, open && PILL_OPEN)}
+          className={cn(PILL_BASE, selectedCount > 0 && PILL_SELECTED, open && PILL_OPEN)}
           data-facet={facet}
           data-state={open ? "open" : "closed"}
         >

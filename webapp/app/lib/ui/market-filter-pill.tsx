@@ -18,10 +18,15 @@ export function CloseIcon({ className }: { className?: string }) {
 
 export const PILL_BASE =
   "group/pill inline-flex h-9 shrink-0 items-center rounded-full border text-[14px] font-medium tracking-[-0.01em] transition-colors " +
-  "border-border bg-card text-foreground hover:bg-surface-hover " +
-  "dark:border-white/[0.07] dark:bg-[#1c1c1c] dark:text-white dark:hover:bg-[#232323]"
+  // The page's own surface and a hairline, as the header's menus: no gray slab (Josue, 22 Dec).
+  "border-border bg-background text-foreground hover:bg-hover " +
+  "dark:border-white/10 dark:text-white"
 
-export const PILL_OPEN = "bg-surface-hover dark:bg-[#252525] dark:border-white/[0.12]"
+export const PILL_OPEN = "bg-hover border-foreground/25 dark:border-white/25"
+
+/** A pill with something picked: Avana's light cyan, so a filtered list reads as filtered at a glance. */
+export const PILL_SELECTED =
+  "border-brand/35 bg-brand-soft hover:bg-brand-soft dark:border-brand/40 dark:bg-brand/15 dark:hover:bg-brand/20"
 
 export const FACET_TITLES: Record<FacetId, string> = {
   chains: "Chains",
@@ -85,7 +90,12 @@ export function StaticFacetPill({
 }: FacetPopoverProps & { onOpen: () => void }) {
   const clearLabel = useClearFacetLabel(facet)
   return (
-    <span className={PILL_BASE} data-facet={facet} data-state="closed" data-pill="static">
+    <span
+      className={cn(PILL_BASE, selectedCount > 0 && PILL_SELECTED)}
+      data-facet={facet}
+      data-state="closed"
+      data-pill="static"
+    >
       <button
         type="button"
         aria-haspopup="dialog"

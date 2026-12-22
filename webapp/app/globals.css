@@ -1223,3 +1223,356 @@ button,
     animation: app-sheet-scrim-out 260ms ease-in forwards;
   }
 }
+
+/*
+ * Avana motion kit (app/components/motion). Transform, opacity and clip only, so nothing here re-lays out the page,
+ * and every piece holds still for visitors who ask for reduced motion.
+ */
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Rolling numbers: each digit is its own drum, drawn by ::after, so the page's text stays the value itself. */
+.rolling-number {
+  display: inline;
+  white-space: nowrap;
+}
+
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  -webkit-text-fill-color: transparent;
+  clip-path: inset(0 -0.15em);
+}
+
+.roll-digit::after {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  position: absolute;
+  inset: 0 0 auto 0;
+  text-align: center;
+  white-space: pre;
+  -webkit-text-fill-color: currentColor;
+  transform: translateY(calc(var(--d, 0) * -10%));
+  transition: transform 720ms var(--ease-spring) calc(var(--i, 0) * 45ms);
+}
+
+.rolling-number[data-popping] .roll-digit::after {
+  transition: none;
+}
+
+/* Dropdown morph: a panel grows out of the control that opened it, and its rows settle in one after another. */
+.menu-morph {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-select-content-transform-origin, var(--menu-origin, top left))
+    )
+  );
+}
+
+/* Menus open light (Josue, 22 Dec: the morph felt heavy): a short fade and a small grow from their button, no blur
+   and no row-by-row stagger. */
+.menu-morph[data-state="open"] {
+  animation: menu-morph-in 160ms var(--ease-out-quint) both;
+}
+
+.menu-morph[data-state="closed"] {
+  animation: menu-morph-out 110ms ease-in both;
+}
+
+@keyframes menu-morph-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-morph-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* A chevron that turns over when its menu opens. */
+.chevron-turn {
+  transition: transform 260ms var(--ease-spring);
+}
+
+[data-state="open"] > .chevron-turn,
+[aria-expanded="true"] .chevron-turn {
+  transform: rotate(180deg);
+}
+
+/* A tick that draws itself (path with pathLength="1"), and a box that pops as it is ticked. */
+.drawn-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 300ms var(--ease-out-quint) 40ms;
+}
+
+.drawn-check[data-drawn="true"] path {
+  stroke-dashoffset: 0;
+}
+
+.drawn-check[data-draw-in][data-drawn="true"] path {
+  animation: draw-in 460ms var(--ease-out-quint) 80ms both;
+}
+
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-pop[data-checked="true"] {
+  animation: check-pop 320ms var(--ease-spring);
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* A pill that slides under the active tab (use-sliding-indicator.ts). */
+.sliding-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transition:
+    transform 340ms var(--ease-spring),
+    width 340ms var(--ease-spring),
+    height 340ms var(--ease-spring),
+    opacity 160ms ease-out;
+}
+
+.sliding-indicator[data-instant] {
+  transition: none;
+}
+
+/* Text that swaps with a blur: the old line leaves upward, the new one rises in. */
+.text-swap-in {
+  animation: text-swap-in 360ms var(--ease-out-quint) both;
+}
+
+@keyframes text-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+    filter: blur(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll-digit::after,
+  .chevron-turn,
+  .drawn-check path,
+  .sliding-indicator {
+    transition: none !important;
+  }
+
+  .menu-morph[data-state],
+  .menu-morph[data-state] [role],
+  .check-pop[data-checked="true"],
+  .drawn-check path,
+  .text-swap-in {
+    animation: none !important;
+  }
+}
+
+/* The phone menu's bottom sheet (mobile-menu.tsx): it rises with a soft overshoot and sinks back on close. */
+.mobile-menu-sheet {
+  max-height: min(88dvh, 100%);
+  transform: translateY(calc(100% + 24px));
+  transition: transform 460ms cubic-bezier(0.32, 1.18, 0.4, 1);
+  will-change: transform;
+}
+
+.mobile-menu-sheet[data-shown="true"] {
+  transform: translateY(var(--sheet-drag, 0px));
+}
+
+.mobile-menu-sheet-dragging {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu-sheet {
+    transition: opacity 200ms ease-out;
+  }
+}
+
+/* A small thing that arrives with a spring (count badges, a search's clear button). */
+.count-pop {
+  animation: count-pop 380ms var(--ease-spring) both;
+}
+
+@keyframes count-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* Cleared search text: each word blurs and lifts away in turn. */
+.word-dissolve {
+  animation: word-dissolve 420ms var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+
+@keyframes word-dissolve {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count-pop,
+  .word-dissolve {
+    animation: none !important;
+  }
+
+  .word-dissolve {
+    opacity: 0;
+  }
+}
+
+/* Ask AI's reply as it is written: each new word rises out of a soft blur, so the text grows like a stream. */
+.ask-word-in {
+  animation: ask-word-in 460ms var(--ease-out-quint) both;
+}
+
+@keyframes ask-word-in {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(0.3em);
+  }
+}
+
+/* Inline-block so the word can rise; a long address or link still wraps inside the reply's width. */
+.ask-word-in {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-word-in {
+    animation: none;
+  }
+}
+
+/*
+ * Border beam: a soft light in Avana's cyan that runs round a box while it works (Ask AI's box while it answers, a
+ * main button while the wallet confirms). Set data-beam="on" to run it; the box keeps its own radius.
+ */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.beam-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.beam-border::before,
+.beam-border::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 210deg,
+    hsl(191 100% 78% / 0.9) 280deg,
+    hsl(var(--brand)) 330deg,
+    transparent 360deg
+  );
+  animation: beam-spin 2.6s linear infinite paused;
+}
+
+/* The line itself, cut to the border. */
+.beam-border::before {
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Its glow, behind the box. */
+.beam-border::after {
+  z-index: -1;
+  filter: blur(10px);
+}
+
+.beam-border[data-beam="on"]::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.beam-border[data-beam="on"]::after {
+  opacity: 0.45;
+  animation-play-state: running;
+}
+
+@keyframes beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam-border::before,
+  .beam-border::after {
+    animation: none;
+  }
+}
+
+/* A toast drops in from above with a soft overshoot (testnet-funding-toast.tsx). */
+.toast-in {
+  animation: toast-in 420ms cubic-bezier(0.32, 1.25, 0.45, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
