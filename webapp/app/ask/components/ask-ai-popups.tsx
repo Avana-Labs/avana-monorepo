@@ -9,6 +9,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { composeAskAI } from "./ask-ai-side-panel"
+import { formatDate } from "@/app/lib/format"
 
 type ThreadSummary = { threadId: string; title: string; updatedAt: number }
 
@@ -133,7 +134,7 @@ export function AskAIChatSearchDialog({
                 {snippet ? <span className="block truncate text-[12px] text-muted-foreground">{snippet}</span> : null}
               </span>
               <span className="shrink-0 text-[12px] text-muted-foreground">
-                {new Date(thread.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                {formatDate(new Date(thread.updatedAt), { month: "short", day: "numeric" })}
               </span>
             </button>
           ))}

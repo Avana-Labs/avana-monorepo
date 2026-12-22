@@ -22,6 +22,7 @@ import { tokenDisplayName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
@@ -549,7 +550,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums sm:table-cell lg:text-left">
-      {cell(row.partnerRewards ?? "—", "justify-end lg:justify-start")}
+      {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
     <td className="p-0 text-right tabular-nums lg:text-left">
       {cell(
@@ -558,15 +559,15 @@ const LoopTableRow = React.memo(function LoopTableRow({
             phoneFigure === "utilization" ? (
               <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
             ) : phoneFigure === "leverage" ? (
-              (row.partnerRewards ?? "—")
+              localizeFigureLabel(row.partnerRewards ?? "—")
 
             ) : (
-              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              <span className={negative ? "text-destructive" : "text-foreground"}>{localizeFigureLabel(row.apy ?? "—")}</span>
             )
           }
           desktop={
             <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-              {row.apy ?? "—"}
+              {localizeFigureLabel(row.apy ?? "—")}
             </span>
           }
         />,

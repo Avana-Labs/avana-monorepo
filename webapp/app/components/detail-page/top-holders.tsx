@@ -232,7 +232,7 @@ export function TopHoldersSection({
                     </span>
                     {holder.leverage != null ? (
                       <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
-                        {holder.leverage.toFixed(2)}x
+                        {fixedDigits(holder.leverage, 2)}x
                       </span>
                     ) : null}
                   </div>

@@ -295,7 +295,7 @@ type OfferCopy = { reason: string; label: string; action: string; href: string }
 
 function holdsText(t: (key: string) => string, symbol: string, balance: number, showAmounts: boolean): string {
   return t("You hold {amount} {symbol}")
-    .replace("{amount}", showAmounts ? formatTokenAmount(balance) : "••••")
+    .replace("{amount}", showAmounts ? formatTokenAmount(balance, undefined, { display: true }) : "••••")
     .replace("{symbol}", symbol)
 }
 
@@ -388,7 +388,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
     case "rewards":
       return {
         topic: "rewards",
-        figure: formatTokenAmount(action.points),
+        figure: formatTokenAmount(action.points, undefined, { display: true }),
         label: t("AVA ready"),
         name: t("Rewards"),
         iconSymbols: ["AVA"],

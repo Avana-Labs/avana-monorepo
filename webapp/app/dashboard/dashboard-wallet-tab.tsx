@@ -79,7 +79,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { formatLtvPct, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
-import { formatPercent, formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { formatDate, formatPercent, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -113,9 +113,9 @@ function sectionCount(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(amount, symbol)
+const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(amount, symbol, { display: true })
 
-const formatPoolAmount = (amount: number) => formatTokenAmount(amount)
+const formatPoolAmount = (amount: number) => formatTokenAmount(amount, undefined, { display: true })
 
 /**
  * Token P/L against the onboarding cost basis. Free starter tokens are granted at
@@ -171,7 +171,7 @@ export function sumWalletPnl(
 
 /** "Member since" tile: a compact month-year ("Aug 2026") from the onboarding timestamp. */
 export function formatMemberSince(sinceMs: number): string {
-  return new Date(sinceMs).toLocaleDateString(undefined, { month: "short", year: "numeric" })
+  return formatDate(sinceMs, { month: "short", year: "numeric" })
 }
 
 export type DashboardBorrowMarketMeta = {

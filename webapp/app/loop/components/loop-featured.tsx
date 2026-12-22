@@ -1,6 +1,6 @@
 "use client"
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatDate } from "@/app/lib/format"
 import { useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -25,7 +25,7 @@ type HoverState = { marketId: string; pointIndex: number; tooltipLeft: number }
 const GRAPH_WIDTH = 396
 const GRAPH_HEIGHT = 72
 const GRAPH_PADDING_Y = 8
-const POINT_TIME = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+const POINT_TIME = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const
 
 function parsePathPoints(path: string) {
   return Array.from(path.matchAll(/[ML]([\d.]+),([\d.]+)/g), (match) => ({ x: Number(match[1]), y: Number(match[2]) }))
@@ -66,7 +66,7 @@ function HoverTooltip({ market, pointIndex, left }: { market: LoopFeaturedMarket
       {/* A seeded line repeats today's value, so it carries no date. */}
       {!market.series.seeded && timestamp !== undefined ? (
         <div className="mb-2 border-b border-border pb-2 text-[10px] font-medium text-muted-foreground dark:border-white/10">
-          {POINT_TIME.format(timestamp * 1000)}
+          {formatDate(timestamp * 1000, POINT_TIME)}
         </div>
       ) : null}
       <div className="flex items-center justify-between text-[10px]">

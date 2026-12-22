@@ -1,7 +1,8 @@
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatDate } from "@/app/lib/format"
 import type { ChartValueFormat } from "./types"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, toActive } from "@/app/lib/currency/active-rate"
+import { formatNumber } from "@/app/lib/currency/format"
 
 /** Sign prefix that belongs BEFORE the currency symbol ("-$1.50K", not "$-1.50K"). */
 function signOf(value: number): string {
@@ -14,8 +15,8 @@ function formatCompactUsd(value: number): string {
   const sign = signOf(value)
   const abs = Math.abs(value)
   const unit = compactUnit(abs, 2)
-  if (unit) return `${sign}${symbol}${(abs / unit.divisor).toFixed(2)}${unit.suffix}`
-  return `${sign}${symbol}${abs.toFixed(zeroDecimal ? 0 : 2)}`
+  if (unit) return `${sign}${symbol}${fixedDigits(abs / unit.divisor, 2)}${unit.suffix}`
+  return `${sign}${symbol}${fixedDigits(abs, zeroDecimal ? 0 : 2)}`
 }
 
 function formatCompactAxis(value: number): string {
@@ -24,13 +25,14 @@ function formatCompactAxis(value: number): string {
   const sign = signOf(value)
   const abs = Math.abs(value)
   const unit = compactUnit(abs, 1)
-  if (unit) return `${sign}${symbol}${(abs / unit.divisor).toFixed(1)}${unit.suffix}`
+  if (unit) return `${sign}${symbol}${fixedDigits(abs / unit.divisor, 1)}${unit.suffix}`
   return `${sign}${symbol}${Math.round(abs)}`
 }
 
-const localTimeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" })
-const utcShortMonthFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })
-const utcDayFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+// In the app's language (formatDate): "3:05 PM", "Dec 26", "Dec 16" in English; "15:05", "déc. 26", "16 déc." in French.
+const LOCAL_TIME = { hour: "numeric", minute: "2-digit" } as const
+const UTC_SHORT_MONTH = { month: "short", year: "2-digit", timeZone: "UTC" } as const
+const UTC_DAY = { month: "short", day: "numeric", timeZone: "UTC" } as const
 
 /**
  * Label for a chart point. Date-only keys ("2026-09-21") are UTC days, so they are formatted in
@@ -41,12 +43,12 @@ export function formatChartPointLabel(value: string, range?: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   if (range === "1D" || value.includes("T")) {
-    return localTimeFormatter.format(date)
+    return formatDate(date, LOCAL_TIME)
   }
   if (range === "1Y" || range === "ALL") {
-    return utcShortMonthFormatter.format(date)
+    return formatDate(date, UTC_SHORT_MONTH)
   }
-  return utcDayFormatter.format(date)
+  return formatDate(date, UTC_DAY)
 }
 
 /** Tooltip + headline value formatting. */
@@ -57,7 +59,7 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
     case "ratio":
       // A plain unitless ratio (e.g. a health factor 1.60). Not a currency, not a
       // percent — rendered with an "x" suffix so it reads as a multiple.
-      return `${value.toFixed(2)}x`
+      return `${fixedDigits(value, 2)}x`
     case "usdCompact":
       return formatCompactUsd(value)
     case "price":
@@ -67,7 +69,7 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
       const { symbol, zeroDecimal } = getActiveCurrency()
       // A currency without cents shows none (S7-98: "Rp1,234,567.00"); a unit price keeps them.
       const digits = zeroDecimal && format !== "price" ? 0 : 2
-      return `${signOf(active)}${symbol}${Math.abs(active).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+      return `${signOf(active)}${symbol}${formatNumber(Math.abs(active), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
     }
   }
 }
@@ -76,16 +78,16 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
 export function formatChartAxis(format: ChartValueFormat, value: number): string {
   switch (format) {
     case "percent":
-      return `${value.toFixed(value >= 10 ? 0 : 1)}%`
+      return `${fixedDigits(value, value >= 10 ? 0 : 1)}%`
     case "ratio":
-      return value.toFixed(value >= 10 ? 0 : 1)
+      return fixedDigits(value, value >= 10 ? 0 : 1)
     case "usdCompact":
       return formatCompactAxis(value)
     case "price":
     case "usd":
     default: {
       const active = toActive(value)
-      return `${signOf(active)}${getActiveCurrency().symbol}${Math.round(Math.abs(active)).toLocaleString()}`
+      return `${signOf(active)}${getActiveCurrency().symbol}${formatNumber(Math.round(Math.abs(active)), { maximumFractionDigits: 0 })}`
     }
   }
 }

@@ -63,7 +63,7 @@ import {
 const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => option.id === value)
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
@@ -161,7 +161,7 @@ function AssetRowView({
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/lend/markets/${marketId}`
-  const depositsUsd = redenominateCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
+  const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const morph = useMorphSource({
     href: detailHref,
     title: row.name,
@@ -236,19 +236,19 @@ function AssetRowView({
               size="sm"
             />
           ) : phoneFigure === "apy" ? (
-            (row.supplyApyLabel ?? row.apy)
+            localizeFigureLabel(row.supplyApyLabel ?? row.apy)
           ) : phoneFigure === "available" ? (
-            redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
+            serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
           ) : (
             depositsUsd
           )
         }
-        desktop={row.supplyApyLabel ?? row.apy}
+        desktop={localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
       />
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.totalDepositsLabel ?? row.totalDepositsPrimary)}</div>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
       </MorphPart>
@@ -262,9 +262,9 @@ function AssetRowView({
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{row.availableLiquidityLabel ?? row.availableLiquidityPrimary}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.availableLiquidityLabel ?? row.availableLiquidityPrimary)}</div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-        {redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
+        {serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
       </div>
     </td>
 

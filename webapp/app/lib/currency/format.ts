@@ -156,6 +156,36 @@ export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
   })}`
 }
 
+// One en-US number inside a label: grouped ("1,234,567") or plain digits with no leading zero, and an optional
+// fraction. Not part of a longer run of digits, letters or separators, and not beside a space-grouped digit, so
+// "78,1" and "5\u202f000" (already French), "0x1a2b" and "USDC2" are left alone.
+const EN_US_NUMBER =
+  /(?<![\d.,\p{L}]|\d[\u00a0\u202f])(\d{1,3}(?:,\d{3})+|0|[1-9]\d*)(?:\.(\d+))?(?![\d.,]*\d|[\u00a0\u202f]\d)/gu
+
+/**
+ * A label a Server Component built ("$78.1K", "0.49%", "29.46M USDC", "1.5–3.2%") in the viewer's digits ("$78,1K",
+ * "0,49%"). The server formats before it knows who is reading, always in en-US; the page's client entry passes each
+ * such label through here once. Only the digits change: the symbol, the K/M/B and the words stay as written, and so
+ * does the number of decimals.
+ *
+ * Only for labels straight from the server: a label built in the browser is already in the viewer's digits, and
+ * reading "1.234" (German for 1,234) as English would change its value.
+ */
+export function localizeFigureLabel(label: string): string {
+  if (getActiveLocale().startsWith("en")) return label
+  return label.replace(EN_US_NUMBER, (token: string, whole: string, fraction: string | undefined) => {
+    const digits = whole.replace(/,/g, "")
+    const decimals = fraction?.length ?? 0
+    // Past what a double holds exactly, or what Intl accepts, the token is left as written.
+    if (digits.length > 15 || decimals > 20) return token
+    return formatNumber(Number(`${digits}.${fraction ?? "0"}`), {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+      useGrouping: whole.includes(","),
+    })
+  })
+}
+
 // A compact USD amount as produced by formatCompactUsd/formatCompactCurrency:
 // optional sign, "$", digits (with optional thousands separators / decimals),
 // and an optional B/M/K suffix. Anything else (percentages, plain text, prices
@@ -175,7 +205,7 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
   if (!match) return value
   const [, lessThan, sign, digits, suffix] = match
   if (lessThan) {
-    return `<${ctx.symbol}${ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? "1" : "0.01"}`
+    return `<${ctx.symbol}${ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? "1" : formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
   const multiplier = suffix === "B" ? 1_000_000_000 : suffix === "M" ? 1_000_000 : suffix === "K" ? 1_000 : 1
   const usd = Number(digits.replace(/,/g, "")) * multiplier
@@ -184,4 +214,13 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
   // Suffixed magnitudes stay compact; a plain sub-thousand amount (e.g. a token
   // price "$883.74") keeps its decimals so it matches the live tooltip/axis.
   return suffix ? formatCompactCurrency(signed, ctx) : formatExactCurrency(signed, ctx)
+}
+
+/**
+ * A compact USD label a Server Component built ("$78.1K"), for display: in the viewer's currency when it is not USD
+ * (redenominateCompactUsd, which already writes the viewer's digits), else the same dollars in the viewer's digits
+ * ("$78,1K"). Only for labels straight from the server, as localizeFigureLabel.
+ */
+export function serverCompactUsd(value: string, ctx: CurrencyContext): string {
+  return ctx.currency === "USD" ? localizeFigureLabel(value) : redenominateCompactUsd(value, ctx)
 }

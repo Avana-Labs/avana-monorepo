@@ -2,11 +2,12 @@
 
 import { Chart } from "@/components/elements/chart"
 import type { AaveApyVisual } from "@/convex/lib/askAI/aaveMcp"
+import { formatDate } from "@/app/lib/format"
 
 export function AskAIAaveChart({ visual }: { visual: AaveApyVisual }) {
   const dates = visual.timestamps
   const date = (at: number) =>
-    new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+    formatDate(at, { month: "short", day: "numeric", timeZone: "UTC" })
   return (
     <figure className="flex w-full max-w-md flex-col gap-2" aria-label={visual.label}>
       <Chart

@@ -114,7 +114,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     }
     if (activeMetricTab === metricTabs[2]) {
       return buildLendMetricFeed(detail.supplyBorrow.utilization, "percent", suppliedFeed, {
-        headlineValue: `${(detail.supplyBorrow.utilization.aggregate ?? latestValue(detail.supplyBorrow.utilization.points) ?? 0).toFixed(2)}%`,
+        headlineValue: `${fixedDigits(detail.supplyBorrow.utilization.aggregate ?? latestValue(detail.supplyBorrow.utilization.points) ?? 0, 2)}%`,
         valueFormat: "percent",
       })
     }

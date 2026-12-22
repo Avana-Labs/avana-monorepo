@@ -42,7 +42,7 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus } from "./cooldown"
-import { formatPct, formatUsd, tokenAmount } from "./format"
+import { formatPct, formatUsd, tokenFigure } from "./format"
 
 type SelectAction = (marketId: string, action: UmbrellaActionKind) => void
 
@@ -252,14 +252,14 @@ function UmbrellaPositionCard({
       <MarketMobileStatList>
         <MarketMobileStatRow
           label={t("Deposited")}
-          value={masked(tokenAmount(position.staked, market.decimals, market.symbol))}
+          value={masked(tokenFigure(position.staked, market.decimals, market.symbol))}
           valueClassName={TABLE_CELL_NUMERIC_CLASS}
         />
         {position.idle > 0n ? (
           <MarketMobileStatRow
             label={t("Supplied, not staked")}
             value={
-              <Toned tone="text-warning">{masked(tokenAmount(position.idle, market.decimals, market.symbol))}</Toned>
+              <Toned tone="text-warning">{masked(tokenFigure(position.idle, market.decimals, market.symbol))}</Toned>
             }
             valueClassName={TABLE_CELL_NUMERIC_CLASS}
           />
@@ -313,7 +313,7 @@ function UmbrellaPositionRow({
       <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
         <div className="flex flex-col items-end">
           <span className={TABLE_CELL_NUMERIC_CLASS}>
-            {masked(tokenAmount(position.staked, market.decimals, market.symbol))}
+            {masked(tokenFigure(position.staked, market.decimals, market.symbol))}
           </span>
           <span className={TABLE_CAPTION_CLASS}>
             {masked(formatUsd(assetAmount(position.staked, market.decimals) * price))}
@@ -323,7 +323,7 @@ function UmbrellaPositionRow({
               <Toned tone="text-warning">
                 {t("{amount} not staked").replace(
                   "{amount}",
-                  masked(tokenAmount(position.idle, market.decimals, market.symbol)),
+                  masked(tokenFigure(position.idle, market.decimals, market.symbol)),
                 )}
               </Toned>
             </span>

@@ -11,7 +11,7 @@ import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
-import { formatApy } from "@/app/lib/format"
+import { fixedDigits, formatApy } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -139,7 +139,7 @@ async function getSearchResults(
     title: market.pairLabel,
     subtitle: [
       `${t("Debt")} ${market.debt.symbol}`,
-      t("Max {value}x").replace("{value}", market.maxLeverage.toFixed(market.maxLeverage % 1 === 0 ? 0 : 1)),
+      t("Max {value}x").replace("{value}", fixedDigits(market.maxLeverage, market.maxLeverage % 1 === 0 ? 0 : 1)),
     ].join(" / "),
     eyebrow: "Loop",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,

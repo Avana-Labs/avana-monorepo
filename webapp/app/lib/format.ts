@@ -1,6 +1,7 @@
 import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { compactUnit } from "@/app/lib/compact-unit"
-import { formatNumber } from "@/app/lib/currency/format"
+import { getActiveLocale } from "@/app/lib/currency/active-rate"
+import { formatNumber, localizeFigureLabel } from "@/app/lib/currency/format"
 
 /** A fixed-decimals figure in the viewer's locale ("4.74" in English, "4,74" in French), the money figures' rule. */
 const localeFixed = (value: number, dp: number) =>
@@ -42,6 +43,9 @@ export const formatUsd = formatUsdExact
 
 export { formatCompactUsd, formatUsdExact }
 
+/** A server-built label in the viewer's digits (currency/format.ts). */
+export { localizeFigureLabel }
+
 const TOKEN_AMOUNT_MIN = 0.000001
 
 /**
@@ -51,17 +55,28 @@ const TOKEN_AMOUNT_MIN = 0.000001
  * - below 1 unit: 4 significant digits, capped at 6 decimals ("0.004932")
  * - a positive amount below 0.000001: "<0.000001"
  * - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts.
- * Trailing zeros drop and thousands group in en-US, matching formatActionAmount, so the balance
+ * - `display`: a figure that is only read (a table cell, a receipt line): its digits follow the viewer's locale
+ *   ("5 000 GHO" in French), as the money beside it.
+ * Without `display`, trailing zeros drop and thousands group in en-US, matching formatActionAmount, so the balance
  * line can be parsed back by the amount card. The symbol is appended when given.
  */
-export function formatTokenAmount(value: number, symbol?: string, opts: { compact?: boolean } = {}): string {
+export function formatTokenAmount(
+  value: number,
+  symbol?: string,
+  opts: { compact?: boolean; display?: boolean } = {},
+): string {
   const withSymbol = (body: string) => (symbol ? `${body} ${symbol}` : body)
   if (!Number.isFinite(value) || value === 0) return withSymbol("0")
   const abs = Math.abs(value)
   const sign = value < 0 ? "-" : ""
-  if (abs < TOKEN_AMOUNT_MIN) return withSymbol(`${sign === "-" ? ">-" : "<"}${TOKEN_AMOUNT_MIN.toFixed(6)}`)
   const group = (n: number, options: Intl.NumberFormatOptions) =>
-    n.toLocaleString("en-US", { minimumFractionDigits: 0, ...options })
+    opts.display
+      ? formatNumber(n, { minimumFractionDigits: 0, ...options })
+      : n.toLocaleString("en-US", { minimumFractionDigits: 0, ...options })
+  if (abs < TOKEN_AMOUNT_MIN) {
+    const floor = opts.display ? group(TOKEN_AMOUNT_MIN, { minimumFractionDigits: 6, maximumFractionDigits: 6 }) : TOKEN_AMOUNT_MIN.toFixed(6)
+    return withSymbol(`${sign === "-" ? ">-" : "<"}${floor}`)
+  }
   const unit = opts.compact ? compactUnit(abs, 2) : null
   // A compact figure is read, never parsed back by a form: its digits follow the locale like the money beside it (run 7).
   if (unit) return withSymbol(`${sign}${formatNumber(abs / unit.divisor, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}${unit.suffix}`)
@@ -71,12 +86,35 @@ export function formatTokenAmount(value: number, symbol?: string, opts: { compac
   return withSymbol(`${sign}${group(significant, { maximumFractionDigits: 6 })}`)
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+const MAX_DATE_FORMATTERS = 64
+
+/**
+ * A date or a time in the app's language ("Dec 2026" in English, "déc. 2026" in French): one cached
+ * Intl.DateTimeFormat per locale and options, the dates' counterpart of formatNumber. The app's language, not the
+ * browser's: a French page on an English browser still reads "déc.".
+ */
+export function formatDate(value: number | Date, options: Intl.DateTimeFormatOptions): string {
+  const locale = getActiveLocale()
+  const key = `${locale}:${JSON.stringify(options)}`
+  let formatter = dateFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    if (dateFormatters.size >= MAX_DATE_FORMATTERS) {
+      const oldest = dateFormatters.keys().next().value
+      if (oldest !== undefined) dateFormatters.delete(oldest)
+    }
+    dateFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
+}
+
 /**
  * A calendar date as the app shows it: the medium date style in the viewer's locale ("Dec 16, 2026"), the date part of
  * a receipt's "Transaction date" and the Rewards page's dates.
  */
 export function formatDisplayDate(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { dateStyle: "medium" })
+  return formatDate(ms, { dateStyle: "medium" })
 }
 
 /** Reward points: whole points with thousands separators, the same in every locale ("1,000"). */

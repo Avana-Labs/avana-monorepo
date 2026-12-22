@@ -429,7 +429,7 @@ export function BorrowingPowerMeter({
             {t("Liq. max")} <span className="font-normal text-foreground">{maxLabel}</span>
           </span>
           <span className={liqPercentTone}>
-            {masked ? "••" : t("{percent}% of liq. max").replace("{percent}", liqUtilizationPct.toFixed(0))}
+            {masked ? "••" : t("{percent}% of liq. max").replace("{percent}", fixedDigits(liqUtilizationPct, 0))}
           </span>
         </span>
       </div>

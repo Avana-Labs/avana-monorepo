@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { fixedDigits } from "@/app/lib/format"
 
 type Format = "percent" | "number" | "bps"
 
@@ -30,15 +31,15 @@ function formatDelta(value: number, format: Format, digits?: number): string {
   switch (format) {
     case "percent": {
       const d = digits ?? 2
-      return `${abs.toFixed(d)}%`
+      return `${fixedDigits(abs, d)}%`
     }
     case "bps": {
-      return `${abs.toFixed(digits ?? 0)} bps`
+      return `${fixedDigits(abs, digits ?? 0)} bps`
     }
     case "number":
     default: {
       const d = digits ?? 2
-      return abs.toFixed(d)
+      return fixedDigits(abs, d)
     }
   }
 }

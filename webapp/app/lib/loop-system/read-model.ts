@@ -20,8 +20,8 @@ const pct = (fraction: number) => `${fixedDigits((fraction * 100), 2)}%`
 function compactUsd(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "$0"
   const unit = compactUnit(value, 1)
-  if (unit) return `$${(value / unit.divisor).toFixed(1)}${unit.suffix}`
-  return `$${value.toFixed(0)}`
+  if (unit) return `$${fixedDigits(value / unit.divisor, 1)}${unit.suffix}`
+  return `$${fixedDigits(value, 0)}`
 }
 
 /** The pool token that stands for the pledged NFT in icons: the one the loop does not borrow. */
@@ -55,7 +55,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     apy: pct(market.netApyAtMax),
     apyLabel: "Net APY",
     // The market's achievable max multiple; the Net APY stays quoted at its own (capped) leverage.
-    partnerRewards: `${maxLeverage.toFixed(2)}x`,
+    partnerRewards: `${fixedDigits(maxLeverage, 2)}x`,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),

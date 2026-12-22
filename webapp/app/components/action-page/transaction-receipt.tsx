@@ -8,6 +8,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { formatDate } from "@/app/lib/format"
 
 /**
  * The single receipt design, shared by the inline success stage and the standalone
@@ -103,7 +104,7 @@ export function shortReceiptHash(hash: string): string {
 }
 
 function formatReceiptDate(ms: number) {
-  return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+  return formatDate(ms, { dateStyle: "medium", timeStyle: "short" })
 }
 
 const TONES = {

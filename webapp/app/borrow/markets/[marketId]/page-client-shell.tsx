@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
+import { localizeHeroFeeds } from "@/app/lib/chart-feeds"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { expandHeroFeeds, type WireHeroFeeds } from "@/app/lib/chart-feeds/compact"
@@ -16,7 +17,7 @@ import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
  * so every section below reads `detail.heroFeed` and its two siblings as before.
  */
 export function BorrowMarketDetailClientShell({
-  detail,
+  detail: serverDetail,
   heroFeeds,
   bands,
   bandSlugs,
@@ -27,13 +28,15 @@ export function BorrowMarketDetailClientShell({
   /** The pool's band market slugs, canonical first. */
   bandSlugs?: readonly string[]
 }) {
-  const detailWithFeeds = useMemo(
-    () => (heroFeeds ? { ...detail, ...expandHeroFeeds(heroFeeds) } : detail),
-    [detail, heroFeeds],
+  // The chart's history is built back first, then its dates and headline, which the server wrote in English, are put
+  // in the viewer's language from the first render.
+  const detail = useMemo(
+    () => localizeHeroFeeds(heroFeeds ? { ...serverDetail, ...expandHeroFeeds(heroFeeds) } : serverDetail),
+    [serverDetail, heroFeeds],
   )
   return (
     <SiweConvexProvider>
-      <PoolDetailClient detail={detailWithFeeds} bands={bands} bandSlugs={bandSlugs} />
+      <PoolDetailClient detail={detail} bands={bands} bandSlugs={bandSlugs} />
     </SiweConvexProvider>
   )
 }

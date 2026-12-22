@@ -76,7 +76,7 @@ export function SwapAssetPickerDialog({
             <span className="block font-data text-[15px] font-normal leading-6 text-foreground">
               {hidden(exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)))}
             </span>
-            <span className="block font-data text-[13px] leading-5 text-muted-foreground">{hidden(formatTokenAmount(amount, asset.symbol))}</span>
+            <span className="block font-data text-[13px] leading-5 text-muted-foreground">{hidden(formatTokenAmount(amount, asset.symbol, { display: true }))}</span>
           </span>
         ) : null}
         {asset.id === selectedAssetId ? <span className="sr-only">{t("Selected")}</span> : null}

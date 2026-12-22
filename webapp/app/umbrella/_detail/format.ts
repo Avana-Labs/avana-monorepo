@@ -16,8 +16,13 @@ export function formatUsd(value: number | null) {
 }
 export const formatCompactUsd = (value: number | null) => (value === null ? "—" : compact(value))
 export const formatPct = (value: number | null) => (value === null ? "—" : formatPercent(value))
+/** A token amount on the sidebar's amount card and its messages: en-US, as the card reads its balance line back. */
 export function tokenAmount(value: bigint, decimals: number, symbol: string) {
   return formatTokenAmount(Number(formatUnits(value, decimals)), symbol)
+}
+/** A token amount that is only read (the positions table): the viewer's digits, as the dollars beside it. */
+export function tokenFigure(value: bigint, decimals: number, symbol: string) {
+  return formatTokenAmount(Number(formatUnits(value, decimals)), symbol, { display: true })
 }
 export function duration(seconds: bigint) {
   const hours = Math.max(0, Math.ceil(Number(seconds) / 3600))

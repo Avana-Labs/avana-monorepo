@@ -166,7 +166,7 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
         <span className={DETAIL_FIGURE_CLASS}>{exact(usd ?? 0)}</span>
       ) : (
         <>
-          <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol)}</span>
+          <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol, { display: true })}</span>
           {/* Nothing held is worth $0.00 whatever the price, so a zero row needs no price to say so. */}
           {usd !== undefined || amount === 0 ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd ?? 0)}</span> : null}
         </>
