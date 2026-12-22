@@ -16,7 +16,8 @@ describe("Ask AI loading body", () => {
     expect(screen.getByRole("heading").textContent).toMatch(/^(Good morning!|Good afternoon!|Good evening!|Hello!)$/)
     expect(screen.queryByText(/back/i)).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Ask Avana about markets/)).toBeDisabled()
-    for (const chip of ["Markets", "Positions", "Borrow", "Risk", "Stress test"]) expect(screen.getByText(chip)).toBeInTheDocument()
+    for (const chip of ["Markets", "Positions", "Borrow", "Charts", "Stress test"])
+      expect(screen.getByText(chip)).toBeInTheDocument()
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
     // Only the side panels are grey while they load (B1d): the welcome and composer are real.
     expect(container.querySelector("section")!.querySelectorAll(".skeleton-shimmer").length).toBe(0)

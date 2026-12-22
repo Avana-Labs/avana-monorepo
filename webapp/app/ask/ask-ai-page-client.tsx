@@ -17,7 +17,10 @@ import {
 } from "@assistant-ui/react"
 import { useUIMessages } from "@convex-dev/agent/react"
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
+import type { FunctionArgs } from "convex/server"
 import type { Id } from "@/convex/_generated/dataModel"
+import type { AskAISentImage } from "./components/ask-ai-attachments"
+import { isPriceChartWidget } from "./components/ask-ai-price-chart-lazy"
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
@@ -37,12 +40,21 @@ import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
-import { AskAIMessagePartsSubscriber, type AskAIMessagePartsRow } from "./message-parts-subscriber"
+import {
+  AskAIMessageImagesSubscriber,
+  AskAIMessagePartsSubscriber,
+  type AskAIMessageImagesRow,
+  type AskAIMessagePartsRow,
+} from "./message-parts-subscriber"
 import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { SandboxPortfolioSnapshotSource, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
+import { SandboxPortfolioSnapshotSource, snapshotBeforeMarkets, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
+import { sandboxMarketRows } from "./sandbox-market-rows"
+
+// The send mutation's args, the question's images (`imageStorageIds`, any number) included.
+type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
 
 type PendingTurn = {
   id: string
@@ -51,6 +63,40 @@ type PendingTurn = {
   prompt: string
   startedAt: number
   error?: FriendlyAskAIError
+  /** The images sent with the question, as local URLs, for its bubble until the saved message shows them. */
+  images?: string[]
+}
+
+/**
+ * Each question's image URLs from askAI.messageImages, by its saved message id. A pruned file (url null) is left out;
+ * a row of another shape is ignored.
+ */
+export function messageImageUrls(rows: readonly unknown[]): Map<string, string[]> {
+  const byMessage = new Map<string, string[]>()
+  for (const row of rows) {
+    const r = asObject(row)
+    if (typeof r.promptMessageId !== "string" || !Array.isArray(r.images)) continue
+    const urls = r.images.flatMap((image) => {
+      const url = asObject(image).url
+      return typeof url === "string" && /^https?:/.test(url) ? [url] : []
+    })
+    if (urls.length) byMessage.set(r.promptMessageId, urls)
+  }
+  return byMessage
+}
+
+/**
+ * A saved user message's images as `file` parts with an image type. askAI.enqueueTurn saves the question as text
+ * only, so today they come from askAI.messageImages (`messageImageUrls`); this reads them should a message carry any.
+ */
+export function userImageUrls(parts: unknown): string[] {
+  if (!Array.isArray(parts)) return []
+  return parts.flatMap((part) => {
+    const p = asObject(part)
+    const url = typeof p.url === "string" ? p.url : ""
+    const type = typeof p.mediaType === "string" ? p.mediaType : ""
+    return p.type === "file" && type.startsWith("image") && /^(https:|http:|blob:|data:image\/)/.test(url) ? [url] : []
+  })
 }
 
 // Lane B persists these; Lane C only reads them and never fabricates fields
@@ -62,6 +108,8 @@ type PersistedRichParts = {
   visual?: { kind?: "aave_apy"; label: string; value: string; points: number[]; delta?: string }
   financialResults?: Array<{ kind?: string; dataProvenance?: string; payload: unknown }>
   modeRun?: AskAiRun
+  /** Typed widgets under the answer; today CoinGecko price charts (askAI.completeGeneratedTurn `widgets`). */
+  widgets?: unknown[]
   /** Figures in the answer that the data it read does not account for. */
   unverifiedFigures?: string[]
   usage?: AskAIUsage
@@ -92,7 +140,8 @@ const healthFactor = (value: unknown): string | null =>
   value === null
     ? "∞"
     : typeof value === "number" && Number.isFinite(value)
-      ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+      ? // Two decimals, as the Portfolio and the panel beside it write a health factor ("1.80", not "1.8").
+        value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : null
 
 /** $20.3M, $6.6K, $499.97: the short figures the app's market lists show. */
@@ -103,6 +152,8 @@ const COMPACT_STEPS = [
   { divisor: 1e6, suffix: "M" },
   { divisor: 1e3, suffix: "K" },
 ] as const
+
+const SPOKE_USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 })
 
 const formatCompactUsd = (value: unknown): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
@@ -120,6 +171,8 @@ const formatCompactUsd = (value: unknown): string | null => {
 export function marketIcons(label: string): string[] {
   return label
     .split("·")[0]!
+    // A weighted pool's weights are not tokens: "80/20 AURA/WETH" drew WETH alone (22 Dec localhost stress test).
+    .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
     .split(/[/-]/)
     .map((part) => part.trim().split(/\s+/)[0] ?? "")
     .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
@@ -130,7 +183,7 @@ export function marketIcons(label: string): string[] {
 function marketHref(market: Record<string, unknown>): string | undefined {
   const slug = typeof market.slug === "string" && /^[a-z0-9:_-]+$/i.test(market.slug) ? market.slug : null
   if (!slug) return undefined
-  if (market.scope === "lend") return `/hub/assets/${slug}`
+  if (market.scope === "lend") return `/earn/assets/${slug}`
   if (market.scope === "pool") return `/borrow/collateral/${slug}`
   if (market.scope === "asset") return `/borrow/assets/${slug}`
   return undefined
@@ -430,6 +483,13 @@ export function buildFinancialCard(
                 : NONE,
             ]
           : []
+      // The Sandbox's own markets (a Borrow row is one Spoke): each row's borrowed and draw cap, as the Hub asset page's
+      // Spoke distribution shows them. A single TVL column showed a Spoke's draw cap as its TVL (22 Dec localhost).
+      const spokeFigures = p.simulated === true && markets.some((entry) => typeof asObject(entry).kind === "string")
+      const NOT_APPLICABLE = "—"
+      // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
+      const spokeUsd = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) ? SPOKE_USD.format(value) : NOT_APPLICABLE
       markets.forEach((entry, index) => {
         const m = asObject(entry)
         const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
@@ -438,6 +498,7 @@ export function buildFinancialCard(
           pctApy(m.borrowAprPct, "borrow") ??
           pctApy(m.apyPct, "APY") ??
           NONE
+        const venue = String(m.venueLabel ?? m.hubLabel ?? "Avana")
         candidates.push({
           symbol: `${label.toLowerCase()}|${String(m.slug ?? index)}`,
           isPrice: false,
@@ -445,7 +506,15 @@ export function buildFinancialCard(
           id: `market-mkt-${index}`,
           icons: marketIcons(label),
           href: marketHref(m),
-          cells: [label, rate, formatCompactUsd(m.tvlUsd) ?? NONE, String(m.venueLabel ?? m.hubLabel ?? "Avana"), ...riskCells(m)],
+          cells: spokeFigures
+            ? [
+                label,
+                rate,
+                spokeUsd(m.borrowedUsd),
+                spokeUsd(m.drawCapUsd),
+                venue,
+              ]
+            : [label, rate, formatCompactUsd(m.tvlUsd) ?? NONE, venue, ...riskCells(m)],
         })
       })
       providerData.forEach((entry, index) => {
@@ -485,6 +554,13 @@ export function buildFinancialCard(
       // any richer market/pool row is present (removes the lone "aave $123.38
       // Unavailable" line users saw under an APY answer).
       if (rows.some((row) => !row.isPrice)) rows = rows.filter((row) => !row.isPrice)
+      if (spokeFigures)
+        return table(
+          "market",
+          "Market results",
+          ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
+          rows.filter((row) => row.id.startsWith("market-mkt-")).map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+        )
       return table(
         "market",
         "Market results",
@@ -599,6 +675,9 @@ function persistedAssistantParts(
   // run can never surface in the default experience.
   if (rich?.modeRun && askAiModeRunsEnabled() && shouldBuildModeRunForTurn(rich.modeRun.queryText))
     parts.push({ type: "data", name: "mode-run", data: rich.modeRun })
+  // Price charts are market data, not mode-run cards: they show whatever the mode-run flag says.
+  for (const widget of rich?.widgets ?? [])
+    if (isPriceChartWidget(widget)) parts.push({ type: "data", name: "price-chart", data: widget })
   return parts
 }
 
@@ -632,6 +711,17 @@ export function AskAIPageClient({
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
+  // The images sent this visit, by their question's saved message id: its bubble keeps them when the saved message
+  // carries no image URLs of its own. Released when the page closes.
+  const [localImages, setLocalImages] = useState<Record<string, string[]>>({})
+  const localImagesRef = useRef(localImages)
+  localImagesRef.current = localImages
+  useEffect(
+    () => () => {
+      for (const url of new Set(Object.values(localImagesRef.current).flat())) URL.revokeObjectURL(url)
+    },
+    [],
+  )
   // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
@@ -716,6 +806,9 @@ export function AskAIPageClient({
     () => new Map(messageParts.map((row) => [row.messageId, row.parts as PersistedRichParts | undefined])),
     [messageParts],
   )
+  // The images each question carried, from their own fail-soft query (askAI.messageImages).
+  const [messageImages, setMessageImages] = useState<AskAIMessageImagesRow[]>([])
+  const imagesByMessage = useMemo(() => messageImageUrls(messageImages), [messageImages])
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
@@ -776,7 +869,10 @@ export function AskAIPageClient({
       }
       if (message.role === "user") {
         lastQuestion = message.text
-        return [{ ...common, role: "user", attachments: [], metadata: { custom: {} } }]
+        // The stored images first; this visit's local copies fill in until the query has them.
+        const stored = imagesByMessage.get(message.id) ?? userImageUrls(message.parts)
+        const images = stored.length ? stored : localImages[message.id]
+        return [{ ...common, role: "user", attachments: [], metadata: { custom: images?.length ? { images } : {} } }]
       }
       if (message.role === "assistant")
         return [
@@ -804,7 +900,7 @@ export function AskAIPageClient({
         ]
       return []
     })
-  }, [hideAmounts, messageResults, richPartsByMessage])
+  }, [hideAmounts, imagesByMessage, localImages, messageResults, richPartsByMessage])
 
   // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
@@ -830,13 +926,23 @@ export function AskAIPageClient({
   }, [handleNewThread])
 
   const sendPrompt = useCallback(
-    async (prompt: string) => {
-      if (!prompt) return
-      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question.
-      if (answerPendingProposal(prompt)) return
+    async (prompt: string, images: readonly AskAISentImage[] = []) => {
+      // An image may go alone: the backend saves its own question for it ("What can you tell me about this image?").
+      if (!prompt && images.length === 0) return
+      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question. A message
+      // with an image is always a question.
+      if (images.length === 0 && answerPendingProposal(prompt)) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
-      setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt })
+      const imageUrls = images.map((image) => image.previewUrl)
+      if (imageUrls.length) setLocalImages((current) => ({ ...current, [clientRequestId]: imageUrls }))
+      setPendingTurn({
+        id: clientRequestId,
+        clientRequestId,
+        prompt,
+        startedAt,
+        ...(imageUrls.length ? { images: imageUrls } : {}),
+      })
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
@@ -849,20 +955,39 @@ export function AskAIPageClient({
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData, askAiMemory } = getAppSettings()
-        const base = { threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData }
+        // The uploaded images go on every attempt below: a backend without image support rejects the turn rather
+        // than answering as if no image was sent.
+        const imageStorageIds = images.map((image) => image.storageId as Id<"_storage">)
+        const base = {
+          threadId,
+          prompt,
+          clientRequestId,
+          model: askAiModel,
+          aaveData: askAiAaveData,
+          ...(imageStorageIds.length ? { imageStorageIds } : {}),
+        }
         // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
         // field still takes every other turn.
         const turn = askAiMemory ? { ...base, memory: true } : base
-        const sandboxSnapshot = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
+        const positions = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
           expected: walletConnectedRef.current,
         })
+        // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's (22 Dec live check:
+        // "the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
+        const markets =
+          sandbox && positions && positions.source !== "wallet" ? await sandboxMarketRows(prompt).catch(() => []) : []
+        const sandboxSnapshot = positions && markets.length ? { ...positions, markets } : positions
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
-        const attempts: Array<Parameters<typeof enqueueTurn>[0]> = []
+        const attempts: EnqueueTurnArgs[] = []
         if (sandboxSnapshot) {
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
+          // A backend from before the Sandbox markets and LP totals still gets the positions, LPs included.
+          const beforeMarkets = snapshotBeforeMarkets(sandboxSnapshot)
+          attempts.push({ ...turn, sandboxSnapshot: beforeMarkets })
+          if (askAiMemory) attempts.push({ ...base, sandboxSnapshot: beforeMarkets })
           // A backend from before the unpledged LPs still gets everything else.
           const beforeLps = snapshotForOlderBackend(sandboxSnapshot)
           attempts.push({ ...base, sandboxSnapshot: beforeLps })
@@ -888,12 +1013,15 @@ export function AskAIPageClient({
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
+            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
             if (!older || index === attempts.length - 1) throw error
           }
         }
         if (!queued) throw new Error("Ask AI could not queue this message")
         trackEvent("ask_ai_question")
+        const promptMessageId = queued.promptMessageId
+        if (imageUrls.length && typeof promptMessageId === "string")
+          setLocalImages((current) => ({ ...current, [promptMessageId]: imageUrls }))
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
             ? { ...current, id: String(queued.turnId), promptMessageId: queued.promptMessageId }
@@ -905,7 +1033,7 @@ export function AskAIPageClient({
         )
       }
     },
-    [createThread, enqueueTurn],
+    [createThread, enqueueTurn, sandbox],
   )
 
   // Execution is claimed and scheduled by Convex. The browser only reflects the
@@ -934,6 +1062,8 @@ export function AskAIPageClient({
           promptMessageId: current.promptMessageId,
           prompt: current.prompt,
           startedAt: pending?.id === id ? pending.startedAt : Date.now(),
+          // The question's images stay on its bubble while the server's copy of the turn takes over.
+          ...(pending?.images?.length && pending.clientRequestId === clientRequestId ? { images: pending.images } : {}),
           ...(failed
             ? {
                 // A turn the server failed for a missing setting carries its code; any other failure reads generic.
@@ -1013,7 +1143,7 @@ export function AskAIPageClient({
         content: [{ type: "text", text: pendingTurn.prompt }],
         attachments: [],
         createdAt: new Date(pendingTurn.startedAt),
-        metadata: { custom: {} },
+        metadata: { custom: pendingTurn.images?.length ? { images: pendingTurn.images } : {} },
       })
     const promptIndex = pendingTurn.promptMessageId
       ? persistedMessages.findIndex((message) => message.id === pendingTurn.promptMessageId)
@@ -1066,6 +1196,7 @@ export function AskAIPageClient({
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
      <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
+      <AskAIMessageImagesSubscriber threadId={resolvedActiveThreadId} onData={setMessageImages} />
       {/* The positions each question carries: the Sandbox tab's own, and on a chain the same live wallet read the
           side panel and Portfolio show, so an answer never disagrees with the panel beside it (17 Dec). */}
       {hasSession && (sandbox || siwe?.wallet) ? (
@@ -1128,6 +1259,7 @@ export function AskAIPageClient({
           displayName={displayName}
           guest={guest}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
+          quotaResetsAt={quota?.resetsAt ?? null}
           // The message skeleton only while a chat is opening: a new chat has nothing to load, so it shows the welcome.
           loading={
             (Boolean(activeThreadId) && threadPageStatus === "LoadingFirstPage") ||

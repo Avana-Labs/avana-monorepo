@@ -39,6 +39,19 @@ function fadeWords() {
 
 const FADE_WORDS = [fadeWords]
 
+/**
+ * A line the model starts with "•" is a list item, as it reads in the plain text: markdown does not know the mark, so
+ * "Borrow:\n• Meteora …\n• Aerodrome …" ran together into one paragraph (22 Dec localhost, "Find GHO markets").
+ * Code blocks are left as written.
+ */
+export function bulletsAsList(text: string): string {
+  if (!text.includes("•")) return text
+  return text
+    .split(/(^```[\s\S]*?^```)/m)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/^([ \t]*)•[ \t]+/gm, "$1- ")))
+    .join("")
+}
+
 /** Streamed prose is also an untrusted surface. Links belong in Sources; only
  * official protocol/app destinations are actionable inline. Never load images.
  * Memoised: every streamed word re-renders the thread, and earlier answers must not re-parse.
@@ -69,7 +82,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
           img: ({ alt }) => <span>{alt}</span>,
         }}
       >
-        {text}
+        {bulletsAsList(text)}
       </ReactMarkdown>
     </div>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildSandboxSnapshot, snapshotForOlderBackend, snapshotWhenRead, walletLpRows, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
+import { buildSandboxSnapshot, snapshotBeforeMarkets, snapshotForOlderBackend, snapshotWhenRead, walletLpRows, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
 
 const FIGURES: SandboxSnapshotInput["figures"] = {
   netValueUsd: 12_500,
@@ -138,6 +138,19 @@ describe("the wallet's unpledged LPs", () => {
     const older = snapshotForOlderBackend(buildSandboxSnapshot(input({ walletLps: walletLpRows(state, "0xabc") })))
     expect("walletLps" in older).toBe(false)
     expect("marketId" in older.loops[0]!).toBe(false)
+  })
+
+  it("counts every LP past the rows it sends, and leaves the totals and markets out for an older backend", () => {
+    const many = Array.from({ length: 43 }, (_, i) => ({ pair: "USDC / USDT", venue: "Uniswap v4", marketId: `m-${i}`, valueUsd: 100, canBorrowUsd: 50 }))
+    const snapshot = buildSandboxSnapshot(input({ walletLps: many }))
+    expect(snapshot.walletLps).toHaveLength(40)
+    expect(snapshot.walletLpTotals).toEqual({ count: 43, valueUsd: 4_300, canBorrowUsd: 2_150 })
+    const withMarkets = { ...snapshot, markets: [{ kind: "borrow" as const, name: "WBTC", slug: "uni-v2:wbtc" }] }
+    const before = snapshotBeforeMarkets(withMarkets)
+    expect("markets" in before || "walletLpTotals" in before).toBe(false)
+    expect(before.walletLps).toHaveLength(40)
+    const older = snapshotForOlderBackend(withMarkets)
+    expect("markets" in older || "walletLpTotals" in older || "walletLps" in older).toBe(false)
   })
 })
 

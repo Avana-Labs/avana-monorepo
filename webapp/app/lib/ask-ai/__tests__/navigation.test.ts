@@ -23,6 +23,6 @@ describe("Ask AI navigation", () => {
   )
 
   it("keeps a same-origin path with its query and hash", () => {
-    expect(resolveAskAICloseHref("/hub/assets/eth?tab=activity#rates")).toBe("/hub/assets/eth?tab=activity#rates")
+    expect(resolveAskAICloseHref("/earn/assets/eth?tab=activity#rates")).toBe("/earn/assets/eth?tab=activity#rates")
   })
 })

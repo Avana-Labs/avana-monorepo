@@ -15,7 +15,15 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
 import { flushSync } from "react-dom"
-import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { AskAIStarterChips } from "./ask-ai-starter-chips"
+import {
+  AskAIAttachButton,
+  AskAIImageTray,
+  imageFilesFrom,
+  useAskAIImageAttachments,
+  type AskAISentImage,
+} from "./ask-ai-attachments"
+import { formatDate } from "@/app/lib/format"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
@@ -34,6 +42,7 @@ import { Sources, type Source } from "@/components/elements/sources"
 import { AskAIMarkdown } from "./ask-ai-markdown"
 import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
+import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
 import type { AaveApyVisual } from "@/convex/lib/askAI/aaveMcp"
 import { sanitizeAskAISources } from "@/convex/lib/askAI/sources"
 import { api } from "@/convex/_generated/api"
@@ -133,16 +142,44 @@ function DirectMessageTimestamp({
   )
 }
 
+/** The images a user message carries (`metadata.custom.images`, set by the page client): storage or local URLs. */
+export function userMessageImages(message: ThreadMessage): string[] {
+  const images = (message.metadata?.custom as { images?: unknown } | undefined)?.images
+  return Array.isArray(images) ? images.filter((url): url is string => typeof url === "string" && url.length > 0) : []
+}
+
 function DirectUserMessage({ message }: { message: ThreadMessage }) {
+  const { t } = useTranslation()
   const text = message.content
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
+  const images = userMessageImages(message)
   return (
     <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col px-2 py-2 text-[15px] leading-6 tracking-normal">
-      <div className="ml-auto max-w-[min(80%,32rem)] break-words rounded-3xl bg-muted px-5 py-2.5 text-foreground [&_p]:mb-0">
-        {text}
-      </div>
+      {images.length ? (
+        <div className="mb-1.5 ml-auto flex max-w-[min(80%,32rem)] flex-wrap justify-end gap-1.5" data-testid="ask-ai-user-images">
+          {images.map((url, index) => (
+            <a
+              key={`${index}-${url}`}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t("Open image")}
+              className="block overflow-hidden rounded-2xl border border-border/60 bg-muted"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- storage and local object URLs: next/image cannot load them. */}
+              <img src={url} alt="" loading="lazy" className="max-h-48 w-auto max-w-[min(15rem,38vw)] object-cover" />
+            </a>
+          ))}
+        </div>
+      ) : null}
+      {/* An image sent without words has no bubble until the saved question (the backend's own words) arrives. */}
+      {text.trim() ? (
+        <div className="ml-auto max-w-[min(80%,32rem)] break-words rounded-3xl bg-muted px-5 py-2.5 text-foreground [&_p]:mb-0">
+          {text}
+        </div>
+      ) : null}
       <DirectMessageTimestamp createdAt={message.createdAt} align="right" />
     </div>
   )
@@ -206,6 +243,8 @@ function DirectAssistantPart({
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
   if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
   if (part.name === "aave-apy") return <AskAIAaveChart visual={part.data as AaveApyVisual} />
+  if (part.name === "price-chart")
+    return isPriceChartWidget(part.data) ? <LazyAskAIPriceChart widget={part.data} /> : null
   if (part.name === "chart") {
     const data = part.data as { label: string; value: string; points: number[]; delta?: string }
     return <Chart {...data} visibleCount={data.points.length} variant="line" className="max-w-md" />
@@ -231,7 +270,7 @@ function DirectAssistantPart({
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval", "unverified"].includes(part.name)
+  return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "price-chart", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
@@ -413,16 +452,25 @@ export function Composer({
   onChange,
   onSend,
   onCancel,
+  resetsAt = null,
 }: {
   usage?: AskAIUsage
   disabled?: boolean
   running: boolean
   value: string
   onChange: (value: string) => void
-  onSend: (prompt: string) => void | Promise<void>
+  onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancel: () => void | Promise<void>
+  /** When the day's messages come back. */
+  resetsAt?: number | null
 }) {
+  const { t } = useTranslation()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const attachments = useAskAIImageAttachments()
+  const [dragging, setDragging] = useState(false)
+  // Send waits for the images still uploading, and for a failed one to be taken out.
+  const imagesBlock = attachments.busy || attachments.failed
+  const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
   // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
@@ -450,16 +498,22 @@ export function Composer({
     const spoken = voice.recording
     submittingRef.current = true
     const prompt = (spoken ? await voice.stop() : value).trim()
-    if (!prompt || disabled || running) {
+    // An uploaded image may go without words.
+    if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock) {
       submittingRef.current = false
       return
     }
     sentByVoiceRef.current = spoken
     // The input is empty on screen before the next press counts, or that press would send the same words again.
-    flushSync(() => onChange(""))
+    let images: AskAISentImage[] = []
+    flushSync(() => {
+      onChange("")
+      images = attachments.takeReady()
+    })
     submittingRef.current = false
-    void onSend(prompt)
+    void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
+  const attachDisabled = disabled
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     // Keep send/stop/context controls clickable; everything else focuses typing.
@@ -478,11 +532,29 @@ export function Composer({
     >
       <ElementComposer className="max-w-none">
         {/* While an answer is being written, a soft cyan light runs round the box (globals.css `.beam-border`). */}
+        {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
           className="beam-border relative cursor-text bg-card focus-within:border-border"
           data-beam={running ? "on" : undefined}
+          dragActive={dragging}
           onClick={focusComposer}
+          onDragOver={(event) => {
+            if (attachDisabled || !Array.from(event.dataTransfer.types).includes("Files")) return
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+          }}
+          onDrop={(event) => {
+            setDragging(false)
+            const files = imageFilesFrom(event.dataTransfer)
+            if (attachDisabled || files.length === 0) return
+            event.preventDefault()
+            attachments.add(files)
+          }}
         >
+          <AskAIImageTray attachments={attachments} />
           <textarea
             ref={textareaRef}
             value={value}
@@ -498,9 +570,25 @@ export function Composer({
                 void submit()
               }
             }}
+            onPaste={(event) => {
+              // A pasted screenshot joins the message; pasted text pastes as usual.
+              const files = imageFilesFrom(event.clipboardData)
+              if (files.length === 0 || attachDisabled) return
+              event.preventDefault()
+              attachments.add(files)
+            }}
             aria-label="Ask Avana a question"
             placeholder={
-              disabled ? "Your chats reset tomorrow" : "Ask Avana about markets, your positions, or how it works…"
+              disabled
+                ? resetsAt != null && Number.isFinite(resetsAt)
+                  ? t("Messages reset at {time}").replace(
+                      "{time}",
+                      formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }),
+                    )
+                  : "Your chats reset tomorrow"
+                : attachments.drafts.length
+                  ? t("Ask about your image…")
+                  : "Ask Avana about markets, your positions, or how it works…"
             }
             maxLength={ASK_AI_CONFIG.maxInputCharacters}
             rows={1}
@@ -511,6 +599,9 @@ export function Composer({
             className="max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
           />
           <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
+            <div className="pointer-events-auto">
+              <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
+            </div>
             {voice.recording ? (
               <div className="pointer-events-auto ml-auto flex items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
@@ -541,7 +632,7 @@ export function Composer({
                   <button
                     type="submit"
                     aria-label="Send message"
-                    disabled={disabled || !value.trim()}
+                    disabled={disabled || (!value.trim() && !hasReadyImage) || imagesBlock}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
                   >
                     <ArrowUp className="size-[18px]" />
@@ -566,6 +657,7 @@ export function AskAIThread({
   threadId,
   usage,
   messagesRemaining = null,
+  quotaResetsAt = null,
   canLoadMoreMessages,
   onLoadMoreMessages,
   queue,
@@ -589,19 +681,21 @@ export function AskAIThread({
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
+  /** When the day's messages come back (askAI.quota `resetsAt`). */
+  quotaResetsAt?: number | null
   canLoadMoreMessages: boolean
   onLoadMoreMessages: () => void
   queue: readonly { id: string; prompt: string }[]
   runningPrompt?: string
   messages: readonly ThreadMessage[]
   onRetry: () => void | Promise<void>
-  onSend: (prompt: string) => void | Promise<void>
+  onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancelRunning: () => void | Promise<void>
   onCancelQueued: (turnId: string) => void | Promise<void>
   loading?: boolean
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
-  /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
+  /** No wallet connected: the greeting leaves out the name. */
   guest?: boolean
   /** The open chat's subject; none for a new chat. Tapping it opens the chat history. */
   title?: string | null
@@ -846,37 +940,16 @@ export function AskAIThread({
                 }}
                 onSend={onSend}
                 onCancel={onCancelRunning}
+                resetsAt={quotaResetsAt}
               />
               {isEmpty && !loading && messagesRemaining !== 0 ? (
-                <div
-                  className="flex w-full flex-wrap items-center justify-center gap-2 px-4"
-                  onMouseLeave={() => setHoveredPrompt(null)}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                      setHoveredPrompt(null)
-                    }
+                <AskAIStarterChips
+                  onPreview={setHoveredPrompt}
+                  onPick={() => {
+                    setHoveredPrompt(null)
+                    setDraft("")
                   }}
-                >
-                  {ASK_AI_SUGGESTIONS.map(({ icon: Icon, label, prompt }) => (
-                    <ThreadPrimitive.Suggestion
-                      key={label}
-                      prompt={prompt}
-                      send
-                      title={prompt}
-                      aria-label={`${label}: ${prompt}`}
-                      onMouseEnter={() => setHoveredPrompt(prompt)}
-                      onFocus={() => setHoveredPrompt(prompt)}
-                      onClick={() => {
-                        setHoveredPrompt(null)
-                        setDraft("")
-                      }}
-                      className="flex h-auto items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3.5 py-1.5 text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted"
-                    >
-                      <Icon className="size-4" aria-hidden />
-                      {label}
-                    </ThreadPrimitive.Suggestion>
-                  ))}
-                </div>
+                />
               ) : null}
             </div>
           </div>

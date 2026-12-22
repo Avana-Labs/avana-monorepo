@@ -5,8 +5,10 @@ import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
-import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { AskAIQuotaCard, readAskAIQuota } from "./ask-ai-quota-card"
+import { ASK_AI_CHIP_CLASS, ASK_AI_STARTER_ROW_CLASS, ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 // Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
 const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
@@ -52,21 +54,37 @@ const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
 /** Set on this device while it has chats: a new tab then opens on the chat skeleton, not on a welcome it leaves. */
 export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
 
+let loadingViewReady = false
+
+function readResuming(): boolean {
+  try {
+    return Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY) || window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+  } catch {
+    return false
+  }
+}
+
+// Runs as the HTML is read, before the first paint: the greeting the visitor's own clock gives (greeting.ts's lines).
+const GREETING_SCRIPT = `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var n=new Date().getHours();h.textContent=n>=5&&n<12?"Good morning!":n>=12&&n<17?"Good afternoon!":n>=17&&n<22?"Good evening!":"Hello!"})()`
+
 // The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
 // AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
 export function AskAILoadingBody() {
-  const [resuming, setResuming] = useState(false)
-  // Nobody is known here yet, so the greeting is the neutral one: never "Welcome back" to a first-time visitor.
-  const [greeting, setGreeting] = useState("")
+  const { t } = useTranslation()
+  // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
+  // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
+  // before the page shows, and the client renders take it from their own clock (Josue, 22 Dec: the empty heading).
+  // The first copy hydrates the server's HTML, so it starts as the server drew it and reads the device in its effect;
+  // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
+  // none of them blinks an empty heading or moves the box.
+  const [greeting, setGreeting] = useState(() => (loadingViewReady ? formatAskAIGreeting(null, new Date(), { guest: true }) : ""))
+  const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
+  const [quota, setQuota] = useState(() => (loadingViewReady ? readAskAIQuota() : null))
   useEffect(() => {
-    let hasChats = false
-    try {
-      hasChats = Boolean(window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
-    } catch {
-      // Storage can be blocked (private mode): the page then opens on the welcome.
-    }
-    setResuming(Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)) || hasChats)
+    loadingViewReady = true
     setGreeting(formatAskAIGreeting(null, new Date(), { guest: true }))
+    setResuming(readResuming())
+    setQuota(readAskAIQuota())
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
@@ -90,9 +108,15 @@ export function AskAILoadingBody() {
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-36" />
         </div>
+        {quota ? (
+          <div className="mt-auto">
+            <AskAIQuotaCard quota={quota} />
+          </div>
+        ) : null}
       </aside>
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-        <div className="flex h-16 shrink-0 items-center gap-3 px-5 sm:px-8">
+        {/* The live page's top row exactly (ask-ai-thread: h-12, px-3 sm:px-4), so nothing under it moves on the swap. */}
+        <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
           <span aria-hidden className="inline-flex size-8 items-center justify-center text-muted-foreground">
             <span className="relative block h-4 w-[18px] rounded-[3px] border border-current">
               <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
@@ -107,7 +131,10 @@ export function AskAILoadingBody() {
               <AskAIThreadSkeleton />
             ) : (
               <div data-testid="ask-ai-loading-welcome" className="mb-6 flex flex-col items-center px-4 text-center">
-                <h1 className="min-h-[30px] text-[24px] font-normal leading-[30px] tracking-[-0.02em]">{greeting}</h1>
+                <h1 suppressHydrationWarning className="min-h-[30px] text-[24px] font-normal leading-[30px] tracking-[-0.02em]">
+                  {greeting}
+                </h1>
+                <script dangerouslySetInnerHTML={{ __html: GREETING_SCRIPT }} />
               </div>
             )}
             <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>
@@ -120,6 +147,9 @@ export function AskAILoadingBody() {
                     placeholder="Ask Avana about markets, your positions, or how it works…"
                     className="min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                   />
+                  <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex size-9 items-center justify-center text-muted-foreground">
+                    <Plus className="size-[18px]" aria-hidden />
+                  </span>
                   <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
                     <span className="inline-flex size-9 items-center justify-center text-muted-foreground">
                       <Mic className="size-[18px]" aria-hidden />
@@ -131,14 +161,12 @@ export function AskAILoadingBody() {
                 </ComposerBar>
               </Composer>
               {resuming ? null : (
-                <div className="flex w-full flex-wrap items-center justify-center gap-2 px-4">
+                // The live starters' row (ask-ai-starter-chips), drawn still, so the page swaps in without a shift.
+                <div className={ASK_AI_STARTER_ROW_CLASS}>
                   {ASK_AI_SUGGESTIONS.map(({ icon: Icon, label }) => (
-                    <span
-                      key={label}
-                      className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3.5 py-1.5 text-[14px] font-normal leading-5 text-foreground"
-                    >
+                    <span key={label} className={ASK_AI_CHIP_CLASS}>
                       <Icon className="size-4" aria-hidden />
-                      {label}
+                      {t(label)}
                     </span>
                   ))}
                 </div>

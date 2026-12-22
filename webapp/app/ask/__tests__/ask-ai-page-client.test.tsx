@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient } from "../ask-ai-page-client"
@@ -36,12 +36,14 @@ describe("AskAIPageClient", () => {
     render(<AskAIPageClient />)
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Hello!/,
+      /^(Good morning!|Good afternoon!|Good evening!|Hello!)$/,
     )
     expect(screen.getByRole("button", { name: /Positions: Analyze my positions/i })).toBeInTheDocument()
-    expect(screen.queryByText(/GPT-5.6 Luna/i)).not.toBeInTheDocument()
-    // No attachment input; voice shows only where the browser can listen (not in jsdom).
-    expect(screen.queryByRole("button", { name: "Add attachment" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Luna/i)).not.toBeInTheDocument()
+    // The + for images sits in the composer; voice shows only where the browser can listen (not in jsdom).
+    expect(screen.getByRole("button", { name: "Attach image" })).toBeEnabled()
+    // No messages-left count by Send (Josue, 22 Dec).
+    expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveAttribute("maxlength", "2000")
   })
@@ -80,17 +82,30 @@ describe("AskAIPageClient", () => {
     expect(composer).toHaveValue("")
 
     const borrow = screen.getByRole("button", { name: /Borrow: How much can I borrow/i })
-    const risk = screen.getByRole("button", { name: /Risk: What is my health factor/i })
+    const stress = screen.getByRole("button", { name: /Stress test: What if ETH falls 20%/i })
 
     await user.hover(borrow)
     expect(composer).toHaveValue("How much can I borrow?")
 
     // Crossing the gap to another chip should keep a preview (no placeholder flash).
-    await user.hover(risk)
-    expect(composer).toHaveValue("What is my health factor?")
+    await user.hover(stress)
+    expect(composer).toHaveValue("What if ETH falls 20%?")
 
-    await user.unhover(risk)
+    await user.unhover(stress)
     expect(composer).toHaveValue("")
+  })
+
+  it("shows one row of five labelled starters", () => {
+    render(<AskAIPageClient />)
+    const row = screen.getByTestId("ask-ai-starters")
+    expect(within(row).getAllByRole("button").map((chip) => chip.textContent)).toEqual([
+      "Markets",
+      "Positions",
+      "Borrow",
+      "Charts",
+      "Stress test",
+    ])
+    expect(screen.getByRole("button", { name: "Charts: Chart ETH, 30 days" })).toBeInTheDocument()
   })
 
   it("hides and opens the thread sidebar", async () => {
@@ -111,7 +126,7 @@ describe("AskAIPageClient", () => {
     await user.click(screen.getByRole("button", { name: "New chat" }))
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Hello!/,
+      /^(Good morning!|Good afternoon!|Good evening!|Hello!)$/,
     )
   })
 

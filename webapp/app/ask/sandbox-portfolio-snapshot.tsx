@@ -110,6 +110,12 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             valueUsd: money(row.valueUsd),
             ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
           })),
+          // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more (43, 22 Dec).
+          walletLpTotals: {
+            count: input.walletLps.length,
+            valueUsd: input.walletLps.reduce((total, row) => total + money(row.valueUsd), 0),
+            canBorrowUsd: input.walletLps.reduce((total, row) => total + (finite(row.canBorrowUsd) ?? 0), 0),
+          },
         }
       : {}),
     ...(input.notReadYet?.length ? { notReadYet: [...input.notReadYet] } : {}),
@@ -169,9 +175,15 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   }
 }
 
+/** The snapshot with the fields a backend from before 23 Dec rejects (the Sandbox markets, the LP totals) left out. */
+export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapshot {
+  const { markets: _markets, walletLpTotals: _walletLpTotals, ...older } = snapshot
+  return older
+}
+
 /** The snapshot with the fields a backend from before 21 Dec rejects left out. */
 export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { walletLps: _walletLps, notReadYet: _notReadYet, ...older } = snapshot
+  const { walletLps: _walletLps, notReadYet: _notReadYet, ...older } = snapshotBeforeMarkets(snapshot)
   return { ...older, loops: older.loops.map(({ marketId: _marketId, ...row }) => row) }
 }
 

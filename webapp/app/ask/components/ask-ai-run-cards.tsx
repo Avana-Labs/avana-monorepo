@@ -14,6 +14,7 @@ import type { ActionMetricRow, ActionMetricTone } from "@/app/lib/action-system/
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import type { AskAiAction, AskAiWidget } from "@/convex/lib/askAI/widgets"
 import type { RiskLevel } from "@/convex/lib/askAI/positionContext"
+import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
 
 /**
  * Renders a deterministic Ask AI mode-run as native detail-page cards, inline in the
@@ -119,6 +120,8 @@ type Fmt = {
 
 function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
   const { t, money, pct, ratioPct, hf } = fmt
+  // The price chart (CoinGecko prices), its code loaded with the first one shown.
+  if (isPriceChartWidget(widget)) return <LazyAskAIPriceChart widget={widget} />
   switch (widget.type) {
     case "risk_summary": {
       const rows: ActionMetricRow[] = [

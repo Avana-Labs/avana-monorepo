@@ -3,12 +3,9 @@
 import { Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
-import { triggerPageLoading } from "@/app/lib/page-loading"
-import { QuotaBanner } from "@/components/elements/quota-banner"
+import { AskAIQuotaCard, readAskAIQuota, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
-import { formatDate } from "@/app/lib/format"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -72,7 +69,12 @@ export function AskAIThreadList({
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
-  const router = useRouter()
+  // Until the live count arrives, the last one this device saw, so the card never blinks out on a reload.
+  const [savedQuota] = useState(readAskAIQuota)
+  const shownQuota = quota ?? savedQuota
+  useEffect(() => {
+    if (quota) saveAskAIQuota(quota)
+  }, [quota])
   const asideRef = useRef<HTMLElement>(null)
   // When closed, the drawer is only translated/collapsed offscreen but stays in the DOM, so
   // without `inert` its New Thread / rename / archive controls remain focusable and exposed to
@@ -268,26 +270,7 @@ export function AskAIThreadList({
             </div>
           ) : null}
         </div>
-        {quota ? (
-          <QuotaBanner
-            used={quota.used}
-            limit={quota.limit}
-            unit="messages"
-            resetsIn={formatDate(new Date(quota.resetsAt), {
-              hour: "numeric",
-              minute: "2-digit",
-              timeZoneName: "short",
-            })}
-            upgradeLabel="Need Help?"
-            onUpgrade={() => {
-              triggerPageLoading()
-              router.push("/support-center")
-            }}
-            // The footer card keeps its full height under a long thread list and clears the list above it; it was cut
-            // off at the sidebar's bottom edge (SQ24).
-            className="mt-3 max-w-none shrink-0"
-          />
-        ) : null}
+        {shownQuota ? <AskAIQuotaCard quota={shownQuota} /> : null}
       </aside>
     </>
   )

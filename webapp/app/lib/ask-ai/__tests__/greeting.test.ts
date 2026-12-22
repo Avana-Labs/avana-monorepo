@@ -53,6 +53,18 @@ describe("formatAskAIGreeting", () => {
     expect(formatAskAIGreeting("Ada", new Date(2026, 7, 23, 9, 0, 0), { guest: true })).toBe("Good morning!")
   })
 
+  it("says the same words whether or not the wallet is known yet, so the heading never swaps", () => {
+    for (let hour = 0; hour < 24; hour++) {
+      for (let day = 1; day <= 31; day++) {
+        const now = new Date(2026, 11, day, hour, 0, 0)
+        const loading = formatAskAIGreeting(null, now, { guest: true })
+        expect(formatAskAIGreeting(null, now)).toBe(loading)
+        expect(formatAskAIGreeting(null, now)).not.toMatch(/welcome back/i)
+      }
+    }
+    expect(formatAskAIGreeting("Ada Lovelace", new Date(2026, 11, 22, 9, 0, 0))).toBe("Good morning, Ada!")
+  })
+
   it("stays stable for the same day and day-part", () => {
     const a = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 15, 0))
     const b = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 45, 0))

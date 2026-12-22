@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { AskAIMarkdown } from "../components/ask-ai-markdown"
+import { AskAIMarkdown, bulletsAsList } from "../components/ask-ai-markdown"
 import { settleMarkdown, useRevealedText } from "../components/ask-ai-reveal"
 
 const ANSWER = "Your net value is $223,852.57. You supply 688.11 GHO and hold one pledged LP, DAI/USDT, worth $1,500."
@@ -97,5 +97,15 @@ describe("the reply's words", () => {
     expect(container.querySelector("code")?.textContent).toBe("code here")
     cleanup()
     expect(render(<AskAIMarkdown text={ANSWER} />).container.querySelector("span.ask-word-in")).toBeNull()
+  })
+
+  it("shows lines written with • as a list, not one run-on paragraph", () => {
+    const text = "Borrow:\n• Meteora DAMM V2: 2.32% APR.\n• Uniswap v2: 3.55% APR.\n\n```\n• kept\n```"
+    expect(bulletsAsList(text)).toBe("Borrow:\n- Meteora DAMM V2: 2.32% APR.\n- Uniswap v2: 3.55% APR.\n\n```\n• kept\n```")
+    const { container } = render(<AskAIMarkdown text={text} />)
+    expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Meteora DAMM V2: 2.32% APR.",
+      "Uniswap v2: 3.55% APR.",
+    ])
   })
 })
