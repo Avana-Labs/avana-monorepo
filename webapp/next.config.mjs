@@ -125,6 +125,8 @@ const nextConfig = {
       // The full Activity page is /transactions (check 108); the usual guesses land there instead of a 404.
       { source: "/activity", destination: "/transactions", permanent: false },
       { source: "/portfolio/activity", destination: "/transactions", permanent: false },
+      // The nav says Trade (S7-49); swaps are on the home page.
+      { source: "/trade", destination: "/", permanent: false },
     ]
   },
   async rewrites() {

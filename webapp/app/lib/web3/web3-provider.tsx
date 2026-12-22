@@ -55,7 +55,7 @@ export const wagmiConfig = createConfig(
     appName: "Avana",
     appDescription: "Borrow against LP positions, lend and swap on Avana.",
     appUrl: appOrigin,
-    appIcon: `${appOrigin}/avana-icon.png`,
+    appIcon: `${appOrigin}/icon-512.png`,
     walletConnectProjectId,
     coinbaseWalletPreference: { options: "smartWalletOnly", telemetry: false },
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
