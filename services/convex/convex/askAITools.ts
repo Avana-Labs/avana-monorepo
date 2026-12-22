@@ -391,6 +391,44 @@ export function marketRowScore(
   return exact + borrow
 }
 
+type RankedMarket = { slug?: unknown; name?: unknown; symbol?: unknown; venueLabel?: unknown; supplyApyPct?: unknown; borrowAprPct?: unknown; tvlUsd?: unknown }
+
+const positiveRate = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null)
+
+/**
+ * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
+ * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
+ * in the available market data" (Fable round 3, 22 Dec 2026): it now gets the best rows of every market, the lowest
+ * borrow APR first for a borrow question and the highest supply APY first for a yield one.
+ */
+export function marketsForQuestion<T extends RankedMarket>(
+  markets: readonly T[],
+  searchTerms: readonly string[],
+  wants: { borrow: boolean; yield: boolean },
+  limit: number,
+): T[] {
+  const named = markets.filter((market) => {
+    const haystack = `${market.slug ?? ""} ${market.name ?? ""} ${market.symbol ?? ""} ${market.venueLabel ?? ""}`.toLowerCase()
+    return searchTerms.some((term) => haystack.includes(term))
+  })
+  if (named.length > 0) {
+    // Rank before the cut: lend rows come first in the world's order, so "USDC borrow rate" kept five supply-only
+    // rows and dropped every row with a borrow APR ("isn't included in the available market data", Sepolia run).
+    return named
+      .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wants.borrow) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map(({ market }) => market)
+      .slice(0, limit)
+  }
+  if (!wants.borrow && !wants.yield) return []
+  const rate = (market: T) => positiveRate(wants.borrow ? market.borrowAprPct : market.supplyApyPct)
+  const size = (market: T) => (typeof market.tvlUsd === "number" && Number.isFinite(market.tvlUsd) ? market.tvlUsd : 0)
+  return markets
+    .filter((market) => rate(market) !== null)
+    .sort((a, b) => (wants.borrow ? rate(a)! - rate(b)! : rate(b)! - rate(a)!) || size(b) - size(a))
+    .slice(0, limit)
+}
+
 export const searchMarkets = query({
   args: { query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { query: rawQuery, limit }) => {
@@ -531,17 +569,10 @@ export const searchMarkets = query({
           : ctx.db.query("askAIMarketSnapshots").withIndex("by_fetched_at").order("desc").take(250),
     ])
     const markets = marketRows
-    const matchingMarkets = (wantsAaveProtocol || wantsAaveOnly ? [] : markets)
-      .filter((market) => {
-        const haystack = `${market.slug} ${market.name} ${market.symbol} ${market.venueLabel ?? ""}`.toLowerCase()
-        return searchTerms.some((term) => haystack.includes(term))
-      })
-      // Rank before the cut: lend rows come first in the world's order, so "USDC borrow rate" kept five supply-only
-      // rows and dropped every row with a borrow APR ("isn't included in the available market data", Sepolia run).
-      .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wantsBorrow) }))
-      .sort((a, b) => b.score - a.score || a.index - b.index)
-      .map(({ market }) => market)
-      .slice(0, boundedLimit)
+    const matchingMarkets =
+      wantsAaveProtocol || wantsAaveOnly
+        ? []
+        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield }, boundedLimit)
 
     // Score canonical prices and cached snapshots on the SAME scale before ranking, or token
     // prices (added first) crowd out deep pools.
