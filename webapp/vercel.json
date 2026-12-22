@@ -4,6 +4,15 @@
   "functions": {
     "app/page.tsx": {
       "regions": ["iad1", "sfo1", "fra1", "sin1", "syd1"]
+    },
+    "app/portfolio/page.tsx": {
+      "regions": ["iad1", "sfo1", "fra1", "sin1", "syd1"]
+    },
+    "app/rewards/page.tsx": {
+      "regions": ["iad1", "sfo1", "fra1", "sin1", "syd1"]
+    },
+    "app/umbrella/page.tsx": {
+      "regions": ["iad1", "sfo1", "fra1", "sin1", "syd1"]
     }
   }
 }
