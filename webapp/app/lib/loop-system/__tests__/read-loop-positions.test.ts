@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ContractFunctionExecutionError, ContractFunctionRevertedError, maxUint256, type Abi, type Address, type Hex } from "viem"
+import { ContractFunctionExecutionError, ContractFunctionRevertedError, type Abi, type Address, type Hex } from "viem"
 import { lpVaultAbi } from "@avana/protocol/abis"
 import { loopPositionId, readLoopPositions } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
