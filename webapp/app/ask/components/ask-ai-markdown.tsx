@@ -9,7 +9,8 @@ const REMARK_PLUGINS = [remarkGfm]
 
 type HastNode = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 
-const WORD_FADE = ["animate-in", "fade-in", "duration-300", "motion-reduce:animate-none"]
+/** Each new word rises out of a soft blur as it is written (globals.css `.ask-word-in`). */
+const WORD_FADE = ["ask-word-in"]
 
 /**
  * Puts each word of the prose in its own span, which fades in when it first appears. A word already on screen keeps

@@ -1,0 +1,23 @@
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <div data-testid="action" /> }))
+vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => <div data-testid="swap" /> }))
+
+import { AskAIProposalPreview, asProposal } from "../components/ask-ai-action-proposal"
+
+afterEach(cleanup)
+
+// 22 Dec live Sepolia check, signed out: an earlier conversation reopened with a Borrow card, the card asked for the
+// wallet's sessions that a visitor without a wallet has none of, and "Ask AI couldn't load" replaced the whole page.
+describe("an Ask AI action card without a wallet session", () => {
+  it.each([
+    asProposal({ proposed: true, type: "action", product: "borrow", kind: "borrow", assetId: "gho" })!,
+    asProposal({ proposed: true, type: "swap", from: "usdc", to: "gho" })!,
+  ])("asks for a wallet instead of opening the form", (proposal) => {
+    render(<AskAIProposalPreview proposal={proposal} />)
+    expect(screen.getByText("Connect a wallet first.")).toBeTruthy()
+    expect(screen.queryByTestId("action")).toBeNull()
+    expect(screen.queryByTestId("swap")).toBeNull()
+  })
+})

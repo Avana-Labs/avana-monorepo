@@ -1,5 +1,6 @@
 "use client"
 
+import { toolStepsFromParts } from "./components/ask-ai-tool-activity"
 import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
@@ -129,8 +130,8 @@ export function marketIcons(label: string): string[] {
 function marketHref(market: Record<string, unknown>): string | undefined {
   const slug = typeof market.slug === "string" && /^[a-z0-9:_-]+$/i.test(market.slug) ? market.slug : null
   if (!slug) return undefined
-  if (market.scope === "lend") return `/lend/markets/${slug}`
-  if (market.scope === "pool") return `/borrow/markets/${slug}`
+  if (market.scope === "lend") return `/hub/assets/${slug}`
+  if (market.scope === "pool") return `/borrow/collateral/${slug}`
   if (market.scope === "asset") return `/borrow/assets/${slug}`
   return undefined
 }
@@ -548,7 +549,12 @@ function persistedAssistantParts(
   streamedParts?: unknown,
   hideAmounts = false,
 ) {
-  const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
+  // What Ask AI looked at comes first, above the words it wrote from it.
+  const steps = toolStepsFromParts(streamedParts)
+  const parts: ThreadAssistantMessagePart[] = [
+    ...(steps.length ? [{ type: "data" as const, name: "tool-activity", data: steps }] : []),
+    { type: "text", text },
+  ]
   if (rich?.unverifiedFigures?.length) parts.push({ type: "data", name: "unverified", data: rich.unverifiedFigures })
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
   if (!persistedProposal) parts.push(...streamedProposals(streamedParts))

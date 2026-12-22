@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { CalendarClock, MessageSquare, Plus, Search } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
-import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { useMutation, useQuery } from "convex/react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -91,7 +91,7 @@ export function AskAIChatSearchDialog({
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const contentHits = useSharedQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
+  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
   const needle = query.trim().toLowerCase()
   const byId = new Map(threads.map((thread) => [thread.threadId, thread]))
   const rows: { thread: ThreadSummary; snippet?: string }[] = []
@@ -152,11 +152,13 @@ export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onO
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const checkins = useSharedQuery(api.askAICheckins.mine, open && isSignedIn ? {} : "skip") ?? []
+  // Ask AI's own client (its Convex provider), where Ask AI writes them: in Sandbox the page's client is Sandbox's.
+  const checkins = useQuery(api.askAICheckins.mine, open ? {} : "skip") ?? []
+  const updateCheckin = useMutation(api.askAICheckins.update)
   const needle = query.trim().toLowerCase()
   const shown = needle ? checkins.filter((row) => row.description.toLowerCase().includes(needle)) : checkins
   const update = (id: (typeof checkins)[number]["id"], change: "pause" | "resume" | "delete") =>
-    void sharedMutation(api.askAICheckins.update, { id, change })
+    void updateCheckin({ id, change }).catch(() => undefined)
   const startNew = () => {
     composeAskAI("Tell me when ")
     onOpenChange(false)

@@ -1,6 +1,12 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+// The cards read the wallet's sessions: these render inside one, as the Ask AI page does (a chain visitor without one
+// is asked for a wallet instead, ask-ai-proposal-no-session.test.tsx).
+vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
+  const { createContext } = await import("react")
+  return { ...(await original<object>()), AvanaIdentityContext: createContext<unknown>({ walletId: "0x00000000000000000000000000000000000000c1" }) }
+})
 vi.mock("@/app/components/action-page/action-page-client", () => ({
   ActionPageClient: () => <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted()}>Repay GHO</button>,
 }))

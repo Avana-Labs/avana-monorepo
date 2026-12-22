@@ -87,7 +87,7 @@ describe("the reply's words", () => {
 
   it("fade in one by one while it is written, keep the words already shown, and stay plain in a finished reply", () => {
     const { container, rerender } = render(<AskAIMarkdown text="Your **net value** is" fade />)
-    const words = () => [...container.querySelectorAll("span.fade-in")]
+    const words = () => [...container.querySelectorAll("span.ask-word-in")]
     expect(words().map((word) => word.textContent)).toEqual(["Your", "net", "value", "is"])
     expect(container.querySelector("strong")?.textContent).toBe("net value")
     const first = words()[0]
@@ -96,6 +96,6 @@ describe("the reply's words", () => {
     expect(words().map((word) => word.textContent)).toEqual(["Your", "net", "value", "is", "$223,852.57", "in"])
     expect(container.querySelector("code")?.textContent).toBe("code here")
     cleanup()
-    expect(render(<AskAIMarkdown text={ANSWER} />).container.querySelector("span.fade-in")).toBeNull()
+    expect(render(<AskAIMarkdown text={ANSWER} />).container.querySelector("span.ask-word-in")).toBeNull()
   })
 })

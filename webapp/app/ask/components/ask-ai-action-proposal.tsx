@@ -7,6 +7,7 @@ import Link from "next/link"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
@@ -53,8 +54,16 @@ export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal
 /** Closes the panel's action preview (a spoken or typed "no" or "cancel"). */
 export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
 
-/** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
+/**
+ * The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. Each card reads the
+ * wallet's sessions, which a chain visitor without a wallet session does not have mounted: there it asks for a wallet
+ * instead of taking the page down (an earlier conversation reopened with a Borrow card, 22 Dec live Sepolia check).
+ */
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
+  const { t } = useTranslation()
+  if (useContext(AvanaIdentityContext) === null) {
+    return <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">{t("Connect a wallet first.")}</p>
+  }
   if (proposal.type === "action" && proposal.product === "umbrella") {
     const { tab, asset } = umbrellaProposalTarget(proposal)
     return <UmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />

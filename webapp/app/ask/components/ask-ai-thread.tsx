@@ -2,6 +2,7 @@
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { AskAIToolActivity, type AskAIToolStep } from "./ask-ai-tool-activity"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
@@ -88,7 +89,11 @@ export function resolveAskAIErrorDetail(rawError: unknown): string {
 }
 
 // Live "thinking" status line (assistant-ui element) with elapsed time, shown before the first token.
+const WORKING_IT_OUT = { label: "Working it out…", orb: "solving" } as const
+const STILL_THINKING = { label: "Still thinking…", orb: "composing" } as const
+
 function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: string; since?: number }) {
+  const { t } = useTranslation()
   // Counts from the question, so the clock does not restart when the saved reply replaces the placeholder.
   const [start] = useState(() => (since !== undefined && since <= Date.now() ? since : Date.now()))
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.round((Date.now() - start) / 1000)))
@@ -96,7 +101,16 @@ function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: strin
     const timer = setInterval(() => setSeconds(Math.max(0, Math.round((Date.now() - start) / 1000))), 1000)
     return () => clearInterval(timer)
   }, [start])
-  return <ThinkingIndicator label={label} elapsed={`${seconds}s`} className="py-3" />
+  // The line moves on while the wait goes on, each stage with its own orb: thinking, then working it out.
+  const stage = label !== "Thinking…" ? null : seconds >= 9 ? STILL_THINKING : seconds >= 4 ? WORKING_IT_OUT : null
+  return (
+    <ThinkingIndicator
+      label={stage ? t(stage.label) : t(label)}
+      orb={stage?.orb ?? "working"}
+      elapsed={`${seconds}s`}
+      className="py-3"
+    />
+  )
 }
 
 function DirectMessageTimestamp({
@@ -187,6 +201,8 @@ function DirectAssistantPart({
   if (part.type === "text")
     return <StreamingText text={part.text} streaming={Boolean(streaming)} onPlayingChange={onPlayingChange} />
   if (part.type !== "data") return null
+  if (part.name === "tool-activity")
+    return <AskAIToolActivity steps={part.data as AskAIToolStep[]} streaming={Boolean(streaming)} />
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
   if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
   if (part.name === "aave-apy") return <AskAIAaveChart visual={part.data as AaveApyVisual} />
@@ -215,7 +231,7 @@ function DirectAssistantPart({
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval", "unverified"].includes(part.name)
+  return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
@@ -461,7 +477,12 @@ export function Composer({
       }}
     >
       <ElementComposer className="max-w-none">
-        <ComposerBar className="relative cursor-text bg-card focus-within:border-border" onClick={focusComposer}>
+        {/* While an answer is being written, a soft cyan light runs round the box (globals.css `.beam-border`). */}
+        <ComposerBar
+          className="beam-border relative cursor-text bg-card focus-within:border-border"
+          data-beam={running ? "on" : undefined}
+          onClick={focusComposer}
+        >
           <textarea
             ref={textareaRef}
             value={value}

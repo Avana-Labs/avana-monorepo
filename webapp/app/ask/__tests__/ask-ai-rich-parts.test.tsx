@@ -325,12 +325,14 @@ describe("AskAIPageClient rich parts", () => {
   })
 
   it("keeps thinking visible while a streaming assistant message has no renderable answer", () => {
+    // Asked just now: the line counts from the question and says "Still thinking…" after 9 s.
+    const now = Date.now()
     messagesMock.mockReturnValue({
       status: "Exhausted",
       loadMore: vi.fn(),
       results: [
-        { id: "u1", role: "user", text: "How much can I borrow?", _creationTime: 1, status: "success" },
-        { id: "a1", role: "assistant", text: "", _creationTime: 2, status: "streaming" },
+        { id: "u1", role: "user", text: "How much can I borrow?", _creationTime: now, status: "success" },
+        { id: "a1", role: "assistant", text: "", _creationTime: now + 1, status: "streaming" },
       ],
     })
 
