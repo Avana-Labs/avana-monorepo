@@ -1,7 +1,6 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatDate, formatPercent } from "@/app/lib/format"
@@ -15,6 +14,7 @@ import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import type { AskAiAction, AskAiWidget } from "@/convex/lib/askAI/widgets"
 import type { RiskLevel } from "@/convex/lib/askAI/positionContext"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
+import { AskAIFitTable } from "./ask-ai-fit-table"
 
 /**
  * Renders a deterministic Ask AI mode-run as native detail-page cards, inline in the
@@ -166,49 +166,37 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       if (widget.legs.length === 0) return null
       return (
         <SectionCard title={t(COPY.collateralBreakdown)}>
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead>
-                <tr className={TABLE_HEADER_ROW}>
-                  <th className="px-3">{t(COPY.asset)}</th>
-                  <th className="px-3">{t(COPY.weight)}</th>
-                  <th className="px-3">{t(COPY.value)}</th>
-                  <th className="px-3">{t(COPY.feeApr)}</th>
-                  <th className="px-3">{t(COPY.range)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {widget.legs.map((leg) => (
-                  <tr key={leg.symbol} className="[&>td]:border-t [&>td]:border-border/60">
-                    <td className="px-3 py-2">
-                      <span className="inline-flex items-center gap-2">
-                        <TokenIcon symbol={leg.symbol} size="sm" />
-                        <span className="font-medium">{leg.symbol}</span>
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 tabular-nums">{ratioPct(leg.weight)}</td>
-                    <td className="px-3 py-2 tabular-nums">{money(leg.valueUsd)}</td>
-                    <td className="px-3 py-2 tabular-nums">{pct(leg.feeApr7dPct)}</td>
-                    <td className="px-3 py-2">
-                      {leg.inRange == null ? (
-                        "—"
-                      ) : (
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1.5",
-                            leg.inRange ? "text-success" : "text-danger",
-                          )}
-                        >
-                          <span className={cn("size-1.5 rounded-full", leg.inRange ? "bg-success" : "bg-danger")} />
-                          {leg.inRange ? t(COPY.inRange) : t(COPY.outOfRange)}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <AskAIFitTable
+            columns={[t(COPY.asset), t(COPY.weight), t(COPY.value), t(COPY.feeApr), t(COPY.range)]}
+            contentKey={JSON.stringify(
+              widget.legs.map((leg) => [leg.symbol, ratioPct(leg.weight), money(leg.valueUsd), pct(leg.feeApr7dPct), leg.inRange]),
+            )}
+            defaultFigure={1}
+            rows={widget.legs.map((leg) => ({
+              id: leg.symbol,
+              name: (
+                <span className="flex min-w-0 items-center gap-2">
+                  <TokenIcon symbol={leg.symbol} size="sm" />
+                  <span className="min-w-0 truncate font-medium" title={leg.symbol}>
+                    {leg.symbol}
+                  </span>
+                </span>
+              ),
+              figures: [
+                ratioPct(leg.weight),
+                money(leg.valueUsd),
+                pct(leg.feeApr7dPct),
+                leg.inRange == null ? (
+                  "—"
+                ) : (
+                  <span className={cn("inline-flex items-center gap-1.5", leg.inRange ? "text-success" : "text-danger")}>
+                    <span className={cn("size-1.5 rounded-full", leg.inRange ? "bg-success" : "bg-danger")} />
+                    {leg.inRange ? t(COPY.inRange) : t(COPY.outOfRange)}
+                  </span>
+                ),
+              ],
+            }))}
+          />
         </SectionCard>
       )
     case "liquidation_boundary": {
@@ -287,30 +275,24 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
           title={t(COPY.comparableLps)}
           rightSlot={<span className="text-xs text-muted-foreground">{t(COPY.rankedByNetApy)}</span>}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead>
-                <tr className={TABLE_HEADER_ROW}>
-                  <th className={TABLE_INDEX_HEADER}>#</th>
-                  <th className="px-3 max-sm:rounded-l-lg">{t(COPY.pool)}</th>
-                  <th className="px-3">{t(COPY.feeApr)}</th>
-                  <th className="px-3">{t(COPY.borrow)}</th>
-                  <th className="px-3">{t(COPY.netApy)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {widget.rows.map((row, index) => (
-                  <tr key={row.id} className="[&>td]:border-t [&>td]:border-border/60">
-                    <td className={cn(TABLE_INDEX_BODY, "py-2 text-sm")}>{index + 1}</td>
-                    <td className="px-3 py-2 font-medium">{row.label}</td>
-                    <td className="px-3 py-2 tabular-nums">{pct(row.feeApr7dPct)}</td>
-                    <td className="px-3 py-2 tabular-nums">{pct(row.borrowApyPct ?? 0)}</td>
-                    <td className="px-3 py-2 font-medium tabular-nums">{pct(row.netApyPct)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <AskAIFitTable
+            numbered
+            columns={[t(COPY.pool), t(COPY.feeApr), t(COPY.borrow), t(COPY.netApy)]}
+            contentKey={JSON.stringify(
+              widget.rows.map((row) => [row.id, row.label, pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), pct(row.netApyPct)]),
+            )}
+            // Ranked by net APY, so a one-figure table shows it.
+            defaultFigure={2}
+            rows={widget.rows.map((row) => ({
+              id: row.id,
+              name: (
+                <span className="block truncate font-medium" title={row.label}>
+                  {row.label}
+                </span>
+              ),
+              figures: [pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), <span className="font-medium">{pct(row.netApyPct)}</span>],
+            }))}
+          />
         </SectionCard>
       )
     case "assumptions":

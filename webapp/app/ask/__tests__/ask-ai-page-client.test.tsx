@@ -54,6 +54,18 @@ describe("AskAIPageClient", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
+    // A guest's session exists by now (the Convex boundary): the live composer takes typing while the list loads (A8).
+    expect(screen.queryByTestId("ask-ai-loading-body")).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toBeEnabled()
+  })
+
+  it("keeps the loading view while the list loads on a device that has chats, so it can reopen the last one", () => {
+    threadListStatus.value = "LoadingFirstPage"
+    window.localStorage.setItem("avana.ask-ai.has-chats", "1")
+    render(<AskAIPageClient />)
+
+    expect(screen.getByTestId("ask-ai-loading-body")).toBeInTheDocument()
+    window.localStorage.clear()
   })
 
   it("lets a wallet without chats type before the quota, the profile and the archived chats answer", () => {

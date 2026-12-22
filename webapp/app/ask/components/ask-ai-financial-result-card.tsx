@@ -4,8 +4,8 @@ import Link from "next/link"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 import { formatDate } from "@/app/lib/format"
+import { AskAIFitTable } from "./ask-ai-fit-table"
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -28,7 +28,9 @@ export const ASK_AI_AMOUNT_MASK = "••••"
 /** The column that holds a rate: shown in the brand colour, as the market lists do. */
 const RATE_COLUMN = /rate|apy|apr/i
 
-function RowName({ row }: { row: NonNullable<AskAIFinancialResult["rows"]>[number] }) {
+type ResultRow = NonNullable<AskAIFinancialResult["rows"]>[number]
+
+function RowName({ row }: { row: ResultRow }) {
   const [first, second] = row.icons ?? []
   const name = (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -37,7 +39,10 @@ function RowName({ row }: { row: NonNullable<AskAIFinancialResult["rows"]>[numbe
       ) : first ? (
         <ActionTokenIcon symbol={first} size="sm" />
       ) : null}
-      <span className="min-w-0 font-medium text-foreground">{row.cells[0]}</span>
+      {/* One line, cut with an ellipsis: a long name never stacks (the full name is the tooltip). */}
+      <span className="min-w-0 truncate font-medium text-foreground" title={row.cells[0]}>
+        {row.cells[0]}
+      </span>
       {row.tag ? (
         <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
       ) : null}
@@ -46,9 +51,39 @@ function RowName({ row }: { row: NonNullable<AskAIFinancialResult["rows"]>[numbe
   if (!row.href) return name
   return (
     // The link covers the whole row (the row is `relative`), so a click anywhere on it opens the market.
-    <Link href={row.href} className="after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
+    <Link href={row.href} className="flex min-w-0 after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
       {name}
     </Link>
+  )
+}
+
+/** "Value" leads the one-figure table when the card has it (a holdings list); otherwise its first figure. */
+function defaultFigureOf(columns: string[]): number {
+  const value = columns.slice(1).findIndex((column) => /^value$/i.test(column))
+  return value === -1 ? 0 : value
+}
+
+function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }) {
+  return (
+    <AskAIFitTable
+      className="mt-3"
+      columns={columns}
+      contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? ""])])}
+      defaultFigure={defaultFigureOf(columns)}
+      rows={rows.map((row) => ({
+        id: row.id,
+        testId: "ask-ai-result-row",
+        className: cn(row.href && "relative transition-colors hover:bg-muted/50"),
+        name: <RowName row={row} />,
+        figures: row.cells.slice(1).map((cell, index) =>
+          RATE_COLUMN.test(columns[index + 1] ?? "") && cell !== "—" ? (
+            <span className="font-medium text-brand">{cell}</span>
+          ) : (
+            cell
+          ),
+        ),
+      }))}
+    />
   )
 }
 
@@ -109,47 +144,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
           </div>
         ))}
       </dl>
-      {result.columns?.length && result.rows?.length ? (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-border/50">
-          <table
-            className={cn(
-              "w-full border-separate border-spacing-0 text-left text-sm",
-              result.columns.length > 4 ? "min-w-[32rem]" : "min-w-[20rem]",
-            )}
-          >
-            <thead>
-              <tr className={TABLE_HEADER_ROW}>
-                {result.columns.map((column) => (
-                  <th key={column} scope="col" className="px-3">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className={cn("[&>td]:border-t [&>td]:border-border/50", row.href && "relative transition-colors hover:bg-muted/50")}
-                  data-testid="ask-ai-result-row"
-                >
-                  {row.cells.map((cell, index) => (
-                    <td
-                      key={`${row.id}-${index}`}
-                      className={cn(
-                        "px-3 py-2.5 tabular-nums text-foreground",
-                        index > 0 && RATE_COLUMN.test(result.columns?.[index] ?? "") && cell !== "—" && "font-medium text-brand",
-                      )}
-                    >
-                      {index === 0 ? <RowName row={row} /> : cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      {result.columns?.length && result.rows?.length ? <ResultTable columns={result.columns} rows={result.rows} /> : null}
       {result.asOf ? (
         <p className="mt-3 text-xs text-muted-foreground">As of {formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" })}</p>
       ) : null}

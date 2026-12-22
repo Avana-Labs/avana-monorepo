@@ -9,6 +9,7 @@ import { AskAIQuotaCard, readAskAIQuota } from "./ask-ai-quota-card"
 import { ASK_AI_CHIP_CLASS, ASK_AI_STARTER_ROW_CLASS, ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 
 // Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
 const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
@@ -56,6 +57,18 @@ export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
 
 let loadingViewReady = false
 
+/**
+ * When this visit's loading view first showed. The view is drawn up to five times as the page boots, so the wait is
+ * timed across those copies; the live page clears it (`resetAskAILoadingClock`) so the next visit starts afresh.
+ */
+let loadingSince: number | null = null
+/** A wait shorter than this shows no hint, so a quick load never flashes one. */
+const SLOW_LOAD_MS = 1_500
+
+export function resetAskAILoadingClock(): void {
+  loadingSince = null
+}
+
 function readResuming(): boolean {
   try {
     return Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY) || window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
@@ -71,6 +84,7 @@ const GREETING_SCRIPT = `(function(){var s=document.currentScript,h=s&&s.previou
 // AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
 export function AskAILoadingBody() {
   const { t } = useTranslation()
+  const hydrated = useHydrated()
   // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
   // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
   // before the page shows, and the client renders take it from their own clock (Josue, 22 Dec: the empty heading).
@@ -80,11 +94,22 @@ export function AskAILoadingBody() {
   const [greeting, setGreeting] = useState(() => (loadingViewReady ? formatAskAIGreeting(null, new Date(), { guest: true }) : ""))
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
   const [quota, setQuota] = useState(() => (loadingViewReady ? readAskAIQuota() : null))
+  // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
+  // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
+  const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
   useEffect(() => {
     loadingViewReady = true
     setGreeting(formatAskAIGreeting(null, new Date(), { guest: true }))
     setResuming(readResuming())
     setQuota(readAskAIQuota())
+    loadingSince ??= Date.now()
+    const left = SLOW_LOAD_MS - (Date.now() - loadingSince)
+    if (left <= 0) {
+      setSlow(true)
+      return
+    }
+    const timer = window.setTimeout(() => setSlow(true), left)
+    return () => window.clearTimeout(timer)
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
@@ -134,7 +159,9 @@ export function AskAILoadingBody() {
                 <h1 suppressHydrationWarning className="min-h-[30px] text-[24px] font-normal leading-[30px] tracking-[-0.02em]">
                   {greeting}
                 </h1>
-                <script dangerouslySetInnerHTML={{ __html: GREETING_SCRIPT }} />
+                {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
+                    runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
+                {hydrated ? null : <script dangerouslySetInnerHTML={{ __html: GREETING_SCRIPT }} />}
               </div>
             )}
             <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>
@@ -144,7 +171,8 @@ export function AskAILoadingBody() {
                     disabled
                     rows={1}
                     aria-label="Ask Avana a question"
-                    placeholder="Ask Avana about markets, your positions, or how it works…"
+                    placeholder={slow ? t("Connecting…") : "Ask Avana about markets, your positions, or how it works…"}
+                    data-testid="ask-ai-loading-input"
                     className="min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                   />
                   <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex size-9 items-center justify-center text-muted-foreground">

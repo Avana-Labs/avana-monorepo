@@ -31,10 +31,11 @@ import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
   type FriendlyAskAIError,
+  isOverAskAILimit,
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
-import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
@@ -46,7 +47,7 @@ import {
   type AskAIMessageImagesRow,
   type AskAIMessagePartsRow,
 } from "./message-parts-subscriber"
-import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
+import { ASK_AI_CONFIG, askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
@@ -55,6 +56,38 @@ import { sandboxMarketRows } from "./sandbox-market-rows"
 
 // The send mutation's args, the question's images (`imageStorageIds`, any number) included.
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
+
+/** What a backend from before a field says when it is sent one; production hides its validator behind "Server Error". */
+const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/
+
+/**
+ * Whether a refused send is asked again with an older, plainer shape. The backend's own answer about the message
+ * (a ConvexError: too long, rate limited, an archived chat, the day's messages used) is the same for every shape, so it
+ * is never asked again (G1, 22 Dec: an over-long message failed six times). A snapshot over its bounds is the one such
+ * answer an older, smaller shape can still pass.
+ */
+export function retriesWithOlderShape(error: unknown): boolean {
+  const data = (error as { data?: unknown } | null | undefined)?.data
+  if (data !== undefined && data !== null) {
+    const message = typeof data === "object" ? (data as { message?: unknown }).message : data
+    return typeof message === "string" && message.startsWith("Sandbox snapshot is invalid")
+  }
+  return OLDER_BACKEND.test(String(error))
+}
+
+/** Whether this device has had chats (set by the page once its list loads); blocked storage reads as none. */
+function hasStoredChats(): boolean {
+  try {
+    return Boolean(window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+  } catch {
+    return false
+  }
+}
+
+/** The note a message over the server's limit gets instead of being sent. */
+function tooLongMessage(): string {
+  return `Messages can be up to ${ASK_AI_CONFIG.maxInputCharacters.toLocaleString("en-US")} characters. Shorten this one and send it again.`
+}
 
 type PendingTurn = {
   id: string
@@ -756,6 +789,11 @@ export function AskAIPageClient({
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
+  // A guest with no chat on this device to reopen gets the live welcome at once, its composer ready, while the chat
+  // list loads: its session exists already (AskAIConvexBoundary), and a send waits for the connection by itself (A8,
+  // 22 Dec: on Sepolia a guest's list took 17-45 s behind a composer that could not be typed in). The device's own
+  // record says it has no chat, so the list that comes almost always agrees; one that holds chats opens the latest.
+  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats())
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
@@ -782,7 +820,7 @@ export function AskAIPageClient({
   // viewed (the effect below picks it). The rest fills in place, so nobody waits for it to type (S7-88): the open
   // chat's messages over their skeleton, the archived chats, the quota.
   const selectionReady = draftThread || threads.length === 0 || Boolean(resolvedActiveThreadId)
-  const initialDataReady = threadPageStatus !== "LoadingFirstPage" && selectionReady
+  const initialDataReady = (threadPageStatus !== "LoadingFirstPage" || welcomeAtOnce) && selectionReady
   const [hasInitialized, setHasInitialized] = useState(false)
   const contentReady = hasInitialized || initialDataReady
 
@@ -792,6 +830,7 @@ export function AskAIPageClient({
 
   useEffect(() => {
     if (!contentReady) return
+    resetAskAILoadingClock()
     onActiveTitleChange?.(activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null)
     onReadyChange?.(true)
   }, [activeThreadTitle, contentReady, onActiveTitleChange, onReadyChange])
@@ -934,6 +973,11 @@ export function AskAIPageClient({
       if (images.length === 0 && answerPendingProposal(prompt)) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
+      // Over the server's limit: the composer keeps such a message; any other way in is told here, not by the server.
+      if (isOverAskAILimit(prompt)) {
+        setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt, error: { message: tooLongMessage() } })
+        return
+      }
       const imageUrls = images.map((image) => image.previewUrl)
       if (imageUrls.length) setLocalImages((current) => ({ ...current, [clientRequestId]: imageUrls }))
       setPendingTurn({
@@ -1013,8 +1057,7 @@ export function AskAIPageClient({
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
-            if (!older || index === attempts.length - 1) throw error
+            if (!retriesWithOlderShape(error) || index === attempts.length - 1) throw error
           }
         }
         if (!queued) throw new Error("Ask AI could not queue this message")

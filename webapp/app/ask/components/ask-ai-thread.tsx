@@ -69,6 +69,11 @@ export const FALLBACK_ASK_AI_ERROR = "Something went wrong generating this answe
 
 export type FriendlyAskAIError = { code?: string; message: string }
 
+/** A message over the server's limit (`ASK_AI_CONFIG.maxInputCharacters`, counted as the server counts it: trimmed). */
+export function isOverAskAILimit(prompt: string): boolean {
+  return prompt.trim().length > ASK_AI_CONFIG.maxInputCharacters
+}
+
 // Normalizes an unknown thrown value into a user-safe { code, message }. Reads
 // the ConvexError payload (`error.data`) when present; otherwise falls back to
 // generic copy. Never returns raw `String(error)`.
@@ -471,6 +476,9 @@ export function Composer({
   // Send waits for the images still uploading, and for a failed one to be taken out.
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
+  // The server takes up to 2,000 characters. Typing stops there (`maxLength`), but dictation or a script can go past it:
+  // such a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: six "Server Error" lines).
+  const tooLong = isOverAskAILimit(value)
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
   // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
@@ -499,7 +507,9 @@ export function Composer({
     submittingRef.current = true
     const prompt = (spoken ? await voice.stop() : value).trim()
     // An uploaded image may go without words.
-    if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock) {
+    if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock || isOverAskAILimit(prompt)) {
+      // Dictation's last words land in the box, so a message it took past the limit stays there with the note.
+      if (spoken && isOverAskAILimit(prompt)) onChange(prompt)
       submittingRef.current = false
       return
     }
@@ -632,7 +642,7 @@ export function Composer({
                   <button
                     type="submit"
                     aria-label="Send message"
-                    disabled={disabled || (!value.trim() && !hasReadyImage) || imagesBlock}
+                    disabled={disabled || (!value.trim() && !hasReadyImage) || imagesBlock || tooLong}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
                   >
                     <ArrowUp className="size-[18px]" />
@@ -644,6 +654,13 @@ export function Composer({
           </ComposerToolbar>
         </ComposerBar>
       </ElementComposer>
+      {tooLong ? (
+        <p role="status" className="mt-1.5 px-3 text-right text-xs tabular-nums text-danger" data-testid="ask-ai-too-long">
+          {`${value.trim().length.toLocaleString("en-US")} / ${ASK_AI_CONFIG.maxInputCharacters.toLocaleString("en-US")} · ${t(
+            "Up to {count} characters",
+          ).replace("{count}", ASK_AI_CONFIG.maxInputCharacters.toLocaleString("en-US"))}`}
+        </p>
+      ) : null}
     </form>
   )
 }
