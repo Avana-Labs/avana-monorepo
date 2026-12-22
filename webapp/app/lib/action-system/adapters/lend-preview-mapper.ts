@@ -124,7 +124,6 @@ export function mapLendDepositPreviewToActionUi(
     rewardsApy: number
     assetPriceUsd?: number
     /** Preview (M34): the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
-    previewApy?: number
   },
 ): ActionPreviewUi {
   // The engine preview already carries USD-valued snapshots. Do not reprice those
@@ -155,11 +154,10 @@ export function mapLendDepositPreviewToActionUi(
       balanceLabel: "Balance",
       balanceAmount: options.balanceAmount,
       rateLabel: "Deposit APY",
-      rateValue: formatActionRatioPercent(options.previewApy ?? afterApy),
+      rateValue: formatActionRatioPercent(afterApy),
       amountUsd,
       maxAmount: lendDepositMax(options.balanceAmount, options.assetPriceUsd ?? 0),
     }),
-    ...(options.previewApy != null ? { ratePreview: true } : {}), // Preview (M34)
     // The supplied value and the wallet before → after. Rewards and earnings only once there are any: a first deposit
     // read "Rewards APY 0.00%" and "Lifetime earnings $0.00" (S7-11).
     metrics: [
@@ -209,16 +207,15 @@ export function mapLendWithdrawPreviewToActionUi(
     balanceAmount: number
     assetPriceUsd?: number
     /** The market's preview total APY while nobody borrows its token, the figure the Earn table shows (S7-45). */
-    previewApy?: number
     accrualSinceMs?: number | null
     liveAccrual?: boolean
   },
 ): ActionPreviewUi {
   const beforeSupplied = preview.before.suppliedValueUsd
   const afterSupplied = preview.after.suppliedValueUsd
-  const beforeApy = options.previewApy ?? preview.before.currentApy
+  const beforeApy = preview.before.currentApy
   // Nothing left supplied earns nothing: the row keeps the APY the supply had.
-  const afterApy = options.previewApy ?? (afterSupplied > 0 ? preview.after.currentApy : beforeApy)
+  const afterApy = afterSupplied > 0 ? preview.after.currentApy : beforeApy
   const apyChanges = formatActionRatioPercent(beforeApy) !== formatActionRatioPercent(afterApy)
   const beforeEarned = preview.before.totalEarnedUsd
   const afterEarned = preview.after.totalEarnedUsd

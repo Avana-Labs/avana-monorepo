@@ -41,8 +41,6 @@ export type TransactionReceiptData = {
   amountUsd?: number | null
   rateLabel?: string | null
   rateValue?: string | null
-  /** Preview (M34): the rate is a preview figure; its row says so. */
-  ratePreview?: boolean
   marketValue?: string | null
   quoteId?: string | null
   /** Raw USD network fee; rendered as a currency-reactive "Avana Platform Fee" row when present. */
@@ -238,7 +236,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
             {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" preview={data.ratePreview} />
+              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {data.compact
               ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
@@ -247,7 +245,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <>
             {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
             {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" preview={data.ratePreview} />
+              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
             {data.networkCostLabel ? (

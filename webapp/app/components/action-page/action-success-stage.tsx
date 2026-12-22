@@ -121,7 +121,6 @@ export function ActionSuccessStage({
     amountUsd: receipt?.amountUsd ?? null,
     rateLabel: receipt?.rateLabel ?? null,
     rateValue: receipt?.rateValue ?? null,
-    ratePreview: receipt?.ratePreview,
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,

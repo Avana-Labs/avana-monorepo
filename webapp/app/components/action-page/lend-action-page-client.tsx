@@ -37,7 +37,6 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
-import { lendPreviewApy } from "@/app/lib/preview-series"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { lendDepositSelectItems, lendWithdrawSelectItems } from "@/app/lib/action-system/resolve-lend-context"
@@ -305,7 +304,6 @@ export function LendActionPageClient({
             marketLabel: formatLendMarketValueLabel(market.asset.symbol),
             balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
             rewardsApy: market.rewardsApy,
-            previewApy: lendPreviewApy(market, isSandbox),
             assetPriceUsd,
           })
         : mapLendWithdrawPreviewToActionUi(preview, {
@@ -314,7 +312,6 @@ export function LendActionPageClient({
             marketLabel: formatLendMarketValueLabel(market.asset.symbol),
             balanceAmount: position?.currentSuppliedAmount ?? 0,
             assetPriceUsd,
-            previewApy: lendPreviewApy(market, isSandbox),
             accrualSinceMs,
             liveAccrual: true,
           })
@@ -454,7 +451,6 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
-              previewApy: lendPreviewApy(market, isSandbox),
               assetPriceUsd,
             })
           : mapLendWithdrawPreviewToActionUi(preview, {
@@ -463,7 +459,6 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: position?.currentSuppliedAmount ?? 0,
               assetPriceUsd,
-              previewApy: lendPreviewApy(market, isSandbox),
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
               accrualSinceMs,
               liveAccrual: true,

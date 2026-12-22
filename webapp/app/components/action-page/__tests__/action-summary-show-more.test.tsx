@@ -137,25 +137,14 @@ describe("Lend summaries", () => {
     })
   })
 
-  // Preview (M34): the Deposit card (Ask AI and the Lend action page) on a chain market nobody borrows from yet.
-  it("Deposit: a preview APY is the rate, named Preview in the summary; without one the real rate, no label", () => {
+  // S7-20: no rate is marked "Preview" any more; the summary states the market's own rate.
+  it("Deposit: the rate is the market's own, with no Preview label", () => {
     const options = { symbol: "USDT", amount: 1, marketLabel: "USDT", balanceAmount: 5, rewardsApy: 0 }
     const real = mapLendDepositPreviewToActionUi(lendPreview(0, 1), options)
     expect(real.rateValue).toBe("3.86%")
-    expect(real.ratePreview).toBeUndefined()
-    const preview = mapLendDepositPreviewToActionUi(lendPreview(0, 1), { ...options, previewApy: 0.0321 })
-    expect(preview.rateValue).toBe("3.21%")
-    expect(preview.ratePreview).toBe(true)
-    const rows = actionSummaryRows(withNetwork(preview))
-    expect(rows.find((row) => row.id === "summary-rate")).toMatchObject({ value: "3.21%", preview: true })
-    expect(rows.filter((row) => row.preview)).toHaveLength(1)
-    const shown = render(<ActionSummary rows={rows} />)
-    const rate = shown.getByTestId("metric-deposit-apy")
-    expect(rate.querySelector("[data-preview-label]")?.textContent).toBe("· Preview")
-    expect(shown.container.querySelectorAll("[data-preview-label]")).toHaveLength(1)
-    shown.unmount()
     const plain = render(<ActionSummary rows={actionSummaryRows(withNetwork(real))} />)
-    expect(plain.container.querySelector("[data-preview-label]")).toBeNull()
+    expect(plain.getByTestId("metric-deposit-apy").textContent).toContain("3.86%")
+    expect(plain.container.textContent).not.toContain("Preview")
   })
 
   it("Withdraw: the supply left, its APY and the fees; the market and the earnings under Show more", () => {

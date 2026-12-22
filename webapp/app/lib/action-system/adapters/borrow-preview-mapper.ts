@@ -442,7 +442,7 @@ export function mapBorrowSupplyPreviewToActionUi(
       ...creditScopeMetric(options.creditScopeLabel),
       // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name (SM-12).
       ...details(
-        options.riskPremiumPct == null
+        !(options.riskPremiumPct != null && options.riskPremiumPct > 0)
           ? []
           : [
               {
@@ -590,7 +590,6 @@ export function mapBorrowSuccessToActionUi(options: {
     | "amountUsd"
     | "rateLabel"
     | "rateValue"
-    | "ratePreview"
     | "marketValue"
     | "platformFeeUsd"
     | "platformFeeTokens"
@@ -624,7 +623,6 @@ export function mapBorrowSuccessToActionUi(options: {
           amountLabel: options.preview.amountLabel,
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
-          ...(options.preview.ratePreview ? { ratePreview: true } : {}), // Preview (M34)
           marketValue: options.preview.marketValue,
           // The review's own fee and wallet rows, so the two cannot disagree.
           platformFeeUsd:

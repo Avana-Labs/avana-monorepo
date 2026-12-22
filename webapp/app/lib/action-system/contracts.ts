@@ -50,8 +50,6 @@ export type ActionMetricRow = {
    * that the summary lists with the fee and the network cost. "detail" rows sit behind the summary's "Show more".
    */
   priority?: ActionMetricPriority
-  /** Preview (M34): the value is the market's preview figure; the label says so. */
-  preview?: boolean
 }
 
 export type ActionMetricPriority = "primary" | "detail"
@@ -73,8 +71,6 @@ export type ActionPreviewUi = {
   amountUsdLabel: string
   rateLabel: string
   rateValue: string
-  /** Preview (M34): the rate is the market's preview figure (lib/preview-series); its row says so. */
-  ratePreview?: boolean
   marketLabel: string
   marketValue: string
   marketBreakdown?: {
@@ -137,8 +133,6 @@ export type ActionSuccessUi = {
     amountLabel: string
     rateLabel: string
     rateValue: string
-    /** Preview (M34): the rate is a preview figure. */
-    ratePreview?: boolean
     marketValue: string
     /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana Platform Fee" row. */
     platformFeeUsd?: number
