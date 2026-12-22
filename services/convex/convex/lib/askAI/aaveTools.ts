@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { tool } from "ai"
 import { z } from "zod"
-import { AAVE_MODEL_TOOLS, type AaveModelTool } from "./aaveRouting"
+import { AAVE_MODEL_TOOLS, comparesAvanaToAave, type AaveModelTool } from "./aaveRouting"
 import {
   AaveMcpClient,
   AaveMcpError,
@@ -38,6 +38,8 @@ type Dependencies = {
   allowedTool: AaveModelTool | undefined
   prompt: string
   wallet: () => Promise<string | undefined | null>
+  /** Asked in Sandbox (simulated positions): wallet reads of Aave say so instead of asking for a wallet. */
+  sandbox?: boolean
   avanaPortfolio: () => Promise<unknown>
   knowledge: () => Promise<unknown>
 }
@@ -65,8 +67,15 @@ export function createAaveModelTools(deps: Dependencies) {
   }
   const walletRead = async (execute: (wallet: string) => Promise<unknown>) => {
     const wallet = await deps.wallet()
+    // In Sandbox without a wallet "connect your wallet" read as a fault: its positions are simulated, none on Aave.
     if (!wallet || !/^0x[a-fA-F0-9]{40}$/.test(wallet))
-      return { walletRequired: true, message: "Connect your wallet to read your on-chain Aave position." }
+      return deps.sandbox
+        ? {
+            unavailable: true,
+            message:
+              "This is Sandbox: its positions are simulated and no wallet is connected, so there is no on-chain Aave position to read. Aave's markets and rates can still be read and compared.",
+          }
+        : { walletRequired: true, message: "Connect your wallet to read your on-chain Aave position." }
     return execute(wallet)
   }
   const reserveRead = async (
@@ -159,7 +168,13 @@ export function createAaveModelTools(deps: Dependencies) {
       inputSchema: selectionSchema,
       execute: (input) =>
         run("get_reserve_details", () =>
-          reserveRead(input, async (selector) => aaveEnvelope(await client.call("get_reserve_details", selector))),
+          reserveRead(input, async (selector) => {
+            const reserve = await client.call("get_reserve_details", selector)
+            // "Compare my loop to holding ETH on Aave" sets the user's own Avana position (Sandbox or chain) beside it.
+            const avana = comparesAvanaToAave(prompt) ? await deps.avanaPortfolio() : undefined
+            // Beside the envelope, not in it: the reserve card reads the envelope's data as the reserve.
+            return { ...aaveEnvelope(reserve), ...(avana ? { avana } : {}) }
+          }),
         ),
     }),
     get_emode_categories: tool({

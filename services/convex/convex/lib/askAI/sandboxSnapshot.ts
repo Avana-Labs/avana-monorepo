@@ -62,6 +62,11 @@ export const sandboxSnapshotValidator = v.object({
         availableUsd: optionalNumber,
         utilizationPct: optionalNumber,
         maxLeverage: optionalNumber,
+        /** Loop: the Loop list's Net APY (percent) at `targetLeverage`, the leverage it states beside it. */
+        netApyPct: optionalNumber,
+        targetLeverage: optionalNumber,
+        /** Loop: the borrow cost as an APY (percent), the unit a Loop quotes it in. */
+        borrowApyPct: optionalNumber,
       }),
     ),
   ),
@@ -371,6 +376,42 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   }
 }
 
+/** The words that name one product of the portfolio, as a list question names it. */
+const PRODUCT_WORDS = {
+  lend: /\b(?:earn|lend(?:ing)?|deposits?|supplies|supplied|savings)\b/,
+  borrow: /\b(?:borrows?|borrowing|loans?|debts?|collateral|pledged)\b/,
+  loops: /\bloops?\b/,
+  umbrella: /\b(?:umbrella|stakes?|staked|staking)\b/,
+  liquid: /\b(?:wallet|liquid)\b/,
+} as const
+const PRODUCT_NAMES = { lend: "Earn", borrow: "Borrow", loops: "Loop", umbrella: "Umbrella", liquid: "wallet" } as const
+const LIST_WORDS = /\b(?:table|list|show|all|every|each|which|what are)\b/
+
+/**
+ * A list of one product ("a table of all my Earn deposits with APY") is answered with that product's rows alone, so
+ * its card is not the whole portfolio: it listed all 50 rows (23 Dec Sandbox QA). The totals stay the whole
+ * portfolio's. A question naming no product, or several, gets every row.
+ */
+export function portfolioForQuestion<T extends Record<string, unknown>>(payload: T, prompt: string): T {
+  const text = prompt.toLowerCase()
+  if (!LIST_WORDS.test(text)) return payload
+  const named = (Object.keys(PRODUCT_WORDS) as Array<keyof typeof PRODUCT_WORDS>).filter((key) => PRODUCT_WORDS[key].test(text))
+  const focus = named.length === 1 ? named[0]! : null
+  if (!focus || !Array.isArray(payload[focus])) return payload
+  const rows = Object.fromEntries(
+    (Object.keys(PRODUCT_WORDS) as Array<keyof typeof PRODUCT_WORDS>).flatMap((key) =>
+      key !== focus && Array.isArray(payload[key]) ? [[key, []]] : [],
+    ),
+  )
+  // A Borrow list keeps the LPs that could be pledged ("which LPs can I pledge as collateral").
+  const { unpledgedLps: _lps, unpledgedLpTotals: _totals, ...rest } = payload
+  return {
+    ...(focus === "borrow" ? payload : rest),
+    ...rows,
+    focus: `Only the ${PRODUCT_NAMES[focus]} rows are listed, as asked; totals are the whole portfolio's.`,
+  } as unknown as T
+}
+
 export function sandboxBorrowCapacity(snapshot: SandboxSnapshot) {
   return { ...sandboxBase(snapshot), capacity: borrowFigures(snapshot), ...positionsOf(snapshot), ...pledgeableOf(snapshot) }
 }
@@ -439,22 +480,41 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   const wantsBorrow = !wantsLoop && /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text)
   const wantsYield = /\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) && !wantsBorrow
   const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
-  const rate = (row: SandboxMarketRow) => (row.kind === "earn" ? -(row.supplyApyPct ?? 0) : (row.borrowAprPct ?? Number.POSITIVE_INFINITY))
-  const ranked = snapshot.markets
+  // "The cheapest loop" ranks Loops by what they cost to borrow; any other Loop question by the net APY they earn.
+  const loopByCost = /\b(?:cheapest|lowest|cheaper)\b/.test(text)
+  const loopBorrowApy = (row: SandboxMarketRow) => row.borrowApyPct ?? row.borrowAprPct
+  const rate = (row: SandboxMarketRow) =>
+    row.kind === "earn"
+      ? -(row.supplyApyPct ?? 0)
+      : row.kind === "loop"
+        ? loopByCost || row.netApyPct === undefined
+          ? (loopBorrowApy(row) ?? Number.POSITIVE_INFINITY)
+          : -row.netApyPct
+        : (row.borrowAprPct ?? Number.POSITIVE_INFINITY)
+  const scored = snapshot.markets
     .map((row, index) => {
       const named = symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words)
       const kind = kindWanted && row.kind === kindWanted ? 1 : 0
       // A row of another kind that names the token ("cbBTC / WBTC" Loop, the WBTC Earn row) never outranks the kind
       // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes (22 Dec localhost).
-      return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, kind }
+      return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, exact: named, kind }
     })
     .sort((a, b) => b.named - a.named || b.kind - a.kind || rate(a.row) - rate(b.row) || a.index - b.index)
-    .slice(0, MARKET_ROWS_SHOWN)
+  const shown = scored.slice(0, MARKET_ROWS_SHOWN)
+  // The named token's Earn row is always kept: "USDC borrow and supply rates" ranked 16 USDC Spokes first and dropped
+  // the Earn row, so the answer had no supply APY (23 Dec Sandbox QA).
+  const earn = scored.find((entry) => entry.row.kind === "earn" && entry.exact >= 2)
+  const ranked = earn && !shown.includes(earn) ? [...shown.slice(0, MARKET_ROWS_SHOWN - 1), earn] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
+  const loops = ranked.some(({ row }) => row.kind === "loop")
   return {
     ...sandboxBase(snapshot),
-    note: "Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap.",
+    note: `Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap.${
+      loops
+        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is what the loop pays to borrow, an APY: call it the borrow APY, never an APR."
+        : ""
+    }`,
     markets: ranked.map(({ row }) => ({
       kind: row.kind,
       scope: scopeOf[row.kind],
@@ -464,7 +524,15 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
       ...(row.spoke ? { venueLabel: row.spoke } : {}),
       ...(row.kind === "earn"
         ? row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}
-        : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
+        : row.kind === "loop"
+          ? {
+              // apyPct is the card's Rate column ("83.1% APY"); a tab from before 23 Dec sent the Loop's borrow APY
+              // under borrowAprPct, so it is read back as the APY it is.
+              ...(row.netApyPct !== undefined ? { netApyPct: row.netApyPct, apyPct: row.netApyPct } : {}),
+              ...(row.targetLeverage !== undefined ? { targetLeverage: row.targetLeverage } : {}),
+              ...(loopBorrowApy(row) !== undefined ? { borrowApyPct: loopBorrowApy(row) } : {}),
+            }
+          : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
       // The list's TVL column: a Spoke's draw cap, a Hub asset's supplied.
       ...usd("tvlUsd", row.kind === "earn" ? row.suppliedUsd : row.drawCapUsd),
       ...usd("suppliedUsd", row.suppliedUsd),
@@ -616,6 +684,10 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       healthFactorAfter: after === null ? null : Math.round(after * 100) / 100,
       liquidated: after !== null && after < 1,
       ...(liquidationFallPct !== null ? { liquidationFallPct, liquidationFallOf: shocked!.toUpperCase() } : {}),
+      // Said in words, so the answer never invents a fall that liquidates a loop whose debt falls with it.
+      ...(debtFallsToo && before !== null
+        ? { liquidationNote: `A fall in ${shocked!.toUpperCase()} alone cannot liquidate it: its debt falls with it.` }
+        : {}),
     }
   })
   const withDebt = positions.filter((p) => p.healthFactorAfter !== null)

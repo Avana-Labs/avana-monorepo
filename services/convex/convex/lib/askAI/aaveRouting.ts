@@ -22,6 +22,9 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   const personal = /\b(my|mine|me|i|our)\b/i.test(prompt)
   if (personal && /\b(simulate|preview|what if|cross.check)\b/i.test(prompt)) return "read_aave_preview"
   if (personal && /\b(rewards?|claimable|merit)\b/i.test(prompt)) return "get_user_rewards"
+  // "Compare my ETH / GHO loop to holding ETH on Aave": the user's Avana position against Aave's market for the token,
+  // never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet, 23 Dec QA).
+  if (comparesAvanaToAave(prompt)) return "get_reserve_details"
   if (
     personal &&
     /\b(positions?|summary|balances?|holdings?|portfolio|activity|history|health factor|debt|supply|borrow|versus|vs)\b/i.test(
@@ -61,6 +64,17 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
     return undefined
   if (/\b(how|explain|what is|what are|guide|work|works|risks?)\b/i.test(prompt)) return "get_aave_guide"
   return undefined
+}
+
+/** "holding ETH on Aave", "supplying USDC to Aave": the token the question would keep on Aave instead. */
+const HELD_ON_AAVE = /\b(?:holding|hold|supplying|supply|lending|lend|depositing|deposit|keeping|keep)\s+(?:my\s+|the\s+)?([a-z][a-z0-9.]{1,9})\s+(?:on|in|at|to|with)\s+aave\b/i
+
+/** The user's own Avana position (a loop, LP, Earn deposit, loan or stake) set against keeping a token on Aave. */
+export function comparesAvanaToAave(prompt: string): boolean {
+  return (
+    /\b(?:my|our)\b[^.?!]{0,40}\b(?:loops?|lps?|earn|deposits?|borrows?|loans?|stakes?|avana)\b/i.test(prompt) &&
+    HELD_ON_AAVE.test(prompt)
+  )
 }
 
 /** Chains Aave serves. Resolved from the prompt so the server picks the market
@@ -233,7 +247,9 @@ export function aaveToolArgsFromPrompt(tool: AaveModelTool, prompt: string): Rec
     case "get_user_rewards":
       return { version: version ?? "all", ...(chainId ? { chainId } : {}) }
     case "get_reserve_details": {
-      const symbol = aaveSymbol(prompt)
+      // The token kept on Aave, not the first one named: "my USDC / GHO loop vs holding GHO on Aave" reads GHO.
+      const held = HELD_ON_AAVE.exec(prompt)?.[1]
+      const symbol = (held ? (AAVE_SYMBOL_WORDS.get(held.toLowerCase()) ?? held.toUpperCase()) : undefined) ?? aaveSymbol(prompt)
       return symbol ? { symbol, ...(version ? { version } : {}), ...(chainId ? { chainId } : {}) } : undefined
     }
     case "get_apy_history": {

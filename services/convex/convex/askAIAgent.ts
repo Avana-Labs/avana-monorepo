@@ -218,6 +218,8 @@ export function compactMarketContext(payload: unknown) {
         const { slug, name, symbol, venueLabel, supplyApyPct, borrowAprPct, tvlUsd, utilizationPct, maxLtvPct } =
           entry as Record<string, unknown>
         const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, maxLeverage } = entry as Record<string, unknown>
+        // A Loop row's net APY, the leverage it is quoted at and its borrow APY (lib/askAI/sandboxSnapshot.ts).
+        const { netApyPct, targetLeverage, borrowApyPct } = entry as Record<string, unknown>
         return {
           slug,
           name,
@@ -225,7 +227,9 @@ export function compactMarketContext(payload: unknown) {
           venueLabel,
           supplyApyPct,
           borrowAprPct,
-          ...(sandbox ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage } : { tvlUsd }),
+          ...(sandbox
+            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, borrowApyPct }
+            : { tvlUsd }),
           utilizationPct,
           maxLtvPct,
         }
@@ -278,8 +282,9 @@ export function compactPortfolioContext(payload: unknown) {
   const compactRows = (rows: unknown) =>
     (withoutIds(rows) ?? []).map((row) => {
       if (!row || typeof row !== "object") return row
-      const { symbol, amount, valueUsd, state } = row as Record<string, unknown>
-      return { symbol, amount, valueUsd, state }
+      // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give (23 Dec QA).
+      const { symbol, amount, valueUsd, state, apyPct, aprPct, venue } = row as Record<string, unknown>
+      return { symbol, amount, valueUsd, state, apyPct, aprPct, venue }
     })
   return {
     walletRequired: record.walletRequired,
@@ -289,6 +294,7 @@ export function compactPortfolioContext(payload: unknown) {
     unpledgedLps: withoutIds(record.unpledgedLps),
     unpledgedLpTotals: record.unpledgedLpTotals,
     notReadYet: record.notReadYet,
+    focus: record.focus,
     lend: compactRows(record.lend),
     borrow: compactRows(record.borrow),
     umbrella: compactRows(record.umbrella),
@@ -559,6 +565,7 @@ export const generateTurn = internalAction({
         allowedTool: aaveTool,
         prompt: turn.prompt,
         wallet: () => ctx.runQuery(internal.askAITools.aaveWalletForTurn, { turnId: turn.turnId }),
+        sandbox: Boolean(turn.sandbox),
         avanaPortfolio: () => ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId }),
         knowledge: () => searchAvanaKnowledge(turn.prompt),
       }),
@@ -659,7 +666,7 @@ export const generateTurn = internalAction({
           ...(sandboxRows
             ? {
                 guidance:
-                  "These are the Sandbox's markets. Borrow rows are one Spoke each: name the Spoke, its borrow APR, borrowedUsd as how much is borrowed, and drawCapUsd as its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APR. Earn rows give the supply APY.",
+                  "These are the Sandbox's markets. Borrow rows are one Spoke each: name the Spoke, its borrow APR, borrowedUsd as how much is borrowed, and drawCapUsd as its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APR. Earn rows give the supply APY. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the borrow cost as an APY: call it the borrow APY, never an APR.",
               }
             : turn.sandbox
               ? { guidance: SANDBOX_REFERENCE_NOTE }
@@ -796,7 +803,7 @@ export const generateTurn = internalAction({
             toolName: "read_portfolio",
             payload: null,
             modelContext: { notHeld: resolved.missing, ...resolved.shown },
-            guidance: `No card is shown, because the wallet has no ${resolved.missing} here. Say so in one sentence, name what they do hold from this data when it lists anything, and say what they can do instead.`,
+            guidance: `No card is shown, because the wallet has no ${resolved.missing.replace(/^an? /, "")} here. Say so in one sentence, name what they do hold from this data when it lists anything, and say what they can do instead.`,
           }
       } else if (route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))) {
         // Action and check-in turns call their own tool; a portfolio prefetch would switch tools off.

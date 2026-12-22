@@ -15,6 +15,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { marketRowsForOlderBackend } from "./sandbox-market-rows"
 
 /** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
 export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
@@ -175,15 +176,17 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   }
 }
 
-/** The snapshot with the fields a backend from before 23 Dec rejects (the Sandbox markets, the LP totals) left out. */
+/**
+ * The snapshot for a backend from before 23 Dec: the Sandbox market rows in their first shape, without the Loop net
+ * APY, leverage and borrow APY its validator rejects, so its market answers keep every row until it is deployed.
+ */
 export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { markets: _markets, walletLpTotals: _walletLpTotals, ...older } = snapshot
-  return older
+  return snapshot.markets ? { ...snapshot, markets: marketRowsForOlderBackend(snapshot.markets) } : snapshot
 }
 
-/** The snapshot with the fields a backend from before 21 Dec rejects left out. */
+/** The snapshot with the fields a backend from before 21 Dec rejects left out (the markets and LP totals too). */
 export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { walletLps: _walletLps, notReadYet: _notReadYet, ...older } = snapshotBeforeMarkets(snapshot)
+  const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, ...older } = snapshot
   return { ...older, loops: older.loops.map(({ marketId: _marketId, ...row }) => row) }
 }
 

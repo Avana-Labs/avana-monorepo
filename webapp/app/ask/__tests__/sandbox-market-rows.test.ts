@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
+import { marketRowsForOlderBackend, sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
@@ -49,6 +49,59 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(loop?.slug).toMatch(/--gho$/)
     const shot = { markets: rows } as unknown as SandboxSnapshot
     expect(() => assertSandboxSnapshotBounds(shot)).not.toThrow()
+  })
+
+  it("sends the USDC Earn row at the APY the Earn page shows (23 Dec QA: 'I don't have the USDC supply APY')", async () => {
+    const rows = await sandboxMarketRows("What is the USDC supply APY on Earn?")
+    const earn = rows.find((row) => row.kind === "earn" && row.name === "USDC")
+    // The Earn list row's own APY (3.63% on 23 Dec), the figure the Earn page shows.
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number }>
+    expect(earn?.supplyApyPct).toBe(list.find((row) => row.scope === "lend" && row.slug === "usdc")!.supplyApyPct)
+    expect(earn?.supplyApyPct).toBeGreaterThan(0)
+  })
+
+  it("keeps a named token's Earn row past the row limit", () => {
+    const spokes = Array.from({ length: 45 }, (_, i) => ({ scope: "asset", slug: `s${i}:usdc`, symbol: "USDC", borrowAprPct: 1 + i / 100 }))
+    const rows = sandboxMarketRowsFor("USDC rates", [...spokes, { scope: "lend", slug: "usdc", symbol: "USDC", supplyApyPct: 3.63 }], [])
+    expect(rows).toHaveLength(SANDBOX_SNAPSHOT_LIMITS.rows)
+    expect(rows.at(-1)).toMatchObject({ kind: "earn", slug: "usdc", supplyApyPct: 3.63 })
+  })
+
+  it("sends every Loop market with the Loop list's net APY and leverage, and its borrow cost as an APY (23 Dec QA)", async () => {
+    const rows = await sandboxMarketRows("Which Loop market has the highest net APY, at what leverage, and what does it cost to borrow?")
+    const loops = rows.filter((row) => row.kind === "loop")
+    expect(loops).toHaveLength(20)
+    // The Loop list's own figures, its best first (ETH / USDT 83.10% at 2.55× on 23 Dec).
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
+    const best = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")).sort((a, b) => b.netApyAtMax - a.netApyAtMax)[0]!
+    expect(loops[0]).toMatchObject({
+      name: best.pairLabel,
+      netApyPct: Math.round(best.netApyAtMax * 10_000) / 100,
+      targetLeverage: Math.round(best.targetLeverage! * 100) / 100,
+    })
+    for (const row of loops) {
+      expect(row.borrowApyPct).toBeGreaterThan(0)
+      // A Loop's borrow cost is an APY, never sent under an APR's name.
+      expect(row).not.toHaveProperty("borrowAprPct")
+      expect(row.drawCapUsd).toBeGreaterThan(0)
+      expect(row.borrowedUsd).toBeGreaterThanOrEqual(0)
+    }
+    const top = loops.map((row) => row.netApyPct ?? 0)
+    expect([...top].sort((a, b) => b - a)).toEqual(top)
+    expect(() => assertSandboxSnapshotBounds({ markets: rows } as unknown as SandboxSnapshot)).not.toThrow()
+  })
+
+  it("sends a backend from before the Loop figures the rows it takes", () => {
+    const older = marketRowsForOlderBackend([
+      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77, maxLeverage: 3.7 },
+      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
+    ])
+    expect(older).toEqual([
+      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", borrowAprPct: 3.77, maxLeverage: 3.7 },
+      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
+    ])
   })
 })
 

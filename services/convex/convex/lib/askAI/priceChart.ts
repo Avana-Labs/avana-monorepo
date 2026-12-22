@@ -356,10 +356,27 @@ export async function loadPriceChart(
           fetchedAt = now
           if (points.length >= 2) written.push({ key, coingeckoId: coin.coingeckoId, range, points, fetchedAt })
         } catch {
-          // A stale cached series still beats no chart when CoinGecko is rate limiting.
-          const stale = cached.find((row) => row.key === key)
-          points = stale?.points
-          fetchedAt = stale?.fetchedAt ?? now
+          points = undefined
+        }
+      }
+      // A stale cached series still beats no chart when both providers fail or answer with too little to draw.
+      if (!points || points.length < 2) {
+        const stale = cached.find((row) => row.key === key)
+        if (stale && stale.points.length >= 2) {
+          points = stale.points
+          fetchedAt = stale.fetchedAt
+        }
+      }
+      // Last, the backend's own daily closes (tokenPrices.snapshotDailyTokenPrices): no provider at all. "Chart ETH,
+      // 30 days" answered that the history was not available (23 Dec Sandbox QA). A day's single close cannot draw 1D.
+      if ((!points || points.length < 2) && range !== "1D") {
+        const daily = await ctx.runQuery(internal.askAITools.dailyPriceHistory, {
+          symbol: coin.symbol.toLowerCase(),
+          since: new Date(now - RANGE_DAYS[range] * 86_400_000).toISOString().slice(0, 10),
+        })
+        if (daily.length >= 2) {
+          points = downsamplePoints(daily.map((row) => ({ t: Date.parse(`${row.day}T00:00:00Z`), v: row.priceUsd })))
+          fetchedAt = Math.max(...daily.map((row) => row.updatedAt))
         }
       }
       if (!points || points.length < 2) {

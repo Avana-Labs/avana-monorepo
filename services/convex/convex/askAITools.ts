@@ -5,7 +5,7 @@ import { ASK_AI_CONFIG, ASK_AI_WALLET_REQUIRED } from "./lib/askAI/config"
 import type { AskAIMarketSource } from "./lib/askAI/providers/contracts"
 import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { getSessionWallet } from "./walletAuth"
-import { loadWorld, snapshotRows } from "./model.ts"
+import { loadWorld, snapshotRows, spokeNameOf } from "./model.ts"
 import type { Id } from "./_generated/dataModel"
 import {
   sandboxBorrowCapacity,
@@ -13,6 +13,7 @@ import {
   sandboxActivity,
   sandboxMarkets,
   sandboxPledgeTargets,
+  portfolioForQuestion,
   sandboxPortfolio,
   sandboxPositionRisk,
   sandboxSimulationUnavailable,
@@ -86,14 +87,14 @@ type WalletToolAnswer = { walletRequired?: true; unavailable?: true; message?: s
 async function walletReadForTurn(
   ctx: Pick<QueryCtx, "db">,
   turnId: Id<"askAITurns">,
-  fromSandbox: (snapshot: SandboxSnapshot) => WalletToolAnswer,
+  fromSandbox: (snapshot: SandboxSnapshot, prompt: string) => WalletToolAnswer,
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
-  if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot)
+  if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot, turn.prompt)
   if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
   const onchain = await chainSnapshot(ctx, turn.wallet)
   if (!onchain) return { empty: true, dataSource: "onchain", message: CHAIN_EMPTY }
-  return { ...fromSandbox(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE }
+  return { ...fromSandbox(onchain, turn.prompt), simulated: false, dataSource: "onchain", note: CHAIN_NOTE }
 }
 
 const CHAIN_NOTE =
@@ -116,7 +117,9 @@ export const portfolio = query({ args: {}, handler: (ctx) => walletDataUnavailab
 
 export const portfolioForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
-  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxPortfolio),
+  // The Sandbox tab's, a connected tab's or the indexed chain positions alike: a list of one product lists only it.
+  handler: (ctx, { turnId }) =>
+    walletReadForTurn(ctx, turnId, (snapshot, prompt) => portfolioForQuestion(sandboxPortfolio(snapshot), prompt)),
 })
 
 const engineSnapshotArgs = {
@@ -507,6 +510,20 @@ export const actionTargetsForTurn = internalQuery({
 const chartRange = v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y"))
 const chartPoints = v.array(v.object({ t: v.number(), v: v.number() }))
 
+/** A token's stored daily closes from `since` (YYYY-MM-DD), oldest first: a price chart's last fallback. */
+export const dailyPriceHistory = internalQuery({
+  args: { symbol: v.string(), since: v.string() },
+  handler: async (ctx, { symbol, since }) => {
+    const rows = await ctx.db
+      .query("tokenPricesHistory")
+      .withIndex("by_symbol_day", (q) => q.eq("symbol", symbol).gte("day", since))
+      .take(400)
+    return rows.flatMap((row) =>
+      Number.isFinite(row.priceUsd) && row.priceUsd > 0 ? [{ day: row.day, priceUsd: row.priceUsd, updatedAt: row.updatedAt }] : [],
+    )
+  },
+})
+
 /** Cached price-chart series by key (`coingeckoId:range`), at most 3 per chart. */
 export const priceChartCache = internalQuery({
   args: { keys: v.array(v.string()) },
@@ -532,6 +549,29 @@ export const savePriceCharts = internalMutation({
     }
   },
 })
+
+/** The networks a market row can be on, by the name the app shows them under. */
+const NETWORK_NAMES: Record<number, string> = { 1: "Ethereum", 11155111: "Ethereum Sepolia", 8453: "Base", 84532: "Base Sepolia" }
+
+/**
+ * A chain market row as an answer names it: an Earn row by its Hub, a Spoke's debt row by its Spoke, each with the
+ * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum" (23 Dec QA): the
+ * Spoke rows carried their Hub's supply APY, and a Hub's manifest label is a bare network word. A Spoke row's rate is
+ * its borrow APR; the supply APY is its Hub's Earn row.
+ */
+export function labelledMarketRow<R extends { scope: string; chainId?: number; hubLabel?: string; spokeId?: string; venueLabel?: string; supplyApyPct?: number }>(
+  world: Parameters<typeof spokeNameOf>[0],
+  row: R,
+): R {
+  const network = row.chainId !== undefined ? NETWORK_NAMES[row.chainId] : undefined
+  const bare = !row.hubLabel || /^[a-z]+$/.test(row.hubLabel)
+  const hub = bare ? (network ? `${network} Hub` : row.hubLabel) : row.hubLabel
+  if (row.scope === "lend") return { ...row, venueLabel: row.venueLabel ?? (hub ? `Earn · ${hub}` : "Earn") }
+  if (row.scope !== "asset") return row
+  const { supplyApyPct: _hubSupplyApy, ...spokeRow } = row
+  const spoke = row.spokeId && row.chainId !== undefined ? spokeNameOf(world, row.chainId, row.spokeId) : undefined
+  return { ...spokeRow, venueLabel: row.venueLabel ?? spoke ?? (hub ? `Spoke · ${hub}` : "Spoke") } as unknown as R
+}
 
 async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
   {
@@ -658,7 +698,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     }
 
     const [marketRows, snapshots] = await Promise.all([
-      loadWorld(ctx).then((world) => snapshotRows(ctx, world, Math.floor(Date.now() / 1000))),
+      loadWorld(ctx).then(async (world) => ({ world, rows: await snapshotRows(ctx, world, Math.floor(Date.now() / 1000)) })),
       wantsAaveOnly
         ? ctx.db
             .query("askAIMarketSnapshots")
@@ -671,11 +711,14 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
               .take(250)
           : ctx.db.query("askAIMarketSnapshots").withIndex("by_fetched_at").order("desc").take(250),
     ])
-    const markets = marketRows
+    const markets = marketRows.rows
+    // Labelled after the pick, so a venue name ("Earn · …") never makes a row match the question.
     const matchingMarkets =
       wantsAaveProtocol || wantsAaveOnly
         ? []
-        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield }, boundedLimit)
+        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield }, boundedLimit).map((row) =>
+            labelledMarketRow(marketRows.world, row),
+          )
 
     // Score canonical prices and cached snapshots on the SAME scale before ranking, or token
     // prices (added first) crowd out deep pools.

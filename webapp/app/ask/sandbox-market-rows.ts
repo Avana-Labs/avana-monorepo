@@ -50,11 +50,16 @@ function score(symbols: readonly string[], words: ReadonlySet<string>): number {
 
 /**
  * The Sandbox markets a question goes with, at most the snapshot's row limit: the rows whose tokens it names first
- * (a borrow row by its lowest APR, an Earn row by its highest APY), or, when it names none, the cheapest Borrow Spokes,
- * the best Earn rates and the Loop markets. The Spoke's draw cap is its supplied line on the Sandbox ledger, the
- * figure the Spoke distribution table shows.
+ * (a borrow row by its lowest APR, an Earn row by its highest APY, a Loop by its highest net APY), or, when it names
+ * none, the cheapest Borrow Spokes, the best Earn rates and every Loop market. The Spoke's draw cap is its supplied
+ * line on the Sandbox ledger, the figure the Spoke distribution table shows.
  */
-export function sandboxMarketRowsFor(prompt: string, list: readonly ListRow[], loops: readonly LoopMarket[]): SandboxMarketRow[] {
+export function sandboxMarketRowsFor(
+  prompt: string,
+  list: readonly ListRow[],
+  loops: readonly LoopMarket[],
+  loopSpokes?: ReadonlyMap<string, LoopSpokeLine>,
+): SandboxMarketRow[] {
   const spokeNames = new Map<string, string>()
   for (const row of list)
     if (row.scope === "pool" && row.spokeId && row.venueLabel && !spokeNames.has(row.spokeId))
@@ -94,13 +99,21 @@ export function sandboxMarketRowsFor(prompt: string, list: readonly ListRow[], l
   }
   for (const market of loops) {
     const spoke = market.category ? LOOP_SPOKES[market.category] : undefined
+    const spokeLine = loopSpokes?.get(market.poolSlug)
     rows.push({
       kind: "loop",
       name: text(market.pairLabel),
       slug: text(market.id),
       ...(spoke ? { spoke } : {}),
       ...optional({
-        borrowAprPct: num(market.debt.borrowApy) !== undefined ? Math.round(market.debt.borrowApy * 10_000) / 100 : undefined,
+        // The Loop list's own headline: the Net APY at the leverage it states beside it (ETH / USDT 83.10% at 2.55×).
+        netApyPct: pct(market.netApyAtMax),
+        targetLeverage: num(market.targetLeverage) !== undefined ? Math.round(market.targetLeverage! * 100) / 100 : undefined,
+        // A Loop quotes its borrow cost as an APY (loop-markets.ts converts the Spoke's APR), so it is sent as one.
+        borrowApyPct: pct(market.debt.borrowApy),
+        // What the Loop page shows: this market's own borrowed, of its Loop Spoke's draw cap.
+        borrowedUsd: num(spokeLine?.loopBorrowedUsd),
+        drawCapUsd: num(spokeLine?.drawCapUsd),
         availableUsd: num(market.availableLiquidityUsd),
         utilizationPct: num(market.utilizationPct),
         maxLeverage: num(market.maxLeverage),
@@ -108,18 +121,42 @@ export function sandboxMarketRowsFor(prompt: string, list: readonly ListRow[], l
     })
   }
   const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean))
-  // Within a kind, the best rate first (the lowest borrow APR, the highest supply APY); the server ranks kinds itself.
+  // Within a kind, the best rate first (the lowest borrow APR, the highest supply APY, the highest Loop net APY); the
+  // server ranks kinds itself.
   const KIND_ORDER = { borrow: 0, earn: 1, loop: 2 } as const
-  const rate = (row: SandboxMarketRow) => (row.kind === "earn" ? -(row.supplyApyPct ?? 0) : (row.borrowAprPct ?? Infinity))
-  const cheapest = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
-  const named = rows
+  const rate = (row: SandboxMarketRow) =>
+    row.kind === "earn" ? -(row.supplyApyPct ?? 0) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowAprPct ?? Infinity)
+  const best = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
+  const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || cheapest(a.row, b.row))
-    .map((entry) => entry.row)
-  if (named.length) return named.slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
-  const best = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(cheapest).slice(0, count)
-  return [...best("borrow", 14), ...best("earn", 14), ...best("loop", 12)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+    .sort((a, b) => b.score - a.score || best(a.row, b.row))
+  if (scored.length) {
+    const kept = scored.slice(0, SANDBOX_SNAPSHOT_LIMITS.rows).map((entry) => entry.row)
+    // A token's Earn row always goes: "the USDC supply APY" must never lose it behind 16 USDC Spokes and 3 Loops.
+    const earn = scored.filter((entry) => entry.row.kind === "earn" && entry.score >= 2 && !kept.includes(entry.row)).map((entry) => entry.row)
+    return earn.length ? [...kept.slice(0, kept.length - earn.length), ...earn] : kept
+  }
+  const top = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(best).slice(0, count)
+  // Every Loop market (20) goes, so "the highest net APY" is read from the whole list, not the cheapest few.
+  return [...top("borrow", 12), ...top("earn", 8), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+}
+
+/** A 0..1 rate as a percent with two decimals. */
+const pct = (value: number | undefined) => (num(value) !== undefined ? Math.round(value! * 10_000) / 100 : undefined)
+
+/** A Loop market's Spoke line, as `loop:debtSpokeBySlug` reads it. */
+type LoopSpokeLine = { loopBorrowedUsd?: number; drawCapUsd?: number }
+
+/**
+ * The rows for a backend from before the Loop figures (23 Dec): no net APY, leverage or borrow APY field, and the
+ * Loop's borrow cost under borrowAprPct, as that backend reads it. Its validator rejects the newer fields.
+ */
+export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
+  return rows.map((row) => {
+    const { netApyPct: _net, targetLeverage: _leverage, borrowApyPct, ...older } = row
+    return row.kind === "loop" && borrowApyPct !== undefined ? { ...older, borrowAprPct: borrowApyPct } : older
+  })
 }
 
 /** Only the figures that are there: an absent one is left out, never sent as zero. */
@@ -140,5 +177,13 @@ export async function sandboxMarketRows(prompt: string): Promise<SandboxMarketRo
     resolveSnapshotQuery("markets:listMarketSnapshots"),
     resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"),
   ])
-  return sandboxMarketRowsFor(prompt, Array.isArray(list) ? list : [], sandboxLoopMarkets(Array.isArray(multiply) ? multiply : []))
+  const loops = sandboxLoopMarkets(Array.isArray(multiply) ? multiply : [])
+  // Each Loop's borrowed and its Spoke's draw cap, the Loop page's figures; a failed read leaves them out.
+  const lines = await Promise.all(
+    loops.map(async (market) => {
+      const line = (await resolveSnapshotQuery("loop:debtSpokeBySlug", { slug: market.poolSlug }).catch(() => null)) as LoopSpokeLine | null
+      return [market.poolSlug, line ?? {}] as const
+    }),
+  )
+  return sandboxMarketRowsFor(prompt, Array.isArray(list) ? list : [], loops, new Map(lines))
 }

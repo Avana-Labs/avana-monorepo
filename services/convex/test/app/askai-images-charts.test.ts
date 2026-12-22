@@ -208,6 +208,31 @@ describe("price charts", () => {
     ])
   })
 
+  it("draws the stored daily closes when both providers fail or send too little ('Chart ETH, 30 days', 23 Dec QA)", async () => {
+    const t = setup()
+    const ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Parameters<typeof loadPriceChart>[0]
+    const now = Date.parse("2026-12-23T12:00:00Z")
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 40; i += 1) {
+        const day = new Date(now - (39 - i) * DAY).toISOString().slice(0, 10)
+        await ctx.db.insert("tokenPricesHistory", { symbol: "eth", day, priceUsd: 1_700 + i, updatedAt: now - (39 - i) * DAY })
+      }
+    })
+    // CoinGecko refuses, DefiLlama answers with an empty series: neither throws past the fallbacks.
+    const fetcher = async (url: string) =>
+      url.includes("coingecko.com") ? new Response("busy", { status: 429 }) : new Response(JSON.stringify({ coins: {} }), { status: 200 })
+    const chart = await loadPriceChart(ctx, { symbols: ["ETH"], range: "30D" }, { fetcher, env: {}, now })
+    expect(chart.unavailable).toEqual([])
+    const points = chart.widget!.series[0]!.points
+    // The last 30 days and today: 31 closes, oldest first.
+    expect(points).toHaveLength(31)
+    expect(points.at(-1)).toEqual({ t: Date.parse("2026-12-23T00:00:00Z"), v: 1_739 })
+    expect(isValidPriceChartWidget(chart.widget!)).toBe(true)
+    // One close a day cannot draw a day: 1D stays unavailable rather than a two-point line.
+    const day = await loadPriceChart(ctx, { symbols: ["ETH"], range: "1D" }, { fetcher, env: {}, now })
+    expect(day.widget).toBeNull()
+  })
+
   it("rejects a widget beyond the contract's bounds", () => {
     const series = (n: number) => ({ symbol: "ETH", name: "Ethereum", coingeckoId: "ethereum", tradingViewSymbol: null, points: Array.from({ length: n }, (_, i) => ({ t: i, v: 1 })) })
     const ok = { type: "price_chart" as const, range: "7D" as const, currency: "usd" as const, series: [series(2)], asOf: 1 }

@@ -352,16 +352,22 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
           proposal: card({ product: "umbrella", kind: "stake", assetId: ask.symbol, amount: ask.amount }),
           shown: { cardShown: "Umbrella stake", token: ask.symbol?.toUpperCase(), ...(ask.amount ? { amount: ask.amount } : {}) },
         }
+      // Unstaking is never instant: "unstake all my GHO right now" answered with no card and no word of the cooldown
+      // (23 Dec Sandbox QA). The tab does not always know whether a cooldown runs, so the card's Unstake tab shows it.
+      const cooldown =
+        ask.kind === "unstake"
+          ? { cooldown: "Unstaking needs a finished cooldown. If none is running, start it on the card's Cooldown tab first; Unstake opens once it ends." }
+          : {}
       // A tab that sent no Umbrella rows (an older tab, or one still reading them) says nothing about the stakes.
       if (!snapshot?.umbrella || unread(snapshot, "umbrella"))
-        return { kind: "card", proposal: card({ product: "umbrella", kind: ask.kind, assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: `Umbrella ${ask.kind}`, token: ask.symbol?.toUpperCase() } }
+        return { kind: "card", proposal: card({ product: "umbrella", kind: ask.kind, assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: `Umbrella ${ask.kind}`, token: ask.symbol?.toUpperCase(), ...cooldown } }
       const stakes = (snapshot.umbrella ?? []).filter((row) => row.amount > 0 && (!ask.symbol || sameSymbol(row.symbol, ask.symbol))).sort((a, b) => b.valueUsd - a.valueUsd)
       const stake = stakes[0]
       if (!stake) return { kind: "none", missing: ask.symbol ? `an Umbrella stake of ${ask.symbol.toUpperCase()}` : "an Umbrella stake", shown: { umbrellaStakes: (snapshot.umbrella ?? []).map((row) => row.symbol) } }
       return {
         kind: "card",
         proposal: card({ product: "umbrella", kind: ask.kind, assetId: stake.symbol.toLowerCase(), amount: ask.amount }),
-        shown: { cardShown: `Umbrella ${ask.kind}`, token: stake.symbol, staked: stake.amount, inCooldown: Boolean(stake.inCooldown) },
+        shown: { cardShown: `Umbrella ${ask.kind}`, token: stake.symbol, staked: stake.amount, ...(stake.inCooldown ? { inCooldown: true } : cooldown) },
       }
     }
   }

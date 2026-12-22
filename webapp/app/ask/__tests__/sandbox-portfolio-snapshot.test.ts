@@ -145,10 +145,20 @@ describe("the wallet's unpledged LPs", () => {
     const snapshot = buildSandboxSnapshot(input({ walletLps: many }))
     expect(snapshot.walletLps).toHaveLength(40)
     expect(snapshot.walletLpTotals).toEqual({ count: 43, valueUsd: 4_300, canBorrowUsd: 2_150 })
-    const withMarkets = { ...snapshot, markets: [{ kind: "borrow" as const, name: "WBTC", slug: "uni-v2:wbtc" }] }
+    const withMarkets = {
+      ...snapshot,
+      markets: [
+        { kind: "borrow" as const, name: "WBTC", slug: "uni-v2:wbtc", borrowAprPct: 3.1 },
+        { kind: "loop" as const, name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77 },
+      ],
+    }
+    // A backend from before the Loop figures keeps every market row, in the shape its validator takes.
     const before = snapshotBeforeMarkets(withMarkets)
-    expect("markets" in before || "walletLpTotals" in before).toBe(false)
-    expect(before.walletLps).toHaveLength(40)
+    expect(before.markets).toEqual([
+      { kind: "borrow", name: "WBTC", slug: "uni-v2:wbtc", borrowAprPct: 3.1 },
+      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", borrowAprPct: 3.77 },
+    ])
+    expect(before.walletLpTotals).toEqual(snapshot.walletLpTotals)
     const older = snapshotForOlderBackend(withMarkets)
     expect("markets" in older || "walletLpTotals" in older || "walletLps" in older).toBe(false)
   })
