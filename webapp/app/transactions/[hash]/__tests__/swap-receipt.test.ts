@@ -33,7 +33,6 @@ describe("swapTransactionToReceiptData", () => {
 
     expect(swapTransactionToReceiptData(transaction)).toMatchObject({
       title: "Swap successful",
-      description: "0.001 ETH swapped for 1.925 USDC.",
       symbol: "ETH",
       amountRowLabel: "Sold",
       amountLabel: "0.001 ETH",
@@ -99,7 +98,6 @@ describe("storedReceiptData — every other action", () => {
   it("reads a deposit as Deposit successful with its token and amount", () => {
     expect(storedReceiptData({ ...baseRow, tokenAmount: 1000 }, priceOf)).toMatchObject({
       title: "Deposit successful",
-      description: "1,000 USDC processed.",
       symbol: "USDC",
       amountRowLabel: "Deposit",
       amountLabel: "1,000 USDC",
@@ -120,7 +118,6 @@ describe("storedReceiptData — every other action", () => {
     )
     expect(data).toMatchObject({
       title: "Loop successful",
-      description: "Your loop on USDC / GHO now runs at 3.00x.",
       symbol: "USDC",
       pairSymbol: "GHO",
       amountRowLabel: "Loop",
@@ -128,7 +125,6 @@ describe("storedReceiptData — every other action", () => {
     })
     expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "close", marketSlug: "usdc-gho" })).toMatchObject({
       title: "Close successful",
-      description: "USDC / GHO loop closed.",
     })
   })
 
@@ -169,7 +165,7 @@ describe("storedReceiptData — every other action", () => {
     })
     expect(data).toMatchObject({
       title: "Redeem successful",
-      amountLabel: "1,000 PTS",
+      amountLabel: "1,000 AVA",
       rateLabel: "Fee discount",
       rateValue: "2 bps off",
     })

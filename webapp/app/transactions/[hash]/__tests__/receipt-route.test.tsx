@@ -206,7 +206,9 @@ describe("/transactions/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    expect(receipt).toHaveTextContent("1,000 USDC processed.")
+    // S7-46: the rows say what happened once; no sentence under the title repeats the amount.
+    expect(receipt).toHaveTextContent("You sent1,000 USDC")
+    expect(receipt).not.toHaveTextContent("processed.")
     // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
     expect(screen.queryByTestId("metric-confirmations")).toBeNull()
 

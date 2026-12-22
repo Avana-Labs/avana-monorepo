@@ -41,7 +41,7 @@ export function ReceiptSkeleton() {
               <div className="text-[1.125rem] font-medium tracking-[-0.03em]">
                 <Bar className="w-44" />
               </div>
-              <div className="truncate text-[13px] text-muted-foreground">
+              <div className="font-data text-[12px] text-muted-foreground">
                 <Bar className="w-36" />
               </div>
             </div>
