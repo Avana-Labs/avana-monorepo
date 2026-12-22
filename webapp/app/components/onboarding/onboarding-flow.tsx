@@ -292,15 +292,18 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   // A wallet that saw the faucet stop short stays on the done screen, also while its Try again runs: it enters by its
   // own click.
   const stayed = useRef(false)
+  // The newest router and greeting, read when the wait ends: neither restarts it.
+  const opening = useRef({ router, greeting })
+  useEffect(() => {
+    opening.current = { router, greeting }
+  }, [greeting, router])
   useEffect(() => {
     if (finished && canRetryMissing) stayed.current = true
     if (!finished || stayed.current) return
-    rememberLpGreeting(greeting)
-    const timer = window.setTimeout(() => router.push("/"), ENTER_APP_AFTER_MS)
+    rememberLpGreeting(opening.current.greeting)
+    const timer = window.setTimeout(() => opening.current.router.push("/"), ENTER_APP_AFTER_MS)
     return () => window.clearTimeout(timer)
-    // The greeting as it stood when the done screen opened: a profile read landing later must not restart the wait.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canRetryMissing, finished, router])
+  }, [canRetryMissing, finished])
 
   return (
     <div className="w-full" data-onboarding-step={step} data-testid="onboarding-canvas">
