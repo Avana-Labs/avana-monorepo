@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
+import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
@@ -63,6 +64,18 @@ export function Portfolio2Client() {
     },
     historyLabel,
     figuresSettled,
+  )
+
+  // The phone bar's actions follow the wallet's own positions (C23).
+  const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
+  const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
+  const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
+  const deposits = useMemo(
+    () =>
+      lend.data.investments
+        .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
+        .map((inv) => inv.marketId ?? inv.symbol.toLowerCase()),
+    [lend.data.investments],
   )
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
@@ -130,6 +143,17 @@ export function Portfolio2Client() {
           <LearnSection />
         </div>
       </div>
+      {/* A phone's one bar: the open tab's main action and Manage, pinned as on the detail pages; no row has a button. */}
+      <PortfolioPhoneBarSpace />
+      <PortfolioPhoneBar
+        tab={tab}
+        borrowGroups={borrow.groups}
+        pledgeable={pledgeable}
+        loops={loops.rows}
+        loopable={loopable}
+        deposits={deposits}
+        depositable={depositable}
+      />
     </>
   )
 }

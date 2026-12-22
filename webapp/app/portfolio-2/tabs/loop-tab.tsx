@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
@@ -208,7 +209,8 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                     <PhoneListRow
                       key={row.market.id}
                       testId="portfolio2-loop-available"
-                      href={loopMarketHref(row.market)}
+                      // No button in a phone row (C23): the row opens Loop on this market.
+                      href={actionPagePath("loop", "loop", { market: row.market.id, return: RETURN_HREF })}
                       linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
                       icon={<LoopPairIcon market={row.market} />}
                       title={row.market.pairLabel}
@@ -335,7 +337,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   })
   const pair = market.pairLabel
   if (phone) {
-    // S7-122: the Borrow card's design; its third figure is what the loop earns.
+    // S7-122: the Borrow card's design; its third figure is what the loop earns. It opens the market's page (C23).
     return (
       <PhonePositionCard
         icon={<LoopPairIcon market={market} />}
@@ -350,12 +352,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
         ]}
         usage={figures}
         liquidationThresholdPct={liquidationThresholdPct}
-        main={{ label: "Loop", href: loopPositionActionHref(row, "loop", RETURN_HREF) }}
-        more={[
-          { label: "Deleverage", href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
-          { label: "Close", href: loopPositionActionHref(row, "close", RETURN_HREF) },
-        ]}
-        manageLabel={t("Manage {name}").replace("{name}", pair)}
+        href={loopMarketHref(market)}
       />
     )
   }

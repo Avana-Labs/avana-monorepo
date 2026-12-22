@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
@@ -108,7 +108,7 @@ function renderBorrow(accounts: ReturnType<typeof account>[], unpledged: Unpledg
 
 // S7-120 (Josue): the desktop panel stacked on a phone, with collateral, debt and health repeated.
 describe("an open Borrow position on a phone", () => {
-  it("shows its health and each figure once, one bar, then Repay and Manage", () => {
+  it("shows its health and each figure once and one bar, with no button: the card opens its pool's page", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77)])
     expect(screen.queryByRole("table")).toBeNull()
     const card = screen.getByTestId("portfolio2-phone-position")
@@ -116,30 +116,27 @@ describe("an open Borrow position on a phone", () => {
       expect(within(card).getAllByText(text)).toHaveLength(1)
     }
     expect(within(card).getByTestId("portfolio2-phone-health").textContent).toContain("3.48")
-    expect(within(card).getAllByTestId("portfolio2-phone-bar")).toHaveLength(1)
-    expect(within(card).getByRole("link", { name: "Repay" }).getAttribute("href")).toContain("/actions/borrow/repay")
-    expect(within(card).getByRole("button", { name: "Manage WETH / USDC" }).textContent).toContain("Manage")
+    expect(within(card).getAllByTestId("portfolio2-health-bar")).toHaveLength(1)
+    // C23 (Josue, 21 Dec): "Borrow | Manage" was repeated under every position. One named link, no button.
+    expect(within(card).queryAllByRole("button")).toHaveLength(0)
+    const links = within(card).getAllByRole("link")
+    expect(links).toHaveLength(1)
+    expect(links[0]!.textContent).toBe("WETH / USDC")
+    expect(links[0]!.getAttribute("href")).toBe("/borrow/markets/a")
+    expect(links[0]!.className).toContain("after:inset-0")
     // One account: the tab's totals would repeat the card.
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).not.toBeNull()
   })
 
-  it("keeps the totals over two accounts, and leads with Borrow when nothing is owed", () => {
+  it("keeps the totals over two accounts, and no card carries a button or an action link", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77), account("b", 5_000, 0, 4_000)])
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).toBeNull()
     const free = screen.getAllByTestId("portfolio2-phone-position")[0]!
     expect(within(free).getByTestId("portfolio2-phone-health").textContent).toBe("No debt")
-    expect(within(free).getAllByRole("link", { name: "Borrow" })[0]!.getAttribute("href")).toContain("/actions/borrow/borrow")
-  })
-
-  it("lists the other actions in the Manage sheet", async () => {
-    renderBorrow([account("a", 1_979.71, 500, 1_083.77)])
-    fireEvent.click(screen.getByRole("button", { name: "Manage WETH / USDC" }))
-    const sheet = await screen.findByTestId("manage-sheet-actions")
-    expect(within(sheet).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Borrow",
-      "Pledge",
-      "Remove",
-      "Collect",
+    expect(screen.queryAllByRole("button")).toHaveLength(0)
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/borrow/markets/b",
+      "/borrow/markets/a",
     ])
   })
 })
@@ -213,7 +210,7 @@ function renderLoop(rows: DashboardLoopRow[], available: { market: LoopMarket; a
 
 // S7-122 and S7-94 (Josue: "This is bad"): one coin, desktop columns squeezed left, negative rates in green.
 describe("Available to loop on a phone", () => {
-  it("puts the pair on the left and its Net APY on the right, a loss never green, and opens the market", () => {
+  it("puts the pair on the left and its Net APY on the right, a loss never green, and the row opens Loop", () => {
     renderLoop([], [
       { market: loopMarket(0.162), amount: 1, valueUsd: 13_022 },
       { market: loopMarket(-0.1138), amount: 1, valueUsd: 500 },
@@ -227,11 +224,14 @@ describe("Available to loop on a phone", () => {
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")
     expect(loss.className).not.toContain("success")
-    expect(within(rows[0]!).getByRole("link").getAttribute("href")).toContain("/loop/markets/")
+    const href = within(rows[0]!).getByRole("link").getAttribute("href")!
+    expect(href).toContain("/actions/loop/loop?market=m0.162")
+    expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=loop")
+    expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByRole("table")).toBeNull()
   })
 
-  it("draws an open loop as the Borrow card: health, three figures, one bar, Loop and Manage", () => {
+  it("draws an open loop as the Borrow card: health, three figures, one bar, and it opens the market's page", () => {
     const market = loopMarket(0.162)
     const position = {
       id: "l1",
@@ -248,8 +248,11 @@ describe("Available to loop on a phone", () => {
     const card = screen.getByTestId("portfolio2-phone-position")
     for (const text of ["$10,000.00", "$5,000.00", "+11.00%"]) expect(within(card).getAllByText(text)).toHaveLength(1)
     expect(card.textContent).toContain("borrows GHO · 2.0×")
-    expect(within(card).getByRole("link", { name: "Loop" })).toBeTruthy()
-    expect(within(card).getByRole("button", { name: "Manage USDC / WETH" })).toBeTruthy()
+    expect(within(card).queryAllByRole("button")).toHaveLength(0)
+    const links = within(card).getAllByRole("link")
+    expect(links).toHaveLength(1)
+    expect(links[0]!.textContent).toBe("USDC / WETH")
+    expect(links[0]!.getAttribute("href")).toBe("/loop/markets/m0.162")
   })
 })
 

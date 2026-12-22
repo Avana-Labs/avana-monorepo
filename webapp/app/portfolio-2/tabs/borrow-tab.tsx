@@ -43,7 +43,7 @@ import {
   shortPct,
   type LpTableColumn,
 } from "./lp-table"
-import { PhonePositionCard, useIsPhone, type PhoneCardAction } from "./phone-list"
+import { PhonePositionCard, useIsPhone } from "./phone-list"
 import { PoolsTable } from "./pool-rows"
 import { SpokeTabLoading } from "./tab-loading"
 import { walletPoolFacts } from "./wallet-tab-model"
@@ -254,8 +254,8 @@ function BorrowAccountRow({ block, phone = false }: { block: BorrowAccountBlock;
     />
   )
   if (phone) {
-    // S7-120: health on top, each figure once, one bar, then the action the account needs first and Manage.
-    const borrow: PhoneCardAction = { label: "Borrow", href: borrowMoreHref(block.accountId) }
+    // S7-120: health on top, each figure once and one bar. No buttons (C23): the card opens its pool's page, and the
+    // page's pinned bar holds Borrow and Manage.
     return (
       <PhonePositionCard
         icon={icon}
@@ -270,14 +270,7 @@ function BorrowAccountRow({ block, phone = false }: { block: BorrowAccountBlock;
         ]}
         usage={figures}
         liquidationThresholdPct={liquidationThresholdPct}
-        main={debt ? { label: "Repay", href: repayHref(debt) } : borrow}
-        more={[
-          ...(debt ? [borrow] : []),
-          { label: "Pledge", href: menuHrefs.pledge },
-          { label: "Remove", href: menuHrefs.remove },
-          { label: "Collect", href: menuHrefs.collect },
-        ]}
-        manageLabel={t("Manage {name}").replace("{name}", label.pair)}
+        href={`/borrow/markets/${pool.id}`}
       />
     )
   }

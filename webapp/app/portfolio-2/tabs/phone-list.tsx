@@ -1,10 +1,8 @@
 "use client"
 
-import { lazy, Suspense, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ActionIcon } from "@/app/components/action-icon"
+import Link from "next/link"
+import { useSyncExternalStore, type ReactNode } from "react"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
-import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
-import { MoreHorizontal } from "@/app/components/icons"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -18,7 +16,8 @@ import { shortPct, usageClasses } from "./lp-table"
 /*
  * The Portfolio's phone lists (S7-120, S7-122): their own designs, not the desktop table stacked. A row is the asset on
  * the left and the one figure that matters on the right; an open position is a card with its health on top, each figure
- * once, one bar and two buttons. From md the tabs draw LpTable instead.
+ * once and one bar. No row carries a button (C23): a position opens its market's page, a row of an "Available to" list
+ * its action, and the page's one pinned bar (phone-bar.tsx) holds the tab's actions. From md the tabs draw LpTable.
  */
 
 const PHONE_QUERY = "(max-width: 767.98px)"
@@ -114,78 +113,13 @@ export function PhoneListRow({
   )
 }
 
-/** An action of a position's card: its English name (the icon's too) and its page, which a phone opens in the sheet. */
-export type PhoneCardAction = { label: string; href: string }
-
-const ManageSheet = lazy(() => import("@/app/components/manage-sheet").then((module) => ({ default: module.ManageSheet })))
-const BUTTON_CLASS = "w-full gap-2 font-normal [&_svg]:size-5"
-
-/** The card's two buttons: its main action in brand, and Manage, whose sheet lists the others. */
-function PhoneCardActions({ main, more, title }: { main: PhoneCardAction; more: readonly PhoneCardAction[]; title: string }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  // A picked action opens its form in the action sheet, as the main button does: the sheet belongs to its link, which
-  // must outlive the Manage sheet, so the links sit here and the sheet's rows press them.
-  const links = useRef(new Map<string, HTMLAnchorElement>())
-  return (
-    <div className="mt-4 grid grid-cols-2 gap-3" data-testid="portfolio2-phone-actions">
-      <ActionSheetLink href={main.href} className={primaryCtaClass({ size: "compact", className: BUTTON_CLASS })}>
-        <ActionIcon label={main.label} />
-        {t(main.label)}
-      </ActionSheetLink>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={title}
-        onClick={() => {
-          setLoaded(true)
-          setOpen(true)
-        }}
-        className={secondaryCtaClass({ size: "compact", className: BUTTON_CLASS })}
-      >
-        <MoreHorizontal aria-hidden="true" />
-        {t("Manage")}
-      </button>
-      <span className="hidden">
-        {more.map((action) => (
-          <ActionSheetLink
-            key={action.label}
-            href={action.href}
-            ref={(node: HTMLAnchorElement | null) => {
-              if (node) links.current.set(action.label, node)
-              else links.current.delete(action.label)
-            }}
-          >
-            {t(action.label)}
-          </ActionSheetLink>
-        ))}
-      </span>
-      {loaded ? (
-        <Suspense fallback={null}>
-          <ManageSheet
-            open={open}
-            onOpenChange={setOpen}
-            title={title}
-            actions={more.map((action) => ({
-              key: action.label,
-              label: action.label,
-              onSelect: () => links.current.get(action.label)?.click(),
-            }))}
-          />
-        </Suspense>
-      ) : null}
-    </div>
-  )
-}
-
 /** One figure of a position's card, whole at any balance and currency. */
 export type PhoneFigure = { label: string; value: string; toneClassName?: string }
 
 /**
- * An open position on a phone: the pair with its health on top, three figures, one health bar, then its main action and
- * Manage. Each figure shows once.
+ * An open position on a phone: the pair with its health on top, three figures and one health bar, each figure once.
+ * The whole card is one tap target to the market's page, which has its own two-button bar: its link is the pair's name,
+ * stretched over the card, so a screen reader still reads the figures.
  */
 export function PhonePositionCard({
   icon,
@@ -196,9 +130,7 @@ export function PhonePositionCard({
   figures,
   usage,
   liquidationThresholdPct,
-  main,
-  more,
-  manageLabel,
+  href,
 }: {
   icon: ReactNode
   title: ReactNode
@@ -209,19 +141,29 @@ export function PhonePositionCard({
   figures: readonly PhoneFigure[]
   usage: LpAccountFigures
   liquidationThresholdPct: number | null
-  main: PhoneCardAction
-  more: readonly PhoneCardAction[]
-  manageLabel: string
+  /** The market's detail page. */
+  href: string
 }) {
   const { t } = useTranslation()
   const band = healthFactorBand(healthFactor ?? Number.POSITIVE_INFINITY)
   return (
-    <li className="py-4 first:pt-1" data-testid="portfolio2-phone-position">
+    <li
+      className="relative py-3.5 transition-opacity first:pt-1 active:opacity-70"
+      data-testid="portfolio2-phone-position"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center">{icon}</span>
           <span className="min-w-0">
-            <span className={cn("block break-words", TABLE_CELL_CLASS)}>{title}</span>
+            <Link
+              href={href}
+              className={cn(
+                "block break-words after:absolute after:inset-0 after:rounded-radius-sm after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",
+                TABLE_CELL_CLASS,
+              )}
+            >
+              {title}
+            </Link>
             <VenueLine venue={venue} detail={detail} />
           </span>
         </div>
@@ -233,7 +175,7 @@ export function PhonePositionCard({
           {healthFactor == null ? t("No debt") : `${formatHealthFactor(healthFactor)} · ${t(band.label)}`}
         </StatusPill>
       </div>
-      <dl className="mt-4 grid grid-cols-3 gap-x-3">
+      <dl className="mt-3 grid grid-cols-3 gap-x-3">
         {figures.map((figure) => (
           <div key={figure.label} className="min-w-0">
             <dt className={STAT_LABEL_CLASS}>{figure.label}</dt>
@@ -244,7 +186,6 @@ export function PhonePositionCard({
         ))}
       </dl>
       <PhoneHealthBar usage={usage} liquidationThresholdPct={liquidationThresholdPct} />
-      <PhoneCardActions main={main} more={more} title={manageLabel} />
     </li>
   )
 }
@@ -258,7 +199,7 @@ function PhoneHealthBar({ usage, liquidationThresholdPct }: { usage: LpAccountFi
   if (usage.barFillPct == null) return null
   const tone = usageClasses(usageLevel(usage.usedPct))
   return (
-    <div className="mt-4" data-testid="portfolio2-phone-bar">
+    <div className="mt-3" data-testid="portfolio2-health-bar">
       <div className="relative">
         <div className="h-2 overflow-hidden rounded-full bg-muted">
           <div className={cn("h-full rounded-full", tone.bar)} style={{ width: `${usage.barFillPct.toFixed(2)}%` }} />
