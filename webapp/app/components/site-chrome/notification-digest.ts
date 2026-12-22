@@ -98,7 +98,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
         tone: "good",
       }
     case "rewards-ready":
-      return { title: t("Rewards ready"), body: t("Your points can be redeemed for lower fees."), button: t("Redeem points"), tone: "good" }
+      return { title: t("Rewards ready"), body: t("Your AVA can be redeemed for lower fees."), button: t("Redeem AVA"), tone: "good" }
     case "tx-pending":
       return { title: t("Transaction pending"), body: t("It is still waiting to be included in a block."), button: t("View receipt"), tone: "warning" }
     case "tx-failed":
@@ -181,8 +181,8 @@ export const DIGEST_PHRASES = [
   "{amount} of {subject} can be withdrawn.",
   "Withdraw now",
   "Rewards ready",
-  "Your points can be redeemed for lower fees.",
-  "Redeem points",
+  "Your AVA can be redeemed for lower fees.",
+  "Redeem AVA",
   "Transaction pending",
   "It is still waiting to be included in a block.",
   "View receipt",

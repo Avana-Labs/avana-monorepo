@@ -126,7 +126,7 @@ afterEach(cleanup)
 describe("Rewards in Sandbox", () => {
   it("shows the Sandbox wallet's points with Redeem open once they pass one redemption step", () => {
     renderPage()
-    expect(screen.getAllByText("1,287 pts").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
     const claim = screen.getAllByText("Claim Rewards").map((node) => node.closest("a"))
     expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/rewards/claim"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
@@ -265,7 +265,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     const [figure, ...others] = largeFigures(container)
     expect(others).toHaveLength(0)
     expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[26px]", "md:text-[30px]", "font-normal"]))
-    expect(figure).toHaveTextContent("1,287 pts")
+    expect(figure).toHaveTextContent("1,287 AVA")
     const label = screen.getByText("Claimable Rewards")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
     const card = label.parentElement
@@ -290,7 +290,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     if (tab === "referral") await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     const figures = largeFigures(container)
     expect(figures).toHaveLength(1)
-    expect(figures[0]).toHaveTextContent("1,287 pts")
+    expect(figures[0]).toHaveTextContent("1,287 AVA")
   })
 
   // UX4, C22: tabs and section titles at 17px/18px normal, a notch over the 15/16px body text.
@@ -377,10 +377,10 @@ describe("The rewards components' default look", () => {
     expect(earned.compareDocumentPosition(claimable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const label of [earned, claimable]) expect(classesOf(label)).toContain("text-[13px]")
     expect(largeFigures(container)).toHaveLength(0)
-    expect(classesOf(screen.getByText("300 pts"))).toContain("text-[20px]")
+    expect(classesOf(screen.getByText("300 AVA"))).toContain("text-[20px]")
     const claim = screen.getByText("Claim Rewards").closest("a")
     expect(classesOf(claim)).toContain("text-[12px]")
-    expect(claim?.parentElement).toBe(screen.getByText("300 pts").parentElement?.parentElement)
+    expect(claim?.parentElement).toBe(screen.getByText("300 AVA").parentElement?.parentElement)
   })
 
   it("keeps the quest cards: a 16px/18px section title, 13px descriptions, a 20px prize and h-9 buttons", () => {

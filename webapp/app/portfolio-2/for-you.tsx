@@ -377,7 +377,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
       return {
         topic: "rewards",
         figure: formatTokenAmount(action.points),
-        label: t("Points ready"),
+        label: t("AVA ready"),
         name: t("Rewards"),
         iconSymbols: ["AVA"],
         reason: t("Redeem"),

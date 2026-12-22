@@ -158,7 +158,7 @@ export function RewardsReferralDialog({
         <DialogHeader>
           <DialogTitle>{t("Invite friends")}</DialogTitle>
           <DialogDescription>
-            {t("Share your link. You earn points when a friend connects and when three friends open a position.")}
+            {t("Share your link. You earn AVA when a friend connects and when three friends open a position.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

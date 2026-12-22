@@ -28,6 +28,7 @@ import { LendAccountSection } from "./lend-account-section"
 import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPointsValue } from "@/app/lib/format"
+import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
@@ -62,11 +63,11 @@ const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
   wallet: Wallet,
 }
 
-/** The rewards illustration of stacked coins that stands for points. */
+/** The Avana logo: reward points are AVA. */
 function PointsIcon({ size = 20 }: { size?: number }) {
   return (
     <Image
-      src="/asset-rewards/7.png"
+      src={getLocalAssetIcon("AVA")}
       alt=""
       width={size}
       height={size}

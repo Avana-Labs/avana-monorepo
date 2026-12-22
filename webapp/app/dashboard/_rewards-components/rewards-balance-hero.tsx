@@ -10,6 +10,7 @@ import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-si
 import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
+import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dashboard/dashboard-quick-actions"
@@ -36,11 +37,11 @@ const FEE_CARD_LABEL_CLASS: Record<FeeCardSize, string> = {
   hero: HERO_LABEL_CLASS,
 }
 
-/** The rewards illustration of stacked coins that stands for points. */
+/** The Avana logo: reward points are AVA. */
 function PointsIcon() {
   return (
     <Image
-      src="/asset-rewards/7.png"
+      src={getLocalAssetIcon("AVA")}
       alt=""
       width={32}
       height={32}
@@ -144,9 +145,9 @@ export function PortfolioRewardsCards({
   const earnedCard = (
     <FeeCard
       label={t("Total Rewards Earned")}
-      value={formatPoints(earnedAmount, t("{points} pts"))}
+      value={formatPoints(earnedAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
-      help={t("Total points you've earned from quests, membership time and fees paid.")}
+      help={t("Total AVA you've earned from quests, membership time and fees paid.")}
       size={hero ? "stat" : "default"}
       loading={loading}
     />
@@ -154,9 +155,9 @@ export function PortfolioRewardsCards({
   const claimableCard = (
     <FeeCard
       label={t("Claimable Rewards")}
-      value={formatPoints(claimableAmount, t("{points} pts"))}
+      value={formatPoints(claimableAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
-      help={t("Points you can redeem for a temporary fee discount.")}
+      help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
       loading={loading}
       action={
@@ -172,7 +173,7 @@ export function PortfolioRewardsCards({
           <Button type="button" variant="brand" size="sm" disabled className={claimClassName}>
             <CircleDollarSign className="size-4" />
             {redeemMinPoints && claimableAmount < redeemMinPoints
-              ? formatPoints(redeemMinPoints, t("Redeem at {points} pts"))
+              ? formatPoints(redeemMinPoints, t("Redeem at {points} AVA"))
               : t("Claim Rewards")}
           </Button>
         )
