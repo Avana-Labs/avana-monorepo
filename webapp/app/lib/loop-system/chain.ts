@@ -1101,8 +1101,8 @@ async function simulateLoopCall(
     const measured = withGas ? await ctx.chain.simulateCalls?.({ account: ctx.account, calls: [loop] }) : null
     return measured ?? ctx.chain.call({ account: ctx.account, ...loop })
   }
-  // The NFT is pledged by the same batch: the pledge (its NFT approval and fee allowance first) and the loop are
-  // simulated together, as the wallet sends them.
+  // The NFT is pledged by its own transaction first: the review simulates that pledge (its NFT approval and fee
+  // allowance first) and the loop in order on the node, which the wallet then sends one transaction at a time.
   const simulated = await ctx.chain.simulateCalls?.({ account: ctx.account, calls: [...pledgeCalls(ctx.router, ctx.pledge), loop] })
   return simulated ?? { ok: false, error: new LoopQuoteError(LOOP_PLEDGE_FIRST) }
 }
@@ -1425,7 +1425,7 @@ export async function executeLoopReviewed(
       recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
     const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
     if (reviewed.pledge) {
-      // The pledge goes first: in the wallet's batch with the loop (one confirmation), else as its own transaction.
+      // The pledge goes first, as its own transaction: never a wallet batch (S7-54). The router has no pledge-and-loop call.
       const { adapter, call: pledgeCall } = reviewed.pledge
       const deadline = BigInt(reviewed.deadline)
       const nft = await lpVaultNftPermit({
@@ -1443,19 +1443,15 @@ export async function executeLoopReviewed(
         wallet,
         spender: reviewed.router,
         permit2: routers.permit2,
-        // In a batch the pledge's approval covers the loop's fee too: one approval, not two of the same token.
-        legs: [...borrowRouterLegs(pledgeCall), ...(wallet.batch ? feeLegs : [])],
+        legs: borrowRouterLegs(pledgeCall),
         deadline,
         ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
         onApproval: record("approve"),
       })
       const pledgeTx = { to: reviewed.router, data: encodeBorrowRouterCall(adapter, pledgeCall, pledgePull, nft) }
-      if (wallet.batch) wallet.batch.queued.push(pledgeTx)
-      else {
-        const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
-        if (pledged.status !== "success") {
-          return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: "The pledge reverted." })
-        }
+      const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
+      if (pledged.status !== "success") {
+        return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: "The pledge reverted." })
       }
     }
     const fee = reviewed.fee?.amount ?? 0n
@@ -1464,7 +1460,7 @@ export async function executeLoopReviewed(
       wallet,
       spender: reviewed.router,
       permit2: routers.permit2,
-      legs: reviewed.pledge && wallet.batch ? [] : feeLegs,
+      legs: feeLegs,
       deadline: BigInt(reviewed.deadline),
       ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
       onApproval: record("approve"),

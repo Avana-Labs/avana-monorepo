@@ -190,25 +190,6 @@ describe("sending a swap as a CoW order", () => {
     expect(amounts).toEqual([0n, 1_000_000_000n])
   })
 
-  it("sends a batching wallet's approval and the order's pre-signature as one batch, with no signature", async () => {
-    const chain = fakeChain({ allowance: 5n })
-    const { wallet, signTypedData, sendTransaction } = fakeWallet()
-    const sendCalls = vi.fn(async (_calls: readonly { to: Address; data: Hex }[]) => "batch-1")
-    wallet.batch = { queued: [], sendCalls, waitForCalls: async () => ({ status: "success", hashes: [`0x${"02".repeat(32)}`] }) }
-    const cow = fakeCow()
-    const record = await sendSwap(deps(chain, wallet, cow), quote(), USER)
-    expect(signTypedData).not.toHaveBeenCalled()
-    expect(sendTransaction).not.toHaveBeenCalled()
-    expect(cow.submitOrder.mock.calls[0]![1]).toMatchObject({ signingScheme: "presign" })
-    const calls = sendCalls.mock.calls[0]![0]
-    expect(calls.map((c) => c.to)).toEqual([USDC.address, USDC.address, SETTLEMENT])
-    const approve = parseAbi(["function approve(address,uint256)"])
-    expect(calls.slice(0, 2).map((c) => decodeFunctionData({ abi: approve, data: c.data }).args)).toEqual([
-      [RELAYER, 0n],
-      [RELAYER, 1_000_000_000n],
-    ])
-    expect(record).toMatchObject({ status: "confirmed", orderTransactionHash: `0x${"02".repeat(32)}` })
-  })
 
   it("posts a smart-contract wallet's order as PRESIGN and sets the pre-signature on chain", async () => {
     const chain = fakeChain({ allowance: maxUint256, code: "0x6080" })

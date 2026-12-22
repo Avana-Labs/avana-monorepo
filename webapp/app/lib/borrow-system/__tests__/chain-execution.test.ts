@@ -264,27 +264,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
-  it("batches a pledge and borrow with the pledge's fee inside the pledge, no plain transfer out (S7-54)", async () => {
-    const { deps } = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
-    const batches: { to: Address; data: Hex }[][] = []
-    const single = await deps.wallet()
-    const batching: BorrowWallet = {
-      ...single,
-      batch: {
-        queued: [],
-        sendCalls: async (calls) => (batches.push([...calls]), "batch-1"),
-        waitForCalls: async () => ({ status: "success", hashes: [HASH] }),
-      },
-    }
-    const r = await executeBorrowOnChain(
-      { ...deps, wallet: async () => batching, refs: () => ({ ...refs, feeRecipients: [{ chainId: 31337, recipient: RISK }] }) as ChainBorrowRefs },
-      intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }),
-    )
-    expect(r.result.status).toBe("success")
-    // NFT approval, the fee's exact approval, the pledge, the borrow.
-    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER, BORROW_ROUTER])
-    expect(batches[0]!.some((c) => c.data.startsWith("0xa9059cbb"))).toBe(false)
-  })
 
   it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
     const GHO = getAddress("0x00000000000000000000000000000000000000e9")

@@ -5,8 +5,7 @@ import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } f
 import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
-import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
-import { sendRouterCall } from "@/app/lib/routers/send"
+import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -68,15 +67,9 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
         if (units <= 0n || units > balance) throw new Error(t("Enter an amount up to {amount} LP tokens.").replace("{amount}", formatUnits(balance, 18)))
         const approve = encodeFunctionData({ abi: lpAbi, functionName: "approve", args: [wrapper, units] })
         const wrap = encodeFunctionData({ abi: wrapperAbi, functionName: "wrap", args: [pair, units, owner] })
-        if (signer.batch) {
-          // One wallet prompt: the approval and the wrap as one atomic batch.
-          signer.batch.queued.push({ to: pair, data: approve })
-          const sent = await sendRouterCall({ chain: viemRouterChain(client), wallet: signer, call: { to: wrapper, data: wrap } })
-          if (sent.status !== "success") throw new Error(t("The transaction reverted."))
-        } else {
-          await send(pair, approve)
-          await send(wrapper, wrap)
-        }
+        // Never a wallet batch (S7-54): the approval, then the wrap.
+        await send(pair, approve)
+        await send(wrapper, wrap)
         setAmount("")
         setStatus(t("LP tokens wrapped. Select the new position when pledging collateral."))
       } else {

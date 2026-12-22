@@ -1,10 +1,10 @@
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
-import { encodeFunctionData, isAddress, parseAbi, type Address, type Hex } from "viem"
+import type { Address, Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { NO_NFT_PERMIT, lpVaultNftPermit, planLpVaultNftPermit } from "@/app/lib/routers/permits"
-import { buildPull, planPullSteps, type RouterCall, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
+import { buildPull, planPullSteps, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
 import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
@@ -192,26 +192,6 @@ export async function planBorrowWalletSteps(args: {
   return [...nft, ...pull, TRANSACTION_STEP]
 }
 
-const erc20Transfer = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
-
-/**
- * A pledge's or a collateral withdrawal's fee as a plain `transfer` to `recipient`, and the router call with no fee
- * left in it. Null when there is no fee, no recipient, or another action. Throws when the fee is above its cap (25 bps
- * of the value moved), the ceiling the router would have enforced.
- */
-export function plainFeeTransfer(call: BorrowRouterCall, recipient: string | undefined): { transfer: RouterCall; call: BorrowRouterCall } | null {
-  if (call.kind !== "pledge" && call.kind !== "withdrawCollateral") return null
-  if (call.fee === 0n || !recipient || !isAddress(recipient)) return null
-  if (call.feeCap === undefined || call.fee > call.feeCap) throw new CurrentActionError("The app fee is above its cap.")
-  return {
-    transfer: {
-      to: call.feeToken,
-      data: encodeFunctionData({ abi: erc20Transfer, functionName: "transfer", args: [recipient, call.fee] }),
-    },
-    call: { ...call, fee: 0n },
-  }
-}
-
 /**
  * Sends a pledge, a borrow, a repay, a collateral withdrawal or an LP fee claim as one call to the `AvanaBorrowRouter`,
  * the front-end fee inside it (contracts/design/routers.md): at most one signature (the fee's or the repay's token
@@ -239,14 +219,10 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] })
 
     const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
-    // A pledge or a collateral withdrawal in a batch pays its fee as a plain ERC-20 transfer to the fee recipient, in
-    // the same `wallet_sendCalls` batch: no allowance for the router, which wallets flag as an unnecessary permission.
-    const feeRecipient = refs.feeRecipients?.find((r) => r.chainId === plan.chainId)?.recipient
     if (plan.pledge) {
-      // Home Borrow with a wallet LP: the pledge goes first, in the wallet's batch with the borrow (one confirmation),
-      // as Loop sends an unpledged NFT; a wallet without batches sends it as its own transaction first.
-      // Its fee stays inside the pledge call: a plain transfer out next to the borrow's tokens coming in was netted in
-      // the wallet's preview, which showed less received than borrowed (S7-54).
+      // Home Borrow with a wallet LP: the pledge is its own transaction first, its fee inside the router call. The
+      // deployed BorrowRouter has no call that pledges and borrows at once, and a wallet batch of the two made every
+      // wallet warn (S7-54), so this is two transactions until the router gains `pledgeAndBorrow`.
       const pledgeCall = plan.pledge
       const pledgeNft = await lpVaultNftPermit({
         chain,
@@ -269,15 +245,10 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
         onApproval: record("approve"),
       })
       const pledgeTx = { to: routers.borrowRouter, data: encodeBorrowRouterCall(plan.adapter as Address, pledgeCall, pledgePull, pledgeNft) }
-      if (wallet.batch) wallet.batch.queued.push(pledgeTx)
-      else {
-        const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
-        if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
-      }
+      const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
+      if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
     }
-    const plainFee = plainFeeTransfer(plan.call, wallet.batch ? feeRecipient : undefined)
-    if (plainFee) wallet.batch!.queued.push(plainFee.transfer)
-    const call = plainFee ? plainFee.call : plan.call
+    const call = plan.call
     const nft =
       call.kind === "pledge"
         ? await lpVaultNftPermit({

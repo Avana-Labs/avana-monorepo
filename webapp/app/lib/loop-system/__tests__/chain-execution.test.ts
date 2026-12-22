@@ -316,15 +316,13 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
     call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 0n, feeToken: USDC },
   }
 
-  it("sends the pledge and the loop in one wallet batch, the pledge first", async () => {
+  // S7-54: never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
+  it("sends the pledge, then the loop, each as one plain transaction", async () => {
     const { d, sendTransaction } = deps()
-    const batches: { to: Address; data: Hex }[][] = []
-    const queued: { to: Address; data: Hex }[] = []
-    const simulateCalls = vi.fn(async () => ({ ok: true as const, data: "0x" as Hex }))
     const base = d.chain(1)!
     const chain: LoopChain = {
       ...base,
-      simulateCalls,
+      simulateCalls: vi.fn(async () => ({ ok: true as const, data: "0x" as Hex })),
       readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
         if (functionName === "targetKind") return 0
         if (functionName === "getApproved") return VAULT
@@ -333,46 +331,12 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
         throw new Error(`unexpected read ${functionName}`)
       }) as never,
     }
-    const wallet = await d.wallet(1)
-    const batchDeps: LoopExecutionDeps = {
-      ...d,
-      chain: () => chain,
-      wallet: async () => ({
-        ...wallet!,
-        batch: {
-          queued,
-          sendCalls: async (calls: readonly { to: Address; data: Hex }[]) => {
-            batches.push([...calls])
-            return "batch-1"
-          },
-          waitForCalls: async () => ({ status: "success" as const, hashes: ["0xhash" as Hex] }),
-        } as never,
-      }),
-    }
-    const result = await executeLoopReviewed(batchDeps, intent, { ...reviewed, pledge })
+    const result = await executeLoopReviewed({ ...d, chain: () => chain }, intent, { ...reviewed, pledge })
     expect(result.status).toBe("success")
-    expect(sendTransaction).not.toHaveBeenCalled()
-    expect(batches).toHaveLength(1)
-    const names = batches[0]!
+    const names = sendTransaction.mock.calls
+      .map((c) => c[0] as { to: Address; data: Hex })
       .filter((c) => c.to === ROUTER)
       .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
     expect(names).toEqual(["pledge", "loop"])
-
-    // With a fee on both, the token is approved once for their sum: 4 calls, not 5.
-    batches.length = 0
-    const approving: LoopExecutionDeps = {
-      ...batchDeps,
-      chain: () => ({
-        ...chain,
-        readContract: (async (call: { functionName: string }) => (call.functionName === "allowance" ? 0n : chain.readContract(call as never))) as never,
-      }),
-    }
-    const fee = { action: "loop", token: USDC, amount: 30n, usd: 0 }
-    await executeLoopReviewed(approving, intent, { ...reviewed, fee, pledge: { ...pledge, call: { ...pledge.call, fee: 12n } } })
-    const approvals = batches[0]!.filter((c) => c.to === USDC)
-    expect(approvals).toHaveLength(1)
-    expect(BigInt(`0x${approvals[0]!.data.slice(-64)}`)).toBe(42n)
-    // The quote check simulated the pledge and the loop together.
-    expect(simulateCalls).toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { decodeFunctionData, domainSeparator, getAddress, type Address, type Hex, type TypedDataDomain } from "viem"
+import { decodeFunctionData, domainSeparator, getAddress, maxUint256, type Address, type Hex, type TypedDataDomain } from "viem"
 import { buildPull, eip712DomainOf, ERC20_PERMIT_ABI, NO_PULL, planRouterPull, type RouterWallet } from "@/app/lib/routers/pull"
 import {
   resetWalletStepProgress,
@@ -108,12 +108,12 @@ describe("buildPull", () => {
     expect(s.sent).toEqual([])
   })
 
-  it("approves Permit2 for exactly the total for a token without EIP-2612 (resetting a non-zero allowance first), then signs", async () => {
+  it("approves Permit2 once for good (the maximum) for a token without EIP-2612 (resetting a non-zero allowance first), then signs", async () => {
     const s = setup({ [USDT]: { router: 0n, permit2: 3n } })
     const result = await pull(s, [{ token: USDT, amount: 100n }])
     const approvals = s.sent.map((tx) => decodeFunctionData({ abi: ERC20_PERMIT_ABI, data: tx.data }).args)
     expect(s.sent.map((tx) => tx.to)).toEqual([USDT, USDT])
-    expect(approvals).toEqual([[PERMIT2, 0n], [PERMIT2, 100n]])
+    expect(approvals).toEqual([[PERMIT2, 0n], [PERMIT2, maxUint256]])
     expect(result.permit2.permitted).toEqual([{ token: USDT, amount: 100n }])
   })
 })

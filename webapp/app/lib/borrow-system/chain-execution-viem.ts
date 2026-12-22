@@ -1,7 +1,6 @@
 import type { Account, Chain, PublicClient, Transport, WalletClient } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
-import { supportsAtomicBatch } from "@/app/lib/routers/atomic-batch"
-import type { AtomicBatch, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
+import type { RouterChain, RouterWallet } from "@/app/lib/routers/pull"
 import { chainProgress, reportChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
 
 /** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
@@ -91,57 +90,11 @@ export async function pendingHashOf(client: Pick<PublicClient, "getBlock"> | nul
   }
 }
 
-/** When the pending view looks for a sent batch's hash (ms after the wallet answered). */
-const PENDING_HASH_LOOKS_MS = [1_500, 6_000]
-
-/** Shows a sent batch's hash on the pending view as soon as the chain lists it; a no-op once the hash is known. */
-function showPendingHash(chainId: number, account: string) {
-  const sentAt = chainProgress().sentAt
-  for (const after of PENDING_HASH_LOOKS_MS)
-    setTimeout(() => {
-      const now = chainProgress()
-      if (now.hash || now.sentAt !== sentAt) return
-      void pendingHashOf(chainPublicClient(chainId), account).then((hash) => {
-        const then = chainProgress()
-        if (hash && !then.hash && then.sentAt === sentAt) reportChainProgress({ hash, chainId })
-      })
-    }, after)
-}
-
-/** How long a sent batch is followed before giving up (Sepolia blocks are 12 s). */
-const BATCH_TIMEOUT_MS = 300_000
-
-/** `wallet_sendCalls` with atomic execution required, followed with `wallet_getCallsStatus`. */
-function viemAtomicBatch(client: WalletClient<Transport, Chain, Account>): AtomicBatch {
-  return {
-    queued: [],
-    async sendCalls(calls) {
-      const { id } = await trackWalletRequest(
-        client.sendCalls({
-          account: client.account,
-          chain: client.chain,
-          forceAtomic: true,
-          calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
-        }),
-      )
-      reportChainProgress({ sentAt: Date.now(), chainId: client.chain.id })
-      showPendingHash(client.chain.id, client.account.address)
-      return id
-    },
-    async waitForCalls(id) {
-      const { status, receipts } = await client.waitForCallsStatus({ id, timeout: BATCH_TIMEOUT_MS })
-      const last = receipts?.at(-1)
-      if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId: client.chain.id })
-      return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }
-    },
-  }
-}
-
 /**
- * A router call's wallet over a viem wallet client: one transaction per action, and its EIP-712 signatures. With
- * `atomic`, it also sends atomic batches, so an action's setup goes out with its router call as one prompt.
+ * A router call's wallet over a viem wallet client: one transaction per action, and its EIP-712 signatures. It never
+ * sends a wallet batch (`wallet_sendCalls`): every batch made wallets warn (S7-54).
  */
-export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>, chainId = client.chain.id, atomic = false): RouterWallet {
+export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>, chainId = client.chain.id): RouterWallet {
   return {
     account: client.account.address,
     chainId,
@@ -155,16 +108,6 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
     },
     signTypedData: (request) =>
       trackWalletRequest(client.signTypedData({ account: client.account, ...request } as Parameters<typeof client.signTypedData>[0])),
-    ...(atomic ? { batch: viemAtomicBatch(client) } : {}),
-  }
-}
-
-/** Whether the wallet sends atomic batches on `chainId` (EIP-5792 `wallet_getCapabilities`); false when it cannot say. */
-async function walletBatchesAtomically(client: WalletClient<Transport, Chain, Account>, chainId: number): Promise<boolean> {
-  try {
-    return supportsAtomicBatch(await client.getCapabilities({ account: client.account, chainId }))
-  } catch {
-    return false
   }
 }
 
@@ -194,7 +137,7 @@ export async function connectedBorrowWallet(chainId: number): Promise<RouterWall
     }
     const client = (await getWalletClient(wagmiConfig, { chainId: chainId as never })) as WalletClient<Transport, Chain, Account>
     // A fresh wallet per action, so its batch queue starts empty.
-    return viemRouterWallet(client, chainId, await walletBatchesAtomically(client, chainId))
+    return viemRouterWallet(client, chainId)
   } catch {
     // No wallet connected, or not on this chain.
     return null

@@ -1,6 +1,6 @@
-import { decodeEventLog, encodeFunctionData, formatUnits, parseAbi, type Address, type Hex, type Log } from "viem"
+import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { approveCall, ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
+import { ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
@@ -149,12 +149,9 @@ export async function permitForSwap(args: {
     functionName: "allowance",
     args: [wallet.account, permit2],
   })) as bigint
-  if (toPermit2 < amount && wallet.batch) {
-    // Tokens such as USDT refuse to change a non-zero allowance.
-    if (toPermit2 > 0n) wallet.batch.queued.push(approveCall(token, permit2, 0n))
-    // Exactly this swap's amount, which Permit2 hands the router in the same batch: no standing allowance is left.
-    wallet.batch.queued.push(approveCall(token, permit2, amount))
-  } else if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, amount, toPermit2, args.onApproval)
+  // Permit2 is approved once, for good, as Uniswap's own app does: each swap after it is one Permit2 signature for
+  // exactly its amount plus one router transaction, never a wallet batch (S7-54).
+  if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, maxUint256, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({
     address: permit2,
@@ -164,14 +161,6 @@ export async function permitForSwap(args: {
   })) as readonly [bigint, number, number]
   const now = await chain.latestBlockTimestamp()
   if (allowed >= amount && BigInt(expiration) > now) return null
-  if (wallet.batch) {
-    // The same allowance as the signed permit (this amount, until the deadline), set on-chain in the batch.
-    wallet.batch.queued.push({
-      to: permit2,
-      data: encodeFunctionData({ abi: PERMIT2_ALLOWANCE_ABI, functionName: "approve", args: [token, router, amount, Number(deadline)] }),
-    })
-    return null
-  }
 
   // Exactly this swap's amount, for as long as the call is valid: the router can never pull more with it.
   const permit: PermitSingle = {
@@ -208,12 +197,6 @@ export function receivedAmount(logs: readonly Log[], buy: UniswapToken, account:
   return found ? total : null
 }
 
-const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
-
-/** `token.transfer(to, amount)`, as a batch call. */
-function transferCall(token: Address, to: Address, amount: bigint) {
-  return { to: token, data: encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [to, amount] }) }
-}
 
 /** `WETH.deposit()`: wraps the call's value. */
 const WETH_DEPOSIT_DATA = encodeFunctionData({
@@ -245,20 +228,12 @@ export async function sendUniswapSwap(
   try {
     const router = deps.config.universalRouter
     const deadline = (await deps.chain.latestBlockTimestamp()) + BigInt(deps.deadlineSeconds ?? deadlineSeconds())
-    // ETH sold as WETH: wrap the amount first, in the batch with the swap (one prompt), or as its own transaction.
+    // ETH sold as WETH: wrap the amount first, as its own transaction.
     if (order.wrap) {
-      const wrapCall = { to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn }
-      if (wallet.batch) wallet.batch.queued.push(wrapCall)
-      else {
-        const hash = await wallet.sendTransaction(wrapCall)
-        if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
-      }
+      const hash = await wallet.sendTransaction({ to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn })
+      if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
     }
-    // A batching wallet sends an ERC-20 input straight to the router in the same atomic batch: no Permit2 approvals,
-    // which MetaMask flagged as an "Unnecessary permission" (#6). ETH sold as WETH keeps the Permit2 path.
-    const prepaid = Boolean(wallet.batch) && !order.sell.isNative && !order.wrap
-    if (prepaid) wallet.batch!.queued.push(transferCall(order.sell.address, router, order.amountIn))
-    const permit = order.sell.isNative || prepaid
+    const permit = order.sell.isNative
       ? null
       : await permitForSwap({
           chain: deps.chain,
@@ -275,7 +250,7 @@ export async function sendUniswapSwap(
         })
     const call = {
       to: router,
-      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit, prepaid), deadline),
+      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit), deadline),
       ...(order.sell.isNative ? { value: order.amountIn } : {}),
     }
     const onSent = (hash: Hex) => {
