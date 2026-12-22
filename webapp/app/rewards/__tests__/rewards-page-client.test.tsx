@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -178,7 +178,7 @@ describe("Rewards in Sandbox", () => {
     // A quest row names its quest, not just "Quest".
     expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
     expect(screen.queryByText("Quest")).toBeNull()
-    expect(screen.getByText("+41")).toBeInTheDocument()
+    expect(screen.getByText("+41 AVA")).toBeInTheDocument()
   })
 
   it("shows the Sandbox referral link, the invited friends and what they did", async () => {
@@ -198,6 +198,30 @@ describe("Rewards in Sandbox", () => {
     renderPage("leaderboard")
     expect(screen.getByText("#2", { selector: "span" })).toBeInTheDocument()
     expect(screen.getByText("(You)")).toBeInTheDocument()
+  })
+
+  // S7-70: /rewards?tab=referral showed the Leaderboard. The address names the tab, whatever was tapped before.
+  it("opens the tab its address names, and a tap shows its tab until the address moves", () => {
+    const selected = () => screen.getByRole("tab", { selected: true }).textContent
+    const page = renderPage("referral")
+    expect(selected()).toBe("Referral")
+    fireEvent.click(screen.getByRole("tab", { name: "Leaderboard" }))
+    expect(selected()).toBe("Leaderboard")
+    // A link to another tab while the tapped one shows: the address wins.
+    state.params = new URLSearchParams("tab=history")
+    page.rerender(
+      <DisplayPreferencesProvider>
+        <RewardsPageClient />
+      </DisplayPreferencesProvider>,
+    )
+    expect(selected()).toBe("History")
+    state.params = new URLSearchParams("tab=referral")
+    page.rerender(
+      <DisplayPreferencesProvider>
+        <RewardsPageClient />
+      </DisplayPreferencesProvider>,
+    )
+    expect(selected()).toBe("Referral")
   })
 })
 
@@ -227,7 +251,7 @@ describe("Rewards on a chain without a sign-in", () => {
     state.sandbox = false
     state.reads = {}
     renderPage("history")
-    expect(screen.getByText("Connect a wallet to see your points history.")).toBeInTheDocument()
+    expect(screen.getByText("Connect a wallet to see your AVA history.")).toBeInTheDocument()
     cleanup()
     renderPage("referral")
     expect(screen.getByText("Connect a wallet to get your invite link.")).toBeInTheDocument()

@@ -76,7 +76,7 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
     case "rewards":
       if (item.kind === "claim") return { product: "rewards", kind: "claim", primaryLabel: "AVA" }
       // A points redemption (listed from the engine's redemptions): the points spent on the fee discount.
-      if (item.kind === "redeem") return { product: "rewards", kind: "redeem", primaryLabel: "PTS" }
+      if (item.kind === "redeem") return { product: "rewards", kind: "redeem", primaryLabel: "AVA" }
       return null
     case "swap":
       return { product: "swap", kind: "swap", primaryLabel: slug ? tokenLabel(slug) : "Swap" }

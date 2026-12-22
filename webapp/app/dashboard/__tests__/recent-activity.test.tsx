@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   AMOUNT_SIGN_BY_KIND,
   activityRowTitle,
-  activityTitleSymbol,
   inferActivityTokenSymbol,
   inferActivityTokenSymbols,
   RecentActivity,
@@ -280,13 +279,13 @@ describe("RecentActivity whole-row navigation", () => {
     ).toEqual(["AURA", "WETH"])
   })
 
-  // SW (5 Dec): a points redemption read "Redeem AVA" beside "1,000 PTS"; it names its points, under the AVA logo.
-  it("titles a points redemption with PTS and keeps the AVA logo", () => {
-    const redeem = makeRow({ id: "redeem", txHash: "", product: "rewards", kind: "redeem", primaryLabel: "PTS" })
-    expect(activityTitleSymbol(redeem)).toBe("PTS")
+  // S7-74: reward points are AVA, so a redemption, a row saved while they read PTS included, says AVA.
+  it("names a redemption and a claim of rewards AVA, amount included", () => {
+    const redeem = makeRow({ id: "redeem", txHash: "", product: "rewards", kind: "redeem", primaryLabel: "PTS", amountUsd: 1000 })
+    expect(formatRowAmount(redeem)).toBe("1,000 AVA")
     expect(inferActivityTokenSymbol(redeem)).toBe("AVA")
     const claim = makeRow({ id: "claim", txHash: "sim-claim", product: "rewards", kind: "claim", primaryLabel: "AVA" })
-    expect(activityTitleSymbol(claim)).toBe("AVA")
+    expect(inferActivityTokenSymbol(claim)).toBe("AVA")
   })
 })
 

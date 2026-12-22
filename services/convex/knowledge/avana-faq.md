@@ -34,7 +34,7 @@ A concentrated position outside its price range holds a single token and stops e
 
 ## What fees does Avana charge?
 
-The Avana platform fee (front-end fee) is 10 bps (0.10%) by default of the value each action moves: lending, borrowing, repaying, swaps, pledging, Loop's loop, reduce leverage and close, Umbrella stake, unstake and reward claims, and LP fee claims. It is paid in the same transaction as the action and the contracts cap it at 25 bps (`MAX_FEE_BPS`). Actions that move no tokens, such as starting an Umbrella cooldown or redeeming points, carry no fee. Network gas and any swap price impact are separate from this fee.
+The Avana platform fee (front-end fee) is 10 bps (0.10%) by default of the value each action moves: lending, borrowing, repaying, swaps, pledging, Loop's loop, reduce leverage and close, Umbrella stake, unstake and reward claims, and LP fee claims. It is paid in the same transaction as the action and the contracts cap it at 25 bps (`MAX_FEE_BPS`). Actions that move no tokens, such as starting an Umbrella cooldown or redeeming AVA, carry no fee. Network gas and any swap price impact are separate from this fee.
 
 ## How does Loop work?
 
@@ -47,6 +47,10 @@ Umbrella covers bad debt (a deficit) left by a liquidation. A deficit is paid in
 ## How do swaps work?
 
 The Swap page trades through CoW Protocol, as Aave's app does: you sign an order and it is filled by solvers, which can take a short while. The shown price impact compares the USD value out with the USD value in. The Avana platform fee applies to swaps.
+
+## What is AVA and how do I redeem it?
+
+AVA is the name of Avana's reward points (they were shown as "pts" or "PTS" before). A wallet earns AVA three ways: quests on the Rewards page, such as a first swap (125), a first loop (300) or a first Umbrella stake (200); 1 AVA for each whole dollar of Avana fee a transaction pays; and 100 AVA for every 30 days since the wallet's first action. AVA is redeemed on the Rewards page for a lower Avana fee, at any time, in blocks of 100: each 100 AVA takes 0.2 bps off for 30 days, and 1,000 AVA takes 2 bps off, the most redeemed discount a wallet can hold at once. Redeeming needs no transaction and carries no fee. A redemption made earlier keeps the discount and end date it was given.
 
 ## What can I borrow?
 

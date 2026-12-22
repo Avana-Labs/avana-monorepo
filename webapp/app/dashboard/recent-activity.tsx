@@ -69,7 +69,7 @@ export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => 
     ? `${pair[0]}/${pair[1]}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
     : row.kind === "grant"
       ? row.primaryLabel
-      : activityTitleSymbol(row)
+      : inferActivityTokenSymbol(row)
   return `${t(kindLabel(row))} ${name}`
 }
 
@@ -92,14 +92,6 @@ function firstLogoCandidate(candidates: Array<string | undefined>) {
  * label words that are NOT tokens ("claim") can never leak through as a
  * letter-circle fallback. Ends on ETH — a real logo — so a row always shows a logo.
  */
-/**
- * The token a row's title names: its icon's, except a points redemption, which names the points it spent ("Redeem PTS"
- * beside "1,000 PTS", as its receipt reads) under the AVA logo.
- */
-export function activityTitleSymbol(row: PortfolioActivityRow): string {
-  return row.product === "rewards" && row.kind === "redeem" ? "PTS" : inferActivityTokenSymbol(row)
-}
-
 export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   if (row.product === "rewards") return "AVA"
 
@@ -224,9 +216,8 @@ export function formatRowAmount(row: PortfolioActivityRow, priceFor?: PriceFor) 
     return usdFromTokenAmountLabel(row.tokenAmountLabel, priceFor) ?? row.tokenAmountLabel ?? "—"
   }
   const magnitude = Math.abs(row.amountUsd)
-  // A redemption spends points, which the Redeem flow counts in PTS.
-  if (row.kind === "redeem") return `${formatPointsValue(magnitude)} PTS`
-  if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
+  // Reward points are AVA, earned or redeemed.
+  if (row.product === "rewards" || row.kind === "redeem") return `${formatPointsValue(magnitude)} AVA`
   return formatUsdMagnitude(magnitude)
 }
 
@@ -474,7 +465,7 @@ export function RecentActivity({
       return {
         at: row.at,
         product: row.product,
-        token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: activityTitleSymbol(row) },
+        token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: inferActivityTokenSymbol(row) },
       }
     })
     return { ...merged, intentRows: withIntentTokens(merged.intentRows, tokenHints, others) }

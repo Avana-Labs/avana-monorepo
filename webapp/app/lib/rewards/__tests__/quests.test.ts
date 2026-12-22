@@ -12,12 +12,12 @@ const byId = (completed: string[], id: string) => all(completed).find((q) => q.i
 describe("rewards quests", () => {
   it("shows the Convex points of the real quests", () => {
     for (const [id, points] of Object.entries(QUEST_POINTS)) {
-      expect(byId([], id).reward, id).toBe(`${points} pts`)
+      expect(byId([], id).reward, id).toBe(`${points} AVA`)
     }
   })
 
   it("shows the Convex points of the client quests that are live", () => {
-    expect(byId([], "connect-wallet").reward).toBe(`${CLIENT_QUEST_POINTS["connect-wallet"]} pts`)
+    expect(byId([], "connect-wallet").reward).toBe(`${CLIENT_QUEST_POINTS["connect-wallet"]} AVA`)
     expect(byId([], "connect-wallet")).toMatchObject({ status: "available", cta: "Connect Wallet" })
     expect(byId(["connect-wallet"], "connect-wallet")).toMatchObject({ status: "claimed", cta: "Earned" })
     expect(questHref("connect-wallet")).toBe("/portfolio")
@@ -27,17 +27,17 @@ describe("rewards quests", () => {
     expect(byId([], "review-risk-basics")).toMatchObject({
       status: "available",
       cta: "Read",
-      reward: `${CLIENT_QUEST_POINTS["review-risk-basics"]} pts`,
+      reward: `${CLIENT_QUEST_POINTS["review-risk-basics"]} AVA`,
     })
     expect(byId([], "favorite-market")).toMatchObject({
       status: "available",
       cta: "Pin",
-      reward: `${CLIENT_QUEST_POINTS["favorite-market"]} pts`,
+      reward: `${CLIENT_QUEST_POINTS["favorite-market"]} AVA`,
     })
     expect(byId([], "favorite-lend-market")).toMatchObject({
       status: "available",
       cta: "Pin",
-      reward: `${CLIENT_QUEST_POINTS["favorite-lend-market"]} pts`,
+      reward: `${CLIENT_QUEST_POINTS["favorite-lend-market"]} AVA`,
     })
     expect(byId(["favorite-market"], "favorite-market")).toMatchObject({ status: "claimed", cta: "Earned" })
     expect(questDialog("review-risk-basics")).toBe("primer")
@@ -76,9 +76,9 @@ describe("rewards quests", () => {
       expect(q.status, q.id).toBe("available")
       expect(Boolean(questHref(q.id)) !== Boolean(questDialog(q.id)), q.id).toBe(true)
       const points = QUEST_POINTS[q.id] ?? CLIENT_QUEST_POINTS[q.id] ?? REFERRAL_QUEST_POINTS[q.id]
-      expect(q.reward, q.id).toBe(`${points} pts`)
+      expect(q.reward, q.id).toBe(`${points} AVA`)
     }
-    expect(cards.some((q) => /AVA|Coming soon/.test(`${q.reward} ${q.cta}`))).toBe(false)
+    expect(cards.some((q) => /pts|Coming soon/.test(`${q.reward} ${q.cta}`))).toBe(false)
   })
 
   it("has the button labels and the Earned label translated in every locale", () => {
