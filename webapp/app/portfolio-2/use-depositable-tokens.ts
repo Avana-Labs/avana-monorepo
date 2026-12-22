@@ -38,7 +38,7 @@ export function joinDepositableTokens(
     if (market.status !== "active") continue
     const key = market.asset.symbol.toUpperCase()
     const current = bySymbol.get(key)
-    if (!current || market.totalApy > current.market.totalApy) bySymbol.set(key, { slug, market })
+    if (!current || market.supplyApy > current.market.supplyApy) bySymbol.set(key, { slug, market })
   }
   const totals = new Map<string, DepositableToken>()
   for (const row of rows) {
@@ -52,7 +52,9 @@ export function joinDepositableTokens(
       symbol: match.market.asset.symbol,
       balance: (current?.balance ?? 0) + row.amount,
       valueUsd: (current?.valueUsd ?? 0) + row.valueUsd,
-      apyPct: match.market.totalApy * 100,
+      // Supply APY, the rate My deposits, /lend and the deposit form show: totalApy added the rewards APR on top, so
+      // frxUSD read 4.99% deposited and 5.99% available (run 7).
+      apyPct: match.market.supplyApy * 100,
     })
   }
   return [...totals.values()]
