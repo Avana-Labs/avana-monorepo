@@ -156,20 +156,27 @@ export function validate(value: unknown, schema: Schema = releaseManifestSchema,
   return errors;
 }
 
-/** What the shape cannot say: each market names a listed integration, a pool has at most one market of each kind,
- * both markets of a pool share the LTV, and a Custom band lies inside the full range. */
+/** What the shape cannot say: each market names a listed integration and has its own id there, a pool has at most one
+ * Full range market, every market of a pool shares the LTV, and a band's lower tick is below its upper one. A pool may
+ * have several Custom range markets: one listed again with another width keeps its older market for the positions in
+ * it, and routes to the newest (RiskModule.marketsOf, the highest market id). */
 function crossChecks(m: ReleaseManifest): SchemaError[] {
   const errors: SchemaError[] = [];
   if (!Array.isArray(m?.markets) || !Array.isArray(m?.avana?.integrations)) return errors;
   const ids = new Set(m.avana.integrations.map((i) => i.integrationId));
   const byPool = new Map<string, { kind: string; ltvBps: number; i: number }[]>();
+  const byId = new Map<string, number>();
   m.markets.forEach((mk, i) => {
     if (!ids.has(mk.integrationId)) errors.push({ path: `$.markets[${i}].integrationId`, message: `names no integration in avana.integrations` });
     if (mk.bandLower >= mk.bandUpper) errors.push({ path: `$.markets[${i}].bandUpper`, message: "must be above bandLower" });
+    const id = `${mk.integrationId}:${mk.marketId}`;
+    const twin = byId.get(id);
+    if (twin !== undefined) errors.push({ path: `$.markets[${i}].marketId`, message: `integration ${mk.integrationId} already has market ${mk.marketId} (markets[${twin}])` });
+    else byId.set(id, i);
     const key = `${mk.integrationId}:${String(mk.pool).toLowerCase()}`;
     const list = byPool.get(key) ?? [];
     for (const o of list) {
-      if (o.kind === mk.kind) errors.push({ path: `$.markets[${i}].kind`, message: `pool ${mk.pool} already has a ${mk.kind} market (markets[${o.i}])` });
+      if (o.kind === mk.kind && mk.kind === "full-range") errors.push({ path: `$.markets[${i}].kind`, message: `pool ${mk.pool} already has a ${mk.kind} market (markets[${o.i}])` });
       if (o.ltvBps !== mk.ltvBps) errors.push({ path: `$.markets[${i}].ltvBps`, message: `differs from markets[${o.i}] of the same pool` });
     }
     list.push({ kind: mk.kind, ltvBps: mk.ltvBps, i });

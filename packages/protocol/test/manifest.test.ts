@@ -37,13 +37,25 @@ describe("release manifest schema", () => {
     expect(() => parseManifest(JSON.stringify({ ...sampleManifest(), schemaVersion: 1 }))).toThrow(/schemaVersion/);
   });
 
-  it("holds each pool to one Full range and one Custom range market with the same LTV", () => {
+  it("holds each pool to one Full range market and one LTV", () => {
     const m = structuredClone(sampleManifest()) as Record<string, any>;
     m.markets[1].kind = "full-range";
     m.markets[1].ltvBps = 8000;
     const paths = validate(m).map((e) => e.path);
     expect(paths).toContain("$.markets[1].kind");
     expect(paths).toContain("$.markets[1].ltvBps");
+  });
+
+  // S7-105: a pool listed again with another width keeps its older Custom range market beside the new one.
+  it("accepts a newer Custom range market beside the pool's older one, and refuses a market id listed twice", () => {
+    const m = structuredClone(sampleManifest()) as Record<string, any>;
+    m.markets.push({ ...structuredClone(m.markets[1]), marketId: "3", bandLower: -10, bandUpper: 10 });
+    expect(validate(m)).toEqual([]);
+    m.markets[2].marketId = "2";
+    expect(validate(m).map((e) => e.path)).toEqual(["$.markets[2].marketId"]);
+    m.markets[2].marketId = "3";
+    m.markets[2].ltvBps = m.markets[1].ltvBps - 100;
+    expect(validate(m).map((e) => e.path)).toEqual(["$.markets[2].ltvBps", "$.markets[2].ltvBps"]);
   });
 
   it("refuses a market of an unlisted integration, an inverted band and a pair of tokens that is not two", () => {
