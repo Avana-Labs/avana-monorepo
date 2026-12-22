@@ -18,6 +18,7 @@ import {
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
+import { canonicalPriceMap } from "@/app/lib/prices/canonical"
 import { purgeLegacyLocalSessionCaches } from "@sandbox/app/lib/safe-local-storage"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
 import { createIdleSaver, whenIdle } from "./idle"
@@ -26,6 +27,8 @@ export const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
 
 const STORAGE_KEY = "avana.sandbox.session.v1"
 const PRICE_REFRESH_MS = 10 * 60 * 1000
+/** A new session opens on the prices its page already shows, which the server may have cached earlier: live ones follow then. */
+const NEW_SESSION_REFRESH_MS = 60 * 1000
 
 let enginePromise: Promise<SandboxEngine> | null = null
 
@@ -40,7 +43,7 @@ const BOOT_IDLE_TIMEOUT_MS = 3_000
 /** Saving the session copies every table: it waits for changes to settle, then for an idle moment. */
 const PERSIST_DEBOUNCE_MS = 2_000
 const PERSIST_IDLE_TIMEOUT_MS = 2_000
-/** The first live-price refresh after boot reprices every pool: it waits for an idle moment too. */
+/** A restored session's first live-price refresh reprices every pool: it waits for an idle moment too. */
 const FIRST_REFRESH_IDLE_TIMEOUT_MS = 5_000
 
 /**
@@ -72,15 +75,52 @@ async function stockPriceRows(now: number) {
   return rows
 }
 
+/** The token prices the page was served with, as engine rows: the quotes `prices:refreshPrices` would fetch again. */
+async function pagePriceRows(page: Record<string, number>, now: number) {
+  const { TOKEN_LLAMA_IDS, isPlausibleTokenPrice, parseLlamaId } = await import("@sandbox/app/lib/sandbox-engine/prices")
+  return Object.entries(TOKEN_LLAMA_IDS).flatMap(([symbol, llamaId]) => {
+    const priceUsd = page[symbol.toLowerCase()]
+    if (priceUsd === undefined || !isPlausibleTokenPrice(symbol, priceUsd)) return []
+    return [
+      {
+        symbol,
+        llamaId,
+        ...parseLlamaId(llamaId),
+        priceUsd,
+        source: "defillama",
+        sourceUpdatedAt: now,
+        fetchedAt: now,
+        snapshotAt: now,
+        status: "fresh" as const,
+        updatedAt: now,
+      },
+    ]
+  })
+}
+
 /** Refresh crypto + stock quotes, then reprice every LP pool from its constituents. */
 async function refreshLivePrices(engine: SandboxEngine) {
+  await repriceFrom(engine, engine.runAction("prices:refreshPrices"), stockPriceRows(Date.now()))
+}
+
+type PriceRows = Awaited<ReturnType<typeof stockPriceRows>>
+
+async function repriceFrom(engine: SandboxEngine, tokens: Promise<unknown>, stocks: Promise<PriceRows>) {
   await Promise.allSettled([
-    engine.runAction("prices:refreshPrices"),
-    stockPriceRows(Date.now()).then((rows) =>
-      rows.length ? engine.runMutation("prices:upsertPrices", { rows }) : undefined,
-    ),
+    tokens,
+    stocks.then((rows) => (rows.length ? engine.runMutation("prices:upsertPrices", { rows }) : undefined)),
   ])
   await engine.runMutation("prices:refreshPoolLpPrices", {}).catch(() => undefined)
+}
+
+/**
+ * A new session's prices before its wallet is funded: the page's own for the tokens, so the wallet does not wait for
+ * them to be fetched a second time, and the stock quotes asked for while the engine was still loading.
+ */
+async function priceNewSession(engine: SandboxEngine, stocks: Promise<PriceRows>) {
+  const rows = await pagePriceRows(canonicalPriceMap(), Date.now())
+  if (rows.length === 0) return repriceFrom(engine, engine.runAction("prices:refreshPrices"), stocks)
+  return repriceFrom(engine, engine.runMutation("prices:upsertPrices", { rows }), stocks)
 }
 
 const withTimeout = (promise: Promise<unknown>, ms: number) =>
@@ -120,9 +160,12 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
   if (typeof window === "undefined") return Promise.reject(new Error("The sandbox engine runs in the browser"))
   if (enginePromise) return enginePromise
   const booting = (async () => {
+    const stored = readPersisted()
+    const stocks = stored ? null : stockPriceRows(Date.now())
+    // Its failure is handled where it is used, which may be seconds later.
+    stocks?.catch(() => undefined)
     await whenIdle(BOOT_IDLE_TIMEOUT_MS)
     purgeLegacyLocalSessionCaches()
-    const stored = readPersisted()
     const loadSeed = () =>
       import("@sandbox/app/lib/sandbox-data/engine-seed.json").then((m: any) => (m.default ?? m) as EngineSeed)
     // A returning tab restores its saved tables; only a new (or outdated) session needs the seed.
@@ -135,7 +178,8 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
       wallet: SANDBOX_WALLET,
       persisted,
       external: (path, args) => (isSnapshotPath(path) ? resolveSnapshotQuery(path, args) : undefined),
-      beforeClaim: (fresh) => withTimeout(refreshLivePrices(fresh), BOOT_PRICE_WAIT_MS).then(() => undefined),
+      beforeClaim: (fresh) =>
+        withTimeout(priceNewSession(fresh, stocks ?? stockPriceRows(Date.now())), BOOT_PRICE_WAIT_MS).then(() => undefined),
     })
 
     const saver = createIdleSaver(() => persist(engine, PERSIST_VERSION), PERSIST_DEBOUNCE_MS, PERSIST_IDLE_TIMEOUT_MS)
@@ -149,11 +193,14 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
 
     // Offline or upstream down: the seeded / last-known quotes stay in place.
     const refreshPrices = () => refreshLivePrices(engine).catch(() => undefined)
-    void whenIdle(FIRST_REFRESH_IDLE_TIMEOUT_MS).then(refreshPrices)
     // A hidden tab skips the refresh (no price or stock request while nobody looks); the next visible tick catches up.
-    window.setInterval(() => {
+    const refreshVisible = () => {
       if (document.visibilityState !== "hidden") void refreshPrices()
-    }, PRICE_REFRESH_MS)
+    }
+    // A new session was priced from the page while it booted: asking again at once only repriced every pool a second time.
+    if (persisted) void whenIdle(FIRST_REFRESH_IDLE_TIMEOUT_MS).then(refreshPrices)
+    else window.setTimeout(refreshVisible, NEW_SESSION_REFRESH_MS)
+    window.setInterval(refreshVisible, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     return engine
   })()
