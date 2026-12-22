@@ -128,7 +128,7 @@ export function UmbrellaPositions({
         <Button
           size="table"
           variant="table-primary"
-          className={ROW_BUTTON_CLASS}
+          className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
           onClick={() => entries[0] && onAction(entries[0].id, "stake")}
         >
           {t("Stake")}
@@ -361,7 +361,8 @@ function UmbrellaPositionRow({
           <Button
             size="table"
             variant="table-secondary"
-            className={ROW_BUTTON_CLASS}
+            // Below lg the pinned bar's Manage holds Claim: no second button in the row (run 7, 768px).
+            className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
             disabled={!position.rewards.some((reward) => reward.amount > 0n)}
             onClick={() => onAction(entry.id, "claim")}
           >
