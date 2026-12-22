@@ -7,7 +7,7 @@ import { useUmbrella, type UmbrellaEntry } from "@/app/lib/umbrella/session"
 import { ROW_BUTTON_CLASS, STAT_LABEL_CLASS, LIST_TEXT_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { tokenAmount } from "./format"
+import { tokenFigure } from "./format"
 
 /** The row's two buttons, each across half of the card. */
 const BUTTON_CLASS = cn(ROW_BUTTON_CLASS, "w-full")
@@ -45,7 +45,7 @@ export function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
             topic={t("Supplied, not staked")}
           />
         </span>
-        <span className={LIST_TEXT_NUMERIC_CLASS}>{tokenAmount(idle, market.decimals, market.symbol)}</span>
+        <span className={LIST_TEXT_NUMERIC_CLASS}>{tokenFigure(idle, market.decimals, market.symbol)}</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Button

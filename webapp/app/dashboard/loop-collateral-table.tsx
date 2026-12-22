@@ -307,7 +307,7 @@ function LoopCell({ row }: { row: DashboardLoopRow }) {
         <span className="min-w-0">
           <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>{loopPairLabel(row.market)}</span>
           <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>
-            {row.position.leverage.toFixed(2)}x {t("leverage")}
+            {fixedDigits(row.position.leverage, 2)}x {t("leverage")}
           </span>
         </span>
       </div>

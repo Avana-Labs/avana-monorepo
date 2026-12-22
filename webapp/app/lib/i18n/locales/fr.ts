@@ -1468,7 +1468,12 @@ const dict: TranslationDictionary = {
   "Your Portfolio": "Votre portefeuille",
   "{count} positions": "{count} positions",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} atteint",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1J",
+  "1W": "1S",
+  "1M": "1M",
+  "3M": "3M",
+  "1Y": "1A",
   ALLOCATION: "ALLOCATION",
   Allocation: "Répartition",
   CF: "CF",

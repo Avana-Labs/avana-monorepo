@@ -1,9 +1,12 @@
 import { connection } from "next/server"
+import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { compactHeroFeeds } from "@/app/lib/chart-feeds/compact"
 import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
@@ -57,7 +60,12 @@ export default async function MarketDetailPage({ params }: PageProps) {
     detailPromise,
     fetchBorrowPage().catch(() => null),
   ])
-  if (!detailRaw) notFound()
+  if (!detailRaw) {
+    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
+    const elsewhere = await networkOfMissingMarket(marketId)
+    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    notFound()
+  }
   const bands = await fetchCollateralBands(slug, { docs, borrow })
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
@@ -69,7 +77,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
         docs,
       ).find((row) => row.id === slug)
     : undefined
-  const detailWithFeeds = { ...detail, ...feeds, ...(poolRow ? { row: { ...detail.row, ...poolRow } } : {}) }
+  const pageDetail = poolRow ? { ...detail, row: { ...detail.row, ...poolRow } } : detail
   const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`
   return (
     <PageTransition>
@@ -89,7 +97,13 @@ export default async function MarketDetailPage({ params }: PageProps) {
             buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
           ]}
         />
-        <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} bandSlugs={bandSlugs} />
+        {/* The chart history goes over once, as numbers; the shell builds each range back (chart-feeds/compact.ts). */}
+        <BorrowMarketDetailClientShell
+          detail={pageDetail}
+          heroFeeds={compactHeroFeeds(feeds)}
+          bands={bands}
+          bandSlugs={bandSlugs}
+        />
       </>
     </PageTransition>
   )

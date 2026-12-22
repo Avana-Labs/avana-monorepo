@@ -1,9 +1,18 @@
 "use client"
 
 import type { ReactNode } from "react"
+import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
-import { getCompactNumbers, setActiveCurrency, setActiveLocale, setCompactNumbers } from "@/app/lib/currency/active-rate"
+import { writeLanguageCookie } from "@/app/lib/i18n/language-cookie"
+import { isLocaleSettled, loadLocale } from "@/app/lib/i18n/locale-loader"
+import {
+  getCompactNumbers,
+  registerServerLocaleReader,
+  setActiveCurrency,
+  setActiveLocale,
+  setCompactNumbers,
+} from "@/app/lib/currency/active-rate"
 import { getAppSettings, subscribeAppSettings } from "@/app/lib/settings/app-settings"
 import { applyCachedLiveRates, fetchLiveRates } from "@/app/lib/currency/exchange-rates"
 import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
@@ -67,12 +76,52 @@ type AmountDisplayPreferences = Pick<
 >
 type LocaleDisplayPreferences = Omit<DisplayPreferencesContextValue, keyof AmountDisplayPreferences>
 
+/**
+ * React's `use`, which waits for a promise during render. The app runs on the React that Next ships, which has it; the
+ * installed React 18 (its types, and the unit tests) does not, so it is read off the module and may be absent.
+ */
+const reactUse = (ReactRuntime as unknown as { use?: <T>(promise: Promise<T>) => T }).use
+
+/**
+ * The page's locale for the server's number and date formatters (currency/active-rate.ts `getActiveLocale`). React
+ * sets a context's current value as it renders each page, and restores it when it moves to another page's work, so the
+ * formatters read the language of the page being rendered even with several visitors' pages in flight. The server
+ * renderer keeps it in `_currentValue2` (it runs as React's secondary renderer); `_currentValue` covers a server
+ * renderer that runs as the primary one. Off the server nothing reads it.
+ */
+const ServerLocaleContext = createContext<string | null>(null)
+registerServerLocaleReader(() => {
+  const context = ServerLocaleContext as unknown as { _currentValue?: string | null; _currentValue2?: string | null }
+  return context._currentValue2 ?? context._currentValue
+})
+
 const AmountDisplayPreferencesContext = createContext<AmountDisplayPreferences | null>(null)
 const LocaleDisplayPreferencesContext = createContext<LocaleDisplayPreferences | null>(null)
 
-export function DisplayPreferencesProvider({ children }: { children: ReactNode }) {
+/**
+ * `initialLanguage` is the language the server read from the language cookie (lib/i18n/language-cookie.ts). With it
+ * the first HTML is already in that language, words and digits, and the browser hydrates the same page; without it
+ * the page starts in English and switches once the stored choice is read.
+ */
+export function DisplayPreferencesProvider({
+  children,
+  initialLanguage = "EN",
+}: {
+  children: ReactNode
+  initialLanguage?: LanguageCode
+}) {
   const [showDollarAmounts, setShowDollarAmountsState] = useState(true)
-  const [language, setLanguageState] = useState<LanguageCode>("EN")
+  // Point the shared number formatters at the page's language before any child formats a figure, on the server and
+  // in the browser alike, so the two renders agree.
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    setActiveLocale(initialLanguage)
+    return initialLanguage
+  })
+  // The server renders many viewers from one process: name this page's language again on every server render.
+  if (typeof window === "undefined") setActiveLocale(language)
+  // The server-rendered language's words must be in memory before its page renders or hydrates: wait for them here
+  // (the server's import, or the download locale-loader started as it loaded) instead of hydrating in English.
+  if (!isLocaleSettled(initialLanguage) && typeof reactUse === "function") reactUse(loadLocale(initialLanguage))
   const [currency, setCurrencyState] = useState<CurrencyCode>("USD")
   const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)
@@ -100,6 +149,9 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
         ? "ZH"
         : storedLanguage
     if (migratedLanguage && LANGUAGE_OPTIONS.some((option) => option.code === migratedLanguage)) {
+      // The formatters first, as for the currency below: the re-render this state change starts must already format
+      // in the stored language, or figures built in it keep English digits beside the ones built later.
+      setActiveLocale(migratedLanguage as LanguageCode)
       setLanguageState(migratedLanguage as LanguageCode)
     }
     // Apply any cached live rates before pinning the active rate, so a repeat
@@ -167,6 +219,8 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     }
 
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+    // The server's copy, so the next page is rendered in this language from its first HTML.
+    writeLanguageCookie(language)
   }, [hydrated, language])
 
   // Keep the document language attribute in sync so the browser (and assistive
@@ -178,9 +232,9 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   useEffect(() => {
     document.documentElement.lang = LANGUAGE_HTML_LANG[language] ?? "en"
     document.documentElement.dir = isRtlLanguage(language) ? "rtl" : "ltr"
-    // Point the shared number formatters at this locale so currency/amount grouping and decimal
-    // separators follow the selected language (client-only; SSR stays en-US).
-    setActiveLocale(language)
+    // The shared number formatters are not set here: every change of language sets them before the render that shows
+    // it. Setting them from this effect put them back to the previous language (this effect's own, read when it was
+    // created) right after the stored choice was applied, so the page it then rendered kept English digits.
   }, [language])
 
   useEffect(() => {
@@ -212,6 +266,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
             : event.newValue
         if (!LANGUAGE_OPTIONS.some((option) => option.code === migratedLanguage)) return
         const next = migratedLanguage as LanguageCode
+        setActiveLocale(next)
         setLanguageState((current) => (current === next ? current : next))
         return
       }
@@ -238,6 +293,8 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   }, [])
 
   const setLanguage = useCallback((value: LanguageCode) => {
+    // Sync the shared formatters' locale before the state-driven re-render, as setCurrency does for the rate.
+    setActiveLocale(value)
     setLanguageState(value)
   }, [])
 
@@ -268,11 +325,13 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   )
 
   return (
-    <AmountDisplayPreferencesContext.Provider value={amountValue}>
-      <LocaleDisplayPreferencesContext.Provider value={localeValue}>
-        {children}
-      </LocaleDisplayPreferencesContext.Provider>
-    </AmountDisplayPreferencesContext.Provider>
+    <ServerLocaleContext.Provider value={LANGUAGE_HTML_LANG[language] ?? "en-US"}>
+      <AmountDisplayPreferencesContext.Provider value={amountValue}>
+        <LocaleDisplayPreferencesContext.Provider value={localeValue}>
+          {children}
+        </LocaleDisplayPreferencesContext.Provider>
+      </AmountDisplayPreferencesContext.Provider>
+    </ServerLocaleContext.Provider>
   )
 }
 

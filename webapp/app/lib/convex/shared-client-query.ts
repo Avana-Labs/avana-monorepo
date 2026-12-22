@@ -41,6 +41,16 @@ export function useSharedQuery<Query extends QueryRef>(
   return useSyncExternalStore(subscribe, read, () => undefined)
 }
 
+/** One answer from the shared client, not a subscription; undefined without a client. */
+export async function sharedQueryOnce<Query extends QueryRef>(
+  query: Query,
+  args: FunctionArgs<Query>,
+): Promise<FunctionReturnType<Query> | undefined> {
+  const client = getSiweConvexClient()
+  if (!client) return undefined
+  return client.query(query, args)
+}
+
 export async function sharedMutation<Mutation extends FunctionReference<"mutation">>(
   mutation: Mutation,
   args: FunctionArgs<Mutation>,

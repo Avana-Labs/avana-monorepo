@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 import { useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
+import { setActiveLocale } from "@/app/lib/currency/active-rate"
 import {
   convertFromUsd,
   currencyContext,
@@ -37,6 +38,8 @@ type CurrencyFormatter = {
 export function useCurrency(): CurrencyFormatter {
   const preferences = useOptionalLocaleDisplayPreferences()
   const currency = preferences?.currency ?? "USD"
+  // On the server, name this request's language again for the formatters below (see active-rate.ts).
+  if (typeof window === "undefined" && preferences) setActiveLocale(preferences.language)
   // Recompute when live FX rates are (re)applied, not just on a currency switch.
   const ratesVersion = preferences?.ratesVersion ?? 0
   return useMemo(() => {

@@ -1,6 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { HoverActionGroup } from "@/app/components/market-table-primitives"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
@@ -333,7 +334,7 @@ export function LpHealthCell({ healthFactor }: { healthFactor: number | null }) 
 
 /** A percentage to at most one decimal ("72%", "79.5%"), or a dash where the figure is unknown. */
 export const shortPct = (value: number | null | undefined) =>
-  value == null || !Number.isFinite(value) ? "—" : `${Number(value.toFixed(1))}%`
+  value == null || !Number.isFinite(value) ? "—" : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
 
 /**
  * The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage
@@ -418,8 +419,8 @@ export const netClass = (netPct: number | null) =>
 /** A signed percentage with a true minus ("+1.32%", "−0.84%"). */
 export function signedPct(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—"
-  const body = Math.abs(value).toFixed(2)
-  if (Number(body) === 0) return "0.00%"
+  if (Number(Math.abs(value).toFixed(2)) === 0) return `${fixedDigits(0, 2)}%`
+  const body = fixedDigits(Math.abs(value), 2)
   return `${value > 0 ? "+" : "\u2212"}${body}%`
 }
 

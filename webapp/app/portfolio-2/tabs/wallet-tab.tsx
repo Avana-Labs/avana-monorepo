@@ -287,7 +287,7 @@ const TokenRow = memo(function TokenRow({
         </span>
       }
       cells={[
-        <AccountFigure key="balance" value={m(formatTokenAmount(row.amount))} />,
+        <AccountFigure key="balance" value={m(formatTokenAmount(row.amount, undefined, { display: true }))} />,
         <div key="value">
           {row.priceUnavailable ? (
             // A failed or zero feed: the token's value is unknown, never "$0.00".

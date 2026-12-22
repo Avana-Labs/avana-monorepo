@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { useConvexAuth, useQuery } from "convex/react"
+import { useConvexAuth } from "convex/react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import type { ChartValueFormat } from "@/app/components/charts/types"
@@ -9,11 +9,13 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitText } from "@/app/lib/ui/fit-text"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartRangeOption } from "@/app/components/charts/types"
@@ -57,7 +59,7 @@ function useDisplayNameWithConvex(): DisplayName {
   const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
   const asked = isAuthenticated && Boolean(walletId)
-  const profile = useQuery(api.wallet.profiles.getMine, asked ? {} : "skip") as
+  const profile = useTabRead(api.wallet.profiles.getMine, asked ? {} : "skip") as
     | { preferences?: { name?: string } }
     | null
     | undefined
@@ -296,6 +298,27 @@ export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; labe
   return rows.filter((row) => kept.has(row.id))
 }
 
+const SUMMARY_LABELS: Record<Exclude<SummaryRowId, "lpBorrowUsd">, string> = {
+  suppliedUsd: "Supplied",
+  pledgedUsd: "Pledged",
+  stakedUsd: "Staked",
+  borrowedUsd: "Borrowed",
+  availableToBorrowUsd: "Available to borrow",
+}
+
+/**
+ * The summary's frame while the figures load. Its rows are not known yet, so it holds the ones the wallet will most
+ * likely fill: all five in the Sandbox (every first visit opens the starter wallet, which fills them), and the three
+ * every wallet shows on a network. The frame used to follow the half-loaded figures: it grew from three rows to five
+ * as they arrived and pushed the chart, For you and the tabs down a phone (a layout shift on every first visit).
+ */
+export function pendingSummaryRows(sandbox: boolean): { id: SummaryRowId; label: string; usd: number }[] {
+  const ids = sandbox
+    ? (["suppliedUsd", "pledgedUsd", "stakedUsd", "borrowedUsd", "availableToBorrowUsd"] as const)
+    : (["suppliedUsd", "borrowedUsd", "availableToBorrowUsd"] as const)
+  return ids.map((id) => ({ id, label: SUMMARY_LABELS[id], usd: 0 }))
+}
+
 /** One figure of the summary: its label on the left, its value on the right, as Aave Pro's home lists them. */
 function SummaryRow({ label, value, pending = false }: { label: string; value: string; pending?: boolean }) {
   return (
@@ -327,7 +350,8 @@ function PortfolioHeroSummary({
 }) {
   const { t } = useTranslation()
   const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
-  const rows = summaryRows(figures)
+  const sandbox = useIsSandbox()
+  const rows = pending ? pendingSummaryRows(sandbox) : summaryRows(figures)
   return (
     <div className="mt-5" data-testid="portfolio2-hero-summary">
       <dl className={cn("mb-0 border-t border-border pt-4", rows.length > 4 ? "space-y-1" : "space-y-2.5")}>

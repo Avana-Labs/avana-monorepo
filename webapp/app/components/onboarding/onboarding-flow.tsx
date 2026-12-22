@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useMutation, useQuery } from "convex/react"
+import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -157,7 +158,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
   // Read from the click on: before it the card asks nothing.
-  const profile = useQuery(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
+  const profile = useTabRead(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
     { preferences?: WalletPreferences } | null | undefined
   const [question, setQuestion] = useState<QuestionStep | null>(null)
   const [answers, setAnswers] = useState<LpGreeting>({})

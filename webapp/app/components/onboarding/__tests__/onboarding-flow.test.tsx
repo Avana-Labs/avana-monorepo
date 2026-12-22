@@ -39,6 +39,8 @@ let profile: { preferences?: { name?: string; dexSources?: string[] } } | null |
 const profileReads: unknown[] = []
 const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("convex/react", () => ({
   useMutation: (ref: { fn: () => unknown }) => {
     const name = String(ref?.fn?.() ?? "")

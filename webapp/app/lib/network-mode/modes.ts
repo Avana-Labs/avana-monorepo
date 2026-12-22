@@ -141,6 +141,17 @@ export function isSandboxMode(id: NetworkModeId): boolean {
  * Market detail and action routes name a market of one deployment, and a receipt names a transaction on one
  * network: a switch from one of these leaves the page (a market for its product's list, a receipt for the Portfolio).
  */
+/** How each chain mode's market addresses begin, as services/convex names them (`chainSlug`, convex/lib/format.ts). */
+const MARKET_SLUG_PREFIXES: ReadonlyArray<readonly [string, NetworkModeId]> = [
+  ["base-sepolia-", "base-sepolia"],
+  ["sepolia-", "ethereum-sepolia"],
+]
+
+/** The chain mode a market address belongs to, read from its chain prefix. Null for a Sandbox market or any other. */
+export function networkModeOfMarketSlug(slug: string): NetworkModeId | null {
+  return MARKET_SLUG_PREFIXES.find(([prefix]) => slug.startsWith(prefix))?.[1] ?? null
+}
+
 const MODE_SCOPED_ROUTES = [
   "/actions/",
   "/borrow/assets/",

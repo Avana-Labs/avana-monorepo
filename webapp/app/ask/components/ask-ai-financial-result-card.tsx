@@ -5,6 +5,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
+import { formatDate } from "@/app/lib/format"
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -150,7 +151,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
         </div>
       ) : null}
       {result.asOf ? (
-        <p className="mt-3 text-xs text-muted-foreground">As of {new Date(result.asOf).toLocaleString()}</p>
+        <p className="mt-3 text-xs text-muted-foreground">As of {formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" })}</p>
       ) : null}
     </section>
   )

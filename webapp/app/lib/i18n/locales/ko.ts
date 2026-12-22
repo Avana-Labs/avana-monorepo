@@ -1188,7 +1188,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "포지션 {count}개",
   "{count} rewards": "리워드 {count}개",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} 달성",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1일",
+  "1W": "1주",
+  "1M": "1개월",
+  "3M": "3개월",
+  "1Y": "1년",
   "30 Days": "30일",
   "90 Days": "90일",
   "A position is near liquidation (health factor {hf}).": "포지션이 청산에 가까워졌습니다 (헬스 팩터 {hf}).",

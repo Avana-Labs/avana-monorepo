@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
-import { requiresOnboarding } from "@/app/lib/route-access"
+import { requiresOnboarding, requiresWallet } from "@/app/lib/route-access"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -24,6 +24,7 @@ const SignedInOnboardingGate = dynamic(() =>
 )
 // The same for the guest's first page: only a guest on a gated route sees it, server-rendered as before.
 const GuestOnboardingFlow = dynamic(() => import("./guest-onboarding-flow").then((mod) => mod.GuestOnboardingFlow))
+const GuestOnboardingPage = dynamic(() => import("./guest-onboarding-flow").then((mod) => mod.GuestOnboardingPage))
 
 // Content-only shell for the gate's focused states (onboarding / error). The
 // persistent site header + frame are rendered above the gate, so this only
@@ -121,6 +122,8 @@ export function OnboardingGate({
       </TransactAccessContext.Provider>
     )
   }
+  // Portfolio and Umbrella have nothing to show without a wallet: a guest gets /onboarding's card in their place.
+  if ((!isSignedIn || !authedWallet) && requiresWallet(pathname)) return <GuestOnboardingPage />
   // Guests browse every open route with live, unauthenticated market data; the action CTA
   // (not this gate) sends them to onboarding when they try to transact.
   if (!isSignedIn && !onboardingRoute)

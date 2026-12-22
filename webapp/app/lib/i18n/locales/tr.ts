@@ -1203,7 +1203,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} pozisyon",
   "{count} rewards": "{count} ödül",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} tamamlandı",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1G",
+  "1W": "1H",
+  "1M": "1A",
+  "3M": "3A",
+  "1Y": "1Y",
   "30 Days": "30 Gün",
   "90 Days": "90 Gün",
   "A position is near liquidation (health factor {hf}).": "Bir pozisyon likidasyona yakın (sağlık faktörü {hf}).",

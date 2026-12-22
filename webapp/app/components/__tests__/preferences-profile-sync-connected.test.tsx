@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react"
 import { DisplayPreferencesProvider, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { ThemeProvider, useTheme } from "@/app/components/theme-provider"
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("@/app/lib/currency/exchange-rates", () => ({
   applyCachedLiveRates: vi.fn(),
   fetchLiveRates: vi.fn(async () => false),

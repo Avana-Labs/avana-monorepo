@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { EDGE_QUERIES, edgeQueryUrl } from "./edge-queries"
 import { usePublicRead } from "./public-reads"
+import { tabPartOf, useTabRead } from "./tab-state"
 
 /** Answers already fetched in this tab, so a second component asking the same read paints at once. */
 const edgeAnswers = new Map<string, unknown>()
@@ -44,7 +45,9 @@ export function useFastQuery<Query extends FunctionReference<"query">>(
   const name = getFunctionName(query)
   const published = usePublicRead(name, args === "skip" || sandbox ? null : (args as Record<string, unknown>))
   const fromEdge = published !== null && published.status !== "failed"
-  const subscribed = useQuery(query, (fromEdge ? "skip" : args) as never) as FunctionReturnType<Query> | undefined
+  // The tab's personal reads come from its one personal query (tab-state.ts); which one a call site reads never changes.
+  const subscribe = (tabPartOf(query) ? useTabRead : useQuery) as typeof useTabRead
+  const subscribed = subscribe(query, (fromEdge ? "skip" : args) as never) as FunctionReturnType<Query> | undefined
   const copy = published && published.status !== "loading" ? (published.value as FunctionReturnType<Query> | undefined) : undefined
   const live = fromEdge ? copy : (subscribed ?? copy)
   const kept = useDeviceCopy(persist && args !== "skip" ? `${getFunctionName(query)}:${args === "skip" ? "" : JSON.stringify(args)}` : null, args === "skip" ? undefined : live)

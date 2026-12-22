@@ -7,6 +7,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 import type { BorrowPoolRow, DexGroup } from "@/app/lib/borrow-market-rows"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { ActionIcon } from "@/app/components/action-icon"
+import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { COLLATERAL_TABLE_LAYOUT, CollateralPoolsTable } from "../collateral-pools-table"
 
 afterEach(() => cleanup())
@@ -46,15 +47,18 @@ const groups = [
 
 const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups) {
+function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connected = true) {
   const view = render(
-    <CollateralPoolsTable
-      groups={shown}
-      borrowAssetsBySpoke={{}}
-      onViewMarket={onViewMarket}
-      onUseAsCollateral={vi.fn()}
-      onBorrowAsset={vi.fn()}
-    />,
+    asViewer(
+      <CollateralPoolsTable
+        groups={shown}
+        borrowAssetsBySpoke={{}}
+        onViewMarket={onViewMarket}
+        onUseAsCollateral={vi.fn()}
+        onBorrowAsset={vi.fn()}
+      />,
+      connected,
+    ),
   )
   const table = view.container.querySelector("table")
   if (!table) throw new Error("no table")
@@ -134,6 +138,17 @@ describe("Collateral table on phones", () => {
 })
 
 // The list tables' row buttons read as one split button: the action's icon, then its label.
+// Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+describe("Collateral table without a wallet", () => {
+  it("drops the Wallet balance column, header and cells, and spans the rest", () => {
+    const { table } = renderTable(vi.fn(), groups, false)
+    expect(table.querySelector("thead")!.textContent).not.toContain("Wallet balance")
+    expect(table.querySelectorAll("thead th")).toHaveLength(7)
+    expect(table.querySelectorAll("tbody tr:first-child td")).toHaveLength(7)
+    expect(table.querySelectorAll("colgroup col")).toHaveLength(7)
+  })
+})
+
 describe("Collateral table's row button", () => {
   it("ends the row on Pledge, its pledge icon first, named Pledge alone", () => {
     const { table } = renderTable()

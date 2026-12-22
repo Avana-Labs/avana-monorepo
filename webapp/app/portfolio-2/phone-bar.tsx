@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import { MobileDetailActionBar } from "@/app/components/detail-page-primitives"
 import { PhoneActionPair } from "@/app/components/phone-action-pair"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import type { BorrowSpokeGroup } from "./borrow-groups"
 import { portfolioPhoneBar, type PhoneBarInput, type PortfolioTabId } from "./phone-bar-model"
@@ -20,13 +21,28 @@ export type PortfolioPhoneBarProps = {
   deposits: readonly string[]
   /** The Lend markets a wallet token can be deposited in. */
   depositable: readonly string[]
+  /**
+   * The wallet is still loading and will most likely bring a second action (the Sandbox's starter wallet always does):
+   * the bar keeps that button's place until it lands. The first paint's one full-width button halved when the second
+   * came in, and its icon and label jumped to the left.
+   */
+  holdSecond?: boolean
 }
 
 /**
  * The Portfolio's one phone bar: the detail pages' own pinned bar (MobileDetailActionBar) and two buttons
  * (PhoneActionPair), for the open tab. Below md only, where the tabs draw their phone lists, whose rows carry no button.
  */
-export function PortfolioPhoneBar({ tab, borrowGroups, pledgeable, loops, loopable, deposits, depositable }: PortfolioPhoneBarProps) {
+export function PortfolioPhoneBar({
+  tab,
+  borrowGroups,
+  pledgeable,
+  loops,
+  loopable,
+  deposits,
+  depositable,
+  holdSecond = false,
+}: PortfolioPhoneBarProps) {
   const input = useMemo<PhoneBarInput>(
     () => ({
       accounts: borrowGroups.flatMap((group) =>
@@ -47,11 +63,17 @@ export function PortfolioPhoneBar({ tab, borrowGroups, pledgeable, loops, loopab
     [borrowGroups, depositable, deposits, loopable, loops, pledgeable],
   )
   const bar = portfolioPhoneBar(tab, input)
+  const placeholder = holdSecond && bar.more.length === 0
   return (
     <div className="md:hidden" data-testid="portfolio2-phone-bar">
       {/* Keyed by tab: a Manage sheet left open never follows the visitor to another tab. */}
-      <MobileDetailActionBar key={tab} className={bar.more.length > 0 ? "grid grid-cols-2 gap-3" : "grid grid-cols-1"}>
+      <MobileDetailActionBar
+        key={tab}
+        className={bar.more.length > 0 || placeholder ? "grid grid-cols-2 gap-3" : "grid grid-cols-1"}
+      >
         <PhoneActionPair main={bar.main} more={bar.more} />
+        {/* The second button's own box (the 48px CTA, its corners). */}
+        {placeholder ? <Skeleton data-testid="portfolio2-phone-bar-pending" className="h-12 rounded-radius-xl" /> : null}
       </MobileDetailActionBar>
     </div>
   )

@@ -35,6 +35,8 @@ const count = vi.hoisted(() => (key: string) => {
   node.reads.push(key)
   node.windows.add(Math.floor(performance.now() / 16))
 })
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({
     getBlockNumber: async () => {

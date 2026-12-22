@@ -9,7 +9,7 @@ import { readAddresses, readAllocationForAsset, readContent, readInterestRateMod
 import { readMarketSnapshot, readRecentTransactions, readSupplyBorrow } from "./markets.ts";
 import { loadDetailWorld } from "./detailWorld.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
-import { readPoolKeyStats } from "./lib/poolKeyStats.ts";
+import { type PoolKeyStats, readPoolKeyStats } from "./lib/poolKeyStats.ts";
 import { readRiskModuleFactors, withRiskModule } from "./lib/riskModule.ts";
 
 const args = { slug: v.string() };
@@ -39,15 +39,17 @@ export const getBorrowPoolDetail = query({
   handler: async (ctx, { slug }) => {
     const w = await loadDetailWorld(ctx, "pool", slug);
     const market = await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
-    const keyStats = w.markets[0] ? await readPoolKeyStats(ctx, w, w.markets[0]) : null;
+    const pairStats = w.markets[0] ? await readPoolKeyStats(ctx, w, w.markets[0]) : null;
+    // The grid is the pair's; the Risk Module's depth row reads the opened pool's own debt against its own liquidity.
+    const { poolBorrowedUsd, ...keyStats } = pairStats ?? { poolBorrowedUsd: 0 };
     return {
       snapshot: await readMarketSnapshot(ctx, w, "pool", slug),
       /** The pool's current price and tick, and per band market its pledged positions, TVL and range (lib/poolBands.ts). */
       bands: market ? await readPoolBands(ctx, market) : null,
-      /** The Key Statistics grid over the pool's band markets: pool TVL, 24 h fee APR, pledged, borrowed, cap used (lib/poolKeyStats.ts). */
-      keyStats,
+      /** The Key Statistics grid over the pair's band markets: pool TVL, 24 h fee APR, pledged, borrowed, cap used (lib/poolKeyStats.ts). */
+      keyStats: pairStats ? (keyStats as PoolKeyStats) : null,
       transactions: await readRecentTransactions(ctx, w, "pool", slug),
-      risk: withRiskModule(await readRiskScored(ctx, w, "pool", slug), await readRiskModuleFactors(ctx, w, "pool", slug, keyStats)),
+      risk: withRiskModule(await readRiskScored(ctx, w, "pool", slug), await readRiskModuleFactors(ctx, w, "pool", slug, pairStats ? { poolTvlUsd: pairStats.poolTvlUsd, borrowedUsd: poolBorrowedUsd } : null)),
       content: await readContent(ctx, w, "pool", slug),
       riskParameters: readRiskParameters(w, "pool", slug),
       poolBorrowables: readPoolBorrowables(w, slug),

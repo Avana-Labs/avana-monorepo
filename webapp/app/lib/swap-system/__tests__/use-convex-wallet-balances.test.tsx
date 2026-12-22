@@ -2,6 +2,8 @@ import { renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const { useQuery, rpc } = vi.hoisted(() => ({ useQuery: vi.fn(() => undefined), rpc: { set: true } }))
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("convex/react", () => ({ useQuery }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/chain/public-client", () => ({

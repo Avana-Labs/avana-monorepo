@@ -10,6 +10,7 @@ import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
@@ -21,6 +22,7 @@ import { tokenDisplayName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
@@ -99,13 +101,24 @@ const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 export const LOOP_COLUMN_CLASS = {
   // From lg every column has a measured width, so no auto column soaks up the spare room (a ~150px hole opened
   // between Borrowable and Max multiple). Collateral gets the most, as the pair name plus CF is the widest content.
-  collateral: "sm:w-[34%] md:w-[30%] lg:w-[22%]",
-  deposit: "hidden lg:table-column lg:w-[12%]",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[16%]",
-  leverage: "hidden sm:table-column lg:w-[11%]",
+  // Utilization's column shows from md, with its cells: hidden until xl, its ring sat under the Loop button at 1024.
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-[21%] xl:w-[22%]",
+  deposit: "hidden lg:table-column lg:w-[11%] xl:w-[12%]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[15%]",
+  leverage: "hidden sm:table-column lg:w-[10%] xl:w-[11%]",
   netApy: "w-[116px] sm:w-auto lg:w-[10%]",
-  utilization: "hidden xl:table-column xl:w-[13%]",
+  utilization: "hidden md:table-column lg:w-[12%]",
   action: "hidden lg:table-column lg:w-[150px]",
+} as const
+
+/** A guest's columns: no Your deposit, and its share goes to the pair and the figures, so the row still fills to Loop. */
+export const LOOP_GUEST_COLUMN_CLASS = {
+  ...LOOP_COLUMN_CLASS,
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-[25%] xl:w-[26%]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[18%]",
+  leverage: "hidden sm:table-column lg:w-[12%] xl:w-[13%]",
+  netApy: "w-[116px] sm:w-auto lg:w-[12%]",
+  utilization: "hidden md:table-column lg:w-[12%] xl:w-[13%]",
 } as const
 
 /** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
@@ -137,6 +150,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     if (isLoopCategory(categoryParam)) setTab(categoryParam)
   }, [categoryParam])
   const [search, setSearch] = React.useState("")
+  // Your deposit shows only to a connected wallet: a guest browsing the loops sees no empty column.
+  const connected = useWalletConnected()
+  const columns = connected ? LOOP_COLUMN_CLASS : LOOP_GUEST_COLUMN_CLASS
   const [chain, setChain] = React.useState("all")
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
@@ -338,13 +354,13 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                   longer header. Phones drop the Debt and Leverage columns: the debt token moves under the pair
                   name and the leverage under the Net APY, whose column is sized to its "Net APY · Leverage"
                   header (M1). */}
-              <col className={LOOP_COLUMN_CLASS.collateral} />
-              <col className={LOOP_COLUMN_CLASS.deposit} />
-              <col className={LOOP_COLUMN_CLASS.debt} />
-              <col className={LOOP_COLUMN_CLASS.leverage} />
-              <col className={LOOP_COLUMN_CLASS.netApy} />
-              <col className={LOOP_COLUMN_CLASS.utilization} />
-              <col className={LOOP_COLUMN_CLASS.action} />
+              <col className={columns.collateral} />
+              {connected ? <col className={columns.deposit} /> : null}
+              <col className={columns.debt} />
+              <col className={columns.leverage} />
+              <col className={columns.netApy} />
+              <col className={columns.utilization} />
+              <col className={columns.action} />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
@@ -374,7 +390,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                     </span>
                   </span>
                 </th>
-                <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th>
+                {connected ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
                 {header("asset", t("Borrowable"), "hidden sm:table-cell")}
                 {header("leverage", t("Max multiple"), "hidden text-right sm:table-cell lg:text-left")}
                 {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
@@ -406,7 +422,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </thead>
             <tbody>
               {visibleRows.map((row, index) => (
-                <LoopTableRow key={row.href} row={row} index={index} phoneFigure={phoneFigure} />
+                <LoopTableRow key={row.href} row={row} index={index} phoneFigure={phoneFigure} connected={connected} />
               ))}
             </tbody>
           </table>
@@ -429,10 +445,12 @@ const LoopTableRow = React.memo(function LoopTableRow({
   row,
   index,
   phoneFigure,
+  connected,
 }: {
   row: LoopRow
   index: number
   phoneFigure: LoopPhoneFigure
+  connected: boolean
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -519,7 +537,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
-    <td className="hidden p-0 lg:table-cell">{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td>
+    {connected ? <td className="hidden p-0 lg:table-cell">{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
     <td className="hidden p-0 sm:table-cell">
       {cell(
         // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
@@ -532,7 +550,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums sm:table-cell lg:text-left">
-      {cell(row.partnerRewards ?? "—", "justify-end lg:justify-start")}
+      {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
     <td className="p-0 text-right tabular-nums lg:text-left">
       {cell(
@@ -541,15 +559,15 @@ const LoopTableRow = React.memo(function LoopTableRow({
             phoneFigure === "utilization" ? (
               <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
             ) : phoneFigure === "leverage" ? (
-              (row.partnerRewards ?? "—")
+              localizeFigureLabel(row.partnerRewards ?? "—")
 
             ) : (
-              <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>
+              <span className={negative ? "text-destructive" : "text-foreground"}>{localizeFigureLabel(row.apy ?? "—")}</span>
             )
           }
           desktop={
             <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-              {row.apy ?? "—"}
+              {localizeFigureLabel(row.apy ?? "—")}
             </span>
           }
         />,

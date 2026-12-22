@@ -60,7 +60,7 @@ export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-const formatAvailableAmount = (value: number, symbol: string) => formatTokenAmount(value, symbol)
+const formatAvailableAmount = (value: number, symbol: string) => formatTokenAmount(value, symbol, { display: true })
 
 /** Per-row CTA for an available balance (e.g. Deposit on Lend). */
 type AvailableRowAction = {
@@ -395,7 +395,7 @@ export function LoopAvailableMarketsCard({
                     <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
                       {t("Max {value}x").replace(
                         "{value}",
-                        resolveLoopMarketDisplayMaxLeverage(row.market.maxLeverage).toFixed(2),
+                        fixedDigits(resolveLoopMarketDisplayMaxLeverage(row.market.maxLeverage), 2),
                       )}
                     </div>
                   </td>

@@ -19,8 +19,25 @@ type ChartRangeSelectorProps = {
   compactOnPhone?: boolean
 }
 
-function formatRangeLabel(range: ChartRangeOption): string {
-  return range
+/**
+ * A range chip in the viewer's language ("1J", "1S", "1M", "3M", "1A", "Tout" in French). Each key is written out so
+ * the key-parity test sees it and holds all 13 languages to it.
+ */
+function formatRangeLabel(range: ChartRangeOption, t: (key: string) => string): string {
+  switch (range) {
+    case "1D":
+      return t("1D")
+    case "1W":
+      return t("1W")
+    case "1M":
+      return t("1M")
+    case "3M":
+      return t("3M")
+    case "1Y":
+      return t("1Y")
+    case "All":
+      return t("All")
+  }
 }
 
 export function ChartRangeSelector({
@@ -55,7 +72,7 @@ export function ChartRangeSelector({
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >
-            {formatRangeLabel(range)}
+            {formatRangeLabel(range, t)}
           </button>
         )
       })}
@@ -67,7 +84,7 @@ export function ChartRangeSelector({
       {/* The pill at the tabs' size opens the app's own dropdown (C47: the native picker did not match the UI). */}
       <span className={cn("inline-flex flex-none sm:hidden", className)}>
         <PickerMenu
-          options={ranges.map((range) => ({ id: range, label: formatRangeLabel(range) }))}
+          options={ranges.map((range) => ({ id: range, label: formatRangeLabel(range, t) }))}
           value={activeRange}
           onChange={onRangeChange}
           label={t("Time range")}
@@ -75,7 +92,7 @@ export function ChartRangeSelector({
           triggerClassName="h-[30px] gap-1 rounded-full border border-border bg-background pl-3 pr-2 text-[12px] font-semibold tabular-nums text-foreground focus-visible:ring-sky-400/70"
           trigger={
             <>
-              <span>{formatRangeLabel(activeRange)}</span>
+              <span>{formatRangeLabel(activeRange, t)}</span>
               <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
             </>
           }

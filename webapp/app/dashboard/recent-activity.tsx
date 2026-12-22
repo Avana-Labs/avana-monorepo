@@ -31,7 +31,7 @@ import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { cn } from "@/lib/utils"
-import { formatPointsValue } from "@/app/lib/format"
+import { formatDate, formatPointsValue } from "@/app/lib/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import {
@@ -351,7 +351,7 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   const elapsedMs = Math.max(0, nowMs - at.getTime())
   if (elapsedMs >= DATED_AFTER_MS) {
     const sameYear = at.getFullYear() === new Date().getFullYear()
-    return at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })
+    return formatDate(at, { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })
   }
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
 
@@ -375,7 +375,7 @@ function dayGroup(iso: string, t: (key: string) => string, nowMs: number = Date.
     ? t("Today")
     : same(at, yesterday)
       ? t("Yesterday")
-      : at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+      : formatDate(at, { month: "short", day: "numeric", year: "numeric" })
   return { key, label }
 }
 
@@ -617,7 +617,7 @@ export function RecentActivity({
               const failed = item.row.status === "failed"
               // Under a day's heading a row shows its time ("3:42 PM"), not an age beside the date.
               const age = grouped
-                ? new Date(item.row.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                ? formatDate(new Date(item.row.at), { hour: "numeric", minute: "2-digit" })
                 : formatRelativeTime(
                     item.row.at,
                     item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),

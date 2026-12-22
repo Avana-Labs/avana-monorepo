@@ -10,6 +10,10 @@ at slant 0, every weight kept.
 Run from webapp/: python scripts/subset-diatype-font.py   (needs: pip install fonttools brotli)
 It fails if a non-ASCII character used in app/ (the Latin-script locales, components, CSS) is in the full font
 but missing from the subset.
+
+`python scripts/subset-diatype-font.py share-card` builds the share card's copy instead (app/opengraph-image.tsx):
+the image renderer reads neither woff2 nor a variable font, so that copy is one weight (400), TrueType, with the
+card's own characters only.
 """
 
 import pathlib
@@ -22,6 +26,9 @@ from fontTools.varLib import instancer
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "assets/fonts/ABCDiatypeVariable-Trial.woff2"
 OUTPUT = ROOT / "public/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"
+
+SHARE_CARD_OUTPUT = ROOT / "assets/fonts/diatype-share-card.ttf"
+SHARE_CARD_UNICODES = "U+0020-007E"
 
 UNICODES = (
     "U+0020-007E,U+00A0-00FF,U+0100-017F,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,"
@@ -48,6 +55,21 @@ def build() -> TTFont:
     return font
 
 
+def build_share_card() -> TTFont:
+    font = TTFont(SOURCE, lazy=False)
+    options = subset.Options()
+    options.layout_features = ["kern", "liga", "ccmp", "mark", "mkmk"]
+    options.name_IDs = ["*"]
+    options.notdef_outline = True
+    options.hinting = False
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=subset.parse_unicodes(SHARE_CARD_UNICODES))
+    subsetter.subset(font)
+    font = instancer.instantiateVariableFont(font, {"slnt": 0, "wght": 400})
+    font.flavor = None
+    return font
+
+
 def used_characters() -> dict[int, str]:
     used: dict[int, str] = {}
     for path in (ROOT / "app").rglob("*"):
@@ -62,6 +84,11 @@ def used_characters() -> dict[int, str]:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["share-card"]:
+        card = build_share_card()
+        card.save(SHARE_CARD_OUTPUT)
+        print(f"{SHARE_CARD_OUTPUT.relative_to(ROOT)}: {SHARE_CARD_OUTPUT.stat().st_size // 1024} KB, {len(card.getBestCmap())} characters")
+        return 0
     font = build()
     full = set(TTFont(SOURCE).getBestCmap())
     kept = set(font.getBestCmap())

@@ -1274,7 +1274,12 @@ const dict: TranslationDictionary = {
   "1 asset": "1 项资产",
   "{count} positions": "{count} 个仓位",
   "{count} rewards": "{count} 项奖励",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1天",
+  "1W": "1周",
+  "1M": "1月",
+  "3M": "3月",
+  "1Y": "1年",
   "30 Days": "30天",
   "90 Days": "90天",
   "A position is near liquidation (health factor {hf}).": "有仓位接近清算（健康因子 {hf}）。",

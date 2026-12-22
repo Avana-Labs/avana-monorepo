@@ -8,6 +8,7 @@ import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/ap
 import { useTheme, type Theme } from "@/app/components/theme-provider"
 import { PriceFreshnessNotice } from "@/app/components/prices/price-freshness-notice"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu, networkMenuLabel } from "@/app/lib/network-mode/use-network-menu"
@@ -159,7 +160,7 @@ const DISPLAY_NAME_MAX = 10
 export function DisplayNameRow() {
   const { t } = useTranslation()
   const { authedWallet, isSignedIn } = useSiweAuth()
-  const profile = useSharedQuery(api.wallet.profiles.getMine, isSignedIn && authedWallet ? {} : "skip") as
+  const profile = useTabRead(api.wallet.profiles.getMine, isSignedIn && authedWallet ? {} : "skip") as
     | { preferences?: { name?: string } }
     | null
     | undefined

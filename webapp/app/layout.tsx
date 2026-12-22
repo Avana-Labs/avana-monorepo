@@ -9,6 +9,8 @@ import { AnalyticsErrorSuppressor } from "./components/analytics-error-boundary"
 import { InpReporter } from "./components/inp-reporter"
 import { ThemeProvider } from "./components/theme-provider"
 import { DisplayPreferencesProvider } from "./components/display-preferences"
+import { LANGUAGE_COOKIE, languageFromCookie } from "./lib/i18n/language-cookie"
+import { LANGUAGE_HTML_LANG, isRtlLanguage } from "./lib/i18n/language-html-lang"
 import { WalletGateProvider } from "./lib/web3/wallet-gate"
 import { SiweServerSessionProvider } from "./lib/siwe/use-siwe-auth"
 import { readActiveSiweSession } from "./lib/siwe/session-store"
@@ -131,10 +133,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // wallet still waits for Convex behind the skeleton.
   const onboardedCookie = jar.get(ONBOARDED_COOKIE)?.value?.toLowerCase()
   const onboardedWallet = serverSession && onboardedCookie === serverSession.wallet.toLowerCase() ? onboardedCookie : undefined
+  // The viewer's language (the cookie the browser keeps beside its stored choice): the first HTML is in it, words and
+  // digits, instead of English switched after the page loads.
+  const initialLanguage = languageFromCookie(jar.get(LANGUAGE_COOKIE)?.value)
 
   return (
     <html
-      lang="en"
+      lang={LANGUAGE_HTML_LANG[initialLanguage]}
+      dir={isRtlLanguage(initialLanguage) ? "rtl" : undefined}
       data-network-mode={networkMode ?? undefined}
       suppressHydrationWarning
     >
@@ -151,7 +157,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           fetchPriority="high"
           media="(min-width: 1280px)"
         />
-        <link rel="preload" as="image" href="/avana-icon-32.png" imageSrcSet="/avana-icon-32.png 1x, /avana-icon-64.png 2x, /avana-icon-96.png 3x" />
+        {/* No preload for the logo icon here: React writes one, first in the head and at high priority, for the
+            header's own `<img>` (BrandIcon), and a second copy only made the list of preloads longer. */}
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
@@ -170,7 +177,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ReferralCapture />
         <NetworkModeProvider mode={networkMode}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-          <DisplayPreferencesProvider>
+          <DisplayPreferencesProvider initialLanguage={initialLanguage}>
             <SiweServerSessionProvider session={serverSession}>
               <WalletGateProvider>
                 <Web3ProviderBoundary>

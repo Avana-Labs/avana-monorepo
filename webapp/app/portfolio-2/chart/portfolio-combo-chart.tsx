@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import {
@@ -59,6 +59,10 @@ function domainOf(points: readonly ChartPoint[]): { min: number; max: number } {
 
 export type ComboHover = { value: number; label: string } | null
 
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
+/** The narrowest the plot is drawn. */
+const MIN_CHART_WIDTH = 240
+
 /**
  * The Portfolio's one chart: the net value area across the top with the health factor dashed over it, and Supplied and
  * Borrowed as thin step lines in their own lanes under it, all on one time axis. One crosshair reads every line; past
@@ -88,14 +92,18 @@ export function PortfolioComboChart({
   footerInset?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(720)
+  // The box's own width, measured before the first paint; until then nothing is drawn. The chart used to open 720px
+  // wide and measure after it had painted: on a phone that one frame made the page 732px wide, so the pinned bar
+  // jumped out of view and back when the figures landed (a 0.09 layout shift on the live Portfolio).
+  const [measured, setWidth] = useState<number | null>(null)
+  const width = measured ?? MIN_CHART_WIDTH
   const [hoverX, setHoverX] = useState<number | null>(null)
   const clipId = useId().replace(/:/g, "")
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const node = ref.current
     if (!node) return
-    const measure = () => setWidth(Math.max(240, node.clientWidth))
+    const measure = () => setWidth(Math.max(MIN_CHART_WIDTH, node.clientWidth))
     measure()
     if (typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(measure)
@@ -198,6 +206,7 @@ export function PortfolioComboChart({
       data-testid="portfolio2-combo-chart"
       data-shown={visible.join(",")}
     >
+      {measured === null ? null : (
       <svg width={width} height={height} className="block overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
@@ -238,6 +247,7 @@ export function PortfolioComboChart({
           </>
         ) : null}
       </svg>
+      )}
       {hoverX != null && pillDot && pillText ? (
         <span
           className="pointer-events-none absolute -translate-y-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white"

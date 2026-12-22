@@ -1,6 +1,6 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { compactUnit } from "@/app/lib/compact-unit"
-import { formatActivityTokenAmount } from "@/app/lib/currency/format"
+import { formatActivityTokenAmount, formatNumber } from "@/app/lib/currency/format"
 import { calculateMaxWithdrawable, calculateTotalApy } from "@/app/lib/lend-system/model/formulas"
 import type { LendMarket, LendSystemState } from "@/app/lib/lend-system/model"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
@@ -17,8 +17,8 @@ export function formatTokenQuantity(value: number, symbol: string) {
   if (!Number.isFinite(value)) return `— ${symbol}`
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
   const unit = compactUnit(value, 2)
-  if (unit) return `${(value / unit.divisor).toFixed(2)}${unit.suffix} ${symbol}`
-  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${symbol}`
+  if (unit) return `${fixedDigits(value / unit.divisor, 2)}${unit.suffix} ${symbol}`
+  return `${formatNumber(value, { maximumFractionDigits: 2 })} ${symbol}`
 }
 
 function formatPositiveUsd(value: number) {
@@ -381,7 +381,7 @@ export function buildLendStrategyBuckets(markets: LendMarket[]): PortfolioStrate
     const minApy = Math.min(...apys)
     const maxApy = Math.max(...apys)
     const apyRangeLabel =
-      minApy === maxApy ? `${fixedDigits(maxApy, 1)}% APY` : `${minApy.toFixed(1)}-${fixedDigits(maxApy, 1)}% APY range`
+      minApy === maxApy ? `${fixedDigits(maxApy, 1)}% APY` : `${fixedDigits(minApy, 1)}-${fixedDigits(maxApy, 1)}% APY range`
 
     buckets.push({
       title: tier.title,
@@ -537,7 +537,7 @@ export function buildLendActivityHistory(
       primaryLabel: item.asset,
       secondaryLabel:
         item.kind === "claim"
-          ? `${item.amount.toFixed(2)} USD rewards`
+          ? `${fixedDigits(item.amount, 2)} USD rewards`
           : formatActivityTokenAmount(item.amount, item.asset),
       txHash: item.hash,
       marketId: item.marketId,

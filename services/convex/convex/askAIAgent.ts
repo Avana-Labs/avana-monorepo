@@ -110,7 +110,7 @@ export type PrefetchedTurnData = {
 }
 
 /**
- * Rates and pools from other protocols (the cached Aave and DeFi Llama rows) are mainnet figures from other networks.
+ * Rates and pools from other protocols (the cached Aave and DefiLlama rows) are mainnet figures from other networks.
  * They stay in a market answer only when the question names that protocol; token prices always stay. So a question
  * about the markets here is answered with Avana's own markets, never padded with Aave rows from Avalanche or Base.
  */
@@ -566,22 +566,27 @@ export const generateTurn = internalAction({
         const answer = lps ? pledgeAnswer(turn.prompt, lps) : null
         // "Pledge my LP and borrow 100 USDC" is one Borrow card, which pledges the LP itself.
         const borrow = /\bborrow\b/i.test(turn.prompt)
-        if (answer?.kind === "choose" || (borrow && answer?.kind === "card")) toolContext = pledgeInstructions({ unpledgedLps: lps }, borrow)
+        const borrows = answer?.kind === "card" && answer.proposal.kind === "borrow" ? answer.proposal : null
+        // The LP is known but not the token or amount to borrow: the model fills those in, on that LP only.
+        if (answer?.kind === "choose") toolContext = pledgeInstructions({ unpledgedLps: lps }, borrow)
+        else if (answer?.kind === "card" && borrow && !borrows) toolContext = pledgeInstructions({ unpledgedLps: [answer.lp] }, true)
         else if (answer?.kind === "card")
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
             payload: answer.proposal,
             modelContext: {
-              cardShown: "Pledge",
+              cardShown: borrows ? "Borrow" : "Pledge",
               lp: answer.lp.pair,
               venue: answer.lp.venue,
               valueUsd: answer.lp.valueUsd,
               canBorrowIfPledgedUsd: answer.lp.canBorrowIfPledgedUsd,
               otherUnpledgedLps: answer.others,
+              ...(borrows ? { borrows: `${borrows.amount} ${(borrows.assetId ?? "").toUpperCase()}` } : {}),
             },
-            guidance:
-              "Say in one short sentence that the card below pledges this LP and that the wallet confirms it, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+            guidance: borrows
+              ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it, and that the wallet confirms it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
+              : "Say in one short sentence that the card below pledges this LP and that the wallet confirms it, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
           }
         else if (portfolio.walletRequired || lps)
           prefetched = {

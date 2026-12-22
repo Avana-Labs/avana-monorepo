@@ -1,10 +1,11 @@
 "use client"
 
-import { useQueries, useQuery } from "convex/react"
+import { useQueries } from "convex/react"
 import { useMemo } from "react"
 import { isAddress } from "viem"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { api } from "@/convex/_generated/api"
+import { useTabRead } from "@/app/lib/convex/tab-state"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 
 type AccountPointer = { chainId: number; spoke: string; proxy: string }
@@ -57,7 +58,7 @@ export function useBorrowHistory(wallet: string | null | undefined, label: (time
 }
 
 function useBorrowHistoryWithConvex(wallet: string | null | undefined, label: (time: number) => string) {
-  const pointers = useQuery(
+  const pointers = useTabRead(
     api.wallet.positions.borrowAccountPointers,
     wallet && isAddress(wallet) ? { wallet } : "skip",
   ) as AccountPointer[] | undefined

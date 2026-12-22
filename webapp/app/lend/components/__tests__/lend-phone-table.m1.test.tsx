@@ -12,6 +12,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 
 import type { LendAssetRow } from "@/app/lib/data/lend-rows"
 import { ActionIcon } from "@/app/components/action-icon"
+import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { LEND_TABLE_LAYOUT, LendAssetSpokes } from "../lend-asset-spokes"
 
 afterEach(() => cleanup())
@@ -36,8 +37,8 @@ const usdc: LendAssetRow = {
 
 const classesOf = (element: Element | null | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-function renderTable() {
-  const view = render(<LendAssetSpokes groups={[{ title: "Stablecoins", rows: [usdc] }]} onDeposit={vi.fn()} />)
+function renderTable(connected = true) {
+  const view = render(asViewer(<LendAssetSpokes groups={[{ title: "Stablecoins", rows: [usdc] }]} onDeposit={vi.fn()} />, connected))
   const table = view.container.querySelector("table")
   if (!table) throw new Error("no table")
   return { ...view, table }
@@ -94,6 +95,17 @@ describe("Lend table on phones", () => {
 })
 
 // The list tables' row buttons read as one split button: the action's icon, then its label.
+// Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+describe("Lend table without a wallet", () => {
+  it("drops the Wallet balance column, header and cells, and spans the rest", () => {
+    const { table } = renderTable(false)
+    expect(table.querySelector("thead")!.textContent).not.toContain("Wallet balance")
+    expect(table.querySelectorAll("thead th")).toHaveLength(7)
+    expect(table.querySelectorAll("tbody tr:first-child td")).toHaveLength(7)
+    expect(table.querySelectorAll("colgroup col")).toHaveLength(7)
+  })
+})
+
 describe("Lend table's row button", () => {
   it("ends the row on Deposit, its deposit icon first, named Deposit alone", () => {
     const { table } = renderTable()

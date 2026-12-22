@@ -250,7 +250,7 @@ export function DashboardInvestments({
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{m(formatTokenAmount(token.balance, token.symbol))}</div>
+                        <div className={TABLE_CELL_NUMERIC}>{m(formatTokenAmount(token.balance, token.symbol, { display: true }))}</div>
                         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
                           {m(formatUsdExact(token.suppliedUsd))}
                         </div>

@@ -8,6 +8,7 @@ import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
 import { resolveLoopTokenLogo } from "./token-logo"
 import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
@@ -253,7 +254,7 @@ export function loopFeeModeLabel(
 ) {
   const fee = loopBaseFee(mode, feeConfig)
   if (fee == null) return mode === "stable" ? t("Stable fee") : t("Volatile fee")
-  const shown = `${(fee * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`
+  const shown = `${formatNumber(fee * 100, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`
   return (mode === "stable" ? t("Stable fee {fee}") : t("Volatile fee {fee}")).replace("{fee}", shown)
 }
 
@@ -291,7 +292,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
   return [
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
     // The highest leverage the market allows, the slider's end (L10).
-    { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
+    { id: "maxLeverage", label: t("Max leverage"), value: `${fixedDigits(market.maxLeverage, 2)}x` },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
     { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
     {

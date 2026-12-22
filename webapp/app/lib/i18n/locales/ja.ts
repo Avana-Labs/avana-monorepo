@@ -1250,7 +1250,12 @@ const dict: TranslationDictionary = {
   "{count} positions": "{count} ポジション",
   "{count} rewards": "{count} 件のリワード",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} 達成",
-  "1D": "1D",
+  // The chart range chips: a number and the first letter of day, week, month or year, as the language writes it.
+  "1D": "1日",
+  "1W": "1週",
+  "1M": "1か月",
+  "3M": "3か月",
+  "1Y": "1年",
   "30 Days": "30日間",
   "90 Days": "90日間",
   "A position is near liquidation (health factor {hf}).": "ポジションが清算に近づいています（ヘルスファクター {hf}）。",

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The "Key Statistics" grid of a Borrow pool page, over every band market of the pool (Full range and Custom range).
+// The "Key Statistics" grid of a Borrow pool page. The page is one pair on its Spoke: every pool (fee tier) of the same
+// two tokens there, each with its band markets (Full range and Custom range). Pledged, borrowed and capacity are over
+// all of them, as the Borrow list's row and the page's chart are; the pool's own liquidity and fee APR are the opened
+// pool's.
 //
 // Every figure comes from one source:
 // - poolTvlUsd: the venue pool's own liquidity, valued at the Lend Spoke prices of its tokens. Only a v2 pair's
@@ -83,10 +86,27 @@ export function capacityUsed(bands: readonly BandCapacity[]): { capacityUsedPct:
   return { capacityUsedPct: capUsd > 0 ? (addedUsd / capUsd) * 100 : null, uncapped: false };
 }
 
-/** The Key Statistics of `m`'s pool over all its band markets. */
-export async function readPoolKeyStats(ctx: QueryCtx, w: World, m: MarketDoc): Promise<PoolKeyStats> {
+type PairFields = { readonly pool: string; readonly spoke: string; readonly tokens: readonly string[] };
+
+const tokenPair = (x: PairFields) => x.tokens.map((t) => t.toLowerCase()).sort().join("/");
+
+/**
+ * The band markets one Borrow page covers: those of `m`'s pair on its Spoke, over every pool (fee tier) of the two
+ * tokens. The webapp groups its list rows, its chart and its Collateral section the same way (pool-groups `pairKeyOf`).
+ * A market without a Spoke or without exactly two tokens has only its own pool's bands.
+ */
+export function pairMarkets<T extends PairFields>(all: readonly T[], m: PairFields): T[] {
   const pool = m.pool.toLowerCase();
-  const bands = asRows.markets((await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", m.chainId)).collect()).filter((x) => x.pool.toLowerCase() === pool));
+  if (!m.spoke || m.tokens.length !== 2) return all.filter((x) => x.pool.toLowerCase() === pool);
+  const spoke = m.spoke.toLowerCase();
+  const pair = tokenPair(m);
+  return all.filter((x) => (x.spoke ?? "").toLowerCase() === spoke && x.tokens.length === 2 && tokenPair(x) === pair);
+}
+
+/** The Key Statistics of `m`'s page, and the opened pool's own debt for the Risk Module's depth row. */
+export async function readPoolKeyStats(ctx: QueryCtx, w: World, m: MarketDoc): Promise<PoolKeyStats & { readonly poolBorrowedUsd: number }> {
+  const pool = m.pool.toLowerCase();
+  const bands = pairMarkets(asRows.markets(await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", m.chainId)).collect()), m);
   const markets = bands.length > 0 ? bands : [m];
   const debts = asRows.debts(
     (await Promise.all(
@@ -101,10 +121,11 @@ export async function readPoolKeyStats(ctx: QueryCtx, w: World, m: MarketDoc): P
     ...w.reserves.filter((r) => r.chainId === m.chainId),
     ...asRows.reserves((await Promise.all(extra.map((spoke) => ctx.db.query("spokeReserves").withIndex("by_spoke", (q) => q.eq("chainId", m.chainId).eq("spoke", spoke)).collect()))).flat()),
   ];
-  const borrowedUsd = markets.reduce(
-    (acc, x) => acc + marketDebtUsd(debts.filter((d) => d.integrationId === x.integrationId && d.marketId === x.marketId && d.spoke === x.spoke), reserves.filter((r) => r.spoke === x.spoke), w.assetsByKey),
-    0,
-  );
+  const debtUsd = (x: MarketDoc) =>
+    marketDebtUsd(debts.filter((d) => d.integrationId === x.integrationId && d.marketId === x.marketId && d.spoke === x.spoke), reserves.filter((r) => r.spoke === x.spoke), w.assetsByKey);
+  const borrowedUsd = markets.reduce((acc, x) => acc + debtUsd(x), 0);
+  // The Risk Module sets debt against the opened pool's own liquidity, so its debt is that pool's alone.
+  const poolBorrowedUsd = markets.filter((x) => x.pool.toLowerCase() === pool).reduce((acc, x) => acc + debtUsd(x), 0);
   const pledgedUsd = markets.reduce((acc, x) => acc + Number(BigInt(x.suppliedUsd8)) / 1e8, 0);
   const capacity = capacityUsed(
     markets.map((x) => {
@@ -138,5 +159,6 @@ export async function readPoolKeyStats(ctx: QueryCtx, w: World, m: MarketDoc): P
     pledgedUsd,
     borrowedUsd,
     ...capacity,
+    poolBorrowedUsd,
   };
 }

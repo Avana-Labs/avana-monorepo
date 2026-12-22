@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatPercent } from "@/app/lib/format"
+import { formatDate, formatPercent } from "@/app/lib/format"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { RiskLevelPill, SectionCard } from "@/app/borrow/_detail/ui"
 import { ActionCard, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
@@ -314,7 +314,7 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       return (
         <p className="text-xs text-muted-foreground tabular-nums">
           <span className="font-medium text-foreground">{t(COPY.assumptions)}</span> · {widget.snapshotId} ·{" "}
-          {t(COPY.asOf)} {new Date(widget.asOf).toLocaleString()} · {t(COPY.liqThreshold)}{" "}
+          {t(COPY.asOf)} {formatDate(new Date(widget.asOf), { dateStyle: "short", timeStyle: "medium" })} · {t(COPY.liqThreshold)}{" "}
           {formatPercent(widget.liquidationThresholdPct)} · {t(COPY.feeWindow)} {widget.feeWindowDays}d ·{" "}
           {t(COPY.source)}: {widget.provenance}
         </p>

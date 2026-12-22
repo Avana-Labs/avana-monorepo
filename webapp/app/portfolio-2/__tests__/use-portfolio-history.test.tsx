@@ -139,4 +139,46 @@ describe("usePortfolioHistory in Sandbox", () => {
     expect(later.result.current.history.netValue.at(-1)!.value).toBeCloseTo(figures.netValueUsd, 6)
     expect(state.record).not.toHaveBeenCalled()
   })
+
+  // Measured on the live Portfolio (22 Dec 2026): a new Sandbox tab had every figure at 0.9 s and showed its total at
+  // 1.9 s. The hero waited out the second in which the history's figures are left to settle before they are kept.
+  it("draws the history the moment the figures are ready, and keeps it a second later on the figures as they then stand", async () => {
+    state.sandbox = true
+    const view = renderHook(({ now }) => usePortfolioHistory(WALLET, now, label), { initialProps: { now: figures } })
+    // No wait: the hero opens with the figures.
+    expect(view.result.current.pending).toBe(false)
+    expect(view.result.current.history.netValue.length).toBeGreaterThan(365)
+    expect(view.result.current.history.netValue.at(-1)!.value).toBeCloseTo(figures.netValueUsd, 6)
+    expect(sessionStorage.getItem(SANDBOX_ANCHOR_KEY)).toBeNull()
+
+    // A price lands inside that second: the history follows it, and that is what the session keeps.
+    const repriced = { ...figures, netValueUsd: 1_010 }
+    view.rerender({ now: repriced })
+    expect(view.result.current.history.netValue.at(-1)!.value).toBeCloseTo(1_010, 6)
+    const before = view.result.current.history.netValue
+    await act(async () => {
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(JSON.parse(sessionStorage.getItem(SANDBOX_ANCHOR_KEY)!)).toMatchObject({ wallet: WALLET, figures: repriced })
+    // Keeping it changes nothing on screen: the same times, the same values.
+    expect(view.result.current.pending).toBe(false)
+    expect(view.result.current.history.netValue).toEqual(before)
+
+    // Later moves leave the kept past alone.
+    view.rerender({ now: { ...figures, netValueUsd: 9_999 } })
+    expect(view.result.current.history.netValue.at(-1)!.value).toBeCloseTo(1_010, 6)
+  })
+
+  it("stays a loading frame until every figure is in", () => {
+    state.sandbox = true
+    const view = renderHook(({ settled }) => usePortfolioHistory(WALLET, figures, label, settled), {
+      initialProps: { settled: false },
+    })
+    expect(view.result.current.pending).toBe(true)
+    view.rerender({ settled: true })
+    expect(view.result.current.pending).toBe(false)
+    // A later reload of one part does not take the drawn history away again.
+    view.rerender({ settled: false })
+    expect(view.result.current.pending).toBe(false)
+  })
 })

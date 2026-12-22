@@ -4,6 +4,7 @@ import * as React from "react"
 import dynamic from "next/dynamic"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { localizeHeroFeeds } from "@/app/lib/chart-feeds"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import {
   DeferredDetailContent,
@@ -51,8 +52,10 @@ type Props = {
   detail: AssetDetail
 }
 
-export function AssetDetailClient({ detail }: Props) {
+export function AssetDetailClient({ detail: serverDetail }: Props) {
   const { t } = useTranslation()
+  // The server built the chart's dates and headline in English: in the viewer's language from the first render.
+  const detail = React.useMemo(() => localizeHeroFeeds(serverDetail), [serverDetail])
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`

@@ -53,7 +53,14 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   // Merkl rewards — coming-soon copy awaiting the locale backfill.
   "Merkl reward campaigns will appear here once they go live.",
   "1 Day",
+  // The chart range chips. Each is translated, but some languages write it as English does: "1D" in Spanish,
+  // Portuguese and Dutch, "1W" in German and Dutch, "1M" and "3M" in French, Spanish, German, Portuguese and Dutch,
+  // "1Y" in Turkish.
   "1D",
+  "1W",
+  "1M",
+  "3M",
+  "1Y",
   "6 Months",
   "Action",
   "ALLOCATION",

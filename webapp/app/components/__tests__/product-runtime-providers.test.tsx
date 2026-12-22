@@ -33,7 +33,7 @@ vi.mock("@/app/lib/prices/token-prices-context", () => ({
   TokenPricesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
-import { ProductRuntimeProviders } from "../product-runtime-providers"
+import { mountsSessionAtOnce, ProductRuntimeProviders } from "../product-runtime-providers"
 
 afterEach(() => {
   cleanup()
@@ -80,4 +80,26 @@ describe("ProductRuntimeProviders for guests", () => {
     expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
     expect(screen.queryByTestId("public-prices")).toBeNull()
   })
+})
+
+// The session's code starts loading as the layout's code runs only where the page mounts it whoever the visitor is:
+// a guest's Borrow, Earn or Ask page in a chain mode never runs it, and must not download it.
+describe("where the session's code starts loading with the page", () => {
+  it.each(["/", "/borrow", "/lend/markets/usdc", "/ask", "/support-center"])("starts on every Sandbox page (%s)", (pathname) => {
+    expect(mountsSessionAtOnce(pathname, true)).toBe(true)
+  })
+
+  it.each(["/loop", "/swap", "/portfolio", "/actions/lend/deposit", "/transactions/abc"])(
+    "starts in a chain mode on %s, which has no guest view",
+    (pathname) => {
+      expect(mountsSessionAtOnce(pathname, false)).toBe(true)
+    },
+  )
+
+  it.each(["/", "/borrow", "/borrow/markets/usdc-usdt", "/lend", "/ask", "/support-center"])(
+    "waits for the render in a chain mode on %s",
+    (pathname) => {
+      expect(mountsSessionAtOnce(pathname, false)).toBe(false)
+    },
+  )
 })

@@ -8,12 +8,21 @@ export const SANDBOX_FEATURED_REFERENCE_PATHS: readonly string[] = [
   "M0,46.815L4.714,46.814L9.429,46.793L14.143,46.793L18.857,46.792L23.571,46.792L28.286,46.792L33,46.843L37.714,46.739L42.429,46.738L47.143,45.17L51.857,45.17L56.571,45.065L61.286,45.065L66,45.023L70.714,45.022L75.429,44.917L80.143,44.917L84.857,44.499L89.571,44.498L94.286,44.498L99,48.519L103.714,43.579L108.429,44.813L113.143,44.812L117.857,44.812L122.571,44.812L127.286,44.811L132,44.647L136.714,44.646L141.429,44.646L146.143,44.941L150.857,45.678L155.571,54.253L160.286,50.921L165,50.921L169.714,50.92L174.429,50.92L179.143,50.837L183.857,50.806L188.571,50.805L193.286,50.805L198,50.805L202.714,50.804L207.429,53.937L212.143,56.974L216.857,56.973L221.571,56.973L226.286,61.656L231,61.656L235.714,62.139L240.429,62.138L245.143,60.142L249.857,60.142L254.571,60.088L259.286,60.087L264,60.087L268.714,60.087L273.429,58.612L278.143,53.935L282.857,54.303L287.571,55.8L292.286,68.329L297,92.938L301.714,92.965L306.429,51.815L311.143,51.814L315.857,51.814L320.571,16.845L325.286,16.845L330,29.771L334.714,29.771L339.429,29.817L344.143,29.817L348.857,29.816L353.571,52.806L358.286,53.041L363,53.041L367.714,53.123L372.429,53.534L377.143,55.008L381.857,44.619L386.571,42.98L391.286,48.42L396,48.419",
 ]
 
+/** Points each side a reference line is averaged over: wide enough that no step or one-sample dip survives. */
+const SMOOTH_RADIUS = 10
+
 /** The reference line `index` as values ending at `endValue`: the line's shape, a third of a point tall at most. */
 export function sandboxFeaturedReferenceSeries(index: number, endValue: number): number[] {
   const path = SANDBOX_FEATURED_REFERENCE_PATHS[index % SANDBOX_FEATURED_REFERENCE_PATHS.length]!
   const ys = Array.from(path.matchAll(/[ML][\d.]+,([\d.]+)/g), (match) => Number(match[1]))
   // As the cards' tooltip read it: 60 px of the box is 0.34 points of rate, up the screen is up the rate.
-  const deviation = ys.map((y) => ((60 - y) / 60) * 0.34)
+  const raw = ys.map((y) => ((60 - y) / 60) * 0.34)
+  // The recorded lines hold rate steps and one-sample dips; a card stretches its range to full height, so they read
+  // as crashes on a stand-in line. Averaged, each keeps its rise and fall and drops the jumps.
+  const deviation = raw.map((_, i) => {
+    const window = raw.slice(Math.max(0, i - SMOOTH_RADIUS), i + SMOOTH_RADIUS + 1)
+    return window.reduce((sum, value) => sum + value, 0) / window.length
+  })
   const shift = endValue - deviation[deviation.length - 1]!
   return deviation.map((value) => value + shift)
 }

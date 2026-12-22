@@ -1,4 +1,6 @@
 import { connection } from "next/server"
+import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { notFound, permanentRedirect } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -44,7 +46,12 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
   const { marketId } = await params
 
   const detail = await fetchLoopMarketDetail(marketId)
-  if (!detail) notFound()
+  if (!detail) {
+    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
+    const elsewhere = await networkOfMissingMarket(marketId)
+    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    notFound()
+  }
   // One page per (pool, debt): a band's slug moves to the pool's canonical one.
   if (detail.id !== decodeURIComponent(marketId)) permanentRedirect(`/loop/markets/${detail.id}`)
   const canonicalUrl = `${SITE_URL}/loop/markets/${marketId}`

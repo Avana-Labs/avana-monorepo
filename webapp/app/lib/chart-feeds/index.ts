@@ -3,7 +3,8 @@
  * a services/convex series when one exists, otherwise the empty feed (no points, "—").
  */
 
-import { fixedDigits } from "@/app/lib/format"
+import { getActiveLocale } from "@/app/lib/currency/active-rate"
+import { fixedDigits, formatDate, localizeFigureLabel } from "@/app/lib/format"
 import {
   formatChartValue,
   type ChartFeed,
@@ -13,31 +14,76 @@ import {
   type ChartValueFormat,
 } from "@/app/components/charts"
 
-const todayFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" })
-const utcTimeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
-const utcMonthFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" })
-const utcDayFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+// In the app's language (formatDate). A feed built on the server is in English until the page's client entry
+// re-labels it for the viewer (localizeChartFeed below).
+const TODAY = { month: "short", day: "numeric", year: "numeric" } as const
+const UTC_TIME = { hour: "numeric", minute: "2-digit", timeZone: "UTC" } as const
+const UTC_MONTH = { month: "short", year: "numeric", timeZone: "UTC" } as const
+const UTC_DAY = { month: "short", day: "numeric", timeZone: "UTC" } as const
 
 function todayLabel(): string {
-  return todayFormatter.format()
+  return formatDate(Date.now(), TODAY)
 }
 
 function deltaTone(pct: number): "positive" | "negative" {
   return pct < 0 ? "negative" : "positive"
 }
 
+/** Labels already written, by language, kind and time: the ranges of one feed, and a page's feeds, share their days. */
+const pointLabels = new Map<string, string>()
+
+/**
+ * A hero point's label on a range, from its time (epoch milliseconds), in the app's language. `timed` is a point of an
+ * intraday series, which reads as a time of day on 1D; a day reads as a day there.
+ */
+export function heroPointLabel(time: number, range: ChartRangeOption, timed = false): string {
+  // Full year ("Sep 2026") on 1Y and All, never "Sep 26": a 2-digit year reads as a day-of-month next to the
+  // shorter ranges' "Sep 16" labels.
+  const kind = range === "1D" && timed ? "time" : range === "1Y" || range === "All" ? "month" : "day"
+  const key = `${getActiveLocale()}:${kind}:${time}`
+  const known = pointLabels.get(key)
+  if (known !== undefined) return known
+  const label = formatDate(time, kind === "time" ? UTC_TIME : kind === "month" ? UTC_MONTH : UTC_DAY)
+  if (pointLabels.size > 4000) pointLabels.clear()
+  pointLabels.set(key, label)
+  return label
+}
+
 function formatConvexPointLabel(value: string, range: ChartRangeOption): string {
-  const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`)
-  if (Number.isNaN(date.getTime())) return value
-  if (range === "1D" && value.includes("T")) {
-    return utcTimeFormatter.format(date)
+  const timed = value.includes("T")
+  const time = Date.parse(timed ? value : `${value}T00:00:00Z`)
+  if (Number.isNaN(time)) return value
+  return heroPointLabel(time, range, timed)
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * A hero feed built on the server, in the viewer's language: its point labels ("Dec 2026" to "déc. 2026") and its
+ * headline figures. The server builds a feed before it knows who is reading, in English; a detail page's client entry
+ * passes the feed through here once. English is returned as it came.
+ *
+ * Only for feeds from buildHeroFeedFromConvexSeries: the labels are rebuilt from each point's time by its rules (a
+ * daily point sits on a UTC midnight, an intraday one does not).
+ */
+export function localizeChartFeed(feed: ChartFeed): ChartFeed {
+  if (getActiveLocale().startsWith("en")) return feed
+  const rangeData = {} as ChartRangeData
+  for (const range of Object.keys(feed.rangeData) as ChartRangeOption[]) {
+    rangeData[range] = feed.rangeData[range].map((point) =>
+      Number.isFinite(point.time) && point.label
+        ? { ...point, label: heroPointLabel(point.time, range, point.time % DAY_MS !== 0) }
+        : point,
+    )
   }
-  if (range === "1Y" || range === "All") {
-    // Full year ("Sep 2026"), never "Sep 26" — a 2-digit year reads as a day-of-month
-    // next to the shorter ranges' "Sep 16" labels.
-    return utcMonthFormatter.format(date)
+  const metaTime = feed.headlineMeta ? Date.parse(feed.headlineMeta) : Number.NaN
+  return {
+    ...feed,
+    headlineValue: localizeFigureLabel(feed.headlineValue),
+    headlineDelta: localizeFigureLabel(feed.headlineDelta),
+    ...(feed.headlineMeta && Number.isFinite(metaTime) ? { headlineMeta: formatDate(metaTime, TODAY) } : {}),
+    rangeData,
   }
-  return utcDayFormatter.format(date)
 }
 
 // ---------------------------------------------------------------------------
@@ -113,6 +159,19 @@ export function buildHeroFeedFromConvexSeries(
     headlineMeta: todayLabel(),
     rangeData,
     valueFormat,
+  }
+}
+
+type HeroFeeds = { heroFeed?: ChartFeed; heroBorrowedFeed?: ChartFeed; heroUtilizationFeed?: ChartFeed }
+
+/** A detail page's server-built hero feeds in the viewer's language (localizeChartFeed); the rest of it untouched. */
+export function localizeHeroFeeds<T extends HeroFeeds>(detail: T): T {
+  if (getActiveLocale().startsWith("en")) return detail
+  return {
+    ...detail,
+    ...(detail.heroFeed ? { heroFeed: localizeChartFeed(detail.heroFeed) } : {}),
+    ...(detail.heroBorrowedFeed ? { heroBorrowedFeed: localizeChartFeed(detail.heroBorrowedFeed) } : {}),
+    ...(detail.heroUtilizationFeed ? { heroUtilizationFeed: localizeChartFeed(detail.heroUtilizationFeed) } : {}),
   }
 }
 

@@ -24,9 +24,12 @@ export default async function OpengraphImage() {
   // A variable path made the tracer include the whole working directory (1,051 repo files,
   // README and tests included), and because Next imports this metadata module into every
   // page, each page function shipped that copy of the repo.
-  const [wordmark, icon] = await Promise.all([
+  const [wordmark, icon, diatype] = await Promise.all([
     readFile(join(process.cwd(), "public/avana-wordmark-440.png")).then(toPngDataUrl),
     readFile(join(process.cwd(), "public/avana-icon.png")).then(toPngDataUrl),
+    // The card is set in Diatype like the app. The renderer reads neither woff2 nor a variable font, so this is the
+    // one-weight TrueType copy scripts/subset-diatype-font.py builds (`share-card`).
+    readFile(join(process.cwd(), "assets/fonts/diatype-share-card.ttf")),
   ])
 
   return new ImageResponse(
@@ -39,7 +42,7 @@ export default async function OpengraphImage() {
         overflow: "hidden",
         background: VOID,
         color: INK,
-        fontFamily: "sans-serif",
+        fontFamily: "Diatype",
       }}
     >
       {/* Soft brand wash — keeps the card from reading as flat black. */}
@@ -105,6 +108,6 @@ export default async function OpengraphImage() {
         <div style={{ fontSize: 28, fontWeight: 400, color: BRAND, letterSpacing: "-0.01em" }}>app.avana.cc</div>
       </div>
     </div>,
-    { ...size },
+    { ...size, fonts: [{ name: "Diatype", data: diatype, weight: 400, style: "normal" }] },
   )
 }

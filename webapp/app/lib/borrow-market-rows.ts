@@ -133,7 +133,7 @@ export function poolLpTokenPriceUsd(pool: Pick<BorrowPoolRow, "constituents">): 
  */
 export function formatLtvPct(ltv: number): string {
   const rounded = Math.round(ltv * 10) / 10
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`
+  return `${Number.isInteger(rounded) ? rounded : fixedDigits(rounded, 1)}%`
 }
 
 /**
@@ -210,7 +210,7 @@ export function aprRangeLabel(pool: BorrowPoolRow): string {
   if (pool.aprMin === pool.aprMax) {
     return `${fixedDigits(pool.aprMin, 1)}%`
   }
-  return `${pool.aprMin.toFixed(1)}–${fixedDigits(pool.aprMax, 1)}%`
+  return `${fixedDigits(pool.aprMin, 1)}–${fixedDigits(pool.aprMax, 1)}%`
 }
 
 /** A collateral premium: a share of the base rate (Aave V4 borrowers pay the base rate × (1 + premium)). */

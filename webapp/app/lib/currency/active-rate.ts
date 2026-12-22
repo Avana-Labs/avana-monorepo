@@ -32,9 +32,13 @@ export function getActiveCurrency(): ActiveCurrency {
  * Module-level "active locale" (BCP-47) that the shared number formatters read so digit grouping
  * and decimal separators follow the viewer's selected language — a German viewer sees 1.234,56,
  * an Indian viewer sees lakh grouping — WITHOUT changing the app's deliberate custom currency
- * symbols. Defaults to "en-US" and is only mutated client-side (same SSR-safety contract as the
- * active currency), so server renders and the first client render group in en-US, matching before
- * the post-hydration language effect applies the real locale.
+ * symbols. Defaults to "en-US". DisplayPreferencesProvider sets it before its first render from the
+ * language the server read in the language cookie, on the server and in the browser, so the server's
+ * HTML and the hydrated page show the same digits; with no cookie both stay in en-US until the stored
+ * choice is read. On the server the value is shared by every request the process is rendering, so the
+ * provider and the useTranslation / useCurrency hooks name their request's language again on each render.
+ * Server Components (page data built before the client tree) never set it: their labels are en-US, and
+ * the page's client entry re-formats them (localizeFigureLabel in currency/format.ts).
  */
 let activeLocale = "en-US"
 
@@ -42,7 +46,21 @@ export function setActiveLocale(language: LanguageCode): void {
   activeLocale = LANGUAGE_HTML_LANG[language] ?? "en-US"
 }
 
+/**
+ * The server renders many visitors' pages at once from one process, and React interleaves them, so a module value
+ * cannot hold one page's language there: on the server the locale is read from the page's own React context, which
+ * React keeps per page while it renders (DisplayPreferencesProvider registers the reader), en-US outside a provider.
+ * Where no provider module is loaded (Server Components, which never set the module value, and plain unit tests) and
+ * in the browser, where there is one page, it is the module value.
+ */
+let serverLocaleReader: (() => string | null | undefined) | null = null
+
+export function registerServerLocaleReader(read: () => string | null | undefined): void {
+  serverLocaleReader = read
+}
+
 export function getActiveLocale(): string {
+  if (typeof window === "undefined" && serverLocaleReader) return serverLocaleReader() || "en-US"
   return activeLocale
 }
 

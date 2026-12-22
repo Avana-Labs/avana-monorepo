@@ -18,6 +18,17 @@ export function requiresOnboarding(pathname: string) {
   return ONBOARDING_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }
 
+/**
+ * Routes with nothing to show without a wallet: a guest on a chain network gets the testnet's onboarding card there, as
+ * /onboarding draws it, never a $0 Portfolio or an empty Umbrella (Aave's dashboard asks to connect the same way).
+ * Sandbox's simulated wallet always opens them.
+ */
+const WALLET_ROUTES = ["/portfolio", "/dashboard", "/umbrella"]
+
+export function requiresWallet(pathname: string) {
+  return WALLET_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
+}
+
 /** Where a wallet that has not finished onboarding goes to finish it. */
 export function onboardingPath() {
   return isNetworkModeRolloutEnabled() ? "/onboarding" : "/portfolio"

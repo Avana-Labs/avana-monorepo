@@ -8,10 +8,12 @@ const state = vi.hoisted(() => ({
   convex: true,
 }))
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("next/dynamic", () => ({
   default: (load: () => Promise<unknown>) => {
-    const testId = String(load).includes("GuestOnboardingFlow") ? "guest-onboarding" : "signed-in-host"
+    const testId = /GuestOnboarding(Flow|Page)/.test(String(load)) ? "guest-onboarding" : "signed-in-host"
     return () => <div data-testid={testId} />
   },
 }))
@@ -63,7 +65,8 @@ describe("OnboardingGate for guests", () => {
     },
   )
 
-  it.each(["/portfolio", "/dashboard"])("shows the onboarding flow on %s", (pathname) => {
+  // Josue (22 Dec 2026): Portfolio and Umbrella show nothing without a wallet, so a guest gets the onboarding card.
+  it.each(["/portfolio", "/dashboard", "/umbrella", "/portfolio/history"])("shows the onboarding flow on %s", (pathname) => {
     state.pathname = pathname
     render(<OnboardingGate>{page}</OnboardingGate>)
     expect(screen.getByTestId("guest-onboarding")).toBeTruthy()

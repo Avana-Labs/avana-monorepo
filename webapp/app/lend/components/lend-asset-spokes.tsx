@@ -15,6 +15,7 @@ import {
   repayDebtHref,
   swapFromHref,
   useDetailWalletBalances,
+  useWalletConnected,
 } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import {
   DesktopTableSurface,
@@ -43,7 +44,7 @@ import {
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  fittedTableLayout,
+  fittedTableLayouts,
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
@@ -62,7 +63,7 @@ import {
 const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => option.id === value)
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
@@ -160,7 +161,7 @@ function AssetRowView({
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/lend/markets/${marketId}`
-  const depositsUsd = redenominateCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
+  const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const morph = useMorphSource({
     href: detailHref,
     title: row.name,
@@ -218,9 +219,11 @@ function AssetRowView({
       />
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-      <TableWalletBalanceCell wallet={wallet} symbol={row.symbol} />
-    </td>
+    {wallet.connected ? (
+      <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+        <TableWalletBalanceCell wallet={wallet} symbol={row.symbol} />
+      </td>
+    ) : null}
 
     {/* The APY; a phone shows the one figure its header's menu picks instead (C42, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
@@ -233,19 +236,19 @@ function AssetRowView({
               size="sm"
             />
           ) : phoneFigure === "apy" ? (
-            (row.supplyApyLabel ?? row.apy)
+            localizeFigureLabel(row.supplyApyLabel ?? row.apy)
           ) : phoneFigure === "available" ? (
-            redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
+            serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
           ) : (
             depositsUsd
           )
         }
-        desktop={row.supplyApyLabel ?? row.apy}
+        desktop={localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
       />
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.totalDepositsLabel ?? row.totalDepositsPrimary)}</div>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
       </MorphPart>
@@ -259,9 +262,9 @@ function AssetRowView({
     </td>
 
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{row.availableLiquidityLabel ?? row.availableLiquidityPrimary}</div>
+      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(row.availableLiquidityLabel ?? row.availableLiquidityPrimary)}</div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-        {redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
+        {serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
       </div>
     </td>
 
@@ -319,16 +322,21 @@ function lendRowMenu(
  * asset and one figure their header's menu picks (APY first, as Loop opens on Net APY, or Total Deposits, Available, Utilization); sm adds Total
  * deposits, md the Deposit action, lg Utilization and Available. A phone reaches Deposit on the asset's page.
  */
-export const LEND_TABLE_LAYOUT = fittedTableLayout({
-  index: { kind: "index", phonePx: 28 },
-  asset: { kind: "identityMarket" },
-  wallet: { kind: "metric", from: "xl" },
-  apy: { kind: "rate", phonePx: 116 },
-  deposits: { kind: "amount", from: "sm" },
-  utilization: { kind: "ring", from: "lg" },
-  available: { kind: "amount", from: "lg" },
-  action: { kind: "actionMore", from: "md" },
-})
+const LEND_LAYOUTS = fittedTableLayouts(
+  {
+    index: { kind: "index", phonePx: 28 },
+    asset: { kind: "identityMarket" },
+    wallet: { kind: "metric", from: "xl" },
+    apy: { kind: "rate", phonePx: 116 },
+    deposits: { kind: "amount", from: "sm" },
+    utilization: { kind: "ring", from: "lg" },
+    available: { kind: "amount", from: "lg" },
+    action: { kind: "actionMore", from: "md" },
+  },
+  // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
+  "wallet",
+)
+export const LEND_TABLE_LAYOUT = LEND_LAYOUTS.full
 
 function AssetSection({
   title,
@@ -347,6 +355,8 @@ function AssetSection({
   >("asset")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   const [phoneFigure, setPhoneFigure] = useState<EarnPhoneFigure>("apy")
+  const connected = useWalletConnected()
+  const layout = connected ? LEND_LAYOUTS.full : LEND_LAYOUTS.without
   const phoneFigures = [
     { id: "apy", label: t("APY") },
     { id: "deposits", label: t("Total Deposits") },
@@ -417,7 +427,7 @@ function AssetSection({
       </div>
 
       <DesktopTableSurface className="!rounded-none">
-        <ScrollableTable layout={LEND_TABLE_LAYOUT}>
+        <ScrollableTable layout={layout}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
               <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>
@@ -429,9 +439,11 @@ function AssetSection({
               >
                 {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.wallet)}>
-                {t("Wallet balance")}
-              </th>
+              {connected ? (
+                <th className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.wallet)}>
+                  {t("Wallet balance")}
+                </th>
+              ) : null}
               <th
                 className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
                 aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
@@ -503,7 +515,7 @@ function AssetSection({
               <tr>
                 <td
                   className="px-6 py-10 text-[12px] text-muted-foreground dark:text-white/60"
-                  colSpan={LEND_TABLE_LAYOUT.widths.length}
+                  colSpan={layout.widths.length}
                 >
                   {t("No assets match these filters.")}
                 </td>

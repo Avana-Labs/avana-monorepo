@@ -8,6 +8,7 @@ import { triggerPageLoading } from "@/app/lib/page-loading"
 import { QuotaBanner } from "@/components/elements/quota-banner"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
+import { formatDate } from "@/app/lib/format"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -272,7 +273,7 @@ export function AskAIThreadList({
             used={quota.used}
             limit={quota.limit}
             unit="messages"
-            resetsIn={new Date(quota.resetsAt).toLocaleTimeString([], {
+            resetsIn={formatDate(new Date(quota.resetsAt), {
               hour: "numeric",
               minute: "2-digit",
               timeZoneName: "short",

@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   mutations: [] as Array<{ name: string; args: unknown; optimistic?: boolean }>,
 }))
 
+// The tab's personal reads (tab-state.ts) through the mocked reads below.
+vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("@/app/lib/convex/shared-client-query")).useSharedQuery, tabPartOf: () => null }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => state.sandbox }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({
   useSiweAuth: () => ({ authedWallet: state.wallet, isSignedIn: state.wallet !== null }),

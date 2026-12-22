@@ -40,7 +40,7 @@ export const ASK_AI_CONFIG = {
   },
   freshness: {
     tokenPriceStaleAfterMs: 20 * 60 * 1_000,
-    // Past the ingest cadence (crons.ts: DeFi Llama hourly, Aave every 30 minutes) plus a run's own time: at 30 and
+    // Past the ingest cadence (crons.ts: DefiLlama hourly, Aave every 30 minutes) plus a run's own time: at 30 and
     // 20 minutes the cached pools and Aave rates read as stale for part of every cycle and Ask AI had no rates.
     poolMetricsStaleAfterMs: 90 * 60 * 1_000,
     aaveMarketStaleAfterMs: 45 * 60 * 1_000,

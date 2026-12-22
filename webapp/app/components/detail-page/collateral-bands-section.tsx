@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { formatNumber } from "@/app/lib/currency/format"
+import { fixedDigits } from "@/app/lib/format"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -42,7 +43,7 @@ export function humanBandRange(
     : { lower, upper, quote: token1Symbol, base: token0Symbol }
 }
 
-const pct = (value: number) => `${(value * 100).toFixed(value * 100 >= 10 ? 0 : 1)}%`
+const pct = (value: number) => `${fixedDigits(value * 100, value * 100 >= 10 ? 0 : 1)}%`
 
 const PILL_CLASS =
   "tap-area-y relative inline-flex h-8 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

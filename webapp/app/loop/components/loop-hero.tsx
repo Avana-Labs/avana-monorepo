@@ -25,7 +25,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
       value: `${fixedDigits((metrics.averageMaxApy * 100), 2)}%`,
       sensitive: false,
     },
-    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
+    { label: t("Avg Leverage"), value: `${fixedDigits(metrics.averageMaxLeverage, 2)}x`, sensitive: false },
   ]
 
   return (
