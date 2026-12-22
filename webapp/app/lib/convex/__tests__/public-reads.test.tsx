@@ -176,10 +176,10 @@ it("asks for such a read again only when its copy has served its time, while the
     window.dispatchEvent(new Event("pointermove"))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
   }
-  // Ten minutes: the transactions (a minute a copy) at most ten times, the addresses (an hour) not once.
+  // Ten minutes: the transactions (three minutes a copy) at most three times, the addresses (an hour) not once.
   const asked = requests.filter((url) => url.startsWith("/api/q"))
-  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeLessThanOrEqual(10)
-  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeGreaterThanOrEqual(8)
+  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeLessThanOrEqual(3)
+  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeGreaterThanOrEqual(2)
   expect(asked.filter((url) => url.includes("listPoolAddresses"))).toHaveLength(0)
   expect(convex.asked).toEqual([])
 })

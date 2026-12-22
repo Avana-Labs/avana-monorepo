@@ -31,9 +31,9 @@ describe("/api/q", () => {
     ["contractAddresses:listPoolAddresses", '{"poolSlug":"usdc-usdt"}', 3_600],
     ["oracle:config", '{"chainId":1,"scope":"borrowPool","slug":"usdc-usdt"}', 300],
     ["holders:top", '{"chainId":1,"scope":"borrowPool","slug":"usdc-usdt"}', 300],
-    ["markets:getRecentTransactions", '{"scope":"pool","slug":"usdc-usdt"}', 60],
-    ["wallet/rewards:leaderboard", "{}", 60],
-    ["wallet/referrals:leaderboard", "{}", 60],
+    ["markets:getRecentTransactions", '{"scope":"pool","slug":"usdc-usdt"}', 180],
+    ["wallet/rewards:leaderboard", "{}", 300],
+    ["wallet/referrals:leaderboard", "{}", 300],
   ])("keeps one copy of %s for every visitor for as long as its data stands", async (name, args, seconds) => {
     query.mockResolvedValue({ rows: [] })
     const r = await get(`f=${encodeURIComponent(name)}&a=${encodeURIComponent(args)}`)

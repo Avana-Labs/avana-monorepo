@@ -57,7 +57,8 @@ export const CONFIG_COPY = "deployments:explorers"
  * again for every open tab at every sample (their queries read the sample's own row), and a leaderboard again for every
  * Rewards tab whenever any wallet earned a point. Now Convex answers each once per copy, whoever and however many read
  * it, and only for the pages somebody opens. The seconds follow how fast the data moves: addresses change with a
- * release, the oracle and the holders with a sample (5 minutes), transactions with the export pull (3 minutes).
+ * release, the oracle and the holders with a sample (5 minutes), transactions with the export pull (3 minutes). A tab in
+ * use asks again at that pace, and each ask is a CDN request, so no read is asked more often than its data moves.
  */
 export const EDGE_ONLY_READS: ReadonlyMap<string, number> = new Map([
   ["contractAddresses:listLendAddresses", 3_600],
@@ -65,9 +66,9 @@ export const EDGE_ONLY_READS: ReadonlyMap<string, number> = new Map([
   ["contractAddresses:listPoolAddresses", 3_600],
   ["oracle:config", 300],
   ["holders:top", 300],
-  ["markets:getRecentTransactions", 60],
-  ["wallet/rewards:leaderboard", 60],
-  ["wallet/referrals:leaderboard", 60],
+  ["markets:getRecentTransactions", 180],
+  ["wallet/rewards:leaderboard", 300],
+  ["wallet/referrals:leaderboard", 300],
 ])
 
 /** Seconds the CDN serves a copy before refreshing it in the background. */
