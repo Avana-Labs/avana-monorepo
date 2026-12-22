@@ -125,15 +125,49 @@ const STABLE_SYMBOLS = /USD|DAI|GHO|EUR/i
 const BTC_SYMBOLS = /BTC/i
 const ETH_SYMBOLS = /ETH/i
 
-/** A token's Aave curve: its own, else its nearest match's. */
+/**
+ * No APY reads as nothing (Josue, 22 Dec 2026: "If Aave set them 0.1 ours should be like 2.4 or 1.5"). Where Aave's
+ * own usage leaves a supply APY under `MIN_SUPPLY_APY_PCT` (BTCs at 0.002%, staked ETHs at 0.1%, governance tokens at
+ * 0.01%...), the shown usage rises along the same curve until supply pays the token kind's figure below: the curve
+ * stays Aave's, so the borrow rate, rate card and every Spoke follow from the one usage.
+ */
+const MIN_SUPPLY_APY_PCT = 1
+const GOLD_AND_STOCKS = new Set(["PAXG", "XAUT", "NVDA", "SPCX", "AAPL", "META", "GOOGL", "TSLA"])
+
+function liftedSupplyApyPct(key: string): number {
+  if (BTC_SYMBOLS.test(key) || GOLD_AND_STOCKS.has(key)) return 1.5
+  if (ETH_SYMBOLS.test(key) || /SOL$/.test(key)) return 1.5
+  return 2.4
+}
+
+/** The usage the app shows for a token on `c`: Aave's, or higher where Aave's pays under `MIN_SUPPLY_APY_PCT`. */
+function shownUsagePct(c: AaveCurve, key: string): number {
+  if (curveSupplyApyPct(c, c.usagePct) >= MIN_SUPPLY_APY_PCT) return c.usagePct
+  const target = liftedSupplyApyPct(key)
+  let lo = c.usagePct
+  let hi = 99
+  for (let step = 0; step < 50; step += 1) {
+    const mid = (lo + hi) / 2
+    if (curveSupplyApyPct(c, mid) < target) lo = mid
+    else hi = mid
+  }
+  // Up, so rounding never leaves it under the figure.
+  return Math.ceil(hi * 100) / 100
+}
+
+/** A token's Aave curve: its own, else its nearest match's, at the usage the app shows (`shownUsagePct`). */
 export function aaveCurveOf(symbol: string | undefined): AaveCurve {
   const key = (symbol ?? "").trim().toUpperCase()
-  const own = CURVES[key]
-  if (own) return own
-  if (STABLE_SYMBOLS.test(key)) return like(USDC, "USDC")
-  if (BTC_SYMBOLS.test(key)) return like(WBTC, "WBTC")
-  if (ETH_SYMBOLS.test(key)) return like(WSTETH, "wstETH")
-  return like(LDO, "LDO")
+  const c = CURVES[key] ??
+    (STABLE_SYMBOLS.test(key)
+      ? like(USDC, "USDC")
+      : BTC_SYMBOLS.test(key)
+        ? like(WBTC, "WBTC")
+        : ETH_SYMBOLS.test(key)
+          ? like(WSTETH, "wstETH")
+          : like(LDO, "LDO"))
+  const usagePct = shownUsagePct(c, key)
+  return usagePct === c.usagePct ? c : { ...c, usagePct, source: `${c.source}; usage raised from Aave's ${c.usagePct}%` }
 }
 
 /** True when the token has a curve of its own here (not a match's). */
