@@ -100,15 +100,16 @@ describe("Collateral table on phones", () => {
     expect(table.textContent).not.toMatch(/preview/i)
   })
 
-  it("captions no zero premium: a Loop-type row without a fee tier has no caption, a premium still shows", () => {
+  it("captions no zero premium alone: a row without a fee tier has no caption; a tiered row flips to it on hover", () => {
     const zero = { ...pool, feeTier: undefined, riskPremiumBps: 0 } as unknown as BorrowPoolRow
     const zeroGroups = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [zero] }] }] as unknown as DexGroup[]
     expect(renderTable(vi.fn(), zeroGroups).table.textContent).not.toContain("Premium")
     cleanup()
     const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
     const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
+    // Every tiered row flips on hover, as Earn's rows do (Josue, 22 Dec), a zero premium included.
     expect(tiered).toContain("0.30%")
-    expect(tiered).not.toContain("Premium")
+    expect(tiered).toContain("Premium: 0.00%")
     cleanup()
     const paid = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, riskPremiumBps: 20 }] }] }]
     expect(renderTable(vi.fn(), paid as unknown as DexGroup[]).table.textContent).toContain("Premium: 0.20%")

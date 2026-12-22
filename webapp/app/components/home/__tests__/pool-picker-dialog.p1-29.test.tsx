@@ -127,13 +127,23 @@ describe("PoolPickerDialog", () => {
   })
 
   it.each([
-    ["repay", "No debt"],
+    ["repay", "No debt to repay here"],
     ["remove", "No collateral"],
     ["claim", "No fees yet"],
   ] as const)("C15 says when the %s picker has nothing to list, with no market link", (mode, empty) => {
     render(<PoolPickerDialog open onOpenChange={() => undefined} selectedPoolId="" onSelect={() => undefined} mode={mode} rows={[]} />)
     expect(screen.getByText(empty)).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Browse all markets" })).toBeNull()
+  })
+
+  it("an empty repay picker says loop debt is repaid from Loop, and leads there", () => {
+    const onOpenChange = vi.fn()
+    render(<PoolPickerDialog open onOpenChange={onOpenChange} selectedPoolId="" onSelect={() => undefined} mode="repay" rows={[]} />)
+    expect(screen.getByText("Debt inside a loop is repaid from Loop.")).toBeInTheDocument()
+    const link = screen.getByRole("link", { name: "Go to Loop" })
+    expect(link).toHaveAttribute("href", "/loop")
+    fireEvent.click(link)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   // Josue (21 Dec): two short lines, never cut: the pair alone, then the venue's logo and "v3 · 0.30%" or the weights;

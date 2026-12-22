@@ -233,7 +233,10 @@ export async function previewLendOnChain(deps: LendExecutionDeps, intent: LendTr
       : null
     return { intent, allowed, warnings: [], validationErrors, before, after, maxWithdrawable, ...(walletSteps ? { walletSteps } : {}) }
   } catch (error) {
-    return { intent, allowed: false, warnings: [], validationErrors: [error instanceof ActionError ? error.message : "Could not read this market. Try again."], before: NO_METRICS, after: NO_METRICS }
+    // No position to read (no wallet yet, or the read failed): the review still shows the market's own rate, never
+    // "Deposit APY 0.00%" beside a market listed at 2.42% (22 Dec live Sepolia check, signed out).
+    const rate = { ...NO_METRICS, currentApy: deps.state().markets[intent.marketId]?.totalApy ?? 0 }
+    return { intent, allowed: false, warnings: [], validationErrors: [error instanceof ActionError ? error.message : "Could not read this market. Try again."], before: rate, after: rate }
   }
 }
 

@@ -100,6 +100,22 @@ export function orderLendGroupsForReveal(groups: AssetGroup[]): AssetGroup[] {
   return groups.map((group) => ({ ...group, rows: [...group.rows].sort((a, b) => a.name.localeCompare(b.name)) }))
 }
 
+/**
+ * One naming scheme: each row sits under the Markets filter option it counts toward (BTC Based,
+ * ETH Based, Forex Based, …), so a heading's row count always equals that option's count.
+ */
+export function groupLendRowsByCategory(groups: readonly AssetGroup[]): AssetGroup[] {
+  const byCategory = new Map<string, AssetGroup["rows"]>()
+  for (const row of groups.flatMap((group) => group.rows)) {
+    const id = lendFilterItem(row).markets[0] ?? "utility"
+    byCategory.set(id, [...(byCategory.get(id) ?? []), row])
+  }
+  return LEND_MARKET_OPTIONS.flatMap((option) => {
+    const rows = byCategory.get(option.id)
+    return rows && rows.length > 0 ? [{ title: option.label, rows } as AssetGroup] : []
+  })
+}
+
 export function paginateLendAssetGroups(groups: AssetGroup[], page: number, pageSize = LEND_PAGE_SIZE) {
   const start = Math.max(0, page) * pageSize
   const end = start + pageSize
@@ -160,7 +176,7 @@ function AssetRowView({
   const router = useRouter()
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
-  const detailHref = row.href ?? `/lend/markets/${marketId}`
+  const detailHref = row.href ?? `/hub/assets/${marketId}`
   const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const morph = useMorphSource({
     href: detailHref,
@@ -286,7 +302,7 @@ function AssetRowView({
         >
           <RowActionContent label={t("Deposit")} action="deposit" />
         </Button>
-        <RowMoreMenu label={t("More actions")} items={lendRowMenu(t, wallet, row.symbol, row.name, marketId, detailHref)} />
+        <RowMoreMenu label={t("More actions")} product="earn" items={lendRowMenu(t, wallet, row.symbol, marketId, detailHref)} />
         </HoverActionGroup>
       ) : null}
     </td>
@@ -295,25 +311,23 @@ function AssetRowView({
 }
 
 /**
- * An Earn row's "⋯" menu (Aave's): the asset's other actions (Withdraw with a deposit, Repay with a debt in it, Swap),
- * then its market page. Deposit is the row's button, so it is not repeated.
+ * An Earn row's "⋯" menu: the phone's Manage actions (Withdraw, and Repay with a debt in the asset), then its pages
+ * (View details, Swap). Deposit is the row's button, so it is not repeated.
  */
 function lendRowMenu(
   t: (key: string) => string,
   wallet: ReturnType<typeof useDetailWalletBalances>,
   symbol: string,
-  name: string,
   marketId: string,
   detailHref: string,
 ): RowMoreItem[] {
   const debt = wallet.debtIn(symbol)
+  const swap = swapFromHref(symbol, "/lend")
   return [
-    { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
-    ...(wallet.hasDeposit(marketId)
-      ? [{ label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/lend" }) }]
-      : []),
+    { label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/lend" }) },
     ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/lend") }] : []),
-    ...(swapFromHref(symbol, "/lend") ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swapFromHref(symbol, "/lend")! }] : []),
+    { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
+    ...(swap ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swap }] : []),
   ]
 }
 
@@ -556,11 +570,16 @@ export function LendAssetSpokes({
   const allRows = useMemo(() => groups.flatMap((group) => group.rows), [groups])
   const filterItems = useMemo(() => allRows.map((row) => lendFilterItem(row)), [allRows])
   const assetOptions = useMemo(() => buildAssetOptions(allRows), [allRows])
+  // Only the categories this network lists: an option that can never match reads as broken ("Smart Lend 0").
+  const lendMarketOptions = useMemo(() => {
+    const present = new Set(filterItems.flatMap((item) => item.markets))
+    return LEND_MARKET_OPTIONS.filter((option) => present.has(option.id))
+  }, [filterItems])
 
   const filteredGroups = useMemo(() => {
     const query = search.trim().toLowerCase()
 
-    const filtered = groups
+    const filtered = groupLendRowsByCategory(groups)
       .map((group) => {
         const rows = group.rows.filter((row) => {
           const matchesSearch =
@@ -599,7 +618,7 @@ export function LendAssetSpokes({
           items={filterItems}
           value={filters}
           onChange={setFilters}
-          marketOptions={LEND_MARKET_OPTIONS}
+          marketOptions={lendMarketOptions}
           assetOptions={assetOptions}
           search={search}
           onSearchChange={setSearch}
@@ -620,7 +639,7 @@ export function LendAssetSpokes({
                 rows={group.rows}
                 onDeposit={onDeposit}
               />
-              {group.title === "Ethereum-Based" ? (
+              {group.title === "ETH Based" ? (
                 <div className="flex justify-center">
                   <div className="h-px w-full max-w-[980px] bg-gradient-to-r from-transparent via-border/80 to-transparent dark:via-white/10" />
                 </div>

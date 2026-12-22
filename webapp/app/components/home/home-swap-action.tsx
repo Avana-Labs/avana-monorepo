@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
@@ -8,7 +9,7 @@ import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-set
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -25,6 +26,8 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { NATIVE_GAS_RESERVE_ETH, SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
+import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
@@ -48,16 +51,36 @@ import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wa
 
 
 
-const ActionReviewStage = dynamic(() => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage))
-const ActionSuccessStage = dynamic(() => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage))
-const ActionProcessingStage = dynamic(() => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage))
-const SwapAssetPickerDialog = dynamic(() =>
-  import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
+// Each piece downloads once the page is idle and then draws in place (`preloadedComponent`). A `next/dynamic` piece
+// first drawn mid-form (the quote summary when the Buy token is picked) suspended to the page's loading boundary, whose
+// stand-in is an empty Swap form: the card flashed to 0 and back (Josue, 22 Dec).
+const ActionReviewStage = preloadedComponent(
+  () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
+  () => null,
+)
+const ActionSuccessStage = preloadedComponent(
+  () => import("@/app/components/action-page/action-success-stage").then((mod) => mod.ActionSuccessStage),
+  () => null,
+)
+const ActionProcessingStage = preloadedComponent(
+  () => import("@/app/components/action-page/action-processing-stage").then((mod) => mod.ActionProcessingStage),
+  () => null,
+)
+const SwapAssetPickerDialog = preloadedComponent(
+  () => import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
+  () => null,
 )
 
 // Loaded once a quote is in, so the home page's first load keeps the metrics module (and its fee-rule reads) out.
-const SwapQuoteSummary = dynamic(() =>
-  import("@/app/components/action-page/action-metrics").then((mod) => mod.SwapQuoteSummary),
+const SwapQuoteSummary = preloadedComponent(
+  () => import("@/app/components/action-page/action-metrics").then((mod) => mod.SwapQuoteSummary),
+  () => null,
+)
+
+// The same one cost line for a guest's estimate, loaded with the summary.
+const ActionCostLine = preloadedComponent(
+  () => import("@/app/components/action-page/action-metrics").then((mod) => mod.ActionCostLine),
+  () => null,
 )
 
 const formatAmount = (value: number) => formatTokenAmount(value)
@@ -434,7 +457,23 @@ export function HomeSwapAction() {
     Number.isFinite(inputPriceUsd) && inputPriceUsd > 0 && Number.isFinite(outputPriceUsd) && outputPriceUsd > 0
     ? (inputAmount * inputPriceUsd) / outputPriceUsd
     : null
-  const outputAmount = quote?.estimatedOutputAmount ?? oracleEstimate
+  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row (Josue, 22 Dec).
+  const steady = useSteadySwapDisplay({
+    pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
+    quoteAmount,
+    quotedOutput: quote?.estimatedOutputAmount ?? null,
+    quotedInput: quote ? quoteAmount : null,
+    loading: quoteState === "loading",
+    inputPriceUsd,
+    outputPriceUsd,
+    preview: quoteReviewable ? previewUi : null,
+  })
+  const steadyOutput = steady.outputAmount ?? oracleEstimate
+  const fallbackConversion =
+    inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
+      ? `1 ${inputAsset.symbol} = ${formatAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
+      : null
+  const outputAmount = steady.outputAmount ?? oracleEstimate
 
   // The card's only text is its main button (`swapButtonState`, shared with /swap and the Swap tabs). With Sell
   // prefilled it asks for the Buy token first: a wallet without ETH sees "Select token" before "Insufficient ETH".
@@ -608,7 +647,25 @@ export function HomeSwapAction() {
           />
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
-          {quoteReviewable && previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
+          {steady.preview ? (
+            <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>
+              <SwapQuoteSummary preview={steady.preview} />
+            </div>
+          ) : fallbackConversion ? (
+            // No reviewable quote (a guest, an amount past the balance): the same one line from the estimate.
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine
+                conversion={fallbackConversion}
+                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
+                cost={gasCostLabel}
+              />
+            </div>
+          ) : (
+            // Before a buy token or an amount: the fee and the gas still show, as on every other action (Josue, 22 Dec).
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
+            </div>
+          )}
         </>
       ) : null}
 

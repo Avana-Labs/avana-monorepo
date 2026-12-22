@@ -291,12 +291,26 @@ export function dexForRow(row: Pick<BorrowPoolRow, "dexId" | "dexLabel">): Borro
   return { id: row.dexId, label: row.dexLabel, tvlUsd: 0, ...NEUTRAL_PILL }
 }
 
+/**
+ * One readable name for every DEX section: a venue's raw tick-spacing name ("Aerodrome Concentrated 10") reads as the
+ * DEX's product name ("Aerodrome Slipstream"), and every section ends in "LPs" ("Raydium Concentrated LPs").
+ */
+export function borrowSectionTitle(label: string): string {
+  const name = label
+    .trim()
+    .replace(/^Aerodrome Concentrated\b/i, "Aerodrome Slipstream")
+    .replace(/\b(Concentrated|Slipstream|CL)\s+\d+$/i, "$1")
+    .trim()
+  if (!name) return label
+  return /\bLPs?$/i.test(name) ? name : `${name} LPs`
+}
+
 /** The Spoke descriptor of a row. Only the fields the list renders are known; the rest stay neutral. */
 export function spokeForRow(row: Pick<BorrowPoolRow, "spoke" | "spokeLabel" | "dexId" | "ltv">): BorrowSpoke {
   return {
     id: row.spoke,
     dex: row.dexId,
-    label: row.spokeLabel,
+    label: borrowSectionTitle(row.spokeLabel),
     description: "",
     eMode: false,
     borrowableTokens: [],

@@ -23,7 +23,7 @@ describe("snapshotCandidates", () => {
       name: "USDC",
       tvlUsd: 1_000_000,
       active: true,
-      href: "/lend/markets/usdc",
+      href: "/hub/assets/usdc",
     })
     expect(lend.apyPct).toBeCloseTo(5.22)
   })
@@ -46,7 +46,7 @@ describe("snapshotCandidates", () => {
       name: "WETH/USDC",
       apyPct: 14.2,
       tvlUsd: 2_000_000,
-      href: "/borrow/markets/weth-usdc-slipstream",
+      href: "/borrow/collateral/weth-usdc-slipstream",
     })
   })
 

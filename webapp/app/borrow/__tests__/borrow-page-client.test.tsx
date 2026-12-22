@@ -5,6 +5,10 @@ import { BorrowPageHero } from "@/app/borrow/borrow-page-hero"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 
+// Hero figures roll their digits (one span per character): match the whole figure.
+const figures = (text: string) =>
+  screen.queryAllByText((_, el) => Boolean(el?.classList.contains("rolling-number") && el.textContent === text))
+
 // The hero reads display preferences (currency / hide-amounts), so renders need the provider.
 function renderWithPrefs(ui: ReactElement) {
   return render(<DisplayPreferencesProvider>{ui}</DisplayPreferencesProvider>)
@@ -73,11 +77,11 @@ describe("BorrowPageHero", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
     expect(screen.getByText("Total Pledged", { selector: "p" })).toBeInTheDocument()
-    expect(screen.getByText("$327.4M")).toBeInTheDocument()
+    expect(figures("$327.4M")).toHaveLength(1)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
-    expect(screen.getAllByText("$92.7M").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("$159.8M").length).toBeGreaterThan(0)
+    expect(figures("$92.7M").length).toBeGreaterThan(0)
+    expect(figures("$159.8M").length).toBeGreaterThan(0)
     // Each Trending pool reads on two lines (C9): the pair, then "<LTV> · <APR> APR", the fee APR's full name being the
     // APR's tooltip.
     const pair = screen.getByText("WETH / USDC")
@@ -101,6 +105,6 @@ describe("BorrowPageHero", () => {
 
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
 
-    expect(screen.getByText("$6.9B")).toBeInTheDocument()
+    expect(figures("$6.9B")).toHaveLength(1)
   })
 })

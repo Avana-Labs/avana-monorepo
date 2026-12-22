@@ -1,5 +1,6 @@
 "use client"
 
+import { WaitingCollateralCard } from "@/app/components/action-page/action-session-loading"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import type { HomeCollateralPool } from "@/app/lib/home-view-model"
 import { formatActionApproxUsd } from "@/app/lib/action-system/formatters"
@@ -18,6 +19,7 @@ export function HomeActionContextBar({
   label = "Collateral",
   switchable = true,
   showValue = true,
+  waiting = false,
 }: {
   pool: HomeCollateralPool | null
   onOpenPool: () => void
@@ -27,16 +29,19 @@ export function HomeActionContextBar({
   switchable?: boolean
   /** False on Pledge, whose amount card states the LP it moves. */
   showValue?: boolean
+  /** The form is still reading its markets: a missing pool is not known yet, not "none picked". */
+  waiting?: boolean
 }) {
   const { t } = useTranslation()
   // Render one card in every state so the collateral input looks identical whether
   // or not the wallet already holds collateral in the selected market. When no pool
   // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
-  const valueLabel = pool ? pool.name : "0"
+  // A card with no figure (Collect fees has no amount) shows no "0" placeholder either, only "Select Pool".
+  const valueLabel = pool ? pool.name : showValue ? "0" : ""
   // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line (#18).
   const approxUsdLabel =
-    pool && !(pool.collateralUsd > 0) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
+    (!showValue && !pool) || (pool && !(pool.collateralUsd > 0)) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
 
   if (variant === "inset") {
     return (
@@ -81,6 +86,10 @@ export function HomeActionContextBar({
     )
   }
 
+  // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare
+  // "LP" badge that then turns into the pool's name (Josue, 22 Dec).
+  if (!pool && waiting) return <WaitingCollateralCard />
+
   // No wrapper margin: the card stack (ActionPageShell) already spaces this card
   // from the next with gap-2. A stray mb-3 here made the collateral→amount gap
   // bigger than every other card gap.
@@ -94,6 +103,7 @@ export function HomeActionContextBar({
       onClick={onOpenPool}
       switchable={switchable}
       workspace={workspace}
+      placeholder={!pool}
     />
   )
 }

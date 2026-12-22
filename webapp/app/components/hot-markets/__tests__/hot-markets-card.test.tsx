@@ -34,7 +34,7 @@ const market = (id: string, apyPct: number): HotMarket => ({
   active: true,
   iconSymbols: [id.toUpperCase()],
   series: [apyPct, apyPct],
-  href: `/lend/markets/${id}`,
+  href: `/hub/assets/${id}`,
   changePct: null,
 })
 
@@ -64,8 +64,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     render(<HotMarketsCard />)
     const list = within(screen.getByTestId("hot-markets")).getByRole("list")
     expect(within(list).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/lend/markets/usdc",
-      "/lend/markets/gho",
+      "/hub/assets/usdc",
+      "/hub/assets/gho",
     ])
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })

@@ -90,7 +90,7 @@ describe("Lend table on phones", () => {
     const { table } = renderTable()
     const apy = table.querySelectorAll("tbody tr:first-child td")[2]
     if (apy) fireEvent.click(apy)
-    expect(router.push).toHaveBeenCalledWith("/lend/markets/usdc", expect.anything())
+    expect(router.push).toHaveBeenCalledWith("/hub/assets/usdc", expect.anything())
   })
 })
 

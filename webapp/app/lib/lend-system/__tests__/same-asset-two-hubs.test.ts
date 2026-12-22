@@ -36,13 +36,13 @@ describe("the Lend list with one asset on two Hubs", () => {
     expect(rows).toHaveLength(2)
     expect(byMarket.get("gho-base")).toMatchObject({
       marketId: "gho-base",
-      href: "/lend/markets/gho-base",
+      href: "/hub/assets/gho-base",
       totalDepositsSortValue: 21_000_000,
       availableLiquiditySortValue: 20_970_000,
     })
     expect(byMarket.get("gho-ethereum-hub")).toMatchObject({
       marketId: "gho-ethereum-hub",
-      href: "/lend/markets/gho-ethereum-hub",
+      href: "/hub/assets/gho-ethereum-hub",
       totalDepositsSortValue: 9_000_000,
       availableLiquiditySortValue: 6_000_000,
       utilizationValue: expect.closeTo(1 / 3, 6),

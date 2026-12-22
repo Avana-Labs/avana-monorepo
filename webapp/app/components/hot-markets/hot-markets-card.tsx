@@ -22,6 +22,9 @@ const TREND_HEIGHT = 28
  * its icon and a pair's two icons, the second one `pairOffset` in. "large" steps each up one (P31, Portfolio's rail
  * beside its chart): 72px rows and 36px icons, a pair's icons overlapping by the same 16px.
  */
+/** A list in the page's gray panel: the card's fill and corners, rows edge to edge so their hover fills the width. */
+export const PANEL_LIST_CLASS = "overflow-hidden rounded-radius-lg bg-card"
+
 const ROW_SIZES = {
   default: { row: "flex h-16 items-center gap-3 px-3", icon: "size-8", pair: "h-8 w-12", pairOffset: "left-4" },
   large: { row: "flex h-[72px] items-center gap-3 px-3", icon: "size-9", pair: "h-9 w-14", pairOffset: "left-5" },
@@ -35,6 +38,8 @@ type HotMarketsCardProps = {
   className?: string
   /** The rows' size (ROW_SIZES); the default keeps 64px rows with 32px icons. */
   rowSize?: keyof typeof ROW_SIZES
+  /** The rows sit in the gray panel the page's cards use (Portfolio's rail, Josue 22 Dec); the title stays outside. */
+  panel?: boolean
 }
 
 /**
@@ -70,12 +75,13 @@ function HotMarketsFrame({
   limit = HOT_MARKET_LIMIT,
   className,
   rowSize = "default",
+  panel = false,
   markets,
   loading,
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
   const size = ROW_SIZES[rowSize]
-  const listClass = "divide-y divide-border"
+  const listClass = cn("divide-y divide-border", panel && PANEL_LIST_CLASS)
   return (
     <section
       className={className}

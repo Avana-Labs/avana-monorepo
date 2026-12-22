@@ -34,7 +34,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
           <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure value={showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN} />
+            <FitFigure roll value={showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN} />
             <NetworkBadge />
           </p>
         </div>

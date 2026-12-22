@@ -119,7 +119,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
     supplyApyPct: market.supplyApy * 100,
     tone: market.category === "stable" ? "green" : "blue",
     iconUrl: getLocalAssetIcon(market.asset.symbol) ?? "",
-    href: `/lend/markets/${market.marketId}`,
+    href: `/hub/assets/${market.marketId}`,
   }))
 }
 
@@ -253,7 +253,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = suppliedUsdOf(market)
   return {
     marketId: market.marketId,
-    href: `/lend/markets/${market.marketId}`,
+    href: `/hub/assets/${market.marketId}`,
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),

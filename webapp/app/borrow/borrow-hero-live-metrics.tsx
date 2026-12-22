@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -13,6 +14,7 @@ type BorrowHeroMetrics = {
   availableCreditUsd: number
   outstandingLoansUsd: number
   totalTvlChangePct: number
+  loopPledgedUsd?: number
 }
 
 function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
@@ -22,12 +24,20 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
     <div className="pb-4">
       <div className="flex w-full items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
-          {/* Σ of every market's pledged collateral: the Total Pledged column summed over all sections. */}
+          {/* Σ of the markets' pledged collateral, less what sits in Loop pools: that is Loop's Total Deposits, so the
+              two pages never count one pledge twice. Credit and loans are the Hub's, Loop's draws included. */}
           <p className={STAT_LABEL_CLASS}>{t("Total Pledged")}</p>
           <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure value={fc.compact(metrics.totalTvlUsd)} />
+            <FitFigure roll value={fc.compact(metrics.totalTvlUsd)} />
             <NetworkBadge />
           </p>
+          {metrics.loopPledgedUsd && metrics.loopPledgedUsd > 0 ? (
+            <p className="mb-0 text-[12px] text-muted-foreground">
+              <Link href="/loop" className="hover:text-foreground">
+                {t("+{amount} pledged through Loop").replace("{amount}", fc.compact(metrics.loopPledgedUsd))}
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <div className="hidden md:ml-auto md:flex md:gap-8 md:text-right">
@@ -37,7 +47,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
               {t("Available Credit")}
             </p>
             <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-              <FitFigure value={fc.compact(metrics.availableCreditUsd)} />
+              <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />
             </p>
           </div>
 
@@ -47,7 +57,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
               {t("Outstanding Loans")}
             </p>
             <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-              <FitFigure value={fc.compact(metrics.outstandingLoansUsd)} />
+              <FitFigure roll value={fc.compact(metrics.outstandingLoansUsd)} />
             </p>
           </div>
         </div>
@@ -63,7 +73,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
             {t("Available Credit")}
           </p>
           <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure value={fc.compact(metrics.availableCreditUsd)} />
+            <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />
           </p>
         </div>
         <div className="min-w-0 space-y-1">
@@ -72,7 +82,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
             {t("Outstanding Loans")}
           </p>
           <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure value={fc.compact(metrics.outstandingLoansUsd)} />
+            <FitFigure roll value={fc.compact(metrics.outstandingLoansUsd)} />
           </p>
         </div>
       </div>

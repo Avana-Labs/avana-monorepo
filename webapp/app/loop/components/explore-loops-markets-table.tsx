@@ -595,10 +595,8 @@ const LoopTableRow = React.memo(function LoopTableRow({
           </Button>
           <RowMoreMenu
             label={t("More actions")}
-            items={[
-              { label: t("View details"), icon: "view", href: row.href, group: "navigate" },
-              ...positionItems,
-            ]}
+            product="loop"
+            items={[...positionItems, { label: t("View details"), icon: "view", href: row.href, group: "navigate" }]}
           />
         </HoverActionGroup>
       </div>
@@ -607,15 +605,14 @@ const LoopTableRow = React.memo(function LoopTableRow({
   )
 })
 
-/** Deleverage and Close for a loop the wallet has in this market (the Portfolio's Loop links), else nothing. */
+/** Deleverage and Close, as the phone's Manage sheet: on the wallet's loop in this market when it has one. */
 function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const { t } = useTranslation()
   const positions = useLoopSessionContextOptional()?.positions
   const looped = positions?.find(
     (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
   )
-  if (!row.poolSlug || !looped) return []
-  const params = { market: loopMarketIdOf(row.href), position: looped.id, return: "/loop" }
+  const params = { market: loopMarketIdOf(row.href), ...(looped ? { position: looped.id } : {}), return: "/loop" }
   return [
     { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
     { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },

@@ -6,7 +6,17 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 /** One Umbrella stake market as Hot markets ranks it: its reward APR and the USD value staked in it. */
-export type UmbrellaMarketFigures = { id: string; symbol: string; apyPct: number; tvlUsd: number; active: boolean }
+export type UmbrellaMarketFigures = {
+  id: string
+  symbol: string
+  apyPct: number
+  tvlUsd: number
+  active: boolean
+  /** On a chain: the Hub asset the stake covers, so a Hub asset page can find its own cover. */
+  chainId?: number
+  hub?: string
+  assetId?: number
+}
 
 const NONE: UmbrellaMarketFigures[] = []
 

@@ -2,7 +2,7 @@ import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
-import { BorrowableAssetsPanel } from "../borrowable-assets-table"
+import { BorrowableAssetsPanel, drawCapUsePct } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
 import { ActionIcon } from "@/app/components/action-icon"
 
@@ -51,7 +51,20 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const cells = within(borrowableRow as HTMLElement).getAllByRole("cell")
     expect(cells[4]).toHaveTextContent("$9.6M")
     expect(within(cells[4]).queryByRole("img")).not.toBeInTheDocument()
-    expect(within(cells[5]).getByRole("img", { name: "Utilization 62%" })).toBeInTheDocument()
+    // The Spoke's own draw cap use: $9.6M of $9.6M + $4.2M is 69.6%, not the Hub's 62% the row carries.
+    expect(within(cells[5]).getByRole("img", { name: "Utilization 70%" })).toBeInTheDocument()
+  })
+
+  // Josue (22 Dec 2026): "$10.0M Credit line · 1.26M GHO borrowed · 44%" read the Hub's utilization beside the
+  // Spoke's own line; its asset page said 12.6%. The ring is borrowed ÷ the draw cap its caption names.
+  it("shows the Spoke's draw cap use, never the Hub-wide utilization", () => {
+    const gho: BorrowableAsset = { ...wbtc, id: "v4-stable:gho", symbol: "GHO", name: "GHO", totalBorrowedUsd: 1_260_000, availableUsd: 8_740_000, utilization: 44 }
+    expect(drawCapUsePct(gho)).toBeCloseTo(12.6, 5)
+    const { getAllByRole, queryAllByRole } = render(<BorrowableAssetsPanel rows={[gho]} onBorrow={vi.fn()} />)
+    expect(getAllByRole("img", { name: "Utilization 13%" }).length).toBeGreaterThan(0)
+    expect(queryAllByRole("img", { name: "Utilization 44%" })).toHaveLength(0)
+    // A row with no line yet keeps the figure it carries.
+    expect(drawCapUsePct({ totalBorrowedUsd: 0, availableUsd: 0, utilization: 7 })).toBe(7)
   })
 
   // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
@@ -100,6 +113,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
   })
 
   it("renders capacity filled as the rounded utilization gauge with the Borrow row action", () => {
+    // $9.6M of a $9.6M + $4.2M = $13.8M draw cap: 69.565…%, drawn as a whole percent.
     const raw: BorrowableAsset = { ...wbtc, utilization: 69.68000215736105 }
     const { getAllByRole, queryAllByRole } = render(<BorrowableAssetsPanel rows={[raw]} onBorrow={vi.fn()} />)
 

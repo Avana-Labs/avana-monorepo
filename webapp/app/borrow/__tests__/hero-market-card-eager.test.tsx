@@ -13,7 +13,7 @@ const visual = (symbol: string) => ({
 })
 const row = (id: string) => ({
   id,
-  href: `/borrow/markets/${id}`,
+  href: `/borrow/collateral/${id}`,
   pool: { visuals: [visual("GHO"), visual("USDC")] } as unknown as BorrowPoolRow,
   title: "GHO / USDC",
   value: "90% LTV",

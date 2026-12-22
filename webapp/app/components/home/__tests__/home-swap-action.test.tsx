@@ -27,6 +27,27 @@ vi.mock("next/dynamic", () => ({
     }
   },
 }))
+// The form's own pieces (picker, quote summary, stages) are preloaded components: here each loads when first drawn,
+// inside its own boundary, so the test still sees the picker's code load only once it is opened.
+vi.mock("@/app/components/preloaded-component", () => ({
+  preloadedComponent: (load: () => Promise<ComponentType>) => {
+    const Component = lazy(async () => {
+      const component = await load()
+      if (component.name === "SwapAssetPickerDialog") loadPicker()
+      return { default: component }
+    })
+    return Object.assign(
+      function Preloaded(props: Record<string, unknown>) {
+        return (
+          <Suspense fallback={null}>
+            <Component {...props} />
+          </Suspense>
+        )
+      },
+      { preload: async () => undefined },
+    )
+  },
+}))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value }),
 }))
@@ -78,7 +99,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
 })
 
 // C23: the home Swap card shows the same collapsed quote row as /swap once its server quote is in.
-it("shows the collapsed quote row after the quote, opening to the four rows", async () => {
+it("shows the collapsed quote row after the quote, opening to the three rows", async () => {
   const engine = new MockSwapProvider()
   const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
   const session = {
@@ -106,12 +127,14 @@ it("shows the collapsed quote row after the quote, opening to the four rows", as
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
   const toggle = await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
   expect(toggle).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
+  // The fee sits on the closed line, never again in the open rows (22 Dec).
+  expect(toggle).toHaveTextContent("Avana fee")
   fireEvent.click(toggle)
   expect(
     within(screen.getByTestId("swap-quote-summary-details"))
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent),
-  ).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
+  ).toEqual(["Price impact", "Max slippage", "Provider"])
 })
 
 it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {

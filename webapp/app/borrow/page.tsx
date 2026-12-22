@@ -24,9 +24,21 @@ export default async function BorrowPage() {
   const [pageData, requestHeaders] = await Promise.all([fetchBorrowPage(), headers()])
   const userAgent = requestHeaders.get("user-agent") ?? ""
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
-  const { walletId, borrowableAssets, pendingRows, heroMetrics } = pageData
+  const { walletId, borrowableAssets, pendingRows } = pageData
   // One row per pool (list, Trending and search); a pool's band markets are routed by RiskModule.routeOf.
   const poolCatalog = await groupBorrowRowsByPool(pageData.poolCatalog)
+  // Loop pools' collateral is Loop's deposit: Borrow's headline counts only its own, so Borrow + Loop = every pledge,
+  // once (Josue, 22 Dec). The rows stay listed: a loop is a pledge on its Spoke.
+  const loopPledgedUsd = poolCatalog.reduce((sum, row) => sum + (row.loopPool && row.tvlUsd > 0 ? row.tvlUsd : 0), 0)
+  const heroMetrics =
+    loopPledgedUsd > 0
+      ? {
+          ...pageData.heroMetrics,
+          totalTvlUsd: Math.max(0, pageData.heroMetrics.totalTvlUsd - loopPledgedUsd),
+          totalCollateralUsd: Math.max(0, pageData.heroMetrics.totalCollateralUsd - loopPledgedUsd),
+          loopPledgedUsd,
+        }
+      : pageData.heroMetrics
 
   return (
     <PageTransition>

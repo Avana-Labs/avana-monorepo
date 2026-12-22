@@ -124,15 +124,15 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
   const venue = pool.feeTier || (pool.loopPool ? t("Dynamic fee") : "")
-  // A zero premium is not captioned ("Premium: 0.00%" says nothing): the row keeps its fee tier alone, or no caption.
+  // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's
+  // pools all have one), never a row that stays still beside rows that move (Josue, 22 Dec).
   const premium =
-    pool.riskPremiumBps === 0
-      ? ""
-      : Number.isFinite(pool.riskPremiumBps)
+    Number.isFinite(pool.riskPremiumBps)
         ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
         : `${t("Premium")}: —`
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
-    <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />
+    // Only a real logo sits bare: a token with none (MOG) keeps its letter avatar's colored circle.
+    <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
   return (
     <AssetCell
@@ -155,7 +155,14 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
         </MorphPart>
       }
-      caption={venue && premium ? <HoverFlip front={venue} back={premium} touch={venue} /> : venue || premium}
+      // A zero premium is only ever the back of the flip: alone it would caption a row with nothing worth saying.
+      caption={
+        venue && premium ? (
+          <HoverFlip front={venue} back={premium} touch={venue} />
+        ) : (
+          venue || (pool.riskPremiumBps === 0 ? "" : premium)
+        )
+      }
       // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
@@ -299,15 +306,12 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       ) : null}
       <RowMoreMenu
         label={t("More actions")}
+        product="borrow"
         items={[
+          { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket ?? pool.id, return: "/borrow" }) },
+          { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket ?? pool.id, return: "/borrow" }) },
           { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
-          ...(pledgedMarket
-            ? [
-                { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
-                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
-              ]
-            : []),
-          ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true }] : []),
+          ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true, group: "navigate" as const }] : []),
         ]}
       />
       </HoverActionGroup>

@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
@@ -8,7 +9,7 @@ import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
-import dynamic from "next/dynamic"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 // Review, pending and receipt are imported, not loaded on demand: a late chunk blanked the card between steps and
 // swallowed the first click on Swap (S8, #5, #11).
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
@@ -56,7 +57,9 @@ import {
   swapRestrictionLabel,
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
-import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
+import { ActionCostLine, SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
+import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
 import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
@@ -65,8 +68,10 @@ import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wa
 
 
 
-const SwapAssetPickerDialog = dynamic(() =>
-  import("./swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
+// Drawn in place once downloaded: never suspends the form to its page's loading stand-in.
+const SwapAssetPickerDialog = preloadedComponent(
+  () => import("./swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
+  () => null,
 )
 
 type SwapPageClientProps = {
@@ -479,6 +484,22 @@ export function SwapPageClient({
   const accessLabel = accessCta.label
   // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
   const quoteFailed = quoteState === "error" || quoteState === "unsupported"
+  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row (Josue, 22 Dec).
+  const steady = useSteadySwapDisplay({
+    pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
+    quoteAmount,
+    quotedOutput: quote?.estimatedOutputAmount ?? null,
+    quotedInput: quote ? quoteAmount : null,
+    loading: quoteState === "loading",
+    inputPriceUsd,
+    outputPriceUsd,
+    preview: previewUi,
+  })
+  const steadyOutput = steady.outputAmount
+  const fallbackConversion =
+    inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
+      ? `1 ${inputAsset.symbol} = ${formatAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
+      : null
   // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -610,13 +631,13 @@ export function SwapPageClient({
             <SwapAssetField
               label={t("Buy")}
               // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
-              amount={quote ? formatAmount(quote.estimatedOutputAmount) : quoteFailed ? "" : "0"}
+              amount={steady.outputAmount !== null ? formatAmount(steady.outputAmount) : quoteFailed ? "" : "0"}
               readOnly
               assetId={outputAssetId}
               onOpenAssetPicker={() => setPickerSide("output")}
               fiatLabel={
-                quote
-                  ? exact(quote.estimatedOutputAmount * outputPriceUsd)
+                steady.outputAmount !== null
+                  ? exact(steady.outputAmount * outputPriceUsd)
                   : quoteFailed
                     ? ""
                     : exact(0)
@@ -651,7 +672,25 @@ export function SwapPageClient({
             sticky={!embedded}
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
-          {previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
+          {steady.preview ? (
+            <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>
+              <SwapQuoteSummary preview={steady.preview} />
+            </div>
+          ) : fallbackConversion ? (
+            // No reviewable quote (a guest, an amount past the balance): the same one line from the estimate.
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine
+                conversion={fallbackConversion}
+                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
+                cost={gasCostLabel}
+              />
+            </div>
+          ) : (
+            // Before a buy token or an amount: the fee and the gas still show, as on every other action.
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
+            </div>
+          )}
         </div>
       ) : null}
 

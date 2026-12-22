@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Wallet, X } from "@/app/components/icons"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -41,14 +42,20 @@ export function SwapAssetPickerDialog({
     const usd = amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
-  // Josue (21 Dec): no search; the app lists a few dozen tokens. Uniswap's order: the tokens you hold first (largest
-  // USD value on top), then the rest.
-  const listed = assets.filter((asset) => asset.id !== excludedAssetId)
+  const [query, setQuery] = useState("")
+  const needle = query.trim().toLowerCase()
+  // Uniswap's order: the tokens you hold first (largest USD value on top), then the rest; a search narrows both.
+  const listed = assets.filter(
+    (asset) =>
+      asset.id !== excludedAssetId &&
+      (!needle || asset.symbol.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)),
+  )
   const owned = listed.filter((asset) => valueOf(asset).amount > 0).sort((a, b) => valueOf(b).usd - valueOf(a).usd)
   const others = listed.filter((asset) => valueOf(asset).amount <= 0)
   const quickPicks = quickPickAssets(assets, excludedAssetId, 5)
 
   const choose = (assetId: string) => {
+    setQuery("")
     onSelect(assetId)
     onOpenChange(false)
   }
@@ -100,9 +107,19 @@ export function SwapAssetPickerDialog({
           </button>
         </div>
         <DialogDescription className="sr-only">{t(title)}</DialogDescription>
+        <div className="px-4 pb-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("Search tokens")}
+            aria-label={t("Search tokens")}
+            className="h-10 w-full rounded-radius-lg border border-border bg-transparent px-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40"
+          />
+        </div>
 
         <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
-          {quickPicks.length > 0 ? (
+          {quickPicks.length > 0 && !needle ? (
             // Josue (17 Dec, 21 Dec): five bare token icons, bigger, spread evenly across the width; no gray card.
             <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (

@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -73,6 +74,18 @@ export function BorrowableAssetsPanel({ rows, onBorrow }: BorrowableAssetsTableP
 // Memoized loan-variant row: reads price via the reactive `useCanonicalPriceFor` hook
 // and pulls router/currency/translation from hooks internally, so the only props are
 // stable (asset, index, onBorrow) and React.memo can skip unchanged rows.
+/**
+ * The share of this Spoke's draw cap it has borrowed: borrowed ÷ (borrowed + still drawable), the same two figures
+ * as the row's "Draw cap" caption and services/convex `assetSnapshot`. Never the Hub-wide utilization a Spoke row
+ * used to carry (Josue, 22 Dec: "$10.0M Credit line · 1.26M GHO borrowed · 44%", its asset page 12.6%).
+ */
+export function drawCapUsePct(asset: Pick<BorrowableAsset, "totalBorrowedUsd" | "availableUsd" | "utilization">): number {
+  const borrowed = Math.max(0, asset.totalBorrowedUsd)
+  const line = borrowed + Math.max(0, asset.availableUsd)
+  if (!Number.isFinite(line) || line <= 0) return asset.utilization
+  return Math.min(100, (borrowed / line) * 100)
+}
+
 /** The figure a phone's Borrowable table shows beside each asset (C41). */
 type LoanPhoneFigure = "borrows" | "apr" | "available" | "utilization"
 
@@ -92,14 +105,15 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const { compact } = useCurrency()
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
+  const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
   const morph = useMorphSource({
     href: borrowAssetDetailPath(asset.id),
     title: asset.name,
     subtitle: asset.symbol.trim().toLowerCase() === asset.name.trim().toLowerCase() ? undefined : asset.symbol,
     icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
-    // T4: the hero's figure (what is supplied) as a number and its chips as AssetHero derives them (the Spoke's label,
-    // the asset's chain), for the detail page's loading shell on a first visit.
-    figureUsd: asset.totalBorrowedUsd + asset.availableUsd,
+    // T4: the hero's figure (what this Spoke borrowed, the chart's first tab) and its chips as AssetHero derives them
+    // (the Spoke's label, the asset's chain), for the detail page's loading shell on a first visit.
+    figureUsd: asset.totalBorrowedUsd,
     identity: {
       chainLabel: asset.chain ?? "—",
       venueLabel: heroVenueLabel(asset.contextLabel),
@@ -151,7 +165,8 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           caption={
             <TickerPriceFlip
               symbol={asset.symbol}
-              detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Supply")}`}
+              // This Spoke's draw cap on the Hub (borrowed + still drawable), not a supply: the Hub's is on Earn.
+              detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Draw cap")}`}
             />
           }
           captionClassName="tabular-nums"
@@ -170,7 +185,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <PhoneFigureCell
         phone={
           phoneFigure === "utilization" ? (
-            <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} size="sm" />
+            <CapacityFilled value={drawCapUsePct(asset)} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
             `${fixedDigits(asset.borrowApr, 2)}%`
           ) : phoneFigure === "available" ? (
@@ -189,7 +204,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
-      <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} />
+      <CapacityFilled value={drawCapUsePct(asset)} metricLabel={t("Utilization")} />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
@@ -213,14 +228,18 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       </Button>
       <RowMoreMenu
         label={t("More actions")}
+        product="borrow"
         items={[
+          {
+            label: t("Repay"),
+            icon: "repay",
+            href: debt ? repayDebtHref(debt, "/borrow") : actionPagePath("borrow", "repay", { asset: asset.id, return: "/borrow" }),
+          },
           { label: t("View details"), icon: "view", href: borrowAssetDetailPath(asset.id), group: "navigate" },
-          ...(wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
-            ? [{ label: `${t("Repay")} ${asset.symbol}`, icon: "repay", href: repayDebtHref((wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol))!, "/borrow") }]
-            : []),
           ...(swapFromHref(asset.symbol, "/borrow") ? [{ label: `${t("Swap")} ${asset.symbol}`, icon: "swap", group: "navigate" as const, href: swapFromHref(asset.symbol, "/borrow")! }] : []),
         ]}
       />
+
       </HoverActionGroup>
     </td>
     </tr>
@@ -289,7 +308,7 @@ function LoanAssetsSection({
         case "borrows":
           return (a.totalBorrowedUsd - b.totalBorrowedUsd) * direction
         case "capacityFilled":
-          return (a.utilization - b.utilization) * direction
+          return (drawCapUsePct(a) - drawCapUsePct(b)) * direction
         case "liquidity":
           return (a.availableUsd - b.availableUsd) * direction
         case "asset":
@@ -337,7 +356,7 @@ function LoanAssetsSection({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("Borrow APR"),
+                t("APR"),
                 t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
                 true,
               )}
@@ -360,14 +379,18 @@ function LoanAssetsSection({
             {sortHeader(
               "capacityFilled",
               t("Utilization"),
-              t("Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals."),
+              t("Share of this Spoke's draw cap it has borrowed. Rates follow the Hub's utilization, on the Earn page."),
             )}
           </th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.available)}
             aria-sort={tableAriaSort(sortKey === "liquidity", sortDirection)}
           >
-            {sortHeader("liquidity", t("Available"), t("Amount still available to borrow from this market."))}
+            {sortHeader(
+              "liquidity",
+              t("Available"),
+              t("What this Spoke can still draw from the Hub. Every Spoke draws on the same Hub liquidity, so these do not add up."),
+            )}
           </th>
           <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", LOAN_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>

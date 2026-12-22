@@ -66,6 +66,7 @@ export const EDGE_ONLY_READS: ReadonlyMap<string, number> = new Map([
   ["contractAddresses:listPoolAddresses", 3_600],
   ["oracle:config", 300],
   ["holders:top", 300],
+  ["hubAssets:allocationBySlug", 300],
   ["markets:getRecentTransactions", 180],
   ["wallet/rewards:leaderboard", 300],
   ["wallet/referrals:leaderboard", 300],

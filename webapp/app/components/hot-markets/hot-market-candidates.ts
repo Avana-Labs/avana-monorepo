@@ -61,7 +61,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           active: true,
           depegged: hasDepeggedToken([symbol], priceFor),
           iconSymbols: [symbol],
-          href: `/lend/markets/${row.slug}`,
+          href: `/hub/assets/${row.slug}`,
           ...(row.fixture ? { fixture: true } : {}),
         },
       ]
@@ -79,7 +79,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           active: true,
           depegged: hasDepeggedToken(symbols, priceFor),
           iconSymbols: symbols.slice(0, 2),
-          href: `/borrow/markets/${row.slug}`,
+          href: `/borrow/collateral/${row.slug}`,
           ...(row.fixture ? { fixture: true } : {}),
         },
       ]
@@ -111,7 +111,7 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
     active: market.status === "active",
     depegged: hasDepeggedToken([market.asset.symbol], priceFor),
     iconSymbols: [market.asset.symbol],
-    href: `/lend/markets/${slug}`,
+    href: `/hub/assets/${slug}`,
   }
 }
 
@@ -140,7 +140,7 @@ export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor):
     depegged: hasDepeggedToken(symbols, priceFor),
     series: pool.trendValues,
     iconSymbols: symbols.slice(0, 2),
-    href: `/borrow/markets/${pool.id}`,
+    href: `/borrow/collateral/${pool.id}`,
   }
 }
 
