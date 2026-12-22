@@ -17,7 +17,6 @@ import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { LiquiditySourceStep, PersonalizeStep, type OnboardingAnswers } from "./onboarding-questions"
 import { OnboardingCard, TestnetWelcome, type SetupFailure } from "./testnet-welcome"
-import styles from "./onboarding-flow.module.css"
 
 type BasketSlot = { tokenId: string; weight: number }
 type BasketClaim = { tokenId: string; amount: number; priceUsdAtClaim: number }
@@ -131,9 +130,9 @@ export function setupFailure(error: unknown): SetupFailure {
  * and tokens are there: the LPs keep arriving meanwhile, and one that fails is tried again from the done screen or the
  * site-wide toast. A wallet that clicked before signing in enters as soon as it is signed in.
  *
- * While the LPs arrive, the card asks the first onboarding's two questions (name, language, currency and theme, then
- * the DEXs the wallet uses) under the rail, which keeps following the funds; each is saved to the wallet's preferences
- * on Continue. A wallet that answered before goes straight to the done screen.
+ * While the LPs arrive, the funding screen asks the first onboarding's two questions (name, language, currency and
+ * theme, then the DEXs the wallet uses) in the card where the grant's rows were; the rail and the headline above it keep
+ * following the funds. Each is saved to the wallet's preferences on Continue. A wallet that answered before goes straight to the done screen.
  *
  * The done screen opens the app by itself after a short moment, whether or not the last LPs have landed: the funding
  * toast follows them in the app, with the same line. Only a grant the faucet could not finish keeps the wallet on the
@@ -322,28 +321,26 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         sending={sending}
         greeting={greeting}
         questions={
-          asking ? (
-            <div key={question} className={styles.reveal}>
-              {question === "personalize" ? (
-                <PersonalizeStep
-                  existing={{ name: answers.name ?? saved?.name }}
-                  onContinue={(given) => {
-                    setAnswers((current) => ({ ...current, ...given }))
-                    setQuestion("dexSources")
-                  }}
-                />
-              ) : (
-                <LiquiditySourceStep
-                  existing={{ dexSources: answers.dexSources ?? saved?.dexSources }}
-                  onBack={() => setQuestion("personalize")}
-                  onContinue={(given) => {
-                    setAnswers((current) => ({ ...current, ...given }))
-                    setQuestion("answered")
-                  }}
-                />
-              )}
-            </div>
-          ) : undefined
+          !asking ? undefined : question === "personalize" ? (
+            <PersonalizeStep
+              key="personalize"
+              existing={{ name: answers.name ?? saved?.name }}
+              onContinue={(given) => {
+                setAnswers((current) => ({ ...current, ...given }))
+                setQuestion("dexSources")
+              }}
+            />
+          ) : (
+            <LiquiditySourceStep
+              key="dexSources"
+              existing={{ dexSources: answers.dexSources ?? saved?.dexSources }}
+              onBack={() => setQuestion("personalize")}
+              onContinue={(given) => {
+                setAnswers((current) => ({ ...current, ...given }))
+                setQuestion("answered")
+              }}
+            />
+          )
         }
         onRetryMissing={wallet && canRetryMissing ? () => void fund(wallet) : undefined}
         noFaucet={grant === "unavailable"}

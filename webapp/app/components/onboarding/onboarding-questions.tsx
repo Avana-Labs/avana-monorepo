@@ -16,11 +16,17 @@ import { useThemeOptional } from "@/app/components/theme-provider"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DEX_SOURCES, MAX_NAME_LENGTH } from "@/app/lib/onboarding/dex-sources"
+import { cn } from "@/lib/utils"
+import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDARY_CLASS } from "./testnet-welcome"
+import styles from "./onboarding-flow.module.css"
 
 /**
  * The two questions of the first onboarding (removed on 2 Dec 2026, back on 21 Dec 2026 for the wait while a wallet's
- * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses. Their layout, classes
- * and words are the first onboarding's; only the DEX logos are new.
+ * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses.
+ *
+ * Only their contents are the first onboarding's: the fields, the chips, the buttons' words and the copy. The page is
+ * today's (S7-04, Josue, 21 Dec 2026): each question is a card in the funding screen's card box, where the grant's rows
+ * were, with today's buttons under it, so the block stays as high as on every other step and nothing above it moves.
  */
 
 /** What the wallet answered, for the line that greets it when the questions end. */
@@ -28,22 +34,21 @@ export type OnboardingAnswers = { name?: string; dexSources?: readonly string[] 
 
 type SavedPreferences = { name?: string; dexSources?: readonly string[] } | null | undefined
 
-// White on the brand cyan, as every brand-colored button.
-const PRIMARY =
-  "inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-const SECONDARY =
-  "inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-muted/75 disabled:opacity-50"
+/** A question's card: the funding screen's card box, padded as the grant's rows are. */
+const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4", styles.reveal)
 const FIELD_LABEL = "block text-[13px] font-medium text-muted-foreground"
 const FIELD_CONTROL =
   "mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand"
 
-function Headline({ muted, active }: { muted: string; active: string }) {
+/** The question, at the top of its card: the first onboarding's two-tone words, in the card's small type. */
+function Question({ muted, active, note }: { muted: string; active: string; note?: string }) {
   return (
-    <h1 className="max-w-[560px] text-balance text-[clamp(1.4rem,2.3vw,1.75rem)] font-medium leading-[1.16] tracking-[-0.03em]">
-      <span className="text-muted-foreground">{muted}</span>
-      <br />
-      <span className="text-foreground">{active}</span>
-    </h1>
+    <>
+      <h2 className="text-[15px] font-medium leading-6">
+        <span className="text-muted-foreground">{muted}</span> <span className="text-foreground">{active}</span>
+      </h2>
+      {note ? <p className="text-[13px] leading-5 text-muted-foreground">{note}</p> : null}
+    </>
   )
 }
 
@@ -105,8 +110,8 @@ function PickerField({
 }
 
 /**
- * The steps' action row: a primary "Continue", always leftmost so it never shifts between steps, and an optional
- * "Back".
+ * The steps' action row under the card, as the done screen's: a primary "Continue", always leftmost so it never shifts
+ * between steps, and an optional "Back".
  */
 function StepActions({
   onContinue,
@@ -121,13 +126,13 @@ function StepActions({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-      <button className={PRIMARY} disabled={saving || disabled} onClick={onContinue} type="button">
+    <div className="mt-5 flex flex-wrap items-center gap-3">
+      <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={onContinue} type="button">
         {saving ? <LoaderCircle className="me-2 size-4 animate-spin" /> : null}
         {t("Continue")}
       </button>
       {onBack ? (
-        <button className={SECONDARY} disabled={saving} onClick={onBack} type="button">
+        <button className={ONBOARDING_SECONDARY_CLASS} disabled={saving} onClick={onBack} type="button">
           {t("Back")}
         </button>
       ) : null}
@@ -177,12 +182,10 @@ export function PersonalizeStep({
   }
 
   return (
-    <div data-testid="onboarding-personalize">
-      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:items-start">
-        <div>
-          <Headline muted={t("Nice, your wallet's connected.")} active={t("Now let's make Avana yours.")} />
-        </div>
-        <div className="w-full max-w-[420px] space-y-4">
+    <>
+      <div className={QUESTION_CARD_CLASS} data-testid="onboarding-personalize">
+        <Question muted={t("Nice, your wallet's connected.")} active={t("Now let's make Avana yours.")} />
+        <div className="mt-3 space-y-4">
           <div>
             <label className={FIELD_LABEL} htmlFor="onboarding-name">
               {t("What should we call you?")}
@@ -241,7 +244,7 @@ export function PersonalizeStep({
         </div>
       </div>
       <StepActions onContinue={() => void submit()} saving={saving} disabled={!canContinue} />
-    </div>
+    </>
   )
 }
 
@@ -308,13 +311,10 @@ export function LiquiditySourceStep({
   }
 
   return (
-    <div data-testid="onboarding-dex-sources">
-      <div className="grid gap-x-12 gap-y-8 md:grid-cols-2 md:items-start">
-        <div>
-          <Headline muted={t("Almost done.")} active={t("Which DEXs do you use the most?")} />
-          <p className="mt-4 text-[15px] text-muted-foreground">{t("Select all that apply")}</p>
-        </div>
-        <div className="grid w-full grid-cols-2 gap-3">
+    <>
+      <div className={QUESTION_CARD_CLASS} data-testid="onboarding-dex-sources">
+        <Question muted={t("Almost done.")} active={t("Which DEXs do you use the most?")} note={t("Select all that apply")} />
+        <div className="mt-3 grid w-full grid-cols-2 gap-3">
           {DEX_SOURCES.map((dex) => {
             const active = selected.has(dex.id)
             return (
@@ -342,6 +342,6 @@ export function LiquiditySourceStep({
         </div>
       </div>
       <StepActions onContinue={() => void submit()} onBack={onBack} saving={saving} />
-    </div>
+    </>
   )
 }

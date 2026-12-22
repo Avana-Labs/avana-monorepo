@@ -9,6 +9,7 @@ import {
   testnetFundingState,
 } from "@/app/lib/onboarding/testnet-funding"
 import { ENTER_APP_AFTER_MS, OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
+import { ONBOARDING_CARD_BOX_CLASS } from "../testnet-welcome"
 import { TestnetFundingToast } from "../testnet-funding-toast"
 import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
@@ -492,17 +493,82 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     expect(profileReads.at(-1)).toEqual({})
   })
 
-  it("shows the name question under the rail, which keeps moving, once the gas and tokens are in", async () => {
+  it("shows the name question in the funding screen's card, under the rail and headline that keep moving", async () => {
     const releaseGrant = await untilTheLpWait()
     expect(card()).toHaveAttribute("data-state", "questions")
     expect(claim).toHaveBeenCalledTimes(1)
     expect(rail()).toHaveAttribute("data-running", "true")
     expect(card().firstElementChild).toBe(rail())
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Now let's make Avana yours.")
-    // The funding's own screen and the done screen are not shown meanwhile.
+    // The funding screen's own title, pill and moving line stay; the question is the card's.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Setting up your wallet")
+    expect(screen.getByTestId("onboarding-processing")).toBeInTheDocument()
+    expect(screen.getByTestId("onboarding-still-working")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Now let's make Avana yours.")
+    // The grant's rows and the done screen are not shown meanwhile.
     expect(screen.queryByTestId("grant-card")).toBeNull()
     expect(screen.queryByRole("link", { name: "Enter the platform" })).toBeNull()
     await act(async () => releaseGrant())
+  })
+
+  // S7-04 (Josue, 21 Dec 2026): the block sits high on every step. The test page has no layout, so the proof is that
+  // everything above the card (the rail, the pills, the title, its line, the moving line) is the same elements with the
+  // same classes on the three steps, and the card is the same box in the same place among them.
+  it("keeps the card at the same top position from the funding step through the name and DEX questions", async () => {
+    /** Every element drawn before `box` in the onboarding card, as tag and classes, in order. */
+    const above = (box: HTMLElement) => {
+      const shape = (element: Element): string =>
+        `${element.tagName}.${element.getAttribute("class") ?? ""}[${[...element.children].map(shape).join(",")}]`
+      const levels: string[] = []
+      for (let at: Element = box; at !== card(); at = at.parentElement!) {
+        const before: string[] = []
+        for (let prev = at.previousElementSibling; prev; prev = prev.previousElementSibling) before.unshift(shape(prev))
+        levels.unshift(`${at.parentElement!.tagName}.${at.parentElement!.getAttribute("class") ?? ""}>${before.join("+")}`)
+      }
+      return levels
+    }
+    const box = (element: HTMLElement) => ONBOARDING_CARD_BOX_CLASS.split(" ").filter((part) => element.className.split(" ").includes(part))
+
+    profile = null
+    holdings = { gas: true, tokens: false, positions: false }
+    const releaseGrant = holdGrant()
+    const view = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    const funding = await screen.findByTestId("grant-card")
+    const fundingAbove = above(funding)
+    const fundingCard = card().className
+    // The rail, then the pills, the title, its line and the moving line: five things above the card.
+    expect(fundingAbove).toHaveLength(2)
+    expect(fundingAbove[1]!.split("+")).toHaveLength(4)
+
+    holdings = { gas: true, tokens: true, positions: false }
+    view.rerender(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    const name = await screen.findByTestId("onboarding-personalize")
+    expect(above(name)).toEqual(fundingAbove)
+    expect(box(name)).toEqual(box(funding))
+    expect(card().className).toBe(fundingCard)
+
+    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    const dex = await screen.findByTestId("onboarding-dex-sources")
+    expect(above(dex)).toEqual(fundingAbove)
+    expect(box(dex)).toEqual(ONBOARDING_CARD_BOX_CLASS.split(" "))
+    expect(card().className).toBe(fundingCard)
+    await act(async () => releaseGrant())
+  })
+
+  it("holds every part's place once the faucet has sent everything, so the card does not move under the reader", async () => {
+    const releaseGrant = await untilTheLpWait()
+    const name = screen.getByTestId("onboarding-personalize")
+    const places = () => [...name.parentElement!.children].map((element) => element.tagName)
+    const before = places()
+    const railClass = rail().className
+    await act(async () => releaseGrant())
+    await waitFor(() => expect(rail()).not.toHaveAttribute("data-running"))
+    // The same rows in the same order: the pills' row, the title, its line, the moving line's bar, the card, the buttons.
+    expect(places()).toEqual(before)
+    expect(rail().className).toBe(railClass)
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toHaveTextContent("Your test funds are in your wallet.")
+    expect(screen.queryByTestId("onboarding-processing")).toBeNull()
   })
 
   it("saves the name on Continue, asks the DEXs, saves them, then shows the done screen", async () => {

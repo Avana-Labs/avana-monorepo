@@ -49,10 +49,19 @@ const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02e
 const WELCOME_TITLE_CLASS =
   "mt-4 text-[clamp(1.4rem,2.3vw,1.75rem)] font-medium leading-[1.16] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
-const PRIMARY_CLASS =
+export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
-const SECONDARY_CLASS =
+const PRIMARY_CLASS = ONBOARDING_PRIMARY_CLASS
+export const ONBOARDING_SECONDARY_CLASS =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-field-bottom px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-hover"
+const SECONDARY_CLASS = ONBOARDING_SECONDARY_CLASS
+/**
+ * The box of the card under the funding screen's headline: the grant's rows, and each question asked while the LPs
+ * arrive. One class for all of them, so the card keeps its place and width from step to step (S7-04).
+ */
+export const ONBOARDING_CARD_BOX_CLASS = "mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background"
+/** The small moving line between the headline and the card, and the bar that holds its place once nothing is sent. */
+const STILL_LINE_CLASS = "mt-2 text-[13px] italic text-brand"
 const GRANT_LIST_CLASS = "mt-6 max-w-[460px] space-y-3.5"
 const GRANT_ROW_CLASS = "flex items-center gap-3"
 const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
@@ -81,12 +90,23 @@ function useCreep(pct: number, running: boolean, cap: number): number {
  * The rail across the top: it fills as the funds arrive; while they are on their way a wave rolls along the whole
  * track and the fill creeps and shimmers, so the page never reads as stuck.
  */
-function ProgressRail({ pct, running = false, cap = pct }: { pct: number; running?: boolean; cap?: number }) {
+function ProgressRail({
+  pct,
+  running = false,
+  cap = pct,
+  thick = false,
+}: {
+  pct: number
+  running?: boolean
+  cap?: number
+  /** Keeps the running rail's height once it stops, so nothing under it moves. */
+  thick?: boolean
+}) {
   const shown = useCreep(pct, running, cap)
   return (
     <div
       aria-hidden="true"
-      className={cn(RAIL_CLASS, running && "relative h-1.5")}
+      className={cn(RAIL_CLASS, (running || thick) && "relative h-1.5")}
       data-testid="onboarding-rail"
       data-running={running || undefined}
     >
@@ -295,7 +315,7 @@ function GrantProgressCard({ rows, lines, chainId }: { rows: GrantRows; lines: r
   const { t } = useTranslation()
   const list = useGrantRowList()
   return (
-    <div className="mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background" data-testid="grant-card">
+    <div className={ONBOARDING_CARD_BOX_CLASS} data-testid="grant-card">
       <ul aria-live="polite" className="space-y-3 px-4 py-3.5">
         {list.map((row) => {
           const status = rows[row.id]
@@ -347,7 +367,7 @@ function StillWorking() {
           ? t("Getting your test funds ready…")
           : t(STILL_WORKING[(i - 3) % STILL_WORKING.length]!)
   return (
-    <p key={i} className={cn("mt-2 text-[13px] italic text-brand", styles.reveal)} data-testid="onboarding-still-working">
+    <p key={i} className={cn(STILL_LINE_CLASS, styles.reveal)} data-testid="onboarding-still-working">
       {line}
     </p>
   )
@@ -408,11 +428,12 @@ export function TestnetWelcome({
   /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
   /**
-   * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): it takes the
-   * card under the rail, which keeps following the funds.
+   * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): its card takes
+   * the grant card's place on the funding screen. The rail, the pills and the headline above it stay as they are and
+   * keep following the funds, so the card never moves (S7-04).
    */
   questions?: ReactNode
-  /** The faucet is still sending: the rail under the questions keeps moving, and the done screen says more is coming. */
+  /** The faucet is still sending: the funding screen keeps moving over a question, and the done screen says more is coming. */
   sending?: boolean
   /** The wallet's name and DEXs, for the done screen's line while its last LPs are still coming. */
   greeting?: LpGreeting | null
@@ -422,7 +443,8 @@ export function TestnetWelcome({
   const networkMode = networkModeFor(network ?? "ethereum-sepolia")
   const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
-  const screen = complete ? "complete" : questions ? "questions" : (busy || rawProgress) && !failure && !noFaucet ? "entering" : "welcome"
+  const asking = Boolean(questions) && !complete
+  const screen = complete ? "complete" : asking || ((busy || rawProgress) && !failure && !noFaucet) ? "entering" : "welcome"
   const liveLines = useGrantLines()
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
@@ -469,38 +491,49 @@ export function TestnetWelcome({
     )
   }
 
-  if (screen === "questions") {
-    const pct = fundingPct(progress, liveLines)
-    return (
-      <OnboardingCard data-testid="testnet-welcome" data-state="questions">
-        {sending ? (
-          <ProgressRail pct={allReceived ? 96 : pct} cap={allReceived ? 99 : Math.min(96, pct + 22)} running />
-        ) : (
-          <ProgressRail pct={100} />
-        )}
-        {questions}
-      </OnboardingCard>
-    )
-  }
-
   if (screen === "entering") {
+    const pct = fundingPct(progress, liveLines)
+    // Under a question the screen moves only while the faucet still sends; its parts then stand still in their places.
+    const moving = !asking || sending
     return (
-      <OnboardingCard data-testid="testnet-welcome" data-state="entering">
-        <ProgressRail pct={allReceived ? 96 : fundingPct(progress, liveLines)} cap={allReceived ? 99 : Math.min(96, fundingPct(progress, liveLines) + 22)} running />
-        <div key="entering" className={styles.reveal} role="status" aria-busy="true">
-          <div className="flex items-center gap-2">
+      <OnboardingCard data-testid="testnet-welcome" data-state={asking ? "questions" : "entering"}>
+        <ProgressRail
+          pct={moving ? (allReceived ? 96 : pct) : 100}
+          cap={moving ? (allReceived ? 99 : Math.min(96, pct + 22)) : 100}
+          running={moving}
+          thick
+        />
+        {/* A question is a form, not a status: only the funding's own card is read out as it changes. */}
+        <div key="entering" className={styles.reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
+          <div className="flex min-h-7 items-center gap-2">
             {network ? <NetworkPill mode={network} /> : null}
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[12px] font-semibold text-brand" data-testid="onboarding-processing">
-              <span aria-hidden className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
-              {t("Processing…")}
-            </span>
+            {moving ? (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[12px] font-semibold text-brand" data-testid="onboarding-processing">
+                <span aria-hidden className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
+                {t("Processing…")}
+              </span>
+            ) : null}
           </div>
           <Headline
             title={t("Setting up your wallet")}
-            line={allReceived ? t("Almost there…") : activeLine ? `${t("Sending")} ${grantLineLabel(activeLine.line, t).name}…` : t("Sending your test funds…")}
+            line={
+              !moving
+                ? t(onRetryMissing ? "Some of your test funds did not arrive." : "Your test funds are in your wallet.")
+                : allReceived
+                  ? t("Almost there…")
+                  : activeLine
+                    ? `${t("Sending")} ${grantLineLabel(activeLine.line, t).name}…`
+                    : t("Sending your test funds…")
+            }
           />
-          <StillWorking />
-          <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />
+          {moving ? (
+            <StillWorking />
+          ) : (
+            <p aria-hidden className={STILL_LINE_CLASS}>
+              &nbsp;
+            </p>
+          )}
+          {asking ? questions : <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />}
         </div>
       </OnboardingCard>
     )

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEX_SOURCES } from "@/app/lib/onboarding/dex-sources"
 import { LiquiditySourceStep, PersonalizeStep } from "../onboarding-questions"
+import { ONBOARDING_CARD_BOX_CLASS } from "../testnet-welcome"
 
 const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 const setTheme = vi.fn()
@@ -32,11 +33,13 @@ afterEach(() => {
   theme = "light"
 })
 
-// The first onboarding's first question (removed in 4c26dcc8), word for word.
+// The first onboarding's first question (removed in 4c26dcc8), word for word, in today's card.
 describe("onboarding: make Avana yours", () => {
   it("asks the name, language, currency and appearance with the first onboarding's words", () => {
     render(<PersonalizeStep existing={null} onContinue={vi.fn()} />)
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Nice, your wallet's connected.Now let's make Avana yours.")
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Nice, your wallet's connected. Now let's make Avana yours.")
+    // The page's one title is the funding screen's: a question adds none of its own.
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull()
     expect(screen.getByLabelText("What should we call you?")).toHaveAttribute("placeholder", "Your name")
     for (const label of ["Language", "Currency", "Appearance"]) expect(screen.getByText(label)).toBeInTheDocument()
     // The pickers show the app's current language and currency.
@@ -86,7 +89,7 @@ describe("onboarding: which DEXs", () => {
 
   it("lists the ten DEXs with the first onboarding's words, each with a logo left of its name", () => {
     render(<LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />)
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Almost done.Which DEXs do you use the most?")
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Almost done. Which DEXs do you use the most?")
     expect(screen.getByText("Select all that apply")).toBeInTheDocument()
     const chips = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"))
     expect(chips.map((button) => button.textContent)).toEqual([
@@ -118,6 +121,24 @@ describe("onboarding: which DEXs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: ["uniswap", "sushiswap"] }))
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
+  })
+
+  // S7-04 (Josue, 21 Dec 2026): only the old steps' contents came back. Their page layout would push the block down.
+  it.each([
+    ["the name question", () => <PersonalizeStep existing={null} onContinue={vi.fn()} />, "onboarding-personalize"],
+    ["the DEX question", () => <LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />, "onboarding-dex-sources"],
+  ])("draws %s as a card in the funding screen's card box, with none of the first onboarding's page layout", (_what, step, id) => {
+    const { container } = render(step())
+    const card = screen.getByTestId(id)
+    // The card is the step's first element, so nothing of the step sits above it.
+    expect(container.firstElementChild).toBe(card)
+    for (const part of ONBOARDING_CARD_BOX_CLASS.split(" ")) expect(card.className.split(" ")).toContain(part)
+    const classes = [...container.querySelectorAll("*")].map((element) => element.getAttribute("class") ?? "").join(" ")
+    for (const old of ["md:grid-cols-2", "gap-y-8", "mt-10", "max-w-[938px]", "py-4 sm:py-8", "mb-9", "clamp("]) expect(classes).not.toContain(old)
+    // Today's buttons, under the card.
+    const next = screen.getByRole("button", { name: "Continue" })
+    expect(card.contains(next)).toBe(false)
+    expect(next.className).toContain("text-white")
   })
 
   it("goes back to the first question, and goes on when the save fails", async () => {
