@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { usePaginatedQuery, useQuery } from "convex/react"
+import { usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
 import {
@@ -24,6 +24,8 @@ import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { useOnceQuery } from "@/app/lib/convex/use-once-query"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -211,13 +213,30 @@ function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
 
 type PointsBoardRow = { rank: number; wallet: string; points: number; quests: number; invited: number }
 
+type BoardQuery = typeof api.wallet.rewards.leaderboard | typeof api.wallet.referrals.leaderboard
+
+/**
+ * A leaderboard: its rows are the same for every visitor and come from the CDN, one copy a minute for everyone; the
+ * connected wallet's own place is read from Convex once a visit. As one live query per tab, any wallet earning a point
+ * made Convex run the board again for every open Rewards tab. Sandbox answers both in the tab, as before.
+ */
+function useBoard(query: BoardQuery, wallet: string | null) {
+  const sandbox = useIsSandbox()
+  const shared = useFastQuery(query as typeof api.wallet.rewards.leaderboard, sandbox && wallet ? { wallet } : {}) as
+    | { rows: unknown[]; me: unknown }
+    | null
+    | undefined
+  const own = useOnceQuery(query as typeof api.wallet.rewards.leaderboard, !sandbox && wallet ? { wallet } : "skip") as { me: unknown } | null | undefined
+  return useMemo(() => (shared && own?.me ? { ...shared, me: own.me } : shared), [shared, own])
+}
+
 /**
  * A chain's leaderboard: every wallet with points, ranked by them (`wallet.rewards.leaderboard`), with the connected
  * wallet's own place pinned on top, so the board is never empty to it. Sandbox keeps its seeded referral board below.
  */
 export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
-  const board = useQuery(api.wallet.rewards.leaderboard, wallet ? { wallet } : {}) as
+  const board = useBoard(api.wallet.rewards.leaderboard, wallet) as
     | { rows: PointsBoardRow[]; me: Omit<PointsBoardRow, "wallet"> | null }
     | null
     | undefined
@@ -282,7 +301,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
 
 function LeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
-  const board = useQuery(api.wallet.referrals.leaderboard, wallet ? { wallet } : {}) as
+  const board = useBoard(api.wallet.referrals.leaderboard, wallet) as
     | { rows: LeaderboardRow[]; me: Omit<LeaderboardRow, "owner"> | null }
     | null
     | undefined

@@ -28,6 +28,13 @@ vi.mock("convex/react", () => ({
   useAction: () => vi.fn(async () => undefined),
   useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
 }))
+// The boards' rows come from the CDN and the wallet's own place from one Convex read (rewards-page-client `useBoard`).
+vi.mock("@/app/lib/convex/use-fast-query", () => ({
+  useFastQuery: (ref: unknown, args: unknown) => (args === "skip" ? undefined : state.reads[getFunctionName(ref as never)]),
+}))
+vi.mock("@/app/lib/convex/use-once-query", () => ({
+  useOnceQuery: (ref: unknown, args: unknown) => (args === "skip" ? undefined : state.reads[getFunctionName(ref as never)]),
+}))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),

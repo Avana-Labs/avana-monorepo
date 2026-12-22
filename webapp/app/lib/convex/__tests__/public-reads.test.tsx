@@ -26,6 +26,9 @@ let copy: () => Response
 /** The index: the explorers copy, naming each file's time. */
 let index: () => Response
 const INDEX = "/edge/deployments-explorers.json"
+/** /api/q: the same read answered by Convex once per CDN copy. Down unless a test says otherwise. */
+let route: (url: string) => Response
+const answered = (value: unknown, extra: object = {}) => new Response(JSON.stringify({ value, ...extra }))
 const file = (value: unknown, extra: object = {}) => () => new Response(JSON.stringify({ value, at: Date.now(), ...extra }))
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_EDGE_BLOB_BASE", BASE)
@@ -34,8 +37,10 @@ beforeEach(() => {
   requests = []
   copy = file([{ slug: "usdc" }])
   index = () => new Response("", { status: 404 })
+  route = () => new Response("", { status: 502 })
   vi.stubGlobal("fetch", async (url: string) => {
     requests.push(url.replace(BASE, ""))
+    if (url.startsWith("/api/q")) return route(decodeURIComponent(url))
     return url.endsWith(INDEX) ? index() : copy()
   })
 })
@@ -67,8 +72,22 @@ it("reads the fee rules, rates and clocks out of the explorers file, in one requ
   expect(convex.asked).toEqual([])
 })
 
-it("subscribes to Convex when the copy is missing, old, or an older deployment left a read out of it", async () => {
-  for (const failing of [() => new Response("", { status: 404 }), () => new Response(JSON.stringify({ value: [], at: Date.now() - 3_600_000 })), file([])]) {
+// The cliff: when Convex stopped publishing, every open tab subscribed, and Convex ran each market query again for each
+// of them at every sample. The same read now comes from /api/q, which Convex answers once per CDN copy.
+it("reads /api/q, not a subscription, when the file is missing or old", async () => {
+  for (const failing of [() => new Response("", { status: 404 }), () => new Response(JSON.stringify({ value: [], at: Date.now() - 3_600_000 }))]) {
+    resetPublicReads()
+    index = copy = failing
+    route = (url) => (url.includes("deployments:explorers") ? answered([], { also: { "edge/frontendFee-getConfig.json": { maxBps: 7 } } }) : answered([{ slug: "dai" }]))
+    const { result, unmount } = renderHook(() => ({ fees: useFastQuery(api.frontendFee.getConfig, {}), assets: useFastQuery(api.hubAssets.list, {}) }))
+    await waitFor(() => expect(result.current).toEqual({ fees: { maxBps: 7 }, assets: [{ slug: "dai" }] }))
+    expect(convex.asked).toEqual([])
+    unmount()
+  }
+})
+
+it("subscribes to Convex only when /api/q fails too, or an older deployment left a read out of the copy", async () => {
+  for (const failing of [() => new Response("", { status: 404 }), file([])]) {
     resetPublicReads()
     index = failing
     convex.answer = { maxBps: 7 }
@@ -85,7 +104,8 @@ it("never asks Convex for the addresses a wallet approves through the copy", asy
   expect(requests).toEqual([])
 })
 
-it("checks the index alone, once a minute in use, once a sample untouched, never hidden, and keeps the values through a failure", async () => {
+// COST BUDGET: a tab asks the CDN for one small file per sample (5 minutes), and for nothing while hidden.
+it("checks the index alone, once a sample, never hidden, and keeps the values through a failure", async () => {
   vi.useFakeTimers()
   const written = Date.now()
   index = () => file([], { files: { "edge/hubAssets-list.json": written } })()
@@ -96,23 +116,72 @@ it("checks the index alone, once a minute in use, once a sample untouched, never
   const first = result.current
   expect(first).toBeDefined()
   requests = []
-  for (let step = 0; step < 24; step++) {
+  // An hour of use: 12 samples.
+  for (let step = 0; step < 720; step++) {
     window.dispatchEvent(new Event("pointermove"))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
   }
-  expect(requests).toEqual([INDEX, INDEX])
+  expect(requests.every((url) => url === INDEX)).toBe(true)
+  expect(requests.length).toBeLessThanOrEqual(12)
+  expect(requests.length).toBeGreaterThanOrEqual(8)
   expect(result.current).toBe(first)
-  index = copy = () => new Response("", { status: 500 })
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  // An hour untouched but on screen: still no more than one a sample.
   requests = []
+  await act(() => vi.advanceTimersByTimeAsync(3_600_000))
+  expect(requests.length).toBeLessThanOrEqual(12)
+  expect(requests.length).toBeGreaterThanOrEqual(8)
+  index = copy = () => new Response("", { status: 500 })
   await act(() => vi.advanceTimersByTimeAsync(600_000))
-  expect(requests).toHaveLength(2)
   visibility = "hidden"
   requests = []
   await act(() => vi.advanceTimersByTimeAsync(3_600_000))
   expect(requests).toEqual([])
   // The rows are still on the page, whatever failed since.
   expect(result.current).toBe(first)
+  expect(convex.asked).toEqual([])
+})
+
+// COST BUDGET: what a detail page and the Rewards page show to everyone is 0 Convex subscriptions per tab.
+it("takes a detail page's and the Rewards page's public reads from /api/q, with no subscription", async () => {
+  route = (url) => answered({ from: url.slice(url.indexOf("f=") + 2, url.indexOf("&")) })
+  const { result } = renderHook(() => [
+    useFastQuery(api.contractAddresses.listPoolAddresses, { poolSlug: "usdc-usdt" }),
+    useFastQuery(api.oracle.config, { chainId: 1, scope: "pool", slug: "usdc-usdt" }),
+    useFastQuery(api.holders.top, { chainId: 1, scope: "pool", slug: "usdc-usdt" }),
+    useFastQuery(api.markets.getRecentTransactions, { scope: "pool", slug: "usdc-usdt", limit: 20 }),
+    useFastQuery(api.wallet.rewards.leaderboard, {}),
+    useFastQuery(api.wallet.referrals.leaderboard, {}),
+  ])
+  await waitFor(() => expect(result.current.every((answer) => answer !== undefined)).toBe(true))
+  expect(result.current.map((answer) => (answer as unknown as { from: string }).from)).toEqual([
+    "contractAddresses:listPoolAddresses",
+    "oracle:config",
+    "holders:top",
+    "markets:getRecentTransactions",
+    "wallet/rewards:leaderboard",
+    "wallet/referrals:leaderboard",
+  ])
+  expect(convex.asked).toEqual([])
+  expect(requests).toHaveLength(6)
+})
+
+it("asks for such a read again only when its copy has served its time, while the page is in use", async () => {
+  vi.useFakeTimers()
+  index = file([], { files: {} })
+  route = () => answered([])
+  renderHook(() => [useFastQuery(api.markets.getRecentTransactions, { scope: "pool", slug: "a" }), useFastQuery(api.contractAddresses.listPoolAddresses, { poolSlug: "a" })])
+  await act(() => vi.advanceTimersByTimeAsync(10))
+  requests = []
+  for (let step = 0; step < 120; step++) {
+    window.dispatchEvent(new Event("pointermove"))
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+  }
+  // Ten minutes: the transactions (a minute a copy) at most ten times, the addresses (an hour) not once.
+  const asked = requests.filter((url) => url.startsWith("/api/q"))
+  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeLessThanOrEqual(10)
+  expect(asked.filter((url) => url.includes("getRecentTransactions")).length).toBeGreaterThanOrEqual(8)
+  expect(asked.filter((url) => url.includes("listPoolAddresses"))).toHaveLength(0)
+  expect(convex.asked).toEqual([])
 })
 
 it("fetches a file again only when the index names a newer one", async () => {

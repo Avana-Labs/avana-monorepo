@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { mergeTransactionRows } from "@/app/lib/detail-page/transaction-history"
 
@@ -41,7 +41,8 @@ export function useDetailMarketTransactions({
   limit?: number
   mapConvexRow: (row: ConvexDetailTx) => DetailTransactionRow
 }) {
-  const convexRows = useQuery(api.markets.getRecentTransactions, slug ? { scope, slug, limit } : "skip")
+  // Everyone's activity on the market, the same for every visitor: from the CDN, a minute a copy (edge-queries.ts).
+  const convexRows = useFastQuery(api.markets.getRecentTransactions, slug ? { scope, slug, limit } : "skip")
 
   return React.useMemo(() => {
     if (convexRows === undefined) {

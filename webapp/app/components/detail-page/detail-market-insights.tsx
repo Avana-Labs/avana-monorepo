@@ -1,7 +1,6 @@
 "use client"
 
 import { useMemo } from "react"
-import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
@@ -9,6 +8,7 @@ import { useOracleConfig, type OracleScope } from "@/app/lib/detail-page/use-ora
 import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { chainOracleConfiguration, type ContractRow } from "@/app/lib/detail-page/oracle-view"
@@ -27,10 +27,11 @@ type Scope = "lend" | "asset" | "pool" | "loop"
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
+// From the CDN alone, like the oracle and the holders below (edge-queries.ts EDGE_ONLY_READS): no subscription per tab.
 function useChainOracleRows(scope: Scope, slug: string, enabled: boolean) {
-  const lend = useQuery(api.contractAddresses.listLendAddresses, enabled && scope === "lend" ? { marketSlug: slug } : "skip")
-  const asset = useQuery(api.contractAddresses.listAssetAddresses, enabled && scope === "asset" ? { assetSlug: slug } : "skip")
-  const pool = useQuery(
+  const lend = useFastQuery(api.contractAddresses.listLendAddresses, enabled && scope === "lend" ? { marketSlug: slug } : "skip")
+  const asset = useFastQuery(api.contractAddresses.listAssetAddresses, enabled && scope === "asset" ? { assetSlug: slug } : "skip")
+  const pool = useFastQuery(
     api.contractAddresses.listPoolAddresses,
     enabled && (scope === "pool" || scope === "loop") ? { poolSlug: slug } : "skip",
   )
