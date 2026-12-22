@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import type { ChartValueFormat } from "./types"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, toActive } from "@/app/lib/currency/active-rate"
@@ -52,7 +53,7 @@ export function formatChartPointLabel(value: string, range?: string): string {
 export function formatChartValue(format: ChartValueFormat, value: number): string {
   switch (format) {
     case "percent":
-      return `${value.toFixed(2)}%`
+      return `${fixedDigits(value, 2)}%`
     case "ratio":
       // A plain unitless ratio (e.g. a health factor 1.60). Not a currency, not a
       // percent — rendered with an "x" suffix so it reads as a multiple.

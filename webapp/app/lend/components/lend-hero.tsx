@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { NetworkBadge } from "@/app/components/network-badge"
@@ -46,8 +47,8 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
               <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
                 {showDollarAmounts
                   ? metric.key === "averageApy"
-                    ? `${metrics.weightedApy.toFixed(2)}%`
-                    : `${metrics.weightedUtilization.toFixed(2)}%`
+                    ? `${fixedDigits(metrics.weightedApy, 2)}%`
+                    : `${fixedDigits(metrics.weightedUtilization, 2)}%`
                   : "••••••••"}
               </p>
             </div>

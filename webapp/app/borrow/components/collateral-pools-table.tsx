@@ -24,7 +24,7 @@ import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-row
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
-import { formatApy } from "@/app/lib/format"
+import { formatApy, fixedDigits } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
@@ -129,7 +129,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
     pool.riskPremiumBps === 0
       ? ""
       : Number.isFinite(pool.riskPremiumBps)
-        ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
+        ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
         : `${t("Premium")}: —`
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />

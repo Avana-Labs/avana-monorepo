@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { useMemo } from "react"
 import { LiveInterestOwedUsd } from "@/app/dashboard/live-accrual"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -238,7 +239,7 @@ export function DebtsPanel({
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{row.borrowApr.toFixed(2)}%</div>
+                        <div className={TABLE_CELL_NUMERIC}>{fixedDigits(row.borrowApr, 2)}%</div>
                         <OwedCell row={row} show={showBalance} className={cn(TABLE_CELL_SECONDARY, "text-rose-500")} />
                       </td>
                       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
@@ -396,7 +397,7 @@ export function BorrowingPowerMeter({
           style={{ left: `${barFillPct}%` }}
         >
           <div className="rounded-md bg-foreground px-1.5 py-0.5 font-data text-[11px] font-normal text-background">
-            {masked ? "••" : `${liqUtilizationPct.toFixed(1)}%`}
+            {masked ? "••" : `${fixedDigits(liqUtilizationPct, 1)}%`}
           </div>
           <div className="-mt-px text-[10px] leading-none text-foreground">▼</div>
         </div>

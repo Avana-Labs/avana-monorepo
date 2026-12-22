@@ -1,3 +1,5 @@
+import { fixedDigits } from "@/app/lib/format"
+
 export type ProtocolParameterRow = {
   id: string
   label: string
@@ -17,7 +19,7 @@ export function formatInterestRateModelRows(params: InterestRateModelParams): Pr
     { id: "optimalUtilization", label: "Optimal utilization", value: `${params.optimalUtilizationPct}%` },
     { id: "slopeBelowOptimal", label: "Slope below optimal", value: `${params.slopeBelowOptimalPct}%` },
     { id: "slopeAboveOptimal", label: "Slope above optimal", value: `${params.slopeAboveOptimalPct}%` },
-    { id: "baseBorrowRate", label: "Base borrow rate", value: `${params.baseBorrowRatePct.toFixed(2)}%` },
+    { id: "baseBorrowRate", label: "Base borrow rate", value: `${fixedDigits(params.baseBorrowRatePct, 2)}%` },
   ]
 }
 

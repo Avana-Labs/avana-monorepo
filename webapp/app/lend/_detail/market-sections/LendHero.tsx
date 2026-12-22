@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -167,7 +168,7 @@ function buildLendMetricFeed(
   const rangeData = makeRangeData(points.length ? points : fallback.rangeData["1D"])
   return {
     headlineValue: overrides?.headlineValue ?? formatChartValue(valueFormat, latest),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
+    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
     deltaTone: pct < 0 ? "negative" : "positive",
     rangeData,
     valueFormat: overrides?.valueFormat ?? valueFormat,

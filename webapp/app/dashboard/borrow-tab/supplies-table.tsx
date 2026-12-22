@@ -22,7 +22,7 @@ import {
 } from "@/app/components/market-table-primitives"
 import {} from "@/app/components/market-card-primitives"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
-import { formatApy } from "@/app/lib/format"
+import { formatApy, fixedDigits } from "@/app/lib/format"
 import { liqUtilizationPercentTextClass } from "@/app/lib/borrow-system/liq-utilization-tone"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
 import { formatSectionCount } from "@/app/lib/ui/section-count"
@@ -214,7 +214,7 @@ export function SuppliesPanel({
                           <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
                             <div className={TABLE_CELL_NUMERIC}>{m(compact(row.remainingBorrowPowerUsd))}</div>
                             <div className={cn(TABLE_CELL_CAPTION, liqUtilizationPercentTextClass(usedPct))}>
-                              {m(`${usedPct.toFixed(0)}% ${t("used")}`)}
+                              {m(`${fixedDigits(usedPct, 0)}% ${t("used")}`)}
                             </div>
                           </td>
                           <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>

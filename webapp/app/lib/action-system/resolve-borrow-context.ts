@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { networkLabel } from "@/app/lib/chains"
 import { calculateMarketCreditMetrics, currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
@@ -342,7 +343,7 @@ export function borrowSelectItemsForMarket(
               spokeName,
             )
           : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
-      trailingLabel: `${asset.borrowApr.toFixed(2)}% APR`,
+      trailingLabel: `${fixedDigits(asset.borrowApr, 2)}% APR`,
       ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
     }
   })

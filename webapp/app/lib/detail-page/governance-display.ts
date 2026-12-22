@@ -1,3 +1,5 @@
+import { formatNumber } from "@/app/lib/currency/format"
+
 /**
  * How Governance Activity shows the values services/convex records: reserve flags as words ("borrowable" reads
  * "Borrowable"), plain token amounts grouped like the other amounts ("5000000" reads "5,000,000 DAI"), and dates that
@@ -41,7 +43,7 @@ export function formatPlainAmount(value: string, unit?: string | null): string {
   if (!/^\d{4,}(\.\d+)?$/.test(trimmed)) return value
   const amount = Number(trimmed)
   if (!Number.isFinite(amount)) return value
-  const grouped = amount.toLocaleString("en-US", { maximumFractionDigits: 2 })
+  const grouped = formatNumber(amount, { maximumFractionDigits: 2 })
   return unit ? `${grouped} ${unit}` : grouped
 }
 

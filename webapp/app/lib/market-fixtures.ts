@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import type { ChartFeed, ChartPoint } from "@/app/components/charts/types"
 import { poolPairKey } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
@@ -232,7 +233,7 @@ export function withUtilizationFeedFixture(feed: ChartFeed | undefined, row: { f
     }))
   return {
     ...feed,
-    headlineValue: `${row.utilizationPct.toFixed(2)}%`,
+    headlineValue: `${fixedDigits(row.utilizationPct, 2)}%`,
     rangeData: Object.fromEntries(Object.entries(feed.rangeData).map(([range, points]) => [range, drawn(points)])) as ChartFeed["rangeData"],
   }
 }
@@ -249,7 +250,7 @@ export function withRiskFixture<F extends { id: string; value: string | null }, 
     factors: risk.factors.map((factor) => {
       if (factor.id !== "debtLiquidity" || factor.value === null) return factor
       const utilizationPct = fixtureUtilizationPct(chainId, symbol, Number.parseFloat(factor.value))
-      return utilizationPct == null ? factor : { ...factor, value: `${utilizationPct.toFixed(2)}%` }
+      return utilizationPct == null ? factor : { ...factor, value: `${fixedDigits(utilizationPct, 2)}%` }
     }),
   }
 }

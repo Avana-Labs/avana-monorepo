@@ -9,7 +9,7 @@ import { LEND_GROUP_TITLES, type LendAssetGroup, type LendFeaturedAsset } from "
 import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { formatReliableLendApyLabel } from "./illiquid-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
-import { formatPercent } from "@/app/lib/format"
+import { formatPercent, fixedDigits } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
@@ -381,7 +381,7 @@ export function buildLendStrategyBuckets(markets: LendMarket[]): PortfolioStrate
     const minApy = Math.min(...apys)
     const maxApy = Math.max(...apys)
     const apyRangeLabel =
-      minApy === maxApy ? `${maxApy.toFixed(1)}% APY` : `${minApy.toFixed(1)}-${maxApy.toFixed(1)}% APY range`
+      minApy === maxApy ? `${fixedDigits(maxApy, 1)}% APY` : `${minApy.toFixed(1)}-${fixedDigits(maxApy, 1)}% APY range`
 
     buckets.push({
       title: tier.title,

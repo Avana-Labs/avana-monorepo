@@ -1,5 +1,7 @@
 // Row shapes and display helpers of the Borrow markets lists. Rows are built from the markets
 // services/convex reports (see borrow-system/snapshot-state.ts); there is no static catalog.
+import { fixedDigits } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, getCompactNumbers, withCurrencySymbol } from "@/app/lib/currency/active-rate"
@@ -206,16 +208,16 @@ export type PendingMarketRow = {
 export function aprRangeLabel(pool: BorrowPoolRow): string {
   if (!Number.isFinite(pool.aprMin) || !Number.isFinite(pool.aprMax)) return "—"
   if (pool.aprMin === pool.aprMax) {
-    return `${pool.aprMin.toFixed(1)}%`
+    return `${fixedDigits(pool.aprMin, 1)}%`
   }
-  return `${pool.aprMin.toFixed(1)}–${pool.aprMax.toFixed(1)}%`
+  return `${pool.aprMin.toFixed(1)}–${fixedDigits(pool.aprMax, 1)}%`
 }
 
 /** A collateral premium: a share of the base rate (Aave V4 borrowers pay the base rate × (1 + premium)). */
 export function formatRiskPremium(bps: number): string {
   if (!Number.isFinite(bps)) return "—"
   const value = bps / 100
-  return `${value.toFixed(2)}% of base rate`
+  return `${fixedDigits(value, 2)}% of base rate`
 }
 
 export function formatCompactUsd(usdValue: number): string {
@@ -226,7 +228,7 @@ export function formatCompactUsd(usdValue: number): string {
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
   const unit = compactUnit(abs, 1)
-  if (unit) return withCurrencySymbol(value, `${(abs / unit.divisor).toFixed(1)}${unit.suffix}`)
+  if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${unit.suffix}`)
   return formatUsdExact(usdValue)
 }
 
@@ -241,7 +243,8 @@ export function formatUsdExact(usdValue: number): string {
   if (Number(abs.toFixed(fractionDigits)) === 0) return withCurrencySymbol(0, "0")
   return withCurrencySymbol(
     value,
-    abs.toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
+    // The viewer's digits, as every other figure: "$476 553" never sat beside "$1,058,761" again (run 7, French).
+    formatNumber(abs, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
   )
 }
 

@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
@@ -128,7 +128,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
     metricValue(
       "price-difference",
       t("Price difference"),
-      `${trade.priceDifferencePct.toFixed(2)}%`,
+      `${fixedDigits(trade.priceDifferencePct, 2)}%`,
       large ? "warning" : "default",
     ),
   ].map(detail)

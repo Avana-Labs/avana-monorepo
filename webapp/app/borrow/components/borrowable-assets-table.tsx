@@ -1,5 +1,6 @@
 "use client"
 
+import { fixedDigits } from "@/app/lib/format"
 import { memo, useMemo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
@@ -169,14 +170,14 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           phoneFigure === "utilization" ? (
             <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
-            `${asset.borrowApr.toFixed(2)}%`
+            `${fixedDigits(asset.borrowApr, 2)}%`
           ) : phoneFigure === "available" ? (
             compact(asset.availableUsd)
           ) : (
             compact(asset.totalBorrowedUsd)
           )
         }
-        desktop={`${asset.borrowApr.toFixed(2)}%`}
+        desktop={`${fixedDigits(asset.borrowApr, 2)}%`}
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>

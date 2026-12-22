@@ -1,3 +1,4 @@
+import { fixedDigits } from "@/app/lib/format"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
@@ -14,7 +15,7 @@ import type {
 
 export const LOOP_PAGE_SIZE = 12
 
-const pct = (fraction: number) => `${(fraction * 100).toFixed(2)}%`
+const pct = (fraction: number) => `${fixedDigits((fraction * 100), 2)}%`
 
 function compactUsd(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "$0"

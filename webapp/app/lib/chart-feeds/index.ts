@@ -3,6 +3,7 @@
  * a services/convex series when one exists, otherwise the empty feed (no points, "—").
  */
 
+import { fixedDigits } from "@/app/lib/format"
 import {
   formatChartValue,
   type ChartFeed,
@@ -107,7 +108,7 @@ export function buildHeroFeedFromConvexSeries(
   const pct = first ? ((last - first) / first) * 100 : 0
   return {
     headlineValue: formatChartValue(valueFormat, last),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
+    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
     deltaTone: deltaTone(pct),
     headlineMeta: todayLabel(),
     rangeData,

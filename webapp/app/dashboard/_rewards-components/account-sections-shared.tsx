@@ -37,7 +37,7 @@ import {
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { DashboardLoading } from "@/app/components/dashboard-loading"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -391,7 +391,7 @@ export function LoopAvailableMarketsCard({
                     )}
                   </td>
                   <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                    <div className={TABLE_CELL_NUMERIC}>{(row.market.netApyAtMax * 100).toFixed(2)}%</div>
+                    <div className={TABLE_CELL_NUMERIC}>{fixedDigits((row.market.netApyAtMax * 100), 2)}%</div>
                     <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
                       {t("Max {value}x").replace(
                         "{value}",

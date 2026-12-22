@@ -7,7 +7,7 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
 import { resolveLoopTokenLogo } from "./token-logo"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
@@ -190,7 +190,7 @@ export function buildLoopDebtStats(
       ? [{ id: "available", label: t("Liquidity"), value: formatUsd(market.availableLiquidityUsd) }]
       : []),
     ...(market.utilizationPct != null && !has("utilization")
-      ? [{ id: "utilization", label: t("Utilization"), value: `${market.utilizationPct.toFixed(2)}%` }]
+      ? [{ id: "utilization", label: t("Utilization"), value: `${fixedDigits(market.utilizationPct, 2)}%` }]
       : []),
   ]
   // The reserve's liquidity is the Hub's, for this one asset: one name and an explanation, so it never reads as the
@@ -257,7 +257,7 @@ export function loopFeeModeLabel(
   return (mode === "stable" ? t("Stable fee {fee}") : t("Volatile fee {fee}")).replace("{fee}", shown)
 }
 
-const pct = (fraction: number) => (Number.isFinite(fraction) ? `${(fraction * 100).toFixed(2)}%` : "—")
+const pct = (fraction: number) => (Number.isFinite(fraction) ? `${fixedDigits((fraction * 100), 2)}%` : "—")
 
 /** The Loop group of Key Statistics: the market's size and fee APRs, from the market row; labels through `t()`. */
 export function buildLoopQuickStats(
