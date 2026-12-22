@@ -35,24 +35,29 @@ const detail = {
   heroFeed: { headlineValue: "$1M deposited", rangeData: { All: [] } },
   heroBorrowedFeed: { headlineValue: "$400K borrowed", rangeData: { All: [] } },
   heroUtilizationFeed: { headlineValue: "40.00%", rangeData: { All: [] } },
+  heroDrawCapFeed: { headlineValue: "$900K draw cap", rangeData: { All: [] } },
+  heroSpokeUtilizationFeed: { headlineValue: "44.44%", rangeData: { All: [] } },
 } as unknown as LoopMarketDetail
 
 describe("Loop market hero tabs", () => {
-  it("offers Deposited, Borrowed and Utilization, opening on Deposited", () => {
+  it("offers Deposited, Borrowed, Draw cap and Utilization, opening on Deposited", () => {
     render(<MarketHero detail={detail} hideIdentity />)
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Deposited",
       "Borrowed",
+      "Draw cap",
       "Utilization",
     ])
     expect(screen.getByTestId("headline")).toHaveTextContent("$1M deposited")
   })
 
-  it("switches to the pool's borrowed and utilization series", () => {
+  it("switches to the market's borrowed line and its Loop Spoke's draw cap and utilization", () => {
     render(<MarketHero detail={detail} hideIdentity />)
     fireEvent.click(screen.getByText("Borrowed"))
     expect(screen.getByTestId("headline")).toHaveTextContent("$400K borrowed")
+    fireEvent.click(screen.getByText("Draw cap"))
+    expect(screen.getByTestId("headline")).toHaveTextContent("$900K draw cap")
     fireEvent.click(screen.getByText("Utilization"))
-    expect(screen.getByTestId("headline")).toHaveTextContent("40.00%")
+    expect(screen.getByTestId("headline")).toHaveTextContent("44.44%")
   })
 })

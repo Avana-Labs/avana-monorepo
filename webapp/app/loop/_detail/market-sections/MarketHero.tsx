@@ -111,21 +111,27 @@ export function MarketHero(props: MarketHeroProps) {
 
 function MarketHeroView({ detail, leading, actions, className, hideIdentity = false }: MarketHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
+  // Josue, 22 Dec: the collateral side (Deposited) and the debt side, which is its Loop Spoke on the Hub: what this
+  // market borrowed, the Spoke's draw cap (shared by the loops on that Spoke) and the Spoke's utilization.
+  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? emptyHeroFeed()
-    // The market's pool series, the same reads as the Borrow market page.
     if (activeMetricTab === metricTabs[1]) return detail.heroBorrowedFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[2]) return detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
+    if (activeMetricTab === metricTabs[2]) return detail.heroDrawCapFeed ?? emptyHeroFeed()
+    if (activeMetricTab === metricTabs[3]) {
+      return detail.heroSpokeUtilizationFeed ?? detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
+    }
     return fallback
   }, [
     activeMetricTab,
     detail.heroBorrowedFeed,
+    detail.heroDrawCapFeed,
     detail.heroFeed,
+    detail.heroSpokeUtilizationFeed,
     detail.heroUtilizationFeed,
     metricTabs,
   ])

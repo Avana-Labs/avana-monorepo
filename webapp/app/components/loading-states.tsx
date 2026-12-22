@@ -299,7 +299,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: true,
     // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
     // and Debt asset groups.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [4, 2, 3] },
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3, 3] },
     stickySidebar: false,
   },
 }
@@ -490,6 +490,13 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
             <HeroChartCard testId="detail-hero-chart-skeleton">
               <HeroChartPlaceholder
                 ranges={spec.ranges}
+                metricTabs={
+                  product === "asset"
+                    ? ["Borrowed", "Draw cap", "Utilization"]
+                    : product === "loop"
+                      ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
+                      : undefined
+                }
                 figure={
                   hero && (hero.figureUsd !== undefined || hero.figure) ? (
                     <MorphPart morphKey={key} part="figure">
@@ -524,9 +531,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
  */
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
-  if (pathname.startsWith("/borrow/markets/")) return <DetailPageSkeleton product="pool" />
+  if (pathname.startsWith("/borrow/collateral/")) return <DetailPageSkeleton product="pool" />
   if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
-  if (pathname.startsWith("/lend/markets/")) return <DetailPageSkeleton product="lend" />
+  if (pathname.startsWith("/hub/assets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
   if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real

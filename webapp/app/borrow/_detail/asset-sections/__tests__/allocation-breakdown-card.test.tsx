@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { AvanaIdentityContext, BorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
-import { AllocationBreakdownCard } from "../AllocationBreakdownCard"
+import { AllocationBreakdownCard, allocationPairSymbols, foldAllocationRows } from "../AllocationBreakdownCard"
 import { pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const navigation = vi.hoisted(() => ({ push: vi.fn() }))
@@ -110,6 +110,45 @@ describe("Supported Collateral in the Activity History's look", () => {
     const none = within(table).getByText("WBTC / USDC").closest("tr")!
     expect(classesOf(within(none).getByText("—"))).toContain("text-muted-foreground")
     fireEvent.click(held.children[2]!)
-    expect(navigation.push).toHaveBeenCalledWith("/borrow/markets/weth-usdc")
+    expect(navigation.push).toHaveBeenCalledWith("/borrow/collateral/weth-usdc")
+  })
+})
+
+// Josue (22 Dec 2026): the Sepolia GHO page listed 42 rows, "USDC / GHO" six times with no fee tier, and raw
+// "univ4-USDC-USDe-100" with broken icons. One row per pair, readable, with its fee tiers.
+describe("Supported Collateral folds a pair's pools into one readable row", () => {
+  const raw = (id: string, poolName: string, sharePct: number, valueUsd: number, venueLabel = "") => ({
+    ...pool(id, poolName, "", sharePct, 75),
+    feeTier: undefined,
+    venueLabel,
+    valueUsd,
+  })
+
+  it("reads mixed-case symbols out of a manifest id", () => {
+    expect(allocationPairSymbols("univ4-USDC-USDe-100")).toEqual(["USDC", "USDe"])
+    expect(allocationPairSymbols("uni-loop-cbBTC-WBTC-500")).toEqual(["cbBTC", "WBTC"])
+    expect(allocationPairSymbols("GHO / USDC")).toEqual(["GHO", "USDC"])
+    expect(allocationPairSymbols("market-7")).toBeNull()
+  })
+
+  it("adds up a pair's shares, joins its fee tiers lowest first and opens its largest pool", () => {
+    const rows = foldAllocationRows([
+      raw("m1", "uni-USDC-GHO-500", 10, 100),
+      raw("m2", "uni-USDC-GHO-100", 30, 300, "ethereum"),
+      raw("m3", "GHO / USDC", 0, 0),
+      raw("m4", "univ4-USDC-USDe-100", 60, 600),
+    ] as unknown as AssetDetail["allocation"])
+    expect(rows).toHaveLength(2)
+    const gho = rows.find((row) => row.rowIds.includes("usdc-m1"))!
+    expect(gho.poolName).toBe("GHO / USDC")
+    expect(gho.feeTier).toBe("0.01% · 0.05%")
+    expect(gho.sharePct).toBe(40)
+    expect(gho.valueUsd).toBe(400)
+    expect(gho.id).toBe("usdc-m2")
+    expect(gho.venueLabel).toBe("Ethereum")
+    const usde = rows.find((row) => row.rowIds.includes("usdc-m4"))!
+    expect(usde.poolName).toBe("USDC / USDe")
+    expect(usde.feeTier).toBe("0.01%")
+    expect(usde.visuals.map((visual) => visual.symbol.toUpperCase())).toEqual(["USDC", "USDE"])
   })
 })

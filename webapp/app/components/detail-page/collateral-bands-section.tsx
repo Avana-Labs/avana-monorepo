@@ -59,12 +59,15 @@ export function CollateralBandsSection({
   token0Symbol,
   token1Symbol,
   ownSlug,
+  keyStatisticsAddBands = false,
 }: {
   bands: readonly CollateralBand[]
   token0Symbol: string
   token1Symbol: string
   /** The market of the wallet's own LP in this pair, pledged or not. */
   ownSlug?: string | null
+  /** The page's Key Statistics add every band (Borrow's pool page): the section says its figures are one band's. */
+  keyStatisticsAddBands?: boolean
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
@@ -146,6 +149,10 @@ export function CollateralBandsSection({
             ? t("Only these fee tiers can be pledged")
             : t("Only the {tier} fee tier can be pledged").replace("{tier}", named[0]!)}
         </p>
+      ) : null}
+      {/* Key Statistics add every band; these figures are the one picked (crvUSD / USDC read $65.8M above $22.4M). */}
+      {keyStatisticsAddBands && bands.length > 1 ? (
+        <p className={SECTION_COUNT_CLASS}>{t("Figures for this range only. Key Statistics add up every range and fee tier.")}</p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {kinds.length > 1 ? (

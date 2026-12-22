@@ -54,23 +54,38 @@ function splitQuickStats(stats: QuickStatLike[]) {
   return { market, risk }
 }
 
+/**
+ * The desktop column count that leaves the fewest gaps in the last row (Josue, 22 Dec: rows of 3, 3, 3 or 4, 4, 4):
+ * 6 or 9 figures go in threes, 4 or 8 in fours, and a count neither divides takes whichever ends nearer full.
+ */
+export function evenColumns(count: number, preferred: 3 | 4 = 3): 3 | 4 {
+  const gaps = (columns: number) => (columns - (count % columns)) % columns
+  if (gaps(3) === gaps(4)) return preferred
+  return gaps(4) < gaps(3) ? 4 : 3
+}
+
 function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3 | 4 }) {
   const { ctx } = useCurrency()
   const { t } = useTranslation()
   if (stats.length === 0) return null
+  const threes = evenColumns(stats.length, columns) === 3
 
   return (
     <div
       className={cn(
         "grid w-full grid-cols-2 gap-x-6 gap-y-6 md:gap-x-10",
-        columns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
+        threes ? "sm:grid-cols-3" : "sm:grid-cols-4",
       )}
     >
-      {stats.map((stat) => {
+      {stats.map((stat, index) => {
         const tooltip = stat.tooltip ?? resolveBorrowDetailMetricHelp(stat.label)
 
         return (
-          <article key={stat.id} className="min-w-0">
+          <article
+            key={stat.id}
+            // A phone's two columns: an odd last figure takes the whole row, so no row ends on a gap.
+            className={cn("min-w-0", stats.length % 2 === 1 && index === stats.length - 1 && "max-sm:col-span-2")}
+          >
             <div className="flex items-center gap-1">
               <span className="text-[13px] font-normal leading-snug text-muted-foreground">
                 {t(stat.label)}

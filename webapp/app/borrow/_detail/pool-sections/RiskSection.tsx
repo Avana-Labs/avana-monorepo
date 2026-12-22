@@ -170,7 +170,11 @@ export function RiskSection({ detail }: Props) {
   }, [risk.metrics])
 
   const scoreInputs = risk.metrics.filter((m) => m.id.startsWith(SCORE_METRIC) && m.points != null)
-  const factors = risk.factors ?? []
+  // The debt reserve's utilization is the Hub's, shared by every Spoke: it says so, so a Spoke page never reads it as
+  // its own (Josue, 22 Dec).
+  const factors = (risk.factors ?? []).map((factor) =>
+    factor.id === "debtLiquidity" && factor.label === "Debt reserve utilization" ? { ...factor, label: "Hub utilization" } : factor,
+  )
   const hasFactors = factors.length > 0
   const premiumFactor = factors.find((factor) => factor.ratesBorrow) ?? null
   const checks = KEY_RISK_CHECK_IDS.map((id) => factors.find((factor) => factor.id === id && !factor.ratesBorrow)).filter(

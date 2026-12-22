@@ -274,8 +274,9 @@ export function fixtureLine(
   marketId: string,
   endValue: number,
   now: number,
+  options: { smooth?: boolean } = {},
 ): { values: number[]; timestamps: number[]; seeded: true } {
-  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue)
+  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue, options)
   const step = (LINE_DAYS * DAY_SECONDS) / Math.max(1, values.length - 1)
   return {
     values,

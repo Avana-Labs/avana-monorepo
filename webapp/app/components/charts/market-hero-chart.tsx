@@ -360,12 +360,14 @@ function ChartMetricSelector({
   onTabChange?: (tab: string) => void
   marks?: Readonly<Record<string, ReactNode>>
 }) {
+  // Marked tabs, and four or more (the Loop page's Deposited · Borrowed · Draw cap · Utilization), never wrap a label.
+  const tight = Boolean(marks) || tabs.length >= 4
   return (
     <div
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        // Marked tabs never wrap a label; where a language's labels outgrow a phone's row, the tabs scroll instead.
-        marks && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+        // Where a language's labels outgrow a phone's row, the tabs scroll instead.
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
       )}
     >
       {tabs.map((tab) => {
@@ -380,7 +382,7 @@ function ChartMetricSelector({
               CHART_TAB_CLASS,
               // A marked tab keeps to its label's width with the mark, so four still fit beside the ranges (on a phone,
               // a notch smaller).
-              mark && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
+              tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >

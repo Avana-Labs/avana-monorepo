@@ -58,21 +58,29 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    return withFixtureLines(buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now), now)
+    // FEATURED FIXTURE (Josue, 22 Dec): with too little rate history yet, every Featured card draws the stand-in line,
+    // as it did before. When Josue says so, delete the next line and uncomment the one after it.
+    return withFixtureLines(buildLoopPageData(markets, new Map(), now), now, { allCards: true })
+    // return withFixtureLines(buildLoopPageData(markets, await _fetchFeaturedRates(client, markets), now), now)
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
   }
 }
 
-/** A test network's Featured cards have no fee history: each draws the stand-in line, ending at its own Net APY. */
-function withFixtureLines(page: LoopPageData, now: number): LoopPageData {
-  const replaced = new Set(page.markets.filter((market) => market.fixture).map((market) => market.id))
+/**
+ * A test network's Featured cards have no fee history: each draws the stand-in line, ending at its own Net APY, as
+ * recorded (unsmoothed). `allCards` draws it on every card, the real history hidden for now (FEATURED FIXTURE above).
+ */
+function withFixtureLines(page: LoopPageData, now: number, { allCards = false }: { allCards?: boolean } = {}): LoopPageData {
+  const replaced = new Set(page.markets.filter((market) => allCards || market.fixture).map((market) => market.id))
   if (replaced.size === 0) return page
   return {
     ...page,
     featured: page.featured.map((card) =>
-      replaced.has(card.marketId) ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now) } : card,
+      replaced.has(card.marketId)
+        ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false }) }
+        : card,
     ),
   }
 }
@@ -81,7 +89,7 @@ function withFixtureLines(page: LoopPageData, now: number): LoopPageData {
  * The stored rate history (`loop.rateHistory`) of the Featured markets, by `loopRateHistoryKey`. Empty when the query
  * fails; the cards then hold their current Net APY flat (see `loopNetApySeries`).
  */
-async function fetchFeaturedRates(
+async function _fetchFeaturedRates(
   client: NonNullable<ReturnType<typeof publicConvexClient>>,
   markets: readonly LoopMarket[],
 ): Promise<Map<string, LoopRateHistory["points"]>> {
@@ -196,6 +204,7 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
 }
 
 /**
+ * FEATURED FIXTURE (Josue, 22 Dec), Sandbox half: the Sepolia half is in `fetchLoopPage`.
  * Sandbox: each Featured card draws one of the Lend Featured cards' reference lines (in turn), ending at the card's
  * Net APY, over the last 24 hours, as the Lend Featured carousel did.
  */
@@ -203,7 +212,7 @@ async function withSandboxFeaturedHistory(featured: LoopPageData["featured"]): P
   const { sandboxFeaturedReferenceSeries } = await import("@/app/lib/sandbox-mode/featured-reference-paths")
   const end = Math.floor(Date.now() / 1000)
   return featured.map((card, index) => {
-    const values = sandboxFeaturedReferenceSeries(index, card.netApyPct)
+    const values = sandboxFeaturedReferenceSeries(index, card.netApyPct, { smooth: false })
     const step = 86_400 / Math.max(1, values.length - 1)
     return {
       ...card,

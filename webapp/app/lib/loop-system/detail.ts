@@ -36,6 +36,19 @@ export type LoopMarketHero = {
   contract: HeroContract | null
 }
 
+/** The Loop Spoke a Loop market borrows through: its name, draw cap on the debt asset and utilization (borrowed ÷ draw cap). */
+export type LoopDebtSpoke = {
+  name: string
+  /** This market's own debt: the chart's Borrowed tab ends on it. */
+  marketBorrowedUsd?: number
+  /** Every loop on the Spoke: what its utilization is worked out from. */
+  borrowedUsd: number
+  drawCapUsd: number
+  utilizationPct: number
+  /** The loop markets that share this Spoke's draw cap. */
+  loopMarkets?: readonly string[]
+}
+
 /** Everything the Loop market detail page renders, from `loop.market` and the pool's hero series. Never simulated. */
 export type LoopMarketDetail = {
   id: string
@@ -44,6 +57,12 @@ export type LoopMarketDetail = {
   heroFeed?: ChartFeed
   heroBorrowedFeed?: ChartFeed
   heroUtilizationFeed?: ChartFeed
+  /** Its Loop Spoke's draw cap on the debt asset over time (shared by the loops on that Spoke). */
+  heroDrawCapFeed?: ChartFeed
+  /** Its Loop Spoke's utilization over time: borrowed ÷ draw cap. */
+  heroSpokeUtilizationFeed?: ChartFeed
+  /** The Loop Spoke the debt is drawn through, its figures now; null when not read. */
+  debtSpoke?: LoopDebtSpoke | null
   cashflow: LoopMarketCashflow
   transactions: LoopTxHistoryRow[]
   /** 30-day swap-fee APR of the band (0..1), donations excluded. */
@@ -151,6 +170,11 @@ export function buildLoopMarketDetail(
     ...(pool?.heroFeed ? { heroFeed: pool.heroFeed } : {}),
     ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
     ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
+    // The debt side: the debt asset on this market's own Loop Spoke, whose page series are that Spoke's draw cap and
+    // utilization (Josue, 22 Dec).
+    ...(borrow.asset?.heroFeed ? { heroDrawCapFeed: borrow.asset.heroFeed } : {}),
+    ...(borrow.asset?.heroUtilizationFeed ? { heroSpokeUtilizationFeed: borrow.asset.heroUtilizationFeed } : {}),
+    debtSpoke: borrow.asset ? loopDebtSpokeFromAsset(borrow.asset, pool?.heroBorrowedFeed) : null,
     cashflow: {
       swapFeeApr: swapFeeApr30d,
       borrowApr: market.debt.borrowApy,
@@ -194,6 +218,42 @@ export function buildLoopDebtStats(
       ? [{ id: "utilization", label: t("Utilization"), value: `${fixedDigits(market.utilizationPct, 2)}%` }]
       : []),
   ]
+  // The debt is drawn through this market's Loop Spoke (Josue, 22 Dec): its borrowed, its draw cap (shared by the loops
+  // on that Spoke) and its utilization, the figures of its row in the Hub asset's Spoke distribution. They take the
+  // place of the reserve's own liquidity and utilization.
+  const spoke = detail.debtSpoke
+  if (spoke) {
+    const spokeStats: QuickStat[] = [
+      // This market's own debt, the figure its chart's Borrowed tab ends on; the Spoke's draw cap and utilization
+      // below are shared by every loop on that Spoke (their tooltips say so).
+      {
+        id: "spokeBorrowed",
+        label: t("Borrowed"),
+        value: formatUsd(spoke.marketBorrowedUsd ?? spoke.borrowedUsd),
+        tooltip:
+          spoke.marketBorrowedUsd != null
+            ? "What this market borrowed from the Hub."
+            : "What the loops on this market's Loop Spoke borrowed from the Hub.",
+      },
+      {
+        id: "drawCap",
+        label: t("Draw cap"),
+        value: formatUsd(spoke.drawCapUsd),
+        tooltip:
+          "What the Hub lets this market's Loop Spoke borrow: its borrowed plus what it can still draw now. The loops on that Spoke share it.",
+      },
+      {
+        id: "utilization",
+        label: t("Utilization"),
+        value: `${fixedDigits(spoke.utilizationPct, 2)}%`,
+        tooltip: "This Spoke's borrowed ÷ its draw cap.",
+      },
+    ]
+    const rest = [...reserve, ...fromAsset].filter(
+      (stat) => !["available", "utilization", "totalBorrowed", "supplied", "totalSupplied"].includes(stat.id),
+    )
+    return [...spokeStats, ...rest]
+  }
   // The reserve's liquidity is the Hub's, for this one asset: one name and an explanation, so it never reads as the
   // pool block's "Available to borrow".
   return [...reserve, ...fromAsset].map((stat) =>
@@ -315,14 +375,35 @@ export function buildLoopKeyStatistics(
   detail: LoopMarketDetail,
   t: Translate,
   formatUsd: (usd: number) => string,
-): { hero: QuickStat[]; fees: QuickStat[]; pool: QuickStat[]; debt: QuickStat[] } {
+): { hero: QuickStat[]; fees: QuickStat[]; pool: QuickStat[]; poolSpare: QuickStat[]; debt: QuickStat[] } {
   const all = [...buildLoopMarketRates(detail, t), ...buildLoopQuickStats(detail, t, formatUsd)]
   const pick = (ids: readonly string[]) =>
     ids.flatMap((id) => all.filter((stat) => stat.id === id))
+  const poolStats = buildLoopPoolStats(detail.pool?.quickStats ?? [])
   return {
     hero: pick(["netApyAtMax", "maxLeverage", "maxLtv", "tvl"]),
-    fees: pick(["swapFeeApr", "swapFeeApr30d", "feeType", "donations24h"]),
-    pool: buildLoopPoolStats(detail.pool?.quickStats ?? []).filter((stat) => !LOOP_POOL_GROUP_HIDDEN.has(stat.id)),
+    fees: pick(["swapFeeApr", "swapFeeApr30d", "donations24h"]),
+    // The swap fee is the pool's own setting: it leads the pool's column, which keeps the three columns even.
+    pool: [...pick(["feeType"]), ...poolStats.filter((stat) => !LOOP_POOL_GROUP_HIDDEN.has(stat.id))],
+    // The pool's figures the card keeps back, to fill its column when it is shorter than the others (L10, Josue 22 Dec).
+    poolSpare: ["riskPremium", "price", "oraclePrice"].flatMap((id) => poolStats.filter((stat) => stat.id === id)),
     debt: buildLoopDebtStats(detail, t, formatUsd),
+  }
+}
+
+/** A Loop market's debt Spoke from the debt asset's Borrow detail on that Spoke: draw cap = borrowed + what it can still draw. */
+function loopDebtSpokeFromAsset(asset: AssetDetail, marketBorrowedFeed?: ChartFeed): LoopDebtSpoke | null {
+  const borrowedUsd = asset.row.totalBorrowedUsd
+  const availableUsd = asset.row.availableUsd
+  if (!Number.isFinite(borrowedUsd) || !Number.isFinite(availableUsd)) return null
+  const drawCapUsd = borrowedUsd + availableUsd
+  // This market's own debt is where its Borrowed line ends today.
+  const marketBorrowedUsd = marketBorrowedFeed?.rangeData.All?.at(-1)?.value
+  return {
+    name: asset.row.spokeLabel,
+    ...(marketBorrowedUsd != null ? { marketBorrowedUsd } : {}),
+    borrowedUsd,
+    drawCapUsd,
+    utilizationPct: drawCapUsd > 0 ? (borrowedUsd / drawCapUsd) * 100 : 0,
   }
 }

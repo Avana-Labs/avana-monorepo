@@ -188,14 +188,16 @@ function hydrateAllocationRows(
         valueUsd: number
         utilizationPct: number
         borrowAprPct: number
+        tokenSymbols?: readonly string[]
       }>
     | null
     | undefined,
   assetId: string,
 ): AllocationRow[] | null {
   if (!rows || rows.length === 0) return null
-  return rows.map((row) => {
-    const [first = row.poolName, second = first] = row.poolName.split("/").map((part) => part.trim())
+  return foldAllocationByPair(rows).map((row) => {
+    const named = row.tokenSymbols?.length === 2 ? row.tokenSymbols : row.poolName.split("/").map((part) => part.trim())
+    const [first = row.poolName, second = first] = named
     const visual = (symbol: string) => ({
       symbol,
       shortLabel: symbol.slice(0, 4),
@@ -212,6 +214,37 @@ function hydrateAllocationRows(
       valueUsd: row.valueUsd,
       utilizationPct: row.utilizationPct,
       borrowAprPct: row.borrowAprPct,
+    }
+  })
+}
+
+/**
+ * One row per pair (Josue, 22 Dec: "USDC / GHO" twice and raw "univ4-USDC-USDe-100" rows): a pair's bands and fee tiers
+ * on this Spoke fold into one row, as the Borrow list folds them. Its value and share add up; its utilization and rate
+ * are value-weighted; it links to the pair's largest pool. Rows without their symbols keep their own pool.
+ */
+function foldAllocationByPair<
+  Row extends { poolSlug: string; poolName: string; sharePct: number; valueUsd: number; utilizationPct: number; borrowAprPct: number; tokenSymbols?: readonly string[] },
+>(rows: readonly Row[]): Row[] {
+  const groups = new Map<string, Row[]>()
+  for (const row of rows) {
+    const key = row.tokenSymbols?.length === 2 ? [...row.tokenSymbols].map((s) => s.toUpperCase()).sort().join("/") : `pool:${row.poolSlug}`
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  return [...groups.values()].map((group) => {
+    if (group.length === 1) return group[0]!
+    const lead = [...group].sort((a, b) => b.valueUsd - a.valueUsd)[0]!
+    const value = group.reduce((sum, row) => sum + row.valueUsd, 0)
+    const weighted = (pick: (row: Row) => number) =>
+      value > 0 ? group.reduce((sum, row) => sum + pick(row) * row.valueUsd, 0) / value : pick(lead)
+    return {
+      ...lead,
+      // The pair, not one band's own name ("USDC / USDe Narrow").
+      poolName: lead.tokenSymbols?.length === 2 ? lead.tokenSymbols.join(" / ") : lead.poolName,
+      sharePct: group.reduce((sum, row) => sum + row.sharePct, 0),
+      valueUsd: value,
+      utilizationPct: weighted((row) => row.utilizationPct),
+      borrowAprPct: weighted((row) => row.borrowAprPct),
     }
   })
 }
@@ -310,7 +343,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
   const routeId = normalizeBorrowMarketRouteId(id)
   // Hero and quick stats are loaded on the page and merged
   // via applyPoolPreloadedOverlays — not fetched here.
-  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/markets/${id}`)
+  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/collateral/${id}`)
   const {
     snapshot,
     transactions,

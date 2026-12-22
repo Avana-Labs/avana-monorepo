@@ -17,11 +17,11 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { MarketHero, MarketHeroIdentity, MarketHeroLinks, MarketSidebar } from "@/app/loop/_detail"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
+import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { buildLoopKeyStatistics, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription } from "@/app/lib/loop-system/content"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
-import { useCurrency } from "@/app/lib/currency/use-currency"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const RiskSection = dynamic(
@@ -38,7 +38,6 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
   const { walletAddress = "" } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
   const marketId = detail.id
-  const { compact } = useCurrency()
   // Static copy and the stats from the market row, through t().
   // The Loop copy over the LP pool's own about card (stats, history, governance parameters).
   const about = React.useMemo(
@@ -48,7 +47,9 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
     }),
     [detail.market, detail.pool?.about, t],
   )
-  const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, compact), [compact, detail, t])
+  // Key Statistics read the page's own figures: "$3.33M", never "$3.3M" (Josue, 22 Dec).
+  const exact = useExactCompact()
+  const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, exact), [exact, detail, t])
 
   React.useEffect(() => {
     // The detail's market lets the sidebar actions quote before the markets list arrives.
@@ -119,7 +120,9 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               hero={keyStatistics.hero}
               groups={[
                 { id: "fees", label: t("Fees"), rows: keyStatistics.fees },
-                ...(detail.pool ? [{ id: "pool", label: t("Collateral pool"), rows: keyStatistics.pool }] : []),
+                ...(detail.pool
+                  ? [{ id: "pool", label: t("Collateral pool"), rows: keyStatistics.pool, spare: keyStatistics.poolSpare }]
+                  : []),
                 {
                   id: "debt",
                   label: `${t("Debt asset")} · ${detail.market.debt.symbol}`,

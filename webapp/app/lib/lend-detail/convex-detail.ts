@@ -112,7 +112,7 @@ function injectLendContractAddressStats(
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
   // Supply hero and quick stats are loaded on the page.
-  const hydration = await fetchLendDetailHydration(slug, `/lend/markets/${id}`)
+  const hydration = await fetchLendDetailHydration(slug, `/hub/assets/${id}`)
   const {
     snapshot: row,
     transactions,

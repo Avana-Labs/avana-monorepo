@@ -80,12 +80,13 @@ export function useIdentityNetworkTone(chainLabel: string): IdentityToneId {
 
 /**
  * The venue a hero line names: the first label given, with a Borrow section's " LPs" suffix dropped
- * ("Balancer Stable LPs" → "Balancer Stable"). Null when none is given.
+ * ("Balancer Stable LPs" → "Balancer Stable"). A lowercase slug or address ("ethereum", Sepolia's Hub label on a
+ * debt reserve) is not a name and is skipped. Null when none is given.
  */
 export function heroVenueLabel(...labels: readonly (string | null | undefined)[]): string | null {
   for (const label of labels) {
     const venue = label?.trim().replace(/\s+LPs$/i, "").trim()
-    if (venue) return venue
+    if (venue && !/^[a-z0-9-]+$/.test(venue)) return venue
   }
   return null
 }
