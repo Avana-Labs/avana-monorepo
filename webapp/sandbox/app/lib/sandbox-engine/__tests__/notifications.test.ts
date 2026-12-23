@@ -102,7 +102,7 @@ describe("Sandbox notification feed", () => {
       { title: "Rewards ready to redeem", body: "From your Lend, Borrow and Loop activity", read: false },
       { title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT", read: false },
       { title: "Loop opened", body: "AAVE / GHO", read: true },
-      { title: "Supply confirmed", body: "USDC · $12,000.00", read: true },
+      { title: "Deposit confirmed", body: "USDC · $12,000.00", read: true },
       { title: "Cooldown started", body: "GHO · $2,500.00", read: true },
       { title: "Position pledged", body: "WETH/USDC · $18,240.00", read: true },
     ])
@@ -350,7 +350,7 @@ describe("Sandbox notification functions", () => {
       "transactions",
       ledgerRow({ intentId: "supply-2", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 40, at: now }),
     )
-    expect(await list()).toEqual([expect.objectContaining({ title: "Supply confirmed", body: "USDC · $40.00", read: false })])
+    expect(await list()).toEqual([expect.objectContaining({ title: "Deposit confirmed", body: "USDC · $40.00", read: false })])
   })
 
   it("takes the app's alert settings on list and unreadCount", async () => {

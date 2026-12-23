@@ -13,7 +13,7 @@ import {
   type SandboxSnapshot,
 } from "../../convex/lib/askAI/sandboxSnapshot"
 import { labelledMarketRow } from "../../convex/askAITools"
-import { compactPortfolioContext } from "../../convex/askAIAgent"
+import { compactMarketContext, compactPortfolioContext } from "../../convex/askAIAgent"
 
 const BASE: SandboxSnapshot = {
   asOf: 1_797_000_000_000,
@@ -59,8 +59,19 @@ describe("A1: the Earn supply APY is a market read", () => {
       { kind: "earn" as const, name: "USDC", slug: "usdc", supplyApyPct: 3.6283, suppliedUsd: 47_821_479 },
     ]
     const answer = sandboxMarkets({ ...BASE, markets }, "What are the USDC borrow and supply rates?")!
-    expect(answer.markets).toHaveLength(8)
+    // Every USDC Spoke is listed, and the Earn row after them (7 of 16 Spokes showed under the old 8-row cut).
+    expect(answer.markets).toHaveLength(13)
     expect(answer.markets.at(-1)).toMatchObject({ kind: "earn", slug: "usdc", supplyApyPct: 3.6283 })
+    const sixteen = [
+      ...Array.from({ length: 16 }, (_, i) => ({ kind: "borrow" as const, name: "USDC", slug: `s${i}:usdc`, spoke: `Spoke ${i}`, borrowAprPct: 1 + i / 10 })),
+      { kind: "borrow" as const, name: "WETH", slug: "s0:weth", spoke: "Spoke 0", borrowAprPct: 0.5 },
+      { kind: "earn" as const, name: "USDC", slug: "usdc", supplyApyPct: 3.6283 },
+    ]
+    const rates = sandboxMarkets({ ...BASE, markets: sixteen }, "USDC rates")!.markets
+    expect(rates.filter((row) => row.kind === "borrow" && row.name === "USDC")).toHaveLength(16)
+    expect(rates.some((row) => row.name === "WETH")).toBe(false)
+    // "All Spokes" with no token lists every borrow row.
+    expect(sandboxMarkets({ ...BASE, markets: sixteen }, "Borrow rates on all Spokes")!.markets).toHaveLength(17)
     // A supply question puts it first.
     expect(sandboxMarkets({ ...BASE, markets }, "What is the USDC supply APY on Earn?")!.markets[0]).toMatchObject({ kind: "earn" })
   })
@@ -87,6 +98,29 @@ describe("A2: Loop rows carry the net APY, its leverage and the borrow APY", () 
     const answer = sandboxMarkets({ ...BASE, markets: [{ kind: "loop", name: "ETH / GHO", slug: "eth-gho--gho", borrowAprPct: 5.04 }] }, "loop rates")!
     expect(answer.markets[0]).toMatchObject({ borrowApyPct: 5.04 })
     expect(answer.markets[0]).not.toHaveProperty("borrowAprPct")
+  })
+})
+
+describe("A2b: Borrow rows carry the Borrow page's APY and risk premium (22 Dec review: 4.90% APR on every GHO Spoke)", () => {
+  const spokes = [
+    { kind: "borrow" as const, name: "GHO", slug: "a:gho", spoke: "Aerodrome Slipstream", borrowApyPct: 5.02, riskPremiumPct: 2.54 },
+    { kind: "borrow" as const, name: "GHO", slug: "b:gho", spoke: "Uniswap v3 Stable", borrowApyPct: 4.98, riskPremiumPct: 0.51 },
+  ]
+
+  it("sends each Spoke's borrow APY and premium, never an APR, cheapest APY first", () => {
+    const answer = sandboxMarkets({ ...BASE, markets: spokes }, "What does it cost to borrow GHO?")!
+    expect(answer.markets.map((row) => row.slug)).toEqual(["b:gho", "a:gho"])
+    expect(answer.markets[1]).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 2.54, venueLabel: "Aerodrome Slipstream" })
+    for (const row of answer.markets) expect(row).not.toHaveProperty("borrowAprPct")
+    expect(answer.note).toMatch(/borrow APY the Borrow page shows/)
+    // What the model reads keeps both figures.
+    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>> }
+    expect(context.markets[0]).toMatchObject({ borrowApyPct: 4.98, riskPremiumPct: 0.51 })
+  })
+
+  it("still reads a tab from before the APY, whose Spoke rate came as borrowAprPct", () => {
+    const answer = sandboxMarkets({ ...BASE, markets: [{ kind: "borrow", name: "GHO", slug: "a:gho", borrowAprPct: 4.9 }] }, "GHO borrow rate")!
+    expect(answer.markets[0]).toMatchObject({ borrowAprPct: 4.9 })
   })
 })
 

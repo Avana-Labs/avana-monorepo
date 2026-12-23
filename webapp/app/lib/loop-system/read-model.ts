@@ -57,8 +57,9 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     apyLabel: "Net APY",
     // The leverage that Net APY is quoted at, stated beside it on every surface (N2).
     ...(market.targetLeverage != null ? { apyLeverage: formatMultiple(market.targetLeverage) } : {}),
-    // The market's achievable max multiple.
-    partnerRewards: formatMultiple(maxLeverage),
+    // The leverage column: the multiple the row's Net APY is quoted at, so the two figures describe one loop (a max
+    // multiple beside an APY at the target read as that APY at max). The max stays the slider's end on the action page.
+    partnerRewards: formatMultiple(market.targetLeverage ?? maxLeverage),
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),

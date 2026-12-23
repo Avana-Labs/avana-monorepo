@@ -84,6 +84,54 @@ describe("SearchCommand keyboard navigation", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/search-index", expect.anything())
   })
 
+  it("searches every row, leaves Solana Spokes out and quotes a borrow rate as the Borrow rows do", async () => {
+    const visual = { symbol: "USDC", shortLabel: "US", bgClass: "", textClass: "" }
+    const asset = (spokeId: string, availableUsd: number) => ({
+      id: `${spokeId}:usdc`,
+      spokeId,
+      symbol: "USDC",
+      name: `USD Coin ${spokeId}`,
+      subtitle: "",
+      borrowApr: 5.31,
+      riskPremiumAprPct: 0.53,
+      totalBorrowedUsd: 1,
+      utilization: 0.5,
+      availableUsd,
+      hasWalletBalance: false,
+      visual,
+      trendUp: true,
+      category: "stable",
+    })
+    const lendMarkets = Array.from({ length: 16 }, (_, index) => ({
+      marketId: `market-${index}`,
+      asset: { symbol: `TK${index}`, name: `Token ${index}` },
+      utilization: 0.1,
+      supplyApy: 0.03,
+    }))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ pools: [], assets: [asset("uni-v2", 10), asset("raydium-clmm", 20)], lendMarkets }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("USD Coin uni-v2")).toBeInTheDocument()
+    expect(screen.queryByText("USD Coin raydium-clmm")).toBeNull()
+    // 5.31% APR is 5.45% APY, the premium's 0.53% APR its "+0.55%".
+    expect(screen.getByText("5.45% APY")).toBeInTheDocument()
+    expect(screen.getByText("+0.55%")).toBeInTheDocument()
+    const { fireEvent } = await import("@testing-library/react")
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Token 15" } })
+    // The 16th Earn market is searchable: no cap before the ranking.
+    expect(await screen.findByText("Token 15")).toBeInTheDocument()
+  })
+
   it("opens straight on its results, never on 'Loading results', once the page read the index while idle", async () => {
     vi.resetModules()
     const fetchMock = vi.fn(

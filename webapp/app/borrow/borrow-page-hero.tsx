@@ -18,9 +18,17 @@ type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
+type HeroCardLabels = {
+  /** The fee APR's full name, the figure's tooltip ("Fee APR (24h)"). */
+  feeAprTitle: string
+  /** "Max LTV" and "Fee APR": the names every list and detail page gives these figures (22 Dec QA). */
+  maxLtv: string
+  feeApr: string
+}
+
 function buildHeroCards(
   pageData: BorrowCatalogData,
-  feeAprLabel: string,
+  labels: HeroCardLabels,
   chains: readonly string[] = [],
 ) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
@@ -59,9 +67,9 @@ function buildHeroCards(
       title: formatBorrowPairLabel(pool),
       // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
       // full, "Fee APR (24h)", the name and window the table and detail page use.
-      value: `${formatLtvPct(pool.ltv)} LTV`,
-      delta: `${formatApy(averageApr(pool))} APR`,
-      deltaTitle: feeAprLabel,
+      value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
+      delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
+      deltaTitle: labels.feeAprTitle,
       deltaClassName: "text-apy-positive",
     }))
 
@@ -108,10 +116,12 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
-  const feeAprLabel = t("Fee APR (24h)")
+  const feeAprTitle = t("Fee APR (24h)")
+  const maxLtv = t("Max LTV")
+  const feeApr = t("Fee APR")
   const heroCards = useMemo(
-    () => buildHeroCards(pageData, feeAprLabel, chains),
-    [chains, feeAprLabel, pageData],
+    () => buildHeroCards(pageData, { feeAprTitle, maxLtv, feeApr }, chains),
+    [chains, feeAprTitle, maxLtv, feeApr, pageData],
   )
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 

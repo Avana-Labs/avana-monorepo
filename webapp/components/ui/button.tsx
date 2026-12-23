@@ -16,10 +16,20 @@ const SECONDARY_FILL = "border border-border bg-control-secondary text-foregroun
 export const SECONDARY_BUTTON_LOOK_CLASS = `rounded-radius-control-secondary ${SECONDARY_FILL}`
 
 /**
- * A table row's button (Loop, Borrow, Pledge, Swap, Unstake): the secondary look, which a hovered or focused row also
+ * A table row's other buttons (Swap, Unstake, Withdraw): the secondary look, which a hovered or focused row also
  * gives its hover fill, since the whole row opens the same action. Disabled, it keeps its fill and mutes its label.
  */
 const ROW_LOOK = `w-auto ${SECONDARY_FILL} group-hover:bg-control-secondary-hover group-focus-within:bg-control-secondary-hover disabled:!opacity-100 disabled:!bg-control-secondary disabled:!text-muted-foreground`
+
+/**
+ * A row's main action (Pledge, Loop, Deposit, Borrow): the soft brand look of an active filter pill and the tab count
+ * badges, a light cyan fill with cyan text. The gray secondary look read as disabled on a gray row in light mode
+ * (22 Dec review). Disabled, it falls back to the gray fill with a muted label.
+ */
+const ROW_PRIMARY_LOOK =
+  "w-auto border border-brand/35 bg-brand-soft text-brand-soft-foreground hover:bg-brand/15 group-hover:bg-brand/15 group-focus-within:bg-brand/15 " +
+  "dark:border-brand/40 dark:bg-brand/15 dark:hover:bg-brand/25 dark:group-hover:bg-brand/25 dark:group-focus-within:bg-brand/25 " +
+  "disabled:!opacity-100 disabled:!border-border disabled:!bg-control-secondary disabled:!text-muted-foreground"
 
 /**
  * The 28px control size: 13px labels and 14px icons. It is the `table` size and every row button's
@@ -48,10 +58,9 @@ const buttonVariants = cva(
           "w-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground",
         // Secondary CTA that pairs with `brand` (matched height and corner).
         "brand-secondary": `w-full ${SECONDARY_FILL}`,
-        // A table row's buttons. Both names keep working; a row's main action and its others share one look on
-        // every width, never brand cyan.
+        // A table row's buttons: its main action in the soft brand look, its others in the gray secondary one.
         "table-secondary": ROW_LOOK,
-        "table-primary": ROW_LOOK,
+        "table-primary": ROW_PRIMARY_LOOK,
       },
       size: {
         default: "h-9 px-3",

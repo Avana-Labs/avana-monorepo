@@ -44,7 +44,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(ref.availableUsd) },
     {
       id: "supplyApy",
-      label: "Supply APY",
+      label: "Deposit APY",
       value: pct(ref.supplyApyPct),
       // The Earn row's green "+X%": what borrowers' risk premiums add to it.
       ...(premiumLabel ? { riskPremiumLabel: premiumLabel } : {}),
@@ -78,7 +78,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
     borrowAprPct: ref.borrowAprPct,
     protocolParameters: [],
     supplyBorrow: {
-      supplied: { id: `${market.marketId}:sb:supplied`, label: "Supplied", points: [] },
+      supplied: { id: `${market.marketId}:sb:supplied`, label: "Deposited", points: [] },
       borrowed: { id: `${market.marketId}:sb:borrowed`, label: "Borrowed", points: [] },
       utilization: { id: `${market.marketId}:sb:utilization`, label: "Utilization", points: [] },
     },

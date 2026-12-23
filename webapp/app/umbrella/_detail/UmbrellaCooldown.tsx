@@ -66,10 +66,12 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                     <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.window}</div>
                   </div>
                 </div>
+                {/* Below lg the page's one pinned bar holds the actions (Manage: Cooldown, Unstake): no button in the
+                    card. The time left is the row's own figure, so the button is two words at most. */}
                 <Button
                   size="sm"
                   variant="brand"
-                  className={cn(ROW_BUTTON_CLASS, "w-full sm:w-auto")}
+                  className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
                   disabled={view.status === "cooling"}
                   onClick={() => onAction(entry.id, view.action)}
                 >

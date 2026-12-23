@@ -17,6 +17,7 @@ import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { TabsBar } from "./tabs-bar"
+import { borrowSectionTitle } from "@/app/lib/borrow-market-rows"
 import { CollateralPoolsTable } from "./collateral-pools-table"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import {
@@ -94,7 +95,15 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
     [pageData.poolCatalog],
   )
   const filterItems = useMemo(() => [...filterItemById.values()], [filterItemById])
-  const marketOptions = useMemo(() => borrowSpokeOptions(pageData.poolCatalog), [pageData.poolCatalog])
+  // Each option named as its section is titled ("Aerodrome Slipstream LPs"), never the raw tick-spacing name the
+  // Spoke reports ("Aerodrome Concentrated 10", 22 Dec review).
+  const marketOptions = useMemo(
+    () =>
+      borrowSpokeOptions(pageData.poolCatalog)
+        .map((option) => ({ ...option, label: borrowSectionTitle(option.label) }))
+        .sort((a, b) => a.label.localeCompare(b.label, "en") || a.id.localeCompare(b.id)),
+    [pageData.poolCatalog],
+  )
   const assetOptions = useMemo(
     () =>
       buildAssetOptions(pageData.poolCatalog.flatMap((pool) => borrowPoolSymbols(pool).map((symbol) => ({ symbol })))),

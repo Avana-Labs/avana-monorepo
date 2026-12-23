@@ -76,14 +76,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** A label and at most one short hint line, each cut to one line: a row never stacks 3 lines (Josue's rule). */
 function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
       <div className="min-w-0">
-        <label htmlFor={htmlFor} className="block text-[13px] text-muted-foreground">
+        <label htmlFor={htmlFor} title={label} className="block truncate text-[13px] text-muted-foreground">
           {label}
         </label>
-        {hint ? <p className="mb-0 mt-0.5 text-[11px] leading-snug text-muted-foreground/80">{hint}</p> : null}
+        {hint ? (
+          <p title={hint} className="mb-0 mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
@@ -359,10 +364,8 @@ export function SettingsSections() {
         <SlippageRow />
         <DeadlineRow />
         <SwitchRow
-          label={t("One approval per token")}
-          hint={t(
-            "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.",
-          )}
+          label={t("Exact approvals")}
+          hint={t("Exact amount, no permit")}
           checked={settings.oneApprovalPerToken}
           onChange={(oneApprovalPerToken) => setAppSettings({ oneApprovalPerToken })}
         />
@@ -436,13 +439,15 @@ function SettingsPicker({
           id={id}
           type="button"
           aria-label={`${label}: ${current?.label ?? ""}`}
-          className="inline-flex h-8 min-w-[84px] items-center justify-between gap-2 rounded-full border border-border bg-background pl-2.5 pr-2 text-[13px] text-foreground transition-colors hover:bg-hover data-[state=open]:bg-hover"
+          className="group/picker inline-flex h-8 min-w-[84px] items-center justify-between gap-2 rounded-full border border-border bg-background pl-2.5 pr-2 text-[13px] text-foreground transition-colors hover:bg-hover data-[state=open]:bg-hover"
         >
           <span className="flex items-center gap-1.5">
             {current?.icon}
             <span className="tabular-nums">{current?.label}</span>
           </span>
-          <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 [[data-state=open]_&]:rotate-180" />
+          {/* Turned by this trigger's own open state only: the open Settings drawer around it carries data-state=open too,
+              which kept the closed chevron pointing up. */}
+          <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]/picker:rotate-180" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

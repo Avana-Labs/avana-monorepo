@@ -69,12 +69,12 @@ describe("borrow max and market liquidity", () => {
   })
 })
 
-// A12 (Josue, 3 Dec 2026): the Borrow card's summary shows the Borrow APR, the debt before → after and the fees with
+// A12 (Josue, 3 Dec 2026): the Borrow card's summary shows the Borrow APY, the debt before → after and the fees with
 // the health factor's bar; the borrowing power and the rest open under "Show more".
 describe("borrow summary rows", () => {
   it("keeps the debt and the health factor up front and puts the borrowing power under Show more", () => {
     const result = mapBorrowTransactionPreviewToActionUi(borrowPreview(true), { ...borrowOptions, amountUsd: 10_000 })
-    expect(result.rateLabel).toBe("Borrow APR")
+    expect(result.rateLabel).toBe("Borrow APY")
     expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual([
       "total-debt",
       "health-factor",
@@ -142,6 +142,15 @@ describe("lend APY rows", () => {
     expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })
 
+  // 22 Dec QA: the Earn row and Key Statistics showed "+1.17%" under the APY, the deposit summary did not.
+  it("shows the APY's risk premium in green right under the Deposit APY, as the Earn row does", () => {
+    const result = mapLendDepositPreviewToActionUi(lendPreview(0.048, 0.048), { ...lendOptions, rewardsApy: 0, riskPremiumApy: 0.0117 })
+    const premium = result.metrics.find((row) => row.id === "risk-premium")
+    expect(premium).toMatchObject({ label: "Risk premium", value: "+1.17%", tone: "positive", priority: "detail" })
+    const none = mapLendDepositPreviewToActionUi(lendPreview(0.048, 0.048), { ...lendOptions, rewardsApy: 0, riskPremiumApy: 0 })
+    expect(none.metrics.some((row) => row.id === "risk-premium")).toBe(false)
+  })
+
   it("shows an unchanged withdraw APY once", () => {
     const result = mapLendWithdrawPreviewToActionUi(lendPreview(0.0458, 0.0458), lendOptions)
     expect(result.rateLabel).toBe("APY")
@@ -155,7 +164,7 @@ describe("Withdraw's supply", () => {
     const preview = lendPreview(0.0458, 0.0458)
     preview.after = { ...preview.after, suppliedAmount: 25_944.62, suppliedValueUsd: 25_920 }
     const result = mapLendWithdrawPreviewToActionUi(preview, { ...lendOptions, symbol: "GHO" })
-    expect(result.metrics.find((row) => row.label === "Supplied")?.after).toContain("25,944.62 GHO")
+    expect(result.metrics.find((row) => row.label === "Deposited")?.after).toContain("25,944.62 GHO")
     expect(result.rateLabel).not.toBe("Remaining supply")
   })
 })

@@ -11,6 +11,7 @@ import {
   capRoom,
   ceilDiv,
   marketBorrowRateRay,
+  premiumEarningAssets,
   rayToAprPct,
   rayToApyPct,
   reconcileHubAsset,
@@ -90,6 +91,13 @@ describe("rates and display", () => {
     expect(utilizationBps(1n, 0n)).toBe(0);
     // 8 % drawn rate, 600 owed of 1,000 added, 10 % liquidity fee → 4.32 %.
     expect(supplyRateRay(8n * 10n ** 25n, 600n, 1_000n, 1_000)).toBe(432n * 10n ** 23n);
+  });
+
+  it("earns the drawn rate on premium shares × drawn index, not on the premium accrued so far", () => {
+    // 150 premium shares at index 1.02 earn on 153, though a refresh just now left 0 premium accrued.
+    const earning = 600n + premiumEarningAssets(150n, 102n * 10n ** 25n);
+    expect(earning).toBe(753n);
+    expect(supplyRateRay(8n * 10n ** 25n, earning, 1_000n, 1_000)).toBe(54216n * 10n ** 21n);
   });
 
   it("converts rates to APR and continuous-compounding APY", () => {

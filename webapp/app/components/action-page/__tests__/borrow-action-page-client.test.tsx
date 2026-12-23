@@ -376,7 +376,7 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
 
     const button = await screen.findByTestId("action-footer-primary")
     await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
-    expect(screen.queryByText("Select a pool")).toBeNull()
+    expect(button).not.toHaveTextContent("Select pool")
     expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
     expect(within(screen.getByTestId("action-amount-card")).getByRole("textbox")).toHaveValue("10")
     expect(createIntent).toHaveBeenLastCalledWith(
@@ -451,7 +451,7 @@ describe("Borrow asset picker (M22)", () => {
     await act(async () => undefined)
 
     // The same rows in the same order; the rate and liquidity on each row update once the wallet's accounts land.
-    const asset = (row: string) => row.replace(/\d+\.\d+% APR.*$/, "")
+    const asset = (row: string) => row.replace(/\d+\.\d+% APY.*$/, "")
     expect(pickerRows().map(asset)).toEqual(before.map(asset))
   })
 

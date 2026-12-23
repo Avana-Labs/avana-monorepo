@@ -13,6 +13,7 @@ export function QuotaBanner({
   upgradeLabel,
   onUpgrade,
   leftLabel,
+  resetsLabel,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "children" | "used" | "limit" | "unit" | "resetsIn" | "upgradeLabel" | "onUpgrade"> & {
@@ -22,6 +23,8 @@ export function QuotaBanner({
   /** The count line as the caller words it (translated, singular or plural); "{left} {unit} left" without it. */
   leftLabel?: (left: number) => string
   resetsIn: string
+  /** The reset line as the caller words it (translated); "Resets at {resetsIn}" without it. */
+  resetsLabel?: string
   upgradeLabel: string
   onUpgrade?: () => void
 }) {
@@ -55,7 +58,7 @@ export function QuotaBanner({
 
       {/* Wraps in a narrow sidebar (260px) so the button never runs past the card's edge. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">Resets at {resetsIn}</span>
+        <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">{resetsLabel ?? `Resets at ${resetsIn}`}</span>
         <button
           type="button"
           onClick={onUpgrade}

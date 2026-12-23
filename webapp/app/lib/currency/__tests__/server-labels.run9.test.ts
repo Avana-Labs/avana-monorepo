@@ -156,7 +156,10 @@ describe("dates in the viewer's language", () => {
     expect(feed.rangeData.All.at(-1)?.label).toBe("Dec 2026")
     expect(feed.rangeData["1W"].at(-1)?.label).toBe("Dec 10")
     expect(feed.headlineValue).toBe("$1.04M")
-    expect(localizeChartFeed(feed)).toBe(feed)
+    // An English viewer gets the same labels, in their own time zone; the figures are left as they came.
+    const english = localizeChartFeed(feed)
+    expect(english.rangeData["1W"].at(-1)?.label).toBe("Dec 10")
+    expect(english.headlineValue).toBe(feed.headlineValue)
 
     // The browser of a French viewer.
     setActiveLocale("FR")

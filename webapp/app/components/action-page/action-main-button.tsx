@@ -77,6 +77,7 @@ export function ActionMainButton({
   sticky = false,
   framed = false,
   hold = false,
+  pinPhone = false,
   className,
 }: {
   state: MainButtonState
@@ -88,10 +89,15 @@ export function ActionMainButton({
   framed?: boolean
   /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed, Josue, 22 Dec). */
   hold?: boolean
+  /**
+   * With `sticky`: on a phone the bar is pinned to the screen's bottom at all times (the one pinned bottom bar of the
+   * phone pages), not only once the form runs under it. The form keeps its own end clear of it.
+   */
+  pinPhone?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  const { footerRef, pinned } = usePinnedFooter(sticky)
+  const { footerRef, pinned } = usePinnedFooter(sticky && !pinPhone)
   const [gas, setGas] = useState<{ low: boolean; phase: GasRefillPhase }>({ low: false, phase: "idle" })
   state = withGasStep(state, gas.low, gas.phase)
   const look = mainButtonLook(state)
@@ -174,10 +180,11 @@ export function ActionMainButton({
         {primary}
       </>
     )
+  const pinnedToScreen = sticky && pinPhone
   return (
     <div
       ref={footerRef}
-      data-pinned={pinned || undefined}
+      data-pinned={pinned || pinnedToScreen || undefined}
       className={cn(
         "grid gap-3",
         secondary ? "grid-cols-2" : "grid-cols-1",
@@ -188,6 +195,7 @@ export function ActionMainButton({
         sticky &&
           pinned &&
           "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",
+        pinnedToScreen && "max-md:fixed max-md:inset-x-0 max-md:mx-0 max-md:border-t max-md:border-border max-md:pt-3",
         className,
       )}
       data-testid="action-footer"

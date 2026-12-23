@@ -9,43 +9,14 @@
 
 import { BORROW_POOL_CATALOG, type BorrowAssetVisual, type BorrowPoolRow, getDexById } from "@sandbox/app/lib/borrow-sim"
 import type { SpokeBorrowableRecord } from "@sandbox/app/lib/borrow-system/registry"
-import type { AllocationRow, RiskLevel } from "./types"
+import type { AllocationRow } from "./types"
 import { formatPercent } from "@sandbox/app/lib/format"
 
 /**
- * Maps a risk premium (bps) to a qualitative bucket. The bounds are kept in
- * one place so the table pill, the detail gauge, and the breakdown card never
- * disagree. Numbers are inclusive on the lower bound.
+ * The one risk band and gauge score of a collateral risk premium, on Aave's 10–50% scale: the webapp's, so the Sandbox
+ * and Sepolia never band a premium apart (22 Dec QA).
  */
-export function riskLevelFromBps(bps: number): RiskLevel {
-  if (bps < 40) return "low"
-  if (bps < 100) return "moderate"
-  if (bps < 180) return "elevated"
-  return "high"
-}
-
-/** Human label for the risk bucket. */
-export function riskLevelLabel(level: RiskLevel): string {
-  switch (level) {
-    case "low":
-      return "Low"
-    case "moderate":
-      return "Moderate"
-    case "elevated":
-      return "Elevated"
-    case "high":
-      return "High"
-  }
-}
-
-/**
- * Gauge score (0..100). Clamped so visual designers can trust the bounds.
- * 25 bps → ~12, 90 bps → ~45, 180 bps → ~70, 300+ bps → ~92.
- */
-export function riskScoreFromBps(bps: number): number {
-  const mapped = 100 * (1 - Math.exp(-bps / 160))
-  return Math.round(Math.max(2, Math.min(98, mapped)))
-}
+export { riskLevelFromBps, riskLevelLabel, riskScoreFromBps } from "@/app/lib/borrow-detail/allocation"
 
 /**
  * Allocation row that keeps its source `pool` — the seed needs the pool slug to key

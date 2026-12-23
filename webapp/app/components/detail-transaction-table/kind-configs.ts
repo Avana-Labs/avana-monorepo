@@ -12,7 +12,7 @@ const WARNING_TONE = "text-amber-600 dark:text-amber-400"
 
 export const LEND_KIND_CONFIG: TransactionKindConfig = {
   labels: {
-    supply: "Supply",
+    supply: "Deposit",
     withdraw: "Withdraw",
     rewards: "Rewards",
     // The wallet's Umbrella actions on the same asset (mapUmbrellaActivityRows), named as Portfolio's Activity names them.
@@ -78,14 +78,19 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
   },
 }
 
-/** Loop market activity: loops and unwinds (`loop.market` recentExecutions). */
+/**
+ * Loop market activity: loops and unwinds (`loop.market` recentExecutions), and the pool market's own pledges, borrows,
+ * repays and removals (a loop opened by pledging and borrowing showed under Top Loopers but not here).
+ */
 export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   labels: {
+    ...BORROW_POOL_KIND_CONFIG.labels,
     loop: "Loop",
     deleverage: "Deleverage",
     close: "Close",
   },
   tones: {
+    ...BORROW_POOL_KIND_CONFIG.tones,
     loop: OUTFLOW_TONE,
     deleverage: INFLOW_TONE,
     close: INFLOW_TONE,
@@ -103,7 +108,8 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
 export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     swap: "Swap",
-    supply: "Supply",
+    // An Earn deposit: the feed's kind is "supply", the app's word is Deposit (review, 22 Dec).
+    supply: "Deposit",
     withdraw: "Withdraw",
     borrow: "Borrow",
     repay: "Repay",

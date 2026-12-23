@@ -37,7 +37,7 @@ export function HomeActionContextBar({
   // or not the wallet already holds collateral in the selected market. When no pool
   // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
-  // A card with no figure (Collect fees has no amount) shows no "0" placeholder either, only "Select Pool".
+  // A card with no figure (Pledge, whose amount card states the LP) shows no "0" placeholder either, only "Select pool".
   const valueLabel = pool ? pool.name : showValue ? "0" : ""
   // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line (#18).
   const approxUsdLabel =
@@ -74,7 +74,7 @@ export function HomeActionContextBar({
                 <span>LP</span>
               </>
             ) : (
-              <span>{t("Select Pool")}</span>
+              <span>{t("Select pool")}</span>
             )}
             {switchable ? <PillChevron onBrand={!pool} /> : null}
           </div>

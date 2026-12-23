@@ -51,8 +51,8 @@ describe("header wallet CTA", () => {
     )
   })
 
-  it("says Connect in the desktop header and Get Started on phones before a wallet is connected", () => {
-    expect(WALLET_CTA_LABEL).toEqual({ desktop: "Connect", mobile: "Get Started" })
+  it("says Connect wallet in the header on every screen before a wallet is connected", () => {
+    expect(WALLET_CTA_LABEL).toEqual({ desktop: "Connect wallet", mobile: "Connect wallet" })
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
       expect(read(file)).toMatch(/t\(WALLET_CTA_LABEL\[size\]\)/)
     }

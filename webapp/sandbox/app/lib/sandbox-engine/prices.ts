@@ -7,7 +7,7 @@
 import { v, type Infer } from "./values"
 import { internalAction, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
-import { PRICE_ALIASES, aliasPriceRows } from "./priceAliases"
+import { FIXED_PRICES_USD, PRICE_ALIASES, aliasPriceRows } from "./priceAliases"
 
 /**
  * Base symbol (lowercase, = SpokeBorrowableRecord.baseAssetId) → DefiLlama coin id. MUST cover
@@ -348,6 +348,16 @@ export const requoteAliases = internalMutation({
       if (!quote) continue
       const { _id, _creationTime, ...row } = quote
       if (await writeQuote(ctx, { ...row, symbol: alias })) written += 1
+    }
+    // A session saved before GHO was priced at its fixed oracle answer keeps its quote at that answer.
+    for (const [symbol, priceUsd] of FIXED_PRICES_USD) {
+      const quote = await ctx.db
+        .query("tokenPrices")
+        .withIndex("by_symbol", (q) => q.eq("symbol", symbol))
+        .unique()
+      if (!quote) continue
+      const { _id, _creationTime, ...row } = quote
+      if (await writeQuote(ctx, { ...row, priceUsd })) written += 1
     }
     return { written }
   },

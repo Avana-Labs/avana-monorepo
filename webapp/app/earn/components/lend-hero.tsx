@@ -10,6 +10,7 @@ import { aggregateLendHeroFromMarkets } from "@/app/lib/lend-system/lend-hero-ag
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { RollingNumber } from "@/app/components/motion/rolling-number"
+import { HowItWorks } from "@/app/components/how-it-works"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +27,14 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
   const { t } = useTranslation()
 
   const metrics = useMemo(() => aggregateLendHeroFromMarkets(markets), [markets])
+  const figure = (key: (typeof LEND_METRICS)[number]["key"]) =>
+    showDollarAmounts ? (
+      <RollingNumber
+        value={key === "averageApy" ? `${fixedDigits(metrics.weightedApy, 2)}%` : `${fixedDigits(metrics.weightedUtilization, 2)}%`}
+      />
+    ) : (
+      "••••••••"
+    )
 
   return (
     <section className="mb-4">
@@ -46,23 +55,27 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {t(metric.label)}
               </p>
-              <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-                {showDollarAmounts ? (
-                  <RollingNumber
-                    value={
-                      metric.key === "averageApy"
-                        ? `${fixedDigits(metrics.weightedApy, 2)}%`
-                        : `${fixedDigits(metrics.weightedUtilization, 2)}%`
-                    }
-                  />
-                ) : (
-                  "••••••••"
-                )}
-              </p>
+              <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>{figure(metric.key)}</p>
             </div>
           ))}
         </div>
 
+        {/* Phones: How it works beside Hub deposits (the filter bar keeps it in its sheet there, out of sight). */}
+        <HowItWorks topic="lend" className="md:hidden" />
+      </div>
+
+      {/* Phones: the two figures beside Hub deposits from md sit in a compact row under it, as Loop's and Borrow's
+          heroes do, one line each (22 Dec QA: hidden on a phone). */}
+      <div className="-mt-1 grid grid-cols-2 gap-4 pb-4 md:hidden" data-testid="lend-hero-phone-stats">
+        {LEND_METRICS.map((metric) => (
+          <div key={metric.key} className="min-w-0 space-y-1">
+            <p className={cn("flex items-center gap-1.5 truncate", STAT_LABEL_CLASS)}>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
+              {t(metric.label)}
+            </p>
+            <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>{figure(metric.key)}</p>
+          </div>
+        ))}
       </div>
     </section>
   )

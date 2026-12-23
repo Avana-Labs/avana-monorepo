@@ -26,13 +26,14 @@ import type { LoopMarketRow } from "@/app/lib/loop-system/types"
 import {
   ExploreLoopsMarketsTable,
   LOOP_COLUMN_CLASS,
+  LOOP_CATEGORY_OPTIONS,
   LOOP_GUEST_COLUMN_CLASS,
   loopMarketIdOf,
+  loopRowFilterItem,
 } from "../explore-loops-markets-table"
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { ActionIcon } from "@/app/components/action-icon"
-import { RAIL_FADE_CLASS } from "@/app/lib/ui/use-rail-fade"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   href: "/loop/markets/usdc-usdt",
@@ -115,10 +116,10 @@ describe("Loop markets table without a CF column", () => {
     })
     expect(headers).toEqual([
       "#",
-      "Collateral·CF",
+      "Collateral·MaxLTV",
       "Yourdeposit",
       "Borrowable",
-      "Maxmultiple",
+      "Leverage",
       "NetAPY",
       "Utilization",
       "Quickactions",
@@ -129,7 +130,7 @@ describe("Loop markets table without a CF column", () => {
 
   it("shows the CF under the pair, and the loop type on row hover with the Debt cell's flip", () => {
     const { container } = renderTable([row()])
-    const cf = `${formatLtvPct(73)} CF`
+    const cf = `${formatLtvPct(73)} Max LTV`
     const subline = container.querySelector("[data-collateral-subline]")!
     const [touch, flip] = [...subline.children]
     // Touch screens keep the CF; on a hover screen the front face is the CF and the back face the loop type.
@@ -151,9 +152,9 @@ describe("Loop markets table without a CF column", () => {
     const order = () =>
       [...container.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("td:nth-child(2) a")!.getAttribute("href"))
     expect(order()).toEqual(["/c", "/a", "/b"])
-    fireEvent.click(screen.getByRole("button", { name: /^CF/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Max LTV/ }))
     expect(order()).toEqual(["/b", "/a", "/c"])
-    fireEvent.click(screen.getByRole("button", { name: /^CF/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Max LTV/ }))
     expect(order()).toEqual(["/c", "/a", "/b"])
   })
 })
@@ -241,36 +242,26 @@ describe("Loop markets table columns and row action", () => {
   })
 })
 
-// M2 (3 Dec 2026): the category tabs ran off a phone's edge ("Smart Loop") as if cut.
-describe("Loop category tabs on phones", () => {
-  it("scroll on one line edge to edge, fading the edges with more tabs, and wrap from sm", () => {
-    const { container } = render(
-      <ExploreLoopsMarketsTable
-        rows={[row(), row({ href: "/b", category: "blue-chip" }), row({ href: "/c", category: "smart" })]}
-        pageSize={12}
-      />,
-    )
-    const tabs = container.querySelector('[role="tablist"]')!
-    expect(classesOf(tabs)).toEqual(
-      expect.arrayContaining([
-        "flex-nowrap",
-        "overflow-x-auto",
-        "[scrollbar-width:none]",
-        "max-sm:-mx-3",
-        "max-sm:px-3",
-        "max-sm:w-[calc(100%+24px)]",
-        "sm:flex-wrap",
-        "sm:overflow-visible",
-        ...RAIL_FADE_CLASS.sm.split(" "),
-      ]),
-    )
-    // jsdom lays nothing out, so every tab fits and no edge fades.
-    expect(tabs.getAttribute("data-fade")).toBe("none")
-    const labels = [...tabs.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)
-    expect(labels).toEqual(["All", "Stable Loops", "Blue-chip Loops", "Smart Loops"])
-    for (const tab of tabs.querySelectorAll('[role="tab"]')) {
-      expect(classesOf(tab)).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
-    }
+// 22 Dec 2026: one filter row on every market list. Loop's pill tabs (cut at "Smart Loops" on a phone, no chain
+// filter, two lines) became Borrow's MarketFiltersBar, with the Loop categories as its Markets facet.
+describe("Loop filter row", () => {
+  const rows = [
+    row(),
+    row({ href: "/b", category: "blue-chip", protocol: "ETH / USDT", token0Symbol: "ETH", token1Symbol: "USDT", asset: "USDT" }),
+    row({ href: "/c", category: "smart", protocol: "WSTETH / ETH", token0Symbol: "WSTETH", token1Symbol: "ETH", asset: "ETH" }),
+  ]
+
+  it("uses the shared market filter bar, with no tabs of its own", () => {
+    const { container } = render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
+    expect(screen.getByTestId("market-filters")).toBeInTheDocument()
+    expect(screen.getByTestId("market-filters-toggle")).toBeInTheDocument()
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
+  })
+
+  it("lists the three Loop categories as Markets and keys each row by its category", () => {
+    expect(LOOP_CATEGORY_OPTIONS.map((option) => option.label)).toEqual(["Stable Loops", "Blue-chip Loops", "Smart Loops"])
+    expect(loopRowFilterItem(rows[1]!).markets).toEqual(["blue-chip"])
+    expect(loopRowFilterItem(rows[1]!).assets).toEqual(expect.arrayContaining(["ETH", "USDT"]))
   })
 })
 
@@ -293,7 +284,7 @@ describe("Loop markets table on phones", () => {
     expect(classesOf(phone())).toContain("sm:hidden")
     expect(phone().textContent).toBe("28.40%")
     const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
-    pickFromMenu(menu, "Max multiple")
+    pickFromMenu(menu, "Leverage")
     expect(phone().textContent).toBe("5.00x")
   })
 
@@ -303,50 +294,12 @@ describe("Loop markets table on phones", () => {
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Net APY",
-      "Max multiple",
+      "Leverage",
       "Utilization",
     ])
     pickFromMenu(menu, "Utilization")
     const ring = container.querySelector("tbody tr:first-child td:nth-child(6) [data-testid=phone-figure-value] [role=img]")
     expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
     expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)
-  })
-})
-
-// MB5 (4 Dec 2026): on a phone the tabs still read as cut at the right; the mask's fade alone was too faint.
-describe("Loop category tabs' scroll cue", () => {
-  const original = {
-    scrollWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth"),
-    clientWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth"),
-  }
-  afterEach(() => {
-    for (const [key, descriptor] of Object.entries(original)) {
-      if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor)
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key]
-    }
-  })
-
-  const renderTabs = () =>
-    render(
-      <ExploreLoopsMarketsTable
-        rows={[row(), row({ href: "/b", category: "blue-chip" }), row({ href: "/c", category: "smart" })]}
-        pageSize={12}
-      />,
-    )
-
-  it("shows a chevron over the right edge while more tabs sit past it, on phones only", () => {
-    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 420 })
-    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 351 })
-    const { container } = renderTabs()
-    expect(container.querySelector('[role="tablist"]')!.getAttribute("data-fade")).toBe("right")
-    const cue = screen.getByTestId("loop-tabs-more")
-    expect(cue).toHaveAttribute("aria-hidden", "true")
-    expect(classesOf(cue)).toEqual(expect.arrayContaining(["pointer-events-none", "sm:hidden", "from-background"]))
-    expect(cue.querySelector("svg")).not.toBeNull()
-  })
-
-  it("shows no cue when every tab fits", () => {
-    renderTabs()
-    expect(screen.queryByTestId("loop-tabs-more")).toBeNull()
   })
 })

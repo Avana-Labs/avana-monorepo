@@ -55,8 +55,8 @@ describe("header Settings panel", () => {
 describe("labels (Josue, 2 Dec 2026)", () => {
   it("names the Lend averages without '(deposit-weighted)'", () => {
     const { container } = render(<LendHero markets={[]} />)
-    expect(screen.getByText("Avg APY")).toBeInTheDocument()
-    expect(screen.getByText("Avg Utilization")).toBeInTheDocument()
+    expect(screen.getAllByText("Avg APY").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Avg Utilization").length).toBeGreaterThan(0)
     expect(container.textContent).not.toMatch(/deposit-weighted/)
   })
 

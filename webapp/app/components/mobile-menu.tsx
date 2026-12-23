@@ -24,6 +24,7 @@ import { SheetHandle, useSheetDrag } from "@/components/ui/sheet-drag"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { CurrencyFlag } from "./currency-flag"
+import { LANGUAGE_NATIVE_NAMES, LanguageFlag } from "./language-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
 import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
@@ -32,11 +33,12 @@ import { MenuToggleIcon } from "./menu-toggle-icon"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
+import { useOneOverlay } from "./site-chrome/one-overlay"
 
-// The Notifications and Settings sheets share the desktop panels' content, loaded when a sheet opens.
-const NotificationsPanel = lazy(() =>
-  import("./site-chrome/notifications-panel").then((mod) => ({ default: mod.NotificationsPanel })),
-)
+// The Notifications and Settings sheets share the desktop panels' content. The Notifications panel's code loads when
+// the menu opens, so its sheet opens on its numbers (the digest is already read, use-notification-digest.ts).
+const loadNotificationsPanel = () => import("./site-chrome/notifications-panel")
+const NotificationsPanel = lazy(() => loadNotificationsPanel().then((mod) => ({ default: mod.NotificationsPanel })))
 const SettingsSections = lazy(() =>
   import("./site-chrome/settings-sections").then((mod) => ({ default: mod.SettingsSections })),
 )
@@ -153,6 +155,17 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   }
   onCloseRef.current = onClose
 
+  // Another popup opening (search, the account sheet) closes the menu in the same frame, with no slide-out.
+  const closeNow = () => {
+    setOpen(false)
+    setRenderMenu(false)
+    setIsShown(false)
+    setSettingsIntroActive(false)
+    setView("root")
+    setSheetClosing(false)
+  }
+  useOneOverlay(renderMenu, closeNow)
+
   const onOpen = () => {
     restoreFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : menuButtonRef.current
@@ -169,6 +182,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   // With the network-mode rollout off there is nothing to switch, so the Network row is left out.
   const networkMode = useNetworkMode()
   const unreadNotifications = useUnreadNotifications()
+  useEffect(() => {
+    if (open) void loadNotificationsPanel().catch(() => undefined)
+  }, [open])
   const darkModeEnabled = mounted ? resolvedTheme === "dark" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -216,7 +232,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             return (
               <li
                 key={link.href}
-                className={`border-b ${dividerClass} transition-all duration-300 ease-out ${
+                // Transform and opacity only: a transition on every property also delayed `visibility`, so the list stayed
+                // on screen for ~0.5 s over a sub-sheet after the menu was hidden.
+                className={`border-b ${dividerClass} transition-[transform,opacity] duration-300 ease-out ${
                   isVisible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
                 }`}
                 style={{ transitionDelay: introDelay(index) }}
@@ -323,7 +341,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                 checked={darkModeEnabled}
                 onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
                 aria-label={t("Dark Mode")}
-                className="data-[state=checked]:bg-brand data-[state=unchecked]:bg-brand/35"
+                // The Settings toggles' look (settings-sections.tsx): cyan on, grey off.
+                className="data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
               />
             </div>
           </li>
@@ -344,13 +363,16 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           aria-label={t("Close {title} sheet").replace("{title}", title.toLowerCase())}
           onClick={closeSelectorSheet}
           data-state={state}
-          className={`app-sheet-scrim absolute inset-0 ${OVERLAY_SCRIM_CLASS}`}
+          // Clear: the menu's own scrim already dims the page, so the page does not darken twice.
+          className="app-sheet-scrim absolute inset-0"
         />
         <div
           ref={(node) => {
             selectorSheet.sheetRef.current = node
           }}
-          className={`app-sheet px-3 ${selectorSheet.dragging ? "app-sheet-dragging" : ""}`}
+          // The sheet itself never scrolls: its content scrolls below the grabber, never under it (globals.css
+          // `.app-sheet-body`).
+          className={`app-sheet app-sheet-framed px-3 ${selectorSheet.dragging ? "app-sheet-dragging" : ""}`}
           style={selectorSheet.style}
           data-state={state}
           role="dialog"
@@ -358,7 +380,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           aria-label={t(title)}
         >
           <SheetHandle className="absolute inset-x-0 top-0 z-10" {...selectorSheet.handleProps} />
-          {content}
+          <div className="app-sheet-body">{content}</div>
         </div>
       </>
     )
@@ -378,7 +400,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               }}
               className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-3.5 text-start transition hover:bg-muted/60"
             >
-              <span className="text-[16px] font-medium leading-tight text-foreground">{option.label}</span>
+              <span className="flex items-center gap-4">
+                <LanguageFlag code={option.code} className="h-6 w-6" />
+                <span lang={option.code.toLowerCase()} className="text-[16px] font-medium leading-tight text-foreground">
+                  {LANGUAGE_NATIVE_NAMES[option.code]}
+                </span>
+              </span>
               {option.code === language ? <Check className="h-5 w-5 text-brand" /> : null}
             </button>
           </li>
@@ -421,9 +448,15 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
         type="button"
         className="inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
         aria-label={t("Toggle menu")}
-        aria-expanded={open}
+        aria-expanded={open && !isSelectorSheetOpen}
         aria-controls="mobile-site-nav"
         onClick={() => {
+          // Over a sub-sheet the toggle shows the bars, so a tap brings the menu back in place of the sheet.
+          if (open && isSelectorSheetOpen) {
+            setView("root")
+            setSheetClosing(false)
+            return
+          }
           if (open) {
             onClose()
             return
@@ -432,7 +465,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
         }}
       >
         {/* Follows `isVisible` (a frame after mount), so a lazy first open still animates. */}
-        <MenuToggleIcon open={isVisible} />
+        <MenuToggleIcon open={isVisible && !isSelectorSheetOpen} />
         <span className="sr-only">{t("Toggle menu")}</span>
       </button>
 
@@ -441,8 +474,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           className={`fixed inset-x-0 bottom-0 top-14 z-[60] text-foreground xl:hidden ${
             isVisible ? "pointer-events-auto" : "pointer-events-none"
           }`}
-          role="dialog"
-          aria-label={t("Mobile menu")}
         >
           {/* The page stays in view behind a scrim, under the live header; a tap on it closes the menu. */}
           <button
@@ -460,9 +491,15 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               menuSheet.sheetRef.current = node
             }}
             data-mobile-menu-sheet=""
+            // One dialog at a time: while Notifications, Settings, Language or Currency is open, the menu is hidden
+            // from sight and from screen readers, and the sub-sheet is the only dialog.
+            role={isSelectorSheetOpen ? undefined : "dialog"}
+            aria-label={isSelectorSheetOpen ? undefined : t("Mobile menu")}
+            aria-hidden={isSelectorSheetOpen || undefined}
+            inert={isSelectorSheetOpen}
             className={`mobile-menu-sheet absolute inset-x-0 bottom-0 flex max-h-full flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_48px_rgba(15,23,42,0.18)] sm:inset-x-3 ${
               menuSheet.dragging ? "mobile-menu-sheet-dragging" : ""
-            }`}
+            } ${isSelectorSheetOpen ? "invisible" : ""}`}
             data-shown={isVisible ? "true" : "false"}
             style={menuSheet.style}
           >
@@ -470,9 +507,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             <nav
               id="mobile-site-nav"
               aria-label={t("Mobile navigation")}
-              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-7 transition-[opacity,filter] duration-300 ease-out sm:px-6 ${
-                isSelectorSheetOpen ? "pointer-events-none opacity-35 blur-[1px]" : ""
-              }`}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-7 sm:px-6"
             >
               {renderRootMenu()}
             </nav>

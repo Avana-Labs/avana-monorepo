@@ -88,17 +88,17 @@ describe("Portfolio 2 hero", () => {
     renderHero(EMPTY)
     expect(chart.props?.showAxes).toBe(false)
     expect(chart.props?.showRangeSelector).not.toBe(false)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed"])
   })
 
   // 21 Dec (Josue: four lines, three tabs): Health joins the tabs while the dashed health factor line draws, and each
   // tab carries its line's mark, a dot in the line's colour or the health factor's dash.
   it("switches lines with the chart's own metric tabs, Health only with debt, each tab marked as its line", () => {
     renderHero(EMPTY)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed"])
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed", "Health"])
     const marks = chart.props?.metricTabMarks as Record<string, ReactElement>
     cleanup()
     const view = render(<>{Object.values(marks)}</>)
@@ -120,9 +120,9 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.activeMetricTab).toBe("")
     expect(shown()).toBe("netValue,healthFactor,supplied,borrowed")
     renderHero(EMPTY, { lowestHealthFactor: 1.8 })
-    act(() => onTab()("Supplied"))
-    expect(chart.props?.activeMetricTab).toBe("Supplied")
-    act(() => onTab()("Supplied"))
+    act(() => onTab()("Deposited"))
+    expect(chart.props?.activeMetricTab).toBe("Deposited")
+    act(() => onTab()("Deposited"))
     expect(chart.props?.activeMetricTab).toBe("")
     act(() => onTab()("Health"))
     expect(chart.props?.activeMetricTab).toBe("Health")
@@ -209,7 +209,7 @@ describe("Portfolio 2 hero", () => {
   it("lists only the chart's lines: Supplied, Borrowed and Health", () => {
     const view = renderSummary()
     const summary = view.getByTestId("portfolio2-hero-summary")
-    expect(summary).toHaveTextContent("Supplied$400.00")
+    expect(summary).toHaveTextContent("Deposited$400.00")
     expect(summary).toHaveTextContent("Borrowed$100.00")
     expect(summary).toHaveTextContent("Health—")
     expect(summary).not.toHaveTextContent("Available to borrow")

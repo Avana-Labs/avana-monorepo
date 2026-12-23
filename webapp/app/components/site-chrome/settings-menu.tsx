@@ -9,6 +9,7 @@ import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { IconTrigger } from "./chrome-triggers"
 import { headerEndRect, useHeaderEndAnchor } from "./header-end-anchor"
 import { SettingsSections } from "./settings-sections"
+import { useOneOverlay } from "./one-overlay"
 
 // Shared with the wallet panels (header-panel.tsx), which open on the same edge.
 export { headerEndRect }
@@ -17,6 +18,7 @@ export { headerEndRect }
 export function SettingsMenu({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(initialOpen)
+  const overlay = useOneOverlay(open, () => setOpen(false))
   const { trigger, anchor, contentProps } = useHeaderEndAnchor()
 
   return (
@@ -40,6 +42,7 @@ export function SettingsMenu({ initialOpen = false }: { initialOpen?: boolean })
           aria-label={t("Settings")}
           onOpenAutoFocus={(event) => event.preventDefault()}
           {...contentProps}
+          {...overlay.instantProps}
           className={cn(
             HEADER_PANEL_CLASS,
             "z-50 max-h-[calc(100dvh-88px)] w-[340px] overflow-y-auto p-0 outline-none",

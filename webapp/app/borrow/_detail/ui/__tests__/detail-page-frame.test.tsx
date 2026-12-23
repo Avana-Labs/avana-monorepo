@@ -83,7 +83,8 @@ function frameBoxes(root: Element) {
     content: content!.className,
     sidebar: [sidebar!.tagName, sidebar!.className],
     sidebarWrapper: sidebar!.firstElementChild!.className,
-    sticky: sidebar!.firstElementChild!.firstElementChild?.className.includes("sticky") ?? false,
+    // The aside itself sticks under the header (22 Dec QA: a sticky box inside a start-aligned aside never moved).
+    sticky: sidebar!.className.includes("lg:sticky"),
     bar: root.querySelector('[data-frame="mobile-bar"]')?.className ?? null,
   }
 }
@@ -111,7 +112,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
       identity={<div />}
       crumbLinks={<span />}
       sidebar={<div />}
-      stickySidebar={/\n\s+stickySidebar\n/.test(frame)}
+      stickySidebar={!/stickySidebar=\{false\}/.test(frame)}
       mobileBar={<DetailMobileActions product={product} href={() => "/actions"} />}
     >
       <div />
@@ -168,9 +169,9 @@ describe("detail page frame", () => {
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
-      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"],
+      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-20"],
       sidebarWrapper: "",
-      sticky: false,
+      sticky: true,
       bar: null,
     })
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/earn")
@@ -244,7 +245,7 @@ describe("detail phone action bar", () => {
       within(shell as HTMLElement)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Enter the testnet"])
+    ).toEqual(["Connect wallet"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })

@@ -58,8 +58,8 @@ describe("F3: an LP's value and the fee's token", () => {
       { ...supplyOptions, amountUsd: 4_000, lpFeeHoldings: [{ assetId: "usdc", amount: 25_000 }] },
     )
     // What leaves the wallet: the LP and the fee's 4 USDC (the ledger's −4 USDC).
-    expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00) + 4 USDC")
-    expect(ui.platformFeeLabel).toBe("4 USDC ($4.00)")
+    expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00) + 4.00 USDC")
+    expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
   })
 
   it("a Remove of the whole position states the LP's value it returns", () => {
@@ -68,7 +68,7 @@ describe("F3: an LP's value and the fee's token", () => {
       { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "crvUSD / USDC", poolLabel: "crvUSD / USDC", lpFeeHoldings: [{ assetId: "usdc", amount: 10 }] },
     )
     expect(ui.walletReceives).toBe("crvUSD / USDC LP ($4,000.00)")
-    expect(ui.platformFeeLabel).toBe("4 USDC ($4.00)")
+    expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
   })
 
   it("a borrow that pledges first nets both fees in USDC when both are paid in it", () => {
@@ -88,8 +88,8 @@ describe("F3: an LP's value and the fee's token", () => {
       },
     )
     expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")
-    expect(ui.walletReceives).toBe("1,994 USDC")
-    expect(ui.platformFeeLabel).toBe("6 USDC ($6.00)")
+    expect(ui.walletReceives).toBe("1,994.00 USDC")
+    expect(ui.platformFeeLabel).toBe("6.00 USDC ($6.00)")
   })
 })
 

@@ -4,6 +4,7 @@ import { useCallback, useMemo, type KeyboardEvent } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
+import { formatMultiple } from "@/app/lib/format"
 import {
   ACTION_FIELD_SURFACE_CLASS,
   ACTION_INSET_CLASS,
@@ -20,13 +21,12 @@ const SCALE_TICK_COUNT = 5
 /** The thumb's diameter in px: the native slider's (invisible) thumb has the same size, so dragging lands on it. */
 const THUMB_PX = 44
 
-/** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 10x). */
+/**
+ * Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage
+ * (it read "5.50×" there and "5.5×" on the slider, Fable 22 Dec).
+ */
 function formatMultiplier(value: number) {
-  if (!Number.isFinite(value)) return "—×"
-  const rounded = Math.round(value * 100) / 100
-  if (Number.isInteger(rounded)) return `${rounded}×`
-  const fixed = rounded.toFixed(2).replace(/\.?0+$/, "")
-  return `${fixed}×`
+  return Number.isFinite(value) ? formatMultiple(value) : "—×"
 }
 
 function formatRulerValue(value: number, suffix?: string) {
@@ -38,22 +38,15 @@ function formatRulerValue(value: number, suffix?: string) {
   return `${formatted}${suffix}`
 }
 
-/** The thumb's value: a multiplier keeps one decimal at least ("2.0x", "2.35x"); a percent stays whole ("25%"). */
+/** The thumb's value: a multiplier as the list shows it ("5.50×"); a percent stays whole ("25%"). */
 function formatThumbValue(value: number, suffix?: string) {
   if (suffix) return formatRulerValue(value, suffix)
-  if (!Number.isFinite(value)) return "—×"
-  const rounded = Math.round(value * 100) / 100
-  return `${Number.isInteger(rounded * 10) ? rounded.toFixed(1) : rounded.toFixed(2)}×`
+  return formatMultiplier(value)
 }
 
-/** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.75x, 10x). */
+/** Scale labels: 2 decimals, as every other multiple ("3.25×", "5.50×", "10.00×"). */
 function formatTickLabel(value: number) {
-  if (!Number.isFinite(value)) return "—"
-  const rounded = Math.round(value * 100) / 100
-  if (Number.isInteger(rounded)) return `${rounded}×`
-  const asOne = Math.round(rounded * 10) / 10
-  if (Math.abs(asOne - rounded) < 1e-9) return `${asOne.toFixed(1)}×`
-  return `${rounded.toFixed(2)}×`
+  return Number.isFinite(value) ? formatMultiple(value) : "—"
 }
 
 function formatRulerTickLabel(value: number, suffix?: string) {
@@ -131,6 +124,7 @@ export function ActionLeverageRuler({
   subvalue,
   variant = "embedded",
   pending = false,
+  showMax = false,
 }: {
   value: string
   onChange: (value: string) => void
@@ -144,6 +138,8 @@ export function ActionLeverageRuler({
   variant?: "card" | "embedded" | "field"
   /** The range is not read yet: the same slider at rest, with no figures and nothing to drag. */
   pending?: boolean
+  /** "Max 3.7×" at the slider's end, over its right edge; a click moves the thumb there (the Loop ruler). */
+  showMax?: boolean
 }) {
   const { t } = useTranslation()
   const parsed = Number.parseFloat(value)
@@ -189,12 +185,24 @@ export function ActionLeverageRuler({
       {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
       <div
         // The name of a field, as the cards above it name theirs (S7-31).
-        className="text-[14px] font-normal leading-5 text-muted-foreground"
+        className="flex items-center justify-between gap-3 text-[14px] font-normal leading-5 text-muted-foreground"
       >
-        {t(label)}
-        <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
-          {formatRulerValue(currentValue, valueSuffix)}
+        <span>
+          {t(label)}
+          <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
+            {formatRulerValue(currentValue, valueSuffix)}
+          </span>
         </span>
+        {showMax && !pending ? (
+          <button
+            type="button"
+            onClick={() => publishValue(max)}
+            className="tabular-nums transition-colors hover:text-foreground"
+            data-testid="action-leverage-max"
+          >
+            {`${t("Max")} ${formatThumbValue(max, valueSuffix)}`}
+          </button>
+        ) : null}
       </div>
 
       <div className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
@@ -255,15 +263,19 @@ export function ActionLeverageRuler({
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
       >
-        {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). */}
+        {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
+            thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
         {labels.map((tick, index) => (
           <button
             type="button"
             key={`${tick}-${index}`}
             onClick={() => publishValue(tick)}
+            aria-hidden={tick === currentValue ? true : undefined}
+            tabIndex={tick === currentValue ? -1 : undefined}
             className={cn(
               "tabular-nums transition-colors hover:text-foreground",
               index === 0 ? "text-left" : index === labels.length - 1 ? "text-right" : "text-center",
+              tick === currentValue && "invisible",
             )}
           >
             {formatRulerTickLabel(tick, valueSuffix)}

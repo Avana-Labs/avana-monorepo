@@ -516,6 +516,8 @@ export function HeroAreaChart({
             {geometry.xAxisTicks.map((tick) => (
               <text
                 key={`${tick.x}-${tick.label}`}
+                // A day is labelled in the viewer's time zone, which the server rendering the page may not share.
+                suppressHydrationWarning
                 x={tick.x}
                 y={dimensions.height - 8}
                 textAnchor={tick.anchor}

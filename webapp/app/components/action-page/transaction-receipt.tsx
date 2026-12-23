@@ -16,7 +16,7 @@ import { formatDate } from "@/app/lib/format"
  * transaction permalink so there is exactly one "receipt" in the app.
  *
  * Everything localizes: labels flow through `ActionInfoRow` -> `t()`, and the fiat
- * figures (Value, Avana Platform Fee) format through `useCurrency`, so both react live to the
+ * figures (Value, Avana fee) format through `useCurrency`, so both react live to the
  * header language/currency switchers. Token amounts stay in their own units.
  */
 export type TransactionReceiptData = {
@@ -45,7 +45,7 @@ export type TransactionReceiptData = {
   rateValue?: string | null
   marketValue?: string | null
   quoteId?: string | null
-  /** Raw USD network fee; rendered as a currency-reactive "Avana Platform Fee" row when present. */
+  /** Raw USD network fee; rendered as a currency-reactive "Avana fee" row when present. */
   platformFeeUsd?: number | null
   /** The same fee in its token ("1 DAI"). */
   platformFeeTokens?: string | null
@@ -240,7 +240,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : null}
             {typeof data.platformFeeUsd === "number" && (data.platformFeeUsd > 0 || !data.compact) ? (
               <ActionInfoRow
-                label="Avana Platform Fee"
+                label="Avana fee"
                 value={data.platformFeeTokens ? `${data.platformFeeTokens} (${fee(data.platformFeeUsd)})` : fee(data.platformFeeUsd)}
                 tooltip="fee"
               />

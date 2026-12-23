@@ -68,7 +68,7 @@ export function formatActionNetworkFee(value: number) {
 }
 
 /**
- * The "Avana Platform Fee" row: the Q-409 front-end fee of `action` on the action's USD amount, from
+ * The "Avana fee" row: the Q-409 front-end fee of `action` on the action's USD amount, from
  * the fee rules in Convex (app/lib/fees/front-end-fee.ts). "~ 0.00" in the display currency for an action without a fee.
  */
 export function formatActionFeeSummary(action: string, amountUsd: number) {

@@ -189,7 +189,13 @@ contract AaveListingPayload is AaveCalls {
         string memory json,
         uint256 i
     ) private pure returns (Row memory r) {
-        r.id = vm.toString(vm.parseJsonUintArray(json, ".marketIds")[i]);
+        // The log label: market id, name and kind (`kinds`: 0 full range, 1 band), as one pool can have several.
+        r.id = string.concat(
+            vm.toString(vm.parseJsonUintArray(json, ".marketIds")[i]),
+            " ",
+            vm.parseJsonStringArray(json, ".names")[i],
+            vm.parseJsonUintArray(json, ".kinds")[i] == 0 ? " (full range)" : " (band)"
+        );
         r.token = vm.parseJsonAddressArray(json, ".vaultTokens")[i];
         r.oracle = vm.parseJsonAddressArray(json, ".lpOracles")[i];
         r.spoke = vm.parseJsonAddressArray(json, ".spokes")[i];

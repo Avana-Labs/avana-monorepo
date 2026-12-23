@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
@@ -24,6 +25,7 @@ function ActionTokenIconBase({
 }) {
   const icon = getTokenIconMeta(symbol)
   const { box, text, px } = ICON_SIZES[size]
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   // No asset picked yet: the default label is the literal word "Asset". Render a neutral
   // placeholder glyph instead of slicing it to the first three letters ("Ass").
   const isPlaceholder = !symbol || /^asset$/i.test(symbol.trim())
@@ -45,9 +47,18 @@ function ActionTokenIconBase({
     )
   }
 
-  if (icon.iconUrl && !isPlaceholder) {
-    // eslint-disable-next-line @next/next/no-img-element -- a pre-sized local token icon (sizedLocalIconSrc): the optimizer adds a request for nothing.
-    return <img src={sizedLocalIconSrc(icon.iconUrl, px)} alt="" className={cn(box, "object-contain", className)} />
+  const src = icon.iconUrl && !isPlaceholder ? sizedLocalIconSrc(icon.iconUrl, px) : null
+  if (src && failedSrc !== src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a pre-sized local token icon (sizedLocalIconSrc): the optimizer adds a request for nothing.
+      <img
+        src={src}
+        alt=""
+        className={cn(box, "object-contain", className)}
+        // An icon that fails to load falls back to the token's letters below, never an empty space in the pill.
+        onError={() => setFailedSrc(src)}
+      />
+    )
   }
 
   return (

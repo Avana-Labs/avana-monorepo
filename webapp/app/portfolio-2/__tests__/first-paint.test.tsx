@@ -103,7 +103,7 @@ describe("the Portfolio summary while the figures load", () => {
     // Josue, 22 Dec 2026: the summary lists what the chart draws (Net value is the balance above it), nothing more.
     const starter = { ...ZERO, suppliedUsd: 300_000, borrowedUsd: 125_000, lowestHealthFactor: 1.74 }
     const settled = summaryRows(starter).map((row) => row.label)
-    expect(settled).toEqual(["Supplied", "Borrowed", "Health"])
+    expect(settled).toEqual(["Deposited", "Borrowed", "Health"])
     expect(pendingSummaryRows().map((row) => row.label)).toEqual(settled)
 
     const view = render(hero("sandbox", ZERO, true))

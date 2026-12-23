@@ -108,7 +108,7 @@ describe("Portfolio 2's rail", () => {
     expect(shown).toHaveLength(6)
     expect(shown[0]!.querySelector("[data-rail-action-icon]")).toBeNull()
     expect(shown[0]!.querySelector("img")?.getAttribute("alt") ?? "").toMatch(/USDC/i)
-    expect(shown[0]!).toHaveTextContent("Supply USDC")
+    expect(shown[0]!).toHaveTextContent("Deposit USDC")
 
     const pager = view.getByRole("navigation", { name: "Activity pages" })
     expect(within(pager).queryByTestId("table-pager-range")).toBeNull()

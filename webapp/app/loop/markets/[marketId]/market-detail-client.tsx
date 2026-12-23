@@ -1,5 +1,6 @@
 "use client"
 
+import { collateralRiskPctOf } from "@/app/lib/detail-page/governance-display"
 import * as React from "react"
 import { makeFunctionReference } from "convex/server"
 import dynamic from "next/dynamic"
@@ -27,6 +28,7 @@ import { loopAboutDescription } from "@/app/lib/loop-system/content"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
+import { chainName } from "@/app/lib/chains"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -129,6 +131,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
       <MarketHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        collateralRiskPct={collateralRiskPctOf(detail.pool?.risk)}
         aboutTemplate={{
           kind: "loop",
           pair: detail.hero.name,
@@ -136,7 +139,10 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
           venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier].filter(Boolean).join(" · "),
           debt: detail.market.debt.symbol,
         }}
-        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} chain={detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
+        // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and
+        // one feed (Chainlink ETH / USD) for the same asset. The Sandbox pool's chain reads "Sandbox", which named no
+        // mainnet feed ("Avana · Not on chain"), and the catalog's fixed price stood apart from the live one.
+        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={null} chain={chainName(detail.market.chainId) ?? detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
         about={about}
         aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}
         aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
@@ -173,8 +179,8 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
               token0Symbol={detail.market.token0.symbol}
               token1Symbol={detail.market.token1.symbol}
               ownSlug={ownSlug}
-              // Key Statistics cover every band (Total Deposits $7.42M, Max LTV the best band's 73%); this section
-              // shows one ($4.6M at 70%), so it says so, as on the Borrow pool page.
+              // Key Statistics cover every band (Total Deposits $7.42M); this section shows one ($4.6M), so it says so,
+              // as on the Borrow pool page. Every band carries the market's own Max LTV (73%).
               keyStatisticsAddBands
             />
             {detail.pool ? <RiskSection detail={detail.pool} /> : null}

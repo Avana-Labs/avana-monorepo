@@ -1,4 +1,7 @@
 import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
+import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
+import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 /** One Sandbox market as Ask AI is sent it: a Borrow Spoke's asset, an Earn Hub asset or a Loop market. */
@@ -48,9 +51,24 @@ function score(symbols: readonly string[], words: ReadonlySet<string>): number {
   }, 0)
 }
 
+/** A wallet with no positions: the Borrow list as a fresh wallet sees it. */
+const LIST_WALLET = "ask-ai-borrow-list"
+
+/**
+ * Each Spoke asset's borrow rate as the Borrow list shows it: the APY and the green "+X%" its collateral risk premium
+ * adds, from the list's own selector and `borrowApyFigures` (22 Dec review: Ask AI said "4.90% APR" for every GHO Spoke
+ * while Borrow showed 5.02% APY plus +0.51% to +2.54%).
+ */
+function borrowListRates(list: readonly ListRow[]): Map<string, { apyPct: number; premiumApyPct: number }> {
+  const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(LIST_WALLET, 0), list as unknown as ConvexMarketSnapshot[])
+  return new Map(
+    selectBorrowableAssets(state, LIST_WALLET).map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)]),
+  )
+}
+
 /**
  * The Sandbox markets a question goes with, at most the snapshot's row limit: the rows whose tokens it names first
- * (a borrow row by its lowest APR, an Earn row by its highest APY, a Loop by its highest net APY), or, when it names
+ * (a borrow row by its lowest APY, an Earn row by its highest APY, a Loop by its highest net APY), or, when it names
  * none, the cheapest Borrow Spokes, the best Earn rates and every Loop market. The Spoke's draw cap is its supplied
  * line on the Sandbox ledger, the figure the Spoke distribution table shows.
  */
@@ -65,17 +83,22 @@ export function sandboxMarketRowsFor(
     if (row.scope === "pool" && row.spokeId && row.venueLabel && !spokeNames.has(row.spokeId))
       spokeNames.set(row.spokeId, row.venueLabel.replace(/\s+LPs?$/i, "").trim())
   const rows: SandboxMarketRow[] = []
+  const rates = list.some((row) => row.scope === "asset") ? borrowListRates(list) : new Map<string, never>()
   for (const row of list) {
     if (!row.slug || !row.symbol) continue
     if (row.scope === "asset") {
       const spoke = row.spokeId ? spokeNames.get(row.spokeId) : undefined
+      // The Borrow list's APY and premium, never the Hub's bare APR (a row it has not built: the APR as an APY).
+      const rate = rates.get(row.slug) ?? (num(row.borrowAprPct) !== undefined ? borrowApyFigures(row.borrowAprPct!) : undefined)
       rows.push({
         kind: "borrow",
         name: text(row.symbol),
         slug: text(row.slug),
         ...(spoke ? { spoke: text(spoke) } : {}),
         ...optional({
-          borrowAprPct: num(row.borrowAprPct),
+          borrowApyPct: num(rate?.apyPct),
+          // Hidden below +0.01%, as the Borrow list's green "+X%" is (`riskPremiumLabel`).
+          riskPremiumPct: rate && rate.premiumApyPct >= 0.005 ? rate.premiumApyPct : undefined,
           borrowedUsd: num(row.borrowedUsd),
           drawCapUsd: num(row.suppliedUsd),
           availableUsd: num(row.availableUsd),
@@ -121,11 +144,11 @@ export function sandboxMarketRowsFor(
     })
   }
   const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean))
-  // Within a kind, the best rate first (the lowest borrow APR, the highest supply APY, the highest Loop net APY); the
+  // Within a kind, the best rate first (the lowest borrow APY, the highest supply APY, the highest Loop net APY); the
   // server ranks kinds itself.
   const KIND_ORDER = { borrow: 0, earn: 1, loop: 2 } as const
   const rate = (row: SandboxMarketRow) =>
-    row.kind === "earn" ? -(row.supplyApyPct ?? 0) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowAprPct ?? Infinity)
+    row.kind === "earn" ? -(row.supplyApyPct ?? 0) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
   const best = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
@@ -149,13 +172,13 @@ const pct = (value: number | undefined) => (num(value) !== undefined ? Math.roun
 type LoopSpokeLine = { loopBorrowedUsd?: number; drawCapUsd?: number }
 
 /**
- * The rows for a backend from before the Loop figures (23 Dec): no net APY, leverage or borrow APY field, and the
- * Loop's borrow cost under borrowAprPct, as that backend reads it. Its validator rejects the newer fields.
+ * The rows for a backend from before the Loop figures (23 Dec): no net APY, leverage, borrow APY or risk premium field,
+ * and a Loop's or Spoke's borrow cost under borrowAprPct, as that backend reads it. Its validator rejects the newer fields.
  */
 export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
   return rows.map((row) => {
-    const { netApyPct: _net, targetLeverage: _leverage, borrowApyPct, ...older } = row
-    return row.kind === "loop" && borrowApyPct !== undefined ? { ...older, borrowAprPct: borrowApyPct } : older
+    const { netApyPct: _net, targetLeverage: _leverage, borrowApyPct, riskPremiumPct: _premium, ...older } = row
+    return row.kind !== "earn" && borrowApyPct !== undefined ? { ...older, borrowAprPct: borrowApyPct } : older
   })
 }
 
@@ -169,14 +192,18 @@ function optional<T extends Record<string, number | undefined>>(fields: T): Part
  * Loop pages show). Loaded on the first question, so the Ask AI page carries none of it until then.
  */
 export async function sandboxMarketRows(prompt: string): Promise<SandboxMarketRow[]> {
-  const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }] = await Promise.all([
+  const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }, { isOffHubSpokeRow }] = await Promise.all([
     import("@sandbox/app/lib/sandbox-data/snapshot-resolver"),
     import("@/app/lib/sandbox-mode/loop-markets"),
+    import("@sandbox/app/lib/sandbox-data/hub-spoke-ledger"),
   ])
-  const [list, multiply] = await Promise.all([
+  const [listed, multiply] = await Promise.all([
     resolveSnapshotQuery("markets:listMarketSnapshots"),
     resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"),
   ])
+  // Exactly the Spokes the Hub pages list: a Solana Spoke lends from no Ethereum Hub, so "the cost to borrow GHO" never
+  // lists Raydium or Orca beside the Hub's own Spokes (22 Dec review: 17 GHO rows against the Hub page's 14).
+  const list = Array.isArray(listed) ? listed.filter((row) => !(row?.scope === "asset" && isOffHubSpokeRow(row))) : []
   const loops = sandboxLoopMarkets(Array.isArray(multiply) ? multiply : [])
   // Each Loop's borrowed and its Spoke's draw cap, the Loop page's figures; a failed read leaves them out.
   const lines = await Promise.all(
@@ -185,5 +212,5 @@ export async function sandboxMarketRows(prompt: string): Promise<SandboxMarketRo
       return [market.poolSlug, line ?? {}] as const
     }),
   )
-  return sandboxMarketRowsFor(prompt, Array.isArray(list) ? list : [], loops, new Map(lines))
+  return sandboxMarketRowsFor(prompt, list, loops, new Map(lines))
 }

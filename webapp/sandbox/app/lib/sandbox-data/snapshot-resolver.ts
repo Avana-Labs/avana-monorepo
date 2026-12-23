@@ -372,7 +372,8 @@ async function sandboxHubAllocation(slug: unknown) {
   const assetRows = new Map<string, any>(raw.filter((row: any) => row?.scope === "asset").map((row: any) => [row.slug, row]))
   const rows: AllocationRow[] = []
   for (const [assetSlug, line] of ledger.spokes) {
-    if (line.hubSlug !== slug) continue
+    // A Solana Spoke is priced at the token's rate but never lends from this (Ethereum) Hub.
+    if (line.hubSlug !== slug || line.offHub) continue
     const spokeId = String(assetRows.get(assetSlug)?.spokeId ?? assetSlug.split(":")[0])
     const name = spokeNames.get(spokeId)
     rows.push({

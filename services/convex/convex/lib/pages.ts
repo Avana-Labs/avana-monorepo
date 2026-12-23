@@ -69,8 +69,9 @@ function servedPrice(asset: HubAssetRow & { readonly priceStaleSince?: number },
 }
 
 /**
- * The part of a Hub asset's supply APY that borrowers' risk premiums pay: the supply APY on everything owed (drawn +
- * premium) minus the supply APY on the drawn part alone, as the Sandbox ledger defines it. 0 with no premium debt.
+ * The part of a Hub asset's supply APY that borrowers' risk premiums pay: the supply APY (drawn plus premium shares,
+ * the stored `supplyRateRay`) minus the supply APY on the drawn part alone, as the Sandbox ledger defines it. 0 with
+ * no premium shares.
  */
 export function riskPremiumApyPct(asset: Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">): number {
   const withoutPremium = supplyRateRay(BigInt(asset.drawnRateRay), BigInt(asset.drawn), BigInt(asset.added), asset.liquidityFeeBps);

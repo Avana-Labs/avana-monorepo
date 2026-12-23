@@ -90,6 +90,17 @@ export type WalletPoolFacts = {
   riskPremiumBps: number | null
 }
 
+/** A listed band market's range (Full range, or a Custom band around its center price); null when it is not listed. */
+export function bandRangeOf(marketId: string, bands: readonly CollateralMarketDoc[]): LoopRange | null {
+  const doc = bands.find((band) => band.slug === marketId)
+  return doc ? loopRangeOf({ kind: doc.kind, band: { lower: doc.bandLower, upper: doc.bandUpper } }) : null
+}
+
+/** The range an LP row names, as its English translation key: the one wording the Wallet and Borrow rows share. */
+export function lpRangeKey(range: LoopRange | null): "Full range" | "Custom range" | null {
+  return range ? (range.kind === "full" ? "Full range" : "Custom range") : null
+}
+
 /** The DEX's display name for an LP venue id ("uniswap-v2", "slipstream"...), as the Borrow filters name it. */
 export function lpVenueLabel(venue: string): string {
   const market = borrowMarketForSpoke(venue)
@@ -116,7 +127,7 @@ export function walletPoolFacts(
     venue: venue?.trim() || null,
     marketName: row.unsupportedLp ? null : markets?.[marketId]?.display?.name?.trim() || null,
     feeTier: row.unsupportedLp ? null : markets?.[marketId]?.display?.feeTier?.trim() || null,
-    range: doc ? loopRangeOf({ kind: doc.kind, band: { lower: doc.bandLower, upper: doc.bandUpper } }) : null,
+    range: doc ? bandRangeOf(marketId, bands) : null,
     inRange: band?.priceInside ?? null,
     ltvPct: row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,
     riskPremiumBps: resolvePoolRiskPremiumBps(row, markets) ?? null,

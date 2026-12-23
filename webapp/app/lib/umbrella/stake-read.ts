@@ -28,6 +28,33 @@ export type UmbrellaStake = {
   windowEndsAt?: number
 }
 
+/**
+ * Whether a stake is in cooldown now: from `cooldown()` until its unstake window closes (the stake token's
+ * `_maxWithdrawable`: `endOfCooldown + withdrawalWindow` inclusive). `getStakerCooldown` keeps the snapshot after
+ * the window closes, so the amount alone read a long-expired cooldown as running.
+ */
+export function stakeInCooldown(stake: Pick<UmbrellaStake, "inCooldown" | "windowEndsAt">, now: number): boolean {
+  return stake.inCooldown && (stake.windowEndsAt === undefined || now <= stake.windowEndsAt)
+}
+
+/**
+ * The Sandbox stake's cooldown, from its tranches (the engine's source of truth): the earliest tranche whose unstake
+ * window is still open, the one an unstake consumes first. None open: no cooldown.
+ */
+export function sandboxStakeCooldown(
+  tranches: ReadonlyArray<{ endsAt?: number; windowEndsAt?: number; amountUsd?: number }> | undefined,
+  now: number,
+): Pick<UmbrellaStake, "inCooldown" | "cooldownEndsAt" | "windowEndsAt"> {
+  const open = (tranches ?? [])
+    .flatMap(({ endsAt, windowEndsAt, amountUsd }) =>
+      typeof endsAt === "number" && typeof windowEndsAt === "number" && now < windowEndsAt && (amountUsd ?? 1) > 0
+        ? [{ endsAt, windowEndsAt }]
+        : [],
+    )
+    .sort((a, b) => a.endsAt - b.endsAt)[0]
+  return open ? { inCooldown: true, cooldownEndsAt: open.endsAt, windowEndsAt: open.windowEndsAt } : { inCooldown: false }
+}
+
 /** One stake token per reserve, however many Spokes it covers. */
 export function stakeTokens(deployments: readonly UmbrellaDeployment[]): UmbrellaDeployment[] {
   return [...new Map(deployments.map((d) => [`${d.chainId}:${d.stakeToken.toLowerCase()}`, d])).values()]
@@ -58,17 +85,16 @@ export async function readUmbrellaStakes(deployments: readonly UmbrellaDeploymen
         functionName: "convertToAssets",
         args: [supplyShares],
       })
+      const cooling = BigInt(cooldown.amount) > 0n
+      const cooldownEndsAt = Number(cooldown.endOfCooldown) * 1000
+      const windowEndsAt = (Number(cooldown.endOfCooldown) + Number(cooldown.withdrawalWindow)) * 1000
+      const inCooldown = stakeInCooldown({ inCooldown: cooling, windowEndsAt }, Date.now())
       return {
         id: `${config.chainId}:${config.stakeToken.toLowerCase()}`,
         symbol,
         amount: Number(formatUnits(assets, decimals)),
-        inCooldown: BigInt(cooldown.amount) > 0n,
-        ...(BigInt(cooldown.amount) > 0n
-          ? {
-              cooldownEndsAt: Number(cooldown.endOfCooldown) * 1000,
-              windowEndsAt: (Number(cooldown.endOfCooldown) + Number(cooldown.withdrawalWindow)) * 1000,
-            }
-          : {}),
+        inCooldown,
+        ...(inCooldown ? { cooldownEndsAt, windowEndsAt } : {}),
       }
     }),
   )

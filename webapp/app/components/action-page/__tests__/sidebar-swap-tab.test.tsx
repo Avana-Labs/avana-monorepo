@@ -118,7 +118,7 @@ describe("a detail page's Swap tab", () => {
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
     expect(rows).toEqual(
-      expect.arrayContaining(["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost", "Max slippage"]),
+      expect.arrayContaining(["Rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost", "Max slippage"]),
     )
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
   })

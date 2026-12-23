@@ -181,7 +181,7 @@ export function DashboardLendPerformanceSection({
 
   const items: MetricItem[] = [
     {
-      label: t("Total Supplied"),
+      label: t("Total Deposited"),
       value: m(formatUsdExact(metrics.totalSuppliedUsd)),
       description: t("Total assets currently supplied and earning yield"),
     },
@@ -203,7 +203,7 @@ export function DashboardLendPerformanceSection({
       ) : (
         MASK
       ),
-      description: t("Supply interest accruing in real time across your lending positions (excludes protocol rewards)"),
+      description: t("Deposit interest accruing in real time across your lending positions (excludes protocol rewards)"),
     },
     {
       label: t("Yield Generated"),

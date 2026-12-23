@@ -397,7 +397,10 @@ export function RecentActivity({
   groupByDate = false,
   onFeedRows,
   emptyState,
+  receiptFrom,
 }: {
+  /** The page a receipt it opens goes back to ("activity": the receipt's button reads "Back to activity"). */
+  receiptFrom?: string
   /** Paged mode: the rows under their day (the Activity page), its date in a left column from md, a heading above on a phone. */
   groupByDate?: boolean
   /** Every merged row before `filter` (the Activity page builds its filter options from them). */
@@ -550,9 +553,9 @@ export function RecentActivity({
       const link = receiptLink(txHash)
       if (!link) return
       if (link.external) openExternal(link.href)
-      else router.push(link.href)
+      else router.push(receiptFrom ? `${link.href}?from=${encodeURIComponent(receiptFrom)}` : link.href)
     },
-    [receiptLink, router],
+    [receiptFrom, receiptLink, router],
   )
 
   // An in-flight row opens its in-app receipt like a mined row (the page shows it pending, then mined); the

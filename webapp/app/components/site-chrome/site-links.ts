@@ -1,5 +1,3 @@
-import type { IconComponent } from "@/app/components/icons"
-import { Umbrella } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 
 export type HeaderNavLink = {
@@ -8,11 +6,10 @@ export type HeaderNavLink = {
   label: string
   /** Other paths that make this link current. */
   alsoActiveOn?: readonly string[]
-  /** Shown instead of the label below xl, so the menu stays one calm line on smaller laptops. */
-  compactIcon?: IconComponent
 }
 
-/** The desktop header's menu, left to right. Every item looks the same: Ask AI is a plain item too. */
+/** The desktop header's menu, left to right. Every item looks the same, at every width: Ask AI and Umbrella are plain
+ * text items too (Umbrella was an icon below xl, the one item that read differently). */
 export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
   { href: "/", label: "Trade", alsoActiveOn: ["/swap"] },
   // Also current on a Hub asset's page (/earn/assets/<id>), Earn's detail page.
@@ -22,7 +19,7 @@ export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
   // Also current at /dashboard, the old address next.config.mjs rewrites to the Portfolio.
   { href: "/portfolio", label: "Portfolio", alsoActiveOn: ["/dashboard"] },
   { href: "/rewards", label: "Rewards" },
-  { href: "/umbrella", label: "Umbrella", compactIcon: Umbrella },
+  { href: "/umbrella", label: "Umbrella" },
   { href: "/ask", label: "Ask AI" },
 ]
 

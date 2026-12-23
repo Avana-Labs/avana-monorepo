@@ -107,7 +107,7 @@ describe("the redeem page", () => {
     expect(screen.getByTestId("metric-valid-until").textContent).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)
     expect(screen.getByTestId("metric-ava-left").textContent).toContain("300 AVA")
     // Nothing goes on chain, so no fee and no network cost.
-    expect(screen.queryByTestId("metric-avana-platform-fee")).toBeNull()
+    expect(screen.queryByTestId("metric-avana-fee")).toBeNull()
     expect(screen.queryByTestId("metric-network-cost")).toBeNull()
     // The review's send button is hold-to-confirm for a pointer; the keyboard's Enter sends at once.
     screen.getByRole("button", { name: "Redeem" }).focus()

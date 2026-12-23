@@ -26,6 +26,7 @@ import {
   formatPlainAmount,
   isCapParameter,
   isUnlimitedCap,
+  rescaleCollateralRiskChanges,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
@@ -60,6 +61,8 @@ type Props = {
   hideParameters?: boolean
   /** The token a cap is counted in ("DAI"): a changelog cap of "1000000" reads "1,000,000 DAI". */
   capUnit?: string
+  /** The Risk Module's premium (percent): Governance Activity's "Collateral risk" changes read on its scale. */
+  collateralRiskPct?: number | null
   className?: string
 }
 
@@ -89,6 +92,7 @@ export function AboutNewsSection({
   beforeGovernance,
   hideParameters = false,
   capUnit,
+  collateralRiskPct,
   className,
 }: Props) {
   const { t, language } = useTranslation()
@@ -114,7 +118,10 @@ export function AboutNewsSection({
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   const governanceParameters = normalizeGovernanceParameters(about)
-  const changelog = useTablePagination(governanceParameters?.changelog ?? [], 5)
+  const changelog = useTablePagination(
+    rescaleCollateralRiskChanges(governanceParameters?.changelog ?? [], collateralRiskPct),
+    5,
+  )
   // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
   const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
   const phoneFigures = [

@@ -33,7 +33,7 @@ export function liquidationBonusRange(maxBonusPct: number): string {
 const LEND_RISK_PARAMETERS = [
   {
     id: "collateralFactor",
-    label: "Collateral factor",
+    label: "Max LTV",
     aliases: ["collateral factor", "max ltv", "ltv"],
     description: "Maximum percentage of an asset's value that can be borrowed against",
     fallback: "75.00%",
@@ -275,7 +275,7 @@ export function buildRiskParameterSet(input: {
   return [
     {
       id: "collateralFactor",
-      label: "Collateral factor",
+      label: "Max LTV",
       value: formatPctValue(cf),
       description:
         input.collateralFactorDescription ?? "Maximum percentage of an asset's value that can be borrowed against",

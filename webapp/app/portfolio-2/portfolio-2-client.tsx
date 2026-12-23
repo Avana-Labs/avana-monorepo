@@ -53,7 +53,7 @@ export function Portfolio2Client() {
 
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
-  const { lend, borrow, loops, wallet, unpledged, loopDebt, heroFigures: figures, figuresPending, figuresSettled } =
+  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
     usePortfolioFigures(walletId)
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
@@ -77,7 +77,11 @@ export function Portfolio2Client() {
   const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
   const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
   const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
-  const deposits = useMemo(() => openDeposits(lend.data.investments).map(depositMarketId), [lend.data.investments])
+  const lendMarkets = lend.lendSession.state.markets
+  const deposits = useMemo(
+    () => openDeposits(lend.data.investments).map((inv) => depositMarketId(inv, lendMarkets)),
+    [lend.data.investments, lendMarkets],
+  )
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
   // four figures).
@@ -134,12 +138,7 @@ export function Portfolio2Client() {
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
-                <BorrowTab
-                  groups={borrow.groups}
-                  loaded={borrow.loaded || !walletId}
-                  unpledged={unpledged.pools}
-                  loopDebt={loopDebt}
-                />
+                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} unpledged={unpledged.pools} />
               ) : (
                 <LoopTab loops={loops} />
               )}

@@ -54,7 +54,8 @@ export function AskAIFitTable({
   const boxRef = useRef<HTMLDivElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
   const nameRef = useRef<HTMLTableCellElement | null>(null)
-  const figureLabels = columns.slice(1)
+  // Header labels are the card's English names ("Asset", "Deposit APY"): shown in the viewer's language.
+  const figureLabels = columns.slice(1).map((label) => t(label))
   const [width, setWidth] = useState(0)
   // The box width the full table needs, measured from the full table itself for this content.
   const [fit, setFit] = useState<{ key: string; needPx: number } | null>(null)
@@ -98,7 +99,7 @@ export function AskAIFitTable({
               </th>
             ) : null}
             <th ref={nameRef} scope="col" className="w-full max-w-0 truncate px-3">
-              {columns[0]}
+              {columns[0] ? t(columns[0]) : null}
             </th>
             {oneFigure ? (
               <th scope="col" className="px-3 text-right">

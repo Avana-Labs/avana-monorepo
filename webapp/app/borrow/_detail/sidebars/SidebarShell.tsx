@@ -174,15 +174,18 @@ function knownTokenSymbol(slug: string): string | undefined {
   return meta.iconUrl ? meta.symbol : undefined
 }
 
-/** A Loop market's pair and debt from its address ("eth-gho--gho"), when every part is a known token. */
-function loopTokensFromPath(path: string): { pair: [string, string]; debt: string } | null {
+/**
+ * A Loop market's pair and debt from its address ("eth-gho--gho"), each when its tokens are known. A Sepolia market's
+ * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (22 Dec QA: blank pills).
+ */
+function loopTokensFromPath(path: string): { pair: [string, string] | null; debt: string | undefined } {
   const slug = lastPathPart(path)
   const at = slug.lastIndexOf("--")
-  if (at <= 0) return null
+  if (at <= 0) return { pair: null, debt: undefined }
   const parts = slug.slice(0, at).split("-").map(knownTokenSymbol)
   const debt = knownTokenSymbol(slug.slice(at + 2))
   const [first, second] = parts
-  return parts.length === 2 && first && second && debt ? { pair: [first, second], debt } : null
+  return { pair: parts.length === 2 && first && second ? [first, second] : null, debt }
 }
 
 /** A pill with no token in it, the height of the loaded pill, for a shell that does not know the token yet. */
@@ -410,8 +413,8 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
   const sandbox = useIsSandbox()
   // A reload has no row that named the tokens: the page's address does ("eth-gho--gho" is ETH / GHO, borrowing GHO).
   const fromPath = loopTokensFromPath(path)
-  const pair = givenPair.length > 0 ? givenPair : (fromPath?.pair ?? [])
-  const debt = givenDebt ?? fromPath?.debt
+  const pair = givenPair.length > 0 ? givenPair : (fromPath.pair ?? [])
+  const debt = givenDebt ?? fromPath.debt
   return (
     <div className={SIDEBAR_CLASS}>
       <DetailRailFrame

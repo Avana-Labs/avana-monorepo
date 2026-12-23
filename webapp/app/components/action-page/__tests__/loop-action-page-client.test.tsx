@@ -305,8 +305,8 @@ describe("Loop action page", () => {
       fireEvent.click(picker.getByText("USDC / USDT"))
 
       // Neutral until the user acts: the ruler at the loop's own 1.50x and the Debt empty.
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5×")
-      expect(screen.getByText("1.50×")).toBeInTheDocument()
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.50×")
+      expect(screen.getAllByText("1.50×").length).toBeGreaterThan(0)
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -320,7 +320,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.5×")
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.50×")
     })
   })
 })

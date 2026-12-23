@@ -207,7 +207,7 @@ describe("Umbrella cooldown column", () => {
     cleanup()
     const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
     expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
-    // The header, plus the row's own caption.
-    expect(within(positions).queryAllByText("In cooldown").length).toBe(readyCount + 1)
+    // The header, plus the row's own caption and the phone card's row (it showed none, 22 Dec review).
+    expect(within(positions).queryAllByText("In cooldown").length).toBe(readyCount + 2)
   })
 })

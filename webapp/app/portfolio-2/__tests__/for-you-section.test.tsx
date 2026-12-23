@@ -145,8 +145,8 @@ describe("For you", () => {
     expect(href("loop")).toBe("/actions/loop/loop?market=loop-weth-usdt&return=%2Fportfolio")
     // The card has no text button: its link names the action, the market and the rate.
     const names = cards().map((card) => card.querySelector("a")?.getAttribute("aria-label"))
-    expect(names[0]).toMatch(/^Deposit GHO, \d+\.\d+% Supply APY$/)
-    expect(names[1]).toMatch(/^Borrow GHO, \d+\.\d+% Borrow APR$/)
+    expect(names[0]).toMatch(/^Deposit GHO, \d+\.\d+% Deposit APY$/)
+    expect(names[1]).toMatch(/^Borrow GHO, \d+\.\d+% Borrow APY$/)
     expect(names[2]).toMatch(/^Loop WETH\/USDT, \d+\.\d+% Net APY$/)
     for (const card of cards()) expect(card.querySelector("button")).toBeNull()
   })
@@ -158,9 +158,25 @@ describe("For you", () => {
     render(<ForYouSection />)
     expect(headline("lend")).toContain("USDC")
     expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
-    expect(cardOf("borrow")).toHaveTextContent("4.40%")
+    // The Borrow list's APY for a 4.40% APR (22 Dec review: the card quoted the APR beside Borrow's APY).
+    expect(cardOf("borrow")).toHaveTextContent("4.50%")
     expect(cardOf("borrow")).toHaveTextContent("Your {pair} LP".replace("{pair}", "USDC/USDT"))
     expect(headline("loop")).toContain("USDC/USDT")
+  })
+
+  // Review 22 Dec: the Deposit card promoted EURC 2.61% while the wallet held GHO at 5.18% and USDC at 4.80%.
+  it("offers the best deposit for a token the wallet holds, at the rate Earn quotes for it", () => {
+    state.markets = [...LEND, market({ id: "eurc", product: "lend", name: "EURC", apyPct: 2.61 })]
+    state.tokens = [
+      { marketId: "eurc", symbol: "EURC", balance: 5_000, valueUsd: 5_500, apyPct: 2.61 },
+      { marketId: "gho-core", symbol: "GHO", balance: 20_000, valueUsd: 20_000, apyPct: 5.18 },
+      { marketId: "usdc-core", symbol: "USDC", balance: 25_000, valueUsd: 25_000, apyPct: 4.8 },
+    ]
+    state.holdings = [{ symbol: "USDC", balance: 25_000, valueUsd: 25_000 }]
+    render(<ForYouSection />)
+    expect(headline("lend")).toBe("GHO")
+    expect(cardOf("lend")!.querySelector("[data-for-you-rate]")?.textContent).toBe("5.18%")
+    expect(cardOf("lend")?.querySelector("a")?.getAttribute("href")).toBe("/actions/lend/deposit?market=gho-core&return=%2Fportfolio")
   })
 
   it("says why a fallback is offered, and never offers a market without its icon", () => {
@@ -359,8 +375,9 @@ describe("For you", () => {
     expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
   })
 
-  // Audit 22 Dec: "Your ETH/USDT LP" for a wallet that holds only WETH/USDT LPs.
-  it("names the LP the wallet holds, not the Loop market's pair", () => {
+  // Audit 22 Dec: "Your ETH/USDT LP" for a wallet that holds only WETH/USDT LPs. The card keeps the market's own name,
+  // as Hot markets, Loop and Ask AI call it (review, 22 Dec: titled "WETH/USDT" there); the LP is named in the reason.
+  it("names the LP the wallet holds in the reason, and the card by the Loop market's own name", () => {
     state.markets = [...LEND, market({ id: "eth-usdt--usdt", product: "loop", name: "ETH/USDT", apyPct: 34.8 })]
     const session = borrowSession({ "pool-weth-usdt": 1_000_000n })
     state.borrow = {
@@ -373,6 +390,7 @@ describe("For you", () => {
     render(<ForYouSection />)
     expect(headline("loop")).toBe("ETH/USDT")
     expect(cardOf("loop")).toHaveTextContent("Your {pair} LP".replace("{pair}", "WETH/USDT"))
+    expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/actions/loop/loop?market=eth-usdt--usdt&return=%2Fportfolio")
     expect(cardOf("loop")).not.toHaveTextContent("Your ETH/USDT LP")
   })
 

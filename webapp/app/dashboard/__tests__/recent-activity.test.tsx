@@ -125,7 +125,7 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const view = within(container)
     expect(view.getByText("Supplied WETH")).toBeInTheDocument()
-    expect(view.getByText(/Supply · 3\.4747 WETH ·/)).toBeInTheDocument()
+    expect(view.getByText(/Deposit · 3\.4747 WETH ·/)).toBeInTheDocument()
     // A supply shows an unsigned amount with an out-of-wallet arrow, not a negative figure.
     expect(view.getByText("$6.7K")).toBeInTheDocument()
     expect(view.getByRole("img", { name: "Out of your wallet" })).toHaveAttribute("data-direction", "out")
@@ -180,12 +180,12 @@ describe("RecentActivity whole-row navigation", () => {
     // P27: Portfolio's rail draws v4's compact rows, titled by their action and token.
     expect(view.queryAllByRole("columnheader")).toHaveLength(0)
     expect(view.getAllByTestId("activity-rail-row")).toHaveLength(6)
-    expect(view.getByText(/^Supply /)).toBeInTheDocument()
+    expect(view.getByText(/^Deposit /)).toBeInTheDocument()
     expect(view.getByText(/^Unstake /)).toBeInTheDocument()
     expect(view.queryByText(/^Swap /)).toBeNull()
     fireEvent.click(view.getByRole("button", { name: "Next page" }))
     expect(view.getByText(/^Swap /)).toBeInTheDocument()
-    expect(view.queryByText(/^Supply /)).toBeNull()
+    expect(view.queryByText(/^Deposit /)).toBeNull()
   })
 
   it("shows only the newest rows, in the same compact rows and without a pager, when capped (H15)", () => {
@@ -207,7 +207,7 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const view = within(container)
     const rows = view.getAllByTestId("activity-rail-row")
-    expect(rows.map((row) => row.textContent?.split(" ")[0])).toEqual(["Supply", "Withdraw", "Borrow"])
+    expect(rows.map((row) => row.textContent?.split(" ")[0])).toEqual(["Deposit", "Withdraw", "Borrow"])
     expect(view.queryByRole("navigation")).toBeNull()
     expect(view.queryByRole("button", { name: "Next page" })).toBeNull()
     expect(view.queryByText("Show more")).toBeNull()
@@ -260,7 +260,7 @@ describe("RecentActivity whole-row navigation", () => {
     const titles = within(container)
       .getAllByTestId("activity-rail-row")
       .map((row) => within(row).getByTestId("activity-row-title").textContent)
-    expect(titles).toEqual(["Pledge AURA/WETH LP", "Supply USDC"])
+    expect(titles).toEqual(["Pledge AURA/WETH LP", "Deposit USDC"])
   })
 
   it("infers both constituent icons for pool collateral activity", () => {
@@ -333,7 +333,7 @@ describe("RecentActivity rows older than the indexed window", () => {
     expect(view.getByText("$1.0K")).toBeInTheDocument()
     expect(view.getByText(/· 2d$/)).toBeInTheDocument()
     expect(view.getByText("1,500 USDC")).toBeInTheDocument()
-    expect(view.getByText("Supply · Oct 3")).toBeInTheDocument()
+    expect(view.getByText("Deposit · Oct 3")).toBeInTheDocument()
     expect(view.getByText("250 USDC")).toBeInTheDocument()
     expect(view.getByText("Borrow · Oct 3, 2025")).toBeInTheDocument()
     expect(view.queryByText("$0")).not.toBeInTheDocument()

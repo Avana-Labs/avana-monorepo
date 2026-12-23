@@ -16,7 +16,7 @@ describe("DetailPageNotice", () => {
     render(<DetailPageNotice product="lend" />)
     const note = screen.getByRole("note")
     expect(note).not.toHaveTextContent(/Borrowing against LP tokens/)
-    expect(note).toHaveTextContent(/Supplying assets involves risk/)
+    expect(note).toHaveTextContent(/Depositing assets involves risk/)
     expect(note).toHaveTextContent(/does not custody your funds/)
     expect(note).toHaveTextContent(/enforced on-chain/)
     expect(note).toHaveTextContent(/full control of your position/)

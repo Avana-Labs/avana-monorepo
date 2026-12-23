@@ -70,7 +70,7 @@ describe("Supported Collateral in the Activity History's look", () => {
     for (const cell of cells) {
       expect(classesOf(cell)).toEqual(expect.arrayContaining(["py-2.5", "align-middle"]))
     }
-    // The # on phones and from xl; Collateral Factor and Allocation as 14px figures, right-aligned, from sm.
+    // The # on phones and from xl; Max LTV and Allocation as 14px figures, right-aligned, from sm.
     expect(classesOf(cells[0])).toContain("sm:max-xl:hidden")
     expect(classesOf(cells[0])).not.toContain("hidden")
     expect(classesOf(within(table).getByRole("columnheader", { name: "#" }))).toContain("sm:max-xl:hidden")
@@ -82,7 +82,7 @@ describe("Supported Collateral in the Activity History's look", () => {
     // C49: a phone shows #, the pair and one figure its header's menu picks, Allocation first.
     expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
     expect(cells[2]!.textContent).toBe("62.50%")
-    pickFromMenu(table.querySelector("[data-testid=phone-figure-menu]")!, "Collateral Factor")
+    pickFromMenu(table.querySelector("[data-testid=phone-figure-menu]")!, "Max LTV")
     expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe("80%")
   })
 

@@ -93,6 +93,11 @@ describe("changelog and listing events", () => {
     expect(d.changes).toEqual([{ scope: "pool", key: "1:1:4", parameter: "Collateral risk", previous: "3%", current: "5%" }]);
   });
 
+  it("records a market's freeze as its reserve status, against active as it was listed", async () => {
+    const d = await decodeRecord(rec("AaveSpoke.UpdateReserveConfig", CDP, { reserveId: "11", config: { collateralRisk: 300, paused: false, frozen: true, borrowable: false } }), 1_000, res);
+    expect(d.changes).toEqual([{ scope: "pool", key: "1:1:4", parameter: "Reserve status", previous: "active", current: "frozen" }]);
+  });
+
   it("records a listed pool's Max LTV on both of its markets", async () => {
     const d = await decodeRecord(rec("RiskModule.PoolListed", RISK_MODULE_1, { pool: `0x${"0".repeat(64)}`, spoke: CDP, fullRange: "4", customRange: "5", listingTick: 0, ltvBps: 7_500 }), 1_000, res);
     expect(d.changes).toEqual([
@@ -103,7 +108,7 @@ describe("changelog and listing events", () => {
 
   it("names the Lend Spoke's cap change a supply cap and a CDP Spoke's a draw cap", async () => {
     const lend = await decodeRecord(rec("AaveHub.UpdateSpokeConfig", HUB, { assetId: "1", spoke: LEND, config: { addCap: "12000000", drawCap: "0" } }), 1_000, res);
-    expect(lend.changes[0]).toMatchObject({ scope: "lend", parameter: "Supply cap", current: "12000000" });
+    expect(lend.changes[0]).toMatchObject({ scope: "lend", parameter: "Deposit cap", current: "12000000" });
     const cdp = await decodeRecord(rec("AaveHub.UpdateSpokeConfig", HUB, { assetId: "1", spoke: CDP, config: { addCap: "0", drawCap: "4000000" } }), 1_000, res);
     expect(cdp.changes[0]).toMatchObject({ scope: "asset", key: `1:${CDP}:1`, parameter: "Draw cap", current: "4000000" });
   });

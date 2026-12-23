@@ -29,7 +29,7 @@ for (const group of LEND_ASSET_GROUPS) {
 export const MARKETS = [
   {
     symbol: "wstETH",
-    name: "Wrapped stEth",
+    name: "Wrapped stETH",
     apy: 5.14,
     apyChange24h: 0.18,
     tvl: "$8.4M",

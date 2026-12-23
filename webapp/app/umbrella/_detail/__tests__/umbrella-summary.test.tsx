@@ -102,7 +102,7 @@ describe("Umbrella summaries", () => {
     expect(closed).toContain("Avana fee")
     expect(closed).not.toContain("Reward APR")
     expectAll(all, ["Reward APR", "Covered reserve", ...RISK])
-    expect(rows).not.toContain("Avana Platform Fee")
+    expect(rows).not.toContain("Avana fee")
   })
 
   it.each<UmbrellaActionKind>(["cooldown", "unstake"])("%s: the cooldown's state and the fee", (tab) => {
@@ -115,7 +115,7 @@ describe("Umbrella summaries", () => {
     if (tab === "unstake") fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
     const { closed, rows, all } = summaryRows()
     expectAll(all, ["Cooldown status", "Covered reserve", ...RISK])
-    expect(rows).not.toContain("Avana Platform Fee")
+    expect(rows).not.toContain("Avana fee")
     // A cooldown moves nothing: a $0.00 fee and no Reward APR; an unstake has both and what it pays out.
     if (tab === "cooldown") {
       expect(closed).toContain("Avana fee $0.00")

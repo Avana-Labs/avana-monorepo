@@ -11,10 +11,12 @@ import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, head
 import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
 import { marketRisk } from "./lib/riskTotals.ts";
-import { assetRiskParameters, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
+import { assetRiskParameters, contentRiskAssessment, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, spokePremiumRange, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
+import { reserveFlags } from "./lib/activity.ts";
+import { pairBands } from "./holders.ts";
 import { liquidationPricing } from "./rollups.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
 
@@ -60,10 +62,14 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   // Through explorerLinks, like every other link: a local chain's row (anvil's RPC URL) gets no link, not a 404.
   const explorer = explorerLinks(deployment?.explorerUrl);
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
-  const observations = rows.map((r) => ({
-    id: String(r._id), parameter: r.parameter, current: r.current, previous: r.previous,
-    at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
-  }));
+  // A band's "Reserve status" rows come below, with the pair's other bands, each named by its band.
+  const observations: { id: string; parameter: string; current: string; previous: string; at: number; txHash: string; source: string; order: number; track?: string }[] = rows
+    .filter((r) => !(market && r.parameter === "Reserve status"))
+    .map((r) => ({
+      // A row recorded before 23 Dec names a Lend Spoke's add cap "Supply cap"; the pages say Deposit.
+      id: String(r._id), parameter: r.parameter === "Supply cap" ? "Deposit cap" : r.parameter, current: r.current, previous: r.previous,
+      at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
+    }));
   // Older imports could see the config event before their first market snapshot. Recover the actual event
   // values and timestamps from the retained logs, without using today's configuration as history.
   if (market) {
@@ -94,12 +100,37 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       const listing = await events(manager, "RiskModule.PoolListed").filter((q) => q.eq(q.field(field), market.marketId)).first();
       if (listing) add(listing, "Max LTV", Number(listing.args.ltvBps));
     }
+    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all; 22 Dec: the old
+    // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
+    // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs.
+    const configLogs = await events(market.spoke, "AaveSpoke.UpdateReserveConfig").order("desc").take(1_000);
+    for (const band of await pairBands(ctx, market)) {
+      const track = `${page.chainId}:${marketKey(band)}`;
+      const stored = await ctx.db
+        .query("parameterChanges")
+        .withIndex("by_parameter", (q) => q.eq("chainId", page.chainId).eq("scope", "pool").eq("key", track).eq("parameter", "Reserve status"))
+        .collect();
+      const seen = new Set(stored.map((s) => s.txHash));
+      const statuses = [
+        ...stored.map((s) => ({ id: String(s._id), at: s.at, txHash: s.txHash, current: s.current, order: s._creationTime })),
+        ...configLogs
+          .filter((l) => String(l.args.reserveId) === band.reserveId && !seen.has(l.txHash))
+          .map((l) => ({ id: `${l.key}:status`, at: l.at, txHash: l.txHash, current: reserveFlags((l.args.config ?? {}) as Record<string, unknown>), order: l._creationTime })),
+      ].sort((x, y) => x.at - y.at || x.order - y.order);
+      let previous = "active";
+      for (const s of statuses) {
+        if (s.current === previous) continue;
+        const parameter = band.kind === "full-range" ? "Full range" : "Custom range";
+        observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track });
+        previous = s.current;
+      }
+    }
   }
   observations.sort((a, b) => a.at - b.at || a.order - b.order);
   const lastByParameter = new Map<string, string>();
   return observations.map((r) => {
-    const previous = lastByParameter.get(r.parameter) ?? r.previous;
-    lastByParameter.set(r.parameter, r.current);
+    const previous = lastByParameter.get(r.track ?? r.parameter) ?? r.previous;
+    lastByParameter.set(r.track ?? r.parameter, r.current);
     const href = explorer?.tx(r.txHash);
     return {
       id: r.id,
@@ -130,7 +161,7 @@ export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slu
     const asset = bySlug(w, scope, slug) as HubAssetDoc;
     const symbol = symbolOf(w, asset.chainId, asset.underlying);
     const hub = hubLabelOf(w, asset.chainId, asset.hub);
-    description = `Supply ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Suppliers earn the variable Hub supply rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit the Umbrella does not cover can reduce liquidity available to withdraw.`;
+    description = `Deposit ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Depositors earn the variable Hub deposit rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit the Umbrella does not cover can reduce liquidity available to withdraw.`;
   }
   if (!description && market) {
     const venue = await marketVenue(ctx, market);
@@ -197,7 +228,8 @@ export function readRisk(w: World, scope: PageScope, slug: string) {
   }
   if (scope === "asset") {
     const r = bySlug(w, "asset", slug) as SpokeReserveDoc | null;
-    const range = r ? debtPremiumRange(r, w.reserves, w.markets) : null;
+    // The Spoke's own markets, as its Risk Module's premium row reads them: one source for the card.
+    const range = r ? spokePremiumRange(r, w.markets) : null;
     if (r && range) return debtRiskAssessment(range, c?.symbol ?? symbolOf(w, r.chainId, r.asset), c?.risk);
   }
   if (scope === "lend") {

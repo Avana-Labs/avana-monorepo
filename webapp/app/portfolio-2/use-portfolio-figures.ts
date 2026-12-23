@@ -35,8 +35,8 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const umbrella = useUmbrellaStakes()
   const stakeUsd = umbrella.totalUsd
 
-  // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
-  // tab's Debt count every loan.
+  // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so the hero's Borrowed counts
+  // every loan. The Borrow tab's own totals leave them to the Loop tab.
   const sandbox = useIsSandbox()
   const loopsOutside = useMemo(() => {
     const accountsWithDebt = new Set(
@@ -99,17 +99,6 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const settled = netValue.ready && !loops.loading && pricesLive
   const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
 
-  // The Borrow tab's Total debt and Lowest health factor count the loops' debt the Borrow accounts do not hold (the
-  // Sandbox's loops), as the hero's Borrowed does: the hero read $125,000 beside the tab's "$0.00 · No debt".
-  const loopsOutsideHealth = useMemo(() => {
-    if (!(loopsOutside.debtUsd > 0)) return null
-    const healths = loops.rows
-      .filter((row) => row.position.debtValueUsd > 0 && row.position.healthFactor != null)
-      .map((row) => row.position.healthFactor as number)
-    return healths.length ? Math.min(...healths) : null
-  }, [loops.rows, loopsOutside.debtUsd])
-  const loopDebt = { debtUsd: loopsOutside.debtUsd, lowestHealthFactor: loopsOutsideHealth }
-
   return {
     summary,
     lend,
@@ -119,7 +108,6 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     unpledged,
     umbrella,
     figures,
-    loopDebt,
     heroFigures: steady ?? figures,
     figuresPending: steady === null,
     figuresSettled: settled,

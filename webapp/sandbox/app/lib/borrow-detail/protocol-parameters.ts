@@ -75,7 +75,7 @@ export function buildAssetProtocolParameters(asset: SpokeBorrowableRecord): Prot
 export function buildPoolProtocolParameters(row: BorrowPoolRow): ProtocolParameterRow[] {
   const borrowApr = (row.aprMin + row.aprMax) / 2
   return [
-    { id: "collateralFactor", label: "Collateral factor", value: `${row.ltv.toFixed(1)}%` },
+    { id: "collateralFactor", label: "Max LTV", value: `${row.ltv.toFixed(1)}%` },
     ...buildInterestRateModelParameterRows(row.id, borrowApr),
   ]
 }

@@ -154,7 +154,7 @@ export function PortfolioHero({
 
   const labels: Record<ComboLineId, string> = {
     netValue: t("Net value"),
-    supplied: t("Supplied"),
+    supplied: t("Deposited"),
     borrowed: t("Borrowed"),
     healthFactor: t("Health"),
   }
@@ -286,7 +286,7 @@ type SummaryRowId = keyof SummaryFigures
  * as the figures load. Health reads "—" with no debt (the chart draws no health line then).
  */
 const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
-  { id: "suppliedUsd", label: "Supplied" },
+  { id: "suppliedUsd", label: "Deposited" },
   { id: "borrowedUsd", label: "Borrowed" },
   { id: "healthFactor", label: "Health" },
 ]

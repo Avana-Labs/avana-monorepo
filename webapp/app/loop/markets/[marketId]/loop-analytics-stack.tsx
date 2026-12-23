@@ -32,9 +32,11 @@ export function LoopAnalyticsStack({
     <>
       <DetailTopHolders scope="loop" slug={detail.market.poolSlug} totalUsd={detail.market.tvlUsd} maxLeverage={detail.market.maxLeverage} />
       <DetailMarketTransactions
-        // Loop activity comes with the market detail (`loop:getMarketDetail`); no separate live feed yet.
+        // The loop executions (`loop:getMarketDetail`) with the pool market's own activity: a loop opened by pledging
+        // and borrowing is in the pool's feed only.
         scope="pool"
-        slug={undefined}
+        slug={detail.market.poolSlug}
+        keepSeedRows
         seedRows={seedRows}
         sessionRows={sessionRows}
         kindConfig={LOOP_KIND_CONFIG}

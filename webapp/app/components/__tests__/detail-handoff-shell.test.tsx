@@ -304,6 +304,6 @@ describe("the shell's main button", () => {
   it("is the brand access button for a guest, as the panel's", () => {
     const button = shellButton("guest")
     expect(button.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
-    expect(button).toHaveTextContent("Enter the testnet")
+    expect(button).toHaveTextContent("Connect wallet")
   })
 })

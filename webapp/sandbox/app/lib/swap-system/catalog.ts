@@ -143,7 +143,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
     id: "wsteth",
     chainId: SWAP_CHAIN_ID,
     symbol: "WSTETH",
-    name: "Wrapped stEth",
+    name: "Wrapped stETH",
     decimals: 18,
     assetType: "erc20",
     isNative: false,

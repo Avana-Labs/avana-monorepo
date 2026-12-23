@@ -25,7 +25,7 @@ export default function PortfolioBriefPublisher() {
       subject: inv.symbol,
       valueUsd: inv.suppliedUsd,
       apyPct: inv.apyPct,
-      href: `/earn/assets/${depositMarketId(inv)}`,
+      href: `/earn/assets/${depositMarketId(inv, lend.lendSession.state.markets)}`,
     }))
     const loopRows = loops.rows.map((row) => ({
       subject: row.market.pairLabel,
@@ -34,7 +34,7 @@ export default function PortfolioBriefPublisher() {
       href: loopMarketHref(row.market),
     }))
     return portfolioBrief(supplies, loopRows)
-  }, [lend.data.investments, loops.rows, ready])
+  }, [lend.data.investments, lend.lendSession.state.markets, loops.rows, ready])
 
   useEffect(() => {
     publishPortfolioBrief(brief ?? "pending")

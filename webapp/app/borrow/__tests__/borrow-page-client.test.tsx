@@ -82,12 +82,12 @@ describe("BorrowPageHero", () => {
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
     expect(figures("$92.7M").length).toBeGreaterThan(0)
     expect(figures("$159.8M").length).toBeGreaterThan(0)
-    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> · <APR> APR", the fee APR's full name being the
-    // APR's tooltip.
+    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> Max LTV · <APR> Fee APR" (the names every page
+    // gives them, 22 Dec QA), the fee APR's full name being the APR's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% LTV", "·", "5.30% APR"])
-    expect(within(secondLine).getByText("5.30% APR")).toHaveAttribute("title", "Fee APR (24h)")
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% Max LTV", "·", "5.30% Fee APR"])
+    expect(within(secondLine).getByText("5.30% Fee APR")).toHaveAttribute("title", "Fee APR (24h)")
     expect(screen.queryByText("5.30% Fee APR (24h)")).not.toBeInTheDocument()
   })
 

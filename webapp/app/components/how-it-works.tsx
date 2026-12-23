@@ -63,19 +63,19 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
   lend: {
     title: "How Lending works",
     intro:
-      "Supplying (lending) an asset earns you yield paid by borrowers. Your deposit joins a shared liquidity pool and starts earning immediately.",
+      "Depositing an asset earns you yield paid by borrowers. Your deposit joins a shared liquidity pool and starts earning immediately.",
     sections: [
       {
         heading: "How you earn",
-        body: "Borrowers pay interest on what they borrow, and that interest flows to suppliers. The supply APY moves with utilization — the more of the pool that's borrowed, the higher the rate.",
+        body: "Borrowers pay interest on what they borrow, and that interest flows to depositors. The deposit APY moves with utilization — the more of the pool that's borrowed, the higher the rate.",
       },
       {
         heading: "Access to your funds",
-        body: "You can withdraw supplied assets whenever there is available (un-borrowed) liquidity in the market. High utilization can temporarily limit how much you can pull out until borrowers repay.",
+        body: "You can withdraw deposited assets whenever there is available (un-borrowed) liquidity in the market. High utilization can temporarily limit how much you can pull out until borrowers repay.",
       },
       {
         heading: "Risks",
-        body: "Lending carries smart-contract, oracle, and liquidity risk. Rates and available liquidity change with market demand — only supply amounts you're comfortable keeping deployed.",
+        body: "Depositing carries smart-contract, oracle, and liquidity risk. Rates and available liquidity change with market demand — only deposit amounts you're comfortable keeping deployed.",
       },
     ],
   },

@@ -125,7 +125,7 @@ export function sizedLocalIconSrc(src: string, cssPx: number): string {
 }
 
 /** Bump when any icon file changes: icons are served immutable, so this query is their cache key. */
-export const LOCAL_ICON_VERSION = "2"
+export const LOCAL_ICON_VERSION = "3"
 
 /**
  * next/image loader for icons that render as-is. Unlike `unoptimized`, a custom loader keeps Next from

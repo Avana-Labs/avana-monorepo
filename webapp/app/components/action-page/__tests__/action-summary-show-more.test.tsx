@@ -131,7 +131,7 @@ describe("Lend summaries", () => {
     })
     // C22: no "APY" row under Show more, which only repeated the Deposit APY.
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Deposit APY", "Supplied", "Wallet balance", "Avana Platform Fee", "Network cost"],
+      always: ["Deposit APY", "Deposited", "Wallet balance", "Avana fee", "Network cost"],
       // Zero rewards and zero earnings have no row (S7-46); what the wallet sends includes the fee (S7-115).
       more: ["Market", "You send"],
     })
@@ -155,7 +155,7 @@ describe("Lend summaries", () => {
       balanceAmount: 1.5,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Supplied", "APY", "Avana Platform Fee", "Network cost"],
+      always: ["Deposited", "APY", "Avana fee", "Network cost"],
       more: ["Market", "Accrued earnings", "You receive"],
     })
   })
@@ -164,13 +164,13 @@ describe("Lend summaries", () => {
 describe("Borrow summaries", () => {
   const market = "WETH / USDC"
 
-  it("Borrow: Borrow APR, Total debt and the fees with the health factor's bar", () => {
+  it("Borrow: Borrow APY, Total debt and the fees with the health factor's bar", () => {
     const preview = mapBorrowTransactionPreviewToActionUi(
       borrowPreview(snapshot(0n, 74_243_330_000n), snapshot(10_000_000_000n, 64_243_330_000n)),
       { symbol: "USDC", priceUsd: 1, marketLabel: market, ratePct: 5, balanceLabel: "Available", balanceUsd: 74_243, maxBorrowUsd: 74_243, amountUsd: 10_000 },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Borrow APR", "Total debt", "Avana Platform Fee", "Network cost"],
+      always: ["Borrow APY", "Total debt", "Avana fee", "Network cost"],
       more: ["Market", "Borrowing power", "LTV", "Net collateral", "You receive"],
     })
   })
@@ -181,7 +181,7 @@ describe("Borrow summaries", () => {
       { symbol: "USDC", amountUsd: 100, marketLabel: market, priceUsd: 1, selectedDebtUsd: 1_000, yearlyInterestSavedUsd: 5 },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Remaining debt", "Avana Platform Fee", "Network cost"],
+      always: ["Remaining debt", "Avana fee", "Network cost"],
       more: ["Market", "Interest saved (est. yearly)", "You send"],
     })
   })
@@ -205,7 +205,7 @@ describe("Borrow summaries", () => {
       },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Collateral factor", "Available to borrow", "Avana Platform Fee", "Network cost"],
+      always: ["Max LTV", "Available to borrow", "Avana fee", "Network cost"],
       more: ["Market", "Borrowable assets", "Collateral risk premium", "You send"],
     })
   })
@@ -216,7 +216,7 @@ describe("Borrow summaries", () => {
       { percent: 25, safePercent: 80, removeUsd: 250, marketLabel: market },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Net collateral", "Avana Platform Fee", "Network cost"],
+      always: ["Net collateral", "Avana fee", "Network cost"],
       more: ["Market", "Borrowing power", "You receive"],
     })
   })
@@ -230,7 +230,7 @@ describe("Borrow summaries", () => {
       tokenTotals: { USDC: 68.99, WETH: 42.11 },
     })
     expectSummary(claimSummaryRows(withNetwork(preview)), {
-      always: ["Total fees", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      always: ["Total fees", "USDC", "WETH", "Avana fee", "Network cost"],
       more: ["Market", "You receive"],
     })
     // Its tooltip speaks of the LP fees collected; a rewards claim's "Claim total" keeps the rewards one.
@@ -248,7 +248,7 @@ describe("Borrow pool Increase and Rewards Redeem summaries", () => {
       NETWORK,
     )
     expectSummary(rows, {
-      always: ["Avana Platform Fee", "Network cost"],
+      always: ["Avana fee", "Network cost"],
       more: ["Minimum received", "Max slippage"],
     })
   })
@@ -263,7 +263,7 @@ describe("Borrow pool Increase and Rewards Redeem summaries", () => {
       always: ["Fee discount", "Valid until"],
       more: ["AVA left"],
     })
-    expect(actionSummaryRows(preview).map((row) => row.label)).not.toContain("Avana Platform Fee")
+    expect(actionSummaryRows(preview).map((row) => row.label)).not.toContain("Avana fee")
   })
 })
 
@@ -277,7 +277,7 @@ describe("Loop summaries", () => {
       t: identity,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Position debt", "Net APY", "Avana Platform Fee", "Execution cost (one-time)", "Network cost"],
+      always: ["Position debt", "Net APY", "Avana fee", "Execution cost (one-time)", "Network cost"],
       more: [
         "Position leverage",
         "Net equity",
@@ -304,7 +304,7 @@ describe("Loop summaries", () => {
       t: identity,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Estimated debt", "Net APY", "Avana Platform Fee", "Execution cost (one-time)", "Network cost"],
+      always: ["Estimated debt", "Net APY", "Avana fee", "Execution cost (one-time)", "Network cost"],
       more: ["Leverage", "Exposure", "LTV", "Selling", "Buying", "Rate", "Price difference"],
     })
   })
@@ -315,7 +315,7 @@ describe("Loop summaries", () => {
       { marketLabel: "USDC / USDT · USDC", collateralSymbol: "USDC / USDT", t: identity },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Debt repaid", "Minimum received", "Avana Platform Fee", "Network cost"],
+      always: ["Debt repaid", "Minimum received", "Avana fee", "Network cost"],
       more: ["Collateral unwound", "You receive", "Estimated swap loss"],
     })
   })
@@ -349,7 +349,7 @@ const swapPreview: ActionPreviewUi = {
 describe("Swap review summary", () => {
   it("shows Rate, Minimum received, Price impact, Provider and the fees; the market and the rest under Show more", () => {
     expectSummary(actionSummaryRows(swapPreview), {
-      always: ["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost"],
+      always: ["Rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost"],
       more: ["Buy", "Max slippage"],
     })
   })

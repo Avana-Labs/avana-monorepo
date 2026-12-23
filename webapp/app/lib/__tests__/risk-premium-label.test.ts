@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { buildLendPageData } from "@/app/lib/lend-system/read-model"
 import { buildLendMarketDetail } from "@/app/lib/lend-detail/detail-base"
@@ -145,7 +145,9 @@ describe("Borrow: a pool's premium is its Risk section's", () => {
         },
       )
     const row = review(3_500).metrics.find((metric) => metric.id === "risk-premium")
-    expect(row).toMatchObject({ label: "Risk premium", value: riskPremiumLabel(4.6853 * 0.35), tone: "positive" })
+    // Quoted as an APY, the premium is the rounded total less the rounded base: the two figures shown add up.
+    const { premiumApyPct } = borrowApyFigures(4.6853 * 1.35, 4.6853 * 0.35)
+    expect(row).toMatchObject({ label: "Risk premium", value: riskPremiumLabel(premiumApyPct), tone: "positive" })
     expect(review(0).metrics.some((metric) => metric.id === "risk-premium")).toBe(false)
     expect(review(null).metrics.some((metric) => metric.id === "risk-premium")).toBe(false)
   })
@@ -181,8 +183,10 @@ describe("Loop: the row's borrow APY is the review's", () => {
         riskPremiumBps: market.debt.riskPremiumBps,
         t,
       })
+      // The review's Borrow APY is the base rate (as every Borrow APY reads, 22 Dec QA); with its "+X%" it is the row's.
       const borrowApy = ui.metrics.find((metric) => metric.id === "borrow-apy")!
-      expect(borrowApy.value, market.id).toBe(row.borrowApy)
+      const premiumPct = Number((loopRiskPremiumLabel(market.debt.borrowApy, market.debt.riskPremiumBps) ?? "+0").replace(/[+%]/g, ""))
+      expect((parseFloat(borrowApy.value) + premiumPct).toFixed(2) + "%", market.id).toBe(row.borrowApy)
       const premium = ui.metrics.find((metric) => metric.id === "loop-risk-premium")
       expect(premium?.value ?? null, market.id).toBe(loopRiskPremiumLabel(market.debt.borrowApy, market.debt.riskPremiumBps))
       expect(premium?.tone ?? "positive", market.id).toBe("positive")

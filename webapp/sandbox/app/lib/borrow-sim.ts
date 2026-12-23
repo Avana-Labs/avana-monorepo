@@ -1598,7 +1598,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "wsteth",
     symbol: "wstETH",
-    name: "Wrapped stEth",
+    name: "Wrapped stETH",
     subtitle: "Rebase-less stETH wrapper",
     borrowApr: 3.4,
     totalBorrowedUsd: 4_200_000,

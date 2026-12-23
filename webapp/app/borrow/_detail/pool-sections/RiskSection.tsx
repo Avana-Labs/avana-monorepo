@@ -2,13 +2,19 @@
 
 import * as React from "react"
 import type { RiskAssessment, RiskModuleFactor } from "@/app/lib/borrow-detail"
-import { formatBpsAsPct, riskLevelLabel } from "@/app/lib/borrow-detail"
+import {
+  formatBpsAsPct,
+  riskLevelFromBps,
+  riskLevelFromScore,
+  riskLevelLabel,
+  riskPremiumBpsOf,
+  riskScoreFromBps,
+} from "@/app/lib/borrow-detail"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import {
   RiskGauge,
   RiskLevelPill,
-  riskLevelTextClass,
   SectionCard,
   SectionCardCopy,
   SectionCardPrimaryMetric,
@@ -101,17 +107,6 @@ function RiskRow({
   )
 }
 
-const LEVEL_RANK: Record<string, number> = { low: 0, moderate: 1, elevated: 2, high: 3 }
-
-/** The highest level among rows (unmeasured rows ignored); null when none is measured. */
-function worstLevel<T extends { level: RiskModuleFactor["level"] }>(rows: readonly T[]) {
-  let worst: NonNullable<RiskModuleFactor["level"]> | null = null
-  for (const row of rows) {
-    if (row.level && (worst == null || (LEVEL_RANK[row.level] ?? 0) > (LEVEL_RANK[worst] ?? 0))) worst = row.level
-  }
-  return worst
-}
-
 const PREMIUM_HELP =
   "The extra borrow rate this collateral adds. 100 bps (basis points) = 1%. The components below add up to it."
 const MARKET_SCORE_HELP =
@@ -180,7 +175,6 @@ export function RiskSection({ detail }: Props) {
   const checks = KEY_RISK_CHECK_IDS.map((id) => factors.find((factor) => factor.id === id && !factor.ratesBorrow)).filter(
     (factor): factor is RiskModuleFactor => factor != null && (factor.level != null || factor.value != null),
   )
-  const checksLevel = worstLevel(checks)
   const factorValue = (factor: RiskModuleFactor) =>
     factor.value == null ? "—" : factor.translateValue ? t(factor.value) : factor.value
   // Listed risk text stays as accordion rows; the premium row is replaced by the Risk Module's premium row. Without
@@ -190,14 +184,15 @@ export function RiskSection({ detail }: Props) {
     : reconcileBreakdown(risk.breakdown, risk.premiumMaxBps == null ? risk.premiumBps : null)
   // A card made only to carry the Risk Module rows has no headline and no premium to show.
   const showPremium = !hasFactors || risk.headline !== ""
-  // The headline level is the worst of the premium's and the market checks', so a "Low" premium never sits next to a
-  // "High" check unexplained. On a collateral market the gauge is the market's score and a row lists its points; on an
-  // asset page it scores the premium alone and says so.
-  const headlineLevel =
-    checksLevel && (LEVEL_RANK[checksLevel] ?? 0) > (LEVEL_RANK[risk.level] ?? 0) ? checksLevel : risk.level
-
   // Nothing is added to the rate: a plain zero, not a gain or a warning.
   const noPremium = risk.premiumBps === 0 && !risk.premiumMaxBps
+  // One band for the card, on both networks: the premium's, on Aave's 10–50% scale (`riskLevelFromBps`). The header,
+  // the gauge and the premium row all read it; a 25% premium read "Moderate 35/100", "Low 20/100" and "High 68/100" on
+  // three pages (22 Dec QA). Each market check keeps its own pill on its row; a market's composite "Risk score" row
+  // keeps its points and reads its score on the same bands.
+  const premiumBps = riskPremiumBpsOf(risk)
+  const headlineLevel = noPremium ? risk.level : riskLevelFromBps(premiumBps)
+  const gaugeScore = noPremium ? risk.score : riskScoreFromBps(premiumBps)
 
   return (
     <SectionCard
@@ -211,9 +206,9 @@ export function RiskSection({ detail }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
-                {/* C37 (Josue, 7 Dec 2026): the premium in the card's level color, the pill's green, amber or red. */}
+                {/* The premium in green, as every list, Key Statistics and action panel shows its "+X%" (22 Dec QA). */}
                 <SectionCardPrimaryMetric
-                  className={noPremium ? undefined : riskLevelTextClass(headlineLevel)}
+                  className={noPremium ? undefined : "text-success"}
                   data-risk-level={headlineLevel}
                   data-testid="risk-premium-figure"
                 >
@@ -236,15 +231,16 @@ export function RiskSection({ detail }: Props) {
                 </SectionCardSupportingLabel>
               ) : null}
             </div>
-            <div className="flex flex-col items-center">
+            {/* Room on a phone for the help icon's 44px tap area, which ran 2px past a 375px screen (23 Dec QA). */}
+            <div className="flex flex-col items-center max-sm:pe-3.5">
               <div className="flex items-start gap-1">
                 <RiskGauge
-                  score={risk.score}
-                  level={risk.level}
-                  label={t("{level} risk").replace("{level}", t(riskLevelLabel(risk.level)))}
+                  score={gaugeScore}
+                  level={headlineLevel}
+                  label={t("{level} risk").replace("{level}", t(riskLevelLabel(headlineLevel)))}
                   size={140}
                 />
-                <ActionMetricHelp text={scoreInputs.length > 0 ? MARKET_SCORE_HELP : SCORE_HELP} topic="Risk score" />
+                <ActionMetricHelp text={SCORE_HELP} topic="Risk score" />
               </div>
               {risk.lastReviewed ? (
                 <SectionCardSupportingLabel className="mt-1 text-[11px]">
@@ -265,7 +261,7 @@ export function RiskSection({ detail }: Props) {
                 id="riskScore"
                 label={t("Risk score")}
                 description={t(MARKET_SCORE_HELP)}
-                pill={<RiskLevelPill level={risk.level} size="sm" />}
+                pill={<RiskLevelPill level={riskLevelFromScore(risk.score)} size="sm" />}
                 value={<span className="font-data text-[13px] tabular-nums text-foreground">{risk.score}/100</span>}
                 open={expanded.has("riskScore")}
                 onToggle={() => toggle("riskScore")}
@@ -288,7 +284,8 @@ export function RiskSection({ detail }: Props) {
                 id={premiumFactor.id}
                 label={t(premiumFactor.label)}
                 description={t(premiumFactor.description)}
-                pill={premiumFactor.level ? <RiskLevelPill level={premiumFactor.level} size="sm" /> : null}
+                // The row reads the header's band: Convex's row folds "Elevated" into "Moderate" on its own thresholds.
+                pill={premiumFactor.level ? <RiskLevelPill level={headlineLevel} size="sm" /> : null}
                 value={
                   <span className="font-data text-[13px] tabular-nums text-foreground">
                     {factorValue(premiumFactor)}

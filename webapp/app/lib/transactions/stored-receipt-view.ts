@@ -2,9 +2,9 @@ import type { TransactionReceiptData } from "@/app/components/action-page/transa
 import { inferActivityTokenSymbol, inferActivityTokenSymbols } from "@/app/dashboard/recent-activity"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
-import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
+import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { formatDisplayDate, formatMultiple, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { formatDate, formatDisplayDate, formatMultiple, formatPointsValue } from "@/app/lib/format"
 import { mapSandboxActivityRows } from "@/app/lib/sandbox-mode/sandbox-activity"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
@@ -129,12 +129,12 @@ function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { 
   return { symbol: logoSymbol(row.marketSlug) ?? "" }
 }
 
-/** "1,000 USDC" when the token amount is known (stored, or at today's price), else the dollars ("$1,000.00"). */
+/** "1,000.00 USDC" when the token amount is known (stored, or at today's price), else the dollars ("$1,000.00"). */
 function tokenAmountLabel(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined) {
   const usd = Math.abs(row.amountUsd)
-  if (symbol && typeof row.tokenAmount === "number" && row.tokenAmount > 0) return formatTokenAmount(row.tokenAmount, symbol)
+  if (symbol && typeof row.tokenAmount === "number" && row.tokenAmount > 0) return tokenFigure(row.tokenAmount, symbol)
   const price = symbol ? priceOf?.(symbol) : undefined
-  if (symbol && price && Number.isFinite(price) && price > 0) return formatTokenAmount(usd / price, symbol)
+  if (symbol && price && Number.isFinite(price) && price > 0) return tokenFigure(usd / price, symbol)
   return formatActionUsd(usd, { exact: true })
 }
 
@@ -179,8 +179,8 @@ function buildSwapReceiptData(input: {
   provider?: string | null
   quoteId?: string
 }): TransactionReceiptData {
-  const sold = formatTokenAmount(input.inputAmount, input.inputSymbol)
-  const received = formatTokenAmount(input.outputAmount, input.outputSymbol)
+  const sold = tokenFigure(input.inputAmount, input.inputSymbol)
+  const received = tokenFigure(input.outputAmount, input.outputSymbol)
   return {
     ...(input.succeeded ? {} : { tone: "failed" as const, statusLabel: "Failed" }),
     title: input.succeeded ? "Swap successful" : "Swap",
@@ -201,8 +201,27 @@ function buildSwapReceiptData(input: {
   }
 }
 
-/** Map a stored Sandbox transaction to the receipt its action showed. `priceOf` turns a dollar amount into tokens. */
-export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf): TransactionReceiptData {
+/** What the receipt page knows beside the stored row. */
+export type StoredReceiptContext = {
+  /**
+   * The leverage the wallet's loop on a market runs at now: a starter loop's row stored none (it opened at it), so its
+   * receipt reads it from the position.
+   */
+  loopLeverageOf?: (marketSlug: string) => number | undefined
+}
+
+/** A leverage a receipt can state: a finite multiple of at least 1. */
+const isLeverage = (value: number | undefined): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 1
+
+/**
+ * Map a stored Sandbox transaction to the receipt its action showed. `priceOf` turns a dollar amount into tokens.
+ */
+export function storedReceiptData(
+  receipt: SandboxReceiptRow,
+  priceOf?: PriceOf,
+  context: StoredReceiptContext = {},
+): TransactionReceiptData {
   const hash = receipt.syntheticTxHash
   const { product, kind } = productAndKind(receipt)
   if (product === "swap") {
@@ -240,17 +259,33 @@ export function storedReceiptData(receipt: SandboxReceiptRow, priceOf?: PriceOf)
     compact: true,
   } satisfies Partial<TransactionReceiptData>
 
-  // A Loop reads as the Loop page's receipt: the leverage it runs at now, or that it closed.
+  // A Loop reads as the Loop page's receipt: its pool, the leverage it runs at, the debt it took, or that it closed, and
+  // when (review, 22 Dec: a Loop receipt read only "Loop $20,051.59" and its fee).
   if (product === "multiply") {
-    const leverage = receipt.multiplierAfter
+    const before = receipt.multiplierBefore
+    // A first loop on the market (no leverage before it) stored none when it was a starter loop: it runs at its
+    // position's leverage since.
+    const opened = kind === "multiply" && !(isLeverage(before) && before > 1)
+    const leverage = isLeverage(receipt.multiplierAfter)
+      ? receipt.multiplierAfter
+      : opened && receipt.marketSlug
+        ? context.loopLeverageOf?.(receipt.marketSlug)
+        : undefined
+    // A loop opened on a deposit borrows the deposit × (leverage − 1), at the leverage the row states (a position's
+    // leverage drifts with prices: 1.5007× still reads, and borrowed, as 1.50×).
+    const debtUsd = opened && isLeverage(leverage) ? usd * (Math.round(leverage * 100) / 100 - 1) : null
+    const receiptRows = [
+      ...(pairLabel ? [{ id: "pool", label: "Market", value: pairLabel }] : []),
+      ...(debtUsd != null && debtUsd > 0 ? [{ id: "debt", label: "Debt", value: formatActionUsd(debtUsd, { exact: true }) }] : []),
+      { id: "date", label: "Transaction date", value: formatDate(receipt.at, { dateStyle: "medium", timeStyle: "short" }) },
+    ]
     return {
       ...common,
       amountRowLabel: kind === "deleverage" ? "Debt repaid" : verb,
       amountLabel: formatActionUsd(usd, { exact: true }),
-      ...(kind !== "close" && typeof leverage === "number" && Number.isFinite(leverage) && leverage >= 1
-        ? { rateLabel: "Leverage", rateValue: formatMultiple(leverage) }
-        : {}),
+      ...(kind !== "close" && isLeverage(leverage) ? { rateLabel: "Leverage", rateValue: formatMultiple(leverage) } : {}),
       ...(kind === "close" && pairLabel ? { walletReceives: `${pairLabel} LP` } : {}),
+      receiptRows,
     }
   }
 

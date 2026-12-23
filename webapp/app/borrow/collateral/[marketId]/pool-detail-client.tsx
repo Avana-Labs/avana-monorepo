@@ -1,5 +1,6 @@
 "use client"
 
+import { collateralRiskPctOf } from "@/app/lib/detail-page/governance-display"
 import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
@@ -166,6 +167,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
       <AboutNewsSection
+        collateralRiskPct={collateralRiskPctOf(detail.risk)}
         aboutTemplate={{ kind: poolAboutKind(detail.hero.venue), pair: detail.hero.name, venue: detail.hero.venue, chain: detail.hero.chain }}
         afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} chain={detail.hero.chain} />}
         about={about}

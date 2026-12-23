@@ -12,7 +12,7 @@ import {
   updateThreadMetadata,
   vStreamArgs,
 } from "@convex-dev/agent"
-import { RateLimiter, isRateLimitError } from "@convex-dev/rate-limiter"
+import { RateLimiter, calculateRateLimit, isRateLimitError } from "@convex-dev/rate-limiter"
 import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v, type GenericId } from "convex/values"
 import { components, internal } from "./_generated/api"
@@ -211,6 +211,16 @@ async function enforceAskAICostGate(
   return reservationId
 }
 
+/**
+ * Today's daily-message window. The limiter stores the count as of its last message, so a count from yesterday's window
+ * read "1 message left" and "Resets at 7:00 PM" after that reset had passed, until the next send refilled it.
+ */
+async function currentMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
+  const stored = await askAIRateLimiter.getValue(ctx, "messagesDaily", { key: ownerSubject })
+  const { value, ts } = calculateRateLimit(stored, stored.config, now)
+  return { value, ts }
+}
+
 function askAICostBucketStart(timestamp: number) {
   return Math.floor(timestamp / ASK_AI_COST_BUCKET_MS) * ASK_AI_COST_BUCKET_MS
 }
@@ -375,9 +385,26 @@ async function requireOwnedThread(ctx: AskAICtx, threadId: string) {
   return { ownerSubject, thread }
 }
 
+const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
+type AskAINetwork = "sandbox" | "sepolia"
+
+/**
+ * Whether a chat belongs on this network's list. Chats started before chats carried a network go where they most
+ * likely began: a guest's on Sandbox (the default, and the guest session both networks share), a wallet's on Sepolia.
+ * Every chat stays stored; another network only leaves it off this list.
+ */
+function legacyNetworkOf(ownerSubject: string): AskAINetwork {
+  return ownerSubject.startsWith("ask-guest:") ? "sandbox" : "sepolia"
+}
+
+function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork }, network: AskAINetwork | undefined) {
+  if (!network) return true
+  return (thread.network ?? legacyNetworkOf(thread.ownerSubject)) === network
+}
+
 export const create = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { network: v.optional(askAINetworkValidator) },
+  handler: async (ctx, { network }) => {
     const ownerSubject = await requireOwnerSubject(ctx)
     // Deleted chats stay stored but don't count against the owner's chats.
     const shown = async (status: "active" | "archived") =>
@@ -401,6 +428,7 @@ export const create = mutation({
       ownerSubject,
       title,
       status: "active",
+      ...(network ? { network } : {}),
       createdAt: now,
       updatedAt: now,
     })
@@ -430,8 +458,8 @@ export const list = query({
 
 /** The Search pop-up: the caller's chats whose questions match, best match first, each once. Titles match client-side. */
 export const searchThreads = query({
-  args: { query: v.string() },
-  handler: async (ctx, { query: text }) => {
+  args: { query: v.string(), network: v.optional(askAINetworkValidator) },
+  handler: async (ctx, { query: text, network }) => {
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
@@ -448,7 +476,7 @@ export const searchThreads = query({
         .query("askAIThreads")
         .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
         .first()
-      if (!thread || thread.status === "deleted") continue
+      if (!thread || thread.status === "deleted" || !threadOnNetwork(thread, network)) continue
       hits.push({ threadId: turn.threadId, snippet: turn.prompt.slice(0, 140) })
     }
     return hits.slice(0, 20)
@@ -459,13 +487,23 @@ export const listPage = query({
   args: {
     status: v.union(v.literal("active"), v.literal("archived")),
     paginationOpts: paginationOptsValidator,
+    network: v.optional(askAINetworkValidator),
   },
-  handler: async (ctx, { status, paginationOpts }) => {
+  handler: async (ctx, { status, paginationOpts, network }) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    return await ctx.db
+    const rows = ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
       .order("desc")
+    if (!network) return await rows.paginate(paginationOpts)
+    // Sepolia listed the Sandbox's chats (both networks share the guest session): each network lists its own.
+    const legacyHere = legacyNetworkOf(ownerSubject) === network
+    return await rows
+      .filter((q) =>
+        legacyHere
+          ? q.or(q.eq(q.field("network"), network), q.eq(q.field("network"), undefined))
+          : q.eq(q.field("network"), network),
+      )
       .paginate(paginationOpts)
   },
 })
@@ -506,15 +544,16 @@ export const quota = query({
   args: {},
   handler: async (ctx) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    const current = await askAIRateLimiter.getValue(ctx, "messagesDaily", { key: ownerSubject })
+    const now = Date.now()
+    const window = await currentMessagesWindow(ctx, ownerSubject, now)
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
-    const remaining = Math.max(0, Math.min(limit, Math.floor(current.value)))
-    const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, Date.now())
+    const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
+    const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
     const tokensUsed = usedTokens + reservedTokens
     return {
       used: limit - remaining,
       limit,
-      resetsAt: current.ts + 24 * 60 * 60 * 1_000,
+      resetsAt: window.ts + 24 * 60 * 60 * 1_000,
       tokensUsed,
       tokenLimit: ASK_AI_CONFIG.limits.dailyTokenBudget,
       tokensRemaining: Math.max(0, ASK_AI_CONFIG.limits.dailyTokenBudget - tokensUsed),
@@ -1027,7 +1066,7 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  const current = await askAIRateLimiter.getValue(ctx, "messagesDaily", { key: ownerSubject })
+  const current = await currentMessagesWindow(ctx, ownerSubject, Date.now())
   if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
   await askAIRateLimiter.limit(ctx, "messagesDaily", { key: ownerSubject, count: -1 })
 }

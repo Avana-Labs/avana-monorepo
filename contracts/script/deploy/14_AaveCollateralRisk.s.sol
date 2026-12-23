@@ -107,9 +107,8 @@ contract AaveCollateralRisk is DeployBase {
             string.concat("send as the governance executor's owner: --sender ", vm.toString(controller))
         );
         configurator = vm.parseJsonAddress(aave, ".spokeConfigurator");
-        (bool immediate, uint32 delay) = IAccessManagerCanCall(vm.parseJsonAddress(aave, ".accessManager")).canCall(
-            executor, configurator, ICollateralRiskConfigurator.updateCollateralRisk.selector
-        );
+        (bool immediate, uint32 delay) = IAccessManagerCanCall(vm.parseJsonAddress(aave, ".accessManager"))
+            .canCall(executor, configurator, ICollateralRiskConfigurator.updateCollateralRisk.selector);
         require(immediate && delay == 0, "the governance executor cannot call updateCollateralRisk at once");
 
         _loadManifest(manifest);
@@ -154,7 +153,10 @@ contract AaveCollateralRisk is DeployBase {
                     reserveId: vm.parseUint(vm.parseJsonString(json, string.concat(k, ".reserveId"))),
                     vaultToken: vm.parseJsonAddress(json, string.concat(k, ".vaultToken.address")),
                     lpOracle: vm.parseJsonAddress(json, string.concat(k, ".lpOracle.address")),
-                    name: vm.parseJsonString(json, string.concat(k, ".name"))
+                    name: _labelOf(
+                        vm.parseJsonString(json, string.concat(k, ".name")),
+                        vm.parseJsonString(json, string.concat(k, ".kind"))
+                    )
                 })
             );
         }
@@ -164,6 +166,14 @@ contract AaveCollateralRisk is DeployBase {
             debtSpokes.push(vm.parseJsonAddress(json, string.concat(k, ".spoke")));
             debtReserveIds.push(vm.parseUint(vm.parseJsonString(json, string.concat(k, ".debtReserveId"))));
         }
+    }
+
+    /// @notice A market's log label: its name and kind, as one pool can have a full range market and bands.
+    function _labelOf(
+        string memory name,
+        string memory kind
+    ) private pure returns (string memory) {
+        return string.concat(name, keccak256(bytes(kind)) == keccak256("full-range") ? " (full range)" : " (band)");
     }
 
     // ─── Plan ───
@@ -183,7 +193,16 @@ contract AaveCollateralRisk is DeployBase {
             // is not collateral we price: name it and leave it. Every manifest market must still be found below.
             address underlying = IAaveV4Spoke(spoke).getReserve(id).underlying;
             if (!_isMarketToken(spoke, underlying)) {
-                console2.log(string.concat(label, " reserve ", vm.toString(id), " (", vm.toString(underlying), "): not an Avana market, skipped"));
+                console2.log(
+                    string.concat(
+                        label,
+                        " reserve ",
+                        vm.toString(id),
+                        " (",
+                        vm.toString(underlying),
+                        "): not an Avana market, skipped"
+                    )
+                );
                 continue;
             }
             uint24 risk = _planReserve(label, spoke, id);
@@ -344,8 +363,7 @@ contract AaveCollateralRisk is DeployBase {
         vm.serializeAddress(o, "targets", targets);
         vm.serializeString(o, "labels", labels);
         vm.writeJson(
-            vm.serializeBytes(o, "calldatas", datas),
-            string.concat(vm.projectRoot(), "/", dir, "/aip-", AIP, ".json")
+            vm.serializeBytes(o, "calldatas", datas), string.concat(vm.projectRoot(), "/", dir, "/aip-", AIP, ".json")
         );
     }
 
@@ -360,12 +378,10 @@ contract AaveCollateralRisk is DeployBase {
             if (multicall) {
                 IMulticall3.Call3[] memory calls = new IMulticall3.Call3[](end - from);
                 for (uint256 i = from; i < end; ++i) {
-                    calls[i - from] =
-                        IMulticall3.Call3({target: configurator, allowFailure: false, callData: datas[i]});
+                    calls[i - from] = IMulticall3.Call3({target: configurator, allowFailure: false, callData: datas[i]});
                 }
-                IAaveExecutor(executor).executeTransaction(
-                    MULTICALL3, 0, "", abi.encodeCall(IMulticall3.aggregate3, (calls)), true
-                );
+                IAaveExecutor(executor)
+                    .executeTransaction(MULTICALL3, 0, "", abi.encodeCall(IMulticall3.aggregate3, (calls)), true);
             } else {
                 for (uint256 i = from; i < end; ++i) {
                     IAaveExecutor(executor).executeTransaction(configurator, 0, "", datas[i], false);

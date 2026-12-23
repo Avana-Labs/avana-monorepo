@@ -29,6 +29,7 @@ import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
+import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { cn } from "@/lib/utils"
 import { groupLoopsBySpoke, loopEquityUsd, loopsNetApyPct } from "../loop-groups"
@@ -98,13 +99,15 @@ export function usePortfolioLoops() {
 }
 
 /**
- * My loops' value columns (lp-row-final): Collateral over the loop's debt, and Net APY over its leverage. The health,
- * leverage and rates are in each loop's card.
+ * My loops' value columns (lp-row-final): Collateral over the loop's debt, Net APY over its leverage, and its health
+ * over its band, so the tab's Lowest health factor can be traced to its row (as the phone's cards show it). Health
+ * gives way between lg and xl, where the rail leaves the pair too little room; the loop's card still shows it there.
  */
 function loopColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), px: 150 },
     { id: "net", label: t("Net APY"), px: 112 },
+    { id: "health", label: t("Health"), px: 96, wideOnly: true },
   ]
 }
 
@@ -370,6 +373,8 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
     baseUsd: loopEquityUsd(row),
   })
   const pair = market.pairLabel
+  const health = position.healthFactor ?? Number.POSITIVE_INFINITY
+  const healthBand = healthFactorBand(health)
   if (phone) {
     // S7-122: the Borrow card's design; its third figure is what the loop earns. It opens the market's page (C23).
     return (
@@ -429,6 +434,13 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
           toneClassName={netClass(row.netApyPct)}
           caption={t("at {leverage}").replace("{leverage}", formatMultiple(position.leverage))}
         />,
+        <LpFigure
+          key="health"
+          label={t("Health")}
+          value={formatHealthFactor(health)}
+          toneClassName={healthBand.status.textClass}
+          caption={t(healthBand.label)}
+        />,
       ]}
       action={rowLoop}
       card={
@@ -446,7 +458,8 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
               <LpCardCell label={t("Fee APR")}>
                 <span className="text-success">{signedPct(feeAprPct)}</span>
               </LpCardCell>
-              <LpCardCell label={t("Borrow APR")}>
+              {/* The loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`): "Borrow APY" on every Loop surface. */}
+              <LpCardCell label={t("Borrow APY")}>
                 <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowAprPct)}`}</span>
               </LpCardCell>
             </>

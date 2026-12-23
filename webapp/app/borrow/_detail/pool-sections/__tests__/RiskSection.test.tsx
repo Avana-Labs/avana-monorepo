@@ -46,10 +46,11 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.getByText("Risk Module")).toBeInTheDocument()
-    // C37: the premium takes the card's level color, the pill's (a "Moderate" check lifts the card to amber).
+    // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low"; the
+    // premium is green, as its "+X%" is everywhere else (22 Dec QA).
     const figure = screen.getByTestId("risk-premium-figure")
-    expect(figure).toHaveAttribute("data-risk-level", "moderate")
-    expect(figure).toHaveClass("text-warning")
+    expect(figure).toHaveAttribute("data-risk-level", "low")
+    expect(figure).toHaveClass("text-success")
     expect(figure).not.toHaveClass("text-foreground")
     expect([...container.querySelectorAll("[data-risk-row]")].map((row) => row.getAttribute("data-risk-row"))).toEqual([
       "collateralRiskPremium",
@@ -64,8 +65,10 @@ describe("RiskSection (Risk Module)", () => {
     expect(screen.queryByText(/Only the collateral risk premium changes the borrow rate/)).toBeNull()
     // The premium row carries the premium's name, so the headline does not repeat it.
     expect(screen.getAllByText("Collateral risk premium")).toHaveLength(1)
-    // A "moderate" check lifts the headline level above the premium's "low".
-    expect(screen.getAllByText("Moderate")).toHaveLength(2)
+    // The "moderate" check shows on its own row only; the header pill and the gauge agree on "Low". The gauge reads the
+    // premium on the one 10–50% band scale (riskScoreFromBps): 150 bps is 3/100 (22 Dec QA).
+    expect(screen.getAllByText("Moderate")).toHaveLength(1)
+    expect(screen.getByRole("img", { name: /Risk gauge: 3 out of 100 \(low\)/ })).toBeInTheDocument()
     expect(screen.queryByText("Cap use.")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /Capacity used/ }))
     expect(screen.getByText("Cap use.")).toBeInTheDocument()

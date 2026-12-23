@@ -20,7 +20,8 @@ describe("the Sandbox markets Ask AI is sent", () => {
       name: "WBTC",
       slug: "uni-v3-bluechip:wbtc",
       spoke: "Uniswap v3 Blue-Chip",
-      borrowAprPct: 3.1,
+      // The Borrow list's figure: the APR as the APY it compounds to, never the bare APR.
+      borrowApyPct: 3.15,
       borrowedUsd: 4_970_000,
       drawCapUsd: 7_160_000,
       availableUsd: 2_190_000,
@@ -93,14 +94,40 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(() => assertSandboxSnapshotBounds({ markets: rows } as unknown as SandboxSnapshot)).not.toThrow()
   })
 
+  it("sends every GHO Spoke the Hub page lists, at the Borrow list's APY and risk premium (22 Dec review)", async () => {
+    const rows = await sandboxMarketRows("What does it cost to borrow GHO?")
+    const gho = rows.filter((row) => row.kind === "borrow" && row.name === "GHO")
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { isOffHubSpokeRow } = await import("@sandbox/app/lib/sandbox-data/hub-spoke-ledger")
+    const { emptyBorrowSystemState, mergeConvexMarketSnapshots } = await import("@/app/lib/borrow-system/market-hydration")
+    const { selectBorrowableAssets } = await import("@/app/lib/borrow-system/selectors")
+    const { borrowApyFigures } = await import("@/app/lib/borrow-market-rows")
+    const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; symbol: string; chainId?: number }>
+    // No Solana Spoke: the GHO Hub page lists only the Spokes that lend from it.
+    const hubSpokes = list.filter((row) => row.scope === "asset" && row.symbol === "GHO" && !isOffHubSpokeRow(row))
+    expect(gho.map((row) => row.slug).sort()).toEqual(hubSpokes.map((row) => row.slug).sort())
+    expect(list.some((row) => row.scope === "asset" && row.symbol === "GHO" && isOffHubSpokeRow(row))).toBe(true)
+    // Each at the figures the Borrow list draws for it.
+    const state = mergeConvexMarketSnapshots(emptyBorrowSystemState("w", 0), list as never)
+    const page = new Map(selectBorrowableAssets(state, "w").map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)]))
+    for (const row of gho) {
+      expect(row).not.toHaveProperty("borrowAprPct")
+      expect(row.borrowApyPct).toBe(page.get(row.slug)!.apyPct)
+      expect(row.riskPremiumPct).toBe(page.get(row.slug)!.premiumApyPct)
+      expect(row.riskPremiumPct).toBeGreaterThan(0)
+    }
+  })
+
   it("sends a backend from before the Loop figures the rows it takes", () => {
     const older = marketRowsForOlderBackend([
       { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77, maxLeverage: 3.7 },
       { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
+      { kind: "borrow", name: "GHO", slug: "a:gho", borrowApyPct: 5.02, riskPremiumPct: 0.51 },
     ])
     expect(older).toEqual([
       { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", borrowAprPct: 3.77, maxLeverage: 3.7 },
       { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
+      { kind: "borrow", name: "GHO", slug: "a:gho", borrowAprPct: 5.02 },
     ])
   })
 })
@@ -119,9 +146,59 @@ describe("the Market results card for Sandbox markets", () => {
     expect(card.columns).toEqual(["Market", "Rate", "Borrowed", "Draw cap", "Venue"])
     expect(card.rows!.map((row) => row.cells)).toEqual([
       ["WBTC", "3.63% borrow", "$4.97M", "$7.16M", "Uniswap v3 Blue-Chip"],
-      ["WBTC", "2.58% supply", "$10.49M", "—", "Avana"],
+      ["WBTC", "2.58% APY", "$10.49M", "—", "Avana"],
       ["cbBTC / WBTC", "3.94% borrow", "—", "—", "Uniswap v4 Loop Smart"],
     ])
+  })
+
+  it("answers an Earn question with Asset, Deposit APY, Deposits and Utilization, best APY first (23 Dec review)", () => {
+    const card = buildFinancialCard("market", {
+      simulated: true,
+      markets: [
+        { kind: "earn", scope: "lend", slug: "usdc", symbol: "USDC", supplyApyPct: 3.63, suppliedUsd: 20_000_000, utilizationPct: 71.2 },
+        { kind: "earn", scope: "lend", slug: "gho", symbol: "GHO", supplyApyPct: 5.18, tvlUsd: 9_000_000, suppliedUsd: 9_000_000 },
+      ],
+      providerData: [],
+    })!
+    expect(card.columns).toEqual(["Asset", "Deposit APY", "Deposits", "Utilization"])
+    expect(card.rows!.map((row) => row.cells)).toEqual([
+      ["GHO", "5.18%", "$9M", "—"],
+      ["USDC", "3.63%", "$20M", "71.20%"],
+    ])
+  })
+
+  it("drops a figure column no Earn row has", () => {
+    const card = buildFinancialCard("market", {
+      simulated: true,
+      markets: [{ kind: "earn", scope: "lend", slug: "usdc", symbol: "USDC", supplyApyPct: 3.63, suppliedUsd: 20_000_000 }],
+      providerData: [],
+    })!
+    expect(card.columns).toEqual(["Asset", "Deposit APY", "Deposits"])
+  })
+
+  it("states the leverage each Loop's Net APY is at (23 Dec review: ETH / GHO 71.23% beside Portfolio's 1.50×)", () => {
+    const card = buildFinancialCard("market", {
+      simulated: true,
+      markets: [
+        { kind: "loop", scope: "multiply", slug: "eth-gho--gho", symbol: "ETH / GHO", venueLabel: "Uniswap v4 Loop Blue-Chip", netApyPct: 71.23, apyPct: 71.23, targetLeverage: 2.4, borrowApyPct: 4.1 },
+        { kind: "loop", scope: "multiply", slug: "eth-usdt--usdt", symbol: "ETH / USDT", venueLabel: "Uniswap v4 Loop Blue-Chip", netApyPct: 60.5, apyPct: 60.5, targetLeverage: 2.55, borrowApyPct: 3.77 },
+      ],
+      providerData: [],
+    })!
+    expect(card.columns).toEqual(["Market", "Net APY", "Leverage", "Borrow APY", "Venue"])
+    expect(card.rows![0]!.cells).toEqual(["ETH / GHO", "71.23%", "2.40×", "4.10%", "Uniswap v4 Loop Blue-Chip"])
+  })
+
+  it("writes a Spoke's rate as the Borrow list does: its APY, then the risk premium's +X%", () => {
+    const card = buildFinancialCard("market", {
+      simulated: true,
+      markets: [
+        { kind: "borrow", scope: "asset", slug: "a:gho", symbol: "GHO", venueLabel: "Aerodrome Slipstream", borrowApyPct: 5.02, riskPremiumPct: 2.54, borrowedUsd: 1_000_000, drawCapUsd: 2_000_000 },
+        { kind: "borrow", scope: "asset", slug: "b:gho", symbol: "GHO", venueLabel: "Uniswap v3 Stable", borrowApyPct: 5.02 },
+      ],
+      providerData: [],
+    })!
+    expect(card.rows!.map((row) => row.cells[1])).toEqual(["5.02% APY +2.54%", "5.02% APY"])
   })
 
   it("keeps the TVL column for chain markets", () => {
@@ -151,6 +228,6 @@ describe("the stress test card (22 Dec localhost)", () => {
 
   it("writes every rate with two decimals, as the pages do", () => {
     const card = buildFinancialCard("market", { markets: [{ symbol: "USDC", supplyApyPct: 4.8, tvlUsd: 1_000_000 }], providerData: [] })!
-    expect(card.rows?.[0]?.cells[1]).toBe("4.80% supply")
+    expect(card.rows?.[0]?.cells[1]).toBe("4.80% APY")
   })
 })

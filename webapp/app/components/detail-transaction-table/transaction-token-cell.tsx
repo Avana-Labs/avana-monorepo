@@ -179,6 +179,9 @@ export function TransactionAmountCell({
 
 /** The pair of an Avana vault token symbol ("avuni-USDC-USDT-100-F" → USDC, USDT); null for any other symbol. */
 export function vaultTokenPair(symbol: string): [string, string] | null {
-  const match = symbol.match(/^av[a-z0-9]*-([A-Za-z0-9.]+)-([A-Za-z0-9.]+)(?:-|$)/)
+  // A venue or kind part before the pair ("avuni-v2-WBTC-USDC-F", "avuni-loop-USDC-USDT-F") is all lower case; a token
+  // symbol has a capital ("cbBTC"), so the pair is never read as "v2/WBTC" or "loop/USDC".
+  const token = "([A-Za-z0-9.]*[A-Z][A-Za-z0-9.]*)"
+  const match = symbol.match(new RegExp(`^av[a-z0-9]*-(?:[a-z][a-z0-9]*-)*${token}-${token}(?:-|$)`))
   return match ? [match[1]!, match[2]!] : null
 }

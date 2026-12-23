@@ -1,7 +1,8 @@
-import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
+import { CATEGORY_CHIPS, categorizeMarket } from "@/app/lib/markets/category"
 
 type LendMarketMeta = {
-  hubBucket: "Stable" | "Volatile"
+  /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
+  category: string
   marketTier: string
   issuerHub: string
 }
@@ -51,20 +52,29 @@ function marketTierOf(symbol: string): string {
   return LEND_MARKET_TIERS[symbol.toUpperCase()] ?? "Core"
 }
 
-export function getLendMarketMeta(symbol: string): LendMarketMeta {
-  return { hubBucket: isStableSymbol(symbol) ? "Stable" : "Volatile", marketTier: marketTierOf(symbol), issuerHub: "Core" }
+/**
+ * One category source: an action names an asset's group as the Earn list groups it (`CATEGORY_CHIPS.lend`), so GHO is
+ * "Forex Based" in both (it read "Stable" in the Deposit form, Fable 22 Dec), then the catalog's market tier.
+ */
+function lendCategoryLabel(symbol: string): string {
+  const id = categorizeMarket(symbol)
+  return CATEGORY_CHIPS.lend.find((chip) => chip.id === id)?.label ?? id
 }
 
-/** Dropdown sublabel aligned with lend page hub filters (Stable / Volatile). */
+export function getLendMarketMeta(symbol: string): LendMarketMeta {
+  return { category: lendCategoryLabel(symbol), marketTier: marketTierOf(symbol), issuerHub: "Core" }
+}
+
+/** Dropdown sublabel: the Earn list's group and the market tier ("Forex Based · Prime"). */
 export function formatLendMarketDropdownSublabel(symbol: string) {
   const meta = getLendMarketMeta(symbol)
-  return `${meta.hubBucket} · ${meta.marketTier}`
+  return `${meta.category} · ${meta.marketTier}`
 }
 
-/** Position / review market line (e.g. "ETH · Volatile · Native"). */
+/** Position / review market line (e.g. "GHO · Forex Based · Prime"). */
 export function formatLendMarketValueLabel(symbol: string) {
   const meta = getLendMarketMeta(symbol)
-  return `${symbol} · ${meta.hubBucket} · ${meta.marketTier}`
+  return `${symbol} · ${meta.category} · ${meta.marketTier}`
 }
 
 /** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */

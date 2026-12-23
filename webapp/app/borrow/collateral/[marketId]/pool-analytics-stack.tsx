@@ -36,6 +36,7 @@ export function PoolAnalyticsStack({
       <AssetsYouCanBorrowSection
         collateralLabel={detail.hero.name}
         assets={detail.borrowableAssets ?? resolveBorrowablesForPool(detail.row)}
+        premiumBps={detail.risk.premiumBps}
       />
       {detail.liquidationRisk && detail.liquidationRisk.length > 0 ? (
         <LiquidationRiskSection stats={detail.liquidationRisk} />

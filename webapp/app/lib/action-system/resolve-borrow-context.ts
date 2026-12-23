@@ -6,6 +6,7 @@ import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
+import { borrowApyPct } from "@/app/lib/borrow-market-rows"
 import { getWalletLpBalanceUsd } from "@/app/lib/borrow-system/wallet-lp-balances"
 
 function normalizeBorrowAssetKey(value: string) {
@@ -343,7 +344,8 @@ export function borrowSelectItemsForMarket(
               spokeName,
             )
           : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
-      trailingLabel: `${fixedDigits(asset.borrowApr, 2)}% APR`,
+      // The APY every borrow figure quotes (the summary's Borrow APY, Loop's borrow cost), from the chain's APR.
+      trailingLabel: `${fixedDigits(borrowApyPct(asset.borrowApr), 2)}% APY`,
       ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
     }
   })

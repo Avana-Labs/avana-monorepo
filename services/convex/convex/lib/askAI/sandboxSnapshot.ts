@@ -65,8 +65,13 @@ export const sandboxSnapshotValidator = v.object({
         /** Loop: the Loop list's Net APY (percent) at `targetLeverage`, the leverage it states beside it. */
         netApyPct: optionalNumber,
         targetLeverage: optionalNumber,
-        /** Loop: the borrow cost as an APY (percent), the unit a Loop quotes it in. */
+        /**
+         * Loop and Borrow: the borrow cost as an APY (percent), the unit the Loop and Borrow pages quote it in. A Borrow
+         * row's is the Borrow list's own figure (`borrowApyFigures`), so Ask AI never names a Spoke's rate as an APR.
+         */
         borrowApyPct: optionalNumber,
+        /** Borrow: what the collateral risk premium adds to borrowApyPct (percent), the Borrow list's green "+X%". */
+        riskPremiumPct: optionalNumber,
       }),
     ),
   ),
@@ -452,6 +457,8 @@ export function sandboxEngineSnapshot(snapshot: SandboxSnapshot, lendProjectionD
 type SandboxMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
 
 const MARKET_ROWS_SHOWN = 8
+/** The most rows a market answer lists: every row the tab can send, so no named Spoke is cut. */
+export const MARKET_ROWS_MAX = SANDBOX_SNAPSHOT_LIMITS.rows
 
 /** The token families a market question can name loosely: WBTC is asked as BTC, WETH as ETH. */
 function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): number {
@@ -469,7 +476,7 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
 /**
  * A market question in Sandbox, answered from the Sandbox markets the tab sent (the backend holds only the chain's
  * markets, so "the cheapest place to borrow WBTC" said it had no WBTC figures, 22 Dec live Sandbox). Rows the question
- * names come first; a borrow question ranks by the lowest borrow APR, a yield one by the highest supply APY. Shaped
+ * names come first; a borrow question ranks by the lowest borrow APY, a yield one by the highest supply APY. Shaped
  * like the market search's rows, so the same Market results card shows them. Null when the tab sent no markets.
  */
 export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
@@ -490,7 +497,7 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
         ? loopByCost || row.netApyPct === undefined
           ? (loopBorrowApy(row) ?? Number.POSITIVE_INFINITY)
           : -row.netApyPct
-        : (row.borrowAprPct ?? Number.POSITIVE_INFINITY)
+        : (row.borrowApyPct ?? row.borrowAprPct ?? Number.POSITIVE_INFINITY)
   const scored = snapshot.markets
     .map((row, index) => {
       const named = symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words)
@@ -500,17 +507,24 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
       return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, exact: named, kind }
     })
     .sort((a, b) => b.named - a.named || b.kind - a.kind || rate(a.row) - rate(b.row) || a.index - b.index)
-  const shown = scored.slice(0, MARKET_ROWS_SHOWN)
+  // Every row the question names (of the kind it asks, if any) is listed: "USDC rates" showed 7 of the 16 USDC Spokes
+  // under an 8-row cut (22 Dec Sandbox QA). "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
+  const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets)\b/.test(text)
+  const relevant = scored.filter((entry) =>
+    entry.named > 0 ? !kindWanted || entry.kind === 1 : wantsAll && entry.kind === 1,
+  )
+  const cap = relevant.length > 0 ? MARKET_ROWS_MAX : MARKET_ROWS_SHOWN
+  const shown = (relevant.length > 0 ? relevant : scored).slice(0, cap)
   // The named token's Earn row is always kept: "USDC borrow and supply rates" ranked 16 USDC Spokes first and dropped
   // the Earn row, so the answer had no supply APY (23 Dec Sandbox QA).
   const earn = scored.find((entry) => entry.row.kind === "earn" && entry.exact >= 2)
-  const ranked = earn && !shown.includes(earn) ? [...shown.slice(0, MARKET_ROWS_SHOWN - 1), earn] : shown
+  const ranked = earn && !shown.includes(earn) ? [...shown.slice(0, cap - 1), earn] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   return {
     ...sandboxBase(snapshot),
-    note: `Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap.${
+    note: `Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APR) and riskPremiumPct the collateral risk premium it shows beside it as "+X%".${
       loops
         ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is what the loop pays to borrow, an APY: call it the borrow APY, never an APR."
         : ""
@@ -532,7 +546,13 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
               ...(row.targetLeverage !== undefined ? { targetLeverage: row.targetLeverage } : {}),
               ...(loopBorrowApy(row) !== undefined ? { borrowApyPct: loopBorrowApy(row) } : {}),
             }
-          : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
+          : row.borrowApyPct !== undefined
+            ? {
+                // The Borrow page's figures: its APY and the green "+X%" of the collateral risk premium.
+                borrowApyPct: row.borrowApyPct,
+                ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+              }
+            : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
       // The list's TVL column: a Spoke's draw cap, a Hub asset's supplied.
       ...usd("tvlUsd", row.kind === "earn" ? row.suppliedUsd : row.drawCapUsd),
       ...usd("suppliedUsd", row.suppliedUsd),

@@ -43,6 +43,11 @@ describe("marketsForQuestion", () => {
     expect(picked.map((row) => row.slug)).toEqual(["lend-gho", "gho-usdc"])
   })
 
+  test("lists every row a question names, past the limit: 16 USDC Spokes are 16 rows", () => {
+    const spokes = Array.from({ length: 16 }, (_, i) => ({ slug: `usdc-spoke-${i}`, symbol: "USDC", borrowAprPct: 1 + i / 10 }))
+    expect(marketsForQuestion(spokes, ["usdc"], { borrow: true, yield: true }, 5)).toHaveLength(16)
+  })
+
   test("returns nothing for a question about neither a market nor a rate", () => {
     expect(marketsForQuestion(rows, ["hello"], { borrow: false, yield: false }, 5)).toEqual([])
   })

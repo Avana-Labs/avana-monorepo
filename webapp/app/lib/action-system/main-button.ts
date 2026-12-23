@@ -79,6 +79,11 @@ export type MainButtonStep = {
  * a reason the action can't run, a missing amount, a quote still loading, a risk to flag, then the action itself.
  */
 export function mainButtonState(o: {
+  /**
+   * Why nobody can take the action on this market ("Market frozen"): before the access step, since connecting a
+   * wallet would not make it possible.
+   */
+  unavailable?: string | null
   access?: MainButtonStep | null
   wrongNetwork?: MainButtonStep | null
   /** The action is being sent: "Processing…" (or the form's own working label). */
@@ -100,6 +105,7 @@ export function mainButtonState(o: {
     s.pending
       ? { kind: "working" }
       : { kind: "step", label: s.label, onClick: s.onClick, href: s.href, iconSrc: s.iconSrc, ...(muted ? { muted } : {}) }
+  if (o.unavailable) return { kind: "blocked", reason: o.unavailable }
   if (o.access) return asStep(o.access)
   if (o.wrongNetwork) return asStep(o.wrongNetwork)
   if (o.working) return { kind: "working", ...(typeof o.working === "string" ? { label: o.working } : {}) }

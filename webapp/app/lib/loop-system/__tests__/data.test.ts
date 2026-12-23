@@ -292,7 +292,7 @@ describe("loop market detail", () => {
     ])
     // L10: the market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`)[0]?.label).toBe("Total Deposits")
-    expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "maxLeverage", "netApyAtMax", "feeType"])
+    expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "leverage", "netApyAtMax", "feeType"])
     // The fee mode reads as words; without a reported fee the mode stands alone.
     expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee")
     expect(loopFeeModeLabel("stable", t, { optimalFeeE6: "100" })).toBe("Stable fee 0.01%")

@@ -5,6 +5,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/app/lib/format"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AskAIFitTable } from "./ask-ai-fit-table"
 
 export type AskAIFinancialResult = {
@@ -30,7 +31,7 @@ const RATE_COLUMN = /rate|apy|apr/i
 
 type ResultRow = NonNullable<AskAIFinancialResult["rows"]>[number]
 
-function RowName({ row, label = row.cells[0] }: { row: ResultRow; label?: string }) {
+function RowName({ row, label = row.cells[0], sub }: { row: ResultRow; label?: string; sub?: string }) {
   const [first, second] = row.icons ?? []
   const name = (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -39,10 +40,22 @@ function RowName({ row, label = row.cells[0] }: { row: ResultRow; label?: string
       ) : first ? (
         <ActionTokenIcon symbol={first} size="sm" />
       ) : null}
-      {/* One line, cut with an ellipsis: a long name never stacks (the full name is the tooltip). */}
-      <span className="min-w-0 truncate font-medium text-foreground" title={label}>
-        {label}
-      </span>
+      {/* One line, cut with an ellipsis: a long name never stacks (the full name is the tooltip). A venue goes on a
+          second line of its own, so rows that share a name still tell apart on a phone (two lines at most). */}
+      {sub ? (
+        <span className="flex min-w-0 flex-col">
+          <span className="min-w-0 truncate font-medium text-foreground" title={label}>
+            {label}
+          </span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground" title={sub}>
+            {sub}
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0 truncate font-medium text-foreground" title={label}>
+          {label}
+        </span>
+      )}
       {row.tag ? (
         <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
       ) : null}
@@ -81,7 +94,7 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
         testId: "ask-ai-result-row",
         className: cn(row.href && "relative transition-colors hover:bg-muted/50"),
         name: <RowName row={row} />,
-        oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} label={`${row.cells[0]} · ${row.cells[venue]}`} /> : undefined,
+        oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
         figures: row.cells.slice(1).map((cell, index) =>
           RATE_COLUMN.test(columns[index + 1] ?? "") && cell !== "—" ? (
             <span className="font-medium text-brand">{cell}</span>
@@ -95,13 +108,20 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
 }
 
 export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialResult }) {
+  const { t } = useTranslation()
+  // A title names its subject after " · " ("Stress test · ETH -20%"): the label is translated, the subject kept.
+  const label = (text: string) => {
+    const [head = "", ...rest] = text.split(" · ")
+    return [t(head), ...rest].join(" · ")
+  }
+  const title = label(result.title)
   return (
     <section
-      aria-label={result.title}
+      aria-label={title}
       className="w-full overflow-hidden rounded-2xl border border-border/60 bg-card p-4 text-sm shadow-sm shadow-black/[0.02]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium text-foreground">{result.title}</h3>
+        <h3 className="font-medium text-foreground">{title}</h3>
         {result.freshness ? (
           <span
             className={cn(
@@ -113,7 +133,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
                   : "bg-muted text-muted-foreground",
             )}
           >
-            {result.freshness}
+            {t(result.freshness === "fresh" ? "Fresh" : result.freshness === "stale" ? "Stale" : "Unavailable")}
           </span>
         ) : null}
       </div>
@@ -138,7 +158,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
               index === 0 && result.metrics.length > 1 && "sm:col-span-2",
             )}
           >
-            <dt className="text-xs text-muted-foreground">{metric.label}</dt>
+            <dt className="text-xs text-muted-foreground">{label(metric.label)}</dt>
             <dd
               className={cn(
                 "mt-1 flex flex-wrap items-baseline gap-2 font-medium tabular-nums text-foreground",
@@ -153,7 +173,9 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
       </dl>
       {result.columns?.length && result.rows?.length ? <ResultTable columns={result.columns} rows={result.rows} /> : null}
       {result.asOf ? (
-        <p className="mt-3 text-xs text-muted-foreground">As of {formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" })}</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" }))}
+        </p>
       ) : null}
     </section>
   )

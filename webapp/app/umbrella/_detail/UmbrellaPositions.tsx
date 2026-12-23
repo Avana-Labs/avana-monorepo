@@ -162,13 +162,13 @@ export function UmbrellaPositions({
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
-                  {header("Deposited", "Your deposited assets, including any stake in cooldown.")}
+                  {header("Staked", "Your staked assets, including any stake in cooldown.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
                   {header("In cooldown", "Your stake in an active cooldown or unstake window. It remains slashable.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
-                  {header("Rewards", "Current reward APR and the claimable rewards read from the contracts.")}
+                  {header("Rewards", "Rewards you can claim now, read from the contracts.")}
                 </th>
                 <SilentActionHeader className="pr-5" />
               </tr>
@@ -231,6 +231,9 @@ function UmbrellaPositionCard({
   const { t } = useTranslation()
   const market = entry.market!
   const position = entry.position!
+  const price = Number(market.priceUsd8) / 1e8
+  const status = cooldownStatus(position)
+  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
   return (
     <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
       {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
@@ -251,13 +254,25 @@ function UmbrellaPositionCard({
       />
       <MarketMobileStatList>
         <MarketMobileStatRow
-          label={t("Deposited")}
+          label={t("Staked")}
           value={masked(tokenFigure(position.staked, market.decimals, market.symbol))}
           valueClassName={TABLE_CELL_NUMERIC_CLASS}
         />
+        {/* The stake in cooldown or in its unstake window, as the table's column shows it. */}
+        {cooling > 0n ? (
+          <MarketMobileStatRow
+            label={status === "ready" ? t("Ready to unstake") : t("In cooldown")}
+            value={
+              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
+                {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
+              </Toned>
+            }
+            valueClassName={TABLE_CELL_NUMERIC_CLASS}
+          />
+        ) : null}
         {position.idle > 0n ? (
           <MarketMobileStatRow
-            label={t("Supplied, not staked")}
+            label={t("Deposited, not staked")}
             value={
               <Toned tone="text-warning">{masked(tokenFigure(position.idle, market.decimals, market.symbol))}</Toned>
             }
@@ -302,11 +317,13 @@ function UmbrellaPositionRow({
     >
       <td className={cn(TABLE_INDEX_BODY, TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_LEFT)}>{index + 1}</td>
       <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG)}>
-        <button type="button" className="flex min-w-0 text-left" onClick={() => onSelectMarket(entry.id)}>
+        {/* As wide as its column, so a long name ("GHO fundo de reserva") truncates instead of running under Staked. */}
+        <button type="button" className="flex w-full min-w-0 max-w-full text-left" onClick={() => onSelectMarket(entry.id)}>
+          {/* The reserve's reward APR under its name: the Rewards column holds dollars only, one unit per column. */}
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
             name={`${market.symbol} ${t("reserve")}`}
-            caption={reserveCaption(market.assetName)}
+            caption={masked(t("{pct} APR").replace("{pct}", formatPct(market.rewardApr)))}
           />
         </button>
       </td>
@@ -349,12 +366,9 @@ function UmbrellaPositionRow({
         </div>
       </td>
       <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
-        <div className="flex flex-col items-end">
-          <span className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</span>
-          <span className={TABLE_CAPTION_CLASS}>
-            <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
-          </span>
-        </div>
+        <span className={TABLE_CELL_NUMERIC_CLASS}>
+          <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
+        </span>
       </td>
       <td className={cn("py-1.5 pr-5", TABLE_ROW_HOVER_RIGHT)} onClick={(event) => event.stopPropagation()}>
         <HoverActionGroup className="justify-end">

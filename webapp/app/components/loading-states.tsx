@@ -257,7 +257,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: false,
     // Price, Available Liquidity, Supply APY and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
-    stickySidebar: false,
+    stickySidebar: true,
   },
   pool: {
     testId: "borrow-pool-detail-skeleton",
@@ -271,7 +271,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: false,
     // Four top figures and the card's Market group (L10).
     statistics: { count: 4, titleClassName: SECTION_TITLE_CLASS, cardGroups: [2] },
-    stickySidebar: false,
+    stickySidebar: true,
   },
   asset: {
     testId: "borrow-asset-detail-skeleton",
@@ -300,7 +300,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
     // and Debt asset groups.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3, 3] },
-    stickySidebar: false,
+    stickySidebar: true,
   },
 }
 

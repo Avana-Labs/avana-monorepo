@@ -37,7 +37,7 @@ describe("swapTransactionToReceiptData", () => {
       amountRowLabel: "Sold",
       amountLabel: "0.001 ETH",
       rateLabel: "Received",
-      rateValue: "1.925 USDC",
+      rateValue: "1.93 USDC",
       hash: "0xswap123",
       quoteId: "quote-1",
       compact: true,
@@ -69,7 +69,7 @@ describe("storedReceiptData — a stored swap row (no in-session history)", () =
       amountRowLabel: "Sold",
       amountLabel: "0.001 ETH",
       rateLabel: "Received",
-      rateValue: "1.925 USDC",
+      rateValue: "1.93 USDC",
       hash: "0xswap123",
       compact: true,
     })
@@ -100,14 +100,14 @@ describe("storedReceiptData — every other action", () => {
       title: "Deposit successful",
       symbol: "USDC",
       amountRowLabel: "Deposit",
-      amountLabel: "1,000 USDC",
+      amountLabel: "1,000.00 USDC",
       compact: true,
     })
   })
 
   it("turns dollars into the token at today's price when no token amount was stored", () => {
     const data = storedReceiptData({ ...baseRow, kind: "withdraw", assetId: "weth", marketSlug: "weth" }, priceOf)
-    expect(data).toMatchObject({ title: "Withdraw successful", symbol: "WETH", amountLabel: "0.5 WETH" })
+    expect(data).toMatchObject({ title: "Withdraw successful", symbol: "WETH", amountLabel: "0.50 WETH" })
   })
 
   // The owner's report (21 Dec): a Loop's receipt showed a grey "USD" circle for "USDC-GHO".
@@ -128,6 +128,22 @@ describe("storedReceiptData — every other action", () => {
     })
   })
 
+  // Review 22 Dec: a starter Loop's receipt read only "Loop $20,051.59" and its fee.
+  it("gives a Loop receipt its pool, leverage, debt and date, a starter loop's leverage read from its position", () => {
+    const row = { ...baseRow, amountUsd: 20_051.59, product: "multiply", kind: "multiply", marketSlug: "usdc-gho" }
+    const data = storedReceiptData(row, priceOf, { loopLeverageOf: (slug) => (slug === "usdc-gho" ? 1.5 : undefined) })
+    expect(data).toMatchObject({ amountLabel: "$20,051.59", rateLabel: "Leverage", rateValue: "1.50×" })
+    const rows = Object.fromEntries((data.receiptRows ?? []).map((entry) => [entry.label, entry.value]))
+    expect(rows.Market).toBe("USDC / GHO")
+    // A deposit of $20,051.59 at 1.50× borrows half of it.
+    expect(rows.Debt).toBe("$10,025.80")
+    expect(rows["Transaction date"]).toMatch(/2023/)
+    // A loop that added leverage to an open one states no debt it cannot know.
+    const more = storedReceiptData({ ...row, multiplierBefore: 1.5, multiplierAfter: 2 }, priceOf)
+    expect(more.rateValue).toBe("2.00×")
+    expect((more.receiptRows ?? []).map((entry) => entry.label)).not.toContain("Debt")
+  })
+
   it("names a pledge by its pool's two tokens", () => {
     const data = storedReceiptData({ ...baseRow, product: "borrow", kind: "deposit", marketSlug: "weth-usdc" })
     expect(data).toMatchObject({ title: "Pledge successful", symbol: "WETH", pairSymbol: "USDC" })
@@ -141,7 +157,7 @@ describe("storedReceiptData — every other action", () => {
     expect(storedReceiptData({ ...baseRow, product: "umbrella", kind: "claim", assetId: "gho", marketSlug: "gho" }, priceOf)).toMatchObject({
       title: "Claim successful",
       symbol: "GHO",
-      amountLabel: "1,000 GHO",
+      amountLabel: "1,000.00 GHO",
     })
   })
 
@@ -177,7 +193,7 @@ describe("storedReceiptData — every other action", () => {
     expect(storedReceiptData({ ...baseRow, ...legacy }, priceOf)).toMatchObject({
       title: "Repay successful",
       symbol: "USDC",
-      amountLabel: "1,000 USDC",
+      amountLabel: "1,000.00 USDC",
     })
     expect(inferLegacyDebtAssetId({ ...legacy, kind: "deposit" })).toBeUndefined()
   })

@@ -1,5 +1,6 @@
 "use client"
 
+import { collateralRiskPctOf } from "@/app/lib/detail-page/governance-display"
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -113,6 +114,7 @@ export function LendMarketDetailClient({ detail }: Props) {
       <LendHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        collateralRiskPct={collateralRiskPctOf(detail.risk)}
         aboutTemplate={{ kind: "lend", name: detail.hero.name, symbol: detail.hero.symbol, chain: detail.hero.chain }}
         afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} chain={detail.hero.chain} />}
         beforeGovernance={

@@ -8,6 +8,7 @@ import { NAV_BACK } from "@/app/components/page-transition"
 import { PhoneActionPair, type PhoneAction } from "@/app/components/phone-action-pair"
 import type { BorrowActionKind, LendActionKind, LoopActionKind } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cn } from "@/lib/utils"
 
 /**
  * The detail pages' frame (Lend, Borrow pool, Borrow asset and Loop): the page's wrappers, the breadcrumb, the two
@@ -38,7 +39,7 @@ export function DetailPageFrame({
   children,
   sidebar,
   sidebarTestId,
-  stickySidebar = false,
+  stickySidebar = true,
   mobileBar,
 }: {
   /** The page's outer wrapper: the Borrow asset page also fills the screen's height. */
@@ -60,7 +61,10 @@ export function DetailPageFrame({
   children: ReactNode
   sidebar: ReactNode
   sidebarTestId?: string
-  /** The Borrow asset page's sidebar sticks under the header. */
+  /**
+   * The sidebar sticks under the header as the main column scrolls (22 Dec QA: at 1440 the right 40% of the page went
+   * blank once scrolled). The aside itself sticks: a sticky box inside a start-aligned aside had no room to move.
+   */
   stickySidebar?: boolean
   /** The phones' action bar (DetailMobileActions), after the main. */
   mobileBar?: ReactNode
@@ -112,11 +116,14 @@ export function DetailPageFrame({
               </div>
 
               <aside
-                className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"
+                className={cn(
+                  "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start",
+                  stickySidebar && "lg:sticky lg:top-20",
+                )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}
               >
-                <div>{stickySidebar ? <div className="sticky top-20">{sidebar}</div> : sidebar}</div>
+                <div>{sidebar}</div>
               </aside>
             </div>
           </DetailPageWidth>

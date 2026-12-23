@@ -7,6 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IconTrigger } from "./chrome-triggers"
 import { NotificationsPanel } from "./notifications-panel"
 import { useUnreadNotifications } from "./unread-notifications"
+import { useOneOverlay } from "./one-overlay"
 
 /**
  * The notifications drawer: on the right edge between the header and the footer, 380px wide, flat, no overlay. It
@@ -16,6 +17,7 @@ export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boo
   const { t } = useTranslation()
   const unread = useUnreadNotifications()
   const [open, setOpen] = useState(initialOpen)
+  const overlay = useOneOverlay(open, () => setOpen(false))
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen} modal={false}>
@@ -29,6 +31,8 @@ export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boo
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={overlay.onCloseAutoFocus}
+          {...overlay.instantProps}
           className="fixed bottom-8 right-0 top-12 z-40 w-[380px] max-w-[100vw] border-s border-border bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right-4 data-[state=open]:fade-in-0"
         >
           <DialogPrimitive.Title className="sr-only">{t("Notifications")}</DialogPrimitive.Title>

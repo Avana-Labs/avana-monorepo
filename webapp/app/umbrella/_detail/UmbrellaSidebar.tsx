@@ -16,11 +16,15 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { walletFlowUi, type TokenFigure, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
+import {
+  tokenFigure as walletTokenFigure,
+  walletFlowUi,
+  type TokenFigure,
+  type WalletFlow,
+} from "@/app/lib/action-system/wallet-flow"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
-import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -65,10 +69,12 @@ export function umbrellaFlow(action: UmbrellaAction, moved: readonly TokenFigure
   return action === "stake" ? { sends: moved, fees } : { receives: moved, fees }
 }
 
-/** A reward amount as the form shows it: cents for a stablecoin ("11.43"), the app's token precision otherwise. */
-export function rewardAmountText(value: number, symbol: string) {
-  if (!isStableSymbol(symbol)) return formatTokenAmount(value)
-  return (Number.isFinite(value) ? value : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/**
+ * A reward amount as the form shows it, at the precision of the "You receive" and fee rows (`tokenFigure`): the claim
+ * read "11.41 GHO" in cents while 11.4137 less its 0.0114 fee arrived as "11.4023 GHO", which did not add up.
+ */
+export function rewardAmountText(value: number) {
+  return walletTokenFigure(Number.isFinite(value) ? value : 0, "").trim()
 }
 
 export function enteredAmount(value: string, decimals: number) {
@@ -331,12 +337,12 @@ export function UmbrellaSidebar({
         : formatTokenAmount(assetAmount(plan.limit, decimals))
       : tab === "claim"
         ? underlyingRewards
-          ? rewardAmountText(assetAmount(rewardTotal, decimals), symbol)
+          ? rewardAmountText(assetAmount(rewardTotal, decimals))
           : "—"
         : input
   const claimLabel =
     position?.rewards
-      .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals), reward.symbol)} ${reward.symbol}`)
+      .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals))} ${reward.symbol}`)
       .join(", ") || "—"
   const amountLabel = tab === "claim" ? claimLabel : tokenAmount(amount, decimals, market.symbol)
   const movedFigures: TokenFigure[] =

@@ -90,7 +90,8 @@ export function categoryLabel(category: NotificationCategory, t: (key: string) =
 export function translateNotificationText(text: string, t: (key: string) => string): string {
   switch (text) {
     case "Supply confirmed":
-      return t("Supply confirmed")
+    case "Deposit confirmed":
+      return t("Deposit confirmed")
     case "Withdrawal confirmed":
       return t("Withdrawal confirmed")
     case "Position pledged":

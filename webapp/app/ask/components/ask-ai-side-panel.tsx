@@ -146,6 +146,15 @@ export function usePositionSummary() {
   const positions = [...byUsd(debts), ...byUsd(supplies)]
   // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' debt; Loop is each loop's equity.
   const borrowDebts = debts.filter((row) => row.key.startsWith("b:"))
+  // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".
+  // On a chain a loop's NFT sits in its market's Borrow account: that collateral is the Loop row's, not a pledge.
+  const loopCollateral = new Map<string, number>()
+  if (!sandbox)
+    for (const row of loops.rows)
+      loopCollateral.set(row.position.marketSlug, (loopCollateral.get(row.position.marketSlug) ?? 0) + Math.max(0, row.position.collateralValueUsd))
+  const pledged = borrow.groups
+    .flatMap((group) => group.accounts)
+    .filter((block) => block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0) >= DUST_USD)
   const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
   const groups: PositionGroup[] = [
     { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
@@ -153,8 +162,8 @@ export function usePositionSummary() {
     ...(unpledged.pools.length > 0
       ? [{ key: "lps", label: "Unpledged LPs", count: unpledged.pools.length, usd: sum(unpledged.pools.map((pool) => pool.row.valueUsd)) }]
       : []),
-    { key: "lend", label: "Lend", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
-    { key: "borrow", label: "Borrow", count: borrowDebts.length, usd: sum(borrowDebts.map((row) => row.usd)) },
+    { key: "lend", label: "Earn", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
+    { key: "borrow", label: "Borrow", count: pledged.length, usd: sum(borrowDebts.map((row) => row.usd)) },
     {
       key: "loop",
       label: "Loop",
@@ -322,7 +331,7 @@ function SessionPositionContent() {
             <dl className={cn("flex justify-between gap-3", hasDebt && "border-t border-border/50 pt-3")}>
               {[
                 [t("Net value"), figures.netValueUsd],
-                [t("Supplied"), figures.suppliedUsd],
+                [t("Deposited"), figures.suppliedUsd],
                 [t("Borrowed"), figures.borrowedUsd],
               ].map(([label, value]) => (
                 <div key={label as string} className="min-w-0">

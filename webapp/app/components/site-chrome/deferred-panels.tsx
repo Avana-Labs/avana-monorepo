@@ -1,9 +1,16 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type { Address } from "viem"
 import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
+import { whenPageIdle } from "@/app/components/deferred-render"
+import { preloadedComponent } from "@/app/components/preloaded-component"
+import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useAppSettings } from "@/app/lib/settings/app-settings"
+import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { IconTrigger } from "./chrome-triggers"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
 
@@ -49,10 +56,8 @@ function IconPlaceholder({
   )
 }
 
-const Language = dynamic(loadLanguage, {
-  ssr: false,
-  loading: () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />,
-})
+// Language and Settings also download once the page is idle (a phone has no hover), so the first tap opens them at once.
+const Language = preloadedComponent(loadLanguage, () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />)
 
 export function DeferredLanguageMenu() {
   const { t } = useTranslation()
@@ -63,19 +68,39 @@ export function DeferredLanguageMenu() {
       label={t("Language")}
       icon={<GlobeOutline className="size-[18px]" />}
       onClick={() => setRequested(true)}
-      onIntent={() => void loadLanguage()}
+      onIntent={() => void Language.preload().catch(() => undefined)}
     />
   )
 }
 
-const SettingsPanel = dynamic(loadSettings, {
-  ssr: false,
-  loading: () => <IconPlaceholder label="" icon={<Settings className="size-[18px]" />} />,
-})
+const SettingsPanel = preloadedComponent(loadSettings, () => <IconPlaceholder label="" icon={<Settings className="size-[18px]" />} />)
+
+/** How long after the page's load the idle read of the router approvals may wait at most. */
+const APPROVALS_IDLE_TIMEOUT_MS = 4000
+
+/**
+ * Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per
+ * token off), so the list is there when Settings opens. The read is kept per wallet and network for the session.
+ */
+function useIdleRouterApprovals() {
+  const { authedWallet, isSignedIn } = useSiweAuth()
+  const { oneApprovalPerToken } = useAppSettings()
+  const chainId = chainIds()[useActiveChainKey()]
+  const wallet = isSignedIn && !oneApprovalPerToken ? (authedWallet as Address | null) : null
+  useEffect(() => {
+    if (!wallet) return
+    return whenPageIdle(() => {
+      void import("@/app/lib/routers/router-approvals-cache")
+        .then((cache) => cache.loadRouterApprovals(wallet, chainId))
+        .catch(() => undefined)
+    }, APPROVALS_IDLE_TIMEOUT_MS)
+  }, [chainId, wallet])
+}
 
 export function DeferredSettingsMenu() {
   const { t } = useTranslation()
   const [requested, setRequested] = useState(false)
+  useIdleRouterApprovals()
   if (requested) return <SettingsPanel initialOpen />
   return (
     <IconPlaceholder
@@ -83,7 +108,7 @@ export function DeferredSettingsMenu() {
       name="settings"
       icon={<Settings className="size-[18px]" />}
       onClick={() => setRequested(true)}
-      onIntent={() => void loadSettings()}
+      onIntent={() => void SettingsPanel.preload().catch(() => undefined)}
     />
   )
 }

@@ -86,7 +86,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
     </TransactAccessContext.Provider>,
   )
   const cta = screen.getByTestId("action-footer-primary")
-  expect(cta).toHaveTextContent("Enter the testnet")
+  expect(cta).toHaveTextContent("Connect wallet")
   // A guest has no wallet: no balance line, never "Balance: 0".
   expect(screen.queryByText(/Balance:/)).toBeNull()
   expect(cta).toHaveAttribute("href", "/portfolio")

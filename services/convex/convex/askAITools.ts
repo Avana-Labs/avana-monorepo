@@ -19,6 +19,7 @@ import {
   sandboxSimulationUnavailable,
   sandboxStress,
   withoutChainMarkets,
+  MARKET_ROWS_MAX,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
@@ -424,7 +425,8 @@ export function marketsForQuestion<T extends RankedMarket>(
       .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wants.borrow) }))
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map(({ market }) => market)
-      .slice(0, limit)
+      // Every named row is listed (the limit cuts only the unnamed fallback): "USDC rates" listed 5 of the USDC Spokes.
+      .slice(0, Math.max(limit, MARKET_ROWS_MAX))
   }
   if (!wants.borrow && !wants.yield) return []
   const rate = (market: T) => positiveRate(wants.borrow ? market.borrowAprPct : market.supplyApyPct)

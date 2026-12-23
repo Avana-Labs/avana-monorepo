@@ -8,8 +8,11 @@ import { cn } from "@/lib/utils"
 
 export type WalletControlSize = "mobile" | "desktop"
 
-/** The pre-connect label: "Connect" in the compact desktop header, "Get Started" on phones. Looked up, then translated. */
-export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Connect" }
+/**
+ * The pre-connect label, one for the connect step everywhere (header, forms, empty states): "Connect wallet". It read
+ * "Connect", "Get Started" and "Enter the testnet" for the same click (Fable, 22 Dec). Looked up, then translated.
+ */
+export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Connect wallet", desktop: "Connect wallet" }
 
 /**
  * The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the

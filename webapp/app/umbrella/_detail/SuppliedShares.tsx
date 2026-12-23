@@ -39,10 +39,10 @@ export function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
     <div className="rounded-radius-xl bg-field-bottom px-4 py-3" data-testid="umbrella-supplied-shares">
       <div className="flex items-center justify-between gap-3">
         <span className={cn("inline-flex items-center gap-1.5", STAT_LABEL_CLASS)}>
-          {t("Supplied, not staked")}
+          {t("Deposited, not staked")}
           <ActionMetricHelp
             text={t("Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.")}
-            topic={t("Supplied, not staked")}
+            topic={t("Deposited, not staked")}
           />
         </span>
         <span className={LIST_TEXT_NUMERIC_CLASS}>{tokenFigure(idle, market.decimals, market.symbol)}</span>

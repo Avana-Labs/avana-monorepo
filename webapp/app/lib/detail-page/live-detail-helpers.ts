@@ -83,6 +83,14 @@ type DetailContentOverlayOptions = {
   clearWhenMissing?: boolean
 }
 
+/**
+ * The Earn FAQs seeded from the old template ("What is supplying USDC?"): Earn says Deposit now, so the page keeps its
+ * own template's FAQs (`buildLendFaqs`) instead. A listing's own FAQs are kept.
+ */
+function isLegacyLendFaqs(faqs: ReadonlyArray<FaqEntry>): boolean {
+  return faqs.some((faq) => /^What is supplying /.test(faq.question))
+}
+
 /** Prefer Convex editorial content (About + FAQs); keep any base-only about fields. */
 export function applyDetailContentOverlay<T extends DetailWithContent>(
   detail: T,
@@ -120,6 +128,6 @@ export function applyDetailContentOverlay<T extends DetailWithContent>(
           ? { parameters: detail.about.governanceParameters?.parameters ?? [], changelog: [...changelog] }
           : detail.about.governanceParameters,
     },
-    faqs: content.faqs.length > 0 ? [...content.faqs] : detail.faqs,
+    faqs: content.faqs.length > 0 && !isLegacyLendFaqs(content.faqs) ? [...content.faqs] : detail.faqs,
   } as T
 }

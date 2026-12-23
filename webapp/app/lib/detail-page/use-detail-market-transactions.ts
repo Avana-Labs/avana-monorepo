@@ -33,6 +33,7 @@ export function useDetailMarketTransactions({
   sessionRows = [],
   limit = 25,
   mapConvexRow,
+  keepSeedRows = false,
 }: {
   scope: Scope
   slug: string | undefined
@@ -40,6 +41,11 @@ export function useDetailMarketTransactions({
   sessionRows?: DetailTransactionRow[]
   limit?: number
   mapConvexRow: (row: ConvexDetailTx) => DetailTransactionRow
+  /**
+   * The seed rows are a feed of their own, listed with the market's indexed rows rather than in their place (a Loop
+   * market's executions beside its pool's pledges and borrows). An indexed row of an execution's transaction gives way.
+   */
+  keepSeedRows?: boolean
 }) {
   // Everyone's activity on the market, the same for every visitor: from the CDN, a minute a copy (edge-queries.ts).
   const convexRows = useFastQuery(api.markets.getRecentTransactions, slug ? { scope, slug, limit } : "skip")
@@ -51,9 +57,14 @@ export function useDetailMarketTransactions({
     // The query already returns all users' activity when it exists and
     // seeded walletEvents only as a fallback, so map whatever it chose.
     const fromConvex = convexRows.map(mapConvexRow)
+    if (keepSeedRows) {
+      const seedHashes = new Set(seedRows.flatMap((row) => (row.txHash ? [row.txHash.toLowerCase()] : [])))
+      const others = fromConvex.filter((row) => !row.txHash || !seedHashes.has(row.txHash.toLowerCase()))
+      return mergeTransactionRows(sessionRows, others, seedRows, limit)
+    }
     if (fromConvex.length > 0) {
       return mergeTransactionRows(sessionRows, fromConvex, [], limit)
     }
     return mergeTransactionRows(sessionRows, [], seedRows, limit)
-  }, [convexRows, limit, mapConvexRow, seedRows, sessionRows])
+  }, [convexRows, keepSeedRows, limit, mapConvexRow, seedRows, sessionRows])
 }

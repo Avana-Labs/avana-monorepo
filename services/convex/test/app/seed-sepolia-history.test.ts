@@ -287,6 +287,66 @@ describe("a market nobody used at first (S7-100)", () => {
     await t.action(internal.seed.sepoliaHistory.remove, { chainId: CHAIN })
     expect(await allRows(t)).toEqual(real)
   })
+
+  // Fable, 22 Dec: the day the seeded days join the real ones keeps that day's first sample, from before the market was
+  // used, so every chart fell to about $0 for that one day. The day reads its first hour, seeded like the days before.
+  test("the day it joins the real samples runs on from the seeded days, never near zero", async () => {
+    const { t } = await withEmptyStart()
+    const today = dayOf(NOW)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("series", {
+        chainId: CHAIN,
+        scopeKind: "market",
+        scopeKey: MARKET_KEY,
+        resolution: "day",
+        bucketStart: today,
+        source: "live",
+        blockNumber: "100",
+        values: { suppliedUnits: "0", acceptedPrice: MARKET.acceptedPrice, suppliedUsd8: "0", debtUsd8: "0", borrowers: "0" },
+      })
+    })
+    await seedAll(t)
+    vi.setSystemTime((NOW + D) * 1000)
+    try {
+      const series = await t.query(api.markets.getPoolHeroSeries, { slug: "sepolia-market-1-1", metric: "tvl", range: "1W" })
+      const joinDay = series!.points.find((p) => p.t === new Date(today * 1000).toISOString().slice(0, 10))
+      expect(joinDay).toBeDefined()
+      expect(joinDay!.v).toBeGreaterThan((Number(BigInt(MARKET.suppliedUsd8)) / 1e8) * 0.5)
+    } finally {
+      vi.setSystemTime(NOW * 1000)
+    }
+  })
+
+  // Reviewer, 22 Dec: the band markets relisted on 21 Dec have seeded days and a real day bucket from before their
+  // pledges, but no hour at the day's start (their first hour is 07:00), so the pool and Loop charts dipped for a day.
+  test("a relisted band whose hours start later that day reads its first hour, not the empty day bucket", async () => {
+    const t = await setup()
+    const today = dayOf(NOW)
+    const row = (resolution: "hour" | "day", bucketStart: number, full: boolean, seeded: boolean) => ({
+      chainId: CHAIN,
+      scopeKind: "market",
+      scopeKey: MARKET_KEY,
+      resolution,
+      bucketStart,
+      source: "live" as const,
+      blockNumber: seeded ? "0" : "100",
+      values: { suppliedUnits: full ? MARKET.suppliedUnits : "0", acceptedPrice: MARKET.acceptedPrice, suppliedUsd8: full ? MARKET.suppliedUsd8 : "0", debtUsd8: "0", borrowers: "0" },
+      ...(seeded ? { seeded: true } : {}),
+    })
+    await t.run(async (ctx) => {
+      for (let d = 3; d >= 1; d--) await ctx.db.insert("series", row("day", today - d * D, true, true))
+      await ctx.db.insert("series", row("day", today, false, false))
+      await ctx.db.insert("series", row("hour", today + 7 * H, true, false))
+    })
+    vi.setSystemTime((NOW + D) * 1000)
+    try {
+      const series = await t.query(api.markets.getPoolHeroSeries, { slug: "sepolia-market-1-1", metric: "tvl", range: "1W" })
+      const joinDay = series!.points.find((p) => p.t === new Date(today * 1000).toISOString().slice(0, 10))
+      expect(joinDay!.v).toBeCloseTo(Number(BigInt(MARKET.suppliedUsd8)) / 1e8, 2)
+    } finally {
+      vi.setSystemTime(NOW * 1000)
+    }
+  })
 })
 
 describe("the switch", () => {

@@ -71,6 +71,10 @@ type ActionConfigureStageProps = {
   multiplierMax?: number
   multiplierStep?: number
   multiplierLabel?: string
+  /** "Max N×" at the ruler's end (`ActionLeverageRuler` showMax). */
+  multiplierShowMax?: boolean
+  /** Phones: the main button sits in the one bar pinned to the screen's bottom, not under the form. */
+  pinPhoneButton?: boolean
   multiplierValueSuffix?: string
   multiplierSubvalue?: string
   /** The range is not read yet: the slider holds its place, at rest. */
@@ -113,6 +117,8 @@ type ActionConfigureStageProps = {
   animateDetails?: boolean
   /** Keep the asset picker interactive even when the amount is read-only (Claim). */
   allowAssetSwitchWhenReadOnly?: boolean
+  /** An LP pair's pill names the pair ("ETH / USDT LP"), also while it switches pairs (`ActionAmountCard`). */
+  showPairName?: boolean
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
@@ -122,6 +128,11 @@ type ActionConfigureStageProps = {
    * is the only text: no status line, no hint under the amount (owner's button design, 8 Dec 2026).
    */
   nextStep?: ActionNextStep | null
+  /**
+   * Why nobody can take this action on the market (a frozen band: "Market frozen"): the main button says it,
+   * disabled, before any wallet step. A translation key.
+   */
+  unavailableReason?: string | null
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
@@ -180,6 +191,7 @@ export function ActionConfigureAmountSection({
   amountUsdLabel,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
+  showPairName,
 }: Pick<
   ActionConfigureStageProps,
   | "verb"
@@ -213,6 +225,7 @@ export function ActionConfigureAmountSection({
   | "assetLabel"
   | "amountUnitLabel"
   | "allowAssetSwitchWhenReadOnly"
+  | "showPairName"
 >) {
   const { exact } = useCurrency()
   const pillLabel = assetLabel ?? assetSymbol ?? preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
@@ -246,6 +259,7 @@ export function ActionConfigureAmountSection({
       assetPickerDisabled={assetPickerDisabled}
       onAssetPickerBlocked={onAssetPickerBlocked}
       allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
+      showPairName={showPairName}
     />
   )
 }
@@ -276,6 +290,8 @@ export function ActionConfigureStage({
   multiplierMax = 20,
   multiplierStep = 0.1,
   multiplierLabel = "Multiplier",
+  multiplierShowMax = false,
+  pinPhoneButton = false,
   multiplierValueSuffix,
   multiplierSubvalue,
   multiplierPending = false,
@@ -303,8 +319,10 @@ export function ActionConfigureStage({
   displayAmount,
   detailsSlot,
   allowAssetSwitchWhenReadOnly = false,
+  showPairName = false,
   emptyReason,
   nextStep,
+  unavailableReason,
   amountRequired,
   belowAmountSlot,
   networkCost,
@@ -381,6 +399,7 @@ export function ActionConfigureStage({
   const risky = Boolean(shownPreview?.allowed && !shownPreview.risk?.about && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
   // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
   const buttonState = mainButtonState({
+    unavailable: unavailableReason ?? null,
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
     wrongNetwork: null,
     working: isPending,
@@ -417,7 +436,7 @@ export function ActionConfigureStage({
   // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always (Josue,
   // 22 Dec): the fee is $0.00 until there is an amount to take it from.
   const restingCostRows: ActionMetricRow[] = [
-    { id: "summary-fee", label: "Avana Platform Fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
+    { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
     ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE
       ? [{ id: "summary-network-cost", label: "Network cost", value: networkCostLabel, tooltip: ACTION_INFO_TOOLTIPS.networkCost }]
       : []),
@@ -464,6 +483,7 @@ export function ActionConfigureStage({
           amountUsdLabel={amountUsdLabel}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
+          showPairName={showPairName}
             />
       ) : null}
 
@@ -478,6 +498,7 @@ export function ActionConfigureStage({
             max={multiplierMax}
             step={multiplierStep}
             label={multiplierLabel}
+            showMax={multiplierShowMax}
             valueSuffix={multiplierValueSuffix}
             subvalue={multiplierSubvalue}
             pending={multiplierPending}
@@ -495,6 +516,7 @@ export function ActionConfigureStage({
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }
           sticky={!(homeLayout || singlePrimaryCta)}
+          pinPhone={pinPhoneButton && !(homeLayout || singlePrimaryCta)}
         />
       ) : null}
 
@@ -504,6 +526,10 @@ export function ActionConfigureStage({
         <div className="min-h-5">
           {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
         </div>
+      ) : null}
+      {/* The phone's pinned bar covers the screen's last strip: the form ends above it. */}
+      {pinPhoneButton && !(homeLayout || singlePrimaryCta) && isConfigureVisibleStage(stage) ? (
+        <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

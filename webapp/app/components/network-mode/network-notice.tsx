@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -20,7 +20,8 @@ export function networkNoticeText(mode: NetworkModeId, t: (key: string) => strin
 }
 
 // Whether the notice is showing. It starts shown, so every page load (and the server render) carries it;
-// a network switch that lands shows it again, and its close button or Escape hides it. Only the browser
+// a network switch that lands shows it again, and its close button hides it (Escape never does: it only closes an
+// open panel). Only the browser
 // changes this value, so the server always renders the page-load state.
 let noticeVisible = true
 const noticeListeners = new Set<() => void>()
@@ -59,7 +60,7 @@ function useNetworkNoticeVisible(): boolean {
 /**
  * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
  * no real value." A slim strip in the page flow under the header, so it takes its own space and never
- * covers a heading, breadcrumb or button. Its close button (or Escape) dismisses it; a tap elsewhere
+ * covers a heading, breadcrumb or button. Only its close button dismisses it; Escape and a tap elsewhere
  * does not, since the strip leaving would move the page under that tap.
  */
 export function NetworkNotice({
@@ -74,24 +75,6 @@ export function NetworkNotice({
 }) {
   const { t } = useTranslation()
   const text = networkNoticeText(mode, t)
-
-  useEffect(() => {
-    if (!text) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      // Escape closes whatever is open (Settings, the language menu, the account panel, search, a picker), not the
-      // strip under it. Radix layers mark the Escape they used with preventDefault before they unmount, so by the time
-      // it reaches the window their element may already be gone; the selector catches layers that do not.
-      if (event.defaultPrevented) return
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]')) return
-      // Escape in a text field clears or leaves the field.
-      const focused = document.activeElement
-      if (focused instanceof HTMLElement && focused.closest('input, textarea, select, [contenteditable="true"], [role="combobox"]')) return
-      onDismiss()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onDismiss, text])
 
   if (!text) return null
   return (

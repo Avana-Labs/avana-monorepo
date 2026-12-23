@@ -14,6 +14,7 @@ import {
   useLendSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
+import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -88,17 +89,22 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
     // Not shown yet: every asset of every pool (thousands) would be listed again for each part that arrives.
     if (loading) return out
     const tokens = new Map(holdings.map((holding) => [heldSymbolKey(holding.symbol), holding]))
-    const lpPairs = new Map<string, string>()
+    const lpPairs = new Map<string, { pair: string; symbols: string[] }>()
 
     if (borrow) {
       const account = borrow.state.accounts[walletId]
+      // Each asset at the APY the Borrow list shows for it (22 Dec review: the card read WETH "2.21% Borrow APR" while
+      // Borrow showed 1.94% APY), from the list's own rows and `borrowApyFigures`.
+      const listApy = new Map(
+        (borrow.borrowableAssets ?? []).map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).apyPct]),
+      )
       for (const pool of borrow.marketSummaries) {
         const symbols = pool.visuals.map((visual) => visual.symbol)
         const pair = pairName(symbols)
         const lpHeld =
           (account?.walletLpBalancesUsd6[pool.id] ?? 0n) > 0n ||
           (account?.collateralPositions.some((position) => position.marketId === pool.id) ?? false)
-        if (lpHeld) lpPairs.set(pairKey(symbols), pair)
+        if (lpHeld) lpPairs.set(pairKey(symbols), { pair, symbols })
         const held: ForYouHeld | undefined = lpHeld ? { kind: "lp", pair } : undefined
         let assets: ReturnType<typeof borrow.getBorrowableAssetsForMarket> = []
         try {
@@ -113,12 +119,30 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
             assetId: asset.id,
             name: asset.symbol,
             iconSymbols: [asset.symbol],
-            ratePct: asset.borrowApr,
+            ratePct: listApy.get(asset.id) ?? borrowApyFigures(asset.borrowApr).apyPct,
             tvlUsd: pool.tvlUsd,
             ...(held ? { held } : {}),
           })
         }
       }
+    }
+
+    // Lend: each token the wallet holds at the rate Earn's "Available to deposit" quotes for it, so the card offers the
+    // best deposit for a held token (it promoted EURC 2.61% over the wallet's GHO 5.18% and USDC 4.80%: the rail's
+    // market for a symbol is not always the one Earn deposits into).
+    const heldLend = new Set<string>()
+    for (const token of depositable) {
+      heldLend.add(heldSymbolKey(token.symbol))
+      const hotMarket = hot.markets.find((market) => market.product === "lend" && market.id === token.marketId)
+      out.push({
+        product: "lend",
+        marketId: token.marketId,
+        name: token.symbol,
+        iconSymbols: [token.symbol],
+        ratePct: token.apyPct,
+        tvlUsd: hotMarket?.tvlUsd ?? 0,
+        held: { kind: "token", symbol: token.symbol, balance: token.balance },
+      })
     }
 
     for (const market of hot.markets) {
@@ -139,8 +163,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
       const symbols = market.iconSymbols?.length ? market.iconSymbols : [market.name]
       let held: ForYouHeld | undefined
       if (product === "lend") {
-        const token =
-          depositable.find((entry) => entry.marketId === market.id) ?? tokens.get(heldSymbolKey(market.name))
+        // A token the wallet holds is offered above, at Earn's own market and rate.
+        if (heldLend.has(heldSymbolKey(market.name))) continue
+        const token = tokens.get(heldSymbolKey(market.name))
         if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       } else {
         // Loop: the pair's LP, held or pledged, else the larger of the pair's tokens the wallet holds.
@@ -151,9 +176,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
             return holding ? [holding] : []
           })
           .sort((left, right) => right.valueUsd - left.valueUsd)[0]
-        // The LP the wallet holds, by its own name: the market is "ETH/USDT", the wallet's LP "WETH/USDT", and the card
-        // read "Your ETH/USDT LP" for an LP the wallet does not hold.
-        if (lp) held = { kind: "lp", pair: lp }
+        // The card keeps the market's own name ("ETH / USDT", as Hot markets, Loop and Ask AI name it); the wallet's LP
+        // is named only in the reason line ("Your WETH/USDT LP"), 22 Dec review.
+        if (lp) held = { kind: "lp", pair: lp.pair }
         else if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       }
       out.push({
@@ -320,12 +345,12 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
           : t("Highest APY")
   const copy: Record<ForYouProduct, () => Omit<OfferCopy, "reason">> = {
     lend: () => ({
-      label: t("Supply APY"),
+      label: t("Deposit APY"),
       action: t("Deposit"),
       href: actionPagePath("lend", "deposit", { market: offer.marketId, return: RETURN_HREF }),
     }),
     borrow: () => ({
-      label: t("Borrow APR"),
+      label: t("Borrow APY"),
       action: t("Borrow"),
       href: actionPagePath("borrow", "borrow", {
         market: offer.marketId,

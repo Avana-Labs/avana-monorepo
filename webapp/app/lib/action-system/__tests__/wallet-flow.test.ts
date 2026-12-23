@@ -8,22 +8,22 @@ const gho = (amount: number) => ({ symbol: "GHO", amount, usd: amount })
 describe("walletFlowUi", () => {
   it("puts a deposit's fee on top of what is sent", () => {
     const ui = walletFlowUi({ sends: [usdc(1_000)], fees: [usdc(1)] })
-    expect(ui.walletSends).toBe("1,001 USDC")
+    expect(ui.walletSends).toBe("1,001.00 USDC")
     expect(ui.walletReceives).toBeUndefined()
-    expect(ui.platformFeeTokens).toBe("1 USDC")
-    expect(ui.platformFeeLabel).toBe("1 USDC ($1.00)")
+    expect(ui.platformFeeTokens).toBe("1.00 USDC")
+    expect(ui.platformFeeLabel).toBe("1.00 USDC ($1.00)")
   })
 
   it("takes a borrow's or a withdrawal's fee out of what arrives", () => {
-    expect(walletFlowUi({ receives: [usdc(1_000)], fees: [usdc(1)] }).walletReceives).toBe("999 USDC")
-    expect(walletFlowUi({ receives: [usdc(200)], fees: [usdc(0.2)] }).walletReceives).toBe("199.8 USDC")
+    expect(walletFlowUi({ receives: [usdc(1_000)], fees: [usdc(1)] }).walletReceives).toBe("999.00 USDC")
+    expect(walletFlowUi({ receives: [usdc(200)], fees: [usdc(0.2)] }).walletReceives).toBe("199.80 USDC")
   })
 
   it("nets both fees of a borrow that pledges first, and names the LP that leaves", () => {
     const ui = walletFlowUi({ lpSent: "WETH / USDC", receives: [gho(1_000)], fees: [gho(2), gho(1)] })
     expect(ui.walletSends).toBe("WETH / USDC LP")
-    expect(ui.walletReceives).toBe("997 GHO")
-    expect(ui.platformFeeTokens).toBe("3 GHO")
+    expect(ui.walletReceives).toBe("997.00 GHO")
+    expect(ui.platformFeeTokens).toBe("3.00 GHO")
   })
 
   it("gives a closed loop its LP and what is left over; a fee paid from the wallet alone is no You send row", () => {
@@ -40,8 +40,9 @@ describe("walletFlowUi", () => {
     expect(feeUsdLabel(0)).toBe("$0.00")
   })
 
-  it("writes one figure per size: four decimals, six under a hundredth", () => {
-    expect(tokenFigure(0.999999, "USDC")).toBe("1 USDC")
+  it("writes one figure per size: two decimals, six under a hundredth (22 Dec review)", () => {
+    expect(tokenFigure(0.999999, "USDC")).toBe("1.00 USDC")
+    expect(tokenFigure(54.6037, "USDT")).toBe("54.60 USDT")
     expect(tokenFigure(0.000712, "ETH")).toBe("0.000712 ETH")
   })
 })

@@ -21,6 +21,8 @@ export function GuestOnboardingFlow() {
       <TestnetWelcome
         mode={mode}
         signing={signing}
+        // The guest's click connects first: one label for that step everywhere (Fable, 22 Dec).
+        enterLabel="Connect wallet"
         onEnter={() => {
           markEnterTestnetIntent()
           getStarted()

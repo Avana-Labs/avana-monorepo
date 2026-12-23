@@ -81,7 +81,7 @@ export type ActionPreviewUi = {
   balanceValue: string
   maxAmount: number | null
   metrics: ActionMetricRow[]
-  /** The "Avana Platform Fee" row: every front-end fee the action pays, in its token and in dollars. */
+  /** The "Avana fee" row: every front-end fee the action pays, in its token and in dollars. */
   platformFeeLabel: string
   /** The same fee apart, for the receipt: its tokens ("1 DAI") and its dollars. */
   platformFeeTokens?: string
@@ -134,7 +134,7 @@ export type ActionSuccessUi = {
     rateLabel: string
     rateValue: string
     marketValue: string
-    /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana Platform Fee" row. */
+    /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana fee" row. */
     platformFeeUsd?: number
     /** That fee in its token ("1 DAI"), and what the wallet sent and received. */
     platformFeeTokens?: string

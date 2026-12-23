@@ -4,6 +4,24 @@ import { useId } from "react"
 import type { LanguageCode } from "./display-preferences"
 import { CurrencyFlag } from "./currency-flag"
 
+/** Each language in its own name, so a reader finds theirs whatever the page's language is (header and phone menu). */
+export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
+  EN: "English",
+  ZH: "中文",
+  ES: "Español",
+  AR: "العربية",
+  DE: "Deutsch",
+  HI: "हिन्दी",
+  TR: "Türkçe",
+  NL: "Nederlands",
+  FR: "Français",
+  ID: "Bahasa Indonesia",
+  JA: "日本語",
+  KO: "한국어",
+  PT: "Português",
+  RU: "Русский",
+}
+
 /**
  * A language's flag, round like the currency flags (Josue, 22 Dec: English shows the US flag). Languages whose country
  * already has a currency flag reuse it; the others are drawn here. Drawn, not emoji: Windows shows emoji flags as letters.

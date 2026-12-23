@@ -322,28 +322,31 @@ export function RewardsQuestSection({
         ) : (
           <span />
         )}
+        {/* From 1024px the cards wrap into a grid, so there is nothing to scroll (no sideways scroll or arrows on desktop). */}
         {canPrev || canNext ? (
-          <CarouselArrowButtons
-            canPrev={canPrev}
-            canNext={canNext}
-            onPrev={() => scrollByCard(-1)}
-            onNext={() => scrollByCard(1)}
-            prevLabel={t("Previous rewards")}
-            nextLabel={t("Next rewards")}
-          />
+          <div className="lg:hidden">
+            <CarouselArrowButtons
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={() => scrollByCard(-1)}
+              onNext={() => scrollByCard(1)}
+              prevLabel={t("Previous rewards")}
+              nextLabel={t("Next rewards")}
+            />
+          </div>
         ) : null}
       </div>
       <div className="overflow-hidden">
         <div
           ref={scrollerRef}
-          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden lg:snap-none lg:overflow-visible"
         >
-          <ul className="flex w-full gap-3">
+          <ul className="flex w-full gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-4">
             {quests.map((quest, index) => (
               <li
                 key={quest.id}
                 data-carousel-card
-                className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]"
+                className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-auto lg:min-w-0"
               >
                 <AvanaQuestCard quest={quest} inView={index < CARDS_IN_VIEW} onTaskAction={onTaskAction} variant={variant} />
               </li>

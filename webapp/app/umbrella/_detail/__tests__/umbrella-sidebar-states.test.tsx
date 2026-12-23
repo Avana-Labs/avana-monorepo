@@ -185,7 +185,8 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  // SQ16: Claim shows what it claims, in cents for a stablecoin, and Review repeats it.
+  // SQ16: Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
+  // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023 (22 Dec review).
   it("shows the claimable rewards on Claim and in its review", () => {
     const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }
     renderSidebar(session([entry({ position: position({ rewards: [reward] }) })]), { tab: "claim" })
@@ -259,10 +260,10 @@ describe("Umbrella action card states", () => {
 
   // The window's capture (2 Dec 2026): a guest saw "Can't load market data right now." where "Enter the testnet" goes.
   it.each<TransactAccess>(["guest", "needs-onboarding"])(
-    "gives a %s Enter the testnet even when the reserve can't be read",
+    "gives a %s the access button even when the reserve can't be read",
     (access) => {
       renderSidebar(session([entry({ market: undefined, marketError: true })], { account: undefined }), { access })
-      expect(mainButton()).toHaveTextContent("Enter the testnet")
+      expect(mainButton()).toHaveTextContent(access === "guest" ? "Connect wallet" : "Enter the testnet")
       expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
@@ -270,7 +271,7 @@ describe("Umbrella action card states", () => {
 
   it("gives a guest the access button instead of the action", () => {
     renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
-    expect(mainButton()).toHaveTextContent("Enter the testnet")
+    expect(mainButton()).toHaveTextContent("Connect wallet")
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
   })

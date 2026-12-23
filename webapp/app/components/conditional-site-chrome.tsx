@@ -9,7 +9,7 @@ import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
 import { NetworkNotConnected, routeNeedsDeployment } from "@/app/components/network-mode/network-not-connected"
-import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
+import { CompactFooter, DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 // Out of first-load JS too: it reads the wallet's digest and paints only when a position is close to liquidation.
 const CriticalMomentBanner = dynamic(
   () => import("@/app/components/site-chrome/critical-moment-banner").then((mod) => mod.CriticalMomentBanner),
@@ -85,6 +85,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       >
         {unconnected && routeNeedsDeployment(pathname) ? <NetworkNotConnected mode={unconnected} /> : children}
       </div>
+      {/* Below lg the same links sit at the page's end; focused routes keep their own full-screen chrome there. */}
+      {isActionRoute ? null : <CompactFooter />}
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
       {/* Outside the page tree, so it outlives the onboarding page and a network switch. */}

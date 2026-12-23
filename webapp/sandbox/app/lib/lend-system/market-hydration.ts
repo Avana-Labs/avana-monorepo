@@ -20,6 +20,8 @@ export type LendConvexSnapshot = {
   availableUsd: number
   utilizationPct: number
   supplyApyPct: number
+  /** The part of `supplyApyPct` borrowers' collateral risk premiums pay (the ledger's green "+X%"). */
+  riskPremiumApyPct?: number
 }
 
 /**
@@ -48,6 +50,8 @@ export function mergeConvexLendSnapshots(
       Number.isFinite(snap.priceUpdatedAt)
     const price = hasLivePrice ? snap.assetPriceUsd! : existing.assetPriceUsd || 1
     const supplyApy = snap.supplyApyPct / 100
+    const riskPremiumApy =
+      snap.riskPremiumApyPct !== undefined && Number.isFinite(snap.riskPremiumApyPct) ? snap.riskPremiumApyPct / 100 : undefined
     let rewardsApy: number
     if (snap.rewardsApyPct !== undefined && Number.isFinite(snap.rewardsApyPct)) {
       rewardsApy = snap.rewardsApyPct / 100
@@ -83,6 +87,7 @@ export function mergeConvexLendSnapshots(
       availableLiquidity: snap.availableUsd / price,
       utilization: snap.utilizationPct / 100,
       supplyApy,
+      ...(riskPremiumApy !== undefined ? { riskPremiumApy } : {}),
       rewardsApy,
       reserveFactor,
       totalApy: supplyApy + rewardsApy,
@@ -101,6 +106,7 @@ export function mergeConvexLendSnapshots(
       existing.availableLiquidity === next.availableLiquidity &&
       existing.utilization === next.utilization &&
       existing.supplyApy === next.supplyApy &&
+      existing.riskPremiumApy === next.riskPremiumApy &&
       existing.rewardsApy === next.rewardsApy &&
       existing.reserveFactor === next.reserveFactor &&
       existing.totalApy === next.totalApy &&

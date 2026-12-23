@@ -39,8 +39,17 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
  */
 const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
-/** A value column: its header and its width (px, padding included) from md. */
-export type LpTableColumn = { id: string; label: ReactNode; px: number }
+/**
+ * A value column: its header and its width (px, padding included) from md. `wideOnly` columns give way between lg and
+ * xl, where the rail beside the table leaves the Asset column too little room for a fourth figure.
+ */
+export type LpTableColumn = { id: string; label: ReactNode; px: number; wideOnly?: boolean }
+
+/** The table's columns, so each row's cell can give way where its column does. */
+const LpColumnsContext = createContext<readonly LpTableColumn[]>([])
+
+/** The class of a `wideOnly` column's col, header and cells. */
+const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
 /**
  * The row buttons' column: a table chip (88px) and, on an account, its 32px "more" button and the 32px chevron, then
@@ -74,11 +83,12 @@ export function LpTable({
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
   return (
     <LpExpandAllContext.Provider value={expandAll}>
+    <LpColumnsContext.Provider value={columns}>
     <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
         <col />
         {columns.map((column) => (
-          <col key={column.id} style={{ width: column.px }} />
+          <col key={column.id} style={{ width: column.px }} className={cn(column.wideOnly && WIDE_ONLY_CLASS)} />
         ))}
         <col style={{ width: actionPx }} />
       </colgroup>
@@ -86,7 +96,7 @@ export function LpTable({
         <tr className={TABLE_HEADER_ROW_CLASS}>
           <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-4 pr-3")}>{assetLabel ?? t("Asset")}</th>
           {columns.map((column) => (
-            <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3")}>
+            <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3", column.wideOnly && WIDE_ONLY_CLASS)}>
               {column.label}
             </th>
           ))}
@@ -109,14 +119,16 @@ export function LpTable({
       </thead>
       <tbody className="max-md:block">{children}</tbody>
     </table>
+    </LpColumnsContext.Provider>
     </LpExpandAllContext.Provider>
   )
 }
 
 /**
- * An LP's two lines, never cut: the pair alone ("WETH / WBTC / USDC"), then its venue's 16px logo and the pool's kind
+ * An LP's two lines: the pair alone ("WETH / WBTC / USDC"), then its venue's 16px logo and the pool's kind
  * ("v4 · 0.01% fee tier", "80/20 weighted", "Stable pool", "Blue-chip loop"). Each stays on one line; the table sizes
- * its columns so the longest real pair fits.
+ * its columns so the longest real pair fits, and where the rail leaves it less (1024, lg with the rail) a line ends in an
+ * ellipsis rather than running under the next column ("USDC / USDT$38,505.36", 22 Dec review).
  */
 export function LpAssetCell({
   icon,
@@ -132,11 +144,11 @@ export function LpAssetCell({
   return (
     <span className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS)} data-testid="portfolio2-lp-asset">
       <span className="flex shrink-0 items-center">{icon}</span>
-      <span className="min-w-0">
-        <span className={cn("block whitespace-nowrap", TABLE_CELL_CLASS)}>{pair}</span>
-        <span className={cn("flex items-center gap-1.5 whitespace-nowrap", TABLE_CAPTION_CLASS)}>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block truncate", TABLE_CELL_CLASS)}>{pair}</span>
+        <span className={cn("flex min-w-0 items-center gap-1.5 whitespace-nowrap", TABLE_CAPTION_CLASS)}>
           <VenueIcon venue={venue} size="sm" />
-          {detail ? <span>{detail}</span> : null}
+          {detail ? <span className="min-w-0 truncate">{detail}</span> : null}
         </span>
       </span>
     </span>
@@ -209,6 +221,7 @@ export function LpTableRow({
   const expandable = card != null
   const toggle = () => setOpen((value) => !value)
   const expandAll = useContext(LpExpandAllContext)
+  const columns = useContext(LpColumnsContext)
   useEffect(() => {
     if (expandAll && expandAll.version > 0) setOpen(expandAll.open)
   }, [expandAll])
@@ -256,7 +269,15 @@ export function LpTableRow({
           )}
         </td>
         {cells.map((cell, index) => (
-          <td key={index} className={cn(VALUE_CELL_PADDING, TABLE_ROW_HOVER_BG, "max-md:order-3 max-md:self-start max-md:p-0")}>
+          <td
+            key={index}
+            className={cn(
+              VALUE_CELL_PADDING,
+              TABLE_ROW_HOVER_BG,
+              "max-md:order-3 max-md:self-start max-md:p-0",
+              columns[index]?.wideOnly && WIDE_ONLY_CLASS,
+            )}
+          >
             {cell}
           </td>
         ))}

@@ -130,9 +130,9 @@ describe("holders.top", () => {
   it("ranks pledged collateral, and a Loop position with its debt and leverage", async () => {
     const t = await seeded();
     const pool = await t.query(api.holders.top, { chainId: 1, scope: "borrowPool", slug: "pool-full" });
-    expect(pool!.rows.map((r) => [r.address, r.amount, r.amountUsd, r.sharePct])).toEqual([
-      [WALLET, "500000", 1_000_000, 50],
-      [LIQUIDATOR, "500000", 1_000_000, 50],
+    expect(pool!.rows.map((r) => [r.address, r.amount, r.amountUsd, r.sharePct, r.leverage, r.debtUsd])).toEqual([
+      [WALLET, "1000000.00", 1_000_000, 50, null, null],
+      [LIQUIDATOR, "1000000.00", 1_000_000, 50, null, null],
     ]);
     const loop = await t.query(api.holders.top, { chainId: 1, scope: "loop", slug: "pool-full", limit: 1 });
     const debtUsd = 500 * (Number(BigInt(reserve.debtPrice)) / 1e8);
@@ -154,6 +154,26 @@ describe("holders.top", () => {
     expect(loop!.rows[0]).toMatchObject({ address: WALLET, amountUsd: 1_000_000 + bandUsd, lastActivityAt: 6_000 });
     expect(loop!.totalUsd).toBe(2_000_000 + bandUsd);
     expect(loop!.rows.map((r) => r.address)).toEqual([WALLET, LIQUIDATOR]);
+  });
+
+  // Reviewer, 22 Dec: a Borrow pool page listed only its slug's own band (3 holders, 11% of Total Pledged), while its
+  // Total Pledged sums every band of the pair's pools on the Spoke, frozen old bands included.
+  it("ranks a Borrow pool page over every band of its pair's pools, frozen bands included, so shares sum to its total", async () => {
+    const t = await seeded();
+    // Another pool of the same pair (its frozen Custom range band) and another pair's market on the same Spoke.
+    const other = { ...market, marketId: "3", kind: "custom-range" as const, slug: "pool-other-fee", pool: `0x${"77".repeat(32)}`, reserveId: "9", vaultToken: B, suppliedUnits: "3000000", acceptedPrice: "100000000", frozen: true };
+    const stranger = { ...market, marketId: "4", slug: "pool-stranger", pool: `0x${"88".repeat(32)}`, tokens: [A, B], reserveId: "10", vaultToken: A, suppliedUnits: "4000000", acceptedPrice: "100000000" };
+    await t.run(async (ctx) => {
+      await ctx.db.insert("markets", other);
+      await ctx.db.insert("markets", stranger);
+      await recordShareLog(ctx, 1, { kind: "AaveSpoke.Supply", address: FIXTURE_U, args: { reserveId: "9", user: A, suppliedShares: "7" }, blockNumber: "20", logIndex: 99, txHash: `0x${"20".padStart(64, "0")}` }, 6_000);
+      await recordShareLog(ctx, 1, { kind: "AaveSpoke.Supply", address: FIXTURE_U, args: { reserveId: "10", user: B, suppliedShares: "7" }, blockNumber: "21", logIndex: 100, txHash: `0x${"21".padStart(64, "0")}` }, 7_000);
+    });
+    const pool = await t.query(api.holders.top, { chainId: 1, scope: "borrowPool", slug: "pool-full" });
+    const otherUsd = Number(other.suppliedUnits) / 10 ** other.vaultDecimals;
+    expect(pool!.totalUsd).toBe(2_000_000 + otherUsd);
+    expect(pool!.rows.map((r) => r.address)).toEqual([WALLET, LIQUIDATOR, A]);
+    expect(pool!.rows.reduce((s, r) => s + r.amountUsd, 0)).toBeCloseTo(pool!.totalUsd, 6);
   });
 
   it("returns null for an unknown page and applies a log once", async () => {

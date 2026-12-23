@@ -96,7 +96,7 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
 
 const ASSET_METRIC_LABELS: Record<AssetChartMetricId, string> = {
   price: "Price",
-  supply: "Total Supplied",
+  supply: "Total Deposited",
   borrow: "Total Borrowed",
   utilization: "Utilization",
   apy: "Borrow APY",

@@ -31,8 +31,8 @@ afterEach(cleanup)
 
 describe("PoolPickerDialog", () => {
   it.each([
-    ["remove", "Select collateral position"],
-    ["repay", "Select debt position"],
+    ["remove", "Select pool"],
+    ["repay", "Select pool"],
   ] as const)("P1-29 closes the %s picker overlay after selection", (mode, title) => {
     const onOpenChange = vi.fn()
     const onSelect = vi.fn()
@@ -90,7 +90,7 @@ describe("PoolPickerDialog", () => {
         rows={[row(), row({ id: "link-weth", name: "LINK / WETH", source: "wallet", valueUsd: 3_000, healthFactor: null })]}
       />,
     )
-    const dialog = screen.getByRole("dialog", { name: "Choose collateral" })
+    const dialog = screen.getByRole("dialog", { name: "Select pool" })
     const text = dialog.textContent ?? ""
     expect(text.indexOf("Pledged positions")).toBeLessThan(text.indexOf("WETH / USDC"))
     expect(text.indexOf("In your wallet")).toBeGreaterThan(text.indexOf("WETH / USDC"))
@@ -168,7 +168,7 @@ describe("PoolPickerDialog", () => {
         ]}
       />,
     )
-    const dialog = screen.getByRole("dialog", { name: "Collect fees" })
+    const dialog = screen.getByRole("dialog", { name: "Select pool" })
     expect(dialog.textContent).not.toContain("Max LTV")
     expect(dialog.textContent).not.toContain("Blue-Chip")
     const uni = within(dialog).getByRole("button", { name: /WETH \/ USDC/ })

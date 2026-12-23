@@ -76,7 +76,7 @@ const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-st
 
 /** An invited friend's first action, by kind; a kind not listed shows its amount only. */
 const INVITEE_ACTION_LABELS: Record<string, string> = {
-  supply: "Supply",
+  supply: "Deposit",
   pledge: "Pledge",
   borrow: "Borrow",
   repay: "Repay",
@@ -482,6 +482,15 @@ export function RewardsPageClient() {
               claimableAmount={rewards?.availablePoints ?? 0}
               claimHref={redeemHref}
               redeemMinPoints={rewards?.redemption.pointsPerStep}
+              // What Redeem AVA gives: it said nothing of it (23 Dec review).
+              redeemNote={
+                rewards
+                  ? t("{points} AVA: {bps} bps off fees for {days} days")
+                      .replace("{points}", formatPointsValue(rewards.redemption.pointsPerStep))
+                      .replace("{bps}", String(rewards.redemption.bpsPerStep))
+                      .replace("{days}", String(rewards.redemption.days))
+                  : undefined
+              }
               variant="hero"
               loading={rewardsLoading}
             />

@@ -141,7 +141,7 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
       const hubKey = `${res.chainId}:${spoke}:${String(args.assetId)}`;
       const target = a(args.spoke);
       const config = args.config as Args;
-      if (res.isLendSpoke(target)) await change("lend", hubKey, "Supply cap", String(config.addCap));
+      if (res.isLendSpoke(target)) await change("lend", hubKey, "Deposit cap", String(config.addCap));
       else {
         const reserveKey = await res.spokeReserveOfHubAsset(target, hubKey);
         if (reserveKey) await change("asset", reserveKey, "Draw cap", String(config.drawCap));
@@ -157,11 +157,16 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
       const reserveId = String(args.reserveId);
       const config = args.config as Args;
       const market = await res.marketOfCollateralReserve(spoke, reserveId);
-      if (market) await change("pool", market, "Collateral risk", `${Number(config.collateralRisk) / 100}%`);
-      else if (res.isLendSpoke(spoke)) {
+      if (market) {
+        await change("pool", market, "Collateral risk", `${Number(config.collateralRisk) / 100}%`);
+        // A band's freeze, pause or unfreeze (an old band frozen after a relist), against "active" as it was listed.
+        const status = reserveFlags(config);
+        const previous = (await res.previous("pool", market, "Reserve status")) ?? "active";
+        if (previous !== status) changes.push({ scope: "pool", key: market, parameter: "Reserve status", previous, current: status });
+      } else if (res.isLendSpoke(spoke)) {
         const hubKey = await res.hubAssetOfReserve(spoke, reserveId);
-        if (hubKey) await change("lend", hubKey, "Reserve status", flags(config));
-      } else await change("asset", spokeReserveKey(reserveId), "Reserve status", flags(config));
+        if (hubKey) await change("lend", hubKey, "Reserve status", reserveFlags(config));
+      } else await change("asset", spokeReserveKey(reserveId), "Reserve status", reserveFlags(config));
       return { log: base, changes };
     }
     case "AaveSpoke.UpdateDynamicReserveConfig":
@@ -187,7 +192,8 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
   }
 }
 
-function flags(config: Args): string {
+/** A reserve config's flags as a "Reserve status" value: "active", or the set ones ("paused, frozen"). */
+export function reserveFlags(config: Args): string {
   const on = (["paused", "frozen", "borrowable"] as const).filter((f) => config[f] === true);
   return on.length === 0 ? "active" : on.join(", ");
 }

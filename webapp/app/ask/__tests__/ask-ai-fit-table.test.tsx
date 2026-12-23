@@ -111,8 +111,10 @@ describe("Ask AI card table (A4)", () => {
     Object.assign(layout, { box: 291, table: 753, name: 100 })
     render(<AskAIFinancialResultCard result={spokes} />)
     const names = screen.getAllByTestId("ask-ai-result-row").map((row) => within(row).getAllByRole("cell")[0]!.textContent)
-    expect(names).toEqual(["USDC · Blue-chip Spoke", "USDC · Stable Spoke"])
-    expect(screen.getByText("USDC · Stable Spoke")).toHaveClass("truncate")
+    // The venue on a second line of its own (22 Dec review: "GHO · Aerodrom…" three times at 375), each line cut alone.
+    expect(names).toEqual(["USDCBlue-chip Spoke", "USDCStable Spoke"])
+    expect(screen.getByText("Stable Spoke")).toHaveClass("truncate")
+    expect(screen.getAllByText("USDC")[0]).toHaveClass("truncate")
     cleanup()
     // The full table keeps the plain name and its own Venue column.
     Object.assign(layout, { box: 900, table: 700, name: 300 })

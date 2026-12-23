@@ -44,15 +44,15 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
     {
       id: "first-lend-deposit",
       title: "Make your first deposit",
-      description: "Supply an asset to any Earn market.",
+      description: "Deposit an asset to any Earn market.",
       reward: "40 AVA",
       category: "Lend",
       iconId: "droplets",
     },
     {
       id: "supply-500-lend",
-      title: "Supply $500",
-      description: "Reach $500 supplied across Earn markets.",
+      title: "Deposit $500",
+      description: "Reach $500 deposited across Earn markets.",
       reward: "100 AVA",
       category: "Lend",
       iconId: "droplets",
@@ -60,7 +60,7 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
     {
       id: "favorite-lend-market",
       title: "Pin an Earn market to watch",
-      description: "Follow an Earn market's supply rate.",
+      description: "Follow an Earn market's deposit APY.",
       reward: "20 AVA",
       category: "Lend",
       iconId: "target",

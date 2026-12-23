@@ -12,6 +12,34 @@ async function listRows() {
   return (await resolveSnapshotQuery("markets:listMarketSnapshots", {})) as any[]
 }
 
+describe("Sandbox Earn capacities", () => {
+  it("ends each capacity's Governance Activity on the figure its Protocol Parameters show, on every Earn market", async () => {
+    const usd = (label: unknown) => {
+      const match = String(label ?? "").replace(/[$,\s]/g, "").match(/^(\d+(?:\.\d+)?)([KMB])?$/i)
+      return match ? Number(match[1]) * ({ K: 1e3, M: 1e6, B: 1e9 }[(match[2] ?? "").toUpperCase() as "K"] ?? 1) : null
+    }
+    const names: Record<string, string> = { depositCapacity: "Deposit capacity", borrowCapacity: "Borrow capacity" }
+    const lend = (await listRows()).filter((row) => row.scope === "lend")
+    let checked = 0
+    for (const row of lend) {
+      const detail = await resolveSnapshotQuery("detailHydration:getLendDetail", { slug: row.slug })
+      const content = await resolveSnapshotQuery("lend.content:getContent", { slug: row.slug })
+      for (const changelog of [detail?.content?.changelog, content?.changelog]) {
+        for (const [id, parameter] of Object.entries(names)) {
+          const shown = usd(detail?.riskParameters?.parameters?.find((p: any) => p?.id === id)?.value)
+          const latest = (changelog ?? [])
+            .filter((entry: any) => entry?.parameter === parameter)
+            .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]
+          if (shown == null || !latest) continue
+          checked += 1
+          expect(usd(latest.current), `${row.slug} ${parameter}`).toBeCloseTo(shown, -4)
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+  }, 60_000)
+})
+
 describe("Sandbox Hub / Spoke ledger", () => {
   it("lends every borrowable asset from an Earn market, the Spokes' borrows adding up to the Hub's", async () => {
     const rows = await listRows()
@@ -32,6 +60,8 @@ describe("Sandbox Hub / Spoke ledger", () => {
     for (const row of spokes) {
       const hub = hubSlugOf(row.symbol)
       expect(lend.has(hub), `${row.slug} draws on ${hub}`).toBe(true)
+      // Solana's Spokes are priced at the token's rate but lend from no Ethereum Hub (22 Dec QA).
+      if (row.chainId === 101) continue
       const sum = byHub.get(hub) ?? { borrowed: 0, available: 0 }
       byHub.set(hub, { borrowed: sum.borrowed + row.borrowedUsd, available: sum.available + row.availableUsd })
     }
@@ -40,6 +70,19 @@ describe("Sandbox Hub / Spoke ledger", () => {
       expect(Math.abs(sum.borrowed - market.borrowedUsd), hub).toBeLessThanOrEqual(spokes.length)
       expect(sum.available, hub).toBeLessThanOrEqual(market.availableUsd + spokes.length)
     }
+  })
+
+  it("never lists a Solana Spoke under an Ethereum Hub, and prices it at the token's Hub rate", async () => {
+    const rows = await listRows()
+    const allocation = (await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug: "usdc" })) as any
+    const names = (allocation?.rows ?? []).map((row: any) => String(row.name ?? row.spoke))
+    for (const venue of ["Raydium", "PumpSwap", "Meteora", "Orca"]) {
+      expect(names.some((name: string) => name.includes(venue)), venue).toBe(false)
+    }
+    const usdc = rows.find((row) => row.scope === "lend" && row.slug === "usdc")
+    const solana = rows.filter((row) => row.scope === "asset" && row.chainId === 101 && row.symbol === "USDC")
+    expect(solana.length).toBeGreaterThan(0)
+    for (const row of solana) expect(row.borrowAprPct).toBeCloseTo(usdc.borrowAprPct, 4)
   })
 
   it("adds DAI and crvUSD Earn markets, served on their detail pages", async () => {

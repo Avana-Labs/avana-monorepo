@@ -14,8 +14,8 @@ describe("ActionLeverageRuler", () => {
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")
     // L9: no value pill on the label row; the thumb holds the value, and a hidden live region reads it out.
     expect(screen.queryByTestId("action-leverage-pill")).toBeNull()
-    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.0×")
-    expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1×")
+    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.00×")
+    expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1.00×")
 
     // Run 7: no "1x" or max written under a leverage bar (Loop and Deleverage).
     expect(screen.queryByTestId("action-leverage-ticks")).toBeNull()
@@ -100,10 +100,10 @@ describe("ActionLeverageRuler as a segmented track", () => {
 
   it("holds the value in a round cyan thumb, starting at the value it is given", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} label="Leverage" />)
-    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("2.0×")
+    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("2.00×")
     const slider = screen.getByRole("slider", { name: "Leverage" })
     expect(slider).toHaveValue("2")
-    expect(slider).toHaveAttribute("aria-valuetext", "2.0×")
+    expect(slider).toHaveAttribute("aria-valuetext", "2.00×")
     cleanup()
     // A position opened at 2.35x starts there, not at the market's minimum.
     render(<ActionLeverageRuler value="2.35" onChange={() => {}} min={1} max={3} label="Leverage" />)

@@ -54,7 +54,8 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
     : readQuickStatPercent(detail.quickStats, "utilization", detail.row.utilization)
   const borrowAprPct = detail.interestRateModel
     ? detail.interestRateModel.borrowAprPct
-    : readQuickStatPercent(detail.quickStats, "borrowApy", detail.row.borrowApr)
+    : // The "borrowApy" stat is an APY since 23 Dec; this card wants the linear rate, which the row carries.
+      detail.row.borrowApr
 
   const fromSeriesBorrowed = seriesEndValue(detail.supplyBorrow.borrowed)
   const fromSeriesSupplied = seriesEndValue(detail.supplyBorrow.supplied)
@@ -138,7 +139,7 @@ function InterestRateModelCardBody({
   const currentBorrowApr = Number.isFinite(borrowAprPct) ? borrowAprPct : 0
   const [hoverUtilization, setHoverUtilization] = React.useState<number | null>(null)
 
-  const helpText = t("Borrow APR rises as utilization increases and steepens past the optimal threshold.")
+  const helpText = t("Borrow APY rises as utilization increases and steepens past the optimal threshold.")
 
   const liquidity = React.useMemo(
     () =>

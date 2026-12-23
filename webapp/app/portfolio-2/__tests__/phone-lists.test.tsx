@@ -275,7 +275,7 @@ describe("the hero's summary rows", () => {
 
   // Josue, 22 Dec 2026: only what the chart draws, whatever else the wallet holds.
   it("lists only the chart's lines, whatever the wallet holds", () => {
-    expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204, pledgedUsd: 1_979 })).toEqual(["Supplied", "Borrowed", "Health"])
-    expect(labels({})).toEqual(["Supplied", "Borrowed", "Health"])
+    expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204, pledgedUsd: 1_979 })).toEqual(["Deposited", "Borrowed", "Health"])
+    expect(labels({})).toEqual(["Deposited", "Borrowed", "Health"])
   })
 })

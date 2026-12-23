@@ -103,7 +103,7 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
       { id: "liquidationThreshold", label: "Liquidation threshold", value: pct(bpsToPct(market.collateralFactorBps)) },
       { id: "oracle", label: "Oracle source", value: `Avana LP oracle ${market.lpOracle.slice(0, 6)}…${market.lpOracle.slice(-4)}`, description: "Prices the vault token from Aave V4's own prices of the pool tokens, at the floor of its band." },
       { id: "maxBonus", label: "Max liquidation bonus", value: pct(bpsToPct(liquidationBonusBps(market.maxLiquidationBonusBps))) },
-      ...(headRateRay ? [{ id: "borrowRate", label: "Borrow APR (this market)", value: pct(rayToAprPct(marketBorrowRateRay(headRateRay, market.collateralRiskBps))) }] : []),
+      ...(headRateRay ? [{ id: "borrowRate", label: "Borrow APY", value: pct(rayToApyPct(marketBorrowRateRay(headRateRay, market.collateralRiskBps))) }] : []),
       { id: "liquidationFee", label: "Liquidation fee", value: pct(bpsToPct(market.liquidationFeeBps)), description: "Share of the bonus kept by the protocol." },
       { id: "price", label: "Vault token price", value: `$${(Number(BigInt(market.acceptedPrice)) / 1e8).toFixed(4)} (${priceLabel(market)})` },
       { id: "reserve", label: "Market state", value: reserveState(market), description: "A Stable or Correlated market that depegs by more than 1 % is frozen." },
@@ -117,6 +117,12 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
 const level = (bps: number): RiskLevel => (bps < 2_000 ? "low" : bps < 3_000 ? "moderate" : bps < 4_000 ? "elevated" : "high");
 
 const LEVEL_RANK: Readonly<Record<RiskLevel, number>> = { low: 0, moderate: 1, elevated: 2, high: 3 };
+
+/**
+ * The gauge's 0-100 score of a premium on the same scale as `level`: 50 bps a point, so Low ends at 40, Moderate at 60,
+ * Elevated at 80 (a 12% premium read "60/100" beside "Low", and 50% read "100/100", on the old 20-bps scale).
+ */
+export const premiumScore = (bps: number): number => Math.min(100, Math.max(0, Math.round(bps / 50)));
 const worst = (levels: readonly RiskLevel[]): RiskLevel => levels.reduce<RiskLevel>((acc, l) => (LEVEL_RANK[l] > LEVEL_RANK[acc] ? l : acc), "low");
 
 /** The factors of a page's listed risk text as card rows, with the share of the premium the listing gives each (else 0). */
@@ -148,6 +154,15 @@ export function debtPremiumRange(
   return bps.length > 0 ? { min: Math.min(...bps), max: Math.max(...bps) } : null;
 }
 
+/**
+ * The premiums a Spoke's own Borrow asset page reads: its Spoke's markets, the same markets as its Risk Module's premium
+ * row (`riskModule` assetFactors). The Hub-wide range read 10–50% above a 10–12% row (22 Dec QA). Null with none.
+ */
+export function spokePremiumRange(reserve: { chainId: number; spoke: string }, markets: readonly MarketRow[]): { min: number; max: number } | null {
+  const bps = markets.filter((m) => m.chainId === reserve.chainId && m.spoke === reserve.spoke).map((m) => m.collateralRiskBps);
+  return bps.length > 0 ? { min: Math.min(...bps), max: Math.max(...bps) } : null;
+}
+
 const pctRange = (r: { min: number; max: number }) => (r.min === r.max ? pct(bpsToPct(r.min)) : `${pct(bpsToPct(r.min))}–${pct(bpsToPct(r.max))}`);
 
 /** A Borrow asset page's premium card: the premiums of the markets that can borrow it, one value when they all match. */
@@ -158,7 +173,7 @@ export function debtRiskAssessment(range: { min: number; max: number }, symbol: 
     ...(range.max !== range.min ? { premiumMaxBps: range.max } : {}),
     premiumBasis: "baseRate",
     level: lvl,
-    score: Math.min(100, Math.round(range.max / 20)),
+    score: premiumScore(range.max),
     headline: `${pctRange(range)} collateral risk premium`,
     summary: risk?.summary ?? `Borrowers of ${symbol} pay the Hub's base rate plus their collateral's premium (${pctRange(range)}), set by the Aave DAO for each collateral.`,
     breakdown: [
@@ -219,7 +234,7 @@ export function poolRiskAssessment(market: MarketRow, risk?: PageRisk, baseRateR
     premiumBps: bps,
     premiumBasis: "baseRate",
     level: level(bps),
-    score: Math.min(100, Math.round(bps / 20)),
+    score: premiumScore(bps),
     headline: `${pct(bpsToPct(bps))} collateral risk premium`,
     summary: risk?.summary ?? `Every borrower against this market pays the Hub's base rate plus ${pct(bpsToPct(bps))} of it, set by the Aave DAO for this collateral.`,
     breakdown: split ? listed : [premiumRow, ...listed],

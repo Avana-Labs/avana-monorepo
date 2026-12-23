@@ -1,6 +1,7 @@
 import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import {
   formatActionApproxUsd,
@@ -23,7 +24,7 @@ function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string
   const after = suppliedLabel(preview.after.suppliedAmount, preview.after.suppliedValueUsd, symbol)
   return {
     id,
-    label: "Supplied",
+    label: "Deposited",
     value: formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd),
     before,
     after,
@@ -128,6 +129,8 @@ export function mapLendDepositPreviewToActionUi(
     marketLabel: string
     balanceAmount: number
     rewardsApy: number
+    /** What borrowers' collateral risk premiums add to the APY (a fraction), as the Earn row's green "+X%" states it. */
+    riskPremiumApy?: number
     assetPriceUsd?: number
     /** Preview (M34): the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
   },
@@ -150,6 +153,7 @@ export function mapLendDepositPreviewToActionUi(
   const total = options.amount + (amountUsd > 0 ? (frontendFeeUsd("supply", amountUsd) * options.amount) / amountUsd : 0)
   const allowed = preview.allowed && total <= options.balanceAmount * (1 + 1e-9)
   const walletLeft = tokenFigure(Math.max(0, options.balanceAmount - total), options.symbol)
+  const premiumLabel = riskPremiumLabel(options.riskPremiumApy != null ? options.riskPremiumApy * 100 : null)
 
   return {
     ...basePreviewFields(allowed || !preview.allowed ? preview : { ...preview, allowed, validationErrors: [OVER_BALANCE] }, {
@@ -181,6 +185,10 @@ export function mapLendDepositPreviewToActionUi(
           ]
         : []),
       ...details([
+        // The green "+X%" the Earn row and Key Statistics show under the APY, right under the Deposit APY row.
+        ...(premiumLabel
+          ? [{ id: "risk-premium", label: "Risk premium", value: premiumLabel, tone: "positive" as const }]
+          : []),
         ...(options.rewardsApy > 0
           ? [{ id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) }]
           : []),

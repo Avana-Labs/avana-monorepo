@@ -62,7 +62,7 @@ describe("cooldownView", () => {
       cooldown: "3d 1h",
       windowLabel: "Unstake window",
       window: "2d 0h",
-      actionLabel: "Unstake in 3d 1h",
+      actionLabel: "Unstake",
     })
   })
 

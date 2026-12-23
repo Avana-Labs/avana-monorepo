@@ -26,7 +26,7 @@ import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
-import { shocksFromPrompt, withoutChainMarkets } from "./lib/askAI/sandboxSnapshot"
+import { MARKET_ROWS_MAX, shocksFromPrompt, withoutChainMarkets } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
 import { ungroundedNumbers } from "./lib/askAI/grounding"
 import { api, components, internal } from "./_generated/api"
@@ -213,13 +213,14 @@ export function compactMarketContext(payload: unknown) {
   // A Sandbox answer names each Spoke's borrowed and draw cap, so its rows keep those figures (and its note).
   const sandbox = record.simulated === true
   const markets = Array.isArray(record.markets)
-    ? record.markets.slice(0, sandbox ? 8 : 5).map((entry) => {
+    ? record.markets.slice(0, MARKET_ROWS_MAX).map((entry) => {
         if (!entry || typeof entry !== "object") return entry
         const { slug, name, symbol, venueLabel, supplyApyPct, borrowAprPct, tvlUsd, utilizationPct, maxLtvPct } =
           entry as Record<string, unknown>
         const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, maxLeverage } = entry as Record<string, unknown>
-        // A Loop row's net APY, the leverage it is quoted at and its borrow APY (lib/askAI/sandboxSnapshot.ts).
-        const { netApyPct, targetLeverage, borrowApyPct } = entry as Record<string, unknown>
+        // A Loop row's net APY, the leverage it is quoted at and its borrow APY; a Borrow row's borrow APY and risk
+        // premium, the Borrow page's figures (lib/askAI/sandboxSnapshot.ts).
+        const { netApyPct, targetLeverage, borrowApyPct, riskPremiumPct } = entry as Record<string, unknown>
         return {
           slug,
           name,
@@ -228,7 +229,7 @@ export function compactMarketContext(payload: unknown) {
           supplyApyPct,
           borrowAprPct,
           ...(sandbox
-            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, borrowApyPct }
+            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, borrowApyPct, riskPremiumPct }
             : { tvlUsd }),
           utilizationPct,
           maxLtvPct,
@@ -672,7 +673,7 @@ export const generateTurn = internalAction({
           ...(sandboxRows
             ? {
                 guidance:
-                  "These are the Sandbox's markets. Borrow rows are one Spoke each: name the Spoke, its borrow APR, borrowedUsd as how much is borrowed, and drawCapUsd as its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APR. Earn rows give the supply APY. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the borrow cost as an APY: call it the borrow APY, never an APR.",
+                  "These are the Sandbox's markets. Borrow rows are one Spoke each: name the Spoke, its borrowApyPct as the borrow APY (never an APR) with riskPremiumPct as the risk premium beside it (\"5.02% APY + 0.51% risk premium\"), borrowedUsd as how much is borrowed, and drawCapUsd as its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give the supply APY. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the borrow cost as an APY: call it the borrow APY, never an APR.",
               }
             : turn.sandbox
               ? { guidance: SANDBOX_REFERENCE_NOTE }

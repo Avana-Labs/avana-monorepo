@@ -52,6 +52,7 @@ vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => {
 })
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useSwapSessionContext: () => ({ transactionHistory: [] }),
+  useLoopSessionContextOptional: () => null,
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: null, isSignedIn: false }) }))
 vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => state.client }))
@@ -158,6 +159,25 @@ describe("/activity/[hash] in Sandbox", () => {
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
+  // Review 22 Dec: a receipt opened from Activity said "Back to portfolio".
+  it("goes back to Activity when an Activity row opened it", async () => {
+    state.sandboxRow = {
+      at: 1_700_000_000_000,
+      syntheticTxHash: "sim_lend_abc",
+      amountUsd: 1_000,
+      product: "lend",
+      kind: "deposit",
+      marketSlug: "usdc",
+    }
+    window.history.replaceState(null, "", "/activity/sim_lend_abc?from=activity")
+    try {
+      await renderPage("sim_lend_abc")
+      expect(screen.getByRole("link", { name: "Back to activity" })).toHaveAttribute("href", "/activity")
+    } finally {
+      window.history.replaceState(null, "", "/")
+    }
+  })
+
   it("opens the very receipt the action showed when this browser kept it, without asking the engine", async () => {
     rememberReceipt("sim-multiply-multiply-abc", {
       title: "Loop successful",
@@ -207,7 +227,9 @@ describe("/activity/[hash] on a chain", () => {
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
     // S7-46: the rows say what happened once; no sentence under the title repeats the amount.
-    expect(receipt).toHaveTextContent("You sent1,000 USDC")
+    expect(receipt).toHaveTextContent("You sent1,000.00 USDC")
+    // Every receipt names when it happened, as the Loop receipt does (22 Dec review).
+    expect(receipt).toHaveTextContent("Transaction date")
     expect(receipt).not.toHaveTextContent("processed.")
     // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
     expect(screen.queryByTestId("metric-confirmations")).toBeNull()

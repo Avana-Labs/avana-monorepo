@@ -4,7 +4,7 @@ import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
-import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
   BORROW_RISK_ACKNOWLEDGEMENT,
@@ -196,11 +196,16 @@ export function mapBorrowTransactionPreviewToActionUi(
       }
     : riskFromPreview(preview, healthAfter)
   // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
+  // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the
+  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%, 22 Dec review).
   const premiumBps = options.riskPremiumBps
-  const premiumLabel =
+  const rate = borrowApyFigures(
+    options.ratePct,
     premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0
-      ? riskPremiumLabel((options.ratePct * premiumBps) / (10_000 + premiumBps))
-      : null
+      ? (options.ratePct * premiumBps) / (10_000 + premiumBps)
+      : 0,
+  )
+  const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
 
   return {
     quoteId: preview.intent.id,
@@ -208,10 +213,11 @@ export function mapBorrowTransactionPreviewToActionUi(
     amountLabel: formatActionAmount(amountTokens, options.symbol),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
-    // The borrow rate is a simple-interest APR (baseBorrowAprWad / resolveBorrowAprPct), so label it
-    // APR — matching the dashboard debt row — not APY.
-    rateLabel: options.rateLabel ?? "Borrow APR",
-    rateValue: formatActionPercent(options.ratePct),
+    // The chain's simple-interest APR (baseBorrowAprWad) compounded into the APY every borrow figure quotes, Loop's too:
+    // the base rate, as the asset page and the lists show a Borrow APY; the "Risk premium" row adds this market's
+    // collateral risk on top (22 Dec QA). Without a premium the two are the same figure.
+    rateLabel: options.rateLabel ?? "Borrow APY",
+    rateValue: formatActionPercent(rate.baseApyPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: options.balanceLabel,
@@ -219,7 +225,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows (A12, Josue 3 Dec 2026): the Borrow APR (the position's rate, so no "Position APY" row),
+    // The summary's key rows (A12, Josue 3 Dec 2026): the Borrow APY (the position's rate, so no "Position APY" row),
     // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
     // "Show more".
     metrics: [
@@ -241,13 +247,15 @@ export function mapBorrowTransactionPreviewToActionUi(
         after: formatActionHealthFactor(healthAfter),
         tone: hfTone(healthAfter),
       },
+      // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral
+      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175, 22 Dec review).
       ...details([
         {
           id: "borrowing-power",
           label: "Borrowing power",
-          value: formatActionUsdBeforeAfter(borrowingPowerUsd(preview, "before"), borrowingPowerUsd(preview, "after")),
-          before: formatActionUsd(borrowingPowerUsd(preview, "before")),
-          after: formatActionUsd(borrowingPowerUsd(preview, "after")),
+          value: formatActionUsdBeforeAfter(maxBorrowUsd, Math.max(0, maxBorrowUsd - options.amountUsd)),
+          before: formatActionUsd(maxBorrowUsd),
+          after: formatActionUsd(Math.max(0, maxBorrowUsd - options.amountUsd)),
         },
       ]),
       ...creditScopeMetric(options.creditScopeLabel),
@@ -451,7 +459,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowSymbol: options.borrowSymbol,
     amountUsd: pledgeUsd,
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    rateLabel: "Collateral factor",
+    // "Max LTV", the collateral factor's one name on every page (22 Dec QA).
+    rateLabel: "Max LTV",
     rateValue: formatActionPercent(options.collateralFactorPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,

@@ -63,12 +63,13 @@ describe("Hub ↔ Spokes", () => {
       expect(hub.reserveFactorPct, hub.slug).toBe(curve.feePct)
     }
     // USDC as Aave's V4 Core Hub reads it today: 84.52% used, 4.69% APR (4.80% APY), 3.63% supply APY before the
-    // premiums; its borrowers' collateral risk (debt-weighted, on Aave's scale) adds 1.17%.
+    // premiums; its Ethereum Spokes' collateral risk (debt-weighted, on Aave's scale; Solana's Spokes draw on no
+    // Ethereum Hub since 22 Dec) adds 0.89%.
     const usdc = rows.find((row) => row.slug === "usdc")
     expect(usdc.utilizationPct).toBeCloseTo(84.52, 2)
     expect(aprToApyPct(usdc.borrowAprPct)).toBeCloseTo(4.797, 2)
     expect(usdc.supplyApyPct - usdc.riskPremiumApyPct).toBeCloseTo(3.63, 2)
-    expect(usdc.riskPremiumApyPct).toBeCloseTo(1.17, 2)
+    expect(usdc.riskPremiumApyPct).toBeCloseTo(0.89, 2)
   })
 
   it("charges every Spoke drawing an asset its Hub's one rate", async () => {

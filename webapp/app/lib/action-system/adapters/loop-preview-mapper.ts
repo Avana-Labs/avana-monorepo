@@ -52,9 +52,17 @@ function detail(row: ActionMetricRow): ActionMetricRow {
  */
 export function loopRiskPremiumLabel(borrowApy: number, riskPremiumBps: number | undefined): string | null {
   if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return null
-  const hubApr = Math.log1p(borrowApy) / (1 + riskPremiumBps / 10_000)
-  return riskPremiumLabel((borrowApy - Math.expm1(hubApr)) * 100)
+  // Each rate rounded to the cent shown, so the base rate and the "+X%" add up to the rate the loop pays.
+  return riskPremiumLabel(toCentsPct(borrowApy) - toCentsPct(loopBaseBorrowApy(borrowApy, riskPremiumBps)))
 }
+
+/** A Loop debt's base borrow APY (0..1): the Hub's APR alone, compounded, without the market's collateral risk. */
+export function loopBaseBorrowApy(borrowApy: number, riskPremiumBps: number | undefined): number {
+  if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return borrowApy
+  return Math.expm1(Math.log1p(borrowApy) / (1 + riskPremiumBps / 10_000))
+}
+
+const toCentsPct = (fraction: number) => Math.round(fraction * 10_000) / 100
 
 
 const exactUsd = (value: number) => formatActionUsd(value, { exact: true })
@@ -321,9 +329,14 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(equity(preview.after) * preview.after.netApy),
       ),
       metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
-      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5).
-      metricValue("borrow-apy", t("Borrow APY"), formatActionRatioPercent(preview.rates.borrowApy)),
-      // Right under it, in green: what the market's collateral risk adds to that APY (the Hub's APR × (1 + risk)).
+      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
+      // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
+      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses (22 Dec QA).
+      metricValue(
+        "borrow-apy",
+        t("Borrow APY"),
+        formatActionRatioPercent(loopBaseBorrowApy(preview.rates.borrowApy, options.riskPremiumBps)),
+      ),
       ...(premiumLabel ? [metricValue("loop-risk-premium", t("Risk premium"), premiumLabel, "positive")] : []),
     ].map(detail),
     ...tradeMetrics(preview, t),

@@ -3,7 +3,7 @@
 import * as React from "react"
 import type { InterestRateCurve, InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { borrowApyPct, formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
 
@@ -181,7 +181,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           viewBox={`0 0 ${size.width} ${size.height}`}
           className="pointer-events-none absolute inset-0 h-full w-full select-none"
           role="img"
-          aria-label={t("Borrow APR versus utilization")}
+          aria-label={t("Borrow APY versus utilization")}
         >
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
@@ -349,10 +349,11 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <span className="inline-block size-2 rounded-[2px] bg-[hsl(var(--brand))]" aria-hidden />
-              {t("Borrow APR")}
+              {t("Borrow APY")}
             </div>
             <div className="mt-0.5 font-data text-[14px] font-medium tabular-nums text-foreground">
-              {formatPercent(probe.borrowAprPct)}
+              {/* The curve is the on-chain APR; the hover quotes it as the APY every other figure on the page shows. */}
+              {formatPercent(borrowApyPct(probe.borrowAprPct))}
             </div>
             <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
               {t("Borrow amount to reach {value} Util.").replace(

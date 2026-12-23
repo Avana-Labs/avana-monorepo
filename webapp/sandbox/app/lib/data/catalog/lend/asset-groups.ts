@@ -179,7 +179,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "wstETH",
-        name: "Wrapped stEth",
+        name: "Wrapped stETH",
         apy: "5.14%",
         apyValue: 5.14,
         totalDepositsPrimary: "8.40M wstETH",

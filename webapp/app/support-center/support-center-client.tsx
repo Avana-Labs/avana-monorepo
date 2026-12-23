@@ -402,7 +402,9 @@ export function SupportCenterClient() {
   }, [])
 
   return (
-    <main className="min-h-[calc(100vh-56px)] bg-background text-foreground">
+    // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and
+    // the Sandbox banner, so the page scrolled 89px with nothing below (23 Dec review).
+    <main className="bg-background text-foreground">
       <div className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
         <header className="border-b border-border pb-6 sm:pb-8">
           <h1 className="max-w-[20ch] text-[24px] font-medium leading-[1.15] tracking-[-0.03em] sm:text-[28px]">
@@ -557,7 +559,9 @@ export function SupportCenterClient() {
                   </h2>
                   <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
                     {t("Tell us more about")}{" "}
-                    <span className="font-medium text-foreground">{selectedTopic?.label}</span>.
+                    <span className="font-medium text-foreground">{selectedTopic?.label}</span>
+                    {/* A topic asked as a question keeps its own mark: "…the health factor?." had a stray period. */}
+                    {/[.?!]$/.test(selectedTopic?.label ?? "") ? null : "."}
                   </p>
                 </div>
 
@@ -602,8 +606,8 @@ export function SupportCenterClient() {
                   </p>
                 ) : null}
                 <div className="mt-7 flex max-w-[560px] items-center justify-between gap-3 border-t border-border pt-5 sm:mt-9">
-                  {/* Step 1 has nothing to go back to. */}
-                  {stage > 1 ? (
+                  {/* Step 1 has nothing to go back to: picking a category alone is still step 1 (no topic yet). */}
+                  {stage === 3 || selectedTopic ? (
                     <Button
                       type="button"
                       variant="ghost"

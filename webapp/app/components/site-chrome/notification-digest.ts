@@ -80,20 +80,35 @@ export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null 
   const parts: string[] = lead ? [`${lead}.`] : []
   const { brief } = d
   if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
-    parts.push(fill(t("You earned {amount} today."), { amount: f.money(brief.earnedUsd) }))
+    parts.push(fill(t("You earned {amount} in the last 24 hours."), { amount: f.money(brief.earnedUsd) }))
   } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
     const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
     parts.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
   }
-  const urgent = d.needs.find(isPositionItem)
+  // Positions under their alert, lowest health first. The digest carries no debt or collateral amounts, so the
+  // sentence names the action (repay or deleverage) and the level to reach, never a dollar figure.
+  const under = d.needs.filter(isPositionItem).sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))
+  const lowest = under[0]
   const near = watchItems(d.watch).find(isPositionItem)
   const first = d.needs[0]
-  if (urgent) parts.push(itemCopy({ ...urgent, subject: pairLabel(urgent.subject) }, t, f).body)
-  else if (near) parts.push(fill(t("{subject} is closest to your alert at {hf}."), { subject: pairLabel(near.subject), hf: hf(near.healthFactor as number) }))
-  else if (first) parts.push(itemCopy({ ...first, subject: pairLabel(first.subject) }, t, f).body)
-  else parts.push(t("Nothing needs you right now."))
-  const move = brief.rateMoves[0]
-  if (move) parts.push(rateMoveLine(move, t))
+  if (lowest) {
+    const subject = pairLabel(lowest.subject)
+    const level = hf(lowest.alertBelow ?? 2)
+    parts.push(
+      under.length > 1
+        ? fill(t("{count} positions are under your alert. {subject} is lowest at {hf}."), { count: String(under.length), subject, hf: hf(lowest.healthFactor as number) })
+        : itemCopy({ ...lowest, subject }, t, f).body,
+    )
+    parts.push(fill(t(isLoop(lowest) ? "Deleverage to bring it back above {level}." : "Repay some debt to bring it back above {level}."), { level }))
+  } else if (near) {
+    parts.push(fill(t("{subject} is nearest your {level} alert, at {hf} health."), { subject: pairLabel(near.subject), level: hf(near.alertBelow ?? 2), hf: hf(near.healthFactor as number) }))
+  } else if (first) {
+    parts.push(itemCopy({ ...first, subject: pairLabel(first.subject) }, t, f).body)
+  } else {
+    parts.push(t("Nothing needs you right now."))
+    const move = brief.rateMoves[0]
+    if (move) parts.push(rateMoveLine(move, t))
+  }
   return parts.join(" ")
 }
 
@@ -152,7 +167,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       return {
         title: fill(t("{subject} could earn {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
         body: fill(t("You hold {amount} of {subject} that is not earning yet."), { amount: f.money(item.amountUsd ?? 0), subject: item.subject }),
-        button: t("Supply now"),
+        button: t("Deposit now"),
         tone: "neutral",
       }
     case "loop-fit":
@@ -235,7 +250,7 @@ export const DIGEST_PHRASES = [
   "It did not go through. No funds moved except the gas fee.",
   "{subject} could earn {rate}",
   "You hold {amount} of {subject} that is not earning yet.",
-  "Supply now",
+  "Deposit now",
   "Loop {subject} up to {rate}",
   "You already hold the collateral for this loop.",
   "View loop",
@@ -265,8 +280,11 @@ export const DIGEST_PHRASES = [
   "Earned, 24h",
   "Best position",
   "Lowest health",
-  "You earned {amount} today.",
-  "{subject} is closest to your alert at {hf}.",
+  "You earned {amount} in the last 24 hours.",
+  "{subject} is nearest your {level} alert, at {hf} health.",
+  "{count} positions are under your alert. {subject} is lowest at {hf}.",
+  "Deleverage to bring it back above {level}.",
+  "Repay some debt to bring it back above {level}.",
 ] as const
 
 /** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */

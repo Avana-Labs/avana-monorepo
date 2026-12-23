@@ -84,8 +84,9 @@ export function ActionBorrowContextBar({
       workspace={workspace}
       label={sharedCreditOnly ? t("Shared credit") : t("Collateral")}
       switchable={switchable}
-      // A fee claim has no amount: its card names the pool only, never "Collateral 0".
-      showValue={kind !== "supply" && kind !== "claim"}
+      // Collect shows the card Repay and Remove show: the pool and its $ value, or "0" and "$0.00" before a pick,
+      // never an empty box with a label and a button only.
+      showValue={kind !== "supply"}
       waiting={waiting}
     />
   )

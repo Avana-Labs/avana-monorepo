@@ -7,7 +7,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import { LOOP_DEFAULT_LEVERAGE } from "@/app/lib/loop-system/leverage-limits"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
-import { useTransactAccessCta } from "@/app/lib/transact-access"
+import { useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { usePendingAmount, usePendingAmountKey, writePendingAmount } from "@/app/components/action-page/pending-amount"
 import { assetPillClass, PillChevron } from "@/app/components/action-page/asset-pill"
 import { ACTION_FIELD_SURFACE_CLASS, ACTION_PRIMARY_SURFACE_CLASS } from "@/app/components/action-page/action-surface-tokens"
@@ -45,7 +45,7 @@ export const ActionLoadingSymbolsContext = createContext<readonly string[] | nul
 
 /**
  * The pool a Borrow form will open on, when the page knows it before the wallet is read (the pool this wallet's form
- * opened on last, AssetTokenSidebar): the waiting collateral card names it instead of "Select Pool".
+ * opened on last, AssetTokenSidebar): the waiting collateral card names it instead of "Select pool".
  */
 export const ActionLoadingPoolContext = createContext<{ name: string; symbols: readonly [string, string] } | null>(null)
 
@@ -157,7 +157,7 @@ export function ActionAccessPanel({ label }: { label?: string }) {
     <div className="flex flex-col gap-1" data-testid="action-access-panel">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
       <ActionMainButton
-        state={{ kind: "step", label: access.label ?? "Enter the testnet", href: access.href, onClick: access.onClick }}
+        state={{ kind: "step", label: access.label ?? "Connect wallet", href: access.href, onClick: access.onClick }}
         framed
       />
     </div>
@@ -218,8 +218,15 @@ export function ActionLoadingPanel({
   const cardLabel = label ?? contextLabel ?? "Amount"
   const collateral = useContext(ActionLoadingCollateralContext)
   const cost = useContext(ActionLoadingCostContext)
+  // Without a wallet there is no position to wait for: the form at rest with its connect button, never "Loading wallet
+  // position" (Fable, 22 Dec: the words stayed on a Sepolia page with no wallet).
+  const guest = useTransactAccess() === "guest"
   return (
-    <div role="status" aria-live="polite" aria-busy="true" className="flex flex-col gap-1" data-testid="action-session-loading">
+    <div
+      {...(guest ? {} : { role: "status", "aria-live": "polite" as const, "aria-busy": true })}
+      className="flex flex-col gap-1"
+      data-testid="action-session-loading"
+    >
       {collateral === "above" ? <WaitingCollateralCard /> : null}
       {readOnly ? (
         <StaticAmountCard label={cardLabel} usd="" />
@@ -230,7 +237,7 @@ export function ActionLoadingPanel({
       {children}
       <WaitingButton button={button} page={page} />
       {cost ? <RestingCostLine action={cost} /> : null}
-      <span className="sr-only">{t("Loading wallet position")}</span>
+      {guest ? null : <span className="sr-only">{t("Loading wallet position")}</span>}
     </div>
   )
 }
@@ -294,13 +301,13 @@ export function WaitingCollateralCard({ inset = false }: { inset?: boolean }) {
       />
     )
   }
-  // The card as it stands with no pool picked: "0" and the cyan "Select Pool" pill, never grey circles and a bare
+  // The card as it stands with no pool picked: "0" and the cyan "Select pool" pill, never grey circles and a bare
   // "LP" that fill in later (Josue, 22 Dec: no skeleton look).
   const row = (
     <div className="mt-1.5 flex items-center justify-between gap-3">
       <div className="min-w-0 flex-1 text-[24px] font-normal leading-none tracking-[-0.02em] text-muted-foreground/60">0</div>
       <div className={assetPillClass({ empty: true, locked: false })} aria-hidden>
-        <span>{t("Select Pool")}</span>
+        <span>{t("Select pool")}</span>
         <PillChevron onBrand />
       </div>
     </div>

@@ -13,6 +13,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -33,7 +34,7 @@ const RETURN_HREF = "/portfolio?tab=lend"
  */
 function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
-    { id: "supplied", label: t("Supplied"), kind: "metric", showFrom: "phone" },
+    { id: "supplied", label: t("Deposited"), kind: "metric", showFrom: "phone" },
     { id: "apy", label: t("APY"), kind: "compact", showFrom: "sm" },
     { id: "earned", label: t("Earned"), kind: "metric", showFrom: "sm" },
   ]
@@ -72,8 +73,15 @@ export function openDeposits(investments: readonly LendInvestment[]): LendInvest
     .sort((left, right) => right.suppliedUsd - left.suppliedUsd)
 }
 
-/** The Lend market a deposit's actions open on. */
-export const depositMarketId = (inv: LendInvestment) => inv.marketId ?? inv.symbol.toLowerCase()
+/**
+ * The Lend market a deposit's actions and page open on. A deposit without its market id is found by its token among
+ * this network's markets: its bare symbol is a Sandbox id, and on Sepolia "/earn/assets/weth" was a 404 (the market is
+ * "sepolia-ethereum-weth").
+ */
+export const depositMarketId = (
+  inv: LendInvestment,
+  markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
+) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
 
 /** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
 export function EarnTab({
@@ -94,7 +102,7 @@ export function EarnTab({
   if (walletId && (!lendSession.positionsLoaded || !loaded) && !undeployed)
     return (
       <ListTabLoading
-        stats={["Total supplied", "Net APY", "Interest earned", "Next 30 days"]}
+        stats={["Total deposited", "Net APY", "Interest earned", "Next 30 days"]}
         heading="My deposits"
         columns={depositColumns(t)}
         onRetry={requestLendPositionsRefresh}
@@ -106,7 +114,7 @@ export function EarnTab({
   return (
     <div className="space-y-8">
       <div className={TAB_STATS_GRID_CLASS}>
-        <TabStat label={t("Total supplied")} value={m(summary(metrics.totalSuppliedUsd))} />
+        <TabStat label={t("Total deposited")} value={m(summary(metrics.totalSuppliedUsd))} />
         <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
         <TabStat
           label={t("Interest earned")}
@@ -122,6 +130,8 @@ export function EarnTab({
                   deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
                 )}
                 monotonic
+                // The app's $ figure: cents, never "$211.6429" (review, 22 Dec).
+                fractionDigits={2}
               />
             ) : (
               MASK
@@ -134,14 +144,14 @@ export function EarnTab({
       <section>
         <ListHeading
           title={t("My deposits")}
-          note={t("{count} assets · Lend Spoke").replace("{count}", String(deposits.length))}
+          note={t("{count} assets").replace("{count}", String(deposits.length))}
         />
         {deposits.length === 0 ? (
           <EmptyList text={t("No deposits yet. Deposit an asset to start earning.")} />
         ) : (
           <AccountTable columns={depositColumns(t)} actionLabel={t("Withdraw")}>
             {deposits.map((inv, index) => {
-              const marketId = depositMarketId(inv)
+              const marketId = depositMarketId(inv, lendSession.state.markets)
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               return (
@@ -216,7 +226,7 @@ export function EarnTab({
                       <span className="sm:hidden">
                         {m(t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()))}
                       </span>
-                      <span className="max-sm:hidden">{t("Lend Spoke")}</span>
+                      <span className="max-sm:hidden">{t("Available to deposit")}</span>
                     </>
                   }
                   cells={[

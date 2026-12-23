@@ -33,6 +33,7 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
+import { useFrozenMarketReason } from "@/app/lib/borrow-system/use-frozen-markets"
 import {
   groupDecimalInput,
   parsePositiveActionAmount,
@@ -303,6 +304,8 @@ export function LoopActionPageClient({
   // the loop is rebuilt at the ruler's leverage on its equity plus that (SQ4: the field was read-only, so a loop could
   // not be added to).
   const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
+  // A frozen band takes no new loop or added leverage (Sepolia, 22 Dec): the button says so; Deleverage and Close work.
+  const frozenReason = useFrozenMarketReason("loop", kind, realPosition?.marketSlug ?? market?.poolSlug)
   const takesAmount = openingNew || adding
   const openBudget = takesAmount && market ? session.openingBudgetUsd(market) : null
   const openBudgetUsd = openBudget ?? 0
@@ -359,14 +362,16 @@ export function LoopActionPageClient({
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
     // An existing position opens at its own leverage: nothing changes until the user moves the ruler.
-    const leverageBase = adding ? realPosition : position
+    const leverageBase = openingNew ? null : adding ? realPosition : position
+    // A new loop opens at the leverage the Loop list and the market page quote it at (its target), so the slider and
+    // the list's Leverage column read one figure; the max is the slider's end.
     const safeDefault = leverageBase
       ? leverageBase.leverage
       : market
-        ? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1)
+        ? (market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1))
         : 1.1
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
-  }, [adding, kind, leverageMin, loopLeverageMax, market, position?.leverage, realPosition?.leverage])
+  }, [adding, kind, leverageMin, loopLeverageMax, market, openingNew, position?.leverage, realPosition?.leverage])
 
   // A full page opened without a market or position starts on the picker (step 1), as Lend and Borrow do.
   const [stage, setStage] = useActionStage<ActionStage>(() =>
@@ -1076,7 +1081,13 @@ export function LoopActionPageClient({
       // The leverage the quoted loop runs at, beside the debt it leaves; the position's own until a quote lands (SQ4).
       leverage={
         kind === "loop" && quote?.allowed && quoteCurrent && Number.isFinite(quote.after.leverage)
-          ? quote.after.leverage
+          ? openingNew && position && position.collateralValueUsd > 0
+            ? // A new loop states the slider's leverage, the one figure the slider and the summary read: the card's
+              // own (amount + debt) ÷ amount, rounded down, read 2.54× under a 2.55× slider and 3.68× at a 3.70× max
+              // (22 Dec QA). Without a slider value, the figures' own, rounded down.
+              (parsePositiveActionAmount(leverage) ??
+              floorToCents(1 + quote.after.debtValueUsd / position.collateralValueUsd))
+            : quote.after.leverage
           : realPosition && !openingNew
             ? realPosition.leverage
             : undefined
@@ -1306,6 +1317,7 @@ export function LoopActionPageClient({
           inputLabel={adding ? t("Add collateral") : t("Collateral")}
           emptyReason={emptyReason}
           nextStep={nextStep}
+          unavailableReason={frozenReason}
           // Deleverage waits for the debt to repay: with none typed the CTA reads "Enter an amount".
           amount={takesAmount ? openAmount : repaying ? repayInput : ""}
           // A top-up is optional: the ruler alone still re-leverages the loop.
@@ -1374,6 +1386,10 @@ export function LoopActionPageClient({
           multiplierMax={effectiveLeverageMax}
           multiplierStep={leverageStep}
           multiplierLabel={leverageLabel}
+          // The list's Leverage is where the slider opens; the market's max is stated at its end.
+          multiplierShowMax={kind === "loop"}
+          // A full page on a phone: the action in the one bar pinned to the screen's bottom.
+          pinPhoneButton={!embedded && !sidebar}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
           secondaryHref={closeHref}
@@ -1386,6 +1402,8 @@ export function LoopActionPageClient({
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
+          // The pill names the pair ("ETH / USDT LP"), as Pledge and Remove name it: icons alone named it nowhere.
+          showPairName
           hideAmountInput={!market}
           belowAmountSlot={debtCard}
           amountPlacement="inline"
@@ -1403,7 +1421,7 @@ export function LoopActionPageClient({
           className="mt-3 w-full px-4 py-2 text-center text-[14px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-60"
           data-testid="loop-close-position"
         >
-          {t("Close position and withdraw collateral")}
+          {t("Close position")}
         </button>
       ) : null}
     </ActionPageShell>
@@ -1416,4 +1434,9 @@ function loopSwapHref(symbol: string, returnHref: string) {
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
   )
   return asset ? `/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
+}
+
+/** A leverage rounded down to the hundredth it shows: 3.683× reads 3.68×, never a 3.70× the figures do not reach. */
+function floorToCents(value: number) {
+  return Math.floor(value * 100 + 1e-9) / 100
 }

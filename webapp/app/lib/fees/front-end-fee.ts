@@ -84,7 +84,7 @@ export function frontendFeeBps(action: string, rules: FeeRules = currentRules): 
 const NO_GAS = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n, nativeUsd8: 0n } as const
 
 /**
- * The fee in USD on an action's USD amount, for the "Avana Platform Fee" row while an action's
+ * The fee in USD on an action's USD amount, for the "Avana fee" row while an action's
  * token amounts are not wired yet: the amount as 6-decimal USD at a price of 1, through the same
  * `quoteFee` (rounded down). 0 for anything that is not a Q-409 action.
  */

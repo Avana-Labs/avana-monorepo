@@ -9,7 +9,7 @@ import { loadDetailWorld } from "./detailWorld.ts";
 import { v } from "convex/values";
 import { bpsToPct, rayToAprPct, rayToApyPct, usd } from "@avana/services-common/views";
 import { query, type QueryCtx } from "./_generated/server";
-import { type RangeId, type Values, combineSources, daySeries, filledBuckets, quickStats, valueAt } from "./lib/charts.ts";
+import { type RangeId, type StoredPoint, type Values, combineSources, daySeries, filledBuckets, firstBucket, quickStats, seededJoinDay, valueAt } from "./lib/charts.ts";
 import { feedRow, type IngestedLog, type Pricing } from "./lib/activity.ts";
 import { explorerLinks } from "./lib/explorer.ts";
 import { chainMarketKey, marketKey as poolKey, poolSeriesKey } from "./lib/format.ts";
@@ -93,9 +93,27 @@ export const getMarketSnapshot = query({
   handler: async (ctx, { scope, slug }) => readMarketSnapshot(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug),
 });
 
-/** Day buckets of a scope, with gaps filled, keyed by bucket start. */
+/**
+ * Day buckets of a scope, with gaps filled, keyed by bucket start. On a sampled scope with made-up history, the day it
+ * joins its real buckets reads its first hour instead (`seededJoinDay`): that hour is seeded too when the scope became
+ * active later that day, so the line runs on from the seeded days instead of dropping to the amount from before.
+ * Without seeded history, or when the scope was active from the day's start, the first hour is the day's first sample.
+ * A scope whose hours start later that day (a band market relisted on 21 Dec, its first hour at 07:00 on 22 Dec while
+ * its day bucket kept the empty sample from before its pledges) reads the first hour it has that day.
+ */
 async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool", key: string): Promise<Map<number, Values>> {
-  const filled = filledBuckets(kind, combineSources(kind, await scopePoints(ctx, kind, key, "day")), 0, await seriesNow(ctx, chainOfScopeKey(key)), "day");
+  const stored = await scopePoints(ctx, kind, key, "day");
+  const byDay = combineSources(kind, stored);
+  const join = kind === "pool" ? null : seededJoinDay(stored);
+  if (join !== null) {
+    const dayHours = (await ctx.db
+      .query("series")
+      .withIndex("by_scope", (q) => q.eq("scopeKind", kind).eq("scopeKey", key).eq("resolution", "hour").gte("bucketStart", join).lt("bucketStart", join + 86_400))
+      .collect()) as StoredPoint[];
+    const values = firstBucket(combineSources(kind, dayHours));
+    if (values) byDay.set(join, values);
+  }
+  const filled = filledBuckets(kind, byDay, 0, await seriesNow(ctx, chainOfScopeKey(key)), "day");
   return new Map(filled.map((d) => [d.t, d.values]));
 }
 
@@ -439,8 +457,35 @@ export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: Pag
     .order("desc")
     .take(take * 4);
   const links = explorerLinks((await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique())?.explorerUrl);
+  // A Spoke event names the position's proxy (`user`); its wallet was filled in at import only when the proxy's account
+  // was already stored, so a borrow in the same import as its account's creation read "—". It is looked up here.
+  // A proxy with no stored account (the 22 Dec 04:04 seeded borrows on the relisted bands) takes the wallet the same
+  // transaction's adapter event names, when that transaction names one wallet only.
+  const proxyWallets = new Map<string, string | null>();
+  const txWallets = new Map<string, string | null>();
+  const txWallet = async (log: (typeof logs)[number]): Promise<string | null> => {
+    const tx = `${log.chainId}:${log.txHash}`;
+    if (!txWallets.has(tx)) {
+      const siblings = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.gte("key", `${tx}:`).lt("key", `${tx};`)).take(64);
+      const named = new Set(siblings.filter((l) => l.wallet && l.kind.startsWith("AaveAdapter.")).map((l) => l.wallet!));
+      txWallets.set(tx, named.size === 1 ? [...named][0]! : null);
+    }
+    return txWallets.get(tx) ?? null;
+  };
+  const walletOf = async (log: (typeof logs)[number]): Promise<string | undefined> => {
+    const args = log.args as Record<string, unknown> | undefined;
+    if (log.wallet || typeof args?.user !== "string" || !log.kind.startsWith("AaveSpoke.")) return log.wallet;
+    const proxy = args.user.toLowerCase();
+    if (!proxyWallets.has(proxy)) {
+      const account = await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", row.chainId).eq("proxy", proxy)).first();
+      proxyWallets.set(proxy, account?.wallet ?? null);
+    }
+    return proxyWallets.get(proxy) ?? (await txWallet(log)) ?? undefined;
+  };
   const out: DetailTxRow[] = [];
-  for (const log of logs) {
+  for (const stored of logs) {
+    const wallet = await walletOf(stored);
+    const log = wallet === stored.wallet ? stored : { ...stored, wallet };
     const r = feedRow(log as unknown as IngestedLog, scope, (l, t) => pricing(w, l, t));
     const href = links?.tx(log.txHash);
     if (r) out.push({ ...r, txHash: log.txHash, ...(href ? { href } : {}) });

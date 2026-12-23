@@ -4,6 +4,7 @@ import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
+import { useFrozenMarketReason } from "@/app/lib/borrow-system/use-frozen-markets"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { rememberAssetShellPool } from "@/app/borrow/_detail/sidebars/SidebarShell"
@@ -289,15 +290,18 @@ export function BorrowActionPageClient({
     shouldShowActionSessionLoading(session.isHydrated) ||
     (isAddress(walletId) && (!session.positionsLoaded || session.lpBalancesLoaded === false))
   const catalogRead = Object.keys(session.state.markets).length > 0
+  // Remove and Collect open on the market a link names, pledged there or not: with nothing pledged the form says so,
+  // instead of opening another market and rewriting the address (crvUSD / USDC opened weETH / ETH, 22 Dec review).
+  const linksAnyMarket = usesAllMarketPools || kind === "remove" || kind === "claim"
   // A linked market is unknown only once what it is checked against has been read.
   const hasInvalidInitialMarket = Boolean(
     initialMarketId &&
     !initialAssetId &&
-    (usesAllMarketPools ? catalogRead : !walletReading) &&
+    (linksAnyMarket ? catalogRead : !walletReading) &&
     // A market is "available" whenever it exists in the catalog — the wallet may
-    // simply not hold a position in it yet (never a dead-end). Borrow/supply
-    // validate against the full catalog; repay/remove/claim need a pledged position.
-    (usesAllMarketPools
+    // simply not hold a position in it yet (never a dead-end). Borrow, Pledge, Remove and Collect validate against
+    // the full catalog; Repay needs a debt there.
+    (linksAnyMarket
       ? !session.state.markets[initialMarketId]
       : !session.collateralPools.some((pool) => pool.id === initialMarketId)),
   )
@@ -471,6 +475,8 @@ export function BorrowActionPageClient({
     lockedToPage ||
     !borrowAccounts.loaded ||
     picker.holds(id) ||
+    // The market a Remove or Collect link names stays, pledged there or not (its form says when nothing is).
+    ((kind === "remove" || kind === "claim") && Boolean(initialMarketId) && id === initialMarketId && !hasInvalidInitialMarket) ||
     ((kind === "remove" || kind === "claim") &&
       (borrowAccounts.supplies.some((supply) => supply.pool.id === id) || session.collateralPools.some((pool) => pool.id === id)))
   const fallbackMarketId = picker ? (picker.defaultId ?? "") : (session.collateralPools[0]?.id ?? "")
@@ -479,6 +485,8 @@ export function BorrowActionPageClient({
       ? ""
       : (marketId && keepsMarket(marketId) ? marketId : "") || (isHomeZeroState ? "" : fallbackMarketId)
   const selectMarketId = activeMarketId
+  // A frozen band takes no new pledge or borrow (Sepolia, 22 Dec): the button says so; Remove, Repay and Collect work.
+  const frozenReason = useFrozenMarketReason("borrow", kind, activeMarketId || marketId)
   /** The wallet LP the borrow's batch pledges first, on Home, when one was picked for this market. */
   const pledgeFor = useCallback(
     (market: string): { pledgeLpUsd6?: bigint } =>
@@ -561,7 +569,7 @@ export function BorrowActionPageClient({
   // SW5 (5 Dec): the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
   const usesCollateralContext =
     kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim" || (kind === "supply" && !embedded)
-  // With no account to act on yet, the card stays as its "Select Pool" placeholder, whose picker lists what the wallet
+  // With no account to act on yet, the card stays as its "Select pool" placeholder, whose picker lists what the wallet
   // holds (or links to every market).
   const showCollateralContextBar =
     usesCollateralContext &&
@@ -569,7 +577,7 @@ export function BorrowActionPageClient({
     (activePool != null || isHomeZeroState || picker != null)
 
   // A detail sidebar's Borrow form keeps the pool it opens on, once a visit, for the page's next visit in this tab: the
-  // waiting card there names it from the start instead of "Select Pool" (useAssetShellPool).
+  // waiting card there names it from the start instead of "Select pool" (useAssetShellPool).
   const detailPath = usePathname() ?? ""
   const openedPoolKept = useRef(false)
   const openedPool =
@@ -1955,11 +1963,11 @@ export function BorrowActionPageClient({
     // Nothing picked yet on Repay: the button asks for a debt, never "No debt" before a pick (a Loop's debt is repaid
     // from Loop, which the picker's empty state links to).
     kind === "repay" && !debtPosition && !activePool
-      ? { reason: t("Select debt position"), action: null }
+      ? { reason: t("Select debt"), action: null }
       :
     // No pool picked yet on the Trade tabs: the button names the first step, never "Enter amount".
     !activePool && (kind === "borrow" || kind === "claim" || kind === "remove")
-      ? { reason: t("Select a pool"), action: null }
+      ? { reason: t("Select pool"), action: null }
       : actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
@@ -2226,6 +2234,8 @@ export function BorrowActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
+          // A full page on a phone: the action in the one bar pinned to the screen's bottom, as Loop's.
+          pinPhoneButton={!embedded && !sidebar}
           // The whole position or nothing: its figure is filled by a tap, never typed.
           amountReadOnly={wholePositionPledge}
           networkCost={networkCost}
@@ -2233,7 +2243,7 @@ export function BorrowActionPageClient({
           verb={descriptor.primaryVerb}
           amount={kind === "remove" ? percent : amount}
           onAmountChange={kind === "remove" ? setPercent : setAmount}
-          inputLabel={kind === "remove" ? "Percentage to remove" : undefined}
+          inputLabel={kind === "remove" ? "Share to remove" : undefined}
           preview={reading ? null : previewUi}
           // The button agrees with the card: no LP in this market means nothing to pledge, not "Enter an amount".
           emptyReason={
@@ -2255,6 +2265,7 @@ export function BorrowActionPageClient({
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={borrowNextStep}
+          unavailableReason={frozenReason}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair
@@ -2319,7 +2330,7 @@ export function BorrowActionPageClient({
           multiplierMin={kind === "remove" ? 0 : undefined}
           multiplierMax={kind === "remove" ? 100 : undefined}
           multiplierStep={kind === "remove" ? 1 : undefined}
-          multiplierLabel={kind === "remove" ? "Percentage to remove" : undefined}
+          multiplierLabel={kind === "remove" ? "Share to remove" : undefined}
           multiplierValueSuffix={kind === "remove" ? "%" : undefined}
           showBalance={showActionMax}
           balanceLabel={

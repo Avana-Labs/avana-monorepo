@@ -25,7 +25,7 @@ const look = (o: Partial<Parameters<typeof swapButtonState>[0]>) => {
 describe("the swap card's main button", () => {
   it("reads one state at a time, in order", () => {
     expect(look({ swapsAvailable: false, hasInput: false })).toEqual(["blocked", "No swaps here"])
-    expect(look({ hasOutput: false, hasBalance: false })).toEqual(["blocked", "Select a token"])
+    expect(look({ hasOutput: false, hasBalance: false })).toEqual(["blocked", "Select token"])
     expect(look({ hasBalance: false })).toEqual(["blocked", "Insufficient {symbol}"])
     expect(look({ amountMissing: true })).toEqual(["input", undefined])
     expect(look({ restriction: "Minimum 0.001 ETH" })).toEqual(["blocked", "Minimum 0.001 ETH"])
@@ -39,7 +39,7 @@ describe("the swap card's main button", () => {
 
   it("greys the main button while a token is missing; the token pill opens the picker (Uniswap)", () => {
     const state = swapButtonState({ ...ready, hasOutput: false })
-    expect(state).toEqual({ kind: "blocked", reason: "Select a token" })
+    expect(state).toEqual({ kind: "blocked", reason: "Select token" })
   })
 
   it("offers Try again only after a transient quote failure, never for an unsupported pair", () => {

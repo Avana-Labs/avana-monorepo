@@ -17,7 +17,7 @@ import {
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
-import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { TokenBubble } from "./atoms"
 import { AssetCell } from "@/app/components/asset-cell"
@@ -108,8 +108,10 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
   const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
-  // The green "+X%" under the rate: what the collateral risk premium adds to it (hidden at none, Sepolia today).
-  const premiumLabel = riskPremiumLabel(asset.riskPremiumAprPct)
+  // The rate as an APY, as Loop quotes it, and the green "+X%" under it: what the collateral risk premium adds (hidden
+  // at none, Sepolia today), so the base rate and the premium add up to the figure shown.
+  const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
+  const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
   const premium = premiumLabel ? (
     <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
       {premiumLabel}
@@ -189,7 +191,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
       </td>
     ) : null}
-    {/* The borrow APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
+    {/* The borrow APY; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
@@ -197,7 +199,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
             <CapacityFilled value={drawCapUsePct(asset)} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
             <>
-              {`${fixedDigits(asset.borrowApr, 2)}%`}
+              {`${fixedDigits(rate.apyPct, 2)}%`}
               {premium}
             </>
           ) : phoneFigure === "available" ? (
@@ -208,7 +210,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         }
         desktop={
           <>
-            {`${fixedDigits(asset.borrowApr, 2)}%`}
+            {`${fixedDigits(rate.apyPct, 2)}%`}
             {premium}
           </>
         }
@@ -234,7 +236,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <Button
         type="button"
         size="table"
-        variant="table-secondary"
+        variant="table-primary"
         className={TABLE_ACTION_BUTTON}
         onClick={(event) => {
           event.stopPropagation()
@@ -265,7 +267,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
 
 /**
  * The Borrowable table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the
- * asset and the borrow APR, with what is still available under it; sm adds Available, md the Borrow action, lg Total
+ * asset and the borrow APY, with what is still available under it; sm adds Available, md the Borrow action, lg Total
  * borrows and Utilization, xl the # column. A phone reaches Borrow on the asset's page, which the row opens.
  */
 const LOAN_LAYOUTS = fittedTableLayouts(
@@ -300,7 +302,7 @@ function LoanAssetsSection({
   const connected = useWalletConnected()
   const phoneFigures = [
     { id: "borrows", label: t("Total Borrows") },
-    { id: "apr", label: t("Borrow APR") },
+    { id: "apr", label: t("Borrow APY") },
     { id: "available", label: t("Available") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -373,7 +375,7 @@ function LoanAssetsSection({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("APR"),
+                t("APY"),
                 t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
                 true,
               )}

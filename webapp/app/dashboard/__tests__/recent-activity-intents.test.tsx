@@ -139,10 +139,10 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
 
     const intentRow = screen.getByTestId("activity-intent-row")
     expect(intentRow).toHaveAttribute("data-status", "pending")
-    expect(intentRow).toHaveTextContent("Supply")
+    expect(intentRow).toHaveTextContent("Deposit")
     expect(intentRow).toHaveTextContent("Pending")
     expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
-    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Supply: Pending")
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Deposit: Pending")
 
     fireEvent.click(intentRow)
     expect(push).toHaveBeenCalledWith(`/activity/${H1}`)
@@ -243,7 +243,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     )
     const rows = screen.getAllByTestId("activity-rail-row")
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent("Supply GHO")
+    expect(rows[0]).toHaveTextContent("Deposit GHO")
     expect(rows[0]).toHaveTextContent("100 GHO")
     expect(rows[0]!.querySelector("img, [data-token-icon], svg")).not.toBeNull()
     expect(rows[1]).toHaveTextContent("Approve GHO")

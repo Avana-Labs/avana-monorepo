@@ -10,6 +10,7 @@ import {
   type Log,
   type TypedDataDomain,
 } from "viem"
+import { invalidateRouterApprovals } from "./router-approvals-cache"
 import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-steps"
 
 /**
@@ -341,6 +342,8 @@ export async function buildPull(args: {
   })
   if (decision.kind === "none") return NO_PULL
   if (decision.kind === "router-approvals") {
+    // The router call spends these allowances and may approve new ones: Settings' kept list reads the chain again.
+    invalidateRouterApprovals(wallet.account, wallet.chainId)
     for (const { token, reset, amount } of decision.approvals) {
       if (reset) await approve(chain, wallet, token, spender, 0n, "reset", args.onApproval)
       await approve(chain, wallet, token, spender, amount, "approve", args.onApproval)

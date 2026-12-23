@@ -23,6 +23,8 @@ export type KeyStat = {
   tooltip?: string
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
+  /** A rate's green "+X%" under it: what the collateral risk premium adds, as QuickStatsGrid shows it. */
+  riskPremiumLabel?: string
 }
 
 export type KeyStatGroup = {
@@ -85,6 +87,11 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>{value}</div>
+            {stat.riskPremiumLabel ? (
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+                {stat.riskPremiumLabel}
+              </div>
+            ) : null}
           </article>
         )
       })}

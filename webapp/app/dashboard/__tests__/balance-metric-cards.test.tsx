@@ -91,7 +91,7 @@ describe("Lend Balance metric cards", () => {
     )
 
     for (const label of [
-      "Total Supplied",
+      "Total Deposited",
       "Net APY",
       "Interest Earned",
       "Yield Generated",

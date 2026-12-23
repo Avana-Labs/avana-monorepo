@@ -307,8 +307,13 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         label={t("More actions")}
         product="borrow"
         items={[
-          { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket ?? pool.id, return: "/borrow" }) },
-          { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket ?? pool.id, return: "/borrow" }) },
+          // Remove and Collect only where the wallet has pledged: on a row with nothing pledged they led nowhere.
+          ...(pledgedMarket
+            ? [
+                { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
+                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
+              ]
+            : []),
           { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
           ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true, group: "navigate" as const }] : []),
         ]}
@@ -519,12 +524,17 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   onBorrowAsset,
 }: CollateralPoolsTableProps) {
   const spokes = groups.flatMap((group) => group.spokes)
+  // One Collateral / Borrowable switch for the page, over every Spoke: a pair of tabs above each of the 17 groups
+  // switched only its own (22 Dec review).
+  const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
 
   return (
     <div className="space-y-10">
+      <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
       {spokes.map((entry) => (
         <SpokeDesktopSection
           key={entry.spoke.id}
+          activeTab={activeTab}
           spoke={entry.spoke}
           rows={entry.rows}
           borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
@@ -538,11 +548,12 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
-/** A Spoke's bar: phones stack its name over its tabs (C38); from md the tabs and the name share one row. */
+/** A Spoke's bar: its logo and name (C38); the page's one Collateral / Borrowable switch sits above every Spoke. */
 const SPOKE_BAR_LAYOUT_CLASS =
   "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
 
 function SpokeDesktopSection({
+  activeTab,
   spoke,
   rows,
   borrowAssets,
@@ -551,6 +562,7 @@ function SpokeDesktopSection({
   onUseAsCollateral,
   onBorrowAsset,
 }: {
+  activeTab: SectionTabId
   spoke: BorrowSpoke
   rows: BorrowPoolRow[]
   borrowAssets: BorrowableAsset[]
@@ -559,23 +571,21 @@ function SpokeDesktopSection({
   onUseAsCollateral: (pool: BorrowPoolRow) => void
   onBorrowAsset: (asset: BorrowableAsset) => void
 }) {
-  // Each spoke/category owns its own Collateral/Borrowable toggle. Every section renders its rows
-  // right away: the page reveal already limits how many rows mount, and a lazily mounted section
-  // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
-  const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
+  // The page's one Collateral/Borrowable switch picks what every Spoke lists. Every section renders its rows right
+  // away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank
+  // placeholder (heading over empty space) until it was scrolled to.
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
-  // site header, its spoke title and Collateral/Borrowable tabs on an opaque square
-  // bar, while its own table scrolls under it; then the next spoke's header takes over.
+  // site header, its spoke title on an opaque square bar, while its own table scrolls
+  // under it; then the next spoke's header takes over.
   return (
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section className="mb-2" data-testid="borrow-spoke-section">
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
-          <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
-              Phones: the name on its own line, the tabs under it; desktop: tabs left, name right. */}
+              The Collateral / Borrowable switch is the page's own, above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
             data-testid="borrow-spoke-title"

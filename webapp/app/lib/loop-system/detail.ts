@@ -9,7 +9,7 @@ import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail }
 import { resolveLoopTokenLogo } from "./token-logo"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
@@ -193,6 +193,21 @@ export function buildLoopMarketDetail(
   }
 }
 
+/**
+ * A Loop debt's borrow APY (0..1, the Hub's APR × (1 + `riskPremiumBps`), compounded) as the app shows a Borrow APY: the
+ * base rate, as the asset page and the Borrowable list show it, and the green "+X%" the market's premium adds, so the
+ * two add up to the rate the loop pays (22 Dec QA: the page read GHO's 6.32% total beside the asset page's 5.02%).
+ */
+export function loopBorrowApyParts(
+  borrowApy: number,
+  riskPremiumBps: number | undefined,
+): { baseApy: number; premiumLabel: string | null } {
+  if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return { baseApy: borrowApy, premiumLabel: null }
+  const baseApy = Math.expm1(Math.log1p(borrowApy) / (1 + riskPremiumBps / 10_000))
+  const toCents = (fraction: number) => Math.round(fraction * 10_000) / 100
+  return { baseApy, premiumLabel: riskPremiumLabel(toCents(borrowApy) - toCents(baseApy)) }
+}
+
 /** Borrow-side stats that a Borrow pool detail carries as "—": shown with the debt asset instead. */
 export const DEBT_STAT_IDS: ReadonlySet<string> = new Set(["borrowApy", "reserveFactor"])
 
@@ -208,10 +223,18 @@ export function buildLoopDebtStats(
   formatUsd: (usd: number) => string,
 ): QuickStat[] {
   const { market } = detail
-  const fromAsset = (detail.asset?.quickStats ?? []).filter((stat) => stat.value !== UNAVAILABLE)
+  // The debt's Borrow APY is always this market's own: the base rate, with the green "+X%" this market's collateral
+  // risk adds under it (the asset's own row, the Hub's rate, carried no "+X%").
+  const fromAsset = (detail.asset?.quickStats ?? []).filter((stat) => stat.value !== UNAVAILABLE && stat.id !== "borrowApy")
   const has = (id: string) => fromAsset.some((stat) => stat.id === id)
+  const rate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
   const reserve: QuickStat[] = [
-    ...(has("borrowApy") ? [] : [{ id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) }]),
+    {
+      id: "borrowApy",
+      label: t("Borrow APY"),
+      value: pct(rate.baseApy),
+      ...(rate.premiumLabel ? { riskPremiumLabel: rate.premiumLabel } : {}),
+    },
     ...(market.availableLiquidityUsd != null && !has("available")
       ? [{ id: "available", label: t("Liquidity"), value: formatUsd(market.availableLiquidityUsd) }]
       : []),
@@ -365,8 +388,9 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
   return [
     // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74% (N9).
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
-    // The highest leverage the market allows, the slider's end (L10).
-    { id: "maxLeverage", label: t("Max leverage"), value: formatMultiple(market.maxLeverage) },
+    // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
+    // leverage beside an APY at the target read as that APY at max). The max is the action slider's end.
+    { id: "leverage", label: t("Leverage"), value: formatMultiple(market.targetLeverage ?? market.maxLeverage) },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
     // Just "Net APY": no "at 2.61×" beside it (Josue, 22 Dec).
     {
@@ -387,7 +411,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
 const LOOP_POOL_GROUP_HIDDEN = new Set(["price", "oraclePrice", "maxLtv", "collateralFactor", "riskPremium"])
 
 /**
- * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Max leverage, Max LTV, Total Deposits), then the
+ * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Leverage, Max LTV, Total Deposits), then the
  * card's groups: the fees, the collateral pool's own figures and the debt asset's.
  */
 export function buildLoopKeyStatistics(
@@ -400,7 +424,7 @@ export function buildLoopKeyStatistics(
     ids.flatMap((id) => all.filter((stat) => stat.id === id))
   const poolStats = buildLoopPoolStats(detail.pool?.quickStats ?? [])
   return {
-    hero: pick(["netApyAtMax", "maxLeverage", "maxLtv", "tvl"]),
+    hero: pick(["netApyAtMax", "leverage", "maxLtv", "tvl"]),
     fees: pick(["swapFeeApr", "swapFeeApr30d", "donations24h"]),
     // The swap fee is the pool's own setting: it leads the pool's column, which keeps the three columns even.
     // With a Loop Spoke read, what can be borrowed is the Spoke's room (the debt group's Available): the pool's own

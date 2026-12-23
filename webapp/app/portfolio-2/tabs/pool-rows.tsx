@@ -17,7 +17,7 @@ import { PairIcon } from "../list-primitives"
 import { AccountAction } from "./account-table"
 import { LP_ACTION_PX, LpAssetCell, LpFigure, LpTable, LpTableRow, type LpTableColumn } from "./lp-table"
 import { PhoneList, PhoneListRow, useIsPhone } from "./phone-list"
-import type { WalletPoolFacts } from "./wallet-tab-model"
+import { lpRangeKey, type WalletPoolFacts } from "./wallet-tab-model"
 
 const MASK = "••••"
 const DASH = "—"
@@ -93,9 +93,8 @@ const PoolRow = memo(function PoolRow({
   const visuals = lpPairVisuals({ ...row, name })
   const icon = visuals ? <PairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
   const venue = facts.venue ?? ""
-  // The range in plain words (#40): two "USDC / USDT" rows read apart by it.
-  const range = facts.range ? (facts.range.kind === "full" ? "Full range" : "Custom range") : null
-  const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range })
+  // The range in plain words (#40): two "USDC / USDT" rows read apart by it. The Borrow tab's rows name it alike.
+  const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range: lpRangeKey(facts.range) })
   // The pair alone (Josue, 5 Dec); screen readers still hear "LP" in the row's link.
   const linkName = `${label.pair} LP`
   const testId = "portfolio2-wallet-pool"

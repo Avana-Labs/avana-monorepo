@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { QuotaBanner } from "@/components/elements/quota-banner"
-import { AskAIQuotaCard } from "../components/ask-ai-quota-card"
+import { AskAIQuotaCard, currentAskAIQuota } from "../components/ask-ai-quota-card"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
@@ -34,5 +34,19 @@ describe("Ask AI sidebar footer card", () => {
     cleanup()
     const many = render(<AskAIQuotaCard quota={{ used: 47, limit: 50, resetsAt: Date.now() + 3_600_000 }} />)
     expect(many.container.textContent).toContain("3 messages left")
+  })
+
+  it("reads a count from before the last reset as a full day, reset next ahead (23 Dec: '1 left · 7:00 PM' at 8:33 PM)", () => {
+    const now = Date.UTC(2026, 11, 23, 1, 33)
+    const passed = Date.UTC(2026, 11, 23, 0, 0)
+    expect(currentAskAIQuota({ used: 49, limit: 50, resetsAt: passed }, now)).toEqual({
+      used: 0,
+      limit: 50,
+      resetsAt: Date.UTC(2026, 11, 24, 0, 0),
+    })
+    // Days old: still the next reset ahead, never one behind.
+    expect(currentAskAIQuota({ used: 3, limit: 50, resetsAt: passed - 3 * 86_400_000 }, now).resetsAt).toBe(Date.UTC(2026, 11, 24, 0, 0))
+    const ahead = { used: 3, limit: 50, resetsAt: now + 1_000 }
+    expect(currentAskAIQuota(ahead, now)).toBe(ahead)
   })
 })

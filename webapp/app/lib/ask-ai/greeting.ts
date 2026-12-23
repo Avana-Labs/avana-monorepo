@@ -38,9 +38,15 @@ const LINE: Record<AskAIDayPart, string> = {
 export function formatAskAIGreeting(
   name: string | null | undefined,
   now: Date = new Date(),
-  { guest = false }: { guest?: boolean } = {},
+  { guest = false, t = (key: string) => key }: { guest?: boolean; t?: (key: string) => string } = {},
 ): string {
   const line = LINE[dayPartFromLocalHour(now.getHours())]
   const first = guest ? null : firstNameFromDisplayName(name)
-  return first ? `${line}, ${first}!` : `${line}!`
+  // Whole lines are the translation keys ("Good morning, {name}!"), so each language orders the name its own way.
+  return first ? t(`${line}, {name}!`).replace("{name}", first) : t(`${line}!`)
+}
+
+/** The four lines without a name, in `dayPartFromLocalHour`'s order (morning, afternoon, evening, late). */
+export function askAIGreetingLines(t: (key: string) => string = (key) => key): [string, string, string, string] {
+  return [t("Good morning!"), t("Good afternoon!"), t("Good evening!"), t("Hello!")]
 }

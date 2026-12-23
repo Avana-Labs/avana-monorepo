@@ -17,6 +17,7 @@ import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/a
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -133,7 +134,9 @@ export function HomeSwapAction() {
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
   const inputBalanceLabel = inputAsset && inputBalance ? formatAmount(inputBalance.amount) : null
-  const gasCostLabel = useNetworkCostLabel("swap")
+  // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
+  const gasCostLabelEn = useNetworkCostLabel("swap")
+  const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const validation = useMemo(
     () =>
       inputBalance && inputAsset && outputAsset
@@ -783,7 +786,7 @@ function HomeSwapAssetField({
             onClick={onBalanceClick}
             className="max-w-[12rem] shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
-            Balance: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
+            {t("Balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
           </button>
         ) : null}
       </div>

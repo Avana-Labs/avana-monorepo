@@ -18,6 +18,8 @@ export const STATUS_LINES = {
   // The market can't act (state 6): the button is disabled.
   depositsPaused: "Deposits paused",
   withdrawalsPaused: "Withdrawals paused",
+  // A frozen band (no new pledge, borrow or loop; exits still work).
+  marketFrozen: "Market frozen",
   noPrice: "No {symbol} price",
 
   // Nothing eligible (state 7): the button does the next step. Since C29 no action card shows one of these over a

@@ -9,6 +9,7 @@ import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /** A DEX (AMM protocol) whose LP positions a CDP Spoke accepts, keyed by its listing slug. */
 export type BorrowDexId = string
@@ -229,6 +230,30 @@ export function formatRiskPremium(bps: number): string {
 export function riskPremiumLabel(addedPct: number | null | undefined): string | null {
   if (addedPct == null || !Number.isFinite(addedPct) || addedPct < 0.005) return null
   return `+${fixedDigits(addedPct, 2)}%`
+}
+
+const toCents = (pct: number) => Math.round(pct * 100) / 100
+
+/**
+ * A borrow rate as the app quotes it: an APY, compounded from the on-chain APR (`aprToApyPct`), as Loop quotes the same
+ * debt's borrow cost. `premiumAprPct` is the part of `totalAprPct` the collateral risk premium adds. Each rate is rounded
+ * once, to the cent shown, and the premium is the difference of the two rounded rates, so the base rate and the green
+ * "+X%" add up to the total on screen (4.69% + 0.47% read as 5.15%, 22 Dec review).
+ */
+export function borrowApyFigures(
+  totalAprPct: number,
+  premiumAprPct = 0,
+): { apyPct: number; baseApyPct: number; premiumApyPct: number } {
+  if (!Number.isFinite(totalAprPct)) return { apyPct: Number.NaN, baseApyPct: Number.NaN, premiumApyPct: 0 }
+  const premium = Number.isFinite(premiumAprPct) ? Math.max(0, premiumAprPct) : 0
+  const apyPct = toCents(aprToApyPct(totalAprPct))
+  const baseApyPct = toCents(aprToApyPct(totalAprPct - premium))
+  return { apyPct, baseApyPct, premiumApyPct: toCents(apyPct - baseApyPct) }
+}
+
+/** A borrow rate (an on-chain APR) as the APY the app quotes, rounded to the cent shown. */
+export function borrowApyPct(aprPct: number): number {
+  return borrowApyFigures(aprPct).apyPct
 }
 
 export function formatCompactUsd(usdValue: number): string {

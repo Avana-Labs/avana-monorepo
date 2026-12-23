@@ -18,8 +18,9 @@ import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
 /**
- * A menu link. Its side padding (4px, 9px from xl) is the most the header can give: with the network switch, the "+"
- * and every icon, the longest menus (Portuguese, Hindi) fill it to within ~10px at 1024 and 1280px.
+ * A menu link. Its side padding (4px, 9px from xl) is the most the header can give: every item is text at every width
+ * (Umbrella too), and with the network switch, every icon and the widest wallet chip the longest menu (Portuguese)
+ * still fits at 1024px with ~5px to spare.
  */
 const NAV_LINK_CLASS =
   "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px]"
@@ -104,14 +105,14 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         prefetch={prefetchNavigation("/")}
         aria-label={t("Home")}
         title={t("Home")}
-        className="inline-flex shrink-0 items-center pe-3 [&_img]:h-[30px] [&_img]:w-auto"
+        className="inline-flex shrink-0 items-center pe-2 xl:pe-3 [&_img]:h-[30px] [&_img]:w-auto"
       >
         <BrandLogo className="hidden xl:inline-flex" visibleFrom="xl" />
         <BrandIcon className="xl:hidden" />
       </Link>
 
       {/* Sandbox | chain mode. Its size is fixed (see NetworkModeSwitch), so a switch never moves what follows. */}
-      <div className="flex shrink-0 items-center pe-3" data-header-network>
+      <div className="flex shrink-0 items-center pe-2 xl:pe-3" data-header-network>
         <NetworkModeSwitch />
       </div>
 
@@ -122,7 +123,6 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       >
         {HEADER_NAV_LINKS.map((link) => {
           const active = isNavLinkActive(pathname, link)
-          const CompactIcon = link.compactIcon
           return (
             <Link
               key={link.href}
@@ -130,12 +130,9 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               prefetch={prefetchNavigation(link.href)}
               {...intentPrefetch(link.href)}
               aria-current={active ? "page" : undefined}
-              title={CompactIcon ? t(link.label) : undefined}
               className={cn(NAV_LINK_CLASS, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {CompactIcon ? <CompactIcon className="size-[18px] xl:hidden" aria-hidden /> : null}
-              {/* Below xl a link with a compact icon shows the icon alone; the label stays for screen readers. */}
-              <span className={CompactIcon ? "sr-only xl:not-sr-only" : undefined}>{t(link.label)}</span>
+              {t(link.label)}
               {active && !underline.bar ? (
                 <span aria-hidden className="absolute inset-x-1 -bottom-px h-0.5 bg-brand xl:inset-x-[9px]" />
               ) : null}

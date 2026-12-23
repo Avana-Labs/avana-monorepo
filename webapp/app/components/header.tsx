@@ -94,6 +94,8 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   return (
     <header
       ref={headerRef}
+      // A wallet sheet keeps this header live above its backdrop (globals.css), as the phone menu does.
+      data-site-header=""
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b bg-background text-foreground transition-[border-color] duration-200 lg:h-12 lg:border-border",
         desktopOnly && "hidden lg:flex",

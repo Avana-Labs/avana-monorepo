@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import {
   activityRowTitle,
@@ -25,7 +27,9 @@ import {
 import { PAGE_TITLE_CLASS, TAB_CLASS, TAB_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
+import { useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { cn } from "@/lib/utils"
+import { RECEIPT_FROM_ACTIVITY } from "./[hash]/receipt-page-layout"
 import { RewardsHistoryList } from "./rewards-history-list"
 
 /** The full page's rows a page. */
@@ -80,6 +84,20 @@ export function activityRowSearchMatches(row: PortfolioActivityRow, query: strin
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []
 
+/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Connect wallet"). */
+function ConnectToSeeActivity() {
+  const { t } = useTranslation()
+  const cta = useTransactAccessCta()
+  return (
+    <div className="flex flex-col items-center gap-4 px-4 py-10 text-center" data-testid="activity-connect">
+      <p className="mb-0 text-[13px] text-muted-foreground">{t("Connect a wallet to see your activity.")}</p>
+      <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
+        {t(cta.label ?? "Connect wallet")}
+      </Link>
+    </div>
+  )
+}
+
 /**
  * The wallet's whole Activity, a page of its own like Rewards: the title, the product tabs, the Earn and Borrow pages'
  * filter bar (actions, assets, a search), then the Portfolio rail's rows under their day, twenty a page.
@@ -87,6 +105,8 @@ const NO_ROWS: readonly PortfolioActivityRow[] = []
 export function ActivityPageClient() {
   const { t } = useTranslation()
   const { rows, walletId } = useSessionActivityRows()
+  // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
+  const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
   // The address can open a tab (/activity?tab=rewards, where the Rewards page's old History tab lands); a tap keeps
   // the address in step without a server round trip.
@@ -191,6 +211,7 @@ export function ActivityPageClient() {
             filter={rowFilter}
             groupByDate
             onFeedRows={onFeedRows}
+            receiptFrom={RECEIPT_FROM_ACTIVITY}
             emptyState={
               feedRows.length > 0 ? (
                 <MarketFiltersEmptyState
@@ -201,6 +222,8 @@ export function ActivityPageClient() {
                     setTab("all")
                   }}
                 />
+              ) : guest ? (
+                <ConnectToSeeActivity />
               ) : (
                 <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No recent activity.")}</p>
               )

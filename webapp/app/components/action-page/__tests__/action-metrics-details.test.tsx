@@ -98,7 +98,7 @@ describe("What the wallet moves", () => {
   it("lists it before the fee and the network cost", () => {
     const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }
     render(<ActionReviewStage title="Review" preview={given} primaryLabel="Loop" />)
-    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-platform-fee", "metric-network-cost"]
+    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-cost"]
     const found = ids.map((id) => screen.getByTestId(id))
     expect(found[0]).toHaveTextContent("1,001 USDC")
     expect(found[1]).toHaveTextContent("WETH / USDC LP")
@@ -115,7 +115,7 @@ describe("ActionDetailsLine", () => {
         rows={[
           { id: "summary-rate", label: "Borrow APR", value: "4.20%", priority: "detail" },
           { id: "health-factor", label: "Health factor", value: "1.85", before: "2.10", after: "1.85" },
-          { id: "summary-fee", label: "Avana Platform Fee", value: "$0.10", priority: "detail" },
+          { id: "summary-fee", label: "Avana fee", value: "$0.10", priority: "detail" },
           { id: "summary-network-cost", label: "Network cost", value: "$0.29", priority: "detail" },
         ]}
       />,
@@ -128,7 +128,7 @@ describe("ActionDetailsLine", () => {
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByTestId("metric-borrow-apr")).toHaveTextContent("4.20%")
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
-    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
+    expect(screen.queryByTestId("metric-avana-fee")).toBeNull()
   })
 
   it("keeps a non-conversion rate off the one closed line, whose fee and gas never truncate", () => {

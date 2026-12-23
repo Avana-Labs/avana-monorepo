@@ -35,6 +35,7 @@ import {
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
+import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
@@ -187,6 +188,12 @@ const COMPACT_STEPS = [
 ] as const
 
 const SPOKE_USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 })
+
+/** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
+function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
+  const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—"))
+  return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
+}
 
 /** `oneDecimal` keeps "$32.0K", so two figures set side by side ("$32.0K → $29.9K") read alike. */
 const formatCompactUsd = (value: unknown, oneDecimal = false): string | null => {
@@ -538,11 +545,67 @@ export function buildFinancialCard(
       // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
       const spokeUsd = (value: unknown) =>
         typeof value === "number" && Number.isFinite(value) ? SPOKE_USD.format(value) : NOT_APPLICABLE
+      // "What does Earn pay" listed Earn rows under Borrowed and Draw cap columns, every cell "—", with no deposits (23 Dec
+      // review): an Earn-only answer is its own table, Asset · Deposit APY · Deposits · Utilization.
+      const marketRows = markets.map(asObject)
+      const isEarnRow = (m: Record<string, unknown>) => m.kind === "earn" || m.scope === "lend"
+      const isLoopRow = (m: Record<string, unknown>) => m.kind === "loop" || m.scope === "multiply"
+      const otherRows = providerData.some((entry) => asObject(entry).kind !== "token_price")
+      const leverageOf = (m: Record<string, unknown>) =>
+        typeof m.targetLeverage === "number" && Number.isFinite(m.targetLeverage) ? `${m.targetLeverage.toFixed(2)}×` : null
+      const marketRowBase = (m: Record<string, unknown>, index: number) => {
+        const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
+        return { id: `market-mkt-${index}`, icons: marketIcons(label), href: marketHref(m), label }
+      }
+      if (marketRows.length > 0 && !otherRows && marketRows.every(isEarnRow)) {
+        const earnRows = marketRows
+          .map((m, index) => {
+            const { label, ...base } = marketRowBase(m, index)
+            return {
+              ...base,
+              apy: typeof m.supplyApyPct === "number" ? m.supplyApyPct : Number.NEGATIVE_INFINITY,
+              cells: [
+                label,
+                pctApy(m.supplyApyPct, "") ?? NOT_APPLICABLE,
+                formatCompactUsd(m.suppliedUsd ?? m.tvlUsd) ?? NOT_APPLICABLE,
+                pctApy(m.utilizationPct, "") ?? NOT_APPLICABLE,
+              ],
+            }
+          })
+          .sort((a, b) => b.apy - a.apy)
+          .map(({ apy: _apy, ...row }) => row)
+        return table("market", "Earn rates", ...withoutEmptyColumns(["Asset", "Deposit APY", "Deposits", "Utilization"], earnRows))
+      }
+      // "Which loop pays most" mixed leverage levels under one Rate column: each Net APY is the Loop list's, at the
+      // leverage it states beside it (ETH / GHO 71.23% at its own target, not Portfolio's 1.50×).
+      if (marketRows.length > 0 && !otherRows && marketRows.every(isLoopRow)) {
+        const loopRows = marketRows.map((m, index) => {
+          const { label, ...base } = marketRowBase(m, index)
+          return {
+            ...base,
+            cells: [
+              label,
+              pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
+              leverageOf(m) ?? NOT_APPLICABLE,
+              pctApy(m.borrowApyPct, "") ?? NOT_APPLICABLE,
+              String(m.venueLabel ?? m.hubLabel ?? "Avana"),
+            ],
+          }
+        })
+        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Venue"], loopRows))
+      }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
         const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
+        const loopLeverage = isLoopRow(m) ? leverageOf(m) : null
+        const loopRate = loopLeverage ? pctApy(m.netApyPct ?? m.apyPct, `at ${loopLeverage}`) : null
+        // A Borrow Spoke's rate as the Borrow list shows it: the APY, then its risk premium's "+X%".
+        const borrowApy = isLoopRow(m) ? null : pctApy(m.borrowApyPct, "APY")
+        const premium = borrowApy ? pctApy(m.riskPremiumPct, "") : null
         const rate =
-          pctApy(m.supplyApyPct, "supply") ??
+          loopRate ??
+          pctApy(m.supplyApyPct, "APY") ??
+          (borrowApy ? (premium ? `${borrowApy} +${premium}` : borrowApy) : null) ??
           pctApy(m.borrowAprPct, "borrow") ??
           pctApy(m.apyPct, "APY") ??
           NONE
@@ -606,8 +669,10 @@ export function buildFinancialCard(
         return table(
           "market",
           "Market results",
-          ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
-          rows.filter((row) => row.id.startsWith("market-mkt-")).map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+          ...withoutEmptyColumns(
+            ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
+            rows.filter((row) => row.id.startsWith("market-mkt-")).map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+          ),
         )
       return table(
         "market",
@@ -642,6 +707,25 @@ export function buildFinancialCard(
     }
     default:
       return null
+  }
+}
+
+/**
+ * Whether a chat belongs on this network's list (askAI.ts `threadOnNetwork`): its own network, or for a chat from before
+ * chats carried one, a guest's on Sandbox and a wallet's on Sepolia. Every chat stays stored.
+ */
+export function threadOnNetwork(thread: { ownerSubject?: string; network?: string }, network: "sandbox" | "sepolia") {
+  if (thread.network) return thread.network === network
+  return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
+}
+
+/** Starts a chat on this network; a backend from before chats carried a network refuses the argument, so it goes without. */
+async function createThreadOn<R>(create: (args: { network?: "sandbox" | "sepolia" }) => Promise<R>, network: "sandbox" | "sepolia") {
+  try {
+    return await create({ network })
+  } catch (error) {
+    if (!/ArgumentValidationError|extra field|Validator error/i.test(error instanceof Error ? error.message : String(error))) throw error
+    return await create({})
   }
 }
 
@@ -773,20 +857,40 @@ export function AskAIPageClient({
   // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
+  // Each network lists its own chats: Sepolia without a wallet listed the Sandbox's (they share the guest session).
+  // Read on this side, so a backend from before chats carried a network (no `network` argument) still answers.
+  const askNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
+  const askNetworkRef = useRef(askNetwork)
+  askNetworkRef.current = askNetwork
   const {
-    results: threads,
+    results: allThreads,
     status: threadPageStatus,
     loadMore: loadMoreThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "active" }, { initialNumItems: 30 })
   const {
-    results: archivedThreads,
+    results: allArchivedThreads,
     status: archivedPageStatus,
     loadMore: loadMoreArchivedThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "archived" }, { initialNumItems: 20 })
+  const threads = useMemo(() => allThreads.filter((thread) => threadOnNetwork(thread, askNetwork)), [allThreads, askNetwork])
+  const archivedThreads = useMemo(
+    () => allArchivedThreads.filter((thread) => threadOnNetwork(thread, askNetwork)),
+    [allArchivedThreads, askNetwork],
+  )
+  // A page of only the other network's chats shows none here: the next page is read until one shows or none are left,
+  // so "No threads yet" never sits over a "Load older threads" button (Sepolia guest, 22 Dec review).
+  useEffect(() => {
+    if (threads.length === 0 && threadPageStatus === "CanLoadMore") loadMoreThreads(30)
+  }, [threads.length, threadPageStatus, loadMoreThreads])
+  useEffect(() => {
+    if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
+  }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
   const resolvedActiveThreadId = threads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
   // Surface the active thread's subject only when the whole initial view is ready.
   const activeThreadTitle = threads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
-  const quota = useQuery(api.askAI.quota, {})
+  const liveQuota = useQuery(api.askAI.quota, {})
+  // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
+  const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
@@ -1005,7 +1109,7 @@ export function AskAIPageClient({
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
-          const created = await createThread({})
+          const created = await createThreadOn(createThread, askNetworkRef.current)
           threadId = created.threadId
           pendingActiveThreadRef.current = threadId
           activeThreadIdRef.current = threadId
@@ -1293,9 +1397,9 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
-          canLoadMore={threadPageStatus === "CanLoadMore"}
+          canLoadMore={threadPageStatus === "CanLoadMore" && threads.length > 0}
           onLoadMore={() => loadMoreThreads(30)}
-          canLoadMoreArchived={archivedPageStatus === "CanLoadMore"}
+          canLoadMoreArchived={archivedPageStatus === "CanLoadMore" && archivedThreads.length > 0}
           onLoadMoreArchived={() => loadMoreArchivedThreads(20)}
         />
         <AskAIThread

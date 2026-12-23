@@ -1,6 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -147,7 +148,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   const shownPhoneFigure = phoneFigure === "wallet" && !wallet.connected ? "allocation" : phoneFigure
   const phoneFigures = [
     { id: "allocation" as const, label: t("Allocation") },
-    { id: "cf" as const, label: t("Collateral Factor") },
+    { id: "cf" as const, label: t("Max LTV") },
     ...(wallet.connected ? [{ id: "wallet" as const, label: t("Wallet balance") }] : []),
   ]
 
@@ -252,7 +253,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}
                   >
                     <SortHeaderButton
-                      label={t("Collateral Factor")}
+                      label={t("Max LTV")}
                       active={sortKey === "cf"}
                       direction={sortDirection}
                       onClick={() => toggleSort("cf")}
@@ -319,7 +320,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                         ) : (
                           <span className={DETAIL_FIGURE_CLASS}>
                             {shownPhoneFigure === "cf"
-                              ? `${Math.round(row.collateralFactorPct)}%`
+                              ? formatLtvPct(row.collateralFactorPct)
                               : `${fixedDigits(row.sharePct, 2)}%`}
                           </span>
                         )}
@@ -332,7 +333,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           "px-2 text-right max-sm:hidden",
                         )}
                       >
-                        {Math.round(row.collateralFactorPct)}%
+                        {formatLtvPct(row.collateralFactorPct)}
                       </td>
                       <td
                         className={cn(

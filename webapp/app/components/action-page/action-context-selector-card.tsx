@@ -24,7 +24,7 @@ export function ActionContextSelectorCard({
   onClick: () => void
   /** False once the choice is locked in (Review onward): no chevron, not clickable. */
   switchable?: boolean
-  /** No pool picked: a "Select Pool" pill, never a bare "LP" badge beside a "0". */
+  /** No pool picked: a "Select pool" pill, never a bare "LP" badge beside a "0". */
   placeholder?: boolean
   /** Retained for call-site compatibility; the card now matches SwapStyleField
    *  padding/label in every layout so the collateral card is flush with the
@@ -60,7 +60,7 @@ export function ActionContextSelectorCard({
           </div>
           {placeholder ? (
             <div className={assetPillClass({ empty: true, locked: !switchable })}>
-              <span>{t("Select Pool")}</span>
+              <span>{t("Select pool")}</span>
               {switchable ? <PillChevron onBrand /> : null}
             </div>
           ) : (

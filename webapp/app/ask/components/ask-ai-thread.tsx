@@ -589,7 +589,7 @@ export function Composer({
               event.preventDefault()
               attachments.add(files)
             }}
-            aria-label="Ask Avana a question"
+            aria-label={t("Ask Avana a question")}
             placeholder={
               disabled
                 ? resetsAt != null && Number.isFinite(resetsAt)
@@ -597,10 +597,10 @@ export function Composer({
                       "{time}",
                       formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }),
                     )
-                  : "Your chats reset tomorrow"
+                  : t("Your chats reset tomorrow")
                 : attachments.drafts.length
                   ? t("Ask about your image…")
-                  : "Ask Avana about markets, your positions, or how it works…"
+                  : t("Ask Avana about markets, your positions, or how it works…")
             }
             maxLength={ASK_AI_CONFIG.maxInputCharacters}
             rows={1}
@@ -719,6 +719,7 @@ export function AskAIThread({
   /** The open chat's subject; none for a new chat. Tapping it opens the chat history. */
   title?: string | null
 }) {
+  const { t } = useTranslation()
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
@@ -738,8 +739,8 @@ export function AskAIThread({
   // Freeze the clock on mount; recompute only when the display name arrives from Convex.
   const [greetingNow] = useState(() => new Date())
   const greeting = useMemo(
-    () => formatAskAIGreeting(displayName, greetingNow, { guest }),
-    [displayName, greetingNow, guest],
+    () => formatAskAIGreeting(displayName, greetingNow, { guest, t }),
+    [displayName, greetingNow, guest, t],
   )
   const scrollSignature = (() => {
     const last = messages.at(-1)

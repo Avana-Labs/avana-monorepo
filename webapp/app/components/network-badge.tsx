@@ -33,15 +33,22 @@ export function useNetworkBadgeLabel(): string | null {
 export function NetworkBadge({
   label: labelOverride,
   size = "default",
+  iconOnPhone = true,
 }: {
   label?: string | null
   size?: "default" | "compact"
+  /** False drops the icon below 640px, where a tight row (the Trade card's tabs) needs the room. */
+  iconOnPhone?: boolean
 }) {
   const modeLabel = useNetworkBadgeLabel()
   const label = labelOverride === undefined ? modeLabel : labelOverride
   if (!label) return null
   return (
-    <span className={size === "compact" ? `${styles.badge} ${styles.compact}` : styles.badge}>
+    <span
+      className={[styles.badge, size === "compact" ? styles.compact : "", iconOnPhone ? "" : styles.noPhoneIcon]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box */}
       <img
         src="/asset-icons/w64/network.webp"

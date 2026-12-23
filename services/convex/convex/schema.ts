@@ -1393,6 +1393,8 @@ export default defineSchema({
     /** "deleted": hidden from its owner but kept, like every chat (askAI.forget). */
     status: v.union(v.literal("active"), v.literal("archived"), v.literal("deleted")),
     deletedAt: v.optional(v.number()),
+    /** The network the chat was started on: each network lists only its own chats. Older chats have none (askAI.ts). */
+    network: v.optional(v.union(v.literal("sandbox"), v.literal("sepolia"))),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

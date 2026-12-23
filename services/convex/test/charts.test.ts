@@ -4,7 +4,7 @@
 // the live tip, and quick-stat deltas against the snapshot 24 hours earlier.
 
 import { describe, expect, it } from "vitest";
-import { combineSources, daySeries, filledBuckets, quickStats, sumOver, valueAt } from "../convex/lib/charts.ts";
+import { combineSources, daySeries, filledBuckets, quickStats, seededJoinDay, sumOver, valueAt } from "../convex/lib/charts.ts";
 import type { MarketSnapshotRow } from "../convex/lib/uiTypes.ts";
 
 const D = 86_400;
@@ -78,7 +78,7 @@ describe("quick stats", () => {
 
   it("gives the 24 h change in percent of the earlier value", () => {
     const stats = quickStats(row(11_000_000), row(10_000_000));
-    expect(stats[0]).toEqual({ id: "supplied", label: "Total Supplied", value: "$11.00M", delta: { value: 10, direction: "up", label: "24h" } });
+    expect(stats[0]).toEqual({ id: "supplied", label: "Total Deposited", value: "$11.00M", delta: { value: 10, direction: "up", label: "24h" } });
     expect(stats.find((s) => s.id === "utilization")!.delta.direction).toBe("flat");
     expect(stats.map((s) => s.id)).toEqual(["supplied", "borrowed", "available", "utilization", "supplyApy", "borrowApy", "reserveFactor"]);
   });
@@ -86,7 +86,21 @@ describe("quick stats", () => {
   it("labels a pool page in collateral terms and shows no supply APY", () => {
     const { reserveFactorPct: _omit, ...pool } = row(2_000_000, "pool");
     const stats = quickStats(pool, null);
-    expect(stats.map((s) => s.label)).toEqual(["Collateral", "Debt Backed", "Cap Headroom", "LTV", "Borrow APR"]);
+    expect(stats.map((s) => s.label)).toEqual(["Collateral", "Debt Backed", "Cap Headroom", "LTV", "Borrow APY"]);
     expect(stats[0]!.delta.value).toBe(0);
+  });
+});
+
+describe("seededJoinDay", () => {
+  const seeded = (t: number) => ({ bucketStart: t, source: "live" as const, values: { suppliedUsd8: "75000000000000" }, seeded: true });
+  const real = (t: number) => ({ bucketStart: t, source: "live" as const, values: { suppliedUsd8: "150000000000" } });
+
+  it("names the real day after the last seeded one, whose first sample predates the scope's activity", () => {
+    expect(seededJoinDay([seeded(JAN1), seeded(JAN1 + D), real(JAN1 + 2 * D), real(JAN1 + 3 * D)])).toBe(JAN1 + 2 * D);
+  });
+
+  it("is null without seeded days, or when the join day has no real bucket yet", () => {
+    expect(seededJoinDay([real(JAN1), real(JAN1 + D)])).toBeNull();
+    expect(seededJoinDay([seeded(JAN1), seeded(JAN1 + D)])).toBeNull();
   });
 });

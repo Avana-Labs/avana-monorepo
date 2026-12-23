@@ -51,14 +51,8 @@ export function PoolPickerDialog({
   const { exact } = useCurrency()
   const { t } = useTranslation()
 
-  const title =
-    mode === "repay"
-      ? t("Select debt position")
-      : mode === "remove"
-        ? t("Select collateral position")
-        : mode === "claim"
-          ? t("Collect fees")
-          : t("Choose collateral")
+  // One label from the card's pill to the dialog it opens, whatever the action.
+  const title = t("Select pool")
   const emptyLabel =
     mode === "repay"
       ? t(STATUS_LINES.pickerNoDebt)

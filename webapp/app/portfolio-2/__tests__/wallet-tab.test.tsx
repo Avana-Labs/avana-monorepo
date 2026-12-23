@@ -202,7 +202,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(tokens.map((row) => within(row).getAllByText(/^(WETH|USDC)$/)[0].textContent)).toEqual(["WETH", "USDC"])
     expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
-    expect(within(tokens[1]).getByText("300")).toBeTruthy()
+    expect(within(tokens[1]).getByText("300.00")).toBeTruthy()
     // The full table's Swap button, and the row's own link, which stands in for it below xl (M1, P32).
     const swaps = [
       ...within(tokens[1]).getAllByRole("link", { name: "Swap" }),
@@ -263,7 +263,7 @@ describe("Portfolio 2 WalletTab", () => {
     const name = within(token).getByText("USD Coin")
     expect(name.closest("[class*='text-[15px]']")).toBeTruthy()
     expect(within(token).getAllByText("USDC").length).toBeGreaterThan(0)
-    expect(within(token).getByText("300").parentElement!.className).toContain("text-[15px]")
+    expect(within(token).getByText("300.00").parentElement!.className).toContain("text-[15px]")
     const value = within(token).getByText("$300.00")
     expect(value.className).toContain("text-[15px]")
     expect(within(token).getByText(/100\.00%/).className).toContain("text-[13px]")
@@ -339,8 +339,8 @@ describe("Portfolio 2 WalletTab", () => {
     expect(row.className).toContain("max-md:flex")
     const pair = within(row).getByText("WETH / USDC")
     expect(pair.className).toContain("text-[15px]")
-    expect(pair.className).toContain("whitespace-nowrap")
-    expect(pair.className).not.toContain("truncate")
+    // One line: where the rail leaves too little room it ends in an ellipsis, never under the next column.
+    expect(pair.className).toContain("truncate")
     expect(within(row).getByText("v3 · Full range").parentElement!.className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")

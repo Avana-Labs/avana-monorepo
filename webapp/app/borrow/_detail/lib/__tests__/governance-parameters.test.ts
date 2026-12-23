@@ -97,7 +97,7 @@ describe("risk parameter normalization", () => {
     expect(about.changelog.map((change) => change.parameter)).toEqual([
       "Liquidation bonus",
       "Liquidation bonus",
-      "Collateral factor",
+      "Max LTV",
     ])
   })
 

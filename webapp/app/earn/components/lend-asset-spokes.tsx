@@ -518,7 +518,7 @@ function AssetSection({
                 className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LEND_TABLE_LAYOUT.header.asset)}
                 aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
               >
-                {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
+                {sortHeader("asset", t("Asset"), t("The token you can deposit to earn yield."))}
               </th>
               {connected ? (
                 <th className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.wallet)}>
@@ -537,7 +537,7 @@ function AssetSection({
                   desktop={sortHeader(
                     "supplyApy",
                     t("APY"),
-                    t("Annual percentage yield you earn by supplying this asset."),
+                    t("Annual percentage yield you earn by depositing this asset."),
                     true,
                   )}
                 />
@@ -549,7 +549,7 @@ function AssetSection({
                 {sortHeader(
                   "totalDeposits",
                   t("Total Deposits"),
-                  t("Total amount supplied to this market by all users."),
+                  t("Total amount deposited to this market by all users."),
                 )}
               </th>
               <th

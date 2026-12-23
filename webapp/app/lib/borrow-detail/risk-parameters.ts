@@ -9,9 +9,18 @@ type GovernanceParameter = GovernanceParameters["parameters"][number]
 export const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
 const LIQUIDATION_BONUS_ALIASES = new Set(["liquidation penalty", "liquidation bonus", "max liquidation bonus"])
 
-/** A parameter name as the page shows it: the liquidation bonus under its one name, any other name as reported. */
+/** The collateral factor's one display name, as every list, card and action summary says it (22 Dec QA). */
+export const MAX_LTV_LABEL = "Max LTV"
+const MAX_LTV_ALIASES = new Set(["collateral factor", "max ltv", "ltv", "cf"])
+
+/**
+ * A parameter name as the page shows it: the liquidation bonus and the Max LTV under their one names, any other name as
+ * reported.
+ */
 export function canonicalParameterName(name: string): string {
-  return LIQUIDATION_BONUS_ALIASES.has(name.trim().toLowerCase()) ? LIQUIDATION_BONUS_LABEL : name
+  const key = name.trim().toLowerCase()
+  if (LIQUIDATION_BONUS_ALIASES.has(key)) return LIQUIDATION_BONUS_LABEL
+  return MAX_LTV_ALIASES.has(key) ? MAX_LTV_LABEL : name
 }
 
 /**
@@ -22,7 +31,7 @@ export function canonicalParameterName(name: string): string {
 const LEND_RISK_PARAMETERS = [
   {
     id: "collateralFactor",
-    label: "Collateral factor",
+    label: MAX_LTV_LABEL,
     aliases: ["collateral factor", "max ltv", "ltv"],
     description: "Maximum percentage of an asset's value that can be borrowed against",
     fallback: "—",

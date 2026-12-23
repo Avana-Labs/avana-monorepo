@@ -9,10 +9,13 @@ import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
-import { chainUmbrellaDeployments, type UmbrellaStake } from "./stake-read"
+import { chainUmbrellaDeployments, sandboxStakeCooldown, stakeInCooldown, type UmbrellaStake } from "./stake-read"
 
 /** A wallet's stake in one Umbrella reserve, valued: a Portfolio row and a part of net value. */
 export type UmbrellaStakeRow = UmbrellaStake & { valueUsd: number; priceUnavailable: boolean }
+
+type SandboxTranche = { endsAt?: number; windowEndsAt?: number; amountUsd?: number }
+const SANDBOX_ROW_PREFIX = "umbrella-stake:"
 
 const copyKey = (account: string) => `avana:umbrella-stakes:v1:${account.toLowerCase()}`
 const isStake = (row: unknown): row is UmbrellaStake =>
@@ -44,7 +47,14 @@ export function useUmbrellaStakes(): { rows: UmbrellaStakeRow[]; totalUsd: numbe
   const sandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const sandboxUmbrella = (
-    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
+    useOptionalSandboxSessions() as
+      | {
+          umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] & {
+            positions?: Record<string, { amount: number; tranches?: SandboxTranche[] }>
+          }
+        }
+      | null
+      | undefined
   )?.umbrella
   const signedWallet = useSiweToken()?.wallet
   const account = !sandbox && signedWallet && isAddress(signedWallet) ? signedWallet : null
@@ -80,12 +90,14 @@ export function useUmbrellaStakes(): { rows: UmbrellaStakeRow[]; totalUsd: numbe
   }, [account, deployments])
 
   return useMemo(() => {
+    const now = Date.now()
     if (sandbox) {
       const rows = sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor).map((row) => ({
         id: row.id,
         symbol: row.symbol,
         amount: row.amount,
-        inCooldown: false,
+        // The tab's own tranches, as the Umbrella page reads them: a Sandbox cooldown read as none here.
+        ...sandboxStakeCooldown(sandboxUmbrella?.positions?.[row.id.slice(SANDBOX_ROW_PREFIX.length)]?.tranches, now),
         valueUsd: row.valueUsd,
         priceUnavailable: Boolean(row.priceUnavailable),
       }))
@@ -95,7 +107,16 @@ export function useUmbrellaStakes(): { rows: UmbrellaStakeRow[]; totalUsd: numbe
     if (chain?.account !== account) return { rows: [], totalUsd: 0, loaded: false }
     const rows = chain.stakes.map((stake) => {
       const price = priceFor(stake.symbol)
-      return { ...stake, valueUsd: price ? stake.amount * price : 0, priceUnavailable: !price }
+      // A device copy can hold a cooldown whose window has since closed.
+      const { cooldownEndsAt, windowEndsAt, ...rest } = stake
+      const inCooldown = stakeInCooldown(stake, now)
+      return {
+        ...rest,
+        inCooldown,
+        ...(inCooldown ? { cooldownEndsAt, windowEndsAt } : {}),
+        valueUsd: price ? stake.amount * price : 0,
+        priceUnavailable: !price,
+      }
     })
     return { rows, totalUsd: sum(rows), loaded: true }
   }, [account, chain, deployments.length, priceFor, sandbox, sandboxUmbrella])

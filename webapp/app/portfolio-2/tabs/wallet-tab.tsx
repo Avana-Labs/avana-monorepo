@@ -14,6 +14,13 @@ import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-s
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
+
+/** A wallet balance to two decimals, as Earn's and every token amount reads ("3.65", never "3.6513"); dust keeps its digits. */
+const balanceFigure = (amount: number) =>
+  Number.isFinite(amount) && Math.abs(amount) >= 0.01
+    ? formatNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : formatTokenAmount(amount, undefined, { display: true })
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -303,7 +310,7 @@ const TokenRow = memo(function TokenRow({
       title={<span title={name}>{name}</span>}
       subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}
       cells={[
-        <AccountFigure key="balance" value={m(formatTokenAmount(row.amount, undefined, { display: true }))} />,
+        <AccountFigure key="balance" value={m(balanceFigure(row.amount))} />,
         <div key="value">
           {row.priceUnavailable ? (
             // A failed or zero feed: the token's value is unknown, never "$0.00".

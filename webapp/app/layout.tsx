@@ -32,7 +32,8 @@ import { readNetworkMode } from "./lib/network-mode/server"
 import { networkModeBootstrapScript } from "./lib/network-mode/bootstrap-script"
 import { NetworkModeProvider } from "./lib/network-mode/client"
 import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
-import { DIATYPE_FONT_URL, diatypeFontFaceCss } from "./lib/fonts/diatype"
+import { diatypeFontFaceCss } from "./lib/fonts/diatype"
+import { DiatypePreload } from "./lib/fonts/diatype-preload"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -144,7 +145,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         {/* The body font (lib/fonts/diatype.ts): preloaded from its fixed public address and declared
             inline, so it never waits on, or loses, a separately served CSS chunk. */}
-        <link rel="preload" as="font" type="font/woff2" href={DIATYPE_FONT_URL} crossOrigin="" />
+        <DiatypePreload />
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: diatypeFontFaceCss }} />
         <link
           rel="preload"

@@ -4,7 +4,8 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { AlertTriangle, Eye, Sparkles, TrendingUp, type IconComponent } from "@/app/components/icons"
+import { AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
+import { NotificationIcon } from "@/app/components/notification-icon"
 import { PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
@@ -12,16 +13,13 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { HealthFactorAlert } from "@/app/lib/settings/app-settings"
 import {
   fill,
-  greeting,
   healthBarPosition,
   hf,
+  iconRowOf,
   itemCopy,
-  lowestHealth,
   pairLabel,
-  pct,
   POSITION_ALERT_PRESETS,
   summaryLine,
-  watchItems,
   type DigestItem,
 } from "./notification-digest"
 import { usePublishedPortfolioBrief, withPortfolioBrief } from "@/app/portfolio-2/portfolio-brief"
@@ -75,14 +73,22 @@ const healthTone = (value: number | null, alertBelow: number): Tone =>
   value === null ? "good" : value < 1.1 ? "danger" : value < alertBelow ? "warning" : "good"
 const TONE_TEXT: Record<Tone, string> = { danger: "text-destructive", warning: "text-warning", good: "text-foreground" }
 
-/** The small health bar: 1.00 (liquidation) at the left edge, the position's alert level marked, its health filled. */
+/** The health bar (as on main): 1.00 (liquidation) at the left edge, the position's alert level marked, its health filled. */
 export function HealthBar({ value, alertBelow, t }: { value: number | null; alertBelow: number; t: T }) {
   const at = value === null ? 1 : healthBarPosition(value)
   return (
-    <span className="relative block h-1 w-14 shrink-0 rounded-full bg-foreground/10" role="img" aria-label={fill(t("Health {hf}"), { hf: value === null ? "2.00+" : hf(value) })}>
-      <span className={cn("absolute inset-y-0 left-0 rounded-full", TONE_BAR[healthTone(value, alertBelow)])} style={{ width: `${Math.max(4, at * 100)}%` }} />
-      <span aria-hidden className="absolute -top-0.5 h-2 w-0.5 rounded-full bg-foreground/60" style={{ left: `${healthBarPosition(alertBelow) * 100}%` }} />
-    </span>
+    <div className="mt-2">
+      <div className="relative h-1.5 rounded-full bg-surface-inset" role="img" aria-label={fill(t("Health {hf}"), { hf: value === null ? "2.00+" : hf(value) })}>
+        <div className={cn("absolute inset-y-0 left-0 rounded-full", TONE_BAR[healthTone(value, alertBelow)])} style={{ width: `${Math.max(4, at * 100)}%` }} />
+        <span aria-hidden className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-foreground/60" style={{ left: `${healthBarPosition(alertBelow) * 100}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between gap-2 text-[11px] text-muted-foreground">
+        <span className="truncate">{fill(t("Liquidation {hf}"), { hf: "1.00" })}</span>
+        <span className="shrink-0">
+          {t("Your alert")} {hf(alertBelow)}
+        </span>
+      </div>
+    </div>
   )
 }
 
@@ -100,44 +106,57 @@ function Card({ icon: Icon, title, aside, testId, children }: { icon: IconCompon
   )
 }
 
-/** A Today row: label on the left, value on the right, one line. */
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+/** A position's alert levels, opened from its health (one position at a time). */
+function AlertLevels({ item, t, onSetAlert }: { item: DigestItem; t: T; onSetAlert: (key: string, below: HealthFactorAlert) => void }) {
   return (
-    <div className="flex h-7 items-center justify-between gap-3 text-[13px]">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="mb-0 flex min-w-0 items-center justify-end gap-1.5 text-foreground">{children}</dd>
+    <div id={`alert-level-${item.id}`} className="mb-1 mt-2 flex items-center justify-between gap-2">
+      <span className="truncate text-[11px] text-muted-foreground">{t("Alert me below")}</span>
+      <div role="radiogroup" aria-label={t("Alert me below")} className="flex gap-1">
+        {POSITION_ALERT_PRESETS.map((preset) => {
+          const on = item.alertBelow === preset.below
+          return (
+            <button
+              key={preset.below}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onSetAlert(item.positionKey as string, preset.below)}
+              title={t(preset.label)}
+              aria-label={`${t(preset.label)} ${hf(preset.below)}`}
+              className={cn(
+                "h-6 whitespace-nowrap rounded-full border px-2 text-[11px] tabular-nums transition-colors",
+                on ? "border-brand bg-brand text-white" : "border-border text-muted-foreground hover:bg-hover hover:text-foreground",
+              )}
+            >
+              {hf(preset.below)}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
-/**
- * One line per item. Needs you: a status dot, the name (a position adds its health and opens its alert level), the
- * action as a text link. Watching: a position's name links to it, its bar and health open its alert level; an offer
- * keeps its action link. The item's sentence is the row's tooltip.
- */
-function ItemRow({
-  item,
-  t,
-  formatters,
-  onNavigate,
-  onSetAlert,
-  watching = false,
-  expanded = false,
-  onToggle,
-}: {
+type RowProps = {
   /** Whether this position's alert-level row is open (one at a time, set by the panel). */
   expanded?: boolean
   onToggle?: () => void
-  /** A Watching row (no status dot; a position shows its health bar). */
-  watching?: boolean
   item: DigestItem
   t: T
   formatters: ReturnType<typeof useDigestFormatters>
   onNavigate: () => void
   onSetAlert?: (key: string, below: HealthFactorAlert) => void
-}) {
+}
+
+const isPositionOf = (item: DigestItem) => typeof item.healthFactor !== "undefined" && item.positionKey !== undefined
+
+/**
+ * A Needs you row, one line: a status dot, the name (a position adds its health and opens its alert level), the action
+ * as a text link. The item's sentence is the row's tooltip.
+ */
+function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false, onToggle }: RowProps) {
   const copy = itemCopy(item, t, formatters)
-  const isPosition = typeof item.healthFactor !== "undefined" && item.positionKey !== undefined
+  const isPosition = isPositionOf(item)
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : null
   const tone = healthTone(item.healthFactor ?? null, item.alertBelow ?? 2)
   const label = isPosition
@@ -145,81 +164,97 @@ function ItemRow({
     : item.kind === "cooldown-ready" && item.amountUsd !== undefined
       ? `${item.subject} · ${formatters.money(item.amountUsd)}`
       : copy.title
-  const action = (
-    <Link href={item.href} onClick={onNavigate} className="shrink-0 whitespace-nowrap text-[13px] font-medium text-brand hover:underline">
-      {copy.button}
-    </Link>
-  )
-  const toggleProps = {
-    type: "button" as const,
-    "aria-expanded": expanded,
-    "aria-controls": `alert-level-${item.id}`,
-    onClick: onToggle,
-  }
   return (
     <li className="py-0.5">
       <div className="flex h-8 items-center gap-2 text-[13px]" title={copy.body}>
-        {watching && isPosition ? (
-          <>
-            <Link href={item.href} onClick={onNavigate} className="min-w-0 flex-1 truncate text-foreground hover:underline">
-              {label}
-            </Link>
-            <button {...toggleProps} aria-label={t("Alert me below")} className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-brand">
-              <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 2} t={t} />
-              <span className={cn("w-9 text-end tabular-nums", TONE_TEXT[tone])}>{health ?? "2.00+"}</span>
-            </button>
-          </>
+        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", TONE_BAR[copy.tone])} />
+        {isPosition ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={`alert-level-${item.id}`}
+            onClick={onToggle}
+            title={t("Alert me below")}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-start text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            <span className="truncate">{label}</span>
+            {health ? <span className={cn("shrink-0 tabular-nums", TONE_TEXT[tone])}>· {health}</span> : null}
+          </button>
         ) : (
-          <>
-            {watching ? null : <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", TONE_BAR[copy.tone])} />}
-            {isPosition ? (
-              <button {...toggleProps} title={t("Alert me below")} className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-start text-foreground focus-visible:outline-2 focus-visible:outline-brand">
-                <span className="truncate">{label}</span>
-                {health ? <span className={cn("shrink-0 tabular-nums", TONE_TEXT[tone])}>· {health}</span> : null}
-              </button>
-            ) : (
-              <span className="min-w-0 flex-1 truncate text-foreground">{label}</span>
-            )}
-            {action}
-          </>
+          <span className="min-w-0 flex-1 truncate text-foreground">{label}</span>
         )}
+        <Link href={item.href} onClick={onNavigate} className="shrink-0 whitespace-nowrap text-[13px] font-medium text-brand hover:underline">
+          {copy.button}
+        </Link>
       </div>
-      {isPosition && expanded && onSetAlert && item.positionKey ? (
-        <div id={`alert-level-${item.id}`} className="mb-1 flex items-center justify-between gap-2">
-          <span className="truncate text-[11px] text-muted-foreground">{t("Alert me below")}</span>
-          <div role="radiogroup" aria-label={t("Alert me below")} className="flex gap-1">
-            {POSITION_ALERT_PRESETS.map((preset) => {
-              const on = item.alertBelow === preset.below
-              return (
-                <button
-                  key={preset.below}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onSetAlert(item.positionKey as string, preset.below)}
-                  title={t(preset.label)}
-                  aria-label={`${t(preset.label)} ${hf(preset.below)}`}
-                  className={cn(
-                    "h-6 whitespace-nowrap rounded-full border px-2 text-[11px] tabular-nums transition-colors",
-                    on ? "border-brand bg-brand text-white" : "border-border text-muted-foreground hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  {hf(preset.below)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ) : null}
+      {isPosition && expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} t={t} onSetAlert={onSetAlert} /> : null}
     </li>
   )
 }
 
 /**
- * The notifications drawer's content, one card each, top to bottom (Josue, 22 Dec): Summary (one sentence built from
- * the wallet's numbers), Today (earned, best position, lowest health, rewards), Needs you (one action each, most
- * urgent first) and Watching (positions with their health bar and the visitor's own alert level, and opportunities).
- * Every row is one line. Transaction receipts stay in Activity. The desktop drawer and the mobile menu's sheet render it.
+ * A Things to watch row, as on main: the subject's token icons, its name and one line under it, an outlined button
+ * (only Needs you carries the brand colour), and for a position its health bar, which opens its alert level.
+ */
+function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false, onToggle }: RowProps) {
+  const copy = itemCopy(item, t, formatters)
+  const isPosition = isPositionOf(item)
+  return (
+    <li className="px-1 py-3">
+      <div className="flex gap-3">
+        <NotificationIcon row={iconRowOf(item)} className="mt-0.5" />
+        <div className="min-w-0 flex-1">
+          {/* Two lines at most: the name beside its button, then one line under it across the row's width. */}
+          <div className="flex items-center justify-between gap-3">
+            <p className="mb-0 min-w-0 truncate text-[13px] font-medium text-foreground">{isPosition ? pairLabel(copy.title) : copy.title}</p>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-hover"
+            >
+              {copy.button}
+            </Link>
+          </div>
+          <p className="mb-0 truncate text-[12px] leading-snug text-muted-foreground" title={copy.body}>
+            {copy.body}
+          </p>
+          {isPosition ? (
+            <>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`alert-level-${item.id}`}
+                aria-label={t("Alert me below")}
+                onClick={onToggle}
+                className="block w-full rounded-md text-start focus-visible:outline-2 focus-visible:outline-brand"
+              >
+                <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 2} t={t} />
+              </button>
+              {expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} t={t} onSetAlert={onSetAlert} /> : null}
+            </>
+          ) : null}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+/**
+ * Things to watch: every position not under its alert (those are in Needs you), lowest health first, then the
+ * offers (a loop the wallet already holds the collateral for, idle funds, rate moves) in the digest's order.
+ */
+function thingsToWatch(watch: readonly DigestItem[]): DigestItem[] {
+  const health = (item: DigestItem) => (typeof item.healthFactor === "number" ? item.healthFactor : Number.POSITIVE_INFINITY)
+  const positions = watch.filter((item) => item.kind === "position").sort((a, b) => health(a) - health(b))
+  return [...positions, ...watch.filter((item) => item.kind !== "position")]
+}
+
+/**
+ * The notifications drawer's content, top to bottom (the mock Josue approved, 22 Dec): the title, the Summary card (one
+ * sentence from the wallet's numbers), the Needs you card (one line and one action each, most urgent first) and Things
+ * to watch (every other position with its health bar and the visitor's own alert level, then the offers). Transaction
+ * receipts stay in Activity. The desktop drawer and the mobile menu's sheet render it; the digest is read before it
+ * opens (use-notification-digest.ts), so it opens on its numbers.
  */
 export function NotificationsPanel({
   onClose,
@@ -230,7 +265,7 @@ export function NotificationsPanel({
   showHeader?: boolean
 }) {
   const { t } = useTranslation()
-  const { wallet, digest: readDigest, quota, setPositionAlert, previewCritical } = useNotificationDigest()
+  const { wallet, digest: readDigest, quota, setPositionAlert } = useNotificationDigest()
   // The brief's earnings and best performer as the Portfolio shows them, where its sessions publish them (the
   // Sandbox): its engine's digest priced loops from another catalog (9.39% beside the Loop tab's 25.59%).
   const portfolioBrief = usePublishedPortfolioBrief()
@@ -240,15 +275,12 @@ export function NotificationsPanel({
   }, [portfolioBrief, readDigest])
   const push = usePushNotifications(wallet)
   const formatters = useDigestFormatters()
-  const [hour, setHour] = useState<number | null>(null)
-  // The visitor's own clock, read after hydration so the server's hour never shows.
-  useEffect(() => setHour(new Date().getHours()), [])
 
   const [openAlert, setOpenAlert] = useState<string | null>(null)
   const toggle = (id: string) => setOpenAlert((current) => (current === id ? null : id))
   const needs = digest?.needs ?? []
-  const watch = watchItems(digest?.watch ?? [])
-  // When the numbers last arrived, for the Summary's "2m ago", and a clock that moves it on.
+  const watch = thingsToWatch(digest?.watch ?? [])
+  // When the numbers last arrived, for the Summary's "now" or "2m ago", and a clock that moves it on.
   const [stamp, setStamp] = useState<number | null>(null)
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -259,23 +291,16 @@ export function NotificationsPanel({
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
-  // The phone's sheet has no title, so the greeting leads the Summary there; on desktop it is the drawer's title.
-  const lead = showHeader || hour === null ? null : greeting(digest?.name ?? null, hour, t)
-  const summary = digest ? summaryLine(digest, t, formatters, lead) : ""
-  const lowest = digest ? lowestHealth(digest) : null
-  const best = digest?.brief.best ?? null
-  const earned = digest?.brief.earnedUsd ?? null
-  const rewards = needs.some((item) => item.kind === "rewards-ready")
-  const hasToday = (earned !== null && earned >= 0.01) || best !== null || lowest !== null || rewards
+  const summary = digest ? summaryLine(digest, t, formatters) : ""
+  const rowProps = { t, formatters, onNavigate: onClose, onSetAlert: setPositionAlert }
 
   return (
     <div className="flex h-full flex-col">
-      {/* The greeting is the drawer's title (Josue, 22 Dec); the dialog keeps "Notifications" as its name. No gear or
-          close icon beside it (Josue, 22 Dec): the drawer closes on Escape or a click outside, and the settings live in
-          the header. It sits a little lower so the greeting isn't pressed to the top. */}
-      <div className={cn("flex items-center justify-between gap-3 px-4 pb-2 pt-7", !showHeader && "hidden")}>
-        <h2 data-testid="notifications-title" className="min-w-0 truncate text-[18px] font-medium leading-tight text-foreground">
-          {hour === null ? "\u00a0" : greeting(digest?.name ?? null, hour, t)}
+      {/* The title only: no gear or close icon (Josue, 22 Dec). The drawer closes on Escape, a click outside and the
+          bell; the phone's sheet has its own title and back button. */}
+      <div className={cn("px-4 pb-2 pt-5", !showHeader && "hidden")}>
+        <h2 data-testid="notifications-title" className="mb-0 truncate text-[16px] font-medium leading-tight text-foreground">
+          {t("Notifications")}
         </h2>
       </div>
 
@@ -283,7 +308,8 @@ export function NotificationsPanel({
         {!wallet ? (
           <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Connect a wallet to see what needs you.")}</p>
         ) : digest === undefined ? (
-          <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Loading…")}</p>
+          // Read before the drawer opens; in the moment it is still on its way the drawer stays blank, never "Loading…".
+          <div aria-busy="true" className="h-full" />
         ) : digest === null ? (
           // The read failed (S7-69): never "Nothing needs you right now" for a wallet that may be near liquidation.
           <p role="status" data-testid="notifications-failed" className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">
@@ -302,83 +328,43 @@ export function NotificationsPanel({
                 </p>
               ) : null}
             </Card>
-            {hasToday ? (
-              <Card icon={TrendingUp} title={t("Today")}>
-                <dl className="mb-0">
-                  {earned !== null && earned >= 0.01 ? (
-                    <Fact label={t("Earned, 24h")}>
-                      <span className="truncate tabular-nums">{formatters.money(earned)}</span>
-                    </Fact>
-                  ) : null}
-                  {best ? (
-                    <Fact label={t("Best position")}>
-                      <span className="truncate">{pairLabel(best.subject)}</span>
-                      <span className="shrink-0 tabular-nums">{pct(best.apyPct)}</span>
-                    </Fact>
-                  ) : null}
-                  {lowest ? (
-                    <Fact label={t("Lowest health")}>
-                      <span className="truncate">{pairLabel(lowest.subject)}</span>
-                      <span className={cn("shrink-0 tabular-nums", TONE_TEXT[healthTone(lowest.healthFactor ?? null, lowest.alertBelow ?? 2)])}>{hf(lowest.healthFactor as number)}</span>
-                    </Fact>
-                  ) : null}
-                  {rewards ? (
-                    <Fact label={t("Rewards ready")}>
-                      <span className="truncate">AVA</span>
-                    </Fact>
-                  ) : null}
-                </dl>
-              </Card>
-            ) : null}
             {needs.length > 0 ? (
-              <Card icon={AlertTriangle} title={t("Needs you")}>
+              <Card icon={AlertTriangle} title={t("Needs you")} testId="notifications-needs">
                 <ul className="mb-0">
                   {needs.map((item) => (
-                    <ItemRow key={item.id} item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
+                    <NeedRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
                   ))}
                 </ul>
               </Card>
             ) : null}
             {watch.length > 0 ? (
-              <Card icon={Eye} title={t("Watching")}>
-                <ul className="mb-0">
+              <section data-testid="notifications-watch">
+                <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+                <ul className="mb-0 divide-y divide-border">
                   {watch.map((item) => (
-                    <ItemRow key={item.id} watching item={item} t={t} formatters={formatters} onNavigate={onClose} onSetAlert={setPositionAlert} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
+                    <WatchRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
                   ))}
                 </ul>
-              </Card>
+              </section>
             ) : null}
           </div>
         )}
       </div>
 
-      {push.supported || previewCritical ? (
-        <div className="flex gap-2 border-t border-border p-3">
-          {push.supported ? (
-            <button
-              type="button"
-              disabled={!wallet || push.state === "working" || push.state === "enabled"}
-              onClick={() => void push.enable()}
-              className="h-9 flex-1 rounded-md border border-border text-[13px] text-foreground hover:bg-hover disabled:opacity-60"
-            >
-              {push.state === "enabled"
-                ? t("Push notifications on")
-                : push.state === "denied"
-                  ? t("Push notifications blocked")
-                  : t("Enable Push Notifications")}
-            </button>
-          ) : (
-            <span className="flex-1" />
-          )}
-          {previewCritical ? (
-            <button
-              type="button"
-              onClick={() => previewCritical(!digest?.critical?.preview)}
-              className="h-9 rounded-md border border-border px-3 text-[13px] text-foreground hover:bg-hover"
-            >
-              {digest?.critical?.preview ? t("Stop preview") : t("Preview alert")}
-            </button>
-          ) : null}
+      {push.supported ? (
+        <div className="border-t border-border p-3">
+          <button
+            type="button"
+            disabled={!wallet || push.state === "working" || push.state === "enabled"}
+            onClick={() => void push.enable()}
+            className="h-9 w-full rounded-md border border-border text-[13px] text-foreground hover:bg-hover disabled:opacity-60"
+          >
+            {push.state === "enabled"
+              ? t("Push notifications on")
+              : push.state === "denied"
+                ? t("Push notifications blocked")
+                : t("Enable Push Notifications")}
+          </button>
         </div>
       ) : null}
     </div>

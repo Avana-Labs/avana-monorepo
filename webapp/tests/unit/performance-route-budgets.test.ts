@@ -29,7 +29,7 @@ describe("performance route budgets", () => {
   })
 
   it("maps each primary route to an early-visible hero marker", () => {
-    const primaryRoutes = ["/", "/borrow", "/lend", "/portfolio", "/support-center"]
+    const primaryRoutes = ["/", "/borrow", "/earn", "/portfolio", "/support-center"]
 
     for (const route of primaryRoutes) {
       expect(ROUTE_HERO_SELECTORS.some((entry) => entry.route === route)).toBe(true)

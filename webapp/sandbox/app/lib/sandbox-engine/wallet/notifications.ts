@@ -191,7 +191,7 @@ const STARTER_INTENT = /^(onboarding|seed)-/
 
 /** Every fixed phrase the feed writes (its titles and one fixed body); the app has a translation for each. */
 export const FEED_PHRASES = [
-  "Supply confirmed",
+  "Deposit confirmed",
   "Withdrawal confirmed",
   "Position pledged",
   "Position withdrawn",
@@ -255,7 +255,7 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
   switch (tx.product) {
     case "lend": {
       const titles: Record<string, Phrase> = {
-        deposit: "Supply confirmed",
+        deposit: "Deposit confirmed",
         withdraw: "Withdrawal confirmed",
         claim: "Rewards claimed",
       }

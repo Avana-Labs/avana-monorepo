@@ -8,6 +8,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
+import { TransactAccessContext } from "@/app/lib/transact-access"
 
 describe("ActionSessionLoading", () => {
   afterEach(cleanup)
@@ -15,6 +16,19 @@ describe("ActionSessionLoading", () => {
   it("announces wallet hydration without rendering seeded position values", () => {
     render(<ActionSessionLoading />)
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
+  })
+
+  // Fable, 22 Dec: on Sepolia with no wallet the sidebar still said "Loading wallet position". A guest has none to wait
+  // for: the form at rest with its connect button.
+  it("waits on no wallet position for a guest", () => {
+    render(
+      <TransactAccessContext.Provider value="guest">
+        <ActionSessionLoading />
+      </TransactAccessContext.Provider>,
+    )
+    expect(screen.queryByText("Loading wallet position")).not.toBeInTheDocument()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Connect wallet")
   })
 
   // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the

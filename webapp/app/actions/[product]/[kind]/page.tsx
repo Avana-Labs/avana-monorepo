@@ -4,7 +4,9 @@ import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contract
 import { isValidAction, normalizeActionKind, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
+import { frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -69,6 +71,17 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     notFound()
   }
   const query = await searchParams
+  // A link to a new pledge or loop on a frozen old band (Sepolia, 22 Dec) opens on its pool's active band, as the band's
+  // detail page moves to the active one. Read only for the actions a frozen market refuses.
+  const market = readParam(query.market)
+  if (market && frozenRefuses(product, normalizeActionKind(product, kind))) {
+    const moved = frozenMarketRedirect(product, normalizeActionKind(product, kind), market, await fetchCollateralMarketDocs())
+    if (moved) {
+      const next = new URLSearchParams()
+      for (const [key, value] of Object.entries(query)) if (typeof value === "string") next.set(key, key === "market" ? moved : value)
+      redirect(`/actions/${product}/${kind}?${next.toString()}`)
+    }
+  }
 
   return (
     <PageTransition>

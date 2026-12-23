@@ -138,7 +138,7 @@ export function AskAIThreadList({
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
           <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
           {shownThreads.length === 0 ? (
-            <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">No threads yet</p>
+            <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
           ) : (
             <div className="flex flex-col gap-px">
               {shownThreads.map((thread) =>
@@ -223,7 +223,7 @@ export function AskAIThreadList({
               onClick={onLoadMore}
               className="mt-1 flex h-8 items-center px-2.5 text-[13px] text-muted-foreground hover:text-foreground"
             >
-              Load older threads
+              {t("Load older threads")}
             </button>
           ) : null}
           {archivedThreads.length > 0 ? (
@@ -234,7 +234,7 @@ export function AskAIThreadList({
                 onClick={() => setShowArchived((current) => !current)}
                 className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground hover:text-foreground"
               >
-                Archived ({archivedThreads.length})
+                {t("Archived ({count})").replace("{count}", String(archivedThreads.length))}
               </button>
               {showArchived ? (
                 <div className="flex flex-col gap-px">
@@ -262,7 +262,7 @@ export function AskAIThreadList({
                       onClick={onLoadMoreArchived}
                       className="px-2.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
                     >
-                      Load older archived threads
+                      {t("Load older archived threads")}
                     </button>
                   ) : null}
                 </div>

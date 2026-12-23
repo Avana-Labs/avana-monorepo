@@ -261,7 +261,8 @@ export function LendActionPageClient({
       setPreviewUi({
         allowed: false,
         amountLabel: `${parsed} ${market.asset.symbol}`,
-        amountUsdLabel: exact(0),
+        // The typed amount keeps its value though nothing can be withdrawn: "10" read "$0.00".
+        amountUsdLabel: exact(parsed * assetPriceUsd),
         rateLabel: t("Withdrawal"),
         rateValue: "—",
         marketLabel: t("Market"),
@@ -304,6 +305,7 @@ export function LendActionPageClient({
             marketLabel: formatLendMarketValueLabel(market.asset.symbol),
             balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
             rewardsApy: market.rewardsApy,
+            riskPremiumApy: market.riskPremiumApy,
             assetPriceUsd,
           })
         : mapLendWithdrawPreviewToActionUi(preview, {
@@ -451,6 +453,7 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
+              riskPremiumApy: market.riskPremiumApy,
               assetPriceUsd,
             })
           : mapLendWithdrawPreviewToActionUi(preview, {
@@ -647,12 +650,9 @@ export function LendActionPageClient({
                     action: null,
                   }
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
-              ? {
-                  action: {
-                    label: t("Deposit {symbol}").replace("{symbol}", market.asset.symbol),
-                    ...step("deposit", actionPagePath("lend", "deposit", { market: market.marketId })),
-                  },
-                }
+              ? // A Withdraw form says why it can't run, disabled at any amount: "Deposit USDC" under a Withdraw title,
+                // turning cyan once an amount was typed, read as a withdrawal that would go through. Deposit is its own tab.
+                { reason: t("Nothing to withdraw"), action: null }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
                     action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },

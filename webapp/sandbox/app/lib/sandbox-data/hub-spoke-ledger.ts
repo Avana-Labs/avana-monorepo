@@ -43,6 +43,27 @@ export function withPremiumPct(hubBorrowAprPct: number, premiumBps: unknown): nu
   return round4(hubBorrowAprPct * (1 + bps / 10_000))
 }
 
+/**
+ * The premium (bps) borrowers pay on a Hub no Spoke on the ledger draws, by its captured risk tier (the row's old
+ * `premiumBps`: stablecoins 32, blue chips 95, the rest 165): 18-26%, 22-30% and 35-45% of the rate, per market.
+ */
+export function standalonePremiumBps(slug: string, tierBps: unknown): number {
+  const tier = num(tierBps)
+  const [low, span] = tier <= 50 ? [1_800, 800] : tier <= 100 ? [2_200, 800] : [3_500, 1_000]
+  return Math.round(low + span * unit(slug, "premium"))
+}
+
+/** Solana's chain id in the captured snapshot: its Spokes draw on no Ethereum Hub. */
+const SOLANA_CHAIN_ID = 101
+
+/**
+ * A Spoke asset row that lends from no Ethereum Hub (a Solana Spoke's): its Hub page leaves it out, and so does every
+ * list of that Hub's Spokes (Ask AI's market rows).
+ */
+export function isOffHubSpokeRow(row: Row | null | undefined): boolean {
+  return num(row?.chainId) === SOLANA_CHAIN_ID
+}
+
 /** A Hub market lends at least this share of the captured demand of the Spokes that borrow it. */
 export const MIN_HUB_COVER = 0.3
 
@@ -106,6 +127,10 @@ export type SpokeLine = {
   hubUtilizationPct: number
   /** Everything the Hub asset lends, every Spoke and loop: what this line's share of the Hub is taken of. */
   hubBorrowedUsd: number
+  /** A Solana Spoke's line: priced at its token's Hub rate, not part of that (Ethereum) Hub's lending. */
+  offHub?: boolean
+  /** The Spoke the line lends through ("uni-v3-bluechip"): its collateral pools are the asset's Supported Collateral. */
+  spokeId?: string
 }
 
 /** A Loop market's debt on its Hub asset: its own debt, as its Loop page shows it, and its room on its Loop Spoke. */
@@ -187,6 +212,8 @@ export type Ledger = {
   poolHubUtilizationPct: Map<string, number>
   /** Multiply (Loop) market slug → the rate its debt pays: its debt asset's Hub rate × its premium. */
   loopBorrowAprPct: Map<string, number>
+  /** Spoke id → its collateral pool rows (list rows, scope "pool"): what its assets lend against. */
+  spokePools: Map<string, Row[]>
 }
 
 /** The Hub figures of a Spoke asset (by its symbol), a pool borrowable (by its Spoke asset slug) and so on. */
@@ -258,7 +285,7 @@ function derivedRow(template: Row, slug: string): Row {
     slug,
     symbol: spec.symbol,
     name: spec.name,
-    description: `Supply ${spec.symbol} to the Avana lending market.`,
+    description: `Deposit ${spec.symbol} to the Avana lending market.`,
     resources: [{ href: `/earn/assets/${slug}`, label: "Open market" }],
   }
 }
@@ -316,14 +343,20 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   }
 
   const byHub = new Map<string, Row[]>()
+  /** Solana's Spoke assets: no Earn Hub is on Solana, and an Ethereum Hub never lends to them (22 Dec QA). */
+  const offHubRows: Row[] = []
   for (const row of rows) {
     if (row?.scope !== "asset" || typeof row.slug !== "string") continue
+    if (isOffHubSpokeRow(row)) {
+      offHubRows.push(row)
+      continue
+    }
     const hub = hubSlugOf(row.symbol)
     byHub.set(hub, [...(byHub.get(hub) ?? []), row])
   }
 
   /** Spoke lines waiting for their Hub's rate, which the visitor's deltas on the whole Hub settle. */
-  const pending: { slug: string; row: Row; hubSlug: string; borrowedUsd: number; availableUsd: number }[] = []
+  const pending: { slug: string; row: Row; hubSlug: string; borrowedUsd: number; availableUsd: number; offHub?: boolean }[] = []
   /** Hub slug → its lines' debt and their debt × premium (bps): the premium its suppliers earn, debt-weighted. */
   const premiumDebt = new Map<string, { debt: number; weighted: number }>()
   const addPremiumDebt = (hubSlug: string, borrowedUsd: number, premiumBps: unknown) => {
@@ -435,6 +468,9 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
     const suppliedUsd = Math.round(num(row.suppliedUsd))
     const borrowedUsd = Math.round((suppliedUsd * aaveCurveOf(String(row.symbol)).usagePct) / 100)
     hubBase.set(slug, { row, symbol: String(row.symbol), suppliedUsd, borrowedUsd })
+    // Its borrowers are off the ledger, so they pay a premium by the row's risk tier, on Aave's 10-50% scale: every
+    // Earn row shows its green "+X%" (Josue, 22 Dec), not only those a collateral pool or a Loop draws.
+    addPremiumDebt(slug, borrowedUsd, standalonePremiumBps(slug, row.premiumBps))
   }
   // Earn deposits and withdrawals: the Hub market's own supplied.
   for (const [slug, delta] of deltas) {
@@ -456,6 +492,20 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
         owed && owed.debt > 0 ? owed.weighted / owed.debt : 0,
       ),
     )
+  }
+  // A Solana Spoke line keeps its own size (repeated lines spread apart, as a Hub's are) and is priced on its token's
+  // curve, the same symbol's Hub rate, without counting toward that Hub's borrowed or its premium.
+  const offHubSeen = new Set<string>()
+  for (const row of offHubRows) {
+    const hubSlug = hubSlugOf(row.symbol)
+    if (!hubs.has(hubSlug)) continue
+    const key = `${hubSlug}|${num(row.borrowedUsd)}|${num(row.suppliedUsd)}`
+    const copy = offHubSeen.has(key)
+    offHubSeen.add(key)
+    const borrowed = Math.round(num(row.borrowedUsd) * (copy ? 0.35 + 0.9 * unit(row.slug, "share") : 1))
+    const util = Math.min(88, Math.max(40, num(row.utilizationPct, 60) + (copy ? (unit(row.slug, "util") - 0.5) * 18 : 0))) / 100
+    const own = moved(borrowed, Math.round((borrowed * (1 - util)) / util), row.slug)
+    pending.push({ slug: row.slug, row, hubSlug, borrowedUsd: own.borrowed, availableUsd: own.available, offHub: true })
   }
   // Every Spoke line pays its Hub's rate.
   for (const line of pending) {
@@ -482,6 +532,8 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
       hubUtilizationPct: hub.utilizationPct,
       // What the Hub asset lends in all, every Borrow and Loop Spoke: what this line's share of the Hub is taken of.
       hubBorrowedUsd: hub.borrowedUsd,
+      ...(line.offHub ? { offHub: true } : {}),
+      ...(typeof line.row.spokeId === "string" ? { spokeId: line.row.spokeId } : {}),
     })
   }
   // A collateral pool's borrowers pay its Spoke assets' Hub rates × its premium. The pool row quotes its main debt
@@ -490,8 +542,12 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   const poolBorrowAprPct = new Map<string, number>()
   const poolHubUtilizationPct = new Map<string, number>()
   const spokeAssets = new Map<string, Row[]>()
+  const spokePools = new Map<string, Row[]>()
   for (const row of rows) {
     if (row?.scope === "asset" && typeof row.spokeId === "string") spokeAssets.set(row.spokeId, [...(spokeAssets.get(row.spokeId) ?? []), row])
+    if (row?.scope === "pool" && typeof row.spokeId === "string" && typeof row.slug === "string") {
+      spokePools.set(row.spokeId, [...(spokePools.get(row.spokeId) ?? []), row])
+    }
   }
   for (const row of rows) {
     if (row?.scope !== "pool" || typeof row.slug !== "string") continue
@@ -526,6 +582,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
     poolBorrowAprPct,
     poolHubUtilizationPct,
     loopBorrowAprPct,
+    spokePools,
   }
   const cached = ledgerCache.get(rows) ?? new Map<string, Ledger>()
   // Only the captured ledger and the session's latest one are kept.
@@ -795,12 +852,63 @@ export function hubRateModel(value: any, hub: HubFigures): any {
 /** The asset's split by collateral pool: each pool's share at the line's size, its rate the Hub's × the pool's premium. */
 function assetAllocation(value: any, line: SpokeLine, ledger: Ledger): any {
   if (!Array.isArray(value)) return value
+  // The rows are the asset's own Spoke's pools. A captured file that names a pool no Spoke lists (the GHO files named
+  // the Stable Spoke's pairs under every venue: /borrow/collateral/uni-v3-bluechip-usdc-usdt 404'd) or leaves one of
+  // its Spoke's pools out is rebuilt from the Spoke's pools, each sized by its own borrowed (22 Dec QA).
+  const pools = line.spokeId ? (ledger.spokePools.get(line.spokeId) ?? []) : []
+  const own = new Set(pools.map((pool) => pool.slug))
+  const listed = new Set(value.map((entry: any) => entry?.poolSlug))
+  const intact = value.every((entry: any) => own.has(entry?.poolSlug)) && pools.every((pool) => listed.has(pool.slug))
+  if (pools.length > 0 && !intact) {
+    const weight = (pool: Row) => Math.max(0, num(pool.borrowedUsd))
+    const total = pools.reduce((sum, pool) => sum + weight(pool), 0)
+    return pools.map((pool) => {
+      const sharePct = total > 0 ? (weight(pool) / total) * 100 : 100 / pools.length
+      const premiumBps = ledger.poolPremiumBps.get(pool.slug)
+      return {
+        id: `${line.spokeId}:${pool.slug}`,
+        poolName: String(pool.name ?? pool.symbol ?? pool.slug),
+        poolSlug: pool.slug,
+        venueLabel: pool.venueLabel,
+        sharePct: round2(sharePct),
+        utilizationPct: Math.round(num(pool.utilizationPct)),
+        valueUsd: Math.round((line.borrowedUsd * sharePct) / 100),
+        borrowAprPct: premiumBps != null ? withPremiumPct(line.borrowAprPct, premiumBps) : line.borrowAprPct,
+      }
+    })
+  }
   return value.map((entry: any) => {
     const premiumBps = ledger.poolPremiumBps.get(entry?.poolSlug)
     return {
       ...entry,
       ...(typeof entry?.valueUsd === "number" ? { valueUsd: Math.round(entry.valueUsd * line.borrowedScale) } : {}),
       ...(premiumBps != null ? { borrowAprPct: withPremiumPct(line.borrowAprPct, premiumBps) } : {}),
+    }
+  })
+}
+
+/**
+ * The Supported Collateral rows' Max LTV source (`allocationRiskParameters`, one entry per pool): each of the Spoke's
+ * pools, its captured entry or one from its list row's Max LTV. The GHO files listed the Stable Spoke's pools, so every
+ * Blue-Chip row read "0%".
+ */
+function assetAllocationRiskParameters(value: any, line: SpokeLine, ledger: Ledger): any {
+  if (!Array.isArray(value)) return value
+  const pools = line.spokeId ? (ledger.spokePools.get(line.spokeId) ?? []) : []
+  if (pools.length === 0) return value
+  return pools.map((pool) => {
+    const captured = value.find((entry: any) => entry?.slug === pool.slug)
+    if (captured) return captured
+    return {
+      slug: pool.slug,
+      parameters: [
+        {
+          id: "collateralFactor",
+          label: "Max LTV",
+          value: `${num(pool.maxLtvPct).toFixed(2)}%`,
+          description: "Maximum borrow power when this LP position is used as collateral.",
+        },
+      ],
     }
   })
 }
@@ -839,6 +947,9 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
       ...(detail.riskParameters ? { riskParameters: assetRiskParameters(detail.riskParameters, line) } : {}),
       ...(detail.content ? { content: assetContent(detail.content, line) } : {}),
       ...(detail.allocation ? { allocation: allocation(detail.allocation) } : {}),
+      ...(ledger && Array.isArray(detail.allocationRiskParameters)
+        ? { allocationRiskParameters: assetAllocationRiskParameters(detail.allocationRiskParameters, line, ledger) }
+        : {}),
     }
   }
   if (file.hero && typeof file.hero === "object") {
@@ -884,6 +995,7 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
       ...(detail.supplyBorrow ? { supplyBorrow: sb(detail.supplyBorrow) } : {}),
       ...(detail.interestRateModel ? { interestRateModel: hubRateModel(detail.interestRateModel, hub) } : {}),
       ...(detail.riskParameters ? { riskParameters: capacities(detail.riskParameters) } : {}),
+      ...(detail.content ? { content: capacityChangelog(detail.content, capacities(detail.riskParameters ?? file["lend.riskParameters.getRiskParameters"])) } : {}),
       ...(detail.risk ? { risk: lendRiskAt(detail.risk, hub) } : {}),
     }
   }
@@ -891,6 +1003,10 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
   if (model) out["lend.interestRateModel.getInterestRateModel"] = hubRateModel(model, hub)
   if (file["lend.riskParameters.getRiskParameters"]) {
     out["lend.riskParameters.getRiskParameters"] = capacities(file["lend.riskParameters.getRiskParameters"])
+  }
+  if (file["lend.content.getContent"]) {
+    const params = capacities(file["lend.riskParameters.getRiskParameters"] ?? detail?.riskParameters)
+    out["lend.content.getContent"] = capacityChangelog(file["lend.content.getContent"], params)
   }
   if (file.hero && typeof file.hero === "object") {
     out.hero = {
@@ -979,8 +1095,52 @@ function scaledCapacityRow(row: any, snapshot: any): any {
   const used = Number(deposit ? snapshot?.suppliedUsd : snapshot?.borrowedUsd)
   if (usd == null || !Number.isFinite(used) || used <= usd * 0.75) return row
   const next = Math.ceil(used / 0.75 / 5e6) * 5e6
-  const value = next >= 1e9 ? `$${(next / 1e9).toFixed(1)}B` : `$${(next / 1e6).toFixed(1)}M`
-  return { ...row, value }
+  return { ...row, value: capacityUsdLabel(next) }
+}
+
+const capacityUsdLabel = (usd: number) => (usd >= 1e9 ? `$${(usd / 1e9).toFixed(1)}B` : `$${(usd / 1e6).toFixed(1)}M`)
+
+/** Which capacity a Governance Activity row or a Protocol Parameters row names. */
+function capacityKind(name: unknown): "deposit" | "borrow" | null {
+  const key = String(name ?? "").trim().toLowerCase()
+  if (key === "deposit capacity" || key === "supply cap" || key === "depositcapacity" || key === "supplycap") return "deposit"
+  if (key === "borrow capacity" || key === "borrow cap" || key === "borrowcapacity" || key === "borrowcap") return "borrow"
+  return null
+}
+
+/**
+ * Governance Activity at the Protocol Parameters' capacities: each capacity's history is scaled by one factor so its
+ * latest change ends on the figure Key Statistics shows. GHO read "$22.70M → $25.00M" under a $95.0M Deposit capacity
+ * and "$8.80M → $10.00M" of Borrow capacity against $61.46M borrowed (23 Dec QA).
+ */
+function capacityChangelog(content: any, params: any): any {
+  if (!content || !Array.isArray(content.changelog) || !Array.isArray(params?.parameters)) return content
+  const now = new Map<string, number>()
+  for (const row of params.parameters) {
+    const kind = capacityKind(row?.id)
+    const usd = parseUsdLabel(row?.value)
+    if (kind && usd != null && usd > 0) now.set(kind, usd)
+  }
+  const factor = new Map<string, number>()
+  for (const [kind, usd] of now) {
+    const latest = content.changelog
+      .filter((entry: any) => capacityKind(entry?.parameter) === kind)
+      .sort((a: any, b: any) => (a.date < b.date ? 1 : -1))[0]
+    const was = parseUsdLabel(latest?.current)
+    if (was != null && was > 0 && Math.abs(usd / was - 1) > 1e-9) factor.set(kind, usd / was)
+  }
+  if (factor.size === 0) return content
+  const scaled = (label: unknown, by: number) => {
+    const usd = parseUsdLabel(label)
+    return usd != null ? capacityUsdLabel(usd * by) : label
+  }
+  return {
+    ...content,
+    changelog: content.changelog.map((entry: any) => {
+      const by = factor.get(capacityKind(entry?.parameter) ?? "")
+      return by ? { ...entry, previous: scaled(entry.previous, by), current: scaled(entry.current, by) } : entry
+    }),
+  }
 }
 
 /** Every 0x hex string and Convex-style id of a template, turned so a derived market never shares its template's. */

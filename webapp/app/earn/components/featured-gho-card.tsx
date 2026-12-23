@@ -5,6 +5,8 @@ import Image from "next/image"
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { PhoneActionPair } from "@/app/components/phone-action-pair"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -32,8 +34,10 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const shown = ghoSavingsShown(gho)
   const supplied = shown.suppliedUsd
   const apy = Number.isFinite(shown.supplyApyPct) ? formatPercent(shown.supplyApyPct) : "—"
+  const depositHref = actionPagePath("lend", "deposit", { market: gho.marketId })
 
   return (
+    <>
     <section
       aria-label={t("GHO Savings")}
       className="relative overflow-hidden rounded-radius-xl border border-border/70 bg-card p-5 md:p-6"
@@ -88,14 +92,20 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* The primary CTA in GHO green (the art's darker green, so the white text keeps its contrast) in both themes. */}
+        {/* The primary CTA in brand cyan with white text, as every other primary button (22 Dec QA: it was GHO green).
+            Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
-          href={actionPagePath("lend", "deposit", { market: gho.marketId })}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#1E8F37] px-6 text-[15px] font-medium text-white transition-colors hover:bg-[#1A7D30]"
+          href={depositHref}
+          className="inline-flex h-11 shrink-0 max-lg:hidden items-center justify-center rounded-full bg-brand px-6 text-[15px] font-medium text-white transition-colors hover:bg-brand/90 active:bg-brand/80"
         >
           {t("Deposit")}
         </Link>
       </div>
     </section>
+    {/* Phones and tablets: the page's main action, GHO's deposit, in the one pinned bottom bar. */}
+    <MobileDetailActionBar>
+      <PhoneActionPair main={{ key: "deposit", label: "Deposit", href: depositHref }} more={[]} />
+    </MobileDetailActionBar>
+    </>
   )
 }

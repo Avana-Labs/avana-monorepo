@@ -4,7 +4,7 @@ import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
+import { askAIGreetingLines, formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
 import { AskAIQuotaCard, readAskAIQuota } from "./ask-ai-quota-card"
 import { ASK_AI_CHIP_CLASS, ASK_AI_STARTER_ROW_CLASS, ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
@@ -77,8 +77,12 @@ function readResuming(): boolean {
   }
 }
 
-// Runs as the HTML is read, before the first paint: the greeting the visitor's own clock gives (greeting.ts's lines).
-const GREETING_SCRIPT = `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var n=new Date().getHours();h.textContent=n>=5&&n<12?"Good morning!":n>=12&&n<17?"Good afternoon!":n>=17&&n<22?"Good evening!":"Hello!"})()`
+// Runs as the HTML is read, before the first paint: the greeting the visitor's own clock gives (greeting.ts's lines),
+// in the page's language.
+const greetingScript = (lines: readonly string[]) => {
+  const [morning, afternoon, evening, late] = lines.map((line) => JSON.stringify(line).replace(/</g, "\\u003c"))
+  return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var n=new Date().getHours();h.textContent=n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
+}
 
 // The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
 // AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
@@ -91,7 +95,8 @@ export function AskAILoadingBody() {
   // The first copy hydrates the server's HTML, so it starts as the server drew it and reads the device in its effect;
   // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
   // none of them blinks an empty heading or moves the box.
-  const [greeting, setGreeting] = useState(() => (loadingViewReady ? formatAskAIGreeting(null, new Date(), { guest: true }) : ""))
+  const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
+  const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
   const [quota, setQuota] = useState(() => (loadingViewReady ? readAskAIQuota() : null))
   // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
@@ -99,7 +104,7 @@ export function AskAILoadingBody() {
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
   useEffect(() => {
     loadingViewReady = true
-    setGreeting(formatAskAIGreeting(null, new Date(), { guest: true }))
+    setGreetingAt(new Date())
     setResuming(readResuming())
     setQuota(readAskAIQuota())
     loadingSince ??= Date.now()
@@ -161,7 +166,7 @@ export function AskAILoadingBody() {
                 </h1>
                 {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
                     runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
-                {hydrated ? null : <script dangerouslySetInnerHTML={{ __html: GREETING_SCRIPT }} />}
+                {hydrated ? null : <script dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t)) }} />}
               </div>
             )}
             <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>
@@ -170,8 +175,8 @@ export function AskAILoadingBody() {
                   <textarea
                     disabled
                     rows={1}
-                    aria-label="Ask Avana a question"
-                    placeholder={slow ? t("Connecting…") : "Ask Avana about markets, your positions, or how it works…"}
+                    aria-label={t("Ask Avana a question")}
+                    placeholder={slow ? t("Connecting…") : t("Ask Avana about markets, your positions, or how it works…")}
                     data-testid="ask-ai-loading-input"
                     className="min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                   />

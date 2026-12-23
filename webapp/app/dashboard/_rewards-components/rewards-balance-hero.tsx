@@ -59,9 +59,12 @@ function FeeCard({
   hidden,
   help,
   action,
+  note,
   size = "default",
   loading = false,
 }: {
+  /** A line under the card's figure and action: what the action gives. */
+  note?: string
   label: string
   value: string
   hidden: boolean
@@ -99,6 +102,7 @@ function FeeCard({
         {hero ? null : action}
       </div>
       {hero && action ? <div className="mt-4 flex">{action}</div> : null}
+      {note ? <p className="mt-2 text-[12px] leading-4 text-muted-foreground">{note}</p> : null}
     </div>
   )
 }
@@ -111,6 +115,7 @@ function FeeCard({
 export function PortfolioRewardsCards({
   claimHref,
   redeemMinPoints,
+  redeemNote,
   earnedAmount = 0,
   claimableAmount = 0,
   activeTab,
@@ -123,6 +128,8 @@ export function PortfolioRewardsCards({
   claimHref?: string
   /** Points one redemption step needs: the disabled button says how many unlock it. */
   redeemMinPoints?: number
+  /** What a redemption gives ("1,000 AVA: 2 bps off fees for 30 days"), under Redeem AVA. */
+  redeemNote?: string
   /** Total points earned: tenure, quests and fees. */
   earnedAmount?: number
   /** Points available to redeem for a fee discount. */
@@ -160,6 +167,7 @@ export function PortfolioRewardsCards({
       help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
       loading={loading}
+      note={redeemNote}
       action={
         // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
         claimHref ? (

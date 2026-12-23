@@ -26,12 +26,17 @@ describe("Featured GHO card", () => {
   })
 
   it("shows the APY, the GHO deposited and a Deposit link to the GHO supply action", () => {
-    const { getByText, getByRole, getByLabelText } = render(
+    const { getByText, getAllByRole, getByLabelText } = render(
       <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 }} />,
     )
     expect(getByLabelText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
-    expect(getByRole("link", { name: "Deposit" }).getAttribute("href")).toContain("/actions/lend/deposit")
+    // The card's own button from lg; below it the pinned bottom bar's (the phone rule: no buttons in cards).
+    const links = getAllByRole("link", { name: "Deposit" })
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link.getAttribute("href")).toContain("/actions/lend/deposit")
+    expect(links[0]).toHaveClass("max-lg:hidden", "bg-brand", "text-white")
+    expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
   })
 
   it("shows the market's live numbers on every network, the rate the Deposit page shows (B3)", () => {

@@ -5,8 +5,9 @@
 //   holders.top({ chainId, scope, slug, limit? = 10, offset? = 0 }) → TopHolders | null  (null: no such page)
 //     lend         Lend Spoke suppliers of the Hub asset, by supplied assets (shares × Hub added / added shares).
 //     borrowAsset  borrowers of the CDP debt reserve, by drawn debt (shares × drawn index; risk premium excluded).
-//     borrowPool   wallets by pledged collateral: vault-token units supplied to the market's reserve, valued at the
-//                  LPOracle's accepted price.
+//     borrowPool   wallets by pledged collateral over every band of the market's token pair on its Spoke (each of its
+//                  pools, frozen bands included), each band valued at its LPOracle's accepted price; `amount` and
+//                  `totalAmount` are USD (2 decimals), as on a Loop page.
 //     loop         every band market of the slug's pool (Full range and Custom range): each account's pledged
 //                  collateral and its debt on the market's Spoke in USD, grouped by wallet, with its leverage. The bands'
 //                  vault tokens differ, so `amount` and `totalAmount` are the collateral value in USD (2 decimals).
@@ -135,6 +136,27 @@ async function accountDebtUsd(ctx: QueryCtx, chainId: number, spoke: string, pro
   return usd;
 }
 
+interface PairOf {
+  readonly chainId: number;
+  readonly spoke: string;
+  readonly slug: string;
+  readonly pool: string;
+  readonly tokens: readonly string[];
+}
+const pairOf = (m: PairOf) => (m.tokens.length === 2 ? m.tokens.map((t) => t.toLowerCase()).sort().join("/") : `pool:${m.pool.toLowerCase()}`);
+
+/**
+ * Every band market of `market`'s token pair on its Spoke (all its pools, frozen bands included), the market first: the
+ * bands the app's `poolBandSlugs` gives a Borrow pool page.
+ */
+export async function pairBands<M extends PairOf>(ctx: QueryCtx, market: M): Promise<(M | Doc<"markets">)[]> {
+  const pair = pairOf(market);
+  const found = (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", market.chainId).eq("spoke", market.spoke)).collect()).filter(
+    (m) => m.slug !== market.slug && pairOf(m) === pair,
+  );
+  return [market, ...found];
+}
+
 /** A holder's rows as ranking inputs, one per reserve it holds in. */
 const heldInputs = (rows: Map<string, (Held | null)[]>, amount: (i: number, shares: bigint) => bigint): HolderInput[] =>
   [...rows.entries()].flatMap(([holder, at]) => at.flatMap((h, i) => (h ? [{ holder, amount: amount(i, BigInt(h.shares)), lastActivityAt: h.lastActivityAt }] : [])));
@@ -170,12 +192,23 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   const market = own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", a.slug)).collect());
   if (!market) return null;
   if (a.scope === "borrowPool") {
-    const r = { spoke: market.spoke, reserveId: market.reserveId, side: "supply" as const };
-    const totals = [await totalsOf(ctx, a.chainId, r)];
-    const units = collateralUnits(totals[0]!, market);
-    const { rows, complete } = await candidates(ctx, a.chainId, [r], totals, need, (_, s) => Number(units(s)));
-    const totalAmount = units(totals[0] ? BigInt(totals[0].shares) : 0n);
-    return rankHolders(heldInputs(rows, (_, s) => units(s)), { decimals: market.vaultDecimals, priceUsd8: market.acceptedPrice, ...page, leverage: false, totals: { holders: holderCount(rows, complete, totals), amount: totalAmount } });
+    // A Borrow pool page covers every band of every pool of its pair on its Spoke (the app's `poolBandSlugs`), frozen
+    // bands that still hold pledges included, as its Total Pledged does: each band valued in USD at its accepted price.
+    const bands = await pairBands(ctx, market);
+    const reserves = bands.map((b) => ({ spoke: b.spoke, reserveId: b.reserveId, side: "supply" as const }));
+    const totals = await Promise.all(reserves.map((r) => totalsOf(ctx, a.chainId, r)));
+    const units = bands.map((b, i) => collateralUnits(totals[i]!, b));
+    const usd = (i: number, shares: bigint) => usdOf(units[i]!(shares), bands[i]!.vaultDecimals, bands[i]!.acceptedPrice);
+    const { rows, complete } = await candidates(ctx, a.chainId, reserves, totals, need, usd);
+    const pledgers: LoopHolderInput[] = [...rows.entries()].map(([holder, at]) => ({
+      holder,
+      collateralUsd: at.reduce((s, h, i) => s + (h ? usd(i, BigInt(h.shares)) : 0), 0),
+      debtUsd: 0,
+      lastActivityAt: Math.max(0, ...at.map((h) => h?.lastActivityAt ?? 0)),
+    }));
+    const totalUsd = totals.reduce((s, t, i) => s + (t ? usd(i, BigInt(t.shares)) : 0), 0);
+    const ranked = rankLoopers(pledgers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } });
+    return { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) };
   }
 
   // A Loop page covers its pool's band markets (Full range and Custom range), each with its own vault token: every

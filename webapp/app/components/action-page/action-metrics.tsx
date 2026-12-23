@@ -386,7 +386,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push(...walletRows(preview))
-  rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
+  rows.push({ id: "summary-fee", label: "Avana fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
   // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
   // where no estimate ever comes.
   if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
@@ -471,7 +471,7 @@ export function actionSummaryRows(
   if (showFee && preview.platformFeeLabel) {
     rows.push({
       id: "summary-fee",
-      label: "Avana Platform Fee",
+      label: "Avana fee",
       value: preview.platformFeeLabel,
       tooltip: ACTION_INFO_TOOLTIPS.fee,
     })

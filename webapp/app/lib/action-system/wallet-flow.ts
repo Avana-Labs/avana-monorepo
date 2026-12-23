@@ -20,9 +20,14 @@ export type WalletFlow = {
   feesUsd?: number
 }
 
-/** "999 DAI", "1.9801 USDC", "0.000712 ETH": four decimals, six for an amount under a hundredth. */
+/**
+ * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (22 Dec review: a
+ * Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows.
+ */
 export function tokenFigure(amount: number, symbol: string): string {
-  return formatActionAmount(amount, symbol, amount >= 0.01 ? 4 : 6)
+  if (Number.isFinite(amount) && amount >= 0.01)
+    return `${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
+  return formatActionAmount(amount, symbol, 6)
 }
 
 /** A cost in dollars to the cent; "<$0.01" for one under a cent, so a fee paid never reads as none. */

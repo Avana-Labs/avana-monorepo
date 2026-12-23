@@ -127,8 +127,9 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(lines[1]!.textContent).toBe("v3 · 0.30%")
     expect(within(lines[1] as HTMLElement).getByTestId("portfolio2-venue-icon")).toBeTruthy()
     for (const line of lines) {
-      expect(line.className).toContain("whitespace-nowrap")
-      expect(line.className).not.toMatch(/truncate|break-words/)
+      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room (22 Dec review).
+      expect(line.className).toMatch(/whitespace-nowrap|truncate/)
+      expect(line.className).not.toMatch(/break-words/)
     }
   })
 
@@ -191,11 +192,12 @@ describe("Portfolio 2 Borrow tab", () => {
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.74Watch")
-    expect(cell("Collateral factor").textContent).toBe("70%")
+    expect(cell("Max LTV").textContent).toBe("70%")
     // $8,900 of the $12,768 limit: 69.7%.
     expect(cell("Used").textContent).toBe("$8,90069.7%")
     expect(cell("Fee APR").textContent).toBe("+10.00%")
-    expect(cell("Borrow APR").textContent).toBe("\u22125.00%")
+    // The rate as the APY every page quotes (22 Dec QA): 5% APR compounds to 5.13%; the sentence stays on the APR.
+    expect(cell("Borrow APY").textContent).toBe("\u22125.13%")
     // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
     expect((within(card).getByTestId("portfolio2-lp-bar-fill") as HTMLElement).style.width).toBe("60.99%")
     expect((within(card).getByTestId("portfolio2-lp-bar-tick") as HTMLElement).style.left).toBe("87.5%")
@@ -241,8 +243,8 @@ describe("Portfolio 2 Borrow tab", () => {
     )
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
-    const borrowApr = within(card).getByText("Borrow APR").closest("div")!.querySelector("dd")!
-    expect(borrowApr.textContent).toBe("4.85%")
+    const borrowApr = within(card).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(borrowApr.textContent).toBe("4.97%")
     expect(borrowApr.querySelector("span")!.className).toContain("text-muted-foreground")
     expect(within(card).getByText("Health").closest("div")!.textContent).toContain("Safe")
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
@@ -253,33 +255,24 @@ describe("Portfolio 2 Borrow tab", () => {
 
 })
 
-// Audit 22 Dec: the hero's Borrowed read $125,000 (the Sandbox's loop debt) beside this tab's "$0.00 · No debt".
+// Review 22 Dec: "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
 describe("borrowTabTotals", () => {
   const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
 
-  it("counts the loops' debt outside the Borrow accounts in Total debt and the lowest health factor", () => {
-    const totals = borrowTabTotals(groups(), { debtUsd: 125_000, lowestHealthFactor: 1.8 })
-    expect(totals.borrowedUsd).toBe(125_000)
-    expect(totals.loopDebtUsd).toBe(125_000)
-    expect(totals.lowestHealthFactor).toBe(1.8)
+  it("counts the Borrow accounts only: no debt and no health factor without a Borrow loan", () => {
+    const totals = borrowTabTotals(groups())
+    expect(totals.borrowedUsd).toBe(0)
+    expect(totals.lowestHealthFactor).toBeNull()
+    expect(totals.collateralUsd).toBe(18_240)
   })
 
-  it("shows no second line under Total debt, with loop debt or without (Josue, 22 Dec)", () => {
-    render(
-      <DisplayPreferencesProvider>
-        <BorrowTab groups={groups()} loaded loopDebt={{ debtUsd: 125_000, lowestHealthFactor: 1.8 }} />
-      </DisplayPreferencesProvider>,
-    )
-    expect(screen.queryByTestId("tab-stat-caption")).toBeNull()
-    expect(screen.queryByText("No debt")).toBeNull()
-    cleanup()
+  it("shows no second line under Total debt (Josue, 22 Dec)", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded />
       </DisplayPreferencesProvider>,
     )
     expect(screen.queryByTestId("tab-stat-caption")).toBeNull()
-    expect(borrowTabTotals(groups()).borrowedUsd).toBe(0)
   })
 })
 

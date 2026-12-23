@@ -62,7 +62,7 @@ describe("the Activity page's filter bar and search", () => {
   it("reads a row's action and token as the bar's facets, with no chain", () => {
     const item = activityFilterItem(supply)
     expect(item.chains).toEqual([])
-    expect(item.markets).toEqual(["Supply"])
+    expect(item.markets).toEqual(["Deposit"])
     expect(item.assets).toEqual(["USDC"])
   })
 

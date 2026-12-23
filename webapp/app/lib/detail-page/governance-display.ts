@@ -78,3 +78,39 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
     return day
   }
 }
+
+/**
+ * Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while
+ * the Risk Module's premium is 25.00% of the rate (22 Dec QA). The latest change ends on `premiumPct` and every
+ * earlier figure moves by the same ratio; without a premium, or a figure to scale, the changes are kept as they are.
+ */
+export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string }>(
+  changelog: readonly T[],
+  premiumPct: number | null | undefined,
+): T[] {
+  const isRisk = (entry: T) => /^collateral risk$/i.test(entry.parameter.trim())
+  const pct = (value: string) => {
+    const match = /^(-?\d+(?:\.\d+)?)%$/.exec(value.trim())
+    return match ? Number(match[1]) : null
+  }
+  if (premiumPct == null || !Number.isFinite(premiumPct) || premiumPct <= 0) return [...changelog]
+  const latest = changelog
+    .filter((entry) => isRisk(entry) && pct(entry.current) != null)
+    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  const latestPct = latest ? pct(latest.current) : null
+  if (!latestPct || latestPct <= 0) return [...changelog]
+  const ratio = premiumPct / latestPct
+  const scaled = (value: string) => {
+    const figure = pct(value)
+    return figure == null ? value : `${(figure * ratio).toFixed(2)}%`
+  }
+  return changelog.map((entry) =>
+    isRisk(entry) ? { ...entry, previous: scaled(entry.previous), current: scaled(entry.current) } : entry,
+  )
+}
+
+/** The Risk Module's one premium (percent) for Governance Activity's scale; null for a range or no assessment. */
+export function collateralRiskPctOf(risk: { premiumBps: number; premiumMaxBps?: number } | null | undefined): number | null {
+  if (!risk || risk.premiumMaxBps != null || !Number.isFinite(risk.premiumBps)) return null
+  return risk.premiumBps / 100
+}

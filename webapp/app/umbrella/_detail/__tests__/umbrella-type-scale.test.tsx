@@ -222,7 +222,8 @@ describe("Umbrella's type scale", () => {
     expect(classes(row)).toContain("h-[66px]")
     const name = within(table).getByText("GHO reserve")
     expect(classes(name)).toContain("text-[15px]")
-    expect(classes(within(table).getByText("Aave GHO"))).toContain("text-[13px]")
+    // The reserve's caption is its reward APR: the Rewards column holds dollars only.
+    expect(classes(within(table).getByText("5.00% APR"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
       // Below lg the pinned bar holds Claim: the row's button only shows from lg (run 7, 768px).
       expect.arrayContaining([...ROW_BUTTON_CLASS.split(" "), "max-lg:hidden"]),
@@ -285,7 +286,7 @@ describe("Umbrella's type scale", () => {
   it("puts the supplied-but-not-staked row and its buttons on the scale", () => {
     renderUmbrella(<UmbrellaSuppliedShares entries={[entry()]} />)
     const card = screen.getByTestId("umbrella-supplied-shares")
-    expect(classes(within(card).getByText("Supplied, not staked"))).toContain("text-[12px]")
+    expect(classes(within(card).getByText("Deposited, not staked"))).toContain("text-[12px]")
     for (const name of [/Withdraw/, /Stake/]) {
       expect(classes(within(card).getByRole("button", { name }))).toEqual(
         expect.arrayContaining(["h-7", "text-[13px]", "w-full"]),

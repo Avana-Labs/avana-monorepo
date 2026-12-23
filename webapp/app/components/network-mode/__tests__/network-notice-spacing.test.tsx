@@ -100,37 +100,13 @@ describe("the gap under the network notice", () => {
   })
 })
 
-// Escape that closed Settings, the language menu or the account panel also closed the strip under them.
+// Escape only closes an open panel: it never dismisses the strip, with or without a panel open.
 describe("Escape on the notice", () => {
-  const press = (init: KeyboardEventInit = {}, prevent = false) => {
-    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init })
-    if (prevent) event.preventDefault()
-    window.dispatchEvent(event)
-  }
-
-  it("closes the strip when nothing else is open", () => {
+  it("never closes the strip", () => {
     const onDismiss = vi.fn()
     render(<NetworkNotice mode="sandbox" onDismiss={onDismiss} />)
-    press()
-    expect(onDismiss).toHaveBeenCalledTimes(1)
-  })
-
-  it("leaves it for an Escape a popover or menu already used, an open menu, or a focused field", () => {
-    const onDismiss = vi.fn()
-    render(
-      <>
-        <NetworkNotice mode="sandbox" onDismiss={onDismiss} />
-        <input aria-label="name" />
-      </>,
-    )
-    press({}, true)
-    const menu = document.createElement("div")
-    menu.setAttribute("role", "menu")
-    document.body.append(menu)
-    press()
-    menu.remove()
-    screen.getByLabelText("name").focus()
-    press()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
     expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByTestId("network-notice")).toBeTruthy()
   })
 })

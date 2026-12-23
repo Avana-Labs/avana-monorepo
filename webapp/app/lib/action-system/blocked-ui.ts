@@ -41,6 +41,10 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Borrowing unavailable" }
   }
   if (r.includes("liquidity")) return { label: "Insufficient liquidity" }
+  // A withdrawal over what is deposited (Sepolia's lend preview) reads as every other amount over a balance.
+  if (r.includes("exceeds your available withdrawal")) {
+    return { label: symbol ? "Insufficient {symbol}" : "Insufficient balance" }
+  }
   if (/\blp\b/.test(r)) return { label: "Insufficient LP" }
   if (r.includes("balance") && (r.includes("insufficient") || r.includes("enough") || r.includes("exceed"))) {
     // Return a translation key with a {symbol} placeholder (interpolated at render)

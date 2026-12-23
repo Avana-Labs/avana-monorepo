@@ -42,6 +42,47 @@ function useReadsHealth() {
   return desktop && idle
 }
 
+const COMPACT_FOOTER_LINK_CLASS =
+  "inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
+
+/**
+ * Below lg, where the fixed footer is hidden: the same links in one compact strip at the page's end, in the flow, so
+ * Status, Help, Docs, Terms and Privacy stay reachable on phones and tablets. It reads no health (the fixed footer's
+ * job), so the status link says Status. Where a page pins its phone action bar (data-frame="mobile-bar"), the strip
+ * keeps that bar's height below its links, so the bar never covers them.
+ */
+export function CompactFooter() {
+  const { t } = useTranslation()
+  return (
+    <footer
+      data-testid="compact-footer"
+      className="border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-[12px] leading-none lg:hidden [body:has([data-frame=mobile-bar])_&]:pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
+    >
+      <nav aria-label={t("Footer")} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        <a href={SITE_LINKS.status} target="_blank" rel="noopener noreferrer" className={COMPACT_FOOTER_LINK_CLASS}>
+          {t("Status")}
+          <ArrowUpRight className="size-3" aria-hidden />
+        </a>
+        <Link href={SITE_LINKS.support} prefetch={false} className={COMPACT_FOOTER_LINK_CLASS}>
+          {t("Help")}
+        </Link>
+        <a href={SITE_LINKS.docs} target="_blank" rel="noopener noreferrer" className={COMPACT_FOOTER_LINK_CLASS}>
+          {t("Docs")}
+        </a>
+        <a href={SITE_LINKS.terms} target="_blank" rel="noopener noreferrer" className={COMPACT_FOOTER_LINK_CLASS}>
+          {t("Terms")}
+        </a>
+        <a href={SITE_LINKS.privacy} target="_blank" rel="noopener noreferrer" className={COMPACT_FOOTER_LINK_CLASS}>
+          {t("Privacy")}
+        </a>
+        <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" aria-label="X" className={COMPACT_FOOTER_LINK_CLASS}>
+          <XLogo className="size-3.5" />
+        </a>
+      </nav>
+    </footer>
+  )
+}
+
 /** The desktop footer: fixed, 32px, a top border; status, help and the operator line left, social and legal right. */
 export function DesktopFooter() {
   const { t } = useTranslation()

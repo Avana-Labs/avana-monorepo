@@ -42,6 +42,11 @@
 #                                       lib/CollateralRiskMap.sol (markets listed before 10 set it), one executor
 #                                       transaction per CDP Spoke, signed by the executor's owner; AVANA_DEPLOYMENT
 #                                       names the deployment folder (default deployments-local/<AVANA_NETWORK>)
+#   15-risk-premium-refresh       AAVE  test networks, after 14: updateUserRiskPremium for each CDP Spoke borrower whose
+#                                       stored premium is stale (Borrow logs), one executor transaction per 25 users
+#   16-freeze-wide-bands          AAVE  test networks: freezes the old wide-band reserves the 21 Dec custom-range relist
+#                                       left active (withdraw, repay and liquidation still work), lists their positions
+#                                 15 and 16 sign as the executor's owner; AVANA_DRY_RUN=1 lists and sends nothing
 #
 # Keeper top-up wallet: on every chain but a local node, KEEPER_TOPUP_WALLET (an address) or the config's
 # keeperTopUp.wallet is required, and every step stops at once without it. 11-fund-keepers signs as that wallet: its
@@ -99,6 +104,8 @@ case "$step" in
   12-execute-umbrella-fees) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=umbrella-fees) ;;
   13-routers) script=13_DeployRouters.s.sol; schedule=1 ;;
   14-collateral-risk) script=14_AaveCollateralRisk.s.sol ;;
+  15-risk-premium-refresh) script=15_AaveRiskPremiumRefresh.s.sol ;;
+  16-freeze-wide-bands) script=16_FreezeWideBands.s.sol ;;
   *) echo "unknown step $step; the steps are listed at the top of script/deploy/step.sh" >&2; exit 2 ;;
 esac
 

@@ -41,7 +41,7 @@ const COINS: readonly ChartCoin[] = [
   { symbol: "WBTC", name: "Wrapped BTC", coingeckoId: "wrapped-bitcoin", tradingViewSymbol: null },
   { symbol: "cbBTC", name: "Coinbase BTC", coingeckoId: "coinbase-wrapped-btc", tradingViewSymbol: null },
   { symbol: "WETH", name: "Wrapped Ether", coingeckoId: "weth", tradingViewSymbol: null },
-  { symbol: "wstETH", name: "Wrapped stEth", coingeckoId: "wrapped-steth", tradingViewSymbol: null },
+  { symbol: "wstETH", name: "Wrapped stETH", coingeckoId: "wrapped-steth", tradingViewSymbol: null },
   { symbol: "stETH", name: "Lido Staked Ether", coingeckoId: "staked-ether", tradingViewSymbol: null },
   { symbol: "rETH", name: "Rocket Pool ETH", coingeckoId: "rocket-pool-eth", tradingViewSymbol: null },
   { symbol: "cbETH", name: "Coinbase ETH", coingeckoId: "coinbase-wrapped-staked-eth", tradingViewSymbol: null },

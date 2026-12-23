@@ -32,6 +32,8 @@ type Props = {
   title?: string
   /** An Earn market: the wallet's Umbrella actions on its asset join its own Supply and Withdraw rows. */
   umbrella?: UmbrellaActivityTarget
+  /** `seedRows` are listed with the market's indexed rows, not only without them (a Loop market's executions). */
+  keepSeedRows?: boolean
 }
 
 /** Provides live public activity when the surrounding page has no wallet runtime. */
@@ -53,6 +55,7 @@ function MarketTransactions({
   context,
   title,
   umbrella,
+  keepSeedRows = false,
 }: Props) {
   // Umbrella is in no indexed export: its rows are the wallet's own, merged like the session's (newest first, one per hash).
   const umbrellaRows = useUmbrellaActivityRows(scope === "lend" && umbrella ? umbrella : null)
@@ -66,6 +69,7 @@ function MarketTransactions({
     slug,
     seedRows,
     sessionRows: walletRows,
+    keepSeedRows,
     mapConvexRow: (row) => ({
       id: row.id,
       at: row.at,

@@ -16,6 +16,7 @@ import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { cn } from "@/lib/utils"
 import type { BorrowableAssetRef } from "@/app/lib/borrow-detail/cross-market"
 import { formatApy } from "@/app/lib/format"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { PHONE_INDEX_HEADER, TABLE_HEADER_ROW, tableAriaSort } from "@/app/lib/ui/table-row-hover"
@@ -43,12 +44,27 @@ const INDEX_XL_ONLY = "sm:max-xl:hidden"
 /** The asset's name, a link: the row's 14px text, with a focus ring of its own. */
 const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
+/**
+ * A borrowable's rate on this collateral: `apy` is the rate it pays here (an APR, the Hub's × (1 + `premiumBps`)). The
+ * row shows the base rate as an APY, the figure the asset page and the Borrowable list show, with the green "+X%" this
+ * collateral's premium adds under it (22 Dec QA: the row read GHO's 6.32% total beside the asset page's 5.02%).
+ */
+function rateOn(aprPct: number, premiumBps: number | undefined) {
+  const premiumAprPct =
+    premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0 ? (aprPct * premiumBps) / (10_000 + premiumBps) : 0
+  const rate = borrowApyFigures(aprPct, premiumAprPct)
+  return { baseApyPct: rate.baseApyPct, premiumLabel: riskPremiumLabel(rate.premiumApyPct) }
+}
+
 export function AssetsYouCanBorrowSection({
   collateralLabel,
   assets,
+  premiumBps,
 }: {
   collateralLabel: string
   assets: BorrowableAssetRef[]
+  /** This collateral's risk premium (bps), inside each row's `apy`. */
+  premiumBps?: number
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
@@ -59,7 +75,7 @@ export function AssetsYouCanBorrowSection({
   const [phoneFigure, setPhoneFigure] = useState<"apy" | "wallet">("apy")
   const shownPhoneFigure = phoneFigure === "wallet" && wallet.connected ? "wallet" : "apy"
   const phoneFigures = [
-    { id: "apy" as const, label: t("Borrow APR") },
+    { id: "apy" as const, label: t("Borrow APY") },
     ...(wallet.connected ? [{ id: "wallet" as const, label: t("Wallet balance") }] : []),
   ]
 
@@ -120,7 +136,7 @@ export function AssetsYouCanBorrowSection({
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <SortHeaderButton
-                    label={t("Borrow APR")}
+                    label={t("Borrow APY")}
                     active={sortKey === "apy"}
                     direction={sortDirection}
                     onClick={() => toggleSort("apy")}
@@ -132,6 +148,17 @@ export function AssetsYouCanBorrowSection({
             <tbody>
               {rows.map((asset, index) => {
                 const held = wallet.connected ? wallet.token(asset.symbol) : null
+                const rate = rateOn(asset.apy, premiumBps)
+                const rateCell = (
+                  <>
+                    {formatApy(rate.baseApyPct)}
+                    {rate.premiumLabel ? (
+                      <span className="block text-[12px] text-success" data-testid="risk-premium-label">
+                        {rate.premiumLabel}
+                      </span>
+                    ) : null}
+                  </>
+                )
                 return (
                   <tr
                     key={asset.id}
@@ -180,7 +207,7 @@ export function AssetsYouCanBorrowSection({
                           <span className={DETAIL_FIGURE_CLASS}>—</span>
                         )
                       ) : (
-                        <span className={DETAIL_FIGURE_CLASS}>{formatApy(asset.apy)}</span>
+                        <span className={DETAIL_FIGURE_CLASS}>{rateCell}</span>
                       )}
                     </PhoneFigureColumnCell>
                     <td
@@ -191,7 +218,7 @@ export function AssetsYouCanBorrowSection({
                         held ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                       )}
                     >
-                      {formatApy(asset.apy)}
+                      {rateCell}
                     </td>
                     {held ? (
                       <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>

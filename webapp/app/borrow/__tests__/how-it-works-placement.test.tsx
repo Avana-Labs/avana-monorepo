@@ -75,7 +75,7 @@ describe("How it works on Borrow and Loop", () => {
       />,
     )
     const row = screen.getByTestId("market-filters")
-    expectBefore(within(row).getByRole("button", HOW), within(row).getByRole("textbox", { name: "Filter markets" }))
+    expectBefore(within(row).getByRole("button", HOW), within(row).getByRole("textbox", { name: "Search markets" }))
   })
 
   it("Loop: in the table's filter row before the search, and gone from the Featured header", () => {
@@ -84,10 +84,9 @@ describe("How it works on Borrow and Loop", () => {
     expect(screen.getByRole("button", { name: "Next featured" })).toBeInTheDocument()
     cleanup()
 
+    // The same filter row as Borrow's (MarketFiltersBar): How it works just before the search.
     render(<ExploreLoopsMarketsTable rows={[]} pageSize={12} />)
-    const search = screen.getByRole("searchbox", { name: "Search loops" })
-    const button = screen.getByRole("button", HOW)
-    expect(button.parentElement).toBe(search.closest("label")?.parentElement)
-    expectBefore(button, search)
+    const row = screen.getByTestId("market-filters")
+    expectBefore(within(row).getByRole("button", HOW), within(row).getByRole("textbox", { name: "Search markets" }))
   })
 })

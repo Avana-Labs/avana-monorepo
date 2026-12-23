@@ -18,7 +18,7 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { chainReceiptView } from "@/app/lib/transactions/chain-receipt-view"
 import { useTrustedReceiptContracts } from "@/app/lib/transactions/trusted-contracts"
 import { useChainReceipt } from "@/app/lib/transactions/use-chain-receipt"
-import { ReceiptPageLayout } from "./receipt-page-layout"
+import { ReceiptPageLayout, withReceiptDate } from "./receipt-page-layout"
 import { ReceiptSkeleton } from "./receipt-skeleton"
 
 /**
@@ -51,7 +51,7 @@ export function ChainTransactionClient({ hash }: { hash: string }) {
   let body
   if (remembered && !reverted) {
     // The action's own receipt was shown for a mined transaction; the chain only ever adds that it reverted.
-    body = <TransactionReceipt data={{ ...remembered, ...links }} />
+    body = <TransactionReceipt data={withReceiptDate({ ...remembered, ...links })} />
   } else if (state.phase === "found") {
     const data = chainReceiptView({
       facts: state.facts,
@@ -59,7 +59,7 @@ export function ChainTransactionClient({ hash }: { hash: string }) {
       pendingKind: state.pendingKind,
       priceOf,
     })
-    body = <TransactionReceipt data={{ ...data, ...links }} />
+    body = <TransactionReceipt data={withReceiptDate({ ...data, ...links })} />
   } else if (state.phase === "loading") {
     body = <ReceiptSkeleton />
   } else {

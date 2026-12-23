@@ -156,6 +156,6 @@ describe("PortfolioPhoneBar", () => {
 
   it("a guest gets the one access button, as on the detail pages", () => {
     renderBar({ tab: "borrow", borrowGroups: [group([{ id: "a", debtUsd: 500 }])] }, "guest")
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Enter the testnet"])
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Connect wallet"])
   })
 })

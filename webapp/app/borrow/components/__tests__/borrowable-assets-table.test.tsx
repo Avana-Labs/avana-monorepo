@@ -82,14 +82,15 @@ describe("BorrowableAssetsPanel loan variant", () => {
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Borrows",
-      "Borrow APR",
+      "Borrow APY",
       "Available",
       "Utilization",
     ])
     pickFromMenu(menu, "Available")
     expect(phone()).toHaveTextContent("$4.2M")
-    pickFromMenu(menu, "Borrow APR")
-    expect(phone()).toHaveTextContent("3.40%")
+    pickFromMenu(menu, "Borrow APY")
+    // The 3.40% APR quoted as its APY, as Loop quotes a borrow cost.
+    expect(phone()).toHaveTextContent("3.46%")
 
     const hiddenBelow = [null, null, "max-xl:hidden", null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
     hiddenBelow.forEach((hidden, index) => {
