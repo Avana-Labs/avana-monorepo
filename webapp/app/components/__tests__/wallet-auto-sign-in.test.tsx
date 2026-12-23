@@ -29,7 +29,7 @@ vi.mock("@/app/lib/web3/use-wrong-network", () => ({
     switchToTargetChain: vi.fn(),
   }),
 }))
-vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false }) }))
+vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false, peekAutoOpen: () => false }) }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 async function mount() {

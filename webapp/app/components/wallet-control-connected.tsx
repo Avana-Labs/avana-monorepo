@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ConnectKitButton, useModal, useSIWE } from "connectkit"
 import { useAccount, useDisconnect } from "wagmi"
 import { ChevronDown } from "@/app/components/icons"
@@ -11,6 +11,7 @@ import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { markGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { AccountPanelMenu } from "@/app/components/site-chrome/account-panel"
+import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import {
   WALLET_CTA_BUTTON,
   WALLET_CTA_LABEL,
@@ -62,7 +63,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const isSignedIn = Boolean(siwe?.isSignedIn)
   const signingIn = Boolean(siwe?.isLoading)
   const { isWrongNetwork } = useWrongNetwork()
-  const { consumeAutoOpen, openRequest } = useWalletGate()
+  const { consumeAutoOpen, peekAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
   const sessionWallet = useSiweToken()?.wallet
@@ -144,17 +145,22 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   // here while wagmi restores a saved connection, so an effect re-run (StrictMode, a status change) never drops it; a
   // wallet that reconnects needs no panel.
   const pendingOpenRef = useRef(false)
+  // From the click until the modal is up: "Connecting…" holds through the SDK's first frames, when the modal is asked
+  // for but not open yet (it read "Connect wallet" for a few frames there).
+  const [opening, setOpening] = useState(() => isOnScreen(size) && peekAutoOpen())
   useEffect(() => {
     if (!isOnScreen(size)) return
     if (consumeAutoOpen()) pendingOpenRef.current = true
     if (!pendingOpenRef.current) return
     if (accountStatus === "connected") {
       pendingOpenRef.current = false
+      setOpening(false)
       return
     }
     if (accountStatus === "reconnecting") return
     pendingOpenRef.current = false
     openTriesRef.current = 1
+    setOpening(true)
     setModalOpen(true)
   }, [openRequest, accountStatus, consumeAutoOpen, size, setModalOpen])
 
@@ -166,9 +172,14 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     if (openTriesRef.current === 0) return
     if (modalOpen || accountStatus === "connected") {
       openTriesRef.current = 0
+      setOpening(false)
       return
     }
-    if (accountStatus !== "disconnected" || openTriesRef.current >= 3) return
+    if (accountStatus !== "disconnected") return
+    if (openTriesRef.current >= 3) {
+      setOpening(false)
+      return
+    }
     const timer = window.setTimeout(() => {
       openTriesRef.current += 1
       setModalOpen(true)
@@ -195,8 +206,11 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
           )
         }
         if (!isConnected) {
-          // Always the same label: a "Connecting…" label only resized the button (shifting the
-          // mobile header) without telling the user anything the open modal does not.
+          // "Connecting…" from the click while the wallet modal is open (it stays open through the wallet's approval),
+          // then the account once connected; closing the modal brings "Connect wallet" back (Josue, 23 Dec 2026). Not
+          // wagmi's "connecting": it stays there with no wallet installed. Both words share one box (WalletCtaText), so
+          // the header never moves.
+          const connecting = opening || modalOpen
           return (
             <Button
               type="button"
@@ -206,9 +220,10 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
                 setModalOpen(true)
               }}
               className={cta}
-              aria-label={t(WALLET_CTA_LABEL[size])}
+              aria-label={t(connecting ? "Connecting…" : WALLET_CTA_LABEL[size])}
+              aria-busy={connecting || undefined}
             >
-              {t(WALLET_CTA_LABEL[size])}
+              <WalletCtaText size={size} connecting={connecting} />
             </Button>
           )
         }

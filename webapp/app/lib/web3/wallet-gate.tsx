@@ -26,6 +26,8 @@ type WalletGate = {
   activate: () => void
   /** One-shot read: did the last activation ask the modal to auto-open? Consumed once mounted. */
   consumeAutoOpen: () => boolean
+  /** Whether an auto-open is pending, without consuming it: the control says "Connecting…" from its first frame. */
+  peekAutoOpen: () => boolean
   /** ConnectKit modal open state, mirrored out of the (lazy) provider so the header can read it. */
   modalOpen: boolean
   setModalOpen: (open: boolean) => void
@@ -75,6 +77,8 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
     return value
   }, [])
 
+  const peekAutoOpen = useCallback(() => autoOpenRef.current, [])
+
   // Returning signed-in users: a persisted SIWE token means the wallet stack is worth
   // mounting (account pill, wrong-network detection, disconnect). Do it AFTER first paint so
   // hydration matches the server (which renders no wallet SDK) and the heavy JS is off the
@@ -106,8 +110,8 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
   }, [activate])
 
   const value = useMemo<WalletGate>(
-    () => ({ active, connect, openRequest, activate, consumeAutoOpen, modalOpen, setModalOpen }),
-    [active, connect, openRequest, activate, consumeAutoOpen, modalOpen],
+    () => ({ active, connect, openRequest, activate, consumeAutoOpen, peekAutoOpen, modalOpen, setModalOpen }),
+    [active, connect, openRequest, activate, consumeAutoOpen, peekAutoOpen, modalOpen],
   )
 
   return <WalletGateContext.Provider value={value}>{children}</WalletGateContext.Provider>
