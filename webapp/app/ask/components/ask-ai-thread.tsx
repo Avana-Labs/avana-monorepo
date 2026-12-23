@@ -521,20 +521,20 @@ function DirectAssistantMessage({
   )
 }
 
-// Warm, in-voice quota nudge above the composer: a gentle heads-up as chats run
+// Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run
 // low, and — once they're used up — an offer to hand off to the Avana team.
 export function QuotaNudge({ remaining }: { remaining: number }) {
   if (remaining > 4) return null
   if (remaining > 0) {
     return (
       <div className="mx-auto w-full max-w-[var(--thread-max-width)] rounded-2xl border border-border/60 bg-muted/40 px-4 py-2.5 text-center text-sm text-foreground">
-        {`Just a heads up, you have ${remaining} ${remaining === 1 ? "chat" : "chats"} left today. Let’s make them count.`}
+        {`Just a heads up, you have ${remaining} ${remaining === 1 ? "message" : "messages"} left today. Let’s make them count.`}
       </div>
     )
   }
   return (
     <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center gap-2.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 text-center text-sm text-foreground">
-      <span>That&apos;s all your chats for today. The Avana team can keep helping in the Support Center.</span>
+      <span>That&apos;s all your messages for today. The Avana team can keep helping in the Support Center.</span>
       <Link
         href="/support-center"
         className="inline-flex items-center rounded-full bg-foreground px-4 py-1.5 text-[14px] font-normal leading-5 text-background transition hover:opacity-90"

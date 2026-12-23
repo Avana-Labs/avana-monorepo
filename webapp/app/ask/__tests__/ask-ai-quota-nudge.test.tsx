@@ -5,14 +5,14 @@ import { QuotaNudge } from "../components/ask-ai-thread"
 afterEach(cleanup)
 
 describe("Ask AI quota nudge", () => {
-  it("stays hidden with five chats left", () => {
+  it("stays hidden with five messages left", () => {
     const { container } = render(<QuotaNudge remaining={5} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it.each([4, 1])("shows a warm remaining count at %s", (remaining) => {
     render(<QuotaNudge remaining={remaining} />)
-    expect(screen.getByText(new RegExp(`you have ${remaining} chat`, "i"))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`you have ${remaining} message`, "i"))).toBeInTheDocument()
   })
 
   it("links to Support Center at zero", () => {
