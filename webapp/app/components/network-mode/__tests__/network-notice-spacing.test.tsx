@@ -41,17 +41,26 @@ afterEach(() => {
 // Josue, 2 Dec 2026: every page's first line sits Umbrella's distance under the header. The notice strip carries the
 // gap Umbrella used to add by hand, so pages need no offset of their own.
 describe("the gap under the network notice", () => {
-  it.each(["/loop/markets/x", "/portfolio", "/actions/lend/deposit", "/umbrella", "/"])(
-    "%s: the strip carries the page's top gap",
-    (pathname) => {
-      nav.pathname = pathname
-      renderSlot("sandbox")
-      expect(screen.getByTestId("network-notice-slot").className).toContain("mb-10 md:mb-6")
-    },
-  )
+  it("/: Home keeps the wider gap at every width", () => {
+    nav.pathname = "/"
+    renderSlot("sandbox")
+    expect(screen.getByTestId("network-notice-slot").className).toContain("mb-10 md:mb-6")
+  })
 
-  // MB3: on a phone the market lists' hero figures sat ~60px under the strip.
-  it.each(["/earn", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
+  // MB3: on a phone the market lists' hero figures sat ~60px under the strip; since 23 Dec every page but Home opens
+  // at that one height, detail pages, Portfolio, Umbrella and action pages too ("everything's down").
+  it.each([
+    "/earn",
+    "/borrow",
+    "/loop",
+    "/loop/markets/x",
+    "/earn/assets/x",
+    "/borrow/collateral/x",
+    "/portfolio",
+    "/rewards",
+    "/actions/lend/deposit",
+    "/umbrella",
+  ])("%s: a tighter gap below md only", (pathname) => {
     nav.pathname = pathname
     renderSlot("sandbox")
     const names = screen.getByTestId("network-notice-slot").className.split(/\s+/)

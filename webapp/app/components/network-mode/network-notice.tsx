@@ -184,9 +184,10 @@ export function NetworkNoticeSlot({
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
   // padding). Swap keeps its own layout, and Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
-  // MB3: below md the market lists (Earn, Borrow, Loop) open on their hero figures, which read as floating ~60px under
-  // the strip; there the gap is 16px, and the page's own 24px top padding makes 40px. From md every page keeps 64px.
-  const listPage = /^\/(earn|borrow|loop)\/?$/.test(pathname)
+  // MB3: below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
+  // first line at one height as a phone moves between pages, detail pages too (Josue, 23 Dec 2026: they sat 24px lower,
+  // "everything's down"). Home keeps its 40px. From md every page keeps 64px.
+  const listPage = pathname !== "/"
   return (
     <>
       {walletNotice}
