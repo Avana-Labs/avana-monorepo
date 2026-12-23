@@ -103,9 +103,19 @@ export function walletButtonClasses(size: WalletControlSize) {
       : "inline-flex h-8 shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors",
     width,
   )
-  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") is the shared Button (WALLET_CTA_BUTTON): its colour,
-  // border, height and radius come from the button tokens (B1), so only its layout and the shared width are set here.
-  const cta = cn("shrink-0 truncate", width)
+  // The pre-connect CTA ("Connect wallet" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON),
+  // made fuller (Josue, 23 Dec: "ours was better, just needed to get beefy"): 36px tall, 14px medium words, on phones
+  // and desktop alike. Its colour and border stay the button tokens'; its shape is the Sandbox | Sepolia switch's full
+  // round pill (Josue, 23 Dec), which beats the outline variant's own radius.
+  const cta = cn(
+    "h-9 shrink-0 truncate !rounded-full px-4 text-[14px] font-medium",
+    size === "mobile" && "max-[359px]:px-3 max-[359px]:text-[13px]",
+    width,
+  )
+  // On a phone a signed-in wallet (and the Sandbox's) is its avatar alone in a round frame, like the header's other
+  // round buttons (Josue, 23 Dec, header B); the account panel names it.
+  const avatarOnly =
+    "group/account inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-hover"
   // A connected wallet (H16): its avatar, short address and a small chevron, with no box or border, turning Avana
   // cyan on hover and while its account panel is open, as the header's icon buttons do. It ends where the Connect
   // button ends, and the rare address wider than the control truncates.
@@ -121,13 +131,14 @@ export function walletButtonClasses(size: WalletControlSize) {
     // The Sandbox's control (H17): its avatar, "Sandbox" and the chevron with no frame or fill, like the connected
     // wallet, at the wallet control's width. Hover (and an open panel) lays the light gray surface hover behind it,
     // never cyan, in both themes.
-    chip: cn(
+    chip:
       size === "mobile"
-        ? "group/account inline-flex h-9 shrink-0 items-center justify-end gap-1 rounded-md px-2 text-[13px] font-normal"
-        : "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
-      "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
-      width,
-    ),
-    pill: account,
+        ? avatarOnly
+        : cn(
+            "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
+            "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
+            width,
+          ),
+    pill: size === "mobile" ? avatarOnly : account,
   }
 }

@@ -38,13 +38,17 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
       className={cn(chip ? classes.chip : classes.pill, className)}
       {...props}
     >
-      <WalletAvatar address={address} className="size-6" />
-      <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
-      <ChevronDown
+      <WalletAvatar address={address} className={size === "mobile" ? "size-5" : "size-6"} />
+      {size === "mobile" ? null : (
+        <>
+          <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
+          <ChevronDown
         aria-hidden
         data-account-chevron=""
-        className="ml-1 size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-data-[state=open]/account:rotate-180"
-      />
+            className="ml-1 size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-data-[state=open]/account:rotate-180"
+          />
+        </>
+      )}
     </button>
   )
 })
