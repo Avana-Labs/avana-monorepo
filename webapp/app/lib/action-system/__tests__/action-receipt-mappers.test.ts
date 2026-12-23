@@ -44,7 +44,7 @@ describe("borrow max and market liquidity", () => {
       availableLiquidityUsd: 43_000,
     })
     expect(result.maxAmount).toBe(43_000)
-    expect(result.balanceValue).toBe("$43,000")
+    expect(result.balanceValue).toBe("$43,000.00")
     expect(result.allowed).toBe(true)
   })
 

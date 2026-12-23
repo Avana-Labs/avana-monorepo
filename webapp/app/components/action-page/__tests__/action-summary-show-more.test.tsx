@@ -80,7 +80,7 @@ const lendPreview = (before: number, after: number, earned = 0) =>
   ({
     intent: { id: "lend" },
     allowed: true,
-    before: { suppliedValueUsd: before, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
+    before: { suppliedValueUsd: before, suppliedAmount: before, interestEarned: earned, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
     after: { suppliedValueUsd: after, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
     maxWithdrawable: 1.5,
     validationErrors: [],
@@ -156,7 +156,7 @@ describe("Lend summaries", () => {
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       always: ["Deposited", "APY", "Avana fee", "Network cost"],
-      more: ["Market", "Accrued earnings", "You receive"],
+      more: ["Market", "Interest earned", "You receive"],
     })
   })
 })

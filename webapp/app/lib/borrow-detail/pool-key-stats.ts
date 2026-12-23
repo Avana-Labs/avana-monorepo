@@ -39,7 +39,7 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
     "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.",
   totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
   totalBorrowed: "USD value of the debt drawn against this market's collateral.",
-  capacityUsed: "Total Pledged as a share of the market's Deposit capacity (its supply cap).",
+  capacityUsed: "Total Pledged as a share of the market's pledge capacity (its supply cap).",
 }
 
 /**
@@ -47,7 +47,7 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
  * lib/poolKeyStats.ts). The tables' ring is the market's utilization and the bands show their debt and borrow
  * room, each under its own name.
  */
-const CAPACITY_LABEL = "Deposit capacity used"
+const CAPACITY_LABEL = "Pledge capacity used"
 
 const usdOrUnavailable = (value: number | null | undefined) =>
   value != null && Number.isFinite(value) ? formatCompactUsd(value) : UNAVAILABLE

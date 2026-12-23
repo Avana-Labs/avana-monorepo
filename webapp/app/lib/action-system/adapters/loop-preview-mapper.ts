@@ -419,7 +419,7 @@ export function withLoopExistingPositionAmount(
       : {}),
     amountTitle: t(adding ? "Add collateral" : leadsWithDebt ? "Debt added" : "Total collateral"),
     amountLabel: exactUsd(amountUsd),
-    amountValue: debtTokens !== null ? (Math.floor(debtTokens * 100 + 1e-6) / 100).toLocaleString("en-US") : exactUsd(amountUsd),
+    amountValue: debtTokens !== null ? fixedDigits(Math.floor(debtTokens * 100 + 1e-6) / 100, 2) : exactUsd(amountUsd),
     amountUsd,
     amountUsdLabel: formatActionApproxUsd(amountUsd),
   }

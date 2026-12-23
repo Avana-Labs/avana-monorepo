@@ -94,7 +94,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   const picker = await screen.findByRole("dialog")
   fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
-  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500")
+  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500.00")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
 })
 

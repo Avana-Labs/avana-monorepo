@@ -72,23 +72,24 @@ describe("a detail page's Swap tab", () => {
     expect(sellAsset()).toHaveTextContent("WBTC")
   })
 
+  // frxUSD: the Swap form trades EURC, DAI, crvUSD and cbBTC since R2#15 (23 Dec), so a market of none of its tokens.
   it("leaves Sell at 0 on a market whose token the Swap form does not trade", () => {
-    renderTab(["EURC"], { eth: 7.528554 })
+    renderTab(["frxUSD"], { eth: 7.528554 })
     expect(buyAsset()).toHaveTextContent("Select token")
     expect(sellAsset()).toHaveTextContent("ETH")
     // The balance is a line under the field, never the field's value.
-    expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("7.5286")
+    expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("7.53")
     expect(screen.getByLabelText("Sell")).toHaveValue("")
   })
 
   it("fills the balance less the gas reserve only when Balance is clicked, and never fills 0", () => {
-    renderTab(["EURC"], { eth: 7.528554 })
+    renderTab(["frxUSD"], { eth: 7.528554 })
     fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("7.526554")
     cleanup()
 
     // ETH under its gas reserve has nothing to fill: the field stays empty and states no error.
-    renderTab(["EURC"], { eth: 0.001 })
+    renderTab(["frxUSD"], { eth: 0.001 })
     fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.queryByTestId("action-status-line")).toBeNull()

@@ -2531,6 +2531,27 @@ export const getWalletSwapTransactions = query({
 /** A demo fixture written as the session opens (`seed-…`): not the visitor's own action. */
 const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
 
+/** The Umbrella markets in the order a new wallet's stakes are dated, five hours apart. */
+const SEEDED_STAKE_ORDER = ["gho", "usdc", "usdt", "weth"]
+
+/**
+ * When a new wallet's starter Umbrella stake reads as made (`seed-umbrella-<market>`): two weeks before the session
+ * opened, before its seeded cooldown (11 days back), in the starter history's weeks. It is written as the session opens
+ * (`seedUmbrellaWallet`) and keeps that time, which dates the session (`sessionStart`); Activity, its receipt and Rewards
+ * read this one, so the stake no longer shows after its own cooldown, or as made today (review 23 Dec). Any other row:
+ * its own time.
+ */
+export function seededStakeAt(t: { intentId?: string; product?: string; kind?: string; at: number }): number {
+  const market = t.intentId?.startsWith("seed-umbrella-") ? t.intentId.slice("seed-umbrella-".length) : null
+  if (market === null || t.product !== "umbrella" || t.kind !== "stake") return t.at
+  const order = Math.max(0, SEEDED_STAKE_ORDER.indexOf(market))
+  return t.at - 14 * 24 * 3_600_000 + order * 5 * 3_600_000
+}
+
+/** A starter Umbrella stake (`seededStakeAt`): the one fixture Activity lists, as the wallet's own history. */
+const isSeededStake = (t: { intentId?: string; product?: string; kind?: string; at: number }) =>
+  isSeedFixture(t) && seededStakeAt(t) !== t.at
+
 /**
  * When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures, else
  * its last starter row. `seededAt` is 0 without fixtures.
@@ -2628,8 +2649,9 @@ export const getActivity = query({
           },
         ]
       : []
+    // The starter Umbrella stakes are the wallet's history, as its seeded cooldown is: listed, at their own date.
     const transactionItems = txs
-      .filter((t) => !isSeedFixture(t) && !(t.product === "umbrella" && t.kind === "startCooldown"))
+      .filter((t) => (!isSeedFixture(t) || isSeededStake(t)) && !(t.product === "umbrella" && t.kind === "startCooldown"))
       .map((t) => ({
       source: "transaction" as const,
       id: t._id as string,
@@ -2641,7 +2663,7 @@ export const getActivity = query({
       marketSlug: t.product === "swap" && t.swapInputSymbol ? t.swapInputSymbol.toLowerCase() : (t.marketSlug ?? null),
       claimedTaskIds: t.claimedTaskIds ?? null,
       hash: t.syntheticTxHash,
-      at: t.at,
+      at: seededStakeAt(t),
     }))
     const activityItems = acts
       .filter((a) => a.kind !== "umbrella_startCooldown" && (a.at ?? 0) > seededAt)
@@ -2734,7 +2756,8 @@ export const getTransactionByHash = query({
         const assetId = inferDebtAssetIdFromMarketSlug(transaction.marketSlug, debtRows)
         if (assetId) return { ...transaction, assetId }
       }
-      return transaction
+      // A starter Umbrella stake's receipt is dated as its Activity row (`seededStakeAt`).
+      return isSeededStake(transaction) ? { ...transaction, at: seededStakeAt(transaction) } : transaction
     }
 
     // The feed's rows with no transaction row (getActivity): each is read from its own record.

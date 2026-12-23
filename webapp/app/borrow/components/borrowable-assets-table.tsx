@@ -17,7 +17,7 @@ import {
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
-import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowablePremiumLabel } from "@/app/lib/borrow-market-rows"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { TokenBubble } from "./atoms"
 import { AssetCell } from "@/app/components/asset-cell"
@@ -111,7 +111,8 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   // The rate as an APY, as Loop quotes it, and the green "+X%" under it: what the collateral risk premium adds (hidden
   // at none, Sepolia today), so the base rate and the premium add up to the figure shown.
   const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
-  const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
+  // One collateral's exact "+X%" in a market, else the range across the Spoke's collaterals (`borrowablePremiumLabel`).
+  const premiumLabel = borrowablePremiumLabel(asset)
   const premium = premiumLabel ? (
     <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
       {premiumLabel}

@@ -83,8 +83,11 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
  * Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while
  * the Risk Module's premium is 25.00% of the rate (22 Dec QA). The latest change ends on `premiumPct` and every
  * earlier figure moves by the same ratio; without a premium, or a figure to scale, the changes are kept as they are.
+ * The latest is by time (`at`), then date, then list order (newest first): two changes on 22 Dec picked either one by
+ * the date alone. Only the Sandbox's captured figures need this: a test network's changes are the chain's own, on the
+ * premium's scale already, and the page passes no premium for them (23 Dec).
  */
-export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string }>(
+export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string; at?: number }>(
   changelog: readonly T[],
   premiumPct: number | null | undefined,
 ): T[] {
@@ -95,8 +98,9 @@ export function rescaleCollateralRiskChanges<T extends { parameter: string; prev
   }
   if (premiumPct == null || !Number.isFinite(premiumPct) || premiumPct <= 0) return [...changelog]
   const latest = changelog
-    .filter((entry) => isRisk(entry) && pct(entry.current) != null)
-    .sort((a, b) => b.date.localeCompare(a.date))[0]
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => isRisk(entry) && pct(entry.current) != null)
+    .sort((a, b) => (b.entry.at ?? 0) - (a.entry.at ?? 0) || b.entry.date.localeCompare(a.entry.date) || a.index - b.index)[0]?.entry
   const latestPct = latest ? pct(latest.current) : null
   if (!latestPct || latestPct <= 0) return [...changelog]
   const ratio = premiumPct / latestPct

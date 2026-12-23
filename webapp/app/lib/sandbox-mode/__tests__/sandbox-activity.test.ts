@@ -177,4 +177,38 @@ describe("the Sandbox engine's activity feed", () => {
       await engine.runQuery("sandbox/transactions:getTransactionByHash", { wallet: WALLET, hash: cooldown.txHash }),
     ).toMatchObject({ product: "umbrella", kind: "startCooldown", amountUsd: 250, marketSlug: "gho" })
   })
+
+  // Review 23 Dec: the starter Umbrella stakes had no Activity row, and their seeded cooldown (11 days back) read as
+  // made before them.
+  it("lists a new wallet's starter Umbrella stake, dated before its seeded cooldown", async () => {
+    const DAY = 86_400_000
+    const stake = { ...tx("umbrella", "stake", 0, "gho"), intentId: "seed-umbrella-gho", syntheticTxHash: "sim-umbrella-seed-gho-x" }
+    const engine = engineWith({
+      transactions: [stake],
+      umbrellaCooldownTranches: [
+        {
+          positionId: "p1",
+          wallet: WALLET,
+          marketId: "gho",
+          amountUsd6: "250000000",
+          startedAt: AT - 11 * DAY,
+          endsAt: AT + 9 * DAY,
+          windowEndsAt: AT + 11 * DAY,
+          status: "cooling",
+          createdAt: AT,
+          updatedAt: AT,
+        },
+      ],
+    })
+    const rows = mapSandboxActivityRows(await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 }))
+    const staked = rows.find((row) => row.kind === "stake")!
+    const cooldown = rows.find((row) => row.kind === "startCooldown")!
+    expect(staked).toMatchObject({ txHash: stake.syntheticTxHash })
+    expect(Date.parse(staked.at)).toBeLessThan(Date.parse(cooldown.at))
+    const receipt = (await engine.runQuery("sandbox/transactions:getTransactionByHash", {
+      wallet: WALLET,
+      hash: stake.syntheticTxHash,
+    })) as { at: number }
+    expect(receipt.at).toBe(AT - 14 * DAY)
+  })
 })

@@ -53,10 +53,18 @@ import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/mod
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import { SandboxPortfolioSnapshotSource, snapshotBeforeMarkets, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
-import { sandboxMarketRows } from "./sandbox-market-rows"
+import { chainMarketRows, sandboxMarketRows } from "./sandbox-market-rows"
+import { borrowApyPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 
 // The send mutation's args, the question's images (`imageStorageIds`, any number) included.
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
+
+/** The reads the Borrow, Earn and Loop pages subscribe to, fetched once per question on Ask AI's own client. */
+const backendClient = async () => (await import("./ask-ai-convex-boundary")).askAIBackendClient()
+const CHAIN_MARKET_READS = {
+  list: async () => (await (await backendClient())?.query(api.markets.listMarketSnapshots, {})) ?? [],
+  loops: async () => (await (await backendClient())?.query(api.loop.markets, {})) ?? [],
+}
 
 /** What a backend from before a field says when it is sent one; production hides its validator behind "Server Error". */
 const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/
@@ -351,8 +359,10 @@ export function buildFinancialCard(
       }
       // Equity, not gross exposure, so these rows add up to the Net value headline.
       const productRows = [
-        ["Lend", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
+        ["Earn", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
+        // A loop's equity is its own row, as on the Portfolio: never inside Borrow.
+        ["Loop", usd(t.loopNetValueUsd)],
         ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
@@ -370,7 +380,7 @@ export function buildFinancialCard(
           return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row) }] : []
         })
       const listed = [
-        ...named(rawLend, () => "Lend"),
+        ...named(rawLend, () => "Earn"),
         ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
         ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
         ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}×` : "Loop")),
@@ -508,13 +518,25 @@ export function buildFinancialCard(
         typeof value === "number" && Number.isFinite(value)
           ? `${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
           : null
+      // A rate with the green "+X%" its risk premium adds beside it, as the Borrow, Earn and Loop pages show it, or the
+      // range by collateral the Borrow list shows ("+0.51–2.54%", `riskPremiumRangeLabel`).
+      const withPremium = (rate: string | null, premium: unknown, range?: { min: unknown; max: unknown }): string | null => {
+        if (!rate) return rate
+        const rangeLabel =
+          range && typeof range.min === "number" && typeof range.max === "number"
+            ? riskPremiumRangeLabel({ minPct: range.min, maxPct: range.max })
+            : null
+        if (rangeLabel) return `${rate} ${rangeLabel}`
+        const added = typeof premium === "number" && premium >= 0.005 ? pctApy(premium, "") : null
+        return added ? `${rate} +${added}` : rate
+      }
       // Candidate rows come from BOTH the canonical Avana markets (which carry
       // supply/borrow APY + TVL) and the external provider snapshots/prices, so
       // an APY question isn't reduced to a lone token-price row when the lending
       // data lives in `markets`. Each row is scored so dedupe-by-symbol keeps the
       // most useful line: a rated market/pool beats an unrated one, which beats a
       // bare token-price row (price only, redundant with the chart).
-      type MarketRow = NonNullable<AskAIFinancialResult["rows"]>[number] & { symbol: string; score: number; isPrice: boolean }
+      type MarketRow = NonNullable<AskAIFinancialResult["rows"]>[number] & { symbol: string; score: number; isPrice: boolean; isEarn?: boolean }
       const candidates: MarketRow[] = []
       const NONE = "No data"
       const showRisk = providerData.some((entry) => {
@@ -566,7 +588,7 @@ export function buildFinancialCard(
               apy: typeof m.supplyApyPct === "number" ? m.supplyApyPct : Number.NEGATIVE_INFINITY,
               cells: [
                 label,
-                pctApy(m.supplyApyPct, "") ?? NOT_APPLICABLE,
+                withPremium(pctApy(m.supplyApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
                 formatCompactUsd(m.suppliedUsd ?? m.tvlUsd) ?? NOT_APPLICABLE,
                 pctApy(m.utilizationPct, "") ?? NOT_APPLICABLE,
               ],
@@ -587,7 +609,7 @@ export function buildFinancialCard(
               label,
               pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
               leverageOf(m) ?? NOT_APPLICABLE,
-              pctApy(m.borrowApyPct, "") ?? NOT_APPLICABLE,
+              withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
               String(m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
           }
@@ -600,19 +622,27 @@ export function buildFinancialCard(
         const loopLeverage = isLoopRow(m) ? leverageOf(m) : null
         const loopRate = loopLeverage ? pctApy(m.netApyPct ?? m.apyPct, `at ${loopLeverage}`) : null
         // A Borrow Spoke's rate as the Borrow list shows it: the APY, then its risk premium's "+X%".
-        const borrowApy = isLoopRow(m) ? null : pctApy(m.borrowApyPct, "APY")
-        const premium = borrowApy ? pctApy(m.riskPremiumPct, "") : null
+        // A chain answer saved before rows carried the APY: its APR read as the APY the pages quote, never as "borrow".
+        // A Loop row without its Net APY quotes its borrow cost, named as such.
+        const borrowSuffix = isLoopRow(m) ? "borrow APY" : "APY"
+        const borrowApy =
+          pctApy(m.borrowApyPct, borrowSuffix) ??
+          (typeof m.borrowAprPct === "number" && Number.isFinite(m.borrowAprPct)
+            ? pctApy(borrowApyPct(m.borrowAprPct), borrowSuffix)
+            : null)
         const rate =
           loopRate ??
-          pctApy(m.supplyApyPct, "APY") ??
-          (borrowApy ? (premium ? `${borrowApy} +${premium}` : borrowApy) : null) ??
-          pctApy(m.borrowAprPct, "borrow") ??
+          // A collateral market's yield is its LP fee APR, never a deposit APY.
+          pctApy(m.lpFeeAprPct, "fee APR") ??
+          withPremium(pctApy(m.supplyApyPct, "APY"), m.riskPremiumPct) ??
+          withPremium(borrowApy, m.riskPremiumPct, { min: m.riskPremiumMinPct, max: m.riskPremiumMaxPct }) ??
           pctApy(m.apyPct, "APY") ??
           NONE
         const venue = String(m.venueLabel ?? m.hubLabel ?? "Avana")
         candidates.push({
           symbol: `${label.toLowerCase()}|${String(m.slug ?? index)}`,
           isPrice: false,
+          isEarn: isEarnRow(m),
           score: 2 + (rate === NONE ? 0 : 1),
           id: `market-mkt-${index}`,
           icons: marketIcons(label),
@@ -665,15 +695,20 @@ export function buildFinancialCard(
       // any richer market/pool row is present (removes the lone "aave $123.38
       // Unavailable" line users saw under an APY answer).
       if (rows.some((row) => !row.isPrice)) rows = rows.filter((row) => !row.isPrice)
-      if (spokeFigures)
+      if (spokeFigures) {
+        // A table of Spokes is Borrowed and Draw cap: a Hub's Earn row has neither, so it stays out of it (23 Dec deep dive:
+        // GHO borrow cards ended with "GHO 5.05% APY $61.46M Avana" under Borrowed). The answer still gives its APY.
+        const own = rows.filter((row) => row.id.startsWith("market-mkt-"))
+        const spokes = own.some((row) => !row.isEarn) ? own.filter((row) => !row.isEarn) : own
         return table(
           "market",
           "Market results",
           ...withoutEmptyColumns(
             ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
-            rows.filter((row) => row.id.startsWith("market-mkt-")).map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+            spokes.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
           ),
         )
+      }
       return table(
         "market",
         "Market results",
@@ -684,7 +719,7 @@ export function buildFinancialCard(
           "Venue",
           ...(showRisk ? ["Max LTV", "Liq. threshold", "Supply cap", "Borrow cap", "eMode"] : []),
         ],
-        rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+        rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
       )
     }
     case "pool": {
@@ -837,7 +872,8 @@ export function AskAIPageClient({
   // include it. Keep that explicit selection stable during the subscription
   // gap instead of falling back to the previous first thread.
   const pendingActiveThreadRef = useRef<string | null>(null)
-  const [draftThread, setDraftThread] = useState(false)
+  // No chat open in this tab: a new one (the first send creates it).
+  const [draftThread, setDraftThread] = useState(() => activeThreadId === null)
   // The runtime can retain an older onNew callback for one render. Keep the
   // selected thread in a ref as well, so submitting immediately after New Thread
   // cannot enqueue into the previously selected conversation.
@@ -911,7 +947,7 @@ export function AskAIPageClient({
   // A guest with no chat on this device to reopen gets the live welcome at once, its composer ready, while the chat
   // list loads: its session exists already (AskAIConvexBoundary), and a send waits for the connection by itself (A8,
   // 22 Dec: on Sepolia a guest's list took 17-45 s behind a composer that could not be typed in). The device's own
-  // record says it has no chat, so the list that comes almost always agrees; one that holds chats opens the latest.
+  // record says it has no chat, so the list that comes almost always agrees; either way the page lands on a new chat.
   const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats())
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
@@ -984,13 +1020,12 @@ export function AskAIPageClient({
     }
     if (draftThread && !activeThreadId) return
     if (activeThreadId && pendingActiveThreadRef.current === activeThreadId) return
-    // Wait for the profile (signed in) so the last-viewed thread wins over the most recent one.
-    if (siwe?.wallet && walletProfile === undefined) return
-    const lastViewed = lastViewedThreadId && threads.some((thread) => thread.threadId === lastViewedThreadId)
-    const fallbackThreadId = lastViewed ? lastViewedThreadId : (threads[0]?.threadId ?? null)
-    activeThreadIdRef.current = fallbackThreadId
-    setActiveThreadId(fallbackThreadId)
-  }, [activeThreadId, draftThread, lastViewedThreadId, resolvedActiveThreadId, siwe?.wallet, threadPageStatus, threads, walletProfile])
+    // Opening Ask AI lands on a new chat; the chat list reopens any earlier one, and every chat is kept (23 Dec deep
+    // dive: /ask reopened the most recent chat). Only the chat this tab already had open comes back (sessionStorage).
+    activeThreadIdRef.current = null
+    setActiveThreadId(null)
+    setDraftThread(true)
+  }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus])
   useEffect(() => {
     if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
     else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
@@ -1170,6 +1205,10 @@ export function AskAIPageClient({
           }
         } else if (askAiMemory) attempts.push(turn)
         attempts.push(base)
+        // A chain tab's market rows as its pages show them (test-network rates and premiums the backend's own rows lack).
+        // Sent first; a backend from before the field gets the same turn without them.
+        const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
+        if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {

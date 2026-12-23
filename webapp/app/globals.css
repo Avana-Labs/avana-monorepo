@@ -107,9 +107,9 @@
     /* Semantic status colors (light) — matched to Tailwind emerald/amber/rose-600 */
     --success: 160 84% 26%; /* 30% was 3.98:1 on cards for 12px APY/fee text */
     --success-foreground: 0 0% 100%;
-    --warning: 32 95% 44%;
+    --warning: 26 90% 37%; /* amber-700: amber-600 (32 95% 44%) was 3.16:1 on white for "In cooldown" (R5#19) */
     --warning-foreground: 0 0% 100%;
-    --danger: 347 77% 50%;
+    --danger: 347 77% 45%; /* 50% was 4.43:1 on cards for Portfolio's ▼ figures (R5#19) */
     --danger-foreground: 0 0% 100%;
 
     --border: 0 0% 92%; /* #EBEBEB — soft Uniswap-style hairlines */
@@ -1212,6 +1212,16 @@ button,
     z-index: 71;
     pointer-events: auto;
   }
+}
+
+/* Search (search-command.tsx) keeps the header live under its scrim, still dimmed: a press on the bell, Settings or the
+   menu goes through to it, so one press closes search and opens that panel. A press anywhere else still closes search.
+   `!important` beats the inline `pointer-events: auto` Radix sets on the overlay. */
+.app-sheet-scrim:has(+ [data-search-dialog][data-state="open"]) {
+  pointer-events: none !important;
+}
+body:has([data-search-dialog][data-state="open"]) [data-site-header] {
+  pointer-events: auto;
 }
 
 @media (max-width: 767px) {

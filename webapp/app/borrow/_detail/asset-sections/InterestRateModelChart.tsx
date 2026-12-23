@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import type { InterestRateCurve, InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
+import { apyCurve, type InterestRateCurve, type InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { borrowApyPct, formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
@@ -81,8 +82,10 @@ type Props = {
   className?: string
 }
 
-export function InterestRateModelChart({ curve, currentUtilization, probe, onProbeUtilization, className }: Props) {
+export function InterestRateModelChart({ curve: aprCurve, currentUtilization, probe, onProbeUtilization, className }: Props) {
   const { t } = useTranslation()
+  // The line, the axis and the hover in one unit, the APY the page's rates quote (the curve is the on-chain APR).
+  const curve = React.useMemo(() => apyCurve(aprCurve), [aprCurve])
   const shellRef = React.useRef<HTMLDivElement | null>(null)
   const plotRef = React.useRef<HTMLDivElement | null>(null)
   // The SVG is drawn at the plot's own pixel size, so its labels keep their CSS size on a phone instead of shrinking
@@ -147,7 +150,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
 
   const hoverUtil = probe?.utilizationPct ?? null
   const hoverX = hoverUtil == null ? null : plotX(hoverUtil, frame)
-  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowAprPct, curve.maxApr, frame)
+  const hoverY = hoverUtil == null || probe == null ? null : plotY(aprToApyPct(probe.borrowAprPct), curve.maxApr, frame)
 
   const setPointerUtilization = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -179,7 +182,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
       >
         <svg
           viewBox={`0 0 ${size.width} ${size.height}`}
-          className="pointer-events-none absolute inset-0 h-full w-full select-none"
+          // Left to right in an Arabic page too, so the axis labels stay inside the chart.
+          className="pointer-events-none absolute inset-0 h-full w-full select-none [direction:ltr]"
           role="img"
           aria-label={t("Borrow APY versus utilization")}
         >

@@ -43,7 +43,7 @@ import {
   TAB_FILL_LIST_CLASS,
   TAB_LIST_CLASS,
 } from "@/app/lib/ui/type-scale"
-import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
+import { PortfolioRewardsCards, RewardsPhoneBar } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import {
   RewardsEducationDialog,
@@ -493,6 +493,7 @@ export function RewardsPageClient() {
               }
               variant="hero"
               loading={rewardsLoading}
+              phoneBar
             />
             {rewards && rewards.earnedPoints > 0 ? (
               // What the total is made of, so it reads apart from the quests' own sum (fees paid earn AVA too). The
@@ -589,6 +590,12 @@ export function RewardsPageClient() {
           </div>
         </div>
       </div>
+
+      <RewardsPhoneBar
+        redeemHref={redeemHref}
+        redeemMinPoints={rewards?.redemption.pointsPerStep}
+        claimableAmount={rewards?.availablePoints ?? 0}
+      />
 
       <RewardsEducationDialog
         open={dialog === "primer"}

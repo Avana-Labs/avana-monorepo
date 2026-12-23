@@ -252,6 +252,10 @@ export interface ChangelogRow {
   readonly previous: string;
   readonly current: string;
   readonly date: string;
+  /** The change's time, ms: orders two changes of one day. */
+  readonly at?: number;
+  /** A band status row's pool fee tier ("0.01%") when the page's pair has bands in several pools. */
+  readonly band?: string;
   readonly source: string;
   readonly executor: string;
   readonly category: string;

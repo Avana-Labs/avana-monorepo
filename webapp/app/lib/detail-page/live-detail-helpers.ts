@@ -39,6 +39,8 @@ type ChangelogEntry = {
   previous: string
   current: string
   date: string
+  at?: number
+  band?: string
   source: string
   executor: string
   category?: string

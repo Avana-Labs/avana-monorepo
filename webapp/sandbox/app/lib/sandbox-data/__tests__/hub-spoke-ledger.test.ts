@@ -72,6 +72,20 @@ describe("Sandbox Hub / Spoke ledger", () => {
     }
   })
 
+  it("gives every Earn market with borrows a Spoke distribution whose borrowed adds up to the Hub's (BAL, TSLA)", async () => {
+    const lend = (await listRows()).filter((row) => row.scope === "lend" && row.borrowedUsd > 0)
+    expect(lend.some((row) => row.slug === "bal")).toBe(true)
+    for (const row of lend) {
+      const allocation = (await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug: row.slug })) as any
+      const borrowers = (allocation?.rows ?? []).filter((entry: any) => entry.kind !== "umbrella")
+      expect(borrowers.length, row.slug).toBeGreaterThan(0)
+      const owed = borrowers.reduce((sum: number, entry: any) => sum + entry.owedUsd, 0)
+      expect(Math.abs(owed - row.borrowedUsd), row.slug).toBeLessThanOrEqual(borrowers.length + 1)
+      const room = borrowers.reduce((sum: number, entry: any) => sum + entry.headroomUsd, 0)
+      expect(room, row.slug).toBeLessThanOrEqual(allocation.idleUsd + borrowers.length + 1)
+    }
+  }, 60_000)
+
   it("never lists a Solana Spoke under an Ethereum Hub, and prices it at the token's Hub rate", async () => {
     const rows = await listRows()
     const allocation = (await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug: "usdc" })) as any

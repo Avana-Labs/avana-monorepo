@@ -11,6 +11,7 @@ import {
   sandboxBorrowCapacity,
   sandboxEngineSnapshot,
   sandboxActivity,
+  pageMarketsAnswer,
   sandboxMarkets,
   sandboxPledgeTargets,
   portfolioForQuestion,
@@ -24,6 +25,7 @@ import {
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
+import { withPageRates } from "./lib/askAI/marketRates"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -39,8 +41,12 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
   }
   const parts = ["lendNetValueUsd", "borrowNetValueUsd", "liquidNetValueUsd"] as const
   if (parts.every((key) => typeof rounded[key] === "number")) {
-    const staked = typeof rounded.umbrellaNetValueUsd === "number" ? rounded.umbrellaNetValueUsd : 0
-    rounded.netValueUsd = toCents(parts.reduce((sum, key) => sum + (rounded[key] as number), staked))
+    // Umbrella and Loop are their own rows when the read has them (Loop equity is never inside Borrow).
+    const extra = ["umbrellaNetValueUsd", "loopNetValueUsd"].reduce(
+      (sum, key) => sum + (typeof rounded[key] === "number" ? (rounded[key] as number) : 0),
+      0,
+    )
+    rounded.netValueUsd = toCents(parts.reduce((sum, key) => sum + (rounded[key] as number), extra))
   }
   return rounded as T
 }
@@ -386,19 +392,29 @@ function compactMarketData(kind: "token_price" | "dex_pool" | "lending_market", 
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }
 
-/** A market row's rank for a search: an exact symbol match, then (for a borrow question) a row that has a borrow APR. */
+/** A market row's rank for a search: an exact symbol match, then (for a borrow question) a row that has a borrow rate. */
 export function marketRowScore(
-  market: { symbol?: unknown; borrowAprPct?: unknown },
+  market: { symbol?: unknown; borrowAprPct?: unknown; borrowApyPct?: unknown },
   searchTerms: readonly string[],
   wantsBorrow: boolean,
 ): number {
   const symbol = typeof market.symbol === "string" ? market.symbol.toLowerCase() : ""
   const exact = symbol.length > 0 && searchTerms.includes(symbol) ? 2 : 0
-  const borrow = wantsBorrow && typeof market.borrowAprPct === "number" && Number.isFinite(market.borrowAprPct) ? 3 : 0
+  const borrowRate = market.borrowApyPct ?? market.borrowAprPct
+  const borrow = wantsBorrow && typeof borrowRate === "number" && Number.isFinite(borrowRate) ? 3 : 0
   return exact + borrow
 }
 
-type RankedMarket = { slug?: unknown; name?: unknown; symbol?: unknown; venueLabel?: unknown; supplyApyPct?: unknown; borrowAprPct?: unknown; tvlUsd?: unknown }
+type RankedMarket = {
+  slug?: unknown
+  name?: unknown
+  symbol?: unknown
+  venueLabel?: unknown
+  supplyApyPct?: unknown
+  borrowAprPct?: unknown
+  borrowApyPct?: unknown
+  tvlUsd?: unknown
+}
 
 const positiveRate = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null)
 
@@ -406,7 +422,8 @@ const positiveRate = (value: unknown): number | null => (typeof value === "numbe
  * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
  * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
  * in the available market data" (Fable round 3, 22 Dec 2026): it now gets the best rows of every market, the lowest
- * borrow APR first for a borrow question and the highest supply APY first for a yield one.
+ * borrow APY first for a borrow question (the Borrow list's figure, `withPageRates`) and the highest deposit APY first for
+ * a yield one.
  */
 export function marketsForQuestion<T extends RankedMarket>(
   markets: readonly T[],
@@ -429,7 +446,7 @@ export function marketsForQuestion<T extends RankedMarket>(
       .slice(0, Math.max(limit, MARKET_ROWS_MAX))
   }
   if (!wants.borrow && !wants.yield) return []
-  const rate = (market: T) => positiveRate(wants.borrow ? market.borrowAprPct : market.supplyApyPct)
+  const rate = (market: T) => positiveRate(wants.borrow ? (market.borrowApyPct ?? market.borrowAprPct) : market.supplyApyPct)
   const size = (market: T) => (typeof market.tvlUsd === "number" && Number.isFinite(market.tvlUsd) ? market.tvlUsd : 0)
   return markets
     .filter((market) => rate(market) !== null)
@@ -467,6 +484,11 @@ export const searchMarketsForTurn = internalQuery({
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
     const chain = await searchMarketsFor(ctx, { query: text, limit })
+    // A chain tab sent its pages' own rows: the answer quotes them (test-network rates and premiums the backend's rows
+    // lack), with the search's prices and reference rows beside them.
+    const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    if (turn.pageMarkets?.length && !inSandbox && !priceQuestion && !otherProtocol)
+      return { ...pageMarketsAnswer(turn.pageMarkets, text), providerData: chain.providerData }
     // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
     return turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? withoutChainMarkets(chain) : chain
   },
@@ -561,7 +583,7 @@ const NETWORK_NAMES: Record<number, string> = { 1: "Ethereum", 11155111: "Ethere
  * A chain market row as an answer names it: an Earn row by its Hub, a Spoke's debt row by its Spoke, each with the
  * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum" (23 Dec QA): the
  * Spoke rows carried their Hub's supply APY, and a Hub's manifest label is a bare network word. A Spoke row's rate is
- * its borrow APR; the supply APY is its Hub's Earn row.
+ * its borrow APY (`withPageRates`); the deposit APY is its Hub's Earn row.
  */
 export function labelledMarketRow<R extends { scope: string; chainId?: number; hubLabel?: string; spokeId?: string; venueLabel?: string; supplyApyPct?: number }>(
   world: Parameters<typeof spokeNameOf>[0],
@@ -718,7 +740,8 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
               .take(250)
           : ctx.db.query("askAIMarketSnapshots").withIndex("by_fetched_at").order("desc").take(250),
     ])
-    const markets = marketRows.rows
+    // Each row with the rates its page shows (the APY and the green "+X%"), before the pick ranks by them.
+    const markets = withPageRates(marketRows.rows, marketRows.rows)
     // Labelled after the pick, so a venue name ("Earn · …") never makes a row match the question.
     const matchingMarkets =
       wantsAaveProtocol || wantsAaveOnly

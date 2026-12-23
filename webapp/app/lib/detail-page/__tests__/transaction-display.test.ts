@@ -102,6 +102,9 @@ describe("transaction-display", () => {
     expect(normalizeDetailTokenAmount("28.98213", 1)).toBe("28.98")
     // A dear token keeps four decimals.
     expect(formatDetailTokenAmount(1.00857, 2450)).toBe("1.0086")
+    // 23 Dec: Top Depositors read "0.009999 USDC"; under the row's precision it reads as under it.
+    expect(formatDetailTokenAmount(0.009999, 1)).toBe("<0.01")
+    expect(formatDetailTokenAmount(0.00004, 2450)).toBe("<0.0001")
   })
 
   it("does not treat a single-token row with a secondary symbol as pool legs", () => {

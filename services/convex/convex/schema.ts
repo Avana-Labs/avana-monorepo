@@ -10,7 +10,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { storedPreferenceFields } from "./lib/preferences.ts";
-import { sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot.ts";
+import { pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot.ts";
 
 /** Lower-case hex address; per-wallet writers store wallets through `normalizeWallet` (lib/wallet.ts). */
 const address = v.string();
@@ -767,6 +767,8 @@ export default defineSchema({
     .index("by_market", ["marketKey", "at"])
     .index("by_wallet", ["wallet", "at"])
     .index("by_contract_event", ["chainId", "address", "kind"])
+    // One reserve's config events (a pool page's band freezes and risk configs) without reading the Spoke's others.
+    .index("by_contract_event_reserve", ["chainId", "address", "kind", "args.reserveId"])
     .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_at", ["at"]),
 
@@ -1459,6 +1461,8 @@ export default defineSchema({
     aaveData: v.optional(v.boolean()),
     /** What the asker's tab shows of their positions (Sandbox, or a connected wallet's live read); the wallet tools answer from it. */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /** A chain tab's market rows, as its Borrow, Earn and Loop pages show them; a market answer quotes them. */
+    pageMarkets: v.optional(pageMarketsValidator),
     /** True when the asker's Memory switch was on: the answer may draw on their earlier chats. */
     memory: v.optional(v.boolean()),
     /** Images sent with the question (checked in askAI.enqueueTurn); the model sees them on this turn only. */

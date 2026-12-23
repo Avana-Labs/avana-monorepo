@@ -41,7 +41,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   // Per-collateral borrow-power utilization caption.
   "used",
   // Position column headers/captions.
-  "Equity",
   "leverage",
   "debt",
   // Borrow "My Debts" table — column (i) help text.
@@ -50,7 +49,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   // Borrow "My Collaterals" table — column (i) help text.
   "Exp.",
   // Dashboard loading status — new copy awaiting the locale backfill.
-  "Loading dashboard…",
   "This is taking longer than usual.",
   // Merkl rewards — coming-soon copy awaiting the locale backfill.
   "Merkl reward campaigns will appear here once they go live.",
@@ -120,7 +118,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Status",
   "Target",
   "Tokens",
-  "Transaction receipt",
   "Transactions",
   "Trending",
   "TVL",

@@ -284,6 +284,10 @@ export type AboutCard = {
       previous: string
       current: string
       date: string
+      /** The change's time, ms (services/convex): orders two changes of one day. */
+      at?: number
+      /** A band status row's pool fee tier ("0.01%") when the pair has bands in several pools. */
+      band?: string
       source: string
       executor: string
       /** Aave-style action group: "Risk Management" | "Domain Admin" | "Listing" | "Emergency". */

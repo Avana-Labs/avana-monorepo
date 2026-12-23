@@ -25,6 +25,13 @@ describe("borrow market labels", () => {
           visuals: [{ symbol: "WBTC" }, { symbol: "ETH" }],
         },
       }),
-    ).toBe("USDC / WBTC / ETH")
+    ).toBe("USDC / WBTC / WETH")
+  })
+
+  // R2#18: the action and Activity name a pool as the Borrow list, its page and search do (native ETH as WETH).
+  it("names a pool as the Borrow list does", () => {
+    expect(formatBorrowLpSymbolLabel({ display: { name: "weETH / ETH", visuals: [{ symbol: "weETH" }, { symbol: "ETH" }] } })).toBe(
+      "weETH / WETH",
+    )
   })
 })

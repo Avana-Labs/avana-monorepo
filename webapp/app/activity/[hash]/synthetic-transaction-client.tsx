@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
@@ -10,7 +10,7 @@ import { ReceiptSkeleton } from "./receipt-skeleton"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useRememberedReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useLoopSessionContextOptional, useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
@@ -37,15 +37,6 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
   const swap = useSwapSessionContext()
   const priceOf = useCanonicalPriceFor()
   const remembered = useRememberedReceipt(hash)
-  // A starter loop's row stored no leverage: its receipt reads the leverage its position runs at.
-  const loop = useLoopSessionContextOptional()
-  const loopLeverageOf = useCallback(
-    (slug: string) => {
-      const poolSlug = loop?.markets.find((market) => market.id === slug || market.poolSlug === slug)?.poolSlug ?? slug
-      return loop?.positions.find((position) => position.marketSlug === poolSlug || position.marketSlug === slug)?.leverage
-    },
-    [loop?.markets, loop?.positions],
-  )
   const receipt = useQuery(transactionByHashRef, sandbox && !remembered ? { wallet: SANDBOX_WALLET_ADDRESS, hash } : "skip") as
     SandboxReceiptRow | null | undefined
   const swapTransaction = swap.transactionHistory.find(
@@ -79,7 +70,7 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
           <ReceiptSkeleton />
         )
       ) : (
-        <TransactionReceipt data={withReceiptDate(storedReceiptData(receipt, priceOf, { loopLeverageOf }))} />
+        <TransactionReceipt data={withReceiptDate(storedReceiptData(receipt, priceOf))} />
       )}
     </ReceiptPageLayout>
   )

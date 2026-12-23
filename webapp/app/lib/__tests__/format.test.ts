@@ -41,20 +41,21 @@ describe("formatApy", () => {
 })
 
 describe("formatTokenAmount", () => {
+  // 2 decimals for every token amount (owner rule, 23 Dec): whole amounts too, so a column of figures lines up.
   it("keeps 2 decimals at or above 100 units", () => {
     expect(formatTokenAmount(18_464.530261, "GHO")).toBe("18,464.53 GHO")
     expect(formatTokenAmount(18_965.08026)).toBe("18,965.08")
-    expect(formatTokenAmount(12_500)).toBe("12,500")
+    expect(formatTokenAmount(12_500)).toBe("12,500.00")
     expect(formatTokenAmount(250.129)).toBe("250.13")
   })
 
-  it("keeps up to 4 decimals between 1 and 100 units", () => {
-    expect(formatTokenAmount(12.3456789, "WETH")).toBe("12.3457 WETH")
-    expect(formatTokenAmount(1.5)).toBe("1.5")
+  it("keeps 2 decimals between 1 and 100 units, rounded", () => {
+    expect(formatTokenAmount(12.3456789, "WETH")).toBe("12.35 WETH")
+    expect(formatTokenAmount(1.5)).toBe("1.50")
   })
 
-  it("keeps 4 significant digits below 1 unit, capped at 6 decimals", () => {
-    expect(formatTokenAmount(0.49321234, "cbBTC")).toBe("0.4932 cbBTC")
+  it("keeps 2 decimals down to 0.005, then 4 significant digits capped at 6 decimals", () => {
+    expect(formatTokenAmount(0.49321234, "cbBTC")).toBe("0.49 cbBTC")
     expect(formatTokenAmount(0.0049321234)).toBe("0.004932")
     expect(formatTokenAmount(0.0000123456)).toBe("0.000012")
     expect(formatTokenAmount(0.0000001)).toBe("<0.000001")
@@ -63,7 +64,7 @@ describe("formatTokenAmount", () => {
   it("shortens to K/M/B when compact", () => {
     expect(formatTokenAmount(18_464.53, "GHO", { compact: true })).toBe("18.46K GHO")
     expect(formatTokenAmount(29_460_000, undefined, { compact: true })).toBe("29.46M")
-    expect(formatTokenAmount(1_200_000_000, undefined, { compact: true })).toBe("1.2B")
+    expect(formatTokenAmount(1_200_000_000, undefined, { compact: true })).toBe("1.20B")
     expect(formatTokenAmount(950.123, undefined, { compact: true })).toBe("950.12")
   })
 
@@ -71,15 +72,15 @@ describe("formatTokenAmount", () => {
     const compact = (value: number) => formatTokenAmount(value, undefined, { compact: true })
     expect(compact(999_940)).toBe("999.94K")
     expect(compact(999_950)).toBe("999.95K")
-    expect(compact(999_999)).toBe("1M")
-    expect(compact(1_000_000)).toBe("1M")
+    expect(compact(999_999)).toBe("1.00M")
+    expect(compact(1_000_000)).toBe("1.00M")
     expect(compact(999_950_000)).toBe("999.95M")
-    expect(compact(999_995_000)).toBe("1B")
+    expect(compact(999_995_000)).toBe("1.00B")
   })
 
   it("renders zero, non-finite and negative amounts", () => {
-    expect(formatTokenAmount(0, "GHO")).toBe("0 GHO")
-    expect(formatTokenAmount(Number.NaN)).toBe("0")
+    expect(formatTokenAmount(0, "GHO")).toBe("0.00 GHO")
+    expect(formatTokenAmount(Number.NaN)).toBe("0.00")
     expect(formatTokenAmount(-1_234.567)).toBe("-1,234.57")
   })
 })

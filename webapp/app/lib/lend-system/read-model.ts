@@ -323,7 +323,8 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      apy: market.totalApy * 100,
+      // The Deposit APY the rows show (supplyApy), not totalApy: the hero's Avg APY is their TVL-weighted mean.
+      apy: market.supplyApy * 100,
       apyChange24h: 0,
       tvl: formatCompactUsd(suppliedUsdOf(market)),
       tvlUsd: suppliedUsdOf(market),

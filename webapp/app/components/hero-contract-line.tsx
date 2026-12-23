@@ -14,6 +14,7 @@ import {
   venueIdentity,
   type IdentityToneId,
 } from "@/app/lib/detail-page/identity-tones"
+import { localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 
 /**
@@ -225,7 +226,7 @@ export function HeroContractLine({
       {facts.map((fact) =>
         isFeeTierLabel(fact) ? (
           <span key={fact} className={IDENTITY_NEUTRAL_CHIP_CLASS} data-testid="identity-fact-chip" data-kind="fee">
-            {fact}
+            {localizeFigureLabel(fact)}
           </span>
         ) : (
           <IdentityVenueChip key={fact} label={fact} />

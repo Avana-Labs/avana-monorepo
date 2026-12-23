@@ -62,9 +62,11 @@ export function reserveCaption(assetName: string | null | undefined): string | n
 /**
  * M36: each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
  * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
- * button. The table takes them as shares of its width, so its columns never add up to more than the section.
+ * button. The table takes them as shares of its width, so its columns never add up to more than the section. The reserve
+ * column has the room the figures' columns spare (R1#20, 23 Dec 2026: "USDC rese…" cut by 5px at 1440, where the
+ * section is the table's 680px): In cooldown's header may wrap to two lines inside its strip.
  */
-export const POSITION_COLUMN_MIN_PX = [40, 164, 128, 126, 108, 108] as const
+export const POSITION_COLUMN_MIN_PX = [40, 172, 128, 118, 108, 108] as const
 
 /**
  * The narrowest section the table draws whole in, the sum of those columns. A narrower section (a phone, and the main

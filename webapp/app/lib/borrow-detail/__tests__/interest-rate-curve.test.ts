@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import {
+  apyCurve,
   borrowAprAtUtilization,
   borrowDeltaUsdToUtilization,
   buildBorrowInterestRateCurve,
@@ -44,6 +46,23 @@ describe("interest-rate-curve", () => {
     expect(atFull.apr).toBeCloseTo(64.5, 5)
     expect(curve.maxApr).toBeGreaterThanOrEqual(64.5)
     expect(curve.yTicks.at(-1)).toBe(curve.maxApr)
+  })
+
+  // R2#3: the chart draws, labels and hovers one unit, APY, as the rates beside it.
+  it("apyCurve turns the whole curve and its axis into APY", () => {
+    const curve = buildBorrowInterestRateCurve(70, 4, {
+      optimalUtilizationPct: 80,
+      slopeBelowOptimalPct: 4,
+      slopeAboveOptimalPct: 60,
+      baseBorrowRatePct: 0.5,
+    })
+    const apy = apyCurve(curve)
+    expect(apy.points).toHaveLength(curve.points.length)
+    apy.points.forEach((point, index) => expect(point.apr).toBeCloseTo(aprToApyPct(curve.points[index]!.apr), 10))
+    expect(apy.baseApr).toBeCloseTo(aprToApyPct(curve.baseApr), 10)
+    // 64.5% APR is 90.5% APY: the axis grows to hold it.
+    expect(apy.maxApr).toBeGreaterThanOrEqual(aprToApyPct(64.5))
+    expect(apy.yTicks.at(-1)).toBe(apy.maxApr)
   })
 
   // C1: the curve must be anchored to the rate actually paid — the curve value AT the

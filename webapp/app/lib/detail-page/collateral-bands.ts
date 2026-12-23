@@ -238,7 +238,11 @@ export function tierBand(
   )
 }
 
-/** The market the section opens on: the wallet's own LP's, else the largest tier's larger range (Full range on a tie). */
+/**
+ * The market the section opens on: the wallet's own LP's, else the largest tier's Full range, on every pool, so the
+ * section opens the same way everywhere (R2#19: WETH/USDC opened on Custom range and WBTC/WETH on Full range, by which
+ * held more). The Custom range when the tier lists none.
+ */
 export function openingBand(bands: readonly CollateralBand[], ownSlug?: string | null): CollateralBand | null {
   const own = bands.find((band) => band.slug === ownSlug)
   if (own) return own
@@ -249,6 +253,5 @@ export function openingBand(bands: readonly CollateralBand[], ownSlug?: string |
     null,
   )
   if (tier === null) return null
-  const [full, custom] = [tierBand(bands, tier, "full"), tierBand(bands, tier, "custom")]
-  return (custom?.tvlUsd ?? 0) > (full?.tvlUsd ?? 0) ? custom : full
+  return tierBand(bands, tier, "full")
 }

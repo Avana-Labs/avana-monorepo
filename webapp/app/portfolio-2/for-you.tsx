@@ -14,8 +14,8 @@ import {
   useLendSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
-import { formatApy, formatTokenAmount } from "@/app/lib/format"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { formatApy, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -96,7 +96,7 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
       // Each asset at the APY the Borrow list shows for it (22 Dec review: the card read WETH "2.21% Borrow APR" while
       // Borrow showed 1.94% APY), from the list's own rows and `borrowApyFigures`.
       const listApy = new Map(
-        (borrow.borrowableAssets ?? []).map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).apyPct]),
+        (borrow.borrowableAssets ?? []).map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)]),
       )
       for (const pool of borrow.marketSummaries) {
         const symbols = pool.visuals.map((visual) => visual.symbol)
@@ -113,13 +113,16 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
           // A market the wallet's account cannot be read for offers nothing.
         }
         for (const asset of assets) {
+          // The rate and its green premium, as the Borrow list shows them (review 23 Dec: the card had no "+X%").
+          const rate = listApy.get(asset.id) ?? borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
           out.push({
             product: "borrow",
             marketId: pool.id,
             assetId: asset.id,
             name: asset.symbol,
             iconSymbols: [asset.symbol],
-            ratePct: listApy.get(asset.id) ?? borrowApyFigures(asset.borrowApr).apyPct,
+            ratePct: rate.apyPct,
+            ...(rate.premiumApyPct > 0 ? { premiumPct: rate.premiumApyPct } : {}),
             tvlUsd: pool.tvlUsd,
             ...(held ? { held } : {}),
           })
@@ -377,6 +380,8 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
 type CardView = OfferCopy & {
   topic: string
   figure: string
+  /** The green "+X%" beside the rate's label: what the collateral risk premium adds to a borrow rate. */
+  premium?: string | null
   name: string
   iconSymbols: readonly string[]
 }
@@ -422,7 +427,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
     case "rewards":
       return {
         topic: "rewards",
-        figure: formatTokenAmount(action.points, undefined, { display: true }),
+        figure: formatPointsValue(action.points),
         label: t("AVA ready"),
         name: t("Rewards"),
         iconSymbols: ["AVA"],
@@ -453,6 +458,7 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
     ...offerCopy(offer, t, showAmounts),
     topic: offer.product,
     figure: formatApy(offer.ratePct),
+    premium: riskPremiumLabel(offer.premiumPct),
     name: offer.name,
     iconSymbols: offer.iconSymbols,
   }
@@ -481,7 +487,14 @@ function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provi
         <div className={RATE_CLASS} data-for-you-rate="">
           {view.figure}
         </div>
-        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">{view.label}</div>
+        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">
+          {view.label}
+          {view.premium ? (
+            <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">
+              {view.premium}
+            </span>
+          ) : null}
+        </div>
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
           <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">

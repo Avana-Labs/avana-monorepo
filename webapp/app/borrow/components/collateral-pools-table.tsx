@@ -24,7 +24,7 @@ import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-row
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
-import { formatApy, fixedDigits } from "@/app/lib/format"
+import { formatApy, fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
@@ -122,7 +122,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
-  const venue = pool.feeTier || (pool.loopPool ? t("Dynamic fee") : "")
+  const venue = (pool.feeTier && localizeFigureLabel(pool.feeTier)) || (pool.loopPool ? t("Dynamic fee") : "")
   // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's
   // pools all have one), never a row that stays still beside rows that move (Josue, 22 Dec).
   const premium =

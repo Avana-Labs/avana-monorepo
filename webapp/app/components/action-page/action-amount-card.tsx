@@ -15,7 +15,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import dynamic from "next/dynamic"
-import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import {
   closePendingAmountSource,
   freshPendingSelection,
@@ -206,7 +206,7 @@ export function ActionAmountCard({
     caretDigits.current = null
     let position = 0
     for (let seen = 0; position < displayAmount.length && seen < digits; position += 1) {
-      if (displayAmount[position] !== ",") seen += 1
+      if (!isAmountGroupChar(displayAmount[position])) seen += 1
     }
     input.setSelectionRange(position, position)
   }, [displayAmount])
@@ -444,7 +444,7 @@ export function ActionAmountCard({
               onChange={(event) => {
                 const { value, selectionStart } = event.target
                 const beforeCaret = value.slice(0, selectionStart ?? value.length)
-                caretDigits.current = beforeCaret.replace(/,/g, "").length
+                caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
                 onAmountChange(readGroupedDecimalInput(value, displayAmount))
               }}
               style={{ fontSize: `${fit.fontPx}px` }}

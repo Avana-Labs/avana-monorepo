@@ -32,7 +32,7 @@ import { ActionConfigureStage } from "@/app/components/action-page/action-config
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
-import { useFrozenMarketReason } from "@/app/lib/borrow-system/use-frozen-markets"
+import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 
 /**
  * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
@@ -149,7 +149,7 @@ export function PledgedLiquidityIncrease({
   // The NFT's own band market (its recorded market); the pool's canonical band until one is chosen.
   const bandSlug = position?.marketId ?? marketId
   // Adding liquidity pledges more on the band: a frozen band refuses it, as it refuses a pledge.
-  const frozenReason = useFrozenMarketReason("borrow", "supply", bandSlug)
+  const { reason: frozenReason, pending: frozenPending } = useFrozenMarket("borrow", "supply", bandSlug)
   const market = refs?.markets?.find((row) => row.poolSlug === bandSlug)
   const symbols = market?.tokenSymbols?.length === 2 ? market.tokenSymbols : pairSymbols
   const decimals = market?.tokenDecimals?.length === 2 ? market.tokenDecimals : undefined
@@ -542,6 +542,7 @@ export function PledgedLiquidityIncrease({
                   : null
           }
           unavailableReason={frozenReason}
+          unavailablePending={frozenPending}
         />
       ) : null}
     </div>

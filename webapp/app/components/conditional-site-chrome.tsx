@@ -28,6 +28,7 @@ import {
   useNetworkSwitch,
   useUnconnectedNetworkMode,
 } from "@/app/lib/network-mode/client"
+import { useOnboardingSwitchHold } from "@/app/lib/network-mode/onboarding-after-switch"
 
 /**
  * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
@@ -50,7 +51,11 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
   // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
-  const switching = useNetworkSwitch()?.phase === "loading"
+  // A slow switch keeps the old page dimmed too: at full strength under the new mode's banner it read as the new mode's.
+  const switchPhase = useNetworkSwitch()?.phase
+  const switching = switchPhase === "loading" || switchPhase === "slow"
+  // A guest's switch to a chain mode opens its onboarding page: the new mode's page is not painted on the way there.
+  const onboardingHold = useOnboardingSwitchHold()
   // The page's first tree paints as served; a tree mounted by a switch fades in.
   const [firstTreeKey] = useState(treeKey)
   // A chain mode whose deployment data this build lacks shows one "coming soon" panel instead of empty pages and 404s.
@@ -79,9 +84,10 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           fillsWindow && "lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",
+          onboardingHold && "invisible",
           treeKey !== firstTreeKey && "network-mode-enter",
         )}
-        aria-busy={switching || undefined}
+        aria-busy={switching || onboardingHold || undefined}
       >
         {unconnected && routeNeedsDeployment(pathname) ? <NetworkNotConnected mode={unconnected} /> : children}
       </div>

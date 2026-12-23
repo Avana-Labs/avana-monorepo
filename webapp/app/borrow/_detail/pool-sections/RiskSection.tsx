@@ -2,14 +2,8 @@
 
 import * as React from "react"
 import type { RiskAssessment, RiskModuleFactor } from "@/app/lib/borrow-detail"
-import {
-  formatBpsAsPct,
-  riskLevelFromBps,
-  riskLevelFromScore,
-  riskLevelLabel,
-  riskPremiumBpsOf,
-  riskScoreFromBps,
-} from "@/app/lib/borrow-detail"
+import { riskLevelFromBps, riskLevelLabel, riskPremiumBpsOf, riskScoreFromBps } from "@/app/lib/borrow-detail"
+import { fixedDigits } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import {
@@ -109,10 +103,6 @@ function RiskRow({
 
 const PREMIUM_HELP =
   "The extra borrow rate this collateral adds. 100 bps (basis points) = 1%. The components below add up to it."
-const MARKET_SCORE_HELP =
-  "0 is the lowest risk and 100 the highest. It adds up the pair, the liquidation buffer, the pool depth, the range, the price age, the premium and any trouble in the market."
-/** Score inputs the hourly job stores on a collateral market (`score:<id>` metrics with their points). */
-const SCORE_METRIC = "score:"
 const SCORE_HELP =
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate."
 
@@ -164,7 +154,6 @@ export function RiskSection({ detail }: Props) {
     return map
   }, [risk.metrics])
 
-  const scoreInputs = risk.metrics.filter((m) => m.id.startsWith(SCORE_METRIC) && m.points != null)
   // The debt reserve's utilization is the Hub's, shared by every Spoke: it says so, so a Spoke page never reads it as
   // its own (Josue, 22 Dec).
   const factors = (risk.factors ?? []).map((factor) =>
@@ -193,6 +182,15 @@ export function RiskSection({ detail }: Props) {
   const premiumBps = riskPremiumBpsOf(risk)
   const headlineLevel = noPremium ? risk.level : riskLevelFromBps(premiumBps)
   const gaugeScore = noPremium ? risk.score : riskScoreFromBps(premiumBps)
+  // The premium as a share of the base rate, the same words on both networks and on the premium row: "30.00% of base
+  // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere (R4#10, R2#21).
+  const premiumPct = (bps: number) => fixedDigits(bps / 100, 2)
+  const premiumText = t("{value} of base rate").replace(
+    "{value}",
+    risk.premiumMaxBps != null
+      ? `${premiumPct(risk.premiumBps)}–${premiumPct(risk.premiumMaxBps)}%`
+      : `${noPremium ? "0.00" : premiumPct(risk.premiumBps)}%`,
+  )
 
   return (
     <SectionCard
@@ -206,21 +204,11 @@ export function RiskSection({ detail }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
-                {/* The premium in green, as every list, Key Statistics and action panel shows its "+X%" (22 Dec QA). */}
-                <SectionCardPrimaryMetric
-                  className={noPremium ? undefined : "text-success"}
-                  data-risk-level={headlineLevel}
-                  data-testid="risk-premium-figure"
-                >
-                  {risk.premiumMaxBps != null
-                    ? `${formatBpsAsPct(risk.premiumBps)}–${formatBpsAsPct(risk.premiumMaxBps)}`
-                    : noPremium
-                      ? "0.00%"
-                      : formatBpsAsPct(risk.premiumBps)}
+                <SectionCardPrimaryMetric data-risk-level={headlineLevel} data-testid="risk-premium-figure">
+                  {premiumText}
                 </SectionCardPrimaryMetric>
                 <SectionCardSupportingLabel>
-                  ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps
-                  {risk.premiumBasis === "baseRate" ? ` ${t("of the base rate")}` : ""})
+                  ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps)
                 </SectionCardSupportingLabel>
                 <ActionMetricHelp text={PREMIUM_HELP} topic="Collateral risk premium" />
               </div>
@@ -256,29 +244,8 @@ export function RiskSection({ detail }: Props) {
           // A few rows, each opening to its explanation: the premium (what sets the borrow rate, with its
           // components), then the key market checks.
           <ul className="space-y-2" aria-label={t("Risk Module checks")}>
-            {scoreInputs.length > 0 ? (
-              <RiskRow
-                id="riskScore"
-                label={t("Risk score")}
-                description={t(MARKET_SCORE_HELP)}
-                pill={<RiskLevelPill level={riskLevelFromScore(risk.score)} size="sm" />}
-                value={<span className="font-data text-[13px] tabular-nums text-foreground">{risk.score}/100</span>}
-                open={expanded.has("riskScore")}
-                onToggle={() => toggle("riskScore")}
-                details={
-                  <ul aria-label={t("Risk score")}>
-                    {scoreInputs.map((m) => (
-                      <RiskSubRow
-                        key={m.id}
-                        label={t(m.label)}
-                        level={<span className="shrink-0 font-data tabular-nums text-foreground">{t(m.value)}</span>}
-                        value={`+${m.points}`}
-                      />
-                    ))}
-                  </ul>
-                }
-              />
-            ) : null}
+            {/* One score per card: the gauge's. A market's composite "Risk score" row read a second score beside it
+                ("24/100 Low" over "Moderate 52/100", R4#7, R2#9). */}
             {premiumFactor ? (
               <RiskRow
                 id={premiumFactor.id}
@@ -286,11 +253,8 @@ export function RiskSection({ detail }: Props) {
                 description={t(premiumFactor.description)}
                 // The row reads the header's band: Convex's row folds "Elevated" into "Moderate" on its own thresholds.
                 pill={premiumFactor.level ? <RiskLevelPill level={headlineLevel} size="sm" /> : null}
-                value={
-                  <span className="font-data text-[13px] tabular-nums text-foreground">
-                    {factorValue(premiumFactor)}
-                  </span>
-                }
+                // The headline's words, never a network's own string ("30.00% (3000 bps)").
+                value={<span className="font-data text-[13px] tabular-nums text-foreground">{premiumText}</span>}
                 open={expanded.has(premiumFactor.id)}
                 onToggle={() => toggle(premiumFactor.id)}
                 details={

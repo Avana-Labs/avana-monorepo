@@ -62,11 +62,19 @@ describe("Ask AI loading body", () => {
     expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", "Connecting…")
   })
 
-  it("opens on the chat skeleton in a new tab when this device has chats, so the welcome never flashes first", async () => {
+  it("opens on the new-chat welcome in a new tab even when this device has chats: /ask lands on a new chat", () => {
     window.localStorage.setItem("avana.ask-ai.has-chats", "1")
+    render(<AskAILoadingBody />)
+
+    expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
+  })
+
+  it("opens on the chat skeleton when this tab had a chat open, so the welcome never flashes before it", async () => {
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test")
     render(<AskAILoadingBody />)
 
     expect(await screen.findByTestId("ask-ai-thread-skeleton")).toBeInTheDocument()
     expect(screen.queryByRole("heading")).not.toBeInTheDocument()
+    window.sessionStorage.clear()
   })
 })

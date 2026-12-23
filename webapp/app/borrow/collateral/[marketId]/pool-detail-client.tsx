@@ -191,6 +191,9 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               token1Symbol={detail.row.visuals[1].symbol}
               ownSlug={band.options[0]?.marketId}
               keyStatisticsAddBands
+              liquidationBonusRange={
+                about.governanceParameters?.parameters.find((parameter) => parameter.id === "liquidationPenalty")?.value
+              }
             />
             <DeferredDetailContent>
               <RiskSection detail={detail} />

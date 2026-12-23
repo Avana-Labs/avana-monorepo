@@ -52,7 +52,7 @@ describe("chainReceiptView", () => {
       title: "Borrow successful",
       symbol: "GHO",
       amountRowLabel: "Borrow",
-      amountLabel: "2,000 GHO",
+      amountLabel: "2,000.00 GHO",
       amountUsd: 2_000,
       marketValue: "WETH / USDC",
       platformFeeUsd: 2,
@@ -77,7 +77,7 @@ describe("chainReceiptView", () => {
       title: "Remove successful",
       symbol: "WETH",
       pairSymbol: "USDC",
-      amountLabel: "1 WETH + 3,000 USDC",
+      amountLabel: "1.00 WETH + 3,000.00 USDC",
       amountUsd: 6_000,
     })
   })
@@ -91,10 +91,10 @@ describe("chainReceiptView", () => {
     expect(view(mined, swap)).toMatchObject({
       title: "Swap successful",
       amountRowLabel: "Sold",
-      amountLabel: "1 ETH",
+      amountLabel: "1.00 ETH",
       amountUsd: 3_000,
       rateLabel: "Received",
-      rateValue: "2,900 USDC",
+      rateValue: "2,900.00 USDC",
       marketValue: "CoW Protocol",
     })
     expect(view(mined, { ...swap, orderOnly: true }).rateLabel).toBe("Minimum received")
@@ -132,7 +132,7 @@ describe("chainReceiptView", () => {
   it("leaves the value out when a token has no price, rather than understating it", () => {
     const data = view(mined, action({ kind: "deposit", amounts: [token("MYSTERY", 18, 10n ** 18n)] }))
     expect(data.amountUsd).toBeNull()
-    expect(data.amountLabel).toBe("1 MYSTERY")
+    expect(data.amountLabel).toBe("1.00 MYSTERY")
   })
 
   // A6 (3 Dec 2026): every fee claim reads "Collect fees"; Umbrella's reward claim keeps "Claim" (decision 10).

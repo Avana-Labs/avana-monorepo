@@ -53,7 +53,10 @@ describe("ActionLeverageRuler", () => {
 
     expect(screen.queryByTestId("action-leverage-pill")).toBeNull()
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("25%")
-    expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("0%")
+    // No "0%" chip (R2#20): removing nothing is no choice; the marks after it keep their places.
+    const chips = [...screen.getByTestId("action-leverage-ticks").querySelectorAll("button")].map((chip) => chip.textContent)
+    expect(chips).not.toContain("0%")
+    expect(screen.getByTestId("action-leverage-ticks").children).toHaveLength(5)
     expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("25%")
     expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("50%")
     expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("75%")

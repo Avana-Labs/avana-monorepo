@@ -15,7 +15,7 @@ import { ActionSuccessStage } from "@/app/components/action-page/action-success-
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-system/stage-machine"
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
@@ -42,8 +42,14 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const { t } = useTranslation()
   const router = useRouter()
   const closeAction = useActionClose(closeHref)
-  const { walletId } = useAvanaSessions()
-  const rewards = useWalletRewards(walletId)
+  const avana = useAvanaSessions()
+  const { walletId } = avana
+  const sandbox = useIsSandbox()
+  // A Sandbox wallet's points follow its history: read before the session has restored it, the balance showed an
+  // older figure and then moved (1,624, then 1,639 AVA, 23 Dec review), so it stays a skeleton until the session is in.
+  const sessionReady = !sandbox || (avana.lend.positionsLoaded && avana.borrow.positionsLoaded)
+  const loadedRewards = useWalletRewards(walletId)
+  const rewards = sessionReady ? loadedRewards : undefined
   const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [reviewQuote, setReviewQuote] = useState<{ preview: ActionPreviewUi; steps: number } | null>(null)

@@ -240,3 +240,28 @@ describe("grouped amount field", () => {
     expect(readGroupedDecimalInput("1,234,", "1,234")).toBe("1234.")
   })
 })
+
+// 23 Dec review: the amount field grouped and read figures in English whatever the language, so "1.234,56" typed in
+// German or Portuguese became 1.23456. It now groups and reads in the viewer's own separators.
+describe("amount field in the viewer's digits", () => {
+  const { groupDecimalInput, readGroupedDecimalInput, isAmountGroupChar } = amountInput
+
+  it.each(["de-DE", "pt-BR"])("reads %s input like 1.234,56 as 1234.56", (locale) => {
+    expect(readGroupedDecimalInput("1.234,56", "", locale)).toBe("1234.56")
+    expect(groupDecimalInput("1234.56", locale)).toBe("1.234,56")
+    expect(parsePositiveActionAmount(readGroupedDecimalInput("1.234,56", "", locale))).toBe(1234.56)
+    // Typing: the comma just typed is the decimal; the dots are the field's own grouping.
+    expect(readGroupedDecimalInput("1.234,", "1.234", locale)).toBe("1234.")
+    expect(readGroupedDecimalInput("22.2325", "22.232", locale)).toBe("222325")
+    // A figure pasted in English digits keeps its decimal point.
+    expect(readGroupedDecimalInput("1234.56", "", locale)).toBe("1234.56")
+    expect(isAmountGroupChar(".", locale)).toBe(true)
+    expect(isAmountGroupChar(",", locale)).toBe(false)
+  })
+
+  it("leaves English input as before", () => {
+    expect(readGroupedDecimalInput("1,234.56", "", "en-US")).toBe("1234.56")
+    expect(groupDecimalInput("1234.56", "en-US")).toBe("1,234.56")
+    expect(isAmountGroupChar(",", "en-US")).toBe(true)
+  })
+})

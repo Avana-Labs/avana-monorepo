@@ -24,6 +24,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fixedDigits, formatApy, formatMultiple } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -364,6 +365,8 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   })
   const feeAprPct = swapFeeApr * 100
   const borrowAprPct = market.debt.borrowApy * 100
+  // Shown as the Loop page shows it: the base rate, with the green "+X%" this market's risk premium adds.
+  const borrowRate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
   // The net over the loop's own deposit (collateral less debt), as its Net APY.
   const cashflow = yearlyCashflow({
     collateralUsd: position.collateralValueUsd,
@@ -460,7 +463,12 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
               </LpCardCell>
               {/* The loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`): "Borrow APY" on every Loop surface. */}
               <LpCardCell label={t("Borrow APY")}>
-                <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowAprPct)}`}</span>
+                <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowRate.baseApy * 100)}`}</span>
+                {borrowRate.premiumLabel ? (
+                  <span className="text-[13px] text-success" data-testid="risk-premium-label">
+                    {borrowRate.premiumLabel}
+                  </span>
+                ) : null}
               </LpCardCell>
             </>
           }

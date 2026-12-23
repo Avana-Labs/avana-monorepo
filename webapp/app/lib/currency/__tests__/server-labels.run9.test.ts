@@ -9,6 +9,7 @@ import { setActiveCurrency, setActiveLocale } from "@/app/lib/currency/active-ra
 import { currencyContext, localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { formatDate, formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
+import { parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 
 afterEach(() => {
   setActiveLocale("EN")
@@ -77,14 +78,19 @@ describe("a label the server built, in the viewer's digits", () => {
 describe("figures that were written in English whatever the language", () => {
   it("token amounts that are only read follow the language; the amount card's balance line stays parseable", () => {
     setActiveLocale("FR")
-    expect(plain(formatTokenAmount(5_000, "GHO", { display: true }))).toBe("5 000 GHO")
+    expect(plain(formatTokenAmount(5_000, "GHO", { display: true }))).toBe("5 000,00 GHO")
     expect(plain(formatTokenAmount(18_464.53, "USDC", { display: true }))).toBe("18 464,53 USDC")
     expect(formatTokenAmount(0.004932, undefined, { display: true })).toBe("0,004932")
     expect(formatTokenAmount(0.0000001, "WETH", { display: true })).toBe("<0,000001 WETH")
-    // The balance line the amount card reads back is unchanged.
-    expect(formatTokenAmount(5_000, "GHO")).toBe("5,000 GHO")
+    // The amount card's balance line is in the viewer's digits too, and reads back as the same number (23 Dec).
+    expect(plain(formatTokenAmount(5_000, "GHO"))).toBe("5 000,00 GHO")
+    expect(parseBalanceNumber(formatTokenAmount(18_464.53, "USDC"))).toBe(18_464.53)
+    setActiveLocale("DE")
+    expect(formatTokenAmount(1_234.56, "GHO")).toBe("1.234,56 GHO")
+    expect(parseBalanceNumber(formatTokenAmount(1_234.56, "GHO"))).toBe(1_234.56)
     setActiveLocale("EN")
-    expect(formatTokenAmount(5_000, "GHO", { display: true })).toBe("5,000 GHO")
+    expect(formatTokenAmount(5_000, "GHO", { display: true })).toBe("5,000.00 GHO")
+    expect(parseBalanceNumber("5,000.00 GHO")).toBe(5_000)
     expect(formatTokenAmount(0.0000001, "WETH", { display: true })).toBe("<0.000001 WETH")
   })
 

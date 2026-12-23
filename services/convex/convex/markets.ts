@@ -12,6 +12,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { type RangeId, type StoredPoint, type Values, combineSources, daySeries, filledBuckets, firstBucket, quickStats, seededJoinDay, valueAt } from "./lib/charts.ts";
 import { feedRow, type IngestedLog, type Pricing } from "./lib/activity.ts";
 import { explorerLinks } from "./lib/explorer.ts";
+import { storedWalletOfProxy, txWalletOfProxy } from "./lib/proxyWallets.ts";
 import { chainMarketKey, marketKey as poolKey, poolSeriesKey } from "./lib/format.ts";
 import { type HubAssetRow, type HubAssetSpokeRow } from "@avana/services-common/views";
 import { drawCapUnits, hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
@@ -99,7 +100,8 @@ export const getMarketSnapshot = query({
  * active later that day, so the line runs on from the seeded days instead of dropping to the amount from before.
  * Without seeded history, or when the scope was active from the day's start, the first hour is the day's first sample.
  * A scope whose hours start later that day (a band market relisted on 21 Dec, its first hour at 07:00 on 22 Dec while
- * its day bucket kept the empty sample from before its pledges) reads the first hour it has that day.
+ * its day bucket kept the empty sample from before its pledges) reads the first hour it has that day. The join is the
+ * first real day after the seeded ones even when days lie between (those bands were seeded only up to 2 Dec).
  */
 async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool", key: string): Promise<Map<number, Values>> {
   const stored = await scopePoints(ctx, kind, key, "day");
@@ -442,7 +444,8 @@ export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral
 export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: PageScope, slug: string, limit = 12): Promise<DetailTxRow[]> {
   const row = bySlug(w, scope, slug);
   if (!row) return [];
-  const take = Math.min(Math.max(limit, 1), 100);
+  // At most 50 rows (the pages ask for 12): a page reads 4 logs per row it can show, never 400 (23 Dec).
+  const take = Math.min(Math.max(limit, 1), 50);
   const index = scope === "lend" ? "by_hub_asset" : scope === "asset" ? "by_spoke_reserve" : "by_market";
   const field = scope === "lend" ? "hubAssetKey" : scope === "asset" ? "spokeReserveKey" : "marketKey";
   const key =
@@ -458,35 +461,25 @@ export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: Pag
     .take(take * 4);
   const links = explorerLinks((await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique())?.explorerUrl);
   // A Spoke event names the position's proxy (`user`); its wallet was filled in at import only when the proxy's account
-  // was already stored, so a borrow in the same import as its account's creation read "—". It is looked up here.
-  // A proxy with no stored account (the 22 Dec 04:04 seeded borrows on the relisted bands) takes the wallet the same
-  // transaction's adapter event names, when that transaction names one wallet only.
+  // was already stored. The wallet is looked up only for the rows the page shows (lib/proxyWallets.ts, the rule the
+  // top-holder lists use too): the stored account's, else the wallet the same transaction's adapter events name.
   const proxyWallets = new Map<string, string | null>();
-  const txWallets = new Map<string, string | null>();
-  const txWallet = async (log: (typeof logs)[number]): Promise<string | null> => {
-    const tx = `${log.chainId}:${log.txHash}`;
-    if (!txWallets.has(tx)) {
-      const siblings = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.gte("key", `${tx}:`).lt("key", `${tx};`)).take(64);
-      const named = new Set(siblings.filter((l) => l.wallet && l.kind.startsWith("AaveAdapter.")).map((l) => l.wallet!));
-      txWallets.set(tx, named.size === 1 ? [...named][0]! : null);
-    }
-    return txWallets.get(tx) ?? null;
-  };
   const walletOf = async (log: (typeof logs)[number]): Promise<string | undefined> => {
     const args = log.args as Record<string, unknown> | undefined;
     if (log.wallet || typeof args?.user !== "string" || !log.kind.startsWith("AaveSpoke.")) return log.wallet;
     const proxy = args.user.toLowerCase();
-    if (!proxyWallets.has(proxy)) {
-      const account = await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", row.chainId).eq("proxy", proxy)).first();
-      proxyWallets.set(proxy, account?.wallet ?? null);
-    }
-    return proxyWallets.get(proxy) ?? (await txWallet(log)) ?? undefined;
+    const memo = `${proxy}:${log.txHash}`;
+    if (!proxyWallets.has(memo)) proxyWallets.set(memo, (await storedWalletOfProxy(ctx, row.chainId, proxy)) ?? (await txWalletOfProxy(ctx, row.chainId, log.txHash, proxy)));
+    return proxyWallets.get(memo) ?? undefined;
   };
+  const priced = (l: IngestedLog, t: "asset" | "collateral") => pricing(w, l, t);
   const out: DetailTxRow[] = [];
   for (const stored of logs) {
+    // Rows the page does not show are dropped before any wallet lookup.
+    if (!feedRow(stored as unknown as IngestedLog, scope, priced)) continue;
     const wallet = await walletOf(stored);
     const log = wallet === stored.wallet ? stored : { ...stored, wallet };
-    const r = feedRow(log as unknown as IngestedLog, scope, (l, t) => pricing(w, l, t));
+    const r = feedRow(log as unknown as IngestedLog, scope, priced);
     const href = links?.tx(log.txHash);
     if (r) out.push({ ...r, txHash: log.txHash, ...(href ? { href } : {}) });
     if (out.length >= take) break;

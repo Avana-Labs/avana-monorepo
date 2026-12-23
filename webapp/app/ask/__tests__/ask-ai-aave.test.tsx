@@ -61,7 +61,7 @@ describe("Aave rich results", () => {
     render(<AskAIFinancialResultCard result={card} />)
     expect(screen.getByText("75.00%")).toBeInTheDocument()
     expect(screen.getByText("Supply cap (tokens)")).toBeInTheDocument()
-    expect(screen.getByText("3,000,000,000")).toBeInTheDocument()
+    expect(screen.getByText("3,000,000,000.00")).toBeInTheDocument()
     expect(screen.getByText("eMode: Stablecoins")).toBeInTheDocument()
   })
 
@@ -79,7 +79,7 @@ describe("Aave rich results", () => {
     })
     const card = buildAaveCard("aave_rewards", payload)!
     render(<AskAIFinancialResultCard result={card} />)
-    expect(screen.getByText("12.5 GHO claimable")).toBeInTheDocument()
+    expect(screen.getByText("12.50 GHO claimable")).toBeInTheDocument()
     expect(JSON.stringify(card)).not.toContain("0x")
   })
 

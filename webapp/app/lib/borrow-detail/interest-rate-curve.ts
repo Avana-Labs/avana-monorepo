@@ -1,4 +1,5 @@
 import type { InterestRateModelParams } from "@/app/lib/borrow-detail/protocol-parameters"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 export type InterestRateCurvePoint = { utilization: number; apr: number }
 
@@ -98,6 +99,18 @@ export function buildBorrowInterestRateCurve(
     baseApr,
     yTicks,
   }
+}
+
+/**
+ * The curve in the unit every rate on the page quotes, the APY: each point, the base rate and the axis compounded from
+ * the on-chain APR (`aprToApyPct`), so the line, its gridlines and the hover read one figure (R6#4: the 75% APR
+ * gridline hovered at 111.70% APY). The fields keep their names; their values are APYs.
+ */
+export function apyCurve(curve: InterestRateCurve): InterestRateCurve {
+  const points = curve.points.map((point) => ({ utilization: point.utilization, apr: aprToApyPct(point.apr) }))
+  const rawMax = Math.max(...points.map((point) => point.apr), 1)
+  const yTicks = buildPercentAxisTicks(rawMax)
+  return { ...curve, points, baseApr: aprToApyPct(curve.baseApr), maxApr: yTicks.at(-1)!, yTicks }
 }
 
 /**

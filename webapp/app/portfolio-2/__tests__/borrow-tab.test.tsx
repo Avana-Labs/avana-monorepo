@@ -220,7 +220,7 @@ describe("Portfolio 2 Borrow tab", () => {
       expect(within(row).getByText("$8,900.00")).toBeTruthy()
       expect(screen.getByText("$15,900.00")).toBeTruthy()
       const today = within(row).getByText(/today$/)
-      expect(today.textContent).toMatch(/^\+\$\d\.\d{4} today$/)
+      expect(today.textContent).toMatch(/^\+\$\d\.\d{2} today$/)
       expect(today.querySelector("span")!.className).toContain("text-orange-600")
       act(() => {
         vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))

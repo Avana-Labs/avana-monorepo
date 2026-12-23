@@ -67,7 +67,7 @@ describe("loop collateral limits", () => {
     expect(ui.allowed).toBe(false)
     expect(ui.blockedReason).toBe(loopOverCapReason("USDC", 2_000))
     expect(ui.blockedReason).toContain("more than the market can lend")
-    expect(ui.blockedReason).toContain("2,000 USDC")
+    expect(ui.blockedReason).toContain("2,000.00 USDC")
     expect(ui.validationErrors[0]).toBe(ui.blockedReason)
     expect(ui.metrics).toEqual([])
     // The fee row stays: the front-end fee of a loop on its borrow.
@@ -76,6 +76,6 @@ describe("loop collateral limits", () => {
 
   it("translates the reason through t()", () => {
     const t = (key: string) => (key.startsWith("The loop borrows") ? "Trop emprunté. Max {amount}." : key)
-    expect(loopOverCapReason("USDC", 10, t)).toBe("Trop emprunté. Max 10 USDC.")
+    expect(loopOverCapReason("USDC", 10, t)).toBe("Trop emprunté. Max 10.00 USDC.")
   })
 })

@@ -10,6 +10,61 @@ import { v, type Infer } from "convex/values"
  */
 const optionalNumber = v.optional(v.number())
 
+/**
+ * One market row as its page shows it, sent by the asker's tab: Borrow rows per Spoke (borrow APY and premium, borrowed,
+ * draw cap, utilization), Earn rows per Hub asset, Loop rows per market. The tab builds them with the pages' own
+ * functions, so an answer quotes each figure as its page shows it (webapp/app/ask/sandbox-market-rows.ts).
+ */
+export const marketRowValidator = v.object({
+  kind: v.union(v.literal("borrow"), v.literal("earn"), v.literal("loop")),
+  /** The asset (Borrow, Earn) or the pair ("ETH / GHO", Loop). */
+  name: v.string(),
+  /** The market's id: the Spoke asset slug, the Hub asset slug, or the Loop market id a Loop card opens on. */
+  slug: v.string(),
+  spoke: v.optional(v.string()),
+  borrowAprPct: optionalNumber,
+  supplyApyPct: optionalNumber,
+  /** Earn: what is supplied to the Hub asset. */
+  suppliedUsd: optionalNumber,
+  borrowedUsd: optionalNumber,
+  drawCapUsd: optionalNumber,
+  availableUsd: optionalNumber,
+  utilizationPct: optionalNumber,
+  maxLeverage: optionalNumber,
+  /** Loop: the Loop list's Net APY (percent) at `targetLeverage`, the leverage it states beside it. */
+  netApyPct: optionalNumber,
+  targetLeverage: optionalNumber,
+  /**
+   * Loop and Borrow: the borrow cost as an APY (percent), the unit the Loop and Borrow pages quote it in. A Borrow
+   * row's is the Borrow list's own figure (`borrowApyFigures`), so Ask AI never names a Spoke's rate as an APR.
+   */
+  borrowApyPct: optionalNumber,
+  /**
+   * Borrow and Loop: what the collateral risk premium adds to borrowApyPct (percent), the green "+X%" beside it.
+   * Earn: the part of supplyApyPct borrowers' risk premiums pay, the Earn list's green "+X%".
+   */
+  riskPremiumPct: optionalNumber,
+  /**
+   * Borrow, no collateral named: the lowest and highest "+X%" across the Spoke's collaterals, the Borrow list's
+   * green range ("+0.51–2.54%"), in place of riskPremiumPct.
+   */
+  riskPremiumMinPct: optionalNumber,
+  riskPremiumMaxPct: optionalNumber,
+  /**
+   * Borrow: the LP market this row borrows against ("cbBTC/WETH"), when the question named one. Its rate is that
+   * collateral's own, and maxLtvPct and liquidationThresholdPct are that market's.
+   */
+  collateral: v.optional(v.string()),
+  maxLtvPct: optionalNumber,
+  liquidationThresholdPct: optionalNumber,
+})
+
+/**
+ * A chain tab's market rows (`enqueueTurn` `pageMarkets`): Sepolia's markets as its Borrow, Earn and Loop pages show
+ * them, test-network figures included, which the backend's own rows do not carry (23 Dec deep dive).
+ */
+export const pageMarketsValidator = v.array(marketRowValidator)
+
 export const sandboxSnapshotValidator = v.object({
   asOf: v.number(),
   /**
@@ -44,37 +99,7 @@ export const sandboxSnapshotValidator = v.object({
    * Borrow rows per Spoke (borrow APR, borrowed, draw cap, utilization), Earn rows per Hub asset, Loop rows per market.
    * Sandbox tabs only; absent from tabs before this field.
    */
-  markets: v.optional(
-    v.array(
-      v.object({
-        kind: v.union(v.literal("borrow"), v.literal("earn"), v.literal("loop")),
-        /** The asset (Borrow, Earn) or the pair ("ETH / GHO", Loop). */
-        name: v.string(),
-        /** The market's id: the Spoke asset slug, the Hub asset slug, or the Loop market id a Loop card opens on. */
-        slug: v.string(),
-        spoke: v.optional(v.string()),
-        borrowAprPct: optionalNumber,
-        supplyApyPct: optionalNumber,
-        /** Earn: what is supplied to the Hub asset. */
-        suppliedUsd: optionalNumber,
-        borrowedUsd: optionalNumber,
-        drawCapUsd: optionalNumber,
-        availableUsd: optionalNumber,
-        utilizationPct: optionalNumber,
-        maxLeverage: optionalNumber,
-        /** Loop: the Loop list's Net APY (percent) at `targetLeverage`, the leverage it states beside it. */
-        netApyPct: optionalNumber,
-        targetLeverage: optionalNumber,
-        /**
-         * Loop and Borrow: the borrow cost as an APY (percent), the unit the Loop and Borrow pages quote it in. A Borrow
-         * row's is the Borrow list's own figure (`borrowApyFigures`), so Ask AI never names a Spoke's rate as an APR.
-         */
-        borrowApyPct: optionalNumber,
-        /** Borrow: what the collateral risk premium adds to borrowApyPct (percent), the Borrow list's green "+X%". */
-        riskPremiumPct: optionalNumber,
-      }),
-    ),
-  ),
+  markets: v.optional(v.array(marketRowValidator)),
   /** What the tab had not finished reading when the question was sent ("loops", "wallet LPs"): unknown, not zero. */
   notReadYet: v.optional(v.array(v.string())),
   netValueUsd: v.number(),
@@ -197,8 +222,15 @@ function borrowFigures(snapshot: SandboxSnapshot) {
     Math.max(snapshot.borrowedUsd, sum(snapshot.borrow.map((row) => row.debtUsd)) + sum(loops.map((row) => row.debtUsd))),
   )
   const availableBorrowCapacityUsd = cents(snapshot.availableToBorrowUsd)
+  const split = productSplit(snapshot)
   return {
     availableBorrowCapacityUsd,
+    // collateralValueUsd is every loan's (Borrow's pledged LPs and the loops'): these name each part apart.
+    borrowCollateralUsd: cents(split.borrowCollateralUsd),
+    borrowDebtUsd: cents(split.borrowDebtUsd),
+    loopCollateralUsd: cents(split.loopCollateralUsd),
+    loopDebtUsd: cents(split.loopDebtUsd),
+    loopEquityUsd: cents(split.loopEquityUsd),
     healthFactor:
       snapshot.lowestHealthFactor ??
       lowest([...snapshot.borrow.map((row) => row.healthFactor), ...snapshot.loops.map((row) => row.healthFactor)]),
@@ -309,16 +341,34 @@ export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
   return { ...sandboxBase(snapshot), rows: (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows))) }
 }
 
+/**
+ * The Portfolio's Borrow and Loop parts: the Borrow accounts' pledged LPs and debt, without any loop's, and the loops'
+ * equity (collateral less debt). A Sandbox loop runs beside the Borrow accounts; a chain loop's LP and debt sit in one.
+ */
+export function productSplit(snapshot: SandboxSnapshot) {
+  const loopCollateralUsd = sum(snapshot.loops.map((row) => row.collateralUsd))
+  const loopDebtUsd = sum(snapshot.loops.map((row) => row.debtUsd))
+  const inBorrow = snapshot.source === "wallet"
+  const rowsCollateralUsd = sum(snapshot.borrow.map((row) => row.collateralUsd))
+  const rowsDebtUsd = sum(snapshot.borrow.map((row) => sum(row.debts.map((debt) => debt.usd))))
+  return {
+    borrowCollateralUsd: Math.max(0, rowsCollateralUsd - (inBorrow ? loopCollateralUsd : 0)),
+    borrowDebtUsd: Math.max(0, rowsDebtUsd - (inBorrow ? loopDebtUsd : 0)),
+    loopCollateralUsd,
+    loopDebtUsd,
+    loopEquityUsd: loopCollateralUsd - loopDebtUsd,
+  }
+}
+
 /** The portfolio tool's answer: the same totals and rows a wallet portfolio carries, so the same card shows it. */
 export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   const lend = cents(snapshot.suppliedUsd)
-  // Borrow net value is collateral minus debt, from the rows themselves, so debt is never counted as value.
-  const borrowNet = cents(
-    snapshot.borrow.reduce(
-      (sum, row) => sum + row.collateralUsd - row.debts.reduce((owed, debt) => owed + debt.usd, 0),
-      0,
-    ) + loopsBesideBorrow(snapshot).reduce((sum, loop) => sum + loop.collateralUsd - loop.debtUsd, 0),
-  )
+  // Borrow and Loop apart, as the Portfolio shows them: Borrow is the pledged LPs less the Borrow debt, Loop each loop's
+  // equity. One Borrow figure held both ($281,891.64 "collateral" beside Portfolio's $31,899 pledged, Loop equity $0,
+  // 23 Dec deep dive). On a chain a loop's LP sits in a Borrow account, so its share comes out of the Borrow rows.
+  const { borrowCollateralUsd, borrowDebtUsd, loopEquityUsd } = productSplit(snapshot)
+  const borrowNet = cents(borrowCollateralUsd - borrowDebtUsd)
+  const loopNet = cents(loopEquityUsd)
   // The Portfolio hero's own net value, so Ask AI, the Portfolio and the header always show the same figure (S12).
   const net = cents(snapshot.netValueUsd)
   const staked = cents(sum((snapshot.umbrella ?? []).map((row) => row.valueUsd)))
@@ -326,11 +376,14 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
     ...sandboxBase(snapshot),
     totals: {
       lendNetValueUsd: lend,
+      borrowCollateralUsd: cents(borrowCollateralUsd),
+      borrowDebtUsd: cents(borrowDebtUsd),
       borrowNetValueUsd: borrowNet,
+      ...(snapshot.loops.length ? { loopNetValueUsd: loopNet } : {}),
       // Liquid is what the hero's net value holds beyond the other parts, so the parts add up to that net value
       // (toCentsTotals rebuilds the net from them).
       ...(staked > 0 ? { umbrellaNetValueUsd: staked } : {}),
-      liquidNetValueUsd: cents(Math.max(0, net - lend - borrowNet - staked)),
+      liquidNetValueUsd: cents(Math.max(0, net - lend - borrowNet - loopNet - staked)),
       netValueUsd: net,
       totalDebtUsd: cents(snapshot.borrowedUsd),
       availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),
@@ -481,6 +534,44 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
  */
 export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   if (snapshot.source === "wallet" || !snapshot.markets?.length) return null
+  return {
+    ...sandboxBase(snapshot),
+    ...marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them."),
+    providerData: [],
+  }
+}
+
+/**
+ * A chain market question answered from the rows the asker's tab sent (`pageMarkets`): the figures its Borrow, Earn and
+ * Loop pages show, test-network rates included, ranked and shaped as a Sandbox answer. Real, not simulated.
+ */
+export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: string) {
+  return {
+    pageRows: true as const,
+    dataSource: "onchain" as const,
+    ...marketRowsAnswer(rows, prompt, "Avana's markets on this network, as its Borrow, Earn and Loop pages show them."),
+  }
+}
+
+/** Throws unless the page rows are few, their labels short and every figure finite (as a snapshot's markets). */
+export function assertPageMarketsBounds(rows: readonly SandboxMarketRow[]): void {
+  const snapshot: SandboxSnapshot = {
+    asOf: 0,
+    netValueUsd: 0,
+    walletUsd: 0,
+    suppliedUsd: 0,
+    borrowedUsd: 0,
+    availableToBorrowUsd: 0,
+    wallet: [],
+    lend: [],
+    borrow: [],
+    loops: [],
+    markets: [...rows],
+  }
+  assertSandboxSnapshotBounds(snapshot)
+}
+
+function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
   const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b/.test(text)
@@ -490,17 +581,25 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   // "The cheapest loop" ranks Loops by what they cost to borrow; any other Loop question by the net APY they earn.
   const loopByCost = /\b(?:cheapest|lowest|cheaper)\b/.test(text)
   const loopBorrowApy = (row: SandboxMarketRow) => row.borrowApyPct ?? row.borrowAprPct
+  // What a loop pays: its base Borrow APY and the premium the Loop page shows beside it.
+  const loopCost = (row: SandboxMarketRow) => {
+    const base = loopBorrowApy(row)
+    return base === undefined ? Number.POSITIVE_INFINITY : base + (row.riskPremiumPct ?? 0)
+  }
   const rate = (row: SandboxMarketRow) =>
     row.kind === "earn"
       ? -(row.supplyApyPct ?? 0)
       : row.kind === "loop"
         ? loopByCost || row.netApyPct === undefined
-          ? (loopBorrowApy(row) ?? Number.POSITIVE_INFINITY)
+          ? loopCost(row)
           : -row.netApyPct
         : (row.borrowApyPct ?? row.borrowAprPct ?? Number.POSITIVE_INFINITY)
-  const scored = snapshot.markets
+  const scored = rows
     .map((row, index) => {
-      const named = symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words)
+      // A row borrowing against a named LP ("USDC against my cbBTC/WETH LP") counts its collateral's tokens too.
+      const named =
+        symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words) +
+        (row.collateral ? symbolScore(pairSymbols(row.collateral), words) : 0)
       const kind = kindWanted && row.kind === kindWanted ? 1 : 0
       // A row of another kind that names the token ("cbBTC / WBTC" Loop, the WBTC Earn row) never outranks the kind
       // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes (22 Dec localhost).
@@ -523,10 +622,9 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   return {
-    ...sandboxBase(snapshot),
-    note: `Sandbox markets, as the user's Sandbox shows them. drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APR) and riskPremiumPct the collateral risk premium it shows beside it as "+X%".${
+    note: `${source} drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APR) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
       loops
-        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is what the loop pays to borrow, an APY: call it the borrow APY, never an APR."
+        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APR."
         : ""
     }`,
     markets: ranked.map(({ row }) => ({
@@ -535,9 +633,15 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
       slug: row.slug,
       name: row.name,
       symbol: row.name,
-      ...(row.spoke ? { venueLabel: row.spoke } : {}),
+      ...(row.spoke ? { venueLabel: row.collateral ? `${row.spoke} · ${row.collateral}` : row.spoke } : {}),
+      ...(row.collateral ? { collateral: row.collateral } : {}),
+      ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+      ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
       ...(row.kind === "earn"
-        ? row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}
+        ? {
+            ...(row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}),
+            ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+          }
         : row.kind === "loop"
           ? {
               // apyPct is the card's Rate column ("83.1% APY"); a tab from before 23 Dec sent the Loop's borrow APY
@@ -545,12 +649,16 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
               ...(row.netApyPct !== undefined ? { netApyPct: row.netApyPct, apyPct: row.netApyPct } : {}),
               ...(row.targetLeverage !== undefined ? { targetLeverage: row.targetLeverage } : {}),
               ...(loopBorrowApy(row) !== undefined ? { borrowApyPct: loopBorrowApy(row) } : {}),
+              ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
             }
           : row.borrowApyPct !== undefined
             ? {
                 // The Borrow page's figures: its APY and the green "+X%" of the collateral risk premium.
                 borrowApyPct: row.borrowApyPct,
                 ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+                ...(row.riskPremiumMinPct !== undefined && row.riskPremiumMaxPct !== undefined
+                  ? { riskPremiumMinPct: row.riskPremiumMinPct, riskPremiumMaxPct: row.riskPremiumMaxPct }
+                  : {}),
               }
             : row.borrowAprPct !== undefined ? { borrowAprPct: row.borrowAprPct } : {}),
       // The list's TVL column: a Spoke's draw cap, a Hub asset's supplied.
@@ -562,7 +670,6 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
       ...(row.utilizationPct !== undefined ? { utilizationPct: Math.round(row.utilizationPct * 100) / 100 } : {}),
       ...(row.maxLeverage !== undefined ? { maxLeverage: row.maxLeverage } : {}),
     })),
-    providerData: [],
   }
 }
 

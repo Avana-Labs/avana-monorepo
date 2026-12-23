@@ -398,11 +398,11 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       label: t("Net APY"),
       value: pct(market.netApyAtMax),
     },
-    {
-      id: "feeType",
-      label: t("Swap fee"),
-      value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig),
-    },
+    // The pool's swap fee with its figure ("Volatile fee 0.30%"); left out when the hook does not report it, never the
+    // mode alone ("Swap fee: Volatile fee", R2#11).
+    ...(loopBaseFee(market.feeMode, detail.feeConfig) != null
+      ? [{ id: "feeType", label: t("Swap fee"), value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig) }]
+      : []),
   ]
 }
 

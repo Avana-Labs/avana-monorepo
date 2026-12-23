@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type Props = {
@@ -191,10 +192,11 @@ function InterestRateModelCardBody({
     {
       // Base rate is read off the anchored curve (its 0%-utilization value) so the
       // displayed base rate is consistent with the plotted curve + "Current" marker,
-      // rather than the slug-hashed param that has no relation to the paid APR.
+      // rather than the slug-hashed param that has no relation to the paid APR. An APY, as the chart and the page's
+      // Borrow APY quote it (R4#15: "5.31%" APR beside a 5.45% Borrow APY).
       id: "baseBorrowRate",
       label: "Base borrow rate",
-      value: formatPercent(curve.baseApr),
+      value: formatPercent(aprToApyPct(curve.baseApr)),
     },
   ] as const
 

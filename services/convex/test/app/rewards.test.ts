@@ -37,14 +37,15 @@ describe("quest points", () => {
     expect(total).toBeGreaterThanOrEqual((DEFAULT_REDEMPTION.pointsPerStep * DEFAULT_REDEMPTION.maxBps) / DEFAULT_REDEMPTION.bpsPerStep);
   });
 
-  test("a swap, a loop and an Umbrella stake each complete their quest", async () => {
+  test("a swap, a loop and an Umbrella stake each complete their quest, a loop its first loan too", async () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {
       for (const kind of ["swap", "loop", "stake", "swap"]) await awardQuestForIntent(ctx, WALLET, kind, 1_000);
     });
     const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET });
-    expect([...summary.completedQuests].sort()).toEqual(["connect-wallet", "first-loop", "first-swap", "stake-umbrella"]);
-    expect(summary.questPoints).toBe(25 + 125 + 300 + 200);
+    // A loop borrows its debt: it is the wallet's first loan too.
+    expect([...summary.completedQuests].sort()).toEqual(["connect-wallet", "first-borrow", "first-loop", "first-swap", "stake-umbrella"]);
+    expect(summary.questPoints).toBe(25 + 125 + 300 + 50 + 200);
   });
 });
 
@@ -63,7 +64,7 @@ describe("points leaderboard", () => {
     });
     const board = await t.query(api.wallet.rewards.leaderboard, { wallet: B });
     expect(board.rows.map((r) => [r.rank, r.wallet, r.points, r.quests])).toEqual([
-      [1, A, 325, 2],
+      [1, A, 375, 3],
       [2, C, 230, 2],
       [3, B, 150, 2],
     ]);

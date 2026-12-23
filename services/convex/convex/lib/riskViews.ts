@@ -7,6 +7,7 @@
 
 import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens } from "@avana/services-common/views";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
+import { riskPremiumApyPct } from "./pages.ts";
 import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
 
 /** The vault-token reserve's state on its Spoke: a depegged Stable or Correlated market is frozen (depeg = freeze). */
@@ -48,7 +49,15 @@ export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: rea
   };
 }
 
+/**
+ * Whether a debt reserve's price is a fixed $1.00: flagged fixed (GHO) and its oracle answering exactly $1. On Sepolia
+ * GHO is flagged but its source is Chainlink's GHO / USD feed ($0.99964181, the price health factors use), so the page
+ * said "Fixed" beside a $0.999642 price (23 Dec): it shows the oracle's price instead.
+ */
+export const isFixedDebtPrice = (reserve: Pick<SpokeReserveRow, "fixedPrice" | "debtPrice">) => reserve.fixedPrice && BigInt(reserve.debtPrice) === 100_000_000n;
+
 export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slice: HubAssetSpokeRow, asset: HubAssetRow, symbol: string): RiskParameters {
+  const fixed = isFixedDebtPrice(reserve);
   const room = capRoom(slice, asset.decimals);
   const capWhole = BigInt(slice.drawCap);
   const used = capWhole === MAX_SPOKE_CAP || capWhole === 0n ? null : Number(((BigInt(slice.owed) + BigInt(slice.deficit)) * 10_000n) / (capWhole * 10n ** BigInt(asset.decimals))) / 100;
@@ -57,13 +66,13 @@ export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slic
     kind: "asset",
     parameters: [
       { id: "borrowCapacity", label: "Borrow capacity", value: `${cap(slice.drawCap)} ${symbol}`, description: "This Spoke's draw cap on the Hub asset." },
-      { id: "oracle", label: "Oracle source", value: reserve.fixedPrice ? "Fixed price" : "Aave oracle", description: "Price of the debt asset used in health factors." },
+      { id: "oracle", label: "Oracle source", value: fixed ? "Fixed price" : "Aave oracle", description: "Price of the debt asset used in health factors." },
       { id: "drawCap", label: "Draw cap (this Spoke)", value: `${cap(slice.drawCap)} ${symbol}` },
       { id: "capUsed", label: "Cap used", value: used === null ? "—" : pct(used), description: "Owed plus reported deficit over the draw cap." },
       { id: "headroom", label: "Available to borrow", value: `${tokens(spokeHeadroom(slice, asset), asset.decimals).toLocaleString("en-US")} ${symbol}`, description: "The smaller of the cap room and the Hub's liquidity." },
       { id: "capRoom", label: "Cap room", value: room === null ? "Unlimited" : `${tokens(room, asset.decimals).toLocaleString("en-US")} ${symbol}` },
       { id: "deficit", label: "Reported deficit", value: `${tokens(slice.deficit, asset.decimals).toLocaleString("en-US")} ${symbol}` },
-      { id: "debtPrice", label: "Debt price", value: reserve.fixedPrice ? "Fixed" : `$${(Number(BigInt(reserve.debtPrice)) / 1e8).toFixed(4)}` },
+      { id: "debtPrice", label: "Debt price", value: fixed ? "Fixed" : `$${(Number(BigInt(reserve.debtPrice)) / 1e8).toFixed(4)}` },
       { id: "status", label: "Reserve", value: reserve.paused ? "Paused" : reserve.frozen ? "Frozen" : reserve.borrowable ? "Borrowable" : "Not borrowable" },
     ],
     updatedAt: Date.now(),
@@ -184,19 +193,21 @@ export function debtRiskAssessment(range: { min: number; max: number }, symbol: 
   };
 }
 
+type PremiumYieldInput = Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">;
+
 /**
- * The part of a Lend asset's supply rate paid by borrowers' collateral premiums, as an APY in basis points:
- * drawnRate × premium × (10⁴ − liquidityFee) / (added × 10⁴), the supply rate less its drawn-only part.
+ * The part of a Lend asset's supply APY paid by borrowers' collateral premiums, in basis points: the green "+X%" the
+ * Earn list and Key Statistics show (`riskPremiumApyPct`, the stored supply APY less its drawn-only part). It read the
+ * accrued `premium` before, $0 on Sepolia right after the borrowers' refresh, so the Risk Module said "0.00%" beside
+ * "+0.55%" (23 Dec).
  */
-export function lendPremiumYieldBps(a: Pick<HubAssetRow, "drawnRateRay" | "premium" | "added" | "liquidityFeeBps">): number {
-  const added = BigInt(a.added);
-  if (added === 0n) return 0;
-  const rate = (BigInt(a.drawnRateRay) * BigInt(a.premium) * (10_000n - BigInt(a.liquidityFeeBps))) / (added * 10_000n);
-  return Math.round(rayToApyPct(rate) * 100);
+export function lendPremiumYieldBps(a: PremiumYieldInput): number {
+  if (BigInt(a.added) === 0n) return 0;
+  return Math.round(riskPremiumApyPct(a) * 100);
 }
 
 /** A Lend asset page's premium card: the yield lenders earn above the base rate from borrowers' collateral premiums. */
-export function lendRiskAssessment(a: Pick<HubAssetRow, "drawnRateRay" | "premium" | "added" | "liquidityFeeBps">, symbol: string, risk?: PageRisk): RiskAssessment {
+export function lendRiskAssessment(a: PremiumYieldInput, symbol: string, risk?: PageRisk): RiskAssessment {
   const bps = lendPremiumYieldBps(a);
   const listed = risk ? factorRows(risk) : [];
   const lvl = listed.length > 0 ? worst(listed.map((x) => x.level)) : level(bps);

@@ -5,7 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/
 import { getAuthedWallet, requireSandboxWallet } from "./auth"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
-import { sessionStart as historyStart, starterSwapRow } from "./transactions"
+import { seededStakeAt, sessionStart as historyStart, starterSwapRow } from "./transactions"
 import { referralMilestones, sandboxInvitees, sandboxLeaderboard, sandboxReferralCode } from "./referralNetwork"
 import {
   SANDBOX_CLIENT_QUESTS,
@@ -231,7 +231,8 @@ export async function readPointsLedger(ctx: Pick<QueryCtx, "db">, wallet: string
     // The starter swap is shown in Activity without a stored row, so it is added here too: else "Make your first
     // swap" read not earned beside a filled swap in Activity.
     transactions: [
-      ...transactions.map((row) => ({ ...row, at: Math.min(row.at, Math.floor(row._creationTime)) })),
+      // A starter Umbrella stake counts from when Activity dates it (`seededStakeAt`), not from the session's start.
+      ...transactions.map((row) => ({ ...row, at: Math.min(seededStakeAt(row), Math.floor(row._creationTime)) })),
       ...(starterSwapAt > 0 ? [starterSwapRow(starterSwapAt)] : []),
     ],
     questAwards: questAwards.map((row) => ({ questId: row.questId, at: row.at })),

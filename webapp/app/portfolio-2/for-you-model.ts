@@ -28,6 +28,8 @@ export type ForYouOffer = {
   iconSymbols: readonly string[]
   /** Percent: supply APY (Lend), borrow APR (Borrow), Net APY at the quoted leverage (Loop). */
   ratePct: number
+  /** Borrow: what the collateral risk premium adds to `ratePct` (percentage points), the green "+X%" under it. */
+  premiumPct?: number
   tvlUsd: number
   held?: ForYouHeld
   /** Umbrella: the stake's own page, as the Hot markets rail links it. */

@@ -2,7 +2,11 @@ import { withLendFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
+
+/** A Borrow pool's tokens as its list, page and search name them (`formatBorrowPairLabel`: native ETH as WETH, R2#18). */
+const borrowPairSymbol = (symbol: string) => formatTokenDisplaySymbol(normalizeBorrowTokenSymbol(symbol))
 
 /**
  * Each market kind as a hot-market candidate, from the two places the app holds markets: the product sessions (the
@@ -76,7 +80,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           product: "borrow",
           name:
             symbols.length >= 2
-              ? pairName(symbols.map(formatTokenDisplaySymbol))
+              ? pairName(symbols.map(borrowPairSymbol))
               : compactPairLabel(row.name?.trim() || row.symbol || row.slug),
           apyPct: finite(row.supplyApyPct) ?? 0,
           tvlUsd: row.tvlUsd,
@@ -138,7 +142,7 @@ export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor):
   return {
     id: pool.id,
     product: "borrow",
-    name: symbols.length >= 2 ? pairName(symbols.map(formatTokenDisplaySymbol)) : compactPairLabel(pool.name),
+    name: symbols.length >= 2 ? pairName(symbols.map(borrowPairSymbol)) : compactPairLabel(pool.name),
     apyPct: pool.aprMax,
     tvlUsd: pool.tvlUsd,
     active: true,

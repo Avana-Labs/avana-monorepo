@@ -155,7 +155,10 @@ export type LoopMarketRow = {
   apyLabel: string
   /** The leverage `apy` is quoted at ("2.61×"). */
   apyLeverage?: string
+  /** The Leverage column's text ("2.61×"). */
   partnerRewards?: string
+  /** The Leverage column's figure as a number (2.61), what the column sorts on. */
+  leverage?: number
   points?: string
   availablePrimary?: string
   availableSecondary?: string

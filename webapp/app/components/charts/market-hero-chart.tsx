@@ -211,7 +211,9 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  const deltaText = deltaPct == null
+  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18, 23 Dec 2026).
+  const pointsDelta = feed.valueFormat === "percent"
+  const deltaText = deltaPct == null || pointsDelta
     ? formatDeltaAbs(deltaAbs)
     : `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
 
@@ -303,6 +305,7 @@ export function MarketHeroChart({
         tone={chartTone ?? (scrub ? tone : rangeTone)}
         formatValue={formatValue}
         formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
+        valueCeiling={pointsDelta ? 100 : undefined}
         onScrubChange={setScrub}
         showAxes={showAxes}
         footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
@@ -376,6 +379,8 @@ function ChartMetricSelector({
           <button
             key={tab}
             type="button"
+            // Which line the chart draws, for screen readers too (R2#19).
+            aria-pressed={active}
             onClick={() => onTabChange?.(tab)}
             className={cn(
               CHART_TAB_CLASS,

@@ -77,7 +77,8 @@ describe("Ask AI answers from the wallet's own position read (17 Dec run)", () =
     const loop = { pair: "Smart · USDC / USDT", collateralUsd: 1_500, debtUsd: 49.98, debtSymbol: "GHO", healthFactor: 27.01 }
     const looped: SandboxSnapshot = { ...wallet, netValueUsd: 2_238.1, loops: [loop] }
     expect(sandboxPositionRisk(looped).engine.borrow).toMatchObject({ collateralValueUsd: 1_500, totalBorrowedUsd: 49.98 })
-    expect(sandboxPortfolio(looped).totals.borrowNetValueUsd).toBe(1_450.02)
+    // Its equity is the Loop part, as on the Portfolio, never Borrow's too (23 Dec deep dive).
+    expect(sandboxPortfolio(looped).totals).toMatchObject({ borrowNetValueUsd: 0, loopNetValueUsd: 1_450.02 })
     expect(sandboxStress(looped, [{ symbol: "ETH", change: -0.2 }]).stress.positions).toHaveLength(1)
     // The Sandbox keeps loops beside its Borrow accounts, so there both count.
     expect(sandboxPositionRisk({ ...looped, source: "sandbox" }).engine.borrow.collateralValueUsd).toBe(3_000)

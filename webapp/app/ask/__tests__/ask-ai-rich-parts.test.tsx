@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // Rich parts now come from the separate `messageParts` query, not embedded in
 // the streamed messages. partsMock feeds that query (and harmlessly also the
@@ -26,8 +26,11 @@ vi.mock("@convex-dev/agent/react", () => ({
 
 import { AskAIPageClient } from "../ask-ai-page-client"
 
+// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
+  window.sessionStorage.clear()
   messagesMock.mockReset()
   partsMock.mockReset()
   partsMock.mockReturnValue([])

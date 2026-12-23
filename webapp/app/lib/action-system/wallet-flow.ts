@@ -25,8 +25,7 @@ export type WalletFlow = {
  * Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows.
  */
 export function tokenFigure(amount: number, symbol: string): string {
-  if (Number.isFinite(amount) && amount >= 0.01)
-    return `${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${symbol}`
+  // One token formatter for the whole app: formatActionAmount (two decimals in the viewer's digits, dust kept).
   return formatActionAmount(amount, symbol, 6)
 }
 

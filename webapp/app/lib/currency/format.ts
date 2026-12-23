@@ -54,13 +54,13 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   const abs = Math.abs(value)
   const sign = value < 0 ? "-" : ""
   const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-  if (!getCompactNumbers() && abs >= 1_000) return `${sign}${ctx.symbol}${formatNumber(abs, { maximumFractionDigits: 0 })}`
-  const unit = compactUnit(abs, 1)
+  const unit = getCompactNumbers() ? compactUnit(abs, 1) : null
   if (unit) return `${sign}${ctx.symbol}${mantissa(abs / unit.divisor)}${unit.suffix}`
-  // Sub-$1000 always shows cents for decimal currencies ("$910.34", "$5.00"; JPY/KRW/etc. drop
-  // them), the same rule as formatCompactUsd/formatUsdExact.
+  // An amount that is not shortened always shows cents for decimal currencies ("$910.34", "$1,234,567.00"; JPY/KRW/etc.
+  // drop them), the same rule as formatCompactUsd/formatUsdExact.
   const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
-  if (Number(abs.toFixed(decimals)) === 0) return `${ctx.symbol}0`
+  // Zero reads "$0.00" like every other dollar amount, never a bare "$0" (22 Dec review).
+  if (Number(abs.toFixed(decimals)) === 0) return `${ctx.symbol}${formatNumber(0, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
   return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
 }
 
@@ -71,22 +71,27 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
  */
 export function formatTokenQuantity(value: number, symbol: string): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
-  if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
   const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  if (!getCompactNumbers()) return `${formatNumber(value, { maximumFractionDigits: 2 })} ${symbol}`
+  if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
+  // Two decimals, as every token amount ("11,714.10 USDC", never "11,714.1 USDC").
+  if (!getCompactNumbers()) return `${twoDp(value)} ${symbol}`
   const unit = compactUnit(value, 2)
   if (unit) return `${twoDp(value / unit.divisor)}${unit.suffix} ${symbol}`
-  return `${formatNumber(value, { maximumFractionDigits: 2 })} ${symbol}`
+  return `${twoDp(value)} ${symbol}`
 }
 
-/** A short token quantity for a narrow column: four significant digits, compact from 1,000 ("25K USDC", "1.235 WETH"). */
+/**
+ * A short token quantity for a narrow column: two decimals as every token amount, compact from 1,000 ("25.00K USDC",
+ * "5.20K EURC", "1.24 WETH"; 22 Dec review: "5.199K EURC" and "0.1182 WBTC").
+ */
 export function formatTokenQuantityShort(value: number, symbol: string): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
-  if (value > 0 && value < 0.0001) return `<0.0001 ${symbol}`
+  const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
   // The app's own K/M/B, never Intl's "5,198 k" beside "71,45K" (run 7, French): only the digits follow the locale.
-  const unit = compactUnit(Math.abs(value), 1)
-  if (unit) return `${formatNumber(value / unit.divisor, { maximumSignificantDigits: 4 })}${unit.suffix} ${symbol}`
-  return `${formatNumber(value, { maximumSignificantDigits: 4 })} ${symbol}`
+  const unit = compactUnit(Math.abs(value), 2)
+  if (unit) return `${twoDp(value / unit.divisor)}${unit.suffix} ${symbol}`
+  return `${twoDp(value)} ${symbol}`
 }
 
 /**

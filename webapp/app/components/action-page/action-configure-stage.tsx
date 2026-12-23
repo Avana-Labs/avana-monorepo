@@ -133,6 +133,8 @@ type ActionConfigureStageProps = {
    * disabled, before any wallet step. A translation key.
    */
   unavailableReason?: string | null
+  /** Whether the market may be unavailable is still loading (`useFrozenMarket`): the button holds, as for a quote. */
+  unavailablePending?: boolean
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
@@ -323,6 +325,7 @@ export function ActionConfigureStage({
   emptyReason,
   nextStep,
   unavailableReason,
+  unavailablePending,
   amountRequired,
   belowAmountSlot,
   networkCost,
@@ -416,7 +419,7 @@ export function ActionConfigureStage({
             ? STATUS_LINES.invalidAmount
             : null),
     needsAmount: !isValid && !amountEntered,
-    quoting: quotePending,
+    quoting: quotePending || Boolean(unavailablePending),
     risk: risky ? MAIN_BUTTON_LABELS.risky : null,
     action: {
       label: configureStage === "configure" ? actionVerbLabel(t(verb), shownPreview?.amountLabel) : primaryLabel,

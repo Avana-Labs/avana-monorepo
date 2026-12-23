@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
  * A saved chat, rendered by the page from fixture data (nothing is sent): a question with its image, and an answer
@@ -24,8 +24,11 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 
 import { AskAIPageClient, messageImageUrls, userImageUrls } from "../ask-ai-page-client"
 
+// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
+  window.sessionStorage.clear()
   messagesMock.mockReset()
   partsMock.mockReset()
   partsMock.mockReturnValue(NO_PARTS)

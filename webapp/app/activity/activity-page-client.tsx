@@ -171,8 +171,9 @@ export function ActivityPageClient() {
           value={tab}
           onChange={setTab}
           ariaLabel={t("Activity filters")}
-          listClassName={TAB_LIST_CLASS}
-          tabClassName={TAB_CLASS}
+          // Seven tabs fit a 375px phone whole, spread across it at 14px ("Umb…" was cut off, the strip scrolled).
+          listClassName={cn(TAB_LIST_CLASS, "max-sm:w-full max-sm:gap-2 max-sm:px-0")}
+          tabClassName={cn(TAB_CLASS, "max-sm:text-[14px]")}
         />
       </div>
       {tab === "rewards" ? (

@@ -265,7 +265,11 @@ export function ActionLeverageRuler({
       >
         {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
             thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
-        {labels.map((tick, index) => (
+        {labels.map((tick, index) =>
+          // No "0%" chip (R2#20): removing nothing is no choice. Its column stays, so the other marks keep their places.
+          tick === 0 && valueSuffix === "%" ? (
+            <span key={`${tick}-${index}`} aria-hidden />
+          ) : (
           <button
             type="button"
             key={`${tick}-${index}`}
@@ -280,7 +284,8 @@ export function ActionLeverageRuler({
           >
             {formatRulerTickLabel(tick, valueSuffix)}
           </button>
-        ))}
+          ),
+        )}
       </div>
       ) : null}
 

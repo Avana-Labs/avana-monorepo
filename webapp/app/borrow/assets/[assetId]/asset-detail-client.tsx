@@ -25,19 +25,19 @@ import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/tran
 import { cn } from "@/lib/utils"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { borrowApyFigures, borrowApyPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
-import { riskPremiumBpsOf } from "@/app/lib/borrow-detail"
+import { borrowApyPct, premiumApyRange, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { fixedDigits } from "@/app/lib/format"
 
 /**
  * The asset's borrow rate as the APY the app quotes everywhere (Loop's borrow cost included), from the base APR read:
- * the base rate, with the green "+X%" its collateral risk premium adds under it (`premiumBps`: the asset's premium, the
- * middle of its range when its pools differ). `exactAprPct` is the unrounded base APR (the rate model's), so the APY
- * is not compounded from the stat's two-decimal text (7.03% beside Loop's and the list's 7.02%, 22 Dec QA).
+ * the base rate, with the green "+X%" range its collaterals' risk premiums add under it (`premiumApyRange` over the
+ * Risk Module's lowest and highest premium, as the Borrowable list shows it). `exactAprPct` is the unrounded base APR
+ * (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the
+ * list's 7.02%, 22 Dec QA).
  */
 function borrowApyStat<T extends { label: string; value: string; riskPremiumLabel?: string }>(
   stat: T,
-  premiumBps: number | null,
+  risk: { premiumBps: number; premiumMaxBps?: number | null } | null | undefined,
   exactAprPct?: number,
 ): T {
   const aprPct =
@@ -45,15 +45,11 @@ function borrowApyStat<T extends { label: string; value: string; riskPremiumLabe
       ? exactAprPct
       : Number.parseFloat(stat.value.replace(/[^0-9.-]/g, ""))
   if (!Number.isFinite(aprPct)) return { ...stat, label: "Borrow APY" }
-  const rate =
-    premiumBps != null && premiumBps > 0
-      ? borrowApyFigures(aprPct * (1 + premiumBps / 10_000), (aprPct * premiumBps) / 10_000)
-      : { baseApyPct: borrowApyPct(aprPct), premiumApyPct: 0 }
-  const premium = riskPremiumLabel(rate.premiumApyPct)
+  const premium = risk ? riskPremiumRangeLabel(premiumApyRange(aprPct, [risk.premiumBps, risk.premiumMaxBps])) : null
   return {
     ...stat,
     label: "Borrow APY",
-    value: `${fixedDigits(rate.baseApyPct, 2)}%`,
+    value: `${fixedDigits(borrowApyPct(aprPct), 2)}%`,
     ...(premium ? { riskPremiumLabel: premium } : {}),
   }
 }
@@ -105,14 +101,20 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
     }
     return null
   }, [detail.row.spokeId, session?.state?.markets])
-  const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
+  // The asset's own parameters (23 Dec): its borrow cap, and the Hub's reserve factor from Key Statistics' source.
+  const about = withGovernanceParameterView(
+    detail.about,
+    detail.protocolParameters,
+    "asset",
+    detail.quickStats.filter((stat) => stat.id === "reserveFactor"),
+  )
   // A Borrow asset page is for borrowers: Available Liquidity, Borrow APY and Borrow capacity. The price is in Oracle
   // Configuration below; supply APY, rewards, reserve factor and the collateral parameters belong elsewhere.
   const borrowerDetail = React.useMemo(() => {
     const keep = new Set(["available", "borrowApy"])
     const stats = detail.quickStats
       .filter((stat) => keep.has(stat.id))
-      .map((stat) => (stat.id === "borrowApy" ? borrowApyStat(stat, riskPremiumBpsOf(detail.risk), detail.interestRateModel?.borrowAprPct) : stat))
+      .map((stat) => (stat.id === "borrowApy" ? borrowApyStat(stat, detail.risk, detail.interestRateModel?.borrowAprPct) : stat))
     const capacity = about.governanceParameters?.parameters.find((p) => p.id === "borrowCapacity")
     if (capacity?.value && capacity.value !== "—") {
       stats.push({ id: "borrowCapacity", label: "Borrow capacity", value: capacity.value })

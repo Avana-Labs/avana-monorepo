@@ -1,8 +1,9 @@
 import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { frontendFeeBps, frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import {
   formatActionApproxUsd,
   formatActionAmount,
@@ -49,6 +50,8 @@ function basePreviewFields(
     maxAmount?: number
     /** Q-409 action of the fee row: supply for a deposit, withdraw for a withdrawal. */
     feeAction: "supply" | "withdraw"
+    /** A withdrawal of more than is deposited: the button reads "Exceeds deposit". */
+    overDeposit?: boolean
   },
 ): Pick<
   ActionPreviewUi,
@@ -70,6 +73,7 @@ function basePreviewFields(
   | "walletSends"
   | "walletReceives"
   | "blockedReason"
+  | "blockedCta"
   | "validationErrors"
   | "warnings"
 > {
@@ -77,15 +81,30 @@ function basePreviewFields(
   const feeUsd = frontendFeeUsd(options.feeAction, options.amountUsd)
   // Under a cent the review reads "<0.0001 USDC" and "$0.00", and the fee rounds to nothing: no such action (F13).
   const dust = preview.allowed && options.amount > 0 && options.amountUsd < A_CENT
-  const blockedReason = dust ? DUST_AMOUNT : preview.allowed ? null : (preview.validationErrors[0] ?? "Action unavailable")
+  const overDeposit = Boolean(options.overDeposit) && !preview.allowed
+  const blockedReason = dust
+    ? DUST_AMOUNT
+    : preview.allowed
+      ? null
+      : overDeposit
+        ? OVER_DEPOSIT
+        : (preview.validationErrors[0] ?? "Action unavailable")
+  // The button's two words (R1#9, 23 Dec 2026): "Not available" and "Insufficient USDT" said neither what was wrong.
+  const blockedCta = dust ? STATUS_LINES.amountBelowMinimum : overDeposit ? STATUS_LINES.exceedsDeposit : null
   const fee = {
     symbol: options.symbol,
     amount: options.amountUsd > 0 ? (feeUsd * options.amount) / options.amountUsd : 0,
     usd: feeUsd,
   }
+  const allowed = preview.allowed && !dust
+  // A blocked amount moves nothing: no "You send" or "You receive" beside the reason ("You receive 59,940.00" over a
+  // 54,605.87 deposit). The fee row stays, as the amount's own.
+  const { walletSends, walletReceives, ...feeFields } = walletFlowUi(
+    options.feeAction === "supply" ? { sends: [moved], fees: [fee] } : { receives: [moved], fees: [fee] },
+  )
   return {
     quoteId: preview.intent.id,
-    allowed: preview.allowed && !dust,
+    allowed,
     amountLabel: formatActionAmount(options.amount, options.symbol, 4),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
@@ -97,9 +116,12 @@ function basePreviewFields(
     balanceValue: formatActionAmount(options.balanceAmount, options.symbol, 4),
     maxAmount: options.maxAmount ?? options.balanceAmount,
     // A deposit's fee goes on top of it; a withdrawal's comes out of what arrives (S7-45).
-    ...walletFlowUi(options.feeAction === "supply" ? { sends: [moved], fees: [fee] } : { receives: [moved], fees: [fee] }),
+    ...feeFields,
+    ...(allowed && walletSends ? { walletSends } : {}),
+    ...(allowed && walletReceives ? { walletReceives } : {}),
     blockedReason,
-    validationErrors: dust ? [DUST_AMOUNT] : preview.validationErrors,
+    ...(blockedCta ? { blockedCta } : {}),
+    validationErrors: dust ? [DUST_AMOUNT] : overDeposit ? [OVER_DEPOSIT] : preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
@@ -115,10 +137,21 @@ const YEAR_MS = 365 * 24 * 3600 * 1000
 
 const OVER_BALANCE = "The amount exceeds your wallet balance."
 
-/** The most a wallet can deposit: its balance less the fee, which is pulled on top. */
+/** A withdrawal of more than the deposit holds. */
+const OVER_DEPOSIT = "The amount exceeds your deposit."
+
+/**
+ * The most a wallet can deposit, the fee pulled on top: the amount whose deposit and fee add up to the balance,
+ * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10, 23 Dec 2026).
+ * A fee held at its dollar cap leaves balance − cap, which is then more.
+ */
 export function lendDepositMax(balance: number, priceUsd: number): number {
-  if (!(priceUsd > 0)) return balance
-  return Math.max(0, balance - frontendFeeUsd("supply", balance * priceUsd) / priceUsd)
+  if (!(priceUsd > 0) || !(balance > 0)) return Math.max(0, balance)
+  const feeTokens = (amount: number) => frontendFeeUsd("supply", amount * priceUsd) / priceUsd
+  const proportional = balance / (1 + frontendFeeBps("supply") / 10_000)
+  const capped = balance - feeTokens(balance)
+  const fits = capped + feeTokens(capped) <= balance * (1 + 1e-12)
+  return Math.max(0, fits ? Math.max(proportional, capped) : proportional)
 }
 
 export function mapLendDepositPreviewToActionUi(
@@ -223,6 +256,8 @@ export function mapLendWithdrawPreviewToActionUi(
     /** The market's preview total APY while nobody borrows its token, the figure the Earn table shows (S7-45). */
     accrualSinceMs?: number | null
     liveAccrual?: boolean
+    /** The market's Deposit APY (a fraction, rewards apart): what the interest earned grows at, as on Portfolio. */
+    supplyApy?: number
   },
 ): ActionPreviewUi {
   const beforeSupplied = preview.before.suppliedValueUsd
@@ -231,35 +266,34 @@ export function mapLendWithdrawPreviewToActionUi(
   // Nothing left supplied earns nothing: the row keeps the APY the supply had.
   const afterApy = afterSupplied > 0 ? preview.after.currentApy : beforeApy
   const apyChanges = formatActionRatioPercent(beforeApy) !== formatActionRatioPercent(afterApy)
-  const beforeEarned = preview.before.totalEarnedUsd
-  const afterEarned = preview.after.totalEarnedUsd
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
+  // Portfolio's Earned figure (R1#8, 23 Dec 2026): the interest the deposit has earned, rewards apart, in dollars, growing
+  // at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
+  const priceUsd =
+    options.assetPriceUsd && options.assetPriceUsd > 0
+      ? options.assetPriceUsd
+      : preview.before.suppliedAmount > 0
+        ? beforeSupplied / preview.before.suppliedAmount
+        : 0
+  const interest = preview.before.interestEarned
+  const earnedUsd = Number.isFinite(interest) && interest > 0 ? interest * priceUsd : 0
+  const earnApy = options.supplyApy ?? beforeApy
   // A base that already holds the accrued interest (the Sandbox engine accrues to now) ticks on from now; counting
   // from the supply time again doubled it ("Accrued earnings $41.65 -> $20.79" on a full withdraw).
-  const anchorMs = beforeEarned > 0 ? Date.now() : options.accrualSinceMs
+  const anchorMs = earnedUsd > 0 ? Date.now() : options.accrualSinceMs
+  // What the deposit has earned so far: the withdrawal leaves it as it is, so it reads once.
+  const earning = { baseUsd: earnedUsd, ratePerYearUsd: beforeSupplied * earnApy }
   const liveUsd =
-    options.liveAccrual && anchorMs != null
-      ? {
-          anchorMs,
-          before: {
-            baseUsd: beforeEarned,
-            ratePerYearUsd: beforeSupplied * beforeApy,
-          },
-          after: {
-            baseUsd: afterEarned,
-            ratePerYearUsd: afterSupplied * afterApy,
-          },
-          fractionDigits: 4,
-        }
-      : undefined
+    options.liveAccrual && anchorMs != null ? { anchorMs, before: earning, after: earning, fractionDigits: 2 } : undefined
 
   const accruedUsd =
-    beforeEarned +
+    earnedUsd +
     (liveUsd ? (Math.max(0, Date.now() - liveUsd.anchorMs) / YEAR_MS) * liveUsd.before.ratePerYearUsd : 0)
 
   return {
     ...basePreviewFields(preview, {
       feeAction: "withdraw",
+      overDeposit: options.amount > options.balanceAmount * (1 + 1e-9),
       symbol: options.symbol,
       amount: options.amount,
       marketLabel: options.marketLabel,
@@ -284,14 +318,7 @@ export function mapLendWithdrawPreviewToActionUi(
       suppliedRow("supplied-remaining", preview, options.symbol),
       ...(accruedUsd >= A_CENT
         ? details([
-            {
-              id: "earnings",
-              label: "Accrued earnings",
-              value: formatActionUsdBeforeAfter(beforeEarned, afterEarned),
-              before: formatActionUsd(beforeEarned),
-              after: formatActionUsd(afterEarned),
-              liveUsd,
-            },
+            { id: "earnings", label: "Interest earned", value: formatActionUsd(accruedUsd), liveUsd },
           ])
         : []),
     ],

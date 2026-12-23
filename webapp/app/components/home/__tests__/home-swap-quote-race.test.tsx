@@ -86,7 +86,7 @@ it("sends the server quote even when the local estimate lands after it", async (
   await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"), { timeout: 2_000 })
   // The local estimate of the same request lands late: it must not replace the server quote.
   await act(async () => landEstimate(estimate))
-  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500")
+  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500.00")
 
   fireEvent.click(review)
   const reviewStage = await screen.findByTestId("action-review-stage")

@@ -157,7 +157,7 @@ describe("For you", () => {
     state.borrow = borrowSession({ "pool-usdc-usdt": 1_000_000n })
     render(<ForYouSection />)
     expect(headline("lend")).toContain("USDC")
-    expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
+    expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000.00").replace("{symbol}", "USDC"))
     // The Borrow list's APY for a 4.40% APR (22 Dec review: the card quoted the APR beside Borrow's APY).
     expect(cardOf("borrow")).toHaveTextContent("4.50%")
     expect(cardOf("borrow")).toHaveTextContent("Your {pair} LP".replace("{pair}", "USDC/USDT"))

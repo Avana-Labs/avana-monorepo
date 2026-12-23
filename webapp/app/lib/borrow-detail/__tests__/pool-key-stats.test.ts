@@ -20,7 +20,7 @@ describe("Borrow pool Key Statistics", () => {
       "Fee APR (24h)",
       "Total Pledged",
       "Total Borrowed",
-      "Deposit capacity used",
+      "Pledge capacity used",
     ])
     expect(stats.slice(1).every((s) => Boolean(s.tooltip))).toBe(true)
     expect(stats.map((s) => s.value)).toEqual(["1.0001 USDC", "$2.4M", "12.35%", "$850.0K", "$310.0K", "42.50%"])

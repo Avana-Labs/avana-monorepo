@@ -8,7 +8,7 @@ import {
   totalDebtValueUsd6,
   type BorrowSystemState,
 } from "@/app/lib/borrow-system/model"
-import type { BorrowAssetVisual, BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
+import { premiumApyRange, type BorrowAssetVisual, type BorrowPoolRow, type BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { normalizeWeights } from "@/app/lib/prices/lp-token-price"
 import type { HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import { localAssetIconOrUndefined } from "@/app/lib/local-asset-icons"
@@ -202,16 +202,17 @@ export function selectBorrowableAssets(
       )
       const utilization =
         asset.snapshot.utilizationPct ?? (totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0)
-      // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the debt-weighted mean
-      // of its Spoke's markets' (by what each owes), as Aave V4 charges each borrower their own collateral's.
-      const spokeMarkets = asset.marketIds.map((id) => state.markets[id]).filter((entry) => entry?.listPremiumBps != null)
-      const spokeDebt = spokeMarkets.reduce((sum, entry) => sum + fixedToNumber(entry!.snapshot.totalBorrowedUsd6, 6), 0)
-      const premiumBps = market
-        ? market.listPremiumBps
-        : spokeDebt > 0
-          ? spokeMarkets.reduce((sum, entry) => sum + entry!.listPremiumBps! * fixedToNumber(entry!.snapshot.totalBorrowedUsd6, 6), 0) / spokeDebt
-          : undefined
+      // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the range across its
+      // Spoke's collaterals (`premiumApyRange`), as Aave V4 charges each borrower their own collateral's. A weighted
+      // mean (+1.37%) was a premium nobody pays beside the action's +1.48% (22 Dec QA).
+      const premiumBps = market?.listPremiumBps
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
+      const spokeRange = market
+        ? null
+        : premiumApyRange(
+            baseAprPct,
+            asset.marketIds.map((id) => state.markets[id]?.listPremiumBps),
+          )
 
       return {
         id: asset.id,
@@ -233,6 +234,7 @@ export function selectBorrowableAssets(
         contextLabel: asset.contextLabel,
         ...(asset.fixture ? { fixture: true } : {}),
         ...(premiumBps != null && Number.isFinite(premiumBps) ? { riskPremiumAprPct: (baseAprPct * premiumBps) / 10_000 } : {}),
+        ...(spokeRange ? { riskPremiumRange: spokeRange } : {}),
       }
     })
 }

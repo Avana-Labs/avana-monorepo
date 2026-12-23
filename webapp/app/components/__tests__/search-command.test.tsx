@@ -132,6 +132,83 @@ describe("SearchCommand keyboard navigation", () => {
     expect(await screen.findByText("Token 15")).toBeInTheDocument()
   })
 
+  it("quotes a pool's Max LTV and its page's Available to borrow, and lists every match under its true count", async () => {
+    const visual = { symbol: "GHO", shortLabel: "GH", bgClass: "", textClass: "" }
+    const pool = (id: string, availableToBorrowUsd?: number) => ({
+      id,
+      name: "WETH / USDC",
+      venue: "Uniswap v3",
+      feeTier: "0.05%",
+      tvlUsd: 1,
+      spoke: "s",
+      spokeLabel: "S",
+      dexId: "u",
+      dexLabel: "U",
+      ltv: 80,
+      dexes: [],
+      borrowableTokens: [],
+      aprMin: 1,
+      aprMax: 1,
+      availableUsd: 9_000_000,
+      riskPremiumBps: 0,
+      visuals: [visual, visual],
+      constituents: [],
+      collateralExampleUsd: 0,
+      trendUp: true,
+      ...(availableToBorrowUsd !== undefined ? { availableToBorrowUsd } : {}),
+    })
+    const assets = Array.from({ length: 17 }, (_, index) => ({
+      id: `spoke-${index}:gho`,
+      spokeId: `spoke-${index}`,
+      symbol: "GHO",
+      name: `GHO ${index}`,
+      subtitle: "ethereum",
+      borrowApr: 5,
+      totalBorrowedUsd: 1,
+      utilization: 0.5,
+      availableUsd: 1000 + index,
+      hasWalletBalance: false,
+      visual,
+      trendUp: true,
+      category: "stable",
+    }))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ pools: [pool("p1", 1234), pool("p2")], assets, lendMarkets: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    // The pool page's figure, and none where the bands could not say (never the Spoke's $9M cap).
+    const subtitles = (await screen.findAllByText(/0\.05% pool fee/)).map((node) => node.textContent)
+    expect(subtitles[0]).toMatch(/^\$1(,234|\.2K)\S* available \/ 0\.05% pool fee/)
+    expect(subtitles[1]).toBe("0.05% pool fee / Uniswap v3")
+    expect(screen.getAllByText("80% Max LTV")).toHaveLength(2)
+    const { fireEvent } = await import("@testing-library/react")
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "gho" } })
+    // All 17 under a badge of 17 (R4#9: 12 of 17), with no Hub id ("ethereum") in the line (R5#7).
+    expect(await screen.findByText("GHO 16")).toBeInTheDocument()
+    const section = screen.getByText("Assets to borrow").parentElement!
+    expect(section.textContent).toContain("17")
+    expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("GHO "))).toHaveLength(17)
+    expect(screen.getByRole("listbox").textContent).not.toContain("ethereum")
+  })
+
+  // R5#4: globals.css keeps the header live under the scrim of `[data-search-dialog]`; a search trigger is told from the
+  // rest of the header by its wrapper. (jsdom does not run Radix's press-outside listener: checked in the browser.)
+  it("marks its dialog and its trigger for the header's one-press rule", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })))
+    const { container } = render(<SearchCommand initialOpen />)
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-search-dialog")
+    expect(container.querySelector("[data-search-trigger] button")).not.toBeNull()
+  })
+
   it("opens straight on its results, never on 'Loading results', once the page read the index while idle", async () => {
     vi.resetModules()
     const fetchMock = vi.fn(

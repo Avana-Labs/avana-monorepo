@@ -2,7 +2,9 @@ import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { networkModeOfMarketSlug } from "@/app/lib/network-mode/modes"
+import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration-server"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app/lib/lend-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -15,6 +17,30 @@ import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
   params: Promise<{ marketId: string }>
+}
+
+/** A token key for matching a market address to a symbol: lower case, letters and digits, WETH read as ETH. */
+function tokenKey(value: string): string {
+  const key = value.toLowerCase().replace(/[^a-z0-9]/g, "")
+  return key === "weth" ? "eth" : key
+}
+
+/**
+ * This network's Earn market for an address with no chain prefix that it does not have (a Sandbox slug such as "gho"
+ * opened on Sepolia): the market of the same token, the first listed when two Hubs lend it. Null when none.
+ */
+async function equivalentLendMarketSlug(routeId: string): Promise<string | null> {
+  let slug = routeId
+  try {
+    slug = decodeURIComponent(routeId)
+  } catch {
+    // A malformed escape: the address is read as given.
+  }
+  if (networkModeOfMarketSlug(slug)) return null
+  const key = tokenKey(slug)
+  if (!key) return null
+  const markets = await fetchLendMarketSnapshots()
+  return markets.find((market) => market.slug !== slug && tokenKey(market.symbol ?? "") === key)?.slug ?? null
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -50,6 +76,9 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    // A Sandbox address on a chain ("/earn/assets/gho" on Sepolia): the same token's market on this network (R1#12).
+    const equivalent = await equivalentLendMarketSlug(marketId)
+    if (equivalent) redirect(`/earn/assets/${encodeURIComponent(equivalent)}`)
     notFound()
   }
   const detail = applyLendPreloadedOverlays(detailRaw, {

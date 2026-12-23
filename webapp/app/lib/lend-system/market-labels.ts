@@ -1,4 +1,5 @@
 import { CATEGORY_CHIPS, categorizeMarket } from "@/app/lib/markets/category"
+import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
 
 type LendMarketMeta = {
   /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
@@ -85,15 +86,20 @@ export type LpPoolLabel = { pair: string; detail: LpDetailText | null }
 
 const WEIGHTS = /^(\d{1,2}(?:\/\d{1,2})+)\s+/
 
-/** "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. */
+/**
+ * "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. The pair reads as the Borrow list, its pool page and search name it
+ * (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there (R2#18).
+ */
 function spacedPair(name: string): string {
   const bare = name.replace(/\s*\bLP$/i, "").trim()
   if (!bare.includes("/")) return bare
-  return bare
-    .split("/")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" / ")
+  return formatBorrowPairLabel({
+    name: bare
+      .split("/")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" / "),
+  })
 }
 
 const FEE = /\d+(?:\.\d+)?%/

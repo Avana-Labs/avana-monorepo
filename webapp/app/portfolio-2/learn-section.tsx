@@ -40,7 +40,7 @@ const LEARN_CARDS: readonly LearnCard[] = [
   },
   {
     title: "Ways to use Avana",
-    body: "Lend to earn yield, borrow against LP collateral, or swap tokens in one place.",
+    body: "Deposit to earn yield, borrow against LP collateral, or swap tokens in one place.",
     icon: Compass,
   },
 ]

@@ -72,7 +72,7 @@ describe("transaction-history helpers", () => {
       "0x1234567890abcdef1234567890abcdef12345678",
     )
     expect(rows[0]?.tokenSymbol).toBe("GHO")
-    expect(rows[0]?.tokenAmountLabel).toBe("1,200")
+    expect(rows[0]?.tokenAmountLabel).toBe("1,200.00")
     expect(rows[0]?.amountLabel).toBe("$1.2K")
     expect(rows[0]?.walletLabel).toBe("0x1234…5678")
   })
@@ -107,8 +107,8 @@ describe("transaction-history helpers", () => {
       nowMs: now,
     })
     expect(rows.map((row) => [row.kind, row.tokenAmountLabel, row.amountLabel, row.timeLabel])).toEqual([
-      ["cooldown", "40", "$39.92", "10m ago"],
-      ["stake", "100", "$99.80", "30m ago"],
+      ["cooldown", "40.00", "$39.92", "10m ago"],
+      ["stake", "100.00", "$99.80", "30m ago"],
     ])
     expect(rows[1]).toMatchObject({ tokenSymbol: "GHO", walletLabel: "0x1234…5678", txHash: "0xsandboxs1" })
   })
@@ -146,8 +146,8 @@ describe("transaction-history helpers", () => {
       nowMs: now,
     })
     expect(rows.map((row) => [row.kind, row.tokenAmountLabel, row.amountLabel])).toEqual([
-      ["claim", "0.5", "$0.50"],
-      ["stake", "1,000", "$1.0K"],
+      ["claim", "0.50", "$0.50"],
+      ["stake", "1,000.00", "$1.0K"],
     ])
   })
 

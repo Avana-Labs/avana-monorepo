@@ -212,7 +212,7 @@ export const FEED_PHRASES = [
   "Health factor is low",
   "Liquidation risk",
   "Rewards ready to redeem",
-  "From your Lend, Borrow and Loop activity",
+  "From your Earn, Borrow and Loop activity",
 ] as const
 type Phrase = (typeof FEED_PHRASES)[number]
 
@@ -474,7 +474,7 @@ function starterHistory(startAt: number): FeedItem[] {
       category: "rewards",
       kind: "rewards-ready",
       title: "Rewards ready to redeem" satisfies Phrase,
-      body: "From your Lend, Borrow and Loop activity" satisfies Phrase,
+      body: "From your Earn, Borrow and Loop activity" satisfies Phrase,
       href: "/rewards",
       createdAt: startAt - 3 * HOUR_MS,
       readByDefault: false,
@@ -763,6 +763,11 @@ export type DigestInputs = {
   lendRates: ReadonlyArray<{ symbol: string; slug: string; apyPct: number; prevApyPct: number | null }>
   previewUntil: number
   /**
+   * Each Loop market's headline Net APY (%) by its Multiply id, the figure the Loop list shows (`sandboxLoopMarkets` on
+   * the market snapshot). Unset or missing a market: its catalog estimate.
+   */
+  loopNetApyPct?: ReadonlyMap<string, number>
+  /**
    * Whether the wallet's available points reach one redemption step (services/convex lib/redemption.ts
    * `checkRewardsReady`). Unset: the item follows the history alone, as before.
    */
@@ -841,9 +846,12 @@ export function buildDigest(input: DigestInputs): Digest {
   }
   const held = new Set(input.holdings.filter((h) => h.valueUsd >= IDLE_MIN_USD).map((h) => h.symbol.toUpperCase()))
   const looped = new Set(input.loops.map((l) => l.slug))
+  // The Loop list's own figure (review 23 Dec: "Loop USDC/GHO up to 11.05%" beside the list's 20.81%).
+  const loopApyPct = (m: (typeof MULTIPLY_MARKET_CATALOG)[number]) =>
+    input.loopNetApyPct?.get(m.id) ?? m.economics.estimatedMaxApy * 100
   const loopFit = MULTIPLY_MARKET_CATALOG.filter(
     (m) => held.has(m.collateralAsset.symbol.toUpperCase()) && !looped.has(m.id) && m.ui.status === "active",
-  ).sort((a, b) => b.economics.estimatedMaxApy - a.economics.estimatedMaxApy)[0]
+  ).sort((a, b) => loopApyPct(b) - loopApyPct(a))[0]
   if (loopFit) {
     watch.push({
       id: `loop-fit:${loopFit.id}`,
@@ -852,8 +860,7 @@ export function buildDigest(input: DigestInputs): Digest {
       subject: `${loopFit.collateralAsset.symbol}/${loopFit.borrowAsset.symbol}`,
       href: sandboxLoopMarketHref(loopFit.id, loopFit.borrowAsset.symbol),
       at: now,
-      // The catalog keeps rates as fractions.
-      ratePct: loopFit.economics.estimatedMaxApy * 100,
+      ratePct: loopApyPct(loopFit),
     })
   }
 
@@ -941,6 +948,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     readPointsLedger(ctx, wallet, now),
   ])
   const open = positions.filter((p) => p.status === "open")
+  const loopNetApyPct = await readLoopNetApyPct()
   const lendRates = await Promise.all(
     lendMarkets.map(async (m) => {
       const rows = await ctx.db
@@ -1016,9 +1024,31 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     holdings,
     lendRates,
     previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
+    loopNetApyPct,
     rewardsRedeemable:
       points.sinceMs !== null &&
       redeemableSteps(points.summary.availablePoints, points.summary.activeRedemptions.reduce((sum, r) => sum + r.bps, 0), SANDBOX_REDEMPTION) > 0,
+  }
+}
+
+/**
+ * Each Loop market's headline Net APY (%), read the way the Loop list reads it: the market snapshot through
+ * `sandboxLoopMarkets`. Null when the snapshot cannot be read: the digest then quotes the catalog's estimate.
+ */
+async function readLoopNetApyPct(): Promise<ReadonlyMap<string, number> | undefined> {
+  try {
+    const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }] = await Promise.all([
+      import("@sandbox/app/lib/sandbox-data/snapshot-resolver"),
+      import("@/app/lib/sandbox-mode/loop-markets"),
+    ])
+    const rows = await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")
+    return new Map(
+      sandboxLoopMarkets(Array.isArray(rows) ? rows : [])
+        .filter((market) => Number.isFinite(market.netApyAtMax))
+        .map((market) => [market.poolSlug, market.netApyAtMax * 100] as const),
+    )
+  } catch {
+    return undefined
   }
 }
 

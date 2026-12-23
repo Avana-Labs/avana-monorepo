@@ -106,7 +106,16 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(portfolio).toMatchObject({
       simulated: true,
       dataSource: "sandbox",
-      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 17_300 },
+      // Borrow is the pledged LP less its debt; the loop's equity is Loop's own part (23 Dec deep dive).
+      totals: {
+        lendNetValueUsd: 7_300,
+        liquidNetValueUsd: 2_000,
+        borrowCollateralUsd: 8_000,
+        borrowDebtUsd: 3_000,
+        borrowNetValueUsd: 5_000,
+        loopNetValueUsd: 3_000,
+        netValueUsd: 17_300,
+      },
     })
     expect(portfolio.walletRequired).toBeUndefined()
     expect(portfolio.borrow).toEqual([
@@ -123,6 +132,10 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
         totalBorrowedUsd: 4_000,
         borrowCapacityUsd: 5_500,
         collateralValueUsd: 12_000,
+        // Named apart: Borrow's pledged LP and debt, and the loop's equity.
+        borrowCollateralUsd: 8_000,
+        borrowDebtUsd: 3_000,
+        loopEquityUsd: 3_000,
         currentLtv: 4_000 / 12_000,
       },
     })
@@ -181,5 +194,46 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
       walletRequired: true,
       message: expect.any(String),
     })
+  })
+})
+
+// 23 Dec deep dive: a Sepolia tab sends its pages' own market rows, so "what does it cost to borrow USDC" quotes the
+// Borrow list's APY and premium range, never the backend's bare APR.
+describe("Ask AI answers a chain market question from the tab's page rows", () => {
+  const PAGE_MARKETS = [
+    { kind: "borrow" as const, name: "USDC", slug: "s:usdc", spoke: "Sepolia Spoke", borrowApyPct: 5.45, riskPremiumMinPct: 0.55, riskPremiumMaxPct: 1.2 },
+    { kind: "earn" as const, name: "USDC", slug: "usdc", supplyApyPct: 2.84, riskPremiumPct: 0.5 },
+  ]
+
+  it("stores the rows on the turn and the market search answers from them", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:page-markets" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const turn = await guest.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "What does it cost to borrow USDC?",
+      clientRequestId: "page-markets",
+      pageMarkets: PAGE_MARKETS,
+    })
+    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ pageMarkets: PAGE_MARKETS })
+    await t.run((ctx) => ctx.db.patch(turn.turnId, { status: "running" }))
+    const answer = await t.query(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: "What does it cost to borrow USDC?" })
+    expect(answer).toMatchObject({ pageRows: true, dataSource: "onchain" })
+    expect((answer as { simulated?: unknown }).simulated).toBeUndefined()
+    expect((answer as { markets: unknown[] }).markets[0]).toMatchObject({ borrowApyPct: 5.45, riskPremiumMinPct: 0.55, riskPremiumMaxPct: 1.2 })
+  })
+
+  it("refuses page rows past their bounds", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:page-markets-bounds" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    await expect(
+      guest.mutation(api.askAI.enqueueTurn, {
+        threadId: thread.threadId,
+        prompt: "USDC rates",
+        clientRequestId: "page-markets-bounds",
+        pageMarkets: Array.from({ length: 41 }, () => PAGE_MARKETS[0]!),
+      }),
+    ).rejects.toThrow(/too many rows/)
   })
 })

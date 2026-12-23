@@ -1,4 +1,7 @@
-const DECIMAL_INPUT_PATTERN = /^(?:\d+(?:\.\d*)?|\.\d+)$/
+import { getActiveLocale } from "@/app/lib/currency/active-rate"
+import { localeSeparators } from "@/app/lib/currency/locale-digits"
+
+const DECIMAL_INPUT_PATTERN =/^(?:\d+(?:\.\d*)?|\.\d+)$/
 
 // Cap the accepted magnitude far below 1e21, the point where Number.toFixed
 // switches to exponential notation ("1e+30") that downstream fixed-point
@@ -38,29 +41,58 @@ export function typedAmount(value: string, maxDecimals = 18): string {
 }
 
 /**
- * The amount field's text for a sanitized amount: the whole part grouped with commas (en-US, as every
- * amount in the app reads), the decimals exactly as typed, a trailing "." kept. "22232.5" → "22,232.5".
+ * The amount field's text for a sanitized amount, in the viewer's digits as every figure beside it: the whole part
+ * grouped ("22,232.5" in English, "22.232,5" in German, "22 232,5" in French, "1,23,456" in Hindi), the decimals
+ * exactly as typed, a trailing separator kept.
  */
-export function groupDecimalInput(value: string): string {
+export function groupDecimalInput(value: string, locale: string = getActiveLocale()): string {
   if (!value) return ""
+  // A figure that is already written out (a read-only "$1,234.00" or "1.234,56 GHO" from a formatter) stays as it is.
+  if (!/^\d*\.?\d*$/.test(value)) return value
+  const { decimal } = localeSeparators(locale)
   const [whole = "", ...rest] = value.split(".")
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-  return rest.length > 0 ? `${grouped}.${rest.join("")}` : grouped
+  // Leading zeros ("007") stay as typed; Intl would drop them.
+  const grouped = /^[1-9]\d*$/.test(whole) ? new Intl.NumberFormat(locale, { useGrouping: true }).format(BigInt(whole)) : whole
+  return rest.length > 0 ? `${grouped}${decimal}${rest.join("")}` : grouped
+}
+
+/** Whether a character of the amount field is a thousands separator in the viewer's digits (the caret skips them). */
+export function isAmountGroupChar(char: string | undefined, locale: string = getActiveLocale()): boolean {
+  if (!char) return false
+  const { group } = localeSeparators(locale)
+  return char === group || (/\s|\u00a0|\u202f/.test(group) && /\s|\u00a0|\u202f/.test(char))
 }
 
 /**
- * Reads the grouped field back into a sanitized amount. Commas in the field are its grouping and are
- * dropped, except a comma the user just typed: that is the decimal key of a comma-decimal keyboard
- * (de, fr, es…), so "1" + "," reads "1.".
+ * Reads the grouped field back into a sanitized amount ("22.232,5" in German → "22232.5"). Its thousands separators are
+ * dropped. A "," or "." the user just typed with no decimals yet is the decimal key, whatever the keyboard ("1" + ","
+ * reads "1." in English, "1" + "." reads "1." in German). A pasted "1234.56" in a comma-decimal language is read as
+ * written, since a "." there is never followed by a group of three; typing or deleting next to the field's own
+ * grouping ("22.232" + "5") never is.
  */
-export function readGroupedDecimalInput(next: string, previous: string): string {
+export function readGroupedDecimalInput(next: string, previous: string, locale: string = getActiveLocale()): string {
+  const { decimal } = localeSeparators(locale)
+  const DECIMAL = "\u0000"
   let text = next
   if (next.length === previous.length + 1) {
     let index = 0
     while (index < previous.length && next[index] === previous[index]) index += 1
-    if (next[index] === "," && !previous.includes(".")) text = `${next.slice(0, index)}.${next.slice(index + 1)}`
+    if ((next[index] === "," || next[index] === ".") && !previous.includes(decimal)) {
+      text = `${next.slice(0, index)}${DECIMAL}${next.slice(index + 1)}`
+    }
   }
-  return sanitizeDecimalInput(text.replace(/,/g, ""))
+  if (!text.includes(DECIMAL)) {
+    const pasted = next.length - previous.length > 1
+    if (pasted && decimal !== "." && !text.includes(decimal) && /^\d*\.\d{0,2}$|^\d*\.\d{4,}$/.test(text.trim())) {
+      // "1234.56" pasted into a German field: a decimal point, not a thousands separator.
+      text = text.replace(".", DECIMAL)
+    } else {
+      const at = text.indexOf(decimal)
+      if (at >= 0) text = `${text.slice(0, at)}${DECIMAL}${text.slice(at + 1)}`
+    }
+  }
+  const digits = [...text].filter((char) => char === DECIMAL || (!isAmountGroupChar(char, locale) && char !== ",")).join("")
+  return sanitizeDecimalInput(digits.replace(DECIMAL, "."))
 }
 
 // A non-negative decimal as String(number) or formatUnits writes it: "570.67", ".5", "5e-7", "1e+21".

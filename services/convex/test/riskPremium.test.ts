@@ -32,14 +32,33 @@ describe("Borrow asset premium", () => {
 
 describe("Lend premium yield", () => {
   const RAY = 10n ** 27n;
-  // 5 % drawn rate; 200 of premium debt on 1,000 added; 10 % liquidity fee → 0.05 × 0.2 × 0.9 = 0.9 % APR.
-  const asset = { drawnRateRay: ((5n * RAY) / 100n).toString(), premium: "200", added: "1000", liquidityFeeBps: 1_000 };
+  // 5 % drawn rate on 800 drawn and 200 of premium shares earning it, 1,000 added, 10 % liquidity fee: supply rate
+  // 0.05 × 1.0 × 0.9 = 4.5 %, drawn-only 0.05 × 0.8 × 0.9 = 3.6 %. No premium accrued yet (Sepolia after the refresh).
+  const drawnRateRay = (5n * RAY) / 100n;
+  const asset = { drawnRateRay: drawnRateRay.toString(), drawn: "800", premium: "0", added: "1000", liquidityFeeBps: 1_000, supplyRateRay: ((drawnRateRay * 45n) / 50n).toString() };
 
-  it("is the part of the supply rate paid by premium debt, as an APY", () => {
-    // APY of a 0.9 % continuous rate: e^0.009 − 1 ≈ 0.904 % → 90 bps.
-    expect(lendPremiumYieldBps(asset)).toBe(90);
+  it("is the green +X% of the Earn pages: the supply APY less its drawn-only part, not the accrued premium", () => {
+    // (e^0.045 − 1) − (e^0.036 − 1) ≈ 0.937 % → 94 bps.
+    expect(lendPremiumYieldBps(asset)).toBe(94);
     expect(lendPremiumYieldBps({ ...asset, added: "0" })).toBe(0);
-    expect(lendRiskAssessment(asset, "USDC")).toMatchObject({ premiumBps: 90, headline: "0.90% premium yield" });
+    expect(lendRiskAssessment(asset, "USDC")).toMatchObject({ premiumBps: 94, headline: "0.94% premium yield" });
+  });
+
+  it("matches riskPremiumApyPct on prod's Sepolia USDC row (+0.55%, the Risk Module said 0.00%)", async () => {
+    const { riskPremiumApyPct } = await import("../convex/lib/pages.ts");
+    const usdc = { drawnRateRay: "67864842459733908269832407", drawn: "7146658435995", premium: "17579491", added: "20276451601805", liquidityFeeBps: 0, supplyRateRay: "29270479739225847378914524" };
+    expect(lendPremiumYieldBps(usdc)).toBe(Math.round(riskPremiumApyPct(usdc) * 100));
+    expect(lendPremiumYieldBps(usdc)).toBe(55);
+  });
+});
+
+// Prod, 23 Dec: Sepolia's GHO debt reserves are flagged fixed but priced by Chainlink's GHO / USD feed at $0.99964181.
+describe("fixed debt price", () => {
+  it("is fixed only when flagged and its oracle answers exactly $1.00", async () => {
+    const { isFixedDebtPrice } = await import("../convex/lib/riskViews.ts");
+    expect(isFixedDebtPrice({ fixedPrice: true, debtPrice: "100000000" })).toBe(true);
+    expect(isFixedDebtPrice({ fixedPrice: true, debtPrice: "99964181" })).toBe(false);
+    expect(isFixedDebtPrice({ fixedPrice: false, debtPrice: "100000000" })).toBe(false);
   });
 });
 

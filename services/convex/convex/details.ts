@@ -6,7 +6,7 @@
 import type { QueryCtx } from "./_generated/server";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
+import { chainMarketKey, chainSlug, feeTierLabel, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
 import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
@@ -49,6 +49,12 @@ export function changeSourceLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** A pool's fee tier from its market's name ("univ4-USDC-GHO-100" → "0.01%"), null when the name carries none. */
+export function feeTierOfName(name: string): string | null {
+  const pips = /-(\d{2,7})$/.exec(name.trim());
+  return pips ? feeTierLabel(Number(pips[1])) : null;
+}
+
 export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, slug: string): Promise<ChangelogRow[]> {
   const page = pageKey(w, scope, slug);
   if (!page) return [];
@@ -63,7 +69,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   const explorer = explorerLinks(deployment?.explorerUrl);
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
   // A band's "Reserve status" rows come below, with the pair's other bands, each named by its band.
-  const observations: { id: string; parameter: string; current: string; previous: string; at: number; txHash: string; source: string; order: number; track?: string }[] = rows
+  const observations: { id: string; parameter: string; current: string; previous: string; at: number; txHash: string; source: string; order: number; track?: string; band?: string }[] = rows
     .filter((r) => !(market && r.parameter === "Reserve status"))
     .map((r) => ({
       // A row recorded before 23 Dec names a Lend Spoke's add cap "Supply cap"; the pages say Deposit.
@@ -75,9 +81,12 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   if (market) {
     const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
-    const dynamic = await Promise.all(["AaveSpoke.AddDynamicReserveConfig", "AaveSpoke.UpdateDynamicReserveConfig"].map((kind) =>
-      events(market.spoke, kind).filter((q) => q.eq(q.field("args.reserveId"), market.reserveId)).order("desc").take(50),
-    ));
+    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (23 Dec: 1,000 read per page).
+    const reserveEvents = (kind: string, reserveId: string, n: number) => ctx.db.query("ingestedLogs")
+      .withIndex("by_contract_event_reserve", (q) => q.eq("chainId", page.chainId).eq("address", market.spoke).eq("kind", kind).eq("args.reserveId", reserveId))
+      .order("desc")
+      .take(n);
+    const dynamic = await Promise.all(["AaveSpoke.AddDynamicReserveConfig", "AaveSpoke.UpdateDynamicReserveConfig"].map((kind) => reserveEvents(kind, market.reserveId, 50)));
     const current = new Set(observations.map((r) => `${r.txHash}:${r.parameter}:${r.current}`));
     const add = (r: (typeof dynamic)[number][number], parameter: string, value: number) => {
       if (!Number.isFinite(value)) return;
@@ -102,10 +111,15 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
     }
     // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all; 22 Dec: the old
     // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
-    // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs.
-    const configLogs = await events(market.spoke, "AaveSpoke.UpdateReserveConfig").order("desc").take(1_000);
-    for (const band of await pairBands(ctx, market)) {
+    // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
+    // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
+    // Frozen" rows read the same (23 Dec).
+    const bands = await pairBands(ctx, market);
+    const severalPools = new Set(bands.map((b) => b.pool.toLowerCase())).size > 1;
+    for (const band of bands) {
       const track = `${page.chainId}:${marketKey(band)}`;
+      const configLogs = await reserveEvents("AaveSpoke.UpdateReserveConfig", band.reserveId, 100);
+      const fee = severalPools ? feeTierOfName(band.name) : null;
       const stored = await ctx.db
         .query("parameterChanges")
         .withIndex("by_parameter", (q) => q.eq("chainId", page.chainId).eq("scope", "pool").eq("key", track).eq("parameter", "Reserve status"))
@@ -114,14 +128,14 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       const statuses = [
         ...stored.map((s) => ({ id: String(s._id), at: s.at, txHash: s.txHash, current: s.current, order: s._creationTime })),
         ...configLogs
-          .filter((l) => String(l.args.reserveId) === band.reserveId && !seen.has(l.txHash))
+          .filter((l) => !seen.has(l.txHash))
           .map((l) => ({ id: `${l.key}:status`, at: l.at, txHash: l.txHash, current: reserveFlags((l.args.config ?? {}) as Record<string, unknown>), order: l._creationTime })),
       ].sort((x, y) => x.at - y.at || x.order - y.order);
       let previous = "active";
       for (const s of statuses) {
         if (s.current === previous) continue;
         const parameter = band.kind === "full-range" ? "Full range" : "Custom range";
-        observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track });
+        observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });
         previous = s.current;
       }
     }
@@ -138,6 +152,9 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       previous,
       current: r.current,
       date: new Date(r.at).toISOString().slice(0, 10),
+      // The change's time (ms), so two changes of one day keep their order on the page.
+      at: r.at,
+      ...(r.band ? { band: r.band } : {}),
       source: changeSourceLabel(r.source),
       executor: "Governance",
       category: "Risk",

@@ -55,7 +55,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 
 type LoopRow = LoopPageData["rows"][number]
-type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
+type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
 /** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). Loop has no size
  * column, so it starts on Net APY. */
 type LoopPhoneFigure = "apy" | "leverage" | "utilization"
@@ -208,9 +208,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         case "asset":
           return a.asset.localeCompare(b.asset) * direction
         case "leverage":
-          return (numeric(a.partnerRewards) - numeric(b.partnerRewards)) * direction
-        case "borrowApy":
-          return (numeric(a.borrowApy) - numeric(b.borrowApy)) * direction
+          // The figure, not its text: a localized "2,61×" parsed as 2 (R6#15).
+          return ((a.leverage ?? numeric(a.partnerRewards)) - (b.leverage ?? numeric(b.partnerRewards))) * direction
         case "swapFeeApr":
           return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
         case "collateralFactor":

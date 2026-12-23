@@ -436,7 +436,8 @@ export function UmbrellaSidebar({
             {
               id: "umbrella-slashing",
               label: "Slashing risk",
-              value: "Covers deficits",
+              // A value, not a figure: metric rows translate labels only.
+              value: t("Covers deficits"),
               tooltip: "Your stake can lose value when Umbrella covers eligible deficits, including during cooldown.",
             },
           ]

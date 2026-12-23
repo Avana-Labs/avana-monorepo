@@ -3,6 +3,7 @@ import { ActionPageClient } from "@/app/components/action-page/action-page-clien
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { isValidAction, normalizeActionKind, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import { fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
@@ -56,7 +57,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   const title = ACTION_TITLES[product]?.[normalizeActionKind(product, kind)] ?? "Action"
   return buildSeoMetadata({
-    title,
+    // The tab in the viewer's language ("Einzahlung | Avana"); the description stays English for search engines.
+    title: await localizedTitle(title),
     description: `Complete your ${title.toLowerCase()} transaction on Avana.`,
     path: `/actions/${product}/${kind}`,
   })

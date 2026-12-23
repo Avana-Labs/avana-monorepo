@@ -11,6 +11,7 @@ import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session
 import { formatTokenQuantity } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
@@ -166,9 +167,14 @@ export function EarnTab({
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
                     <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
-                    <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
+                    // Earn's own APY cell: the rate, and under it the green "+X%" borrowers' risk premiums add to it.
+                    <AccountFigure
+                      key="apy"
+                      value={formatApy(inv.apyPct)}
+                      caption={depositPremium(lendSession.state.markets[marketId]?.riskPremiumApy)}
+                    />,
                     // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
-                    // counting up live (Josue, 22 Dec). The green line has no "today" word: it cut the line off.
+                    // counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt line ("+$4.11 today").
                     <AccountFigure
                       key="earned"
                       value={
@@ -186,11 +192,14 @@ export function EarnTab({
                       }
                       caption={
                         showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
-                          <LiveEarnedTodayUsd
-                            ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
-                            totalUsd={earned ?? 0}
-                            asOfMs={inv.interestAsOfMs}
-                          />
+                          <>
+                            <LiveEarnedTodayUsd
+                              ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                              totalUsd={earned ?? 0}
+                              asOfMs={inv.interestAsOfMs}
+                            />{" "}
+                            {t("today")}
+                          </>
                         ) : undefined
                       }
                     />,
@@ -256,6 +265,16 @@ export function EarnTab({
       </section>
     </div>
   )
+}
+
+/** The green "+X%" under a deposit's APY, as Earn's list shows it (`riskPremiumLabel`); none where nothing is added. */
+function depositPremium(riskPremiumApy: number | undefined) {
+  const label = riskPremiumLabel(riskPremiumApy == null ? null : riskPremiumApy * 100)
+  return label ? (
+    <span className="tabular-nums text-success" data-testid="risk-premium-label">
+      {label}
+    </span>
+  ) : undefined
 }
 
 export function EmptyList({ text }: { text: string }) {

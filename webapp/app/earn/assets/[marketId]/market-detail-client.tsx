@@ -22,6 +22,8 @@ import {
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
@@ -58,6 +60,8 @@ export function LendMarketDetailClient({ detail }: Props) {
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
   const marketId = detail.row.marketId
+  const isSandbox = useIsSandbox()
+  const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"
 
   // One price on the page: the live token price the table row and Key Statistics read, unrounded (parsing the
   // formatted Price stat would hand the oracle section a rounded figure).
@@ -115,7 +119,14 @@ export function LendMarketDetailClient({ detail }: Props) {
 
       <AboutNewsSection
         collateralRiskPct={collateralRiskPctOf(detail.risk)}
-        aboutTemplate={{ kind: "lend", name: detail.hero.name, symbol: detail.hero.symbol, chain: detail.hero.chain }}
+        aboutTemplate={{
+          // The About names the price source the Oracle section shows: a Sandbox token with no recorded mainnet feed is
+          // priced by Avana off chain, not by Aave V4's oracle (R1#13, TSLA).
+          kind: offChainPrice ? "lendOffChain" : "lend",
+          name: detail.hero.name,
+          symbol: detail.hero.symbol,
+          chain: detail.hero.chain,
+        }}
         afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} chain={detail.hero.chain} />}
         beforeGovernance={
           <DeferredDetailContent>

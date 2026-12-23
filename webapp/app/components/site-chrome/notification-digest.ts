@@ -19,7 +19,8 @@ export function fill(sentence: string, slots: Record<string, string>): string {
 }
 
 export const pct = (value: number) => `${fixedDigits(value, 2)}%`
-export const hf = (value: number) => value.toFixed(2)
+// A health factor in the viewer's digits ("1,85" in German), as every figure beside it.
+export const hf = (value: number) => fixedDigits(value, 2)
 
 /** The alert levels a position can take in Things to watch, safest first. */
 export const POSITION_ALERT_PRESETS = [
@@ -120,8 +121,8 @@ export function rateMoveLine(move: DigestItem, t: T): string {
         ? "{subject} borrow rate is up to {rate} (was {prev})."
         : "{subject} borrow rate is down to {rate} (was {prev})."
       : up
-        ? "{subject} supply rate is up to {rate} (was {prev})."
-        : "{subject} supply rate is down to {rate} (was {prev})."
+        ? "{subject} deposit rate is up to {rate} (was {prev})."
+        : "{subject} deposit rate is down to {rate} (was {prev})."
   return fill(t(key), { subject: move.subject, rate: pct(move.ratePct ?? 0), prev: pct(move.prevRatePct ?? 0) })
 }
 
@@ -228,8 +229,8 @@ export const DIGEST_PHRASES = [
   "{subject} is your best performer at {rate} APY.",
   "{subject} borrow rate is up to {rate} (was {prev}).",
   "{subject} borrow rate is down to {rate} (was {prev}).",
-  "{subject} supply rate is up to {rate} (was {prev}).",
-  "{subject} supply rate is down to {rate} (was {prev}).",
+  "{subject} deposit rate is up to {rate} (was {prev}).",
+  "{subject} deposit rate is down to {rate} (was {prev}).",
   "Close to liquidation",
   "{subject} is at {hf} health. Liquidation starts at 1.00.",
   "Deleverage",

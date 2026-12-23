@@ -166,7 +166,7 @@ describe("Available to pledge", () => {
     const table = within(screen.getByTestId("portfolio2-available-to-pledge")).getByRole("table")
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Pool",
-      "LTV",
+      "Max LTV",
       "Value",
       "Can borrow",
       "Quick actions",

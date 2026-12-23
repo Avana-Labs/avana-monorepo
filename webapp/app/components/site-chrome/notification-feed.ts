@@ -132,8 +132,10 @@ export function translateNotificationText(text: string, t: (key: string) => stri
       return t("Liquidation risk")
     case "Rewards ready to redeem":
       return t("Rewards ready to redeem")
+    // A row stored before the product was named Earn reads the same.
     case "From your Lend, Borrow and Loop activity":
-      return t("From your Lend, Borrow and Loop activity")
+    case "From your Earn, Borrow and Loop activity":
+      return t("From your Earn, Borrow and Loop activity")
     default:
       return text
   }

@@ -120,10 +120,52 @@ export const SWAP_ASSETS: SwapAsset[] = [
     minimumSwapAmount: 0.00001,
     maximumSwapAmount: 500,
   },
+  // Borrow assets the tokens above do not cover, so the Sandbox swaps every token Borrow lends (R2#15).
   {
-    // Multiply collateral (see multiply-system/catalog markets crv-crvusd, crvusd-usdt), surfaced in
-    // the dashboard "Available to loop" card. Metadata-only so the row resolves a real name/icon/price
-    // instead of "Unsupported asset"; not swap-routed (isSwapEnabled: false → adds no SWAP_PAIRS).
+    id: "dai",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "DAI",
+    name: "Dai Stablecoin",
+    decimals: 18,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: sandboxBaselinePriceUsd("DAI"),
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
+  },
+  {
+    id: "eurc",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "EURC",
+    name: "EURC",
+    decimals: 6,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: sandboxBaselinePriceUsd("EURC"),
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
+  },
+  {
+    id: "cbbtc",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "cbBTC",
+    name: "Coinbase BTC",
+    decimals: 8,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: sandboxBaselinePriceUsd("CBBTC"),
+    minimumSwapAmount: 1e-05,
+    maximumSwapAmount: 50,
+  },
+  {
+    // Multiply collateral (see multiply-system/catalog markets crv-crvusd, crvusd-usdt) and a Borrow asset: swap-routed
+    // like the other Borrow assets (R2#15).
     id: "crvusd",
     chainId: SWAP_CHAIN_ID,
     symbol: "crvUSD",
@@ -132,10 +174,10 @@ export const SWAP_ASSETS: SwapAsset[] = [
     assetType: "erc20",
     isNative: false,
     isLpToken: false,
-    isSwapEnabled: false,
+    isSwapEnabled: true,
     priceUsd: sandboxBaselinePriceUsd("CRVUSD"),
-    minimumSwapAmount: 0,
-    maximumSwapAmount: 0,
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
   },
   {
     // Multiply collateral surfaced by the wallet/product balance feed. Metadata-only so it

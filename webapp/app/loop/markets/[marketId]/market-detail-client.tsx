@@ -29,6 +29,7 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { chainName } from "@/app/lib/chains"
+import type { AboutCard } from "@/app/lib/borrow-detail/types"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -74,13 +75,24 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
   const marketId = detail.id
   // Static copy and the stats from the market row, through t().
   // The Loop copy over the LP pool's own about card (stats, history, governance parameters).
-  const about = React.useMemo(
-    () => ({
-      ...(detail.pool?.about ?? { stats: [], history: [] }),
+  const about = React.useMemo(() => {
+    const base: AboutCard = detail.pool?.about ?? { description: "", stats: [], history: [] }
+    const governance = base.governanceParameters
+    return {
+      ...base,
       description: loopAboutDescription(detail.market, t),
-    }),
-    [detail.market, detail.pool?.about, t],
-  )
+      // A loop borrows through its Loop Spoke, whose Draw cap the Debt section shows: the pool's own Borrow capacity
+      // ($10.00M beside a $16.03M Draw cap, R2#11) is not this loop's limit, so the page names one figure.
+      ...(governance && detail.debtSpoke
+        ? {
+            governanceParameters: {
+              ...governance,
+              parameters: governance.parameters.filter((parameter) => parameter.id !== "borrowCapacity"),
+            },
+          }
+        : {}),
+    }
+  }, [detail.debtSpoke, detail.market, detail.pool?.about, t])
   // Key Statistics read the page's own figures: "$3.33M", never "$3.3M" (Josue, 22 Dec).
   const exact = useExactCompact()
   const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, exact), [exact, detail, t])
@@ -182,6 +194,9 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
               // Key Statistics cover every band (Total Deposits $7.42M); this section shows one ($4.6M), so it says so,
               // as on the Borrow pool page. Every band carries the market's own Max LTV (73%).
               keyStatisticsAddBands
+              liquidationBonusRange={
+                about.governanceParameters?.parameters.find((parameter) => parameter.id === "liquidationPenalty")?.value
+              }
             />
             {detail.pool ? <RiskSection detail={detail.pool} /> : null}
           </>

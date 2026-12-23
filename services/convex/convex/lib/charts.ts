@@ -45,16 +45,19 @@ export function combineSources(kind: SeriesScopeKind, points: readonly StoredPoi
  * The day a scope's made-up history (seed/sepoliaHistory.ts, rows marked `seeded`) joins its real day buckets, when
  * that day's stored bucket is real: the bucket after the last seeded one. A daily bucket keeps the day's first sample,
  * so on a scope that became active during that day it holds the amount from before (a $1.5K pool that took $750K at
- * noon), and the line fell to near $0 for that one day between the seeded days and today (Fable, 22 Dec). Null when no
- * day is seeded or the join day has no real bucket.
+ * noon), and the line fell to near $0 for that one day between the seeded days and today (Fable, 22 Dec). The first
+ * real bucket need not follow the last seeded day: the 53 band markets listed on 21 Dec were seeded up to the chain's
+ * cutoff (2 Dec) and their first real day is 22 Dec, read at a block before their pledges ($0), so the join is the
+ * first real bucket after the last seeded one, however many days later (Opus deep dive, 23 Dec). Null when no day is
+ * seeded or no real bucket follows the seeded ones.
  */
 export function seededJoinDay(points: readonly (StoredPoint & { readonly seeded?: boolean })[]): number | null {
   let lastSeeded: number | null = null;
   for (const p of points) if (p.seeded === true && (lastSeeded === null || p.bucketStart > lastSeeded)) lastSeeded = p.bucketStart;
   if (lastSeeded === null) return null;
-  const join = lastSeeded + RESOLUTION_SECONDS.day;
-  const atJoin = points.filter((p) => p.bucketStart === join);
-  return atJoin.length > 0 && atJoin.every((p) => p.seeded !== true) ? join : null;
+  let join: number | null = null;
+  for (const p of points) if (p.seeded !== true && p.bucketStart > lastSeeded && (join === null || p.bucketStart < join)) join = p.bucketStart;
+  return join;
 }
 
 /** The values of the earliest bucket, or undefined when there is none. */

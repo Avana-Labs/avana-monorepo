@@ -31,7 +31,10 @@ type SupportCategory = {
 
 type Translate = (key: string) => string
 
-/** Built with literal `t("…")` keys so i18n parity extracts every support string. */
+/**
+ * Built with literal `t("…")` keys so i18n parity extracts every support string. The topics follow the app's own
+ * products and names (Earn, Borrow, Loop, Umbrella, Swap, Rewards, Sandbox; "Max LTV", "Avana fee"), 23 Dec review.
+ */
 function getSupportCategories(t: Translate): SupportCategory[] {
   return [
     {
@@ -44,7 +47,7 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           articles: [
             {
               title: t("Protocol overview"),
-              body: t("Avana is an LP-collateral lending protocol built around Aave v4's Hub-and-Spoke architecture."),
+              body: t("Avana is built on Aave V4's Hub and Spokes: deposit to earn, borrow against LP positions, loop and swap in one app."),
             },
             {
               title: t("Why it exists"),
@@ -55,20 +58,52 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           ],
         },
         {
-          value: "what-is-a-borrow-spoke",
-          label: t("What does the Borrow Spoke do?"),
+          value: "what-is-sandbox",
+          label: t("What is Sandbox?"),
           articles: [
             {
-              title: t("LP-specific underwriting"),
+              title: t("Sandbox"),
+              body: t("Sandbox is a practice copy of Avana with test balances. Every action works and no real money moves."),
+            },
+            {
+              title: t("Testnet"),
+              body: t("Sepolia is Ethereum's public testnet: connect a wallet and claim test tokens to try the same actions on chain."),
+            },
+          ],
+        },
+      ],
+    },
+    {
+      value: "earn-umbrella",
+      label: t("Earn & Umbrella"),
+      topics: [
+        {
+          value: "how-earn-works",
+          label: t("How does Earn work?"),
+          articles: [
+            {
+              title: t("Deposit APY"),
               body: t(
-                "Borrow Spokes value supported positions, monitor health, and route liquidation behavior for LP collateral.",
+                "Deposit an asset into the Hub to earn its Deposit APY, paid by borrowers. The green +X% under it is what their risk premiums add.",
               ),
             },
             {
-              title: t("Shared coordination"),
-              body: t(
-                "The Hub coordinates shared liquidity and debt accounting while the spoke handles the LP-specific logic.",
-              ),
+              title: t("Withdraw"),
+              body: t("Withdraw any time the Hub has the liquidity to pay it out."),
+            },
+          ],
+        },
+        {
+          value: "what-is-umbrella",
+          label: t("What is Umbrella?"),
+          articles: [
+            {
+              title: t("Staking reward"),
+              body: t("Stake in Umbrella to cover the Hub's bad debt and earn its staking reward."),
+            },
+            {
+              title: t("Cooldown"),
+              body: t("To unstake, start a cooldown. When it ends, withdraw within the window."),
             },
           ],
         },
@@ -84,15 +119,25 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           articles: [
             {
               title: t("Adjusted collateral value"),
-              body: t(
-                "Each approved LP position is valued independently, then collateral factors and pool-specific risk controls are applied.",
-              ),
+              body: t("Each pledged LP is valued on its own, then its Max LTV sets how much of that value you can borrow."),
             },
             {
-              title: t("Aggregated in the spoke"),
-              body: t(
-                "The spoke aggregates approved positions into borrowing capacity and the Hub enforces the result.",
-              ),
+              title: t("Safe max"),
+              body: t("Safe max stops at a health factor of 1.10, a little below Max LTV × the LP's value."),
+            },
+          ],
+        },
+        {
+          value: "borrow-apy",
+          label: t("What makes up my Borrow APY?"),
+          articles: [
+            {
+              title: t("Base APY"),
+              body: t("The base rate follows the Hub's utilization: the more is borrowed, the higher it goes."),
+            },
+            {
+              title: t("Risk premium"),
+              body: t("Your collateral adds a risk premium, the green +X% under the rate. Safer collateral pays less."),
             },
           ],
         },
@@ -106,8 +151,24 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             },
             {
               title: t("Risk settings"),
+              body: t("Max LTV and a market's other risk settings can also change the amount shown."),
+            },
+          ],
+        },
+        {
+          value: "multiple-positions",
+          label: t("Can one account use multiple LP positions?"),
+          articles: [
+            {
+              title: t("Multiple positions"),
               body: t(
-                "Collateral factors and market-specific risk settings can also change the amount shown in the interface.",
+                "Yes. A single account can combine supported LP positions so long as each position passes the protocol's checks.",
+              ),
+            },
+            {
+              title: t("Per-position risk"),
+              body: t(
+                "Each position is evaluated on its own terms before being included in the final borrowing capacity.",
               ),
             },
           ],
@@ -157,42 +218,54 @@ function getSupportCategories(t: Translate): SupportCategory[] {
       ],
     },
     {
-      value: "leverage-markets",
-      label: t("Leverage Markets"),
+      value: "loop",
+      label: t("Loop"),
       topics: [
         {
-          value: "how-leverage-works",
-          label: t("How do leverage markets work?"),
+          value: "how-loop-works",
+          label: t("How does Loop work?"),
           articles: [
             {
-              title: t("LP-backed exposure"),
-              body: t(
-                "Leverage markets let Avana support LP-backed borrowing and directional exposure in a more specialized workflow.",
-              ),
+              title: t("Leverage"),
+              body: t("Loop borrows against your position and adds the loan back to it in one transaction, up to the market's leverage."),
             },
             {
-              title: t("Position stacking"),
-              body: t(
-                "Borrowing capacity can be aggregated from multiple approved positions inside the same Borrow Spoke.",
-              ),
+              title: t("Net APY"),
+              body: t("Net APY is the collateral's yield at your leverage, less what the debt costs."),
+            },
+          ],
+        },
+      ],
+    },
+    {
+      value: "swap-rewards",
+      label: t("Swap & Rewards"),
+      topics: [
+        {
+          value: "how-swap-works",
+          label: t("How does Swap work?"),
+          articles: [
+            {
+              title: t("Price impact"),
+              body: t("The review shows the price impact and the least you will receive before you confirm."),
+            },
+            {
+              title: t("Avana fee"),
+              body: t("Each swap pays the Avana fee, shown before you confirm."),
             },
           ],
         },
         {
-          value: "multiple-positions",
-          label: t("Can one account use multiple LP positions?"),
+          value: "how-rewards-work",
+          label: t("How do Rewards work?"),
           articles: [
             {
-              title: t("Multiple positions"),
-              body: t(
-                "Yes. A single account can combine supported LP positions so long as each position passes the protocol's checks.",
-              ),
+              title: t("AVA points"),
+              body: t("Earn AVA from quests, from the Avana fee you pay (1 AVA per $1) and from each month as a member."),
             },
             {
-              title: t("Per-position risk"),
-              body: t(
-                "Each position is evaluated on its own terms before being included in the final borrowing capacity.",
-              ),
+              title: t("Redeem"),
+              body: t("Redeem AVA for a lower Avana fee for a set time."),
             },
           ],
         },
@@ -200,39 +273,35 @@ function getSupportCategories(t: Translate): SupportCategory[] {
     },
     {
       value: "fees-policy",
-      label: t("Fees & Interface Policy"),
+      label: t("Fees"),
       topics: [
         {
           value: "interface-fees",
-          label: t("Are interface fees fixed across all integrations?"),
+          label: t("What does Avana charge?"),
           articles: [
             {
-              title: t("Operational settings"),
+              title: t("Avana fee"),
               body: t(
-                "Exact fee rates, exemptions, and rollout status are operational settings and should be verified in the live interface.",
+                "Avana charges 10 bps (0.10%) of each action that moves value, shown before you confirm. A cooldown or a redemption pays none.",
               ),
             },
             {
-              title: t("Integration differences"),
-              body: t(
-                "Direct integrations or third-party frontends may follow different assumptions, so always verify the interface you are using.",
-              ),
+              title: t("Network fee"),
+              body: t("The network fee is separate: it pays for gas and goes to the network, not to Avana."),
             },
           ],
         },
         {
-          value: "protocol-economics",
-          label: t("What counts as protocol economics vs interface policy?"),
+          value: "fee-changes",
+          label: t("Can the fee change?"),
           articles: [
             {
-              title: t("Protocol layer"),
-              body: t("Core collateral valuation, debt controls, and liquidation pathways live at the protocol layer."),
+              title: t("Fee discount"),
+              body: t("Your time as a member and redeemed AVA lower the rate."),
             },
             {
-              title: t("Interface layer"),
-              body: t(
-                "The frontend can present policy, routing, and support flows differently from one integration to another.",
-              ),
+              title: t("Max fee"),
+              body: t("Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote."),
             },
           ],
         },

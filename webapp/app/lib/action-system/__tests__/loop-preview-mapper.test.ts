@@ -191,13 +191,13 @@ describe("loop preview mappers", () => {
     }
     // A new loop has no cash flow yet: no zero rows.
     expect(ui.metrics.map((row) => row.id)).not.toContain("swap-fees-earned")
-    expect(ui.amountUsdLabel).toBe("$10,000")
+    expect(ui.amountUsdLabel).toBe("$10,000.00")
     expect(ui.balanceLabel).toBe("Selected leverage")
     expect(ui.balanceValue).toBe("2.50×")
-    expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998")
+    expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998.00")
     // Capacity left = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling: borrowing power after.
     const power = ui.metrics.find((row) => row.id === "borrowing-power")
-    expect(power?.value).toBe("$9,000 → $7,500")
+    expect(power?.value).toBe("$9,000.00 → $7,500.00")
     // Less left to borrow is never green.
     expect(power?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00× → 2.50×")
@@ -205,9 +205,9 @@ describe("loop preview mappers", () => {
     // Each cost has its own row (S7-115): the platform fee the batch sends and the one-time execution cost.
     expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$0.75")
     expect(ui.platformFeeLabel).toBe("$15.00")
-    expect(ui.metrics.find((row) => row.id === "buying")?.value).toBe("7,499 USDT")
+    expect(ui.metrics.find((row) => row.id === "buying")?.value).toBe("7,499.00 USDT")
     expect(ui.metrics.find((row) => row.id === "price-difference")?.tone).toBe("default")
-    expect(ui.metrics.find((row) => row.id === "net-equity")?.value).toBe("$10,000 → $10,000")
+    expect(ui.metrics.find((row) => row.id === "net-equity")?.value).toBe("$10,000.00 → $10,000.00")
     expect(ui.risk).toBeNull()
   })
 

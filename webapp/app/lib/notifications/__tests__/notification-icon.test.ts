@@ -22,7 +22,7 @@ describe("resolveNotificationIcon", () => {
 
   it("shows the rewards token for Rewards", () => {
     expect(resolveNotificationIcon(row("tx", "rewards", "120 AVA"))).toEqual({ symbols: ["AVA"], badge: null })
-    expect(resolveNotificationIcon(row("rewards-ready", "rewards", "From your Lend, Borrow and Loop activity"))).toEqual({
+    expect(resolveNotificationIcon(row("rewards-ready", "rewards", "From your Earn, Borrow and Loop activity"))).toEqual({
       symbols: ["AVA"],
       badge: null,
     })

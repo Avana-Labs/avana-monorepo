@@ -22,6 +22,9 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
+  // An amount under a cent (DUST_AMOUNT) and an Earn withdrawal over the deposit (R1#9, 23 Dec 2026).
+  if (r === "amount too small") return { label: "Below minimum" }
+  if (r.includes("exceeds your deposit")) return { label: "Exceeds deposit" }
   if (r.includes("withdrawal window expired")) return { label: "Restart cooldown" }
   if (r.includes("start a new cooldown") || r.includes("complete cooldown before"))
     return { label: "Wait for cooldown" }

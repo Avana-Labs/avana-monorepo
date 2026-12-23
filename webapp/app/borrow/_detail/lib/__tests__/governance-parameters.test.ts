@@ -50,6 +50,34 @@ describe("risk parameter normalization", () => {
     expect(about.parameters.map((parameter) => parameter.value)).toEqual(["78.00%", "5.00% - 5.55%", "$120.0M", "$40.0M"])
   })
 
+  // 23 Dec: the Sandbox USDC borrow page listed Max LTV, Deposit capacity and Liquidation bonus, a collateral's.
+  it("lists a borrowable asset's own parameters on an asset page: borrow cap and reserve factor", () => {
+    const about = withGovernanceParameterView(
+      {
+        description: "x",
+        stats: [],
+        history: [],
+        governanceParameters: {
+          parameters: [
+            { id: "collateralFactor", label: "Collateral factor", value: "78.00%" },
+            { id: "depositCapacity", label: "Deposit capacity", value: "$120.0M" },
+            { id: "borrowCapacity", label: "Borrow capacity", value: "$40.0M" },
+          ],
+          changelog: [],
+        },
+      },
+      [],
+      "asset",
+      [{ id: "reserveFactor", label: "Reserve Factor", value: "10%" }],
+    )
+    expect(about.governanceParameters?.parameters.map((p) => [p.label, p.value])).toEqual([
+      ["Borrow capacity", "$40.0M"],
+      ["Reserve factor", "10%"],
+    ])
+    // A page normalizing it again keeps the asset's set.
+    expect(normalizeGovernanceParameters(about, "asset").parameters.map((p) => p.value)).toEqual(["$40.0M", "10%"])
+  })
+
   it("prefers the rich governance changelog over the thin history, uncapped", () => {
     const changelog = Array.from({ length: 14 }, (_, i) => ({
       id: `chg-${i}`,

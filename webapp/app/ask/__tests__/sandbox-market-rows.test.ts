@@ -110,12 +110,18 @@ describe("the Sandbox markets Ask AI is sent", () => {
     // Each at the figures the Borrow list draws for it.
     const state = mergeConvexMarketSnapshots(emptyBorrowSystemState("w", 0), list as never)
     const page = new Map(selectBorrowableAssets(state, "w").map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)]))
+    // No collateral named: the base APY and the range of premiums by collateral, the list's green "+min–max%".
+    const ranges = new Map(selectBorrowableAssets(state, "w").map((asset) => [asset.id, asset.riskPremiumRange]))
     for (const row of gho) {
       expect(row).not.toHaveProperty("borrowAprPct")
       expect(row.borrowApyPct).toBe(page.get(row.slug)!.apyPct)
-      expect(row.riskPremiumPct).toBe(page.get(row.slug)!.premiumApyPct)
-      expect(row.riskPremiumPct).toBeGreaterThan(0)
+      const range = ranges.get(row.slug)
+      // One "+X%" where every collateral pays the same, as `riskPremiumRangeLabel` writes it.
+      if (range && range.maxPct - range.minPct >= 0.005)
+        expect([row.riskPremiumMinPct, row.riskPremiumMaxPct]).toEqual([range.minPct, range.maxPct])
+      else expect(row.riskPremiumPct).toBe(range ? range.maxPct : page.get(row.slug)!.premiumApyPct)
     }
+    expect(gho.some((row) => (row.riskPremiumMaxPct ?? row.riskPremiumPct ?? 0) > 0)).toBe(true)
   })
 
   it("sends a backend from before the Loop figures the rows it takes", () => {
@@ -144,10 +150,11 @@ describe("the Market results card for Sandbox markets", () => {
       providerData: [],
     })!
     expect(card.columns).toEqual(["Market", "Rate", "Borrowed", "Draw cap", "Venue"])
+    // An APR saved before rows carried the APY reads as the APY the pages quote (3.63% APR = 3.70% APY). The Hub's
+    // Earn row is left out beside its Spokes: a GHO borrow card ended with "GHO 5.05% APY — Avana" (23 Dec deep dive).
     expect(card.rows!.map((row) => row.cells)).toEqual([
-      ["WBTC", "3.63% borrow", "$4.97M", "$7.16M", "Uniswap v3 Blue-Chip"],
-      ["WBTC", "2.58% APY", "$10.49M", "—", "Avana"],
-      ["cbBTC / WBTC", "3.94% borrow", "—", "—", "Uniswap v4 Loop Smart"],
+      ["WBTC", "3.70% APY", "$4.97M", "$7.16M", "Uniswap v3 Blue-Chip"],
+      ["cbBTC / WBTC", "4.02% borrow APY", "—", "—", "Uniswap v4 Loop Smart"],
     ])
   })
 

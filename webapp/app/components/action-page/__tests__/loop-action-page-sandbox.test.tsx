@@ -174,6 +174,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
     expect(row).toHaveTextContent("$40.20K")
-    expect(row).toHaveTextContent("$101.15K")
+    // Rounded, not cut (R1#10): $101,155-odd reads $101.16K.
+    expect(row).toHaveTextContent("$101.16K")
   })
 })

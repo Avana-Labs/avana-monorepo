@@ -15,6 +15,8 @@ export type PhoneAction = {
   href?: string
   onSelect?: () => void
   ariaLabel?: string
+  /** Shown but not available yet (Rewards' "Redeem at 1,000 AVA"). */
+  disabled?: boolean
 }
 
 /** Two wide buttons, each with its icon. */
@@ -90,6 +92,13 @@ function PhoneActionButton({
     </>
   )
   if (placeholder) return <span className={className}>{content}</span>
+  if (action.disabled) {
+    return (
+      <button type="button" disabled aria-label={action.ariaLabel ? t(action.ariaLabel) : undefined} className={className}>
+        {content}
+      </button>
+    )
+  }
   if (action.href) {
     return (
       <Link href={action.href} aria-label={action.ariaLabel ? t(action.ariaLabel) : undefined} className={className}>

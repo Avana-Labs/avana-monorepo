@@ -148,6 +148,14 @@ function MarketIcon({ symbols, size }: { symbols: readonly string[]; size: RowSi
   )
 }
 
+/** The rate each kind of market ranks by, as its own page names it: the rows mix four kinds of rate. */
+const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
+  loop: "Net APY",
+  borrow: "Fee APR",
+  umbrella: "Reward APR",
+  lend: "Deposit APY",
+}
+
 /**
  * One market: its icon, its name (the pair or token alone) over a muted caption (P34b: a Lend or Umbrella token's
  * price, a pool's or Loop's deposits), its trend, then its APY in brand cyan over the change across the trend (green up,
@@ -172,19 +180,22 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
         <div className="text-[14px] text-foreground" data-hot-market-name="">
           {market.name}
         </div>
-        {caption ? (
-          <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption.kind}>
-            {caption.kind === "stake"
-              ? t("Staking reward")
-              : caption.kind === "product"
-                ? caption.product === "loop"
-                  ? t("Loop")
-                  : t("Borrow")
-                : caption.kind === "price"
-                  ? price(caption.usd)
-                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
-          </div>
-        ) : null}
+        {/* What the rate is (a Loop's net APY, a pool's fee APR, Umbrella's reward APR, Earn's deposit APY), then the
+            market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+        <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption?.kind ?? "rate"}>
+          {[
+            t(HOT_MARKET_RATE_LABELS[market.product]),
+            caption?.kind === "price"
+              ? price(caption.usd)
+              : caption?.kind === "deposits"
+                ? market.product === "borrow"
+                  ? `${t("Pledged")} ${compact(caption.usd)}`
+                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
       </div>
       <span className="flex min-w-0 shrink justify-end overflow-hidden" data-hot-market-trend-box="">
         <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />

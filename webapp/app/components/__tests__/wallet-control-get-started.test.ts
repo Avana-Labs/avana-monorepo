@@ -25,9 +25,9 @@ describe("header wallet CTA", () => {
   })
 
   // Every state is as wide as its content, so no empty run sits between the header icons and the control; the cap is
-  // 136px on desktop and 124px on phones below 640px.
+  // 160px on desktop (Japanese "サンドボックス" fits) and 124px on phones below 640px.
   it("caps the wallet control's width without fixing it", () => {
-    expect(WALLET_TRIGGER_WIDTH).toEqual({ desktop: "max-w-[136px]", mobile: "max-w-[124px] sm:max-w-[136px]" })
+    expect(WALLET_TRIGGER_WIDTH).toEqual({ desktop: "max-w-[160px]", mobile: "max-w-[124px] sm:max-w-[160px]" })
   })
 
   it.each(["desktop", "mobile"] as const)("gives Connect, the connected wallet and the Sandbox chip that cap on %s", (size) => {

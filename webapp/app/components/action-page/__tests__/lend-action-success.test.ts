@@ -38,4 +38,13 @@ describe("lendDepositMax", () => {
     expect(max + frontendFeeUsd("supply", max)).toBeLessThanOrEqual(1_000)
     expect(max).toBeGreaterThan(998.9)
   })
+
+  it("fills the balance with the deposit and its fee, leaving no dust (R1#10)", () => {
+    // 25,000 USDC at 10 bps: 24,975.02 + its fee is the balance to the cent, not 24,975 + 24.98 leaving 0.03 behind.
+    const max = lendDepositMax(25_000, 1)
+    const total = max + frontendFeeUsd("supply", max)
+    expect(total).toBeLessThanOrEqual(25_000 + 1e-6)
+    expect(25_000 - total).toBeLessThan(0.005)
+    expect(max).toBeCloseTo(25_000 / 1.001, 6)
+  })
 })

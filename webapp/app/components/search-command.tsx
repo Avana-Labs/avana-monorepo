@@ -13,7 +13,7 @@ import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
-import { borrowApyFigures, formatBorrowPairLabel, formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowablePremiumLabel, formatBorrowPairLabel, formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { isSolanaSpoke } from "@sandbox/app/lib/solana-spokes"
 import { fixedDigits, formatApy } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
@@ -28,11 +28,11 @@ import {
 import type { LendMarket } from "@/app/lib/lend-system/model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
-import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
+import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import type { SearchIndex } from "@/app/lib/search/search-index-server"
+import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -95,7 +95,7 @@ function resultsFromIndex(
 function getSearchResults(
   formatCompactCurrency: (usd: number) => string,
   t: (key: string) => string,
-  hydratedPools: BorrowPoolRow[],
+  hydratedPools: SearchPoolRow[],
   hydratedAssets: BorrowableAsset[],
   lendMarkets: LendMarket[],
   loopMarkets: LoopMarket[] = [],
@@ -113,14 +113,15 @@ function getSearchResults(
     // Parts that are empty (a pool with no fee tier) are left out, so the line never shows "/ /". The figure comes
     // first: a phone's one-line sub-line cut off before it ("Uniswap v2 LPs / 0.30% pool fee / …").
     subtitle: [
-      `${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+      poolAvailableLabel(pool, formatCompactCurrency, t),
       pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier,
       pool.venue,
     ]
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Collateral pool",
-    metric: `${formatLtvPct(pool.ltv)} LTV`,
+    // The collateral factor under the name the pool page gives it (R5#8).
+    metric: `${formatLtvPct(pool.ltv)} ${t("Max LTV")}`,
     href: `/borrow/collateral/${pool.id}`,
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)
@@ -149,8 +150,9 @@ function getSearchResults(
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    // The figure first, so a phone's one-line sub-line keeps it.
-    subtitle: [`${formatCompactCurrency(asset.availableUsd)} ${t("available")}`, asset.symbol, spokeName(asset), asset.subtitle]
+    // The figure first, so a phone's one-line sub-line keeps it. The Hub's id ("ethereum", R5#7) is left out: the
+    // header's network switch already names the network.
+    subtitle: [`${formatCompactCurrency(asset.availableUsd)} ${t("available")}`, asset.symbol, spokeName(asset)]
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Borrow asset",
@@ -193,6 +195,20 @@ function getSearchResults(
   return [...poolResults, ...borrowResults, ...lendResults, ...loopResults]
 }
 
+/**
+ * A pool's "$X available": "Available to borrow" as its page's Collateral section opens on it (the index's
+ * `availableToBorrowUsd`). Left out when the bands could not say: the Spoke's borrow cap or pledged less borrowed
+ * read far above the page's figure (R5#1, R2#8).
+ */
+function poolAvailableLabel(
+  pool: SearchPoolRow,
+  formatCompactCurrency: (usd: number) => string,
+  t: (key: string) => string,
+): string | null {
+  const usd = pool.availableToBorrowUsd
+  return usd != null && Number.isFinite(usd) ? `${formatCompactCurrency(usd)} ${t("available")}` : null
+}
+
 /** A green "+X%" note, left out at no premium (the rows' `riskPremiumLabel`). */
 function premiumNote(addedPct: number | null | undefined): { metricNote?: string } {
   const label = riskPremiumLabel(addedPct)
@@ -202,7 +218,9 @@ function premiumNote(addedPct: number | null | undefined): { metricNote?: string
 /** A borrow asset's rate as its Borrow row shows it: the APY (`borrowApyFigures`) and the premium's "+X%". */
 function borrowMetric(asset: BorrowableAsset): { metric: string; metricNote?: string } {
   const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
-  return { metric: `${formatApy(rate.apyPct)} APY`, ...premiumNote(rate.premiumApyPct) }
+  // The list's own label: one collateral's "+X%", or the range across the Spoke's collaterals.
+  const premium = borrowablePremiumLabel(asset)
+  return { metric: `${formatApy(rate.apyPct)} APY`, ...(premium ? { metricNote: premium } : {}) }
 }
 
 /** A token's search visual with its real icon (initials only when the app has no icon for it). */
@@ -326,6 +344,8 @@ export function SearchCommand({
   const [open, setOpen] = useState(initialOpen)
   // One popup at a time: opening search closes the phone menu or a wallet panel in the same frame.
   const overlay = useOneOverlay(open, () => setOpen(false))
+  // Set when a press on the header closed search: the control pressed keeps the focus.
+  const headerPress = useRef(false)
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
   const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
@@ -402,10 +422,12 @@ export function SearchCommand({
   const resolvedResults = results ?? []
   const resultsPending = results === null
 
-  const groupedResults = useMemo<Array<[SearchResult["tab"], SearchResult[]]>>(() => {
+  // Each group with every row it matched (`total`, its badge): only the landing view shows the first few of each.
+  const groupedResults = useMemo<Array<[SearchResult["tab"], SearchResult[], number]>>(() => {
     const tabScoped = resolvedResults.filter((result) => activeTab === "all" || result.tab === activeTab)
     const ranked = rankResults(tabScoped, normalizedQuery)
-    const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : 12
+    // A tab or a query lists every match ("gho" read "Assets to borrow 12" of 17, R4#9); the landing view the top 4.
+    const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : Number.POSITIVE_INFINITY
     const tabs = ["pools", "borrow", "lend", "loops"] as const
     // With a query, the group holding the best match comes first, so Enter opens it ("gho" opened a USDC/USDT pool).
     const ordered = normalizedQuery
@@ -416,13 +438,10 @@ export function SearchCommand({
         })
       : tabs
     return ordered
-      .map(
-        (tab) =>
-          [tab, ranked.filter((result) => result.tab === tab).slice(0, groupLimit)] as [
-            SearchResult["tab"],
-            SearchResult[],
-          ],
-      )
+      .map((tab) => {
+        const matched = ranked.filter((result) => result.tab === tab)
+        return [tab, matched.slice(0, groupLimit), matched.length] as [SearchResult["tab"], SearchResult[], number]
+      })
       .filter(([, group]) => group.length > 0)
   }, [resolvedResults, activeTab, normalizedQuery])
 
@@ -495,21 +514,45 @@ export function SearchCommand({
 
   return (
     <>
-      <SearchTrigger
-        iconOnly={iconOnly}
-        tone={tone}
-        open={open}
-        onClick={() => {
-          void loadResults()
-          setOpen(true)
-        }}
-      />
+      {/* `contents`: the wrapper adds no box; it only tells a press on a search trigger from one elsewhere in the header. */}
+      <span data-search-trigger="" className="contents">
+        <SearchTrigger
+          iconOnly={iconOnly}
+          tone={tone}
+          open={open}
+          onClick={() => {
+            void loadResults()
+            setOpen(true)
+          }}
+        />
+      </span>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           // Opens as a plain dialog (Josue, 22 Dec: no growing-from-the-button animation on search).
           className={SEARCH_MODAL_CLASS}
-          onCloseAutoFocus={overlay.onCloseAutoFocus}
+          // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
+          // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
+          data-search-dialog=""
+          onPointerDownOutside={(event) => {
+            const target = event.target
+            if (!(target instanceof Element)) return
+            // A search trigger keeps the palette open.
+            if (target.closest("[data-search-trigger]")) {
+              event.preventDefault()
+              return
+            }
+            // Focus goes to the header control pressed, not back to the search trigger.
+            if (target.closest("[data-site-header]")) headerPress.current = true
+          }}
+          onCloseAutoFocus={(event) => {
+            if (headerPress.current) {
+              headerPress.current = false
+              event.preventDefault()
+              return
+            }
+            overlay.onCloseAutoFocus(event)
+          }}
           {...overlay.instantProps}
         >
           <DialogTitle className="sr-only">{t("Explore Avana")}</DialogTitle>
@@ -615,14 +658,19 @@ export function SearchCommand({
                   </div>
                 </section>
               ) : null}
-              {groupedResults.map(([tab, group]) => (
+              {groupedResults.map(([tab, group, total]) => {
+                const trending = showLanding && tab === groupedResults[0]?.[0]
+                return (
                 <section key={tab} className="pb-3.5">
                   <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
-                    {showLanding && tab === groupedResults[0]?.[0] ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
-                    <span>{showLanding && tab === groupedResults[0]?.[0] ? t("Trending") : t(SECTION_TITLES[tab])}</span>
-                    <span className="ml-auto rounded-full bg-field-bottom px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
-                      {group.length}
-                    </span>
+                    {trending ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
+                    <span>{trending ? t("Trending") : t(SECTION_TITLES[tab])}</span>
+                    {/* The group's true count, also where the landing view shows its first few; Trending is a pick, not a count. */}
+                    {trending ? null : (
+                      <span className="ml-auto rounded-full bg-field-bottom px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
+                        {total}
+                      </span>
+                    )}
                   </div>
                   <div className="space-y-0.5">
                     {group.map((result) => {
@@ -669,7 +717,8 @@ export function SearchCommand({
                     })}
                   </div>
                 </section>
-              ))}
+                )
+              })}
               </>
             ) : (
               <div className="px-5 py-12 text-center">

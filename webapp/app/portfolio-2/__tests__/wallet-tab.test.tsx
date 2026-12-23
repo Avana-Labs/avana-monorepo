@@ -318,7 +318,7 @@ describe("Portfolio 2 WalletTab", () => {
     // The LP table: no # column.
     expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Pool",
-      "LTV",
+      "Max LTV",
       "Risk premium",
       "Value",
       "Quick actions",
@@ -340,7 +340,7 @@ describe("Portfolio 2 WalletTab", () => {
     const pair = within(row).getByText("WETH / USDC")
     expect(pair.className).toContain("text-[15px]")
     // One line: where the rail leaves too little room it ends in an ellipsis, never under the next column.
-    expect(pair.className).toContain("truncate")
+    expect(pair.className).toContain("truncate")
     expect(within(row).getByText("v3 · Full range").parentElement!.className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")

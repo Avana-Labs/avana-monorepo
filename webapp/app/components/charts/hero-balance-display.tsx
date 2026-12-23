@@ -48,7 +48,7 @@ function HeroDeltaText({
         className={
           tone === "positive"
             ? "flex min-w-0 items-center gap-1 whitespace-nowrap text-brand"
-            : "flex min-w-0 items-center gap-1 whitespace-nowrap text-rose-500"
+            : "flex min-w-0 items-center gap-1 whitespace-nowrap text-danger"
         }
       >
         <span

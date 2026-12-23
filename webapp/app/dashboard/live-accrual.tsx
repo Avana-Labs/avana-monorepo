@@ -175,6 +175,9 @@ export function LiveAccruingUsd({
   return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
 }
 
+/** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000", 23 Dec review). */
+const TODAY_DIGITS = 2
+
 /**
  * What a position has earned since midnight, counting up live: the line under Portfolio's Earned figure, as the 24h
  * change sits under a token's Value (Josue, 22 Dec). `ratePerYearUsd` = supplied × APY. Never more than the position's
@@ -193,28 +196,23 @@ export function LiveEarnedTodayUsd({
   const today = useTodayUsd(ratePerYearUsd, totalUsd, asOfMs)
   return (
     <span className="whitespace-nowrap tabular-nums text-success">
-      ▲ +<LiveUsd value={today} fractionDigits={todayDigits(ratePerYearUsd)} />
+      ▲ +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />
     </span>
   )
 }
 
 /**
  * The interest a debt has added since midnight, counting up live: the line under Portfolio's Debt figure. A cost, so
- * it reads "+$0.0123" in the borrow APR's orange, with no up arrow. `ratePerYearUsd` = debt × borrow APR; `totalUsd`
+ * it reads "+$0.01" in the borrow APR's orange, with no up arrow. `ratePerYearUsd` = debt × borrow APR; `totalUsd`
  * is the debt's whole accrued interest, so a loan taken this morning counts only since then.
  */
 export function LiveOwedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
   const today = useTodayUsd(ratePerYearUsd, totalUsd)
   return (
     <span className="whitespace-nowrap tabular-nums text-orange-600 dark:text-orange-400">
-      +<LiveUsd value={today} fractionDigits={todayDigits(ratePerYearUsd)} />
+      +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />
     </span>
   )
-}
-
-/** A "today" line's decimals: four while it counts up, the usual two when nothing accrues ("+$0.00", not "+$0.0000"). */
-function todayDigits(ratePerYearUsd: number): number {
-  return ratePerYearUsd > 0 ? 4 : 2
 }
 
 /** Interest since midnight at `ratePerYearUsd`, never more than `totalUsd` (as of when it arrived) plus what has accrued since. */

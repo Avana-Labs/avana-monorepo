@@ -18,12 +18,13 @@ export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Co
  * The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the
  * connected wallet's avatar, short address and chevron, and the Sandbox's chip. Each state is as wide as its content,
  * so the control sits right after the header's icons with no empty run before it (a fixed 136px box left a short
- * "Sandbox" chip a gap away from Settings). 136px still holds the 20px avatar, a 13px "0x1234…abcd" and the chevron,
- * and a longer label truncates; the phone header, whose 320px screens have less room, caps it at 124px below 640px.
+ * "Sandbox" chip a gap away from Settings). 160px holds the 20px avatar, a 13px "0x1234…abcd" and the chevron, and
+ * the chip's longest word, Japanese "サンドボックス" (it read "サンドボ…" at 136px, 23 Dec review); a longer label
+ * truncates. The phone header, whose 320px screens have less room, caps it at 124px below 640px.
  */
 export const WALLET_TRIGGER_WIDTH: Record<WalletControlSize, string> = {
-  desktop: "max-w-[136px]",
-  mobile: "max-w-[124px] sm:max-w-[136px]",
+  desktop: "max-w-[160px]",
+  mobile: "max-w-[124px] sm:max-w-[160px]",
 }
 
 /** The avatar's only randomness: FNV-1a over the address, then xorshift steps, so one wallet always draws the same. */

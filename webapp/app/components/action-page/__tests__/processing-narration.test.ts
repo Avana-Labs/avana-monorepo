@@ -13,7 +13,7 @@ describe("processingNarrationScript", () => {
     ["Remove", "Unlocking your collateral"],
     ["Claim", "Signing your claim"],
     ["Deposit", "Minting your yield position"],
-    ["Withdraw", "Unwinding your supplied position"],
+    ["Withdraw", "Withdrawing your deposit"],
     ["Swap", "Connecting to the swap router"],
     ["Redeem", "Tallying your rewards"],
   ]
@@ -26,6 +26,12 @@ describe("processingNarrationScript", () => {
     for (const verb of ["Borrow", "Supply", "Pledge", "Redeem"]) {
       expect(processingNarrationScript(verb)).not.toContain("Connecting to Uniswap v3")
       expect(processingNarrationScript(verb)).not.toContain("Connecting to Aave v4")
+    }
+  })
+
+  it("says deposit, never supply, in the Deposit and Withdraw scripts", () => {
+    for (const verb of ["Deposit", "Withdraw"]) {
+      for (const line of processingNarrationScript(verb)) expect(line).not.toMatch(/suppl/i)
     }
   })
 

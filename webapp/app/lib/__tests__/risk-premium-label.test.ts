@@ -5,7 +5,14 @@
  */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import {
+  borrowApyFigures,
+  borrowablePremiumLabel,
+  collateralPremiumApyPct,
+  premiumApyRange,
+  riskPremiumLabel,
+  riskPremiumRangeLabel,
+} from "@/app/lib/borrow-market-rows"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { buildLendPageData } from "@/app/lib/lend-system/read-model"
 import { buildLendMarketDetail } from "@/app/lib/lend-detail/detail-base"
@@ -102,7 +109,9 @@ describe("Borrow: a pool's premium is its Risk section's", () => {
     }
   })
 
-  it("a Borrowable row's +X% is its Hub rate × its Spoke's premiums weighted by what each market owes", async () => {
+  // R5#9: a row with no one collateral names the range of its Spoke's collateral premiums, from the one shared rule
+  // (`premiumApyRange`), so the list, the asset page, search and Ask AI read one figure.
+  it("a Borrowable row's +X% is the range of its Spoke's collateral premiums, each its Hub rate × the premium", async () => {
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
     const state = mergeConvexMarketSnapshots(emptyBorrowSystemState("w"), rows)
     const assets = buildBorrowPageData(state, "w").borrowableAssets
@@ -110,15 +119,30 @@ describe("Borrow: a pool's premium is its Risk section's", () => {
     for (const asset of assets) {
       const record = state.assets[asset.id]
       if (!record) continue
-      const markets = record.marketIds.map((id) => state.markets[id]).filter((market) => market?.listPremiumBps != null)
-      const debt = markets.reduce((sum, market) => sum + Number(market!.snapshot.totalBorrowedUsd6) / 1e6, 0)
-      if (!debt) continue
-      const mean = markets.reduce((sum, market) => sum + market!.listPremiumBps! * (Number(market!.snapshot.totalBorrowedUsd6) / 1e6), 0) / debt
-      const base = Number(record.borrowConfig.baseBorrowAprWad) / 1e16
-      expect(asset.riskPremiumAprPct, asset.id).toBeCloseTo((base * mean) / 10_000, 6)
-      if (riskPremiumLabel(asset.riskPremiumAprPct)) labelled += 1
+      const premiums = record.marketIds
+        .map((id) => state.markets[id]?.listPremiumBps)
+        .filter((bps): bps is number => bps != null && bps > 0)
+      if (!premiums.length) continue
+      const base = asset.borrowApr
+      const figures = premiums.map((bps) => collateralPremiumApyPct(base, bps))
+      expect(asset.riskPremiumRange?.minPct, asset.id).toBeCloseTo(Math.min(...figures), 6)
+      expect(asset.riskPremiumRange?.maxPct, asset.id).toBeCloseTo(Math.max(...figures), 6)
+      expect(borrowablePremiumLabel(asset), asset.id).toBe(riskPremiumRangeLabel(premiumApyRange(base, premiums)))
+      if (borrowablePremiumLabel(asset)) labelled += 1
     }
     expect(labelled).toBeGreaterThan(10)
+  })
+
+  it("prices one collateral's premium as the APY it adds, and labels a range or a single figure", () => {
+    // 5% APR at a 25% premium: 6.25% APR in all, its APY minus the base's.
+    expect(collateralPremiumApyPct(5, 2500)).toBeCloseTo(borrowApyFigures(6.25, 1.25).premiumApyPct, 10)
+    expect(collateralPremiumApyPct(5, 0)).toBe(0)
+    const range = premiumApyRange(5, [2500, 1000, null, 0])!
+    expect(range.minPct).toBeCloseTo(collateralPremiumApyPct(5, 1000), 10)
+    expect(range.maxPct).toBeCloseTo(collateralPremiumApyPct(5, 2500), 10)
+    expect(riskPremiumRangeLabel(range)).toMatch(/^\+\d+\.\d{2}–\d+\.\d{2}%$/)
+    expect(riskPremiumRangeLabel(premiumApyRange(5, [2500, 2500]))).toBe(riskPremiumLabel(collateralPremiumApyPct(5, 2500)))
+    expect(premiumApyRange(5, [null, 0])).toBeNull()
   })
 
   it("the Borrow review adds the market's premium to the rate and names it in green", () => {

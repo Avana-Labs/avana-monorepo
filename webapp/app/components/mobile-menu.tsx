@@ -69,6 +69,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const onCloseRef = useRef<() => void>(() => {})
+  // What one Escape closes: the open sub-sheet (Settings, Language, Currency, Notifications), else the menu.
+  const escapeRef = useRef<() => void>(() => {})
   const pathname = usePathname()
   const previousPathnameRef = useRef(pathname)
   const { resolvedTheme, setTheme } = useTheme()
@@ -121,9 +123,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       return
     }
 
-    // Escape closes as the toggle does: the menu unmounts, so the page scrolls again and focus returns.
+    // Escape closes one layer, as on desktop (23 Dec review: one Escape on the Settings sheet's currency list closed
+    // the whole menu). A list or popover inside the sheet closes itself first and marks the key handled (Radix
+    // prevents its default); then the sub-sheet goes back to the menu; then the menu closes as the toggle does, so the
+    // page scrolls again and focus returns.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current()
+      if (event.key === "Escape" && !event.defaultPrevented) escapeRef.current()
     }
 
     const previousOverflow = document.body.style.overflow
@@ -198,8 +203,21 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     }, 260)
   }
   const selectorSheet = useSheetDrag(closeSelectorSheet)
+  escapeRef.current = () => (view !== "root" ? closeSelectorSheet() : onCloseRef.current())
   // The menu itself is a bottom sheet: dragged down past its grabber's threshold, it closes.
   const menuSheet = useSheetDrag(() => onCloseRef.current())
+  // Focus moves into the sheet that opens (23 Dec review: it stayed on the page behind the menu), so a keyboard or a
+  // screen reader starts inside it; back on the menu, it returns there.
+  const menuSheetRef = menuSheet.sheetRef
+  const selectorSheetRef = selectorSheet.sheetRef
+  useEffect(() => {
+    if (!isShown) return
+    const frame = window.requestAnimationFrame(() => {
+      const sheet = view === "root" ? menuSheetRef.current : selectorSheetRef.current
+      if (sheet && !sheet.contains(document.activeElement)) sheet.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isShown, view, menuSheetRef, selectorSheetRef])
 
   // The rows' icons are always cyan and never sit on a box; on hover (a pointer, not a tap) they move as the desktop
   // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
@@ -372,12 +390,13 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           }}
           // The sheet itself never scrolls: its content scrolls below the grabber, never under it (globals.css
           // `.app-sheet-body`).
-          className={`app-sheet app-sheet-framed px-3 ${selectorSheet.dragging ? "app-sheet-dragging" : ""}`}
+          className={`app-sheet app-sheet-framed px-3 outline-none ${selectorSheet.dragging ? "app-sheet-dragging" : ""}`}
           style={selectorSheet.style}
           data-state={state}
           role="dialog"
           aria-modal="true"
           aria-label={t(title)}
+          tabIndex={-1}
         >
           <SheetHandle className="absolute inset-x-0 top-0 z-10" {...selectorSheet.handleProps} />
           <div className="app-sheet-body">{content}</div>
@@ -497,7 +516,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             aria-label={isSelectorSheetOpen ? undefined : t("Mobile menu")}
             aria-hidden={isSelectorSheetOpen || undefined}
             inert={isSelectorSheetOpen}
-            className={`mobile-menu-sheet absolute inset-x-0 bottom-0 flex max-h-full flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_48px_rgba(15,23,42,0.18)] sm:inset-x-3 ${
+            tabIndex={-1}
+            className={`mobile-menu-sheet absolute inset-x-0 bottom-0 flex outline-none max-h-full flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_48px_rgba(15,23,42,0.18)] sm:inset-x-3 ${
               menuSheet.dragging ? "mobile-menu-sheet-dragging" : ""
             } ${isSelectorSheetOpen ? "invisible" : ""}`}
             data-shown={isVisible ? "true" : "false"}

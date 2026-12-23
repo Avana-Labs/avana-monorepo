@@ -132,7 +132,8 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
-          <div className="flex items-center gap-2.5">
+          {/* From 1024 up the cards fit the row whole: no arrows, no sideways scroll (R5#5). */}
+          <div className="flex items-center gap-2.5 lg:hidden">
             <CarouselArrowButtons
               canPrev={canPrev}
               canNext={canNext}
@@ -147,13 +148,23 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
         <div
           ref={scrollerRef}
           className={cn(
-            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden",
+            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden lg:overflow-visible lg:snap-none",
             MOBILE_EDGE_RAIL_CLASS,
           )}
         >
-          <div className="flex min-w-max gap-3">
+          {/* A rail below 1024; three whole cards above it (the page is 1,120px wide at most), each wide enough for
+              "90% Max LTV · 25.10% Fee APR" (a fixed 296px card cut the 4th card and the fee APR, R5#5). */}
+          <div className="flex min-w-max gap-3 lg:grid lg:min-w-0 lg:grid-cols-3">
             {heroCards.map((card, index) => (
-              <HeroMarketCard key={card.id} rows={card.rows} className="snap-start" eagerFirstRow={index === 0} />
+              <HeroMarketCard
+                key={card.id}
+                rows={card.rows}
+                className={cn(
+                  "snap-start lg:min-w-0 lg:max-w-none",
+                  index > 2 ? "lg:hidden" : undefined,
+                )}
+                eagerFirstRow={index === 0}
+              />
             ))}
           </div>
         </div>

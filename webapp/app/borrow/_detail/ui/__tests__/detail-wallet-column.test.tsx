@@ -58,7 +58,7 @@ describe("a detail table's Wallet balance column", () => {
     const table = screen.getByRole("table")
     expect(within(table).getByRole("columnheader", { name: "Wallet balance" })).toBeInTheDocument()
     const usdcRow = within(table).getByText("USD Coin").closest("tr")!
-    const amount = within(usdcRow).getByText("1,250 USDC")
+    const amount = within(usdcRow).getByText("1,250.00 USDC")
     const usd = within(usdcRow).getByText("$1,250.00")
     // One right-aligned line: the amount, then its value beside it.
     expect(usd.parentElement).toBe(amount.parentElement)
@@ -68,7 +68,7 @@ describe("a detail table's Wallet balance column", () => {
     )
     expect(classesOf(usd)).toEqual(expect.arrayContaining(["text-[14px]", "whitespace-nowrap", "text-muted-foreground"]))
     const ghoRow = within(table).getAllByText("GHO")[0]!.closest("tr")!
-    expect(within(ghoRow).getByText("0 GHO")).toBeInTheDocument()
+    expect(within(ghoRow).getByText("0.00 GHO")).toBeInTheDocument()
     expect(classesOf(within(ghoRow).getByText("$0.00"))).toContain("text-muted-foreground")
     expect(within(ghoRow).queryByText("—")).not.toBeInTheDocument()
   })

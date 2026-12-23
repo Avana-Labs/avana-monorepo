@@ -60,6 +60,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     // The leverage column: the multiple the row's Net APY is quoted at, so the two figures describe one loop (a max
     // multiple beside an APY at the target read as that APY at max). The max stays the slider's end on the action page.
     partnerRewards: formatMultiple(market.targetLeverage ?? maxLeverage),
+    leverage: market.targetLeverage ?? maxLeverage,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),
@@ -241,6 +242,9 @@ export function loopHeadline(
   maxLeverage: number,
 ): { targetLeverage: number; netApy: number } {
   const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
-  const target = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
+  // At the leverage the row shows and the action's slider can be set to, two decimals (floored, so it stays inside the
+  // target health factor): the list quoted 81.66% at 2.5521× beside the action's 81.56% at 2.55× (R2#20).
+  const exact = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
+  const target = Math.max(1, Math.floor(exact * 100 + 1e-9) / 100)
   return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApy, target) }
 }

@@ -130,7 +130,7 @@ describe("the borrow form's Max and the liquidation-risk checkbox", () => {
   it("fills Max and Available to borrow with the safe maximum, not the health factor 1.00 boundary", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(preview(1_000), options(1_000))
     expect(ui.maxAmount).toBeCloseTo(SAFE, 2)
-    expect(ui.balanceValue).toBe("$8,141")
+    expect(ui.balanceValue).toBe("$8,141.41")
     expect(ui.allowed).toBe(true)
     expect(ui.riskAcknowledgement).toBeUndefined()
   })

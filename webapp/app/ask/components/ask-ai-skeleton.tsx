@@ -52,7 +52,7 @@ export function AskAIThreadSkeleton() {
 // Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an
 // old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
 const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
-/** Set on this device while it has chats: a new tab then opens on the chat skeleton, not on a welcome it leaves. */
+/** Set on this device while it has chats (a guest's welcome waits for its list when set). */
 export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
 
 let loadingViewReady = false
@@ -71,7 +71,8 @@ export function resetAskAILoadingClock(): void {
 
 function readResuming(): boolean {
   try {
-    return Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY) || window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+    // Only a chat this tab had open is reopened: otherwise Ask AI lands on a new chat, the empty view.
+    return Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY))
   } catch {
     return false
   }

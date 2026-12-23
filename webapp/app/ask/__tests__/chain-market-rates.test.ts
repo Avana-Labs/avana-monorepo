@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
+import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
+import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
+import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
+import { withPageRates } from "@/convex/lib/askAI/marketRates"
+import { chainMarketRows } from "../sandbox-market-rows"
+
+/**
+ * Ask AI quotes a chain's markets as its pages show them (23 Dec deep dive: a Sepolia answer said "4.90% APR" where
+ * Borrow showed an APY with a green "+X%"). Two paths, both checked against the Borrow list's own selector:
+ * - the tab sends its pages' rows (`chainMarketRows`), test-network figures included;
+ * - the backend's own rows (`withPageRates`, services/convex) for a tab that sent none.
+ */
+
+const HUB = "0x12a18a0000000000000000000000000000000000"
+const SPOKE = "0x00000000000000000000000000000000000000aa"
+const WALLET = "0x0000000000000000000000000000000000000001"
+
+const spokeRow = (chainId: number, symbol: string, borrowAprPct: number): ConvexMarketSnapshot => ({
+  slug: `${chainId}-stable-${symbol.toLowerCase()}`,
+  scope: "asset",
+  symbol,
+  chainId,
+  spokeId: SPOKE,
+  hubId: HUB,
+  hubAssetKey: `${chainId}:${HUB}:${symbol}`,
+  hubLiquidityUsd: 1_000_000,
+  suppliedUsd: 1_000_000,
+  borrowedUsd: 40_000,
+  availableUsd: 960_000,
+  utilizationPct: 4,
+  supplyApyPct: 0.1,
+  borrowAprPct,
+  reserveFactorPct: 10,
+  tvlUsd: 0,
+  volumeUsd: 0,
+  feesUsd: 0,
+})
+
+const poolRow = (chainId: number, symbols: readonly [string, string], premiumBps: number): ConvexMarketSnapshot => ({
+  slug: `${chainId}-${symbols.join("-").toLowerCase()}`,
+  scope: "pool",
+  name: symbols.join(" / "),
+  chainId,
+  spokeId: SPOKE,
+  venueLabel: "Uniswap v3 Stable",
+  visuals: symbols.map((symbol) => ({ symbol, shortLabel: symbol, bgClassName: "", textClassName: "" })),
+  maxLtvPct: 90,
+  premiumBps,
+  suppliedUsd: 0,
+  borrowedUsd: 0,
+  availableUsd: 0,
+  utilizationPct: 0,
+  supplyApyPct: 0,
+  borrowAprPct: 0,
+  tvlUsd: 0,
+  volumeUsd: 0,
+  feesUsd: 0,
+})
+
+const lendRow = (chainId: number, symbol: string) => ({
+  slug: `${chainId}-${symbol.toLowerCase()}`,
+  scope: "lend",
+  symbol,
+  name: symbol,
+  chainId,
+  hubId: HUB,
+  assetPriceUsd: 1,
+  suppliedUsd: 1_000_000,
+  borrowedUsd: 10_000,
+  availableUsd: 990_000,
+  utilizationPct: 1,
+  supplyApyPct: 0.05,
+  riskPremiumApyPct: 0.012,
+  borrowAprPct: 4.9,
+  reserveFactorPct: 10,
+})
+
+const listFor = (chainId: number) => [
+  spokeRow(chainId, "USDT", 4.9),
+  poolRow(chainId, ["USDC", "USDT"], 1_000),
+  poolRow(chainId, ["DAI", "USDT"], 5_000),
+  lendRow(chainId, "USDT"),
+]
+
+function borrowList(list: readonly unknown[]) {
+  const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(WALLET, 0), list as ConvexMarketSnapshot[])
+  return { state, assets: selectBorrowableAssets(state, WALLET) }
+}
+
+describe("the market rows a Sepolia tab sends Ask AI", () => {
+  const SEPOLIA = 11155111
+  // The test-network figures the Sepolia pages show (lib/market-fixtures.ts), off in other tests.
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it("quote each Spoke at the Borrow list's APY and premium range, and each Hub at the Earn page's APY, never an APR", async () => {
+    const list = listFor(SEPOLIA)
+    const rows = await chainMarketRows("What does it cost to borrow USDT?", { list: async () => list, loops: async () => [] })
+    const { assets } = borrowList(list)
+    const usdt = assets.find((asset) => asset.symbol === "USDT")!
+    const borrow = rows.find((row) => row.kind === "borrow")!
+    expect(borrow).not.toHaveProperty("borrowAprPct")
+    expect(borrow.borrowApyPct).toBe(borrowApyFigures(usdt.borrowApr, usdt.riskPremiumAprPct).apyPct)
+    expect(usdt.riskPremiumRange).toBeDefined()
+    expect([borrow.riskPremiumMinPct, borrow.riskPremiumMaxPct]).toEqual([usdt.riskPremiumRange!.minPct, usdt.riskPremiumRange!.maxPct])
+    // The test-network rate the page shows (Aave's curve at Aave's usage), not the chain's 4.90% APR.
+    expect(borrow.borrowApyPct).not.toBeCloseTo(Math.expm1(0.049) * 100, 2)
+
+    const earn = rows.find((row) => row.kind === "earn")!
+    const page = lendMarketFromSnapshot(lendRow(SEPOLIA, "USDT") as never, 0, 0)
+    expect(earn.supplyApyPct).toBeCloseTo(page.supplyApy * 100, 10)
+    expect(earn.utilizationPct).toBeCloseTo(page.utilization * 100, 10)
+  })
+
+  it("reads nothing for a question about no market", async () => {
+    const list = vi.fn(async () => listFor(SEPOLIA))
+    expect(await chainMarketRows("Hello there", { list, loops: async () => [] })).toEqual([])
+    expect(list).not.toHaveBeenCalled()
+  })
+})
+
+describe("the backend's own rows (withPageRates) read as the Borrow list does", () => {
+  // A chain without test-network figures, so the backend's rows and the page's are the same figures.
+  const BASE = 8453
+
+  it("gives a Spoke its base borrow APY and the range of its collaterals' premiums", () => {
+    const list = listFor(BASE)
+    const { assets } = borrowList(list)
+    const usdt = assets.find((asset) => asset.symbol === "USDT")!
+    const shaped = withPageRates(list as never, list as never) as unknown as Array<Record<string, unknown>>
+    const asset = shaped.find((row) => row.scope === "asset")!
+    expect(asset).not.toHaveProperty("borrowAprPct")
+    expect(asset.borrowApyPct).toBe(borrowApyFigures(usdt.borrowApr, usdt.riskPremiumAprPct).apyPct)
+    expect([asset.riskPremiumMinPct, asset.riskPremiumMaxPct]).toEqual([usdt.riskPremiumRange!.minPct, usdt.riskPremiumRange!.maxPct])
+  })
+
+  it("gives a collateral market each debt's base APY and that collateral's exact premium, as its Borrow page does", () => {
+    const list = listFor(BASE)
+    const { state } = borrowList(list)
+    const shaped = withPageRates(list as never, list as never) as unknown as Array<Record<string, unknown>>
+    for (const pool of list.filter((row) => row.scope === "pool")) {
+      const inMarket = selectBorrowableAssets(state, WALLET, pool.slug).find((asset) => asset.symbol === "USDT")!
+      const page = borrowApyFigures(inMarket.borrowApr, inMarket.riskPremiumAprPct)
+      const row = shaped.find((entry) => entry.slug === pool.slug)!
+      const rate = (row.borrowRates as Array<{ symbol: string; borrowApyPct: number; riskPremiumPct?: number }>).find(
+        (entry) => entry.symbol === "USDT",
+      )!
+      expect(rate.borrowApyPct + (rate.riskPremiumPct ?? 0)).toBeCloseTo(page.apyPct, 2)
+      expect(rate.riskPremiumPct).toBeCloseTo(page.premiumApyPct, 2)
+    }
+  })
+})

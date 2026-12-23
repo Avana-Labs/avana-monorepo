@@ -30,7 +30,7 @@ describe("mapSwapTransactionHistoryToActivityRows", () => {
         product: "swap",
         kind: "swap",
         status: "confirmed",
-        primaryLabel: "0.001 ETH → 1.925 USDC",
+        primaryLabel: "0.001 ETH → 1.93 USDC",
         secondaryLabel: "Avana mock router",
         txHash: "0xswap123",
       }),

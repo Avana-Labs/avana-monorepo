@@ -50,6 +50,12 @@ export const QUEST_OF_INTENT_KIND: Readonly<Record<string, string>> = {
   stake: "stake-umbrella",
 };
 
+/**
+ * The other quests an intent kind completes: a loop borrows its debt, so it opens the wallet's first loan too ("Open
+ * your first loan" stayed unearned beside $125,000 of Loop debt, 23 Dec review).
+ */
+export const ALSO_QUESTS_OF_INTENT_KIND: Readonly<Record<string, readonly string[]>> = { loop: ["first-borrow"] };
+
 /** Lend supply that completes the volume quest, in USD. */
 export const SUPPLY_QUEST_USD = 500;
 const SUPPLY_QUEST_ID = "supply-500-lend";
@@ -111,7 +117,9 @@ export async function awardQuestForIntent(ctx: Pick<MutationCtx, "db">, wallet: 
   const questId = QUEST_OF_INTENT_KIND[kind];
   if (!questId || !Number.isFinite(at) || at <= 0) return;
   await awardConnect(ctx, wallet, at);
-  await awardPoints(ctx, { wallet, kind: "quest", key: `quest:${questId}`, points: QUEST_POINTS[questId]!, at, questId });
+  for (const id of [questId, ...(ALSO_QUESTS_OF_INTENT_KIND[kind] ?? [])]) {
+    await awardPoints(ctx, { wallet, kind: "quest", key: `quest:${id}`, points: QUEST_POINTS[id]!, at, questId: id });
+  }
 }
 
 /** USD value of a Lend supply log's amount at the Hub asset's price now; 0 when the asset or amount is unknown. */

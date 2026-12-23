@@ -26,6 +26,7 @@ import {
   type HealthFactorAlert,
 } from "@/app/lib/settings/app-settings"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { fixedDigits } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
@@ -378,7 +379,7 @@ export function SettingsSections() {
             id={thresholdId}
             label={t("Health factor below")}
             value={String(settings.alerts.healthFactorBelow)}
-            options={HEALTH_FACTOR_ALERT_OPTIONS.map((option) => ({ value: String(option), label: option.toFixed(2) }))}
+            options={HEALTH_FACTOR_ALERT_OPTIONS.map((option) => ({ value: String(option), label: fixedDigits(option, 2) }))}
             onSelect={(value) => setAppSettings({ alerts: { healthFactorBelow: Number(value) as HealthFactorAlert } })}
           />
         </Row>

@@ -46,18 +46,19 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.getByText("Risk Module")).toBeInTheDocument()
-    // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low"; the
-    // premium is green, as its "+X%" is everywhere else (22 Dec QA).
+    // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low". The
+    // premium is a share of the base rate ("1.50% of base rate"), not an APY to add, so it is not green (R2#4).
     const figure = screen.getByTestId("risk-premium-figure")
     expect(figure).toHaveAttribute("data-risk-level", "low")
-    expect(figure).toHaveClass("text-success")
-    expect(figure).not.toHaveClass("text-foreground")
+    expect(figure).not.toHaveClass("text-success")
+    expect(figure.textContent).toBe("1.50% of base rate")
     expect([...container.querySelectorAll("[data-risk-row]")].map((row) => row.getAttribute("data-risk-row"))).toEqual([
       "collateralRiskPremium",
       "debtLiquidity",
       "capacityUsed",
     ])
-    expect(screen.getByText("1.50% (150 bps)")).toBeInTheDocument()
+    // The premium row states it the same way as the headline.
+    expect(screen.getAllByText("1.50% of base rate").length).toBeGreaterThanOrEqual(2)
     // The long list of checks is not on the page.
     expect(screen.queryByText("Keeper coverage")).toBeNull()
     expect(screen.queryByText("Oracle price")).toBeNull()
@@ -123,8 +124,8 @@ describe("RiskSection (Risk Module)", () => {
     expect(screen.getByText("Deficit.")).toBeInTheDocument()
   })
 
-  // S7-99: the score explains itself: a row opens to the points of each input.
-  it("lists the points behind a collateral market's score, and shows a zero premium as a plain zero", () => {
+  // R2#4: one score per card, the gauge's; the market's second "Risk score" row is gone.
+  it("shows one score per card, and a zero premium as a plain zero", () => {
     render(
       <RiskSection
         detail={{
@@ -144,12 +145,8 @@ describe("RiskSection (Risk Module)", () => {
         }}
       />,
     )
-    expect(screen.getByTestId("risk-premium-figure").textContent).toBe("0.00%")
-    const row = document.querySelector('[data-risk-row="riskScore"]') as HTMLElement
-    expect(row.textContent).toContain("38/100")
-    fireEvent.click(row.querySelector("button")!)
-    expect(row.textContent).toContain("Pair volatility")
-    expect(row.textContent).toContain("+24")
-    expect(row.textContent).toContain("+9.6")
+    expect(screen.getByTestId("risk-premium-figure").textContent).toBe("0.00% of base rate")
+    expect(document.querySelector('[data-risk-row="riskScore"]')).toBeNull()
+    expect(screen.getAllByRole("img", { name: /Risk gauge/ })).toHaveLength(1)
   })
 })

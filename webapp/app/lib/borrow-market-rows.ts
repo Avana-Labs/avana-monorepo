@@ -2,6 +2,7 @@
 // services/convex reports (see borrow-system/snapshot-state.ts); there is no static catalog.
 import { fixedDigits } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, getCompactNumbers, withCurrencySymbol } from "@/app/lib/currency/active-rate"
@@ -190,6 +191,11 @@ export type BorrowableAsset = {
   fixture?: boolean
   /** What the collateral risk premium adds to `borrowApr` (percentage points): the row's green "+X%". */
   riskPremiumAprPct?: number
+  /**
+   * With no market picked: the "+X%" range across the Spoke's collaterals (APY points), shown in place of one figure
+   * (`borrowablePremiumLabel`); `borrowApr` is then the base rate.
+   */
+  riskPremiumRange?: PremiumApyRange
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [
@@ -229,7 +235,7 @@ export function formatRiskPremium(bps: number): string {
  */
 export function riskPremiumLabel(addedPct: number | null | undefined): string | null {
   if (addedPct == null || !Number.isFinite(addedPct) || addedPct < 0.005) return null
-  return `+${fixedDigits(addedPct, 2)}%`
+  return bidiFigure(`+${fixedDigits(addedPct, 2)}%`)
 }
 
 const toCents = (pct: number) => Math.round(pct * 100) / 100
@@ -249,6 +255,50 @@ export function borrowApyFigures(
   const apyPct = toCents(aprToApyPct(totalAprPct))
   const baseApyPct = toCents(aprToApyPct(totalAprPct - premium))
   return { apyPct, baseApyPct, premiumApyPct: toCents(apyPct - baseApyPct) }
+}
+
+/**
+ * The one source of a collateral's green "+X%": the APY points its risk premium (`premiumBps`, a share of the base
+ * rate) adds to a borrow at the Hub's base APR, APY(base × (1 + premium)) less APY(base), each rounded to the cent shown.
+ * The collateral page, the action, Loop and Ask AI name a known collateral's premium through this.
+ */
+export function collateralPremiumApyPct(baseAprPct: number, premiumBps: number): number {
+  if (!Number.isFinite(baseAprPct) || !(baseAprPct > 0) || !Number.isFinite(premiumBps) || !(premiumBps > 0)) return 0
+  return borrowApyFigures(baseAprPct * (1 + premiumBps / 10_000), (baseAprPct * premiumBps) / 10_000).premiumApyPct
+}
+
+/** The lowest and highest "+X%" a borrow pays across the collaterals it can be borrowed against (APY points). */
+export type PremiumApyRange = { minPct: number; maxPct: number }
+
+/**
+ * Where no collateral is picked (the Borrowable list, an asset page, search, Ask AI), the premium a borrow pays depends
+ * on the collateral: the range of `collateralPremiumApyPct` across the premiums (bps) of the Spoke's collaterals, never
+ * a weighted mean nobody pays (22 Dec QA: +1.37% on the list, +1.38% on the asset page, +1.48% on the action). Null
+ * when no collateral adds a premium.
+ */
+export function premiumApyRange(baseAprPct: number, premiumsBps: readonly (number | null | undefined)[]): PremiumApyRange | null {
+  const figures = premiumsBps
+    .filter((bps): bps is number => bps != null && Number.isFinite(bps) && bps > 0)
+    .map((bps) => collateralPremiumApyPct(baseAprPct, bps))
+  if (figures.length === 0) return null
+  const range = { minPct: Math.min(...figures), maxPct: Math.max(...figures) }
+  return range.maxPct < 0.005 ? null : range
+}
+
+/** A premium range as the green label under a rate: "+0.51–2.54%", or "+1.48%" when every collateral pays the same. */
+export function riskPremiumRangeLabel(range: PremiumApyRange | null | undefined): string | null {
+  if (!range || !Number.isFinite(range.maxPct) || range.maxPct < 0.005) return null
+  if (range.maxPct - range.minPct < 0.005) return riskPremiumLabel(range.maxPct)
+  return bidiFigure(`+${fixedDigits(range.minPct, 2)}–${fixedDigits(range.maxPct, 2)}%`)
+}
+
+/**
+ * A Borrowable row's green label: its collateral's exact "+X%" when the row is for one market, else the range across
+ * its Spoke's collaterals. The list, search and Ask AI read a borrowable's premium through this.
+ */
+export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">): string | null {
+  if (asset.riskPremiumRange) return riskPremiumRangeLabel(asset.riskPremiumRange)
+  return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
 }
 
 /** A borrow rate (an on-chain APR) as the APY the app quotes, rounded to the cent shown. */
@@ -273,10 +323,11 @@ export function formatUsdExact(usdValue: number): string {
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
   const abs = Math.abs(value)
-  // One rule app-wide: below 1,000 an amount shows its cents ("$910.34", "$5.00"); from 1,000 up it
-  // shows whole units ("$1,234"). A value that rounds to zero reads "$0".
-  const fractionDigits = zeroDecimal || abs >= 1_000 ? 0 : 2
-  if (Number(abs.toFixed(fractionDigits)) === 0) return withCurrencySymbol(0, "0")
+  // One rule app-wide (owner, 23 Dec): every amount shows its cents ("$910.34", "$12,998.00", "$0.00"), as the action
+  // summary and the receipts do; a zero-decimal currency (JPY, KRW) shows whole units.
+  const fractionDigits = zeroDecimal ? 0 : 2
+  if (Number(abs.toFixed(fractionDigits)) === 0)
+    return withCurrencySymbol(0, formatNumber(0, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }))
   return withCurrencySymbol(
     value,
     // The viewer's digits, as every other figure: "$476 553" never sat beside "$1,058,761" again (run 7, French).

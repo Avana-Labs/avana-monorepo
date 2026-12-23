@@ -592,6 +592,42 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   return ledger
 }
 
+/** Hubs no Spoke asset row draws, by token: the Spoke whose pools fit the token best (stocks, Balancer, Aerodrome). */
+const STANDALONE_SPOKE_BY_SLUG: Readonly<Record<string, string>> = {
+  nvda: "aero-concentrated-stocks",
+  spcx: "aero-concentrated-stocks",
+  aapl: "aero-concentrated-stocks",
+  meta: "aero-concentrated-stocks",
+  googl: "aero-concentrated-stocks",
+  tsla: "aero-concentrated-stocks",
+  bal: "bal-weighted",
+  aero: "aero-basic-volatile",
+  cbeth: "curve-correlated",
+  weeth: "curve-correlated",
+  btc: "uni-v3-bluechip",
+}
+
+/**
+ * The one Spoke line of a Hub no Spoke asset row draws (BAL, TSLA, frxUSD…): its whole borrowed, through the Spoke
+ * that fits the token (stablecoins Curve Stable, the rest Uniswap v2), at 55-85% of its draw cap, its room never past
+ * the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6, 23 Dec 2026).
+ */
+export function standaloneSpokeLine(hub: HubFigures, category: unknown): {
+  spokeId: string
+  borrowedUsd: number
+  availableUsd: number
+  drawCapUsd: number
+  utilizationPct: number
+} | null {
+  if (!(hub.borrowedUsd > 0)) return null
+  const spokeId = STANDALONE_SPOKE_BY_SLUG[hub.slug] ?? (category === "stable" ? "curve-stable" : "uni-v2")
+  const util = 0.55 + 0.3 * unit(hub.slug, "standalone-util")
+  const borrowedUsd = Math.round(hub.borrowedUsd)
+  const availableUsd = Math.max(0, Math.min(Math.round(hub.availableUsd), Math.round((borrowedUsd * (1 - util)) / util)))
+  const drawCapUsd = borrowedUsd + availableUsd
+  return { spokeId, borrowedUsd, availableUsd, drawCapUsd, utilizationPct: drawCapUsd > 0 ? (borrowedUsd / drawCapUsd) * 100 : 0 }
+}
+
 /** A Spoke asset row (list row or `markets.getMarketSnapshot`) at its ledger line, at its Hub's rate. */
 export function ledgerAssetRow(row: Row, line: SpokeLine | undefined): Row {
   if (!line || !row) return row
@@ -914,6 +950,23 @@ function assetAllocationRiskParameters(value: any, line: SpokeLine, ledger: Ledg
 }
 
 /**
+ * A Spoke asset's Risk Module premium: the range across its Spoke's collateral pools, lowest to highest, as a chain's
+ * asset page reads it (services/convex riskViews `premiumMaxBps`). The asset's own figure was a debt-weighted mean
+ * (28.05%) no borrower pays beside the pools' 25% and 30% (22 Dec QA, R2#3).
+ */
+function assetRiskRange(risk: any, line: SpokeLine, ledger: Ledger): any {
+  if (!risk || typeof risk !== "object") return risk
+  const pools = line.spokeId ? (ledger.spokePools.get(line.spokeId) ?? []) : []
+  const premiums = pools
+    .map((pool) => ledger.poolPremiumBps.get(pool.slug))
+    .filter((bps): bps is number => bps != null && Number.isFinite(bps) && bps > 0)
+  if (premiums.length === 0) return risk
+  const min = Math.min(...premiums)
+  const max = Math.max(...premiums)
+  return { ...risk, premiumBps: min, premiumMaxBps: max !== min ? max : undefined }
+}
+
+/**
  * A Spoke asset's per-market file on its ledger line, at its Hub's rate. Its "Draw cap" and "Utilization" charts are
  * this Spoke's own line; its rate model card is its Hub's.
  */
@@ -937,6 +990,8 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
   if (file["borrow.content.getContent"]) out["borrow.content.getContent"] = assetContent(file["borrow.content.getContent"], line)
   const allocation = (value: any) => (ledger ? assetAllocation(value, line, ledger) : value)
   if (file["allocation.getForAsset"]) out["allocation.getForAsset"] = allocation(file["allocation.getForAsset"])
+  const riskRange = (value: any) => (ledger ? assetRiskRange(value, line, ledger) : value)
+  if (file["borrow.riskAssessment.getRisk"]) out["borrow.riskAssessment.getRisk"] = riskRange(file["borrow.riskAssessment.getRisk"])
   const detail = file["detailHydration.getBorrowAssetDetail"]
   if (detail && typeof detail === "object") {
     out["detailHydration.getBorrowAssetDetail"] = {
@@ -947,6 +1002,7 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
       ...(detail.riskParameters ? { riskParameters: assetRiskParameters(detail.riskParameters, line) } : {}),
       ...(detail.content ? { content: assetContent(detail.content, line) } : {}),
       ...(detail.allocation ? { allocation: allocation(detail.allocation) } : {}),
+      ...(detail.risk ? { risk: riskRange(detail.risk) } : {}),
       ...(ledger && Array.isArray(detail.allocationRiskParameters)
         ? { allocationRiskParameters: assetAllocationRiskParameters(detail.allocationRiskParameters, line, ledger) }
         : {}),

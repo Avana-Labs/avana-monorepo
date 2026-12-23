@@ -41,14 +41,14 @@ const SCRIPTS: Record<string, string[]> = {
   deposit: [
     "Connecting to Aave v4",
     "Routing your deposit to the market",
-    "Confirming the supply rate",
+    "Confirming the deposit APY",
     "Minting your yield position",
     "Starting to accrue interest",
   ],
   withdraw: [
     "Connecting to Aave v4",
     "Checking available liquidity",
-    "Unwinding your supplied position",
+    "Withdrawing your deposit",
     "Releasing funds to your wallet",
     "Updating your balances",
   ],

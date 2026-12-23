@@ -23,6 +23,7 @@ import { v } from "convex/values";
 import { RAY } from "@avana/services-common/views";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import { holderWallets } from "./lib/proxyWallets.ts";
 import { type HolderInput, type LoopHolderInput, type ReserveSide, type TopHolders, rankHolders, rankLoopers, recordShareLog, sharesToAddedAssets, sharesToDrawn, usdOf } from "./lib/holders.ts";
 
 export type { HolderRow, TopHolders } from "./lib/holders.ts";
@@ -186,7 +187,7 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     const amount = (_: number, shares: bigint) => sharesToDrawn(shares, index);
     const { rows, complete } = await candidates(ctx, a.chainId, [r], totals, need, (i, s) => Number(amount(i, s)));
     const totalAmount = totals[0] ? amount(0, BigInt(totals[0].shares)) : 0n;
-    return rankHolders(heldInputs(rows, amount), { decimals: reserve.decimals, priceUsd8: reserve.debtPrice, ...page, leverage: false, totals: { holders: holderCount(rows, complete, totals), amount: totalAmount } });
+    return withWallets(ctx, a.chainId, [r], rankHolders(heldInputs(rows, amount), { decimals: reserve.decimals, priceUsd8: reserve.debtPrice, ...page, leverage: false, totals: { holders: holderCount(rows, complete, totals), amount: totalAmount } }));
   }
 
   const market = own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", a.slug)).collect());
@@ -208,7 +209,7 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     }));
     const totalUsd = totals.reduce((s, t, i) => s + (t ? usd(i, BigInt(t.shares)) : 0), 0);
     const ranked = rankLoopers(pledgers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } });
-    return { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) };
+    return withWallets(ctx, a.chainId, reserves, { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) });
   }
 
   // A Loop page covers its pool's band markets (Full range and Custom range), each with its own vault token: every
@@ -259,7 +260,13 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     loopers.push({ holder: x.holder, collateralUsd: x.usd, debtUsd, lastActivityAt });
   }
   const totalUsd = totals.reduce((s, t, i) => s + (t ? usd(i, BigInt(t.shares)) : 0), 0);
-  return rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } });
+  return withWallets(ctx, a.chainId, reserves, rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } }));
+}
+
+/** A CDP page's rows by wallet, as its Activity names them (lib/proxyWallets.ts): a proxy with no stored account too. */
+async function withWallets(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], result: TopHolders): Promise<TopHolders> {
+  const wallets = await holderWallets(ctx, chainId, reserves, result.rows.map((r) => r.address));
+  return wallets.size === 0 ? result : { ...result, rows: result.rows.map((r) => ({ ...r, address: wallets.get(r.address) ?? r.address })) };
 }
 
 export const top = query({

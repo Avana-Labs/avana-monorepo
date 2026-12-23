@@ -130,6 +130,12 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+/** The Claimable card's Redeem AVA link (the pinned phone bar repeats it below md). */
+function cardClaim(): HTMLAnchorElement | null {
+  const text = screen.getAllByText("Redeem AVA").find((node) => !node.closest('[data-frame="mobile-bar"]'))
+  return text?.closest("a") ?? null
+}
+
 describe("Rewards in Sandbox", () => {
   it("shows the Sandbox wallet's points with Redeem open once they pass one redemption step", () => {
     renderPage()
@@ -140,21 +146,27 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
-  it("has one Claim button, the Claimable card's, in brand style, and no sticky phone bar repeating it", () => {
+  // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
+  // Claimable card keeps it. One Redeem AVA shows at each width.
+  it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
     const { container } = renderPage()
     const claims = screen.getAllByText("Redeem AVA")
-    expect(claims).toHaveLength(1)
-    const link = claims[0]?.closest("a")
-    expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
-    expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
-    expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
-    expect(container.querySelector('[data-frame="mobile-bar"]')).toBeNull()
+    expect(claims).toHaveLength(2)
+    const bar = container.querySelector('[data-frame="mobile-bar"]')
+    expect(bar?.closest(".md\\:hidden")).not.toBeNull()
+    const card = cardClaim()
+    expect(card?.closest(".max-md\\:hidden")).not.toBeNull()
+    for (const link of [card, bar?.querySelector("a")]) {
+      expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
+      expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
+      expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
+    }
   })
 
   it("puts the points cards and Claim under the title, before the tabs, below lg; from lg the aside keeps the right column", () => {
     renderPage()
     const title = screen.getByRole("heading", { level: 1, name: "Rewards" })
-    const claim = screen.getByText("Redeem AVA")
+    const claim = cardClaim()!
     const tabs = screen.getByRole("tablist", { name: "Rewards tabs" })
     // The DOM order is the one-column order: title, cards with Claim, tabs.
     expect(title.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -263,7 +275,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     const label = screen.getByText("Claimable rewards")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
     const card = label.parentElement
-    const claim = screen.getByText("Redeem AVA").closest("a")
+    const claim = cardClaim()
     expect(figure !== undefined && card?.contains(figure)).toBe(true)
     expect(card?.contains(claim)).toBe(true)
     expect(figure && claim ? figure.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy()

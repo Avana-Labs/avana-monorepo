@@ -129,6 +129,20 @@ function MetricValue({
   // A figure the action leaves unchanged reads once ("$1,000"), not "$1,000 → $1,000".
   const unchanged = Boolean(before && after && before === after && !liveUsd)
 
+  // A live figure the action leaves as it is (a withdrawal's interest earned so far) reads once, counting up.
+  if (liveUsd && !(before && after)) {
+    return (
+      <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+        <LiveInterestEarnedUsd
+          anchorMs={liveUsd.anchorMs}
+          ratePerYearUsd={liveUsd.before.ratePerYearUsd}
+          baseUsd={liveUsd.before.baseUsd}
+          fractionDigits={liveUsd.fractionDigits}
+        />
+      </div>
+    )
+  }
+
   if (before && after && !unchanged) {
     // One line at any width: compact figures, a token's symbol once at the end (compactBeforeAfter).
     if (!liveUsd) ({ before, after } = compactBeforeAfter(before, after))
@@ -420,15 +434,18 @@ function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
 
 /**
  * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
- * fact the action changes, the health factor with its bar. `rest` is the summary without those rows and without the
- * before → after facts the action leaves as they were.
+ * fact the action changes, the health factor with its bar (always, changed or not). `rest` is the summary without those
+ * rows and without the before → after facts the action leaves as they were.
  */
 export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: ActionMetricRow[]; rest: ActionMetricRow[] } {
   const lead: ActionMetricRow[] = []
   const rest: ActionMetricRow[] = []
   for (const row of metrics) {
     if (!row.before || !row.after) rest.push(row)
-    else if (row.before !== row.after || row.liveUsd) lead.push({ ...row, priority: undefined })
+    // The health factor stays even when the action leaves it as it was (a pledge with no debt, "∞ → ∞"): the configure
+    // screen showed it, so Review keeps it (R2#20).
+    else if (row.before !== row.after || row.liveUsd || isHealthFactorMetric(row.label, row.id))
+      lead.push({ ...row, priority: undefined })
   }
   return { lead, rest }
 }
@@ -617,6 +634,7 @@ function conversionOf(rows: ActionMetricRow[]): ActionMetricRow | undefined {
  * nothing above the button changes height while an amount is typed.
  */
 export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   if (rows.length === 0 && !more) return null
@@ -645,7 +663,7 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
           className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           aria-controls={detailsId}
-          aria-label={["Details", conversion?.value, feeRow?.value, costRow?.value].filter(Boolean).join(", ")}
+          aria-label={[t("Details"), conversion?.value, feeRow?.value, costRow?.value].filter(Boolean).join(", ")}
           onClick={() => setOpen((current) => !current)}
           data-testid="action-details-toggle"
         >

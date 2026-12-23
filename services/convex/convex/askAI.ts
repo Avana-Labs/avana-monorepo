@@ -19,7 +19,7 @@ import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS } from "./lib/askAI/config"
-import { assertSandboxSnapshotBounds, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { assertPageMarketsBounds, assertSandboxSnapshotBounds, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
@@ -591,12 +591,17 @@ export const enqueueTurn = mutation({
      * connected wallet's live read, the same one the Portfolio and the side panel show.
      */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /**
+     * A chain tab's market rows, built with its Borrow, Earn and Loop pages' own functions, so a market answer quotes
+     * each figure as those pages show it (test-network rates and premiums included). Bounded as a snapshot's markets.
+     */
+    pageMarkets: v.optional(pageMarketsValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
     /** Images uploaded through generateImageUploadUrl (any number and size: PNG, JPEG, WebP or GIF). */
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, memory, imageStorageIds }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
     // An image sent without words still asks something.
@@ -623,6 +628,13 @@ export const enqueueTurn = mutation({
         assertSandboxSnapshotBounds(sandboxSnapshot)
       } catch (error) {
         throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Sandbox snapshot is invalid")
+      }
+    }
+    if (pageMarkets) {
+      try {
+        assertPageMarketsBounds(pageMarkets)
+      } catch (error) {
+        throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Market rows are invalid")
       }
     }
     // Checked before the cost gate, so a bad image never spends a message.
@@ -667,6 +679,7 @@ export const enqueueTurn = mutation({
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
       ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
+      ...(pageMarkets?.length ? { pageMarkets } : {}),
       ...(memory ? { memory: true } : {}),
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       status: "queued",

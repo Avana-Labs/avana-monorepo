@@ -51,6 +51,9 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
+  // An Earn withdrawal over what is deposited, and an amount under a cent (R1#9, 23 Dec 2026).
+  exceedsDeposit: "Exceeds deposit",
+  amountBelowMinimum: "Below minimum",
   unpledgedLp: "Unpledged LP · {value}",
   sameToken: "Same token",
   depositedInLend: "Deposited in Lend",

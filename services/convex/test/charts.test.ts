@@ -99,8 +99,14 @@ describe("seededJoinDay", () => {
     expect(seededJoinDay([seeded(JAN1), seeded(JAN1 + D), real(JAN1 + 2 * D), real(JAN1 + 3 * D)])).toBe(JAN1 + 2 * D);
   });
 
-  it("is null without seeded days, or when the join day has no real bucket yet", () => {
+  // Prod, 23 Dec: the 53 bands listed on 21 Dec were seeded to 2 Dec; their first real day is 22 Dec, 20 days later.
+  it("names the first real day after the seeded ones when days without a bucket lie between", () => {
+    expect(seededJoinDay([seeded(JAN1), seeded(JAN1 + D), real(JAN1 + 21 * D)])).toBe(JAN1 + 21 * D);
+  });
+
+  it("is null without seeded days, or when no real bucket follows the seeded ones yet", () => {
     expect(seededJoinDay([real(JAN1), real(JAN1 + D)])).toBeNull();
     expect(seededJoinDay([seeded(JAN1), seeded(JAN1 + D)])).toBeNull();
+    expect(seededJoinDay([real(JAN1), seeded(JAN1 + D)])).toBeNull();
   });
 });

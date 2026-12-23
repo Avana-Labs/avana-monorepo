@@ -62,7 +62,7 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
   if (!earnings) return []
   const live = earnings.liveUsd
   const years = live?.anchorMs != null ? Math.max(0, now - live.anchorMs) / (365 * 24 * 3600 * 1000) : 0
-  const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : earnings.before
+  const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : (earnings.before ?? earnings.value)
   return value ? [{ id: "earned", label: "Earned", value }] : []
 }
 
@@ -189,7 +189,7 @@ export function LendActionPageClient({
           label: entry.asset.symbol,
           symbol: entry.asset.symbol,
           sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
-          balanceLabel: `${balance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${entry.asset.symbol}`,
+          balanceLabel: formatActionAmount(balance, entry.asset.symbol),
           balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
         }
       })
@@ -316,6 +316,7 @@ export function LendActionPageClient({
             assetPriceUsd,
             accrualSinceMs,
             liveAccrual: true,
+            supplyApy: market.supplyApy,
           })
     const intent = session.createIntent(action)
     const spendable =
@@ -465,6 +466,7 @@ export function LendActionPageClient({
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
               accrualSinceMs,
               liveAccrual: true,
+              supplyApy: market.supplyApy,
             })
 
       // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.

@@ -144,17 +144,30 @@ export function usePositionSummary() {
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
   // Every position (Josue): debts first, then supplies, each by size.
   const positions = [...byUsd(debts), ...byUsd(supplies)]
-  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' debt; Loop is each loop's equity.
-  const borrowDebts = debts.filter((row) => row.key.startsWith("b:"))
+  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
+  // debt, as the Portfolio counts it; Loop is each loop's equity. So the rows add up to Net value: "Borrow · 8 $0.00"
+  // summed the debt alone (23 Dec deep dive).
   // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".
-  // On a chain a loop's NFT sits in its market's Borrow account: that collateral is the Loop row's, not a pledge.
+  // On a chain a loop's NFT and debt sit in its market's Borrow account: they are the Loop row's, not a pledge.
   const loopCollateral = new Map<string, number>()
+  const loopDebt = new Map<string, number>()
   if (!sandbox)
-    for (const row of loops.rows)
-      loopCollateral.set(row.position.marketSlug, (loopCollateral.get(row.position.marketSlug) ?? 0) + Math.max(0, row.position.collateralValueUsd))
-  const pledged = borrow.groups
-    .flatMap((group) => group.accounts)
-    .filter((block) => block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0) >= DUST_USD)
+    for (const row of loops.rows) {
+      const slug = row.position.marketSlug
+      loopCollateral.set(slug, (loopCollateral.get(slug) ?? 0) + Math.max(0, row.position.collateralValueUsd))
+      loopDebt.set(slug, (loopDebt.get(slug) ?? 0) + Math.max(0, row.position.debtValueUsd))
+    }
+  const accounts = borrow.groups.flatMap((group) => group.accounts)
+  const pledged = accounts.filter((block) => block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0) >= DUST_USD)
+  const borrowValueUsd = sum(
+    accounts.map((block) => {
+      const debt = sum(block.debts.map((row) => row.borrowedUsd))
+      return (
+        Math.max(0, block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0)) -
+        Math.max(0, debt - (loopDebt.get(block.accountId) ?? 0))
+      )
+    }),
+  )
   const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
   const groups: PositionGroup[] = [
     { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
@@ -163,7 +176,7 @@ export function usePositionSummary() {
       ? [{ key: "lps", label: "Unpledged LPs", count: unpledged.pools.length, usd: sum(unpledged.pools.map((pool) => pool.row.valueUsd)) }]
       : []),
     { key: "lend", label: "Earn", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
-    { key: "borrow", label: "Borrow", count: pledged.length, usd: sum(borrowDebts.map((row) => row.usd)) },
+    { key: "borrow", label: "Borrow", count: pledged.length, usd: borrowValueUsd },
     {
       key: "loop",
       label: "Loop",
@@ -177,7 +190,7 @@ export function usePositionSummary() {
 }
 
 export function positionQuestion(row: PositionRow) {
-  return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} supply doing?`
+  return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} deposit doing?`
 }
 
 /** Whether a wallet session is mounted: a guest's Ask AI has none (product-runtime-providers.tsx). */

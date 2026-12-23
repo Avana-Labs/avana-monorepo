@@ -33,9 +33,8 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { useFrozenMarketReason } from "@/app/lib/borrow-system/use-frozen-markets"
+import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 import {
-  groupDecimalInput,
   parsePositiveActionAmount,
   maxFillAmount,
   tokenInputDecimals,
@@ -130,7 +129,8 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
   )
   const debtTokens = (usd: number) => {
     const amount = loopDebtTokenAmount(usd, market.debt.priceUsd, market.debt.symbol)
-    return amount == null ? null : `${groupDecimalInput(amount)} ${market.debt.symbol}`
+    // 2 decimals as every token amount ("5,000.00 GHO", 23 Dec): the field's own grouping read "5,000" beside "6,666.67".
+    return amount == null ? null : formatActionAmount(Number(amount), market.debt.symbol)
   }
   const debtLabel = (usd: number) => debtTokens(usd) ?? formatActionUsd(usd, { exact: true })
   // The one Debt row: the debt the action leaves reads in its token and in dollars ("60,014.95 GHO ($60.0K)").
@@ -305,7 +305,11 @@ export function LoopActionPageClient({
   // not be added to).
   const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
   // A frozen band takes no new loop or added leverage (Sepolia, 22 Dec): the button says so; Deleverage and Close work.
-  const frozenReason = useFrozenMarketReason("loop", kind, realPosition?.marketSlug ?? market?.poolSlug)
+  const { reason: frozenReason, pending: frozenPending } = useFrozenMarket(
+    "loop",
+    kind,
+    realPosition?.marketSlug ?? market?.poolSlug,
+  )
   const takesAmount = openingNew || adding
   const openBudget = takesAmount && market ? session.openingBudgetUsd(market) : null
   const openBudgetUsd = openBudget ?? 0
@@ -1318,6 +1322,7 @@ export function LoopActionPageClient({
           emptyReason={emptyReason}
           nextStep={nextStep}
           unavailableReason={frozenReason}
+          unavailablePending={frozenPending}
           // Deleverage waits for the debt to repay: with none typed the CTA reads "Enter an amount".
           amount={takesAmount ? openAmount : repaying ? repayInput : ""}
           // A top-up is optional: the ruler alone still re-leverages the loop.

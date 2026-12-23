@@ -4,7 +4,7 @@ import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { useFrozenMarketReason } from "@/app/lib/borrow-system/use-frozen-markets"
+import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { rememberAssetShellPool } from "@/app/borrow/_detail/sidebars/SidebarShell"
@@ -486,7 +486,7 @@ export function BorrowActionPageClient({
       : (marketId && keepsMarket(marketId) ? marketId : "") || (isHomeZeroState ? "" : fallbackMarketId)
   const selectMarketId = activeMarketId
   // A frozen band takes no new pledge or borrow (Sepolia, 22 Dec): the button says so; Remove, Repay and Collect work.
-  const frozenReason = useFrozenMarketReason("borrow", kind, activeMarketId || marketId)
+  const { reason: frozenReason, pending: frozenPending } = useFrozenMarket("borrow", kind, activeMarketId || marketId)
   /** The wallet LP the borrow's batch pledges first, on Home, when one was picked for this market. */
   const pledgeFor = useCallback(
     (market: string): { pledgeLpUsd6?: bigint } =>
@@ -2266,6 +2266,7 @@ export function BorrowActionPageClient({
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={borrowNextStep}
           unavailableReason={frozenReason}
+          unavailablePending={frozenPending}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair

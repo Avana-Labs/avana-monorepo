@@ -347,6 +347,40 @@ describe("a market nobody used at first (S7-100)", () => {
       vi.setSystemTime(NOW * 1000)
     }
   })
+
+  // Prod, 23 Dec (sepolia-market-3-118 and 52 other bands): seeded days end on 2 Dec, nothing until a real 22 Dec day
+  // bucket read at block 12386641 with $0, and real hours from 07:00 ($356,585). ALL showed $0 on 22 Dec.
+  test("a band seeded weeks before its first real day reads that day's first hour, not $0", async () => {
+    const t = await setup()
+    const today = dayOf(NOW)
+    const row = (resolution: "hour" | "day", bucketStart: number, suppliedUsd8: string, seeded: boolean) => ({
+      chainId: CHAIN,
+      scopeKind: "market",
+      scopeKey: MARKET_KEY,
+      resolution,
+      bucketStart,
+      source: "live" as const,
+      blockNumber: seeded ? "0" : "12386641",
+      values: { suppliedUnits: suppliedUsd8 === "0" ? "0" : MARKET.suppliedUnits, acceptedPrice: MARKET.acceptedPrice, suppliedUsd8, debtUsd8: "0", borrowers: "0" },
+      ...(seeded ? { seeded: true } : {}),
+    })
+    await t.run(async (ctx) => {
+      for (let d = 90; d >= 20; d--) await ctx.db.insert("series", row("day", today - d * D, "35516774379382", true))
+      await ctx.db.insert("series", row("day", today, "0", false))
+      for (let h = 7; h < 24; h++) await ctx.db.insert("series", row("hour", today + h * H, "35658567419989", false))
+    })
+    vi.setSystemTime((NOW + D) * 1000)
+    try {
+      const series = await t.query(api.markets.getPoolHeroSeries, { slug: "sepolia-market-1-1", metric: "tvl", range: "ALL" })
+      const day = (t: number) => series!.points.find((p) => p.t === new Date(t * 1000).toISOString().slice(0, 10))
+      expect(day(today)!.v).toBeCloseTo(356_585.67419989, 2)
+      expect(day(today - D)!.v).toBeCloseTo(355_167.74379382, 2)
+      // Every stored day, the live tip aside: no dip anywhere.
+      expect(series!.points.slice(0, -1).every((p) => p.v > 300_000)).toBe(true)
+    } finally {
+      vi.setSystemTime(NOW * 1000)
+    }
+  })
 })
 
 describe("the switch", () => {

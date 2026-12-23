@@ -120,6 +120,64 @@ export const SWAP_ASSETS: SwapAsset[] = [
     minimumSwapAmount: 0.00001,
     maximumSwapAmount: 500,
   },
+  // The assets Borrow lends that the tokens above do not cover (`BORROW_ASSET_SWAP_IDS`), so Buy lists every token a
+  // borrower may need (R2#15: "DAI" found nothing). A chain swaps the ones its swap contracts list (`swapPickerAssets`).
+  {
+    id: "dai",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "DAI",
+    name: "Dai Stablecoin",
+    decimals: 18,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: 0,
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
+  },
+  {
+    id: "crvusd",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "crvUSD",
+    name: "Curve USD",
+    decimals: 18,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: 0,
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
+  },
+  {
+    id: "eurc",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "EURC",
+    name: "EURC",
+    decimals: 6,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: 0,
+    minimumSwapAmount: 1,
+    maximumSwapAmount: 1_000_000,
+  },
+  {
+    id: "cbbtc",
+    chainId: SWAP_CHAIN_ID,
+    symbol: "cbBTC",
+    name: "Coinbase BTC",
+    decimals: 8,
+    assetType: "erc20",
+    isNative: false,
+    isLpToken: false,
+    isSwapEnabled: true,
+    priceUsd: 0,
+    minimumSwapAmount: 0.00001,
+    maximumSwapAmount: 50,
+  },
   {
     // Collateral surfaced by the wallet/product balance feed. Metadata-only so it resolves
     // correctly in shared dashboard tables without making WSTETH a swap route.
@@ -153,6 +211,9 @@ export const SWAP_ASSETS: SwapAsset[] = [
   },
 ]
 
+/** The swap tokens listed for Borrow's assets only: they are not Avana's own assets, so the Sandbox seeds none of them. */
+export const BORROW_ASSET_SWAP_IDS: ReadonlySet<string> = new Set(["dai", "crvusd", "eurc", "cbbtc"])
+
 const ROUTED_ASSET_IDS = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken).map((asset) => asset.id)
 
 export const SWAP_PAIRS: SwapPair[] = ROUTED_ASSET_IDS.flatMap((inputAssetId) =>
@@ -166,6 +227,19 @@ export const SWAP_PAIRS: SwapPair[] = ROUTED_ASSET_IDS.flatMap((inputAssetId) =>
     feeBps: 30,
   })),
 )
+
+/**
+ * The tokens a swap picker lists: on a chain, those its swap contracts name (native ETH aside), since a token the chain
+ * does not list can never be quoted there; every one in the Sandbox (`tokens` null) or while the contracts load.
+ */
+export function swapPickerAssets<T extends Pick<SwapAsset, "symbol" | "isNative">>(
+  assets: readonly T[],
+  tokens: ReadonlyArray<{ symbol: string }> | null | undefined,
+): T[] {
+  if (!tokens || tokens.length === 0) return [...assets]
+  const listed = new Set(tokens.map((token) => token.symbol.toUpperCase()))
+  return assets.filter((asset) => asset.isNative || listed.has(asset.symbol.toUpperCase()))
+}
 
 export function getSwapAsset(assetId: string) {
   const normalized = assetId.trim().toLowerCase()

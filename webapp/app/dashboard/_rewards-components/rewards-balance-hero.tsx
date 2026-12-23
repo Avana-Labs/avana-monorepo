@@ -14,6 +14,8 @@ import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dashboard/dashboard-quick-actions"
+import { MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { PhoneActionPair } from "@/app/components/phone-action-pair"
 
 /**
  * Reward balances are points (not USD, and not a token): format the earned and claimable totals as whole points.
@@ -62,7 +64,10 @@ function FeeCard({
   note,
   size = "default",
   loading = false,
+  actionFromMd = false,
 }: {
+  /** The action shows from md only: a phone has it in the page's pinned bar (no buttons inside cards). */
+  actionFromMd?: boolean
   /** A line under the card's figure and action: what the action gives. */
   note?: string
   label: string
@@ -99,9 +104,9 @@ function FeeCard({
             )}
           </span>
         </div>
-        {hero ? null : action}
+        {hero ? null : actionFromMd ? <div className="max-md:hidden">{action}</div> : action}
       </div>
-      {hero && action ? <div className="mt-4 flex">{action}</div> : null}
+      {hero && action ? <div className={cn("mt-4 flex", actionFromMd && "max-md:hidden")}>{action}</div> : null}
       {note ? <p className="mt-2 text-[12px] leading-4 text-muted-foreground">{note}</p> : null}
     </div>
   )
@@ -122,9 +127,12 @@ export function PortfolioRewardsCards({
   showQuickActions = false,
   variant = "default",
   loading = false,
+  phoneBar = false,
 }: {
   /** True until the wallet's rewards arrive: the figures show a skeleton instead of 0. */
   loading?: boolean
+  /** The page pins Redeem AVA in a phone bar (`RewardsPhoneBar`): the card's own button shows from md only. */
+  phoneBar?: boolean
   claimHref?: string
   /** Points one redemption step needs: the disabled button says how many unlock it. */
   redeemMinPoints?: number
@@ -168,8 +176,9 @@ export function PortfolioRewardsCards({
       size={hero ? "hero" : "default"}
       loading={loading}
       note={redeemNote}
+      actionFromMd={phoneBar}
       action={
-        // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
+        // The page's one Claim button (Avana cyan, white text); on a phone the page's pinned bar has it instead.
         claimHref ? (
           <Button asChild variant="brand" size="sm" className={claimClassName}>
             <Link href={claimHref}>
@@ -203,5 +212,33 @@ export function PortfolioRewardsCards({
         {hero ? earnedCard : claimableCard}
       </div>
     </section>
+  )
+}
+
+/**
+ * The Rewards page's phone bar: Redeem AVA pinned at the foot (the detail pages' MobileDetailActionBar and its one
+ * button), as every phone page acts, never from inside a card. Below md only; disabled until a redemption step is held.
+ */
+export function RewardsPhoneBar({
+  redeemHref,
+  redeemMinPoints,
+  claimableAmount = 0,
+}: {
+  redeemHref?: string
+  redeemMinPoints?: number
+  claimableAmount?: number
+}) {
+  const { t } = useTranslation()
+  const label =
+    !redeemHref && redeemMinPoints && claimableAmount < redeemMinPoints
+      ? formatPoints(redeemMinPoints, t("Redeem at {points} AVA"))
+      : "Redeem AVA"
+  return (
+    <div className="md:hidden" data-testid="rewards-phone-bar">
+      <MobileDetailActionBar className="grid grid-cols-1">
+        <PhoneActionPair main={{ key: "redeem", label, ...(redeemHref ? { href: redeemHref } : { disabled: true }) }} more={[]} />
+      </MobileDetailActionBar>
+      <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))]" />
+    </div>
   )
 }

@@ -12,7 +12,7 @@ describe("typed amounts and amount labels", () => {
 
   it("labels dust as below the smallest shown digit, not 0", () => {
     expect(formatActionAmount(0.0000001, "GHO", 4)).toBe("<0.0001 GHO")
-    expect(formatActionAmount(0, "GHO")).toBe("0 GHO")
-    expect(formatActionAmount(1.5, "GHO")).toBe("1.5 GHO")
+    expect(formatActionAmount(0, "GHO")).toBe("0.00 GHO")
+    expect(formatActionAmount(1.5, "GHO")).toBe("1.50 GHO")
   })
 })

@@ -117,9 +117,11 @@ export function AboutNewsSection({
     return amount !== value ? amount : t(value)
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
-  const governanceParameters = normalizeGovernanceParameters(about)
+  // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
+  const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
   const changelog = useTablePagination(
-    rescaleCollateralRiskChanges(governanceParameters?.changelog ?? [], collateralRiskPct),
+    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own (23 Dec).
+    rescaleCollateralRiskChanges(governanceParameters?.changelog ?? [], sandbox ? collateralRiskPct : null),
     5,
   )
   // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
@@ -249,13 +251,15 @@ export function AboutNewsSection({
                         ) : null}
                       </span>
                     )
+                    // A band status row names its pool's fee tier when the pair has several pools ("Custom range · 0.01%").
+                    const parameterLabel = entry.band ? `${t(entry.parameter)} · ${entry.band}` : t(entry.parameter)
                     return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
                       <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
                         {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375). */}
-                        <span className="block truncate text-[13px] font-medium text-foreground" title={t(entry.parameter)}>
-                          {t(entry.parameter)}
+                        <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
+                          {parameterLabel}
                         </span>
                         <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}

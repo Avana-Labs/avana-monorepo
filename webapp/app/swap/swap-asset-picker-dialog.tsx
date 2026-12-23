@@ -11,6 +11,9 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenAmount } from "@/app/lib/format"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
+import { swapPickerAssets } from "@/app/lib/swap-system/catalog"
+import { useSwapContracts } from "@/app/lib/swap-system/swap-contracts-sync"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 
 export function SwapAssetPickerDialog({
   open,
@@ -44,15 +47,18 @@ export function SwapAssetPickerDialog({
   }
   const [query, setQuery] = useState("")
   const needle = query.trim().toLowerCase()
+  // A chain lists the tokens its swap contracts can route; the Sandbox swaps every one.
+  const contracts = useSwapContracts()
+  const routable = swapPickerAssets(assets, useIsSandbox() ? null : contracts?.tokens)
   // Uniswap's order: the tokens you hold first (largest USD value on top), then the rest; a search narrows both.
-  const listed = assets.filter(
+  const listed = routable.filter(
     (asset) =>
       asset.id !== excludedAssetId &&
       (!needle || asset.symbol.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)),
   )
   const owned = listed.filter((asset) => valueOf(asset).amount > 0).sort((a, b) => valueOf(b).usd - valueOf(a).usd)
   const others = listed.filter((asset) => valueOf(asset).amount <= 0)
-  const quickPicks = quickPickAssets(assets, excludedAssetId, 5)
+  const quickPicks = quickPickAssets(routable, excludedAssetId, 5)
 
   const choose = (assetId: string) => {
     setQuery("")
@@ -150,6 +156,10 @@ export function SwapAssetPickerDialog({
               <div className="px-3 pb-1 pt-3 text-[14px] text-muted-foreground">{t("All tokens")}</div>
               {others.map(row)}
             </>
+          ) : null}
+          {owned.length === 0 && others.length === 0 ? (
+            // A search that finds nothing says so, rather than leaving the list blank.
+            <p className="px-3 py-8 text-center text-[14px] text-muted-foreground">{t("No tokens found.")}</p>
           ) : null}
         </div>
       </DialogContent>

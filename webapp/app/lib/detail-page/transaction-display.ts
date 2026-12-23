@@ -33,6 +33,8 @@ export function formatDetailTokenAmount(value: number, priceUsd?: number): strin
     if (abs === 0 || abs >= 10 ** -decimals) {
       return formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     }
+    // Under the row's precision it reads as under it ("<0.01"), never at six places ("0.009999 USDC", 23 Dec).
+    return `<${formatNumber(10 ** -decimals, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
   }
   return formatTokenAmount(abs)
 }

@@ -24,6 +24,7 @@ import {
   ledgerMultiplyFile,
   ledgerMultiplyRow,
   ledgerPoolFile,
+  standaloneSpokeLine,
   tailEndingOn,
   type LedgerDeltas,
 } from "./hub-spoke-ledger"
@@ -399,6 +400,24 @@ async function sandboxHubAllocation(slug: unknown) {
       loop: true,
       loopMarkets: line.pairLabels,
     })
+  }
+  if (rows.length === 0) {
+    // A Hub no Spoke asset row draws still lends (BAL, TSLA): its borrowed reads through the one Spoke that fits it.
+    const hubFigures = ledger.hubs.get(slug)
+    const lendRow = raw.find((row: any) => row?.scope === "lend" && row.slug === slug)
+    const line = hubFigures ? standaloneSpokeLine(hubFigures, lendRow?.category) : null
+    if (line) {
+      const name = spokeNames.get(line.spokeId)
+      rows.push({
+        spoke: line.spokeId,
+        ...(name ? { name } : {}),
+        kind: "cdp",
+        owedUsd: line.borrowedUsd,
+        headroomUsd: line.availableUsd,
+        drawCapUsd: line.drawCapUsd,
+        utilizationPct: line.utilizationPct,
+      })
+    }
   }
   if (rows.length === 0) return null
   const staked = SANDBOX_UMBRELLA_STAKED_USD[slug]

@@ -4,14 +4,8 @@ import { fixedDigits } from "@/app/lib/format"
 import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
-import {
-  formatChartPointLabel,
-  formatChartValue,
-  type ChartFeed,
-  type ChartRangeData,
-  type ChartValueFormat,
-} from "@/app/components/charts"
-import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
+import { formatChartValue, type ChartFeed, type ChartValueFormat } from "@/app/components/charts"
+import { buildHeroFeedFromConvexSeries, getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { tokenLearnLinks } from "@/app/lib/detail-page/learn-links"
@@ -140,6 +134,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
           height={310}
           showMeta={false}
           showEmptyRanges
+          hideIntradayRange={activeMetricTab !== metricTabs[0]}
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}
@@ -151,38 +146,24 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
   )
 }
 
+/**
+ * Borrowed and Utilization from the market's daily series, cut into ranges the way every hero feed is
+ * (buildHeroFeedFromConvexSeries): 1W is the last 7 days, not the whole history. There is no hourly series for them,
+ * so the page hides their 1D (R1#3, 23 Dec 2026: 1D drew the full history).
+ */
 function buildLendMetricFeed(
   series: LendMarketDetail["supplyBorrow"]["supplied"],
   valueFormat: ChartValueFormat,
   fallback: ChartFeed,
   overrides?: Partial<Pick<ChartFeed, "headlineValue" | "valueFormat">>,
 ): ChartFeed {
-  const points = series.points.map((point) => ({
-    time: Date.parse(point.t),
-    value: point.v,
-    label: formatChartPointLabel(point.t),
-  }))
-  const latest = series.aggregate ?? points[points.length - 1]?.value ?? 0
-  const first = points[0]?.value ?? latest
-  const pct = first ? ((latest - first) / first) * 100 : 0
-  const rangeData = makeRangeData(points.length ? points : fallback.rangeData["1D"])
+  const built = buildHeroFeedFromConvexSeries(series.points, valueFormat)
+  if (!built) return { ...fallback, valueFormat: overrides?.valueFormat ?? valueFormat }
+  const latest = series.aggregate ?? series.points[series.points.length - 1]?.v ?? 0
   return {
+    ...built,
     headlineValue: overrides?.headlineValue ?? formatChartValue(valueFormat, latest),
-    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
-    deltaTone: pct < 0 ? "negative" : "positive",
-    rangeData,
     valueFormat: overrides?.valueFormat ?? valueFormat,
-  }
-}
-
-function makeRangeData(points: ChartFeed["rangeData"]["1D"]): ChartRangeData {
-  return {
-    "1D": points,
-    "1W": points.slice(-7),
-    "1M": points.slice(-30),
-    "3M": points.slice(-90),
-    "1Y": points.slice(-365),
-    All: points,
   }
 }
 
