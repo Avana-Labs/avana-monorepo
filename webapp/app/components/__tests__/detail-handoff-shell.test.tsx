@@ -142,7 +142,8 @@ describe("detail hand-over from a list row", () => {
     expect(filledTitle).toBe(HERO_TITLE_CLASS)
     // Before the title is known the bar's box is not a heading (one h1 per page), but it is the same box.
     expect(empty.container.querySelector("h1")).toBeNull()
-    expect(empty.container.querySelector("[data-shell-title]")?.className).toBe(HERO_TITLE_CLASS)
+    // Its box adds the 8px bottom margin globals.css gives the page's h1.
+    expect(empty.container.querySelector("[data-shell-title]")?.className).toBe(`${HERO_TITLE_CLASS} mb-2`)
     // The figure's text box is the same span with or without the figure in it, so its line is the same height.
     expect(filledFigure).toBe(HERO_FIGURE_CLASS)
     expect(empty.container.querySelector(`[data-frame="chart-card"] span[class="${HERO_FIGURE_CLASS}"]`)).not.toBeNull()

@@ -37,10 +37,18 @@ export const IDENTITY_CHIP_CLASS =
 export const IDENTITY_TONED_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-[color:var(--identity-tint)] text-[color:var(--identity-text)] dark:bg-[color:var(--identity-tint-dark)] dark:text-[color:var(--identity-text-dark)]`
 
 /**
- * The network chip's box: toned, and hidden on a phone (C21, Josue 7 Dec 2026), where the title's chips would stack
- * three lines; the header's network switch already names the network there. Desktop keeps it.
+ * The network chip's box: toned. On a phone it shows where the row has room for it, beside the address alone (the Lend
+ * and Borrow asset pages), so the title keeps one line of chips under it (Josue, 23 Dec 2026: it had been hidden on
+ * every phone page since C21).
  */
-export const IDENTITY_NETWORK_CHIP_CLASS = `${IDENTITY_TONED_CHIP_CLASS} max-sm:hidden`
+export const IDENTITY_NETWORK_CHIP_CLASS = IDENTITY_TONED_CHIP_CLASS
+
+/**
+ * The network chip on a row that also has a venue, a fee tier or the Loop's "Borrow GHO" (pool and Loop pages): hidden
+ * on a phone, where it pushed the address onto a second line (C21; Josue, 23 Dec 2026: no stacked lines). The header's
+ * network switch names the network there.
+ */
+export const IDENTITY_NETWORK_CHIP_PHONE_HIDDEN_CLASS = `${IDENTITY_TONED_CHIP_CLASS} max-sm:hidden`
 
 /** A neutral chip, the fee tier's and the address's: the inset grey, with the text in the foreground colour. */
 export const IDENTITY_NEUTRAL_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-surface-inset text-foreground`
@@ -103,13 +111,13 @@ export function useIdentityNetworkIcon(chainLabel: string): string {
 }
 
 /** The network chip: the network's icon and name, in the network's colour. */
-export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
+export function IdentityNetworkChip({ chainLabel, phoneHidden = false }: { chainLabel: string; phoneHidden?: boolean }) {
   const name = useIdentityNetworkName(chainLabel)
   const tone = useIdentityNetworkTone(chainLabel)
   const icon = useIdentityNetworkIcon(chainLabel)
   return (
     <span
-      className={IDENTITY_NETWORK_CHIP_CLASS}
+      className={phoneHidden ? IDENTITY_NETWORK_CHIP_PHONE_HIDDEN_CLASS : IDENTITY_NETWORK_CHIP_CLASS}
       style={identityToneStyle(tone)}
       data-testid="identity-network-chip"
       data-tone={tone}
@@ -222,7 +230,8 @@ export function HeroContractLine({
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-identity-row">
       {lead}
-      <IdentityNetworkChip chainLabel={chainLabel} />
+      {/* One line on a phone: the network chip only beside the address alone. */}
+      <IdentityNetworkChip chainLabel={chainLabel} phoneHidden={facts.length > 0 || lead != null} />
       {facts.map((fact) =>
         isFeeTierLabel(fact) ? (
           <span key={fact} className={IDENTITY_NEUTRAL_CHIP_CLASS} data-testid="identity-fact-chip" data-kind="fee">

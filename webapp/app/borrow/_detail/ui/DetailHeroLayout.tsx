@@ -218,14 +218,15 @@ function LearnLinkIcon({ link }: { link: LearnLink }) {
 /**
  * The identity row's three round links, each opening its page in a new tab (C36, Josue 7 Dec 2026: no menu, no
  * copy-link button). Pool pages: the pool on its DEX, X, DeFiLlama; token pages: CoinGecko, X, Google News
- * (lib/detail-page/learn-links.ts). `links` null is the loading shell: three empty round slots of the same size.
+ * (lib/detail-page/learn-links.ts). `links` null is the loading shell: `slots` empty round slots of the same size (a
+ * testnet pool page has two, X and DeFiLlama).
  */
-export function HeroLinks({ links }: { links: readonly LearnLink[] | null }) {
+export function HeroLinks({ links, slots = 3 }: { links: readonly LearnLink[] | null; slots?: number }) {
   const { t } = useTranslation()
   if (!links) {
     return (
       <>
-        {[0, 1, 2].map((slot) => (
+        {Array.from({ length: slots }, (_, slot) => (
           <span key={slot} aria-hidden className={HERO_LINK_BUTTON_CLASS} data-testid="hero-link-slot">
             <span className="size-[18px] rounded-full bg-muted" />
           </span>

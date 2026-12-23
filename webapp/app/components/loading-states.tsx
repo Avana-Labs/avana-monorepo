@@ -257,8 +257,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
-    // Price, Available Liquidity, Supply APY and Deposit capacity.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
+    // Price, Available Liquidity, Supply APY (its green premium line under it) and Deposit capacity.
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 2 },
     stickySidebar: true,
   },
   pool: {
@@ -285,8 +285,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: false,
-    // Available Liquidity, Borrow APR and Borrow capacity.
-    statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
+    // Available Liquidity, Borrow APY (its green premium line under it) and Borrow capacity.
+    statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 1 },
     stickySidebar: true,
   },
   loop: {
@@ -299,9 +299,9 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: true,
-    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
-    // and Debt asset groups.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3, 3] },
+    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees and Collateral
+    // pool groups (the debt has its own section under it since 22 Dec).
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3] },
     stickySidebar: true,
   },
 }
@@ -420,8 +420,10 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const networkMode = useNetworkMode()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
-  const links = <HeroLinks links={shellLearnLinks(product, hero, isTestnetMode(networkMode))} />
+  // The page's round links as empty slots of their size, in the identity row on desktop as the page draws them.
+  const testnet = isTestnetMode(networkMode)
+  // Before the venue is known: a testnet pool page draws two links (X, DeFiLlama; no DEX page), every other page three.
+  const links = <HeroLinks links={shellLearnLinks(product, hero, testnet)} slots={product === "pool" && testnet ? 2 : 3} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>
@@ -464,8 +466,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                   </h1>
                 ) : (
                   // Not an h1: a first visit's HTML holds this shell beside the page that replaces it, and an empty
-                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place.
-                  <div className={HERO_TITLE_CLASS} data-shell-title>
+                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place: the h1's
+                  // 8px bottom margin (globals.css gives every heading mb-2) is added here too.
+                  <div className={cn(HERO_TITLE_CLASS, "mb-2")} data-shell-title>
                     <LineBar className="h-6 w-48" />
                   </div>
                 )
@@ -502,7 +505,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     ? ["Borrowed", "Draw cap", "Utilization"]
                     : product === "loop"
                       ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
-                      : undefined
+                      : product === "pool"
+                        ? ["Pledged", "Borrowed", "Utilization"]
+                        : undefined
                 }
                 figure={
                   hero && (hero.figureUsd !== undefined || hero.figure) ? (
@@ -519,6 +524,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           </HeroSection>
           <DetailAboutPlaceholder
             statistics={spec.statistics}
+            wideLines={product === "pool" || product === "loop" ? 6 : 5}
             title={
               hero
                 ? t("About {name}").replace("{name}", spec.twoPartTitle ? hero.title.split(" · ")[0]! : hero.title)
