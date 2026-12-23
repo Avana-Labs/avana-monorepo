@@ -2916,7 +2916,6 @@ const dict: TranslationDictionary = {
   "Deleverage to bring it back above {level}.": "Verlaag de hefboom om weer boven {level} te komen.",
   "Repay some debt to bring it back above {level}.": "Los een deel van de schuld af om weer boven {level} te komen.",
   "Share to remove": "Te verwijderen deel",
-  "{points} AVA: {bps} bps off the Avana fee for {days} days": "{points} AVA: {bps} bps korting op kosten gedurende {days} dagen",
   "Back to activity": "Terug naar activiteit",
   "Connect a wallet to see your activity.": "Verbind een wallet om je activiteit te zien.",
   "Transaction date": "Transactiedatum",
@@ -3139,6 +3138,9 @@ const dict: TranslationDictionary = {
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.": "De gezondheidsfactor van een leenpositie is gedaald naar {hf}, onder je meldingsniveau van {level}. Betaal af of voeg onderpand toe om het liquidatierisico te verlagen.",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.": "De gezondheidsfactor van een leenpositie is {hf}. Bij 1.00 kan die worden geliquideerd. Betaal nu af of voeg onderpand toe.",
   "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.": "Je hebt {balance} AVA. Elke {step} AVA haalt {days} dagen lang {bps} bps van je kosten af.",
+  // Search: the app's pages as results.
+  "Pages": "Pagina's",
+  "Support Center": "Supportcentrum",
 }
 
 export default dict

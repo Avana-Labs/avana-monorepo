@@ -263,4 +263,59 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.queryByText("Loading results")).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+  // Checklist 92 (Sepolia QA, 23 Dec 2026): "portfolio", "rewards" and "umbrella" found nothing.
+  it("finds the app's pages by name, first, and opens them; an empty query keeps the markets' landing view", async () => {
+    vi.resetModules()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              lendMarkets: [
+                { marketId: "ethereum-gho", asset: { symbol: "GHO", name: "Gho Token" }, utilization: 0.1, supplyApy: 0.03 },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    )
+    const { fireEvent } = await import("@testing-library/react")
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("Gho Token")).toBeInTheDocument()
+    expect(screen.queryByText("Pages")).toBeNull()
+
+    const input = screen.getByRole("combobox")
+    for (const [query, page] of [
+      ["portfolio", "Portfolio"],
+      ["rewards", "Rewards"],
+      ["umbrella", "Umbrella"],
+      ["support", "Support Center"],
+      ["ask", "Ask AI"],
+    ] as const) {
+      fireEvent.change(input, { target: { value: query } })
+      expect(screen.getByText("Pages")).toBeInTheDocument()
+      expect(screen.getByRole("option", { name: new RegExp(page) })).toBeInTheDocument()
+      expect(screen.queryByText("No results found")).toBeNull()
+    }
+
+    // The page is the first option, so Enter opens it.
+    fireEvent.change(input, { target: { value: "portfolio" } })
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("Portfolio")
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(push).toHaveBeenCalledWith("/portfolio")
+  })
+
+  it("lists no page for a market query, and none for one letter", async () => {
+    const { matchSearchPages } = await import("@/app/components/search-command")
+    const t = (key: string) => key
+    expect(matchSearchPages("gho", t)).toEqual([])
+    expect(matchSearchPages("e", t)).toEqual([])
+    expect(matchSearchPages("earn", t).map((page) => page.href)).toEqual(["/earn"])
+    expect(matchSearchPages("center", t).map((page) => page.href)).toEqual(["/support-center"])
+    // The reader's language: a translated name is found too.
+    const fr = (key: string) => (key === "Portfolio" ? "Portefeuille" : key)
+    expect(matchSearchPages("portef", fr).map((page) => page.title)).toEqual(["Portefeuille"])
+  })
 })

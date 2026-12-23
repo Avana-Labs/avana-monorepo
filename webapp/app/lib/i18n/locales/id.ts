@@ -2911,7 +2911,6 @@ const dict: TranslationDictionary = {
   "Deleverage to bring it back above {level}.": "Kurangi leverage untuk kembali di atas {level}.",
   "Repay some debt to bring it back above {level}.": "Bayar sebagian utang untuk kembali di atas {level}.",
   "Share to remove": "Porsi ditarik",
-  "{points} AVA: {bps} bps off the Avana fee for {days} days": "{points} AVA: diskon biaya {bps} bps selama {days} hari",
   "Back to activity": "Kembali ke aktivitas",
   "Connect a wallet to see your activity.": "Hubungkan dompet untuk melihat aktivitas Anda.",
   "Transaction date": "Tanggal transaksi",
@@ -3134,6 +3133,9 @@ const dict: TranslationDictionary = {
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.": "Faktor kesehatan sebuah posisi pinjaman turun ke {hf}, di bawah level peringatan Anda {level}. Bayar kembali atau tambah jaminan untuk mengurangi risiko likuidasi.",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.": "Faktor kesehatan sebuah posisi pinjaman adalah {hf}. Pada 1.00 posisi ini dapat dilikuidasi. Bayar kembali atau tambah jaminan sekarang.",
   "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.": "Anda memiliki {balance} AVA. Setiap {step} AVA memotong biaya Anda {bps} bps selama {days} hari.",
+  // Search: the app's pages as results.
+  "Pages": "Halaman",
+  "Support Center": "Pusat Dukungan",
 }
 
 export default dict

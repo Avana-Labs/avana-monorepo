@@ -18,6 +18,8 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Beta",
   // The testnet's name, as the network switch and pill show it in every language.
   "Ethereum Sepolia",
+  // Search's section of the app's pages: French writes "Pages" too.
+  "Pages",
   // The practice mode's name; several locales use the English word.
   "Sandbox",
   // The hover chip that fills the whole balance (Uniswap's "Max"); German, Dutch and French use the same word.

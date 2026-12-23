@@ -2915,7 +2915,6 @@ const dict: TranslationDictionary = {
   "Deleverage to bring it back above {level}.": "降低杠杆，让它回到 {level} 以上。",
   "Repay some debt to bring it back above {level}.": "偿还部分债务，让它回到 {level} 以上。",
   "Share to remove": "移除比例",
-  "{points} AVA: {bps} bps off the Avana fee for {days} days": "{points} AVA：{days} 天内手续费减免 {bps} 个基点",
   "Back to activity": "返回活动",
   "Connect a wallet to see your activity.": "连接钱包以查看你的活动。",
   "Additional borrow": "追加借款",
@@ -3108,6 +3107,9 @@ const dict: TranslationDictionary = {
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.": "某个借款仓位的健康因子降至 {hf}，低于你的提醒水平 {level}。请还款或添加抵押品以降低清算风险。",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.": "某个借款仓位的健康因子为 {hf}。降至 1.00 时可能被清算。请立即还款或添加抵押品。",
   "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.": "你有 {balance} AVA。每 {step} AVA 可让你的费用在 {days} 天内降低 {bps} bps。",
+  // Search: the app's pages as results.
+  "Pages": "页面",
+  "Support Center": "支持中心",
 }
 
 export default dict

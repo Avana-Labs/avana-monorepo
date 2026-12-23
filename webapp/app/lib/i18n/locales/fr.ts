@@ -2963,7 +2963,6 @@ const dict: TranslationDictionary = {
   "Deleverage to bring it back above {level}.": "Réduis le levier pour repasser au-dessus de {level}.",
   "Repay some debt to bring it back above {level}.": "Rembourse une partie de la dette pour repasser au-dessus de {level}.",
   "Share to remove": "Part à retirer",
-  "{points} AVA: {bps} bps off the Avana fee for {days} days": "{points} AVA : {bps} pb de remise sur les frais Avana pendant {days} jours",
   "Back to activity": "Retour à l'activité",
   "Connect a wallet to see your activity.": "Connectez un portefeuille pour voir votre activité.",
   "Additional borrow": "Emprunt supplémentaire",
@@ -3157,6 +3156,9 @@ const dict: TranslationDictionary = {
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.": "Le facteur de santé d'une position d'emprunt est tombé à {hf}, sous votre seuil d'alerte de {level}. Remboursez ou ajoutez de la garantie pour réduire le risque de liquidation.",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.": "Le facteur de santé d'une position d'emprunt est de {hf}. À 1.00, elle peut être liquidée. Remboursez ou ajoutez de la garantie maintenant.",
   "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.": "Vous avez {balance} AVA. Chaque tranche de {step} AVA retire {bps} bps de vos frais pendant {days} jours.",
+  // Search: the app's pages as results.
+  "Pages": "Pages",
+  "Support Center": "Centre d’assistance",
 }
 
 export default dict

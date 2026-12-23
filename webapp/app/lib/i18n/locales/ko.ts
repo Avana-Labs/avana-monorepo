@@ -2873,7 +2873,6 @@ const dict: TranslationDictionary = {
   "Deleverage to bring it back above {level}.": "{level} 위로 되돌리려면 레버리지를 줄이세요.",
   "Repay some debt to bring it back above {level}.": "{level} 위로 되돌리려면 부채 일부를 상환하세요.",
   "Share to remove": "제거할 비율",
-  "{points} AVA: {bps} bps off the Avana fee for {days} days": "{points} AVA: {days}일 동안 수수료 {bps}bps 할인",
   "Back to activity": "활동으로 돌아가기",
   "Connect a wallet to see your activity.": "지갑을 연결하면 활동을 볼 수 있습니다.",
   "Transaction date": "거래 날짜",
@@ -3096,6 +3095,9 @@ const dict: TranslationDictionary = {
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.": "대출 포지션의 헬스 팩터가 {hf}(으)로 떨어져 알림 기준 {level}보다 낮아졌어요. 청산 위험을 줄이려면 상환하거나 담보를 추가하세요.",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.": "대출 포지션의 헬스 팩터가 {hf}예요. 1.00이 되면 청산될 수 있어요. 지금 상환하거나 담보를 추가하세요.",
   "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.": "{balance} AVA를 보유하고 있어요. {step} AVA마다 {days}일 동안 수수료가 {bps} bps 낮아져요.",
+  // Search: the app's pages as results.
+  "Pages": "페이지",
+  "Support Center": "지원 센터",
 }
 
 export default dict
