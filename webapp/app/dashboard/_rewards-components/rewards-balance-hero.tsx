@@ -7,7 +7,7 @@ import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { Button } from "@/components/ui/button"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_CARD_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
 import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
@@ -61,15 +61,12 @@ function FeeCard({
   hidden,
   help,
   action,
-  note,
   size = "default",
   loading = false,
   actionFromMd = false,
 }: {
   /** The action shows from md only: a phone has it in the page's pinned bar (no buttons inside cards). */
   actionFromMd?: boolean
-  /** A line under the card's figure and action: what the action gives. */
-  note?: string
   label: string
   value: string
   hidden: boolean
@@ -81,7 +78,7 @@ function FeeCard({
 }) {
   const hero = size === "hero"
   return (
-    <div className="rounded-radius-md border-0 bg-card px-4 py-4 dark:bg-white/[0.04]">
+    <div className={STAT_CARD_CLASS}>
       <div className={cn("flex items-center gap-1.5", FEE_CARD_LABEL_CLASS[size])}>
         {label}
         <ActionMetricHelp text={help} topic={label} />
@@ -107,7 +104,6 @@ function FeeCard({
         {hero ? null : actionFromMd ? <div className="max-md:hidden">{action}</div> : action}
       </div>
       {hero && action ? <div className={cn("mt-4 flex", actionFromMd && "max-md:hidden")}>{action}</div> : null}
-      {note ? <p className="mt-2 text-[12px] leading-4 text-muted-foreground">{note}</p> : null}
     </div>
   )
 }
@@ -120,7 +116,6 @@ function FeeCard({
 export function PortfolioRewardsCards({
   claimHref,
   redeemMinPoints,
-  redeemNote,
   earnedAmount = 0,
   claimableAmount = 0,
   activeTab,
@@ -136,8 +131,6 @@ export function PortfolioRewardsCards({
   claimHref?: string
   /** Points one redemption step needs: the disabled button says how many unlock it. */
   redeemMinPoints?: number
-  /** What a redemption gives ("1,000 AVA: 2 bps off fees for 30 days"), under Redeem AVA. */
-  redeemNote?: string
   /** Total points earned: tenure, quests and fees. */
   earnedAmount?: number
   /** Points available to redeem for a fee discount. */
@@ -175,7 +168,6 @@ export function PortfolioRewardsCards({
       help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
       loading={loading}
-      note={redeemNote}
       actionFromMd={phoneBar}
       action={
         // The page's one Claim button (Avana cyan, white text); on a phone the page's pinned bar has it instead.
