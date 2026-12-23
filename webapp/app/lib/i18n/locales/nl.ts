@@ -2581,6 +2581,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "Andere wallets",
   "Connection failed": "Verbinding mislukt",
   "View portfolio": "Portefeuille bekijken",
+  "You're on": "Je bent op",
   "View activity": "Activiteit bekijken",
   "View all activity": "Alle activiteit bekijken",
   "Recent activity": "Recente activiteit",

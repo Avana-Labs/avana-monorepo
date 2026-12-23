@@ -6,7 +6,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
-import { PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
+import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -263,14 +263,8 @@ function thingsToWatch(watch: readonly DigestItem[]): DigestItem[] {
  * receipts stay in Activity. The desktop drawer and the mobile menu's sheet render it; the digest is read before it
  * opens (use-notification-digest.ts), so it opens on its numbers.
  */
-export function NotificationsPanel({
-  onClose,
-  showHeader = true,
-}: {
-  onClose: () => void
-  /** The mobile sheet has its own title and back button. */
-  showHeader?: boolean
-}) {
+/** The panel's numbers and row state, shared by the desktop drawer and the phone "⋯" sheet's sections. */
+function useNotificationsState(onClose: () => void) {
   const { t } = useTranslation()
   const { wallet, digest: readDigest, quota, setPositionAlert } = useNotificationDigest()
   // The brief's earnings and best performer as the Portfolio shows them, where its sessions publish them (the
@@ -300,6 +294,114 @@ export function NotificationsPanel({
   }, [])
   const summary = digest ? summaryLine(digest, t, formatters) : ""
   const rowProps = { t, formatters, onNavigate: onClose, onSetAlert: setPositionAlert }
+  return { t, wallet, digest, quota, push, formatters, openAlert, toggle, needs, watch, stamp, now, summary, rowProps }
+}
+
+type NotificationsState = ReturnType<typeof useNotificationsState>
+
+/** The Summary card (one sentence from the wallet's numbers, and the Ask AI questions left today). */
+function SummaryCard({ state }: { state: NotificationsState }) {
+  const { t, stamp, now, formatters, summary, quota } = state
+  return (
+    <Card icon={Sparkles} title={t("Summary")} aside={stamp === null ? null : formatters.ago(stamp, Math.max(now, stamp))} testId="notifications-brief">
+      <p className="mb-0 text-[13px] leading-snug text-foreground">{summary}</p>
+      {quota ? (
+        <p className="mb-0 mt-2 text-[12px] text-muted-foreground">
+          {fill(t("{left} of {limit} Ask AI questions left today."), {
+            left: String(Math.max(0, quota.limit - quota.used)),
+            limit: String(quota.limit),
+          })}
+        </p>
+      ) : null}
+    </Card>
+  )
+}
+
+/** The Needs you card: one line and one action each, most urgent first; nothing when nothing needs the visitor. */
+function NeedsCard({ state }: { state: NotificationsState }) {
+  const { t, needs, rowProps, openAlert, toggle } = state
+  if (needs.length === 0) return null
+  return (
+    <Card icon={AlertTriangle} title={t("Needs you")} testId="notifications-needs">
+      <ul className="mb-0">
+        {needs.map((item) => (
+          <NeedRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** Things to watch, `limit` rows at most (the drawer shows them all). */
+function WatchList({ state, limit }: { state: NotificationsState; limit?: number }) {
+  const { t, watch, rowProps, openAlert, toggle } = state
+  const rows = limit === undefined ? watch : watch.slice(0, limit)
+  if (rows.length === 0) return null
+  return (
+    <section data-testid="notifications-watch">
+      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+      <ul className="mb-0 divide-y divide-border">
+        {rows.map((item) => (
+          <WatchRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The line between the "⋯" sheet's groups. */
+const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
+
+/**
+ * The phone "⋯" sheet's notifications (Josue, 23 Dec), around the sheet's own setting rows (`middle`): with a wallet
+ * (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and
+ * two Things to watch with a link to the Portfolio. Without a wallet, the setting rows alone.
+ */
+export function NotificationsSheetSections({ onClose, middle }: { onClose: () => void; middle: React.ReactNode }) {
+  const state = useNotificationsState(onClose)
+  const { t, wallet, digest } = state
+  if (!wallet || digest === undefined) return <>{middle}</>
+  if (digest === null) {
+    return (
+      <>
+        <p role="status" data-testid="notifications-failed" className="mb-0 px-3 py-3 text-[13px] text-muted-foreground">
+          {t("Notifications did not load. Try again in a moment.")}
+        </p>
+        {SHEET_SEPARATOR}
+        {middle}
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-2 px-1" data-sheet-notifications="">
+        <SummaryCard state={state} />
+        <NeedsCard state={state} />
+      </div>
+      {SHEET_SEPARATOR}
+      {middle}
+      {SHEET_SEPARATOR}
+      <div className="flex flex-col gap-2 px-1" data-sheet-watch="">
+        <HealthSlot />
+        <WatchList state={state} limit={2} />
+        <Link href="/portfolio" onClick={onClose} className={cn(PANEL_END_LINK_CLASS, "mt-1")}>
+          {t("View portfolio")}
+        </Link>
+      </div>
+    </>
+  )
+}
+
+export function NotificationsPanel({
+  onClose,
+  showHeader = true,
+}: {
+  onClose: () => void
+  /** The mobile sheet has its own title and back button. */
+  showHeader?: boolean
+}) {
+  const state = useNotificationsState(onClose)
+  const { t, wallet, digest, push } = state
 
   return (
     <div className="flex h-full flex-col">
@@ -324,39 +426,12 @@ export function NotificationsPanel({
           </p>
         ) : (
           <div className={cn("flex flex-col gap-2 px-3 pb-3", showHeader ? "pt-1" : "pt-2")}>
-            <Card icon={Sparkles} title={t("Summary")} aside={stamp === null ? null : formatters.ago(stamp, Math.max(now, stamp))} testId="notifications-brief">
-              <p className="mb-0 text-[13px] leading-snug text-foreground">{summary}</p>
-              {quota ? (
-                <p className="mb-0 mt-2 text-[12px] text-muted-foreground">
-                  {fill(t("{left} of {limit} Ask AI questions left today."), {
-                    left: String(Math.max(0, quota.limit - quota.used)),
-                    limit: String(quota.limit),
-                  })}
-                </p>
-              ) : null}
-            </Card>
-            {needs.length > 0 ? (
-              <Card icon={AlertTriangle} title={t("Needs you")} testId="notifications-needs">
-                <ul className="mb-0">
-                  {needs.map((item) => (
-                    <NeedRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
-                  ))}
-                </ul>
-              </Card>
-            ) : null}
+            <SummaryCard state={state} />
+            <NeedsCard state={state} />
             {/* The wallet's health card, under Needs you (moved from Ask AI, Josue 23 Dec). It reads the page's Portfolio
                 figures, which sit below the header, so the page tree draws it into this slot (account-panel-slots.ts). */}
             <HealthSlot />
-            {watch.length > 0 ? (
-              <section data-testid="notifications-watch">
-                <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
-                <ul className="mb-0 divide-y divide-border">
-                  {watch.map((item) => (
-                    <WatchRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+            <WatchList state={state} />
           </div>
         )}
       </div>

@@ -2582,6 +2582,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "其他钱包",
   "Connection failed": "连接失败",
   "View portfolio": "查看投资组合",
+  "You're on": "当前网络:",
   "View activity": "查看活动",
   "View all activity": "查看全部活动",
   "Recent activity": "最近活动",

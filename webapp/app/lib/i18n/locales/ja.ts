@@ -2600,6 +2600,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "その他のウォレット",
   "Connection failed": "接続に失敗",
   "View portfolio": "ポートフォリオを表示",
+  "You're on": "接続先:",
   "View activity": "アクティビティを表示",
   "View all activity": "すべてのアクティビティを表示",
   "Recent activity": "最近のアクティビティ",

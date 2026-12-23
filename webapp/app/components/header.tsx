@@ -12,6 +12,14 @@ import { WalletControl } from "@/app/components/wallet-control"
 import { cn } from "@/lib/utils"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { DesktopHeader } from "./site-chrome/desktop-header"
+import { LazyHeaderMore } from "./lazy-header-more"
+
+/**
+ * The phone header's round buttons (Josue, 23 Dec, header B after pro.aave.com): each icon in a 36px circle with the
+ * hairline border, black in light mode and white in dark, like the Connect pill beside them.
+ */
+const ROUND_ICON =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground [&>button]:size-full [&>button]:rounded-full [&_svg]:size-[18px] [&>button:hover]:bg-hover"
 
 /** `desktopOnly`: a focused route (Ask AI, swap, an action page) that keeps its own header on phones. */
 export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) {
@@ -23,16 +31,22 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   const [showDivider, setShowDivider] = useState(false)
   const headerRef = useRef<HTMLElement | null>(null)
   const renderMobileBrand = () => <MobileHeaderBrand />
+  // Ask AI, "⋯" (network, theme, Settings), the wallet, Search, then the menu at the far end, as pro.aave.com orders
+  // its phone header. Below 360px Ask AI gives way (the menu lists it), so the row never wraps.
   const renderMobileActions = () => (
     <>
-      <span className="flex items-center">
-        <LazySearchCommandIconOnly tone="brand" />
-      </span>
-      <span className="-me-1 flex items-center">
+      <span className={cn(ROUND_ICON, "max-[359px]:hidden")}>
         <AskAssistantTrigger iconOnly tone="brand" />
       </span>
+      <LazyHeaderMore />
       <span className="flex items-center">
         <WalletControl size="mobile" />
+      </span>
+      <span className={ROUND_ICON}>
+        <LazySearchCommandIconOnly tone="brand" />
+      </span>
+      <span className={ROUND_ICON}>
+        <LazyMobileMenu />
       </span>
     </>
   )
@@ -108,22 +122,20 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
       <div className="h-full min-w-0 flex-1 lg:hidden">
         {/* No local bg — the sticky header already paints background; a fill here
             would cover the shared inset divider that desktop uses after scroll. */}
-        <div className="relative flex h-full w-full items-center justify-between px-4 text-foreground sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="relative flex h-full w-full items-center justify-between gap-2 px-3 text-foreground max-[359px]:gap-1 max-[359px]:px-2 sm:px-6">
+          <div className="flex min-w-0 items-center">
             <Link
               href="/"
               prefetch={prefetchNavigation("/")}
               aria-label={t("Home")}
               title={t("Home")}
-              className="inline-flex items-center"
+              className="inline-flex shrink-0 items-center"
             >
               {renderMobileBrand()}
             </Link>
-
-            <LazyMobileMenu />
           </div>
 
-          <div className="flex items-center gap-0.5">{renderMobileActions()}</div>
+          <div className="flex shrink-0 items-center gap-1.5 max-[359px]:gap-1">{renderMobileActions()}</div>
         </div>
       </div>
     </header>

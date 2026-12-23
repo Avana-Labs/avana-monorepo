@@ -2542,6 +2542,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "محافظ أخرى",
   "Connection failed": "فشل الاتصال",
   "View portfolio": "عرض المراكز",
+  "You're on": "أنت على",
   "View activity": "عرض النشاط",
   "View all activity": "عرض كل النشاط",
   "Recent activity": "النشاط الأخير",

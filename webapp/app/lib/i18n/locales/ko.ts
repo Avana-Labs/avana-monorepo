@@ -2538,6 +2538,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "다른 지갑",
   "Connection failed": "연결 실패",
   "View portfolio": "포트폴리오 보기",
+  "You're on": "연결된 네트워크:",
   "View activity": "활동 보기",
   "View all activity": "모든 활동 보기",
   "Recent activity": "최근 활동",

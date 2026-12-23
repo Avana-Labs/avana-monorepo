@@ -2581,6 +2581,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "Другие кошельки",
   "Connection failed": "Ошибка подключения",
   "View portfolio": "Открыть портфель",
+  "You're on": "Вы в сети",
   "View activity": "Активность",
   "View all activity": "Вся активность",
   "Recent activity": "Недавняя активность",

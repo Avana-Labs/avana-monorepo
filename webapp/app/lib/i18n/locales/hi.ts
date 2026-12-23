@@ -2566,6 +2566,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "अन्य वॉलेट",
   "Connection failed": "कनेक्शन विफल",
   "View portfolio": "पोर्टफोलियो देखें",
+  "You're on": "आप इस पर हैं:",
   "View activity": "गतिविधि देखें",
   "View all activity": "सारी गतिविधि देखें",
   "Recent activity": "हाल की गतिविधि",

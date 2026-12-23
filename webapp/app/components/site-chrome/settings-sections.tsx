@@ -323,15 +323,15 @@ function VersionLine() {
 }
 
 /**
- * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the version line. The desktop gear
- * panel and the mobile menu's Settings sheet render the same sections.
+ * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the
+ * version line, as the desktop gear panel shows them. `slim` is the phone "⋯" sheet's Settings (Josue, 23 Dec):
+ * Currency sits on the sheet itself and Resources under the ☰ menu's pages.
  */
-export function SettingsSections() {
+export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
   const settings = useAppSettings()
   const { currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
   const currencyId = useId()
-  const thresholdId = useId()
 
   return (
     <div className="divide-y divide-border">
@@ -340,19 +340,21 @@ export function SettingsSections() {
         <DisplayNameRow />
         {/* The header's own dropdown, with each currency's flag (Josue, 22 Dec: not a browser select). Appearance is gone:
             the header's theme button already does it. */}
-        <Row label={t("Currency")} htmlFor={currencyId}>
-          <SettingsPicker
-            id={currencyId}
-            label={t("Currency")}
-            value={currency}
-            options={CURRENCY_OPTIONS.map((option) => ({
-              value: option.code,
-              label: option.label,
-              icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
-            }))}
-            onSelect={(code) => setCurrency(code as CurrencyCode)}
-          />
-        </Row>
+        {slim ? null : (
+          <Row label={t("Currency")} htmlFor={currencyId}>
+            <SettingsPicker
+              id={currencyId}
+              label={t("Currency")}
+              value={currency}
+              options={CURRENCY_OPTIONS.map((option) => ({
+                value: option.code,
+                label: option.label,
+                icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
+              }))}
+              onSelect={(code) => setCurrency(code as CurrencyCode)}
+            />
+          </Row>
+        )}
         <SwitchRow label={t("Hide balances")} checked={!showDollarAmounts} onChange={(hide) => setShowDollarAmounts(!hide)} />
         <SwitchRow
           label={t("Compact numbers")}
@@ -373,44 +375,56 @@ export function SettingsSections() {
         {settings.oneApprovalPerToken ? null : <SignedInRouterApprovals />}
       </Section>
 
-      <Section title={t("Alerts")}>
-        <Row label={t("Health factor below")} htmlFor={thresholdId}>
-          <SettingsPicker
-            id={thresholdId}
-            label={t("Health factor below")}
-            value={String(settings.alerts.healthFactorBelow)}
-            options={HEALTH_FACTOR_ALERT_OPTIONS.map((option) => ({ value: String(option), label: fixedDigits(option, 2) }))}
-            onSelect={(value) => setAppSettings({ alerts: { healthFactorBelow: Number(value) as HealthFactorAlert } })}
-          />
-        </Row>
-        <SwitchRow
-          label={t("Liquidation risk")}
-          checked={settings.alerts.liquidationRisk}
-          onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
-        />
-        <SwitchRow
-          label={t("Rewards ready to redeem")}
-          checked={settings.alerts.rewardsReady}
-          onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
-        />
-        <SwitchRow
-          label={t("Rate changes on my positions")}
-          checked={settings.alerts.rateChanges}
-          onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}
-        />
-        <SwitchRow
-          label={t("Transaction updates")}
-          checked={settings.alerts.transactionUpdates}
-          onChange={(transactionUpdates) => setAppSettings({ alerts: { transactionUpdates } })}
-        />
-      </Section>
+      <AlertSettings />
 
-      <Section title={t("Resources")}>
-        <ResourceLinkRows />
-      </Section>
+      {slim ? null : (
+        <Section title={t("Resources")}>
+          <ResourceLinkRows />
+        </Section>
+      )}
 
       <VersionLine />
     </div>
+  )
+}
+
+/** The Alerts section (health factor and the notification switches). */
+function AlertSettings() {
+  const { t } = useTranslation()
+  const settings = useAppSettings()
+  const thresholdId = useId()
+  return (
+    <Section title={t("Alerts")}>
+      <Row label={t("Health factor below")} htmlFor={thresholdId}>
+        <SettingsPicker
+          id={thresholdId}
+          label={t("Health factor below")}
+          value={String(settings.alerts.healthFactorBelow)}
+          options={HEALTH_FACTOR_ALERT_OPTIONS.map((option) => ({ value: String(option), label: fixedDigits(option, 2) }))}
+          onSelect={(value) => setAppSettings({ alerts: { healthFactorBelow: Number(value) as HealthFactorAlert } })}
+        />
+      </Row>
+      <SwitchRow
+        label={t("Liquidation risk")}
+        checked={settings.alerts.liquidationRisk}
+        onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
+      />
+      <SwitchRow
+        label={t("Rewards ready to redeem")}
+        checked={settings.alerts.rewardsReady}
+        onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
+      />
+      <SwitchRow
+        label={t("Rate changes on my positions")}
+        checked={settings.alerts.rateChanges}
+        onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}
+      />
+      <SwitchRow
+        label={t("Transaction updates")}
+        checked={settings.alerts.transactionUpdates}
+        onChange={(transactionUpdates) => setAppSettings({ alerts: { transactionUpdates } })}
+      />
+    </Section>
   )
 }
 

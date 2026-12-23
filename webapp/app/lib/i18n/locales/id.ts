@@ -2576,6 +2576,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "Dompet lain",
   "Connection failed": "Koneksi gagal",
   "View portfolio": "Lihat portofolio",
+  "You're on": "Kamu di",
   "View activity": "Lihat aktivitas",
   "View all activity": "Lihat semua aktivitas",
   "Recent activity": "Aktivitas terbaru",

@@ -54,6 +54,7 @@ import {
   MoonStar as _MoonStar,
   Moon02Icon as _Moon,
   InternetIcon as _GlobeOutline,
+  Monitor as _Monitor,
   MoreHorizontal as _MoreHorizontal,
   MoveUpRight as _MoveUpRight,
   Orbit as _Orbit,
@@ -172,6 +173,7 @@ export const MoonStar: IconComponent = /*#__PURE__*/ makeIcon(_MoonStar)
 export const Moon: IconComponent = /*#__PURE__*/ makeIcon(_Moon)
 /** A plain outline globe with a meridian and the equator: the language menu's icon. */
 export const GlobeOutline: IconComponent = /*#__PURE__*/ makeIcon(_GlobeOutline)
+export const Monitor: IconComponent = /*#__PURE__*/ makeIcon(_Monitor)
 export const MoreHorizontal: IconComponent = /*#__PURE__*/ makeIcon(_MoreHorizontal)
 export const MoveUpRight: IconComponent = /*#__PURE__*/ makeIcon(_MoveUpRight)
 export const Orbit: IconComponent = /*#__PURE__*/ makeIcon(_Orbit)

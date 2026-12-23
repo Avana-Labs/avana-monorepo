@@ -2573,6 +2573,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "Diğer cüzdanlar",
   "Connection failed": "Bağlantı başarısız",
   "View portfolio": "Portföyü gör",
+  "You're on": "Şu ağdasın:",
   "View activity": "Etkinliği gör",
   "View all activity": "Tüm etkinlikleri gör",
   "Recent activity": "Son etkinlikler",

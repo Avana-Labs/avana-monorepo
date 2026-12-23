@@ -2627,6 +2627,7 @@ const dict: TranslationDictionary = {
   "Other wallets": "Outras carteiras",
   "Connection failed": "Falha na conexão",
   "View portfolio": "Ver portfólio",
+  "You're on": "Você está na",
   "View activity": "Ver atividade",
   "View all activity": "Ver toda a atividade",
   "Recent activity": "Atividade recente",
