@@ -1,5 +1,5 @@
 import type { LendSystemState } from "@/app/lib/lend-system/model"
-import { formatActionAmount, formatActionApproxUsd, formatActionRatioPercent } from "@/app/lib/action-system/formatters"
+import { formatActionAmount, formatActionApproxUsd, formatActionRatioPercent, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
@@ -18,19 +18,26 @@ function livePriceUsd(market: LendSystemState["markets"][string]) {
   return canonicalPriceUsd(market.asset.symbol) ?? market.assetPriceUsd
 }
 
-export function lendDepositSelectItems(session: LendContextSession, walletId: string) {
+export function lendDepositSelectItems(
+  session: LendContextSession,
+  walletId: string,
+  t: (key: string) => string = (key) => key,
+) {
   return Object.values(session.state.markets)
     .map((market) => {
       const walletBalance = getWalletBalanceForLendMarket(session.state, walletId, market)
-      const balanceUsd = walletBalance * livePriceUsd(market)
+      // The market's liquidity, as services/convex reports it, else tokens × price.
+      const liquidityUsd = market.availableLiquidityUsd ?? market.availableLiquidity * livePriceUsd(market)
       return {
         id: market.marketId,
         name: market.asset.name,
         symbol: market.asset.symbol,
         sublabel: formatLendMarketDropdownSublabel(market.asset.symbol),
-        trailingLabel: formatActionApproxUsd(balanceUsd),
-        // The base Deposit APY, the Earn row's headline (`earnApyFigures`).
-        trailingSublabel: `${formatActionRatioPercent(earnMarketApyFigures(market).baseApyPct / 100)} APY`,
+        // Every action's picker reads the same two lines: the APY, then the liquidity (Josue, 23 Dec). The base Deposit
+        // APY is the Earn row's headline (`earnApyFigures`); the wallet's balance shows on the form once picked.
+        trailingLabel: `${formatActionRatioPercent(earnMarketApyFigures(market).baseApyPct / 100)} APY`,
+        ...(Number.isFinite(liquidityUsd) ? { trailingSublabel: t("{amount} liquidity").replace("{amount}", formatActionUsd(liquidityUsd, { compact: true })) } : {}),
+        marketFigures: true,
         walletBalance,
       }
     })

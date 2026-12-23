@@ -1,6 +1,6 @@
 "use client"
 
-import { formatMultiple } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
@@ -870,8 +870,12 @@ export function LoopActionPageClient({
             sublabel: mine
               ? `${entry.debt.symbol} · ${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}`
               : entry.debt.symbol,
-            trailingLabel: formatMultiple(entry.maxLeverage),
-            trailingSublabel: t("Max leverage"),
+            // The same two lines as every action's picker: the APY (the Loop table's Net APY), then the liquidity.
+            trailingLabel: `${fixedDigits(entry.netApyAtMax * 100, 2)}% ${t("Net APY")}`,
+            ...(entry.availableLiquidityUsd != null
+              ? { trailingSublabel: t("{amount} liquidity").replace("{amount}", formatActionUsd(entry.availableLiquidityUsd, { compact: true })) }
+              : {}),
+            marketFigures: true,
           }
         })
     }

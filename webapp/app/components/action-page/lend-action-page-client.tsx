@@ -98,8 +98,8 @@ export function LendActionPageClient({
   const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
-    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId) : []),
-    [kind, session, walletId],
+    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId, t) : []),
+    [kind, session, walletId, t],
   )
   const withdrawItems = useMemo(
     () => (kind === "withdraw" ? lendWithdrawSelectItems(session, walletId) : []),

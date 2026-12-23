@@ -158,7 +158,10 @@ export function ActionSuccessStage({
     <div ref={successGlowRef} data-testid="action-success-stage" className="space-y-4">
       <TransactionReceipt data={data} />
 
+      {/* Pinned on a phone like the form's and the review's: a receipt taller than the sheet cut Done and View
+          portfolio off below the screen (23 Dec, Ask AI sheet at 375 px). */}
       <ActionFooter
+        sticky
         primaryLabel={success.primaryCtaLabel}
         secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel ?? null}
         primaryHref={onPrimary ? undefined : success.primaryCtaHref}

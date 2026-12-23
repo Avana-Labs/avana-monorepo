@@ -17,8 +17,6 @@ type ActionSelectItem = {
   symbol: string
   sublabel?: string
   trailingLabel: string
-  /** A green figure beside the trailing label: a borrow rate's risk premium ("+1.48%"). */
-  trailingAccent?: string
   trailingSublabel?: string
   /** The trailing figures are the market's own (a rate, its liquidity), not the wallet's: a guest sees them too. */
   marketFigures?: boolean
@@ -157,11 +155,6 @@ export function ActionSelectStage({
                   <div className="text-right">
                     <div className="text-[15px] font-normal leading-6 text-foreground">
                       {item.trailingLabel}
-                      {item.trailingAccent ? (
-                        <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">
-                          {item.trailingAccent}
-                        </span>
-                      ) : null}
                     </div>
                     {item.trailingSublabel ? (
                       <div className="mt-0.5 text-[13px] text-muted-foreground">{item.trailingSublabel}</div>
