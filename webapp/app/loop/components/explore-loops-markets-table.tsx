@@ -51,6 +51,7 @@ import {
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_HEADER_ROW,
+  TABLE_ROW_HOVER_BG,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
@@ -266,7 +267,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         trailing={<HowItWorks topic="loop" />}
       />
 
-      <div className="mt-5 min-h-[60svh]">
+      {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them
+          (Josue, 23 Dec). */}
+      <div className="mt-20 min-h-[60svh] max-md:mt-5">
         {rows.length === 0 ? (
           // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
           <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
@@ -429,9 +432,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
   const negative = isNegativeLoopApy(row.apy)
   const positionItems = useLoopPositionItems(row)
   return (
-    <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
-    <td className={cn("p-0", TABLE_CELL_INDEX)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
-    <td className="p-0">
+    // The hover band every market table draws (Borrow's, Earn's): on the cells, inset from the row's edges; a full-row
+    // muted fill made Loop's hover taller than the rest (Josue, 23 Dec).
+    <tr className="group cursor-pointer transition-colors">
+    <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
+    <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
         // DS1's asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
         // collateral factor.
@@ -477,8 +482,8 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
-    {connected ? <td className="hidden p-0 lg:table-cell">{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
-    <td className="hidden p-0 sm:table-cell">
+    {connected ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
+    <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
         // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (Josue:
         // name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
@@ -492,10 +497,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "min-w-0 overflow-hidden",
       )}
     </td>
-    <td className="hidden p-0 text-right tabular-nums sm:table-cell lg:text-left">
+    <td className={cn("hidden p-0 text-right tabular-nums sm:table-cell lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
-    <td className="p-0 text-right tabular-nums lg:text-left">
+    <td className={cn("p-0 text-right tabular-nums lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(
         <PhoneFigureCell
           phone={
@@ -519,11 +524,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "justify-end max-sm:px-2 lg:justify-start",
       )}
     </td>
-    <td className="hidden p-0 md:table-cell">
+    <td className={cn("hidden p-0 md:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
-    <td className="hidden p-0 lg:table-cell" onClick={(event) => event.stopPropagation()}>
+    <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
       <div className={cn("flex items-center justify-end pl-3 pr-4", TABLE_BODY_ROW)}>
         <HoverActionGroup className="gap-2">
           <Button

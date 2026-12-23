@@ -1238,7 +1238,11 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     inset: auto 0 0 0 !important;
     width: 100% !important;
     max-width: none !important;
-    max-height: 60dvh !important;
+    /* Rest: 60% of the screen at most. The grabber drags it to the full screen and back (sheet-drag.tsx sets both). */
+    height: var(--app-sheet-height, auto);
+    max-height: var(--app-sheet-max, 60dvh) !important;
+    /* Dragged taller than its content, a grid pop-up keeps its rows packed at the top instead of stretching them. */
+    align-content: start;
     margin: 0 !important;
     translate: none !important;
     transform: none;
@@ -1251,7 +1255,10 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.16) !important;
     padding-top: 1.375rem !important;
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem) !important;
-    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+    transition:
+      transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+      height 320ms cubic-bezier(0.32, 0.72, 0, 1),
+      max-height 320ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   /* A framed sheet (the phone menu's sub-sheets, the wallet sheets) never scrolls itself: its body scrolls in the room
@@ -1576,9 +1583,9 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   pointer-events: none;
   background: radial-gradient(
     ellipse closest-side,
-    hsl(var(--brand) / 0.16),
-    hsl(var(--brand) / 0.07) 45%,
-    hsl(var(--brand) / 0.02) 75%,
+    hsl(var(--brand) / 0.26),
+    hsl(var(--brand) / 0.11) 45%,
+    hsl(var(--brand) / 0.03) 75%,
     transparent
   );
   animation: wave-rest-in 500ms ease-out backwards;
@@ -1588,9 +1595,9 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 .dark .wave-rest::after {
   background: radial-gradient(
     ellipse closest-side,
-    hsl(var(--brand) / 0.26),
-    hsl(var(--brand) / 0.1) 45%,
-    hsl(var(--brand) / 0.03) 75%,
+    hsl(var(--brand) / 0.3),
+    hsl(var(--brand) / 0.12) 45%,
+    hsl(var(--brand) / 0.035) 75%,
     transparent
   );
 }

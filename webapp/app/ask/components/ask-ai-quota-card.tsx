@@ -5,6 +5,7 @@ import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { QuotaBanner } from "@/components/elements/quota-banner"
+import { SITE_LINKS } from "@/app/components/site-chrome/site-links"
 
 export type AskAIQuota = { used: number; limit: number; resetsAt: number }
 
@@ -54,8 +55,8 @@ function formatResetTime(resetsAt: number): string {
   })
 }
 
-/** The sidebar's footer card: messages left, when they reset, and the way to the Support Center. */
-export function AskAIQuotaCard({ quota: given }: { quota: AskAIQuota }) {
+/** The usage card: messages left, when they reset, and the way to the Support Center (Ask AI's right panel). */
+export function AskAIQuotaCard({ quota: given, className }: { quota: AskAIQuota; className?: string }) {
   const quota = currentAskAIQuota(given)
   const router = useRouter()
   const { t } = useTranslation()
@@ -78,7 +79,26 @@ export function AskAIQuotaCard({ quota: given }: { quota: AskAIQuota }) {
       }}
       // The footer card keeps its full height under a long thread list and clears the list above it; it was cut off at
       // the sidebar's bottom edge (SQ24).
-      className="mt-3 max-w-none shrink-0"
+      className={className ?? "mt-3 max-w-none shrink-0"}
     />
+  )
+}
+
+/**
+ * The chat list's footer, where the usage card was (it moved to the right panel, Josue 23 Dec): Ask AI is in beta, can
+ * be wrong, and feedback goes to Avana on X.
+ */
+export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <p data-testid="ask-ai-beta-note" className={`mb-0 shrink-0 px-2.5 text-[12px] leading-[18px] text-muted-foreground ${className}`}>
+      <span className="mr-1.5 inline-flex h-[18px] items-center rounded-full bg-brand/10 px-1.5 text-[11px] font-medium text-brand">
+        {t("Beta")}
+      </span>
+      {t("Ask AI can make mistakes, so check important figures.")}{" "}
+      <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-foreground underline-offset-2 hover:underline">
+        {t("Share feedback on X")}
+      </a>
+    </p>
   )
 }

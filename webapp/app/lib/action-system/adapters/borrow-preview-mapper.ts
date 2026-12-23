@@ -352,7 +352,7 @@ export function mapBorrowRepayPreviewToActionUi(
     rateValue: formatActionAmount(amountTokens, options.symbol, 4),
     marketLabel: "Market",
     marketValue: options.marketLabel,
-    balanceLabel: "Current debt",
+    balanceLabel: "Outstanding debt",
     balanceValue: price
       ? formatActionAmount(beforeDebt / price, options.symbol, 4)
       : formatActionUsd(beforeDebt, { exact: true }),

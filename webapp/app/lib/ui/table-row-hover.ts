@@ -525,8 +525,8 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
  */
 export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
 
-/** Row action pill: one minimum width so Pledge / Deposit / Borrow line up. */
-export const TABLE_ACTION_BUTTON = "w-auto min-w-[108px] justify-center"
+/** Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page (Josue, 23 Dec). */
+export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] justify-center"
 
 /** Table element classes for the shared layout (pair with `style={{ minWidth }}`). */
 export const TABLE_FIXED = "w-full table-fixed border-separate border-spacing-0"

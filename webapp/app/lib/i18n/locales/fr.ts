@@ -3109,6 +3109,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Non listé dans Emprunter",
   "{fee} fee": "Frais {fee}",
   "Redeemable": "Échangeable",
+  "Collaterals Pledged": "Garanties nanties",
+  "Beta": "Bêta",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI peut se tromper, vérifiez donc les chiffres importants.",
+  "Share feedback on X": "Donnez votre avis sur X",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Rendement annuel que vous obtenez en déposant cet actif. Le chiffre vert en dessous est la prime de risque, versée en plus.",
 }
 
 export default dict

@@ -45,10 +45,9 @@ function graphOf(values: readonly number[]) {
   return { path, points: scaled }
 }
 
-/** The Lend Featured cards' line colours: green, green, blue in turn; red for a negative Net APY. */
-function strokeOf(index: number, netApyPct: number) {
-  if (netApyPct < 0) return "#f87171"
-  return index % 3 === 2 ? "#78c9e8" : "#58d89a"
+/** Every Featured card's line is Avana cyan (Josue, 23 Dec). */
+function strokeOf(_index: number, _netApyPct: number) {
+  return "hsl(var(--brand))"
 }
 
 const formatPct = (value: number) => `${fixedDigits(value, 2)}%`

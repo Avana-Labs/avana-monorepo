@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -579,7 +580,8 @@ export function SearchCommand({
           <div className="flex items-center gap-3 border-b border-border px-4 py-3">
             <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
             <input
-              autoFocus
+              // With a mouse the caret is in the field at once; on a phone the keyboard waits for a tap (typing-focus.ts).
+              autoFocus={canFocusTypingOnOpen()}
               // A query left from the last open is selected, so typing replaces it ("GHO" + "GHO" read "GHOGHO").
               onFocus={(event) => event.currentTarget.select()}
               value={query}
@@ -627,7 +629,7 @@ export function SearchCommand({
             ref={rowPill.containerRef}
             id="search-command-results"
             role="listbox"
-            className="relative min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5"
+            className="relative min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5 max-md:min-h-0 max-md:max-h-none max-md:flex-1"
           >
             <span
               aria-hidden

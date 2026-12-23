@@ -2,6 +2,7 @@
 
 export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { AskAIToolActivity, type AskAIToolStep } from "./ask-ai-tool-activity"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
@@ -731,7 +732,8 @@ export function AskAIThread({
       if (typeof prompt !== "string") return
       setHoveredPrompt(null)
       setDraft(prompt)
-      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus())
+      // A chip fills the box; on a phone the keyboard waits for a tap on it (typing-focus.ts).
+      if (canFocusTypingOnOpen()) requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus())
     }
     window.addEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
     return () => window.removeEventListener(ASK_AI_COMPOSE_EVENT, onCompose)

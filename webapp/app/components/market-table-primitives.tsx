@@ -352,12 +352,14 @@ export function HoverActionGroup({
   className?: string
   align?: "start" | "end"
 }) {
-  // Always visible and at full strength: faded to 60% at rest, the light theme's cyan "Pledge" on its pale fill read
-  // 2.4:1 (T13, 23 Dec), under the 4.5:1 a label needs. Hovering the row (or keyboard focus) still deepens the fills.
+  // Always visible on desktop, but faded at rest (both chips share the muted
+  // fill) so the row stays calm; hovering (or keyboard focus) fades them to full
+  // opacity while the primary chip morphs to the brand fill. Kept as designed (Josue, 23 Dec: revert the T13 change).
   return (
     <div
       className={cn(
-        "flex gap-1.5",
+        // Touch screens have no hover, so the pills stay at full strength there.
+        "flex gap-1.5 opacity-60 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
         align === "start" ? "justify-start" : "justify-end",
         className,
       )}

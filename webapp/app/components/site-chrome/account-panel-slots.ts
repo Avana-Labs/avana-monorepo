@@ -8,7 +8,8 @@ import { useCallback, useId, useSyncExternalStore } from "react"
  * for each part, and the page tree portals the part into it (`AccountPanelDataHost`), the way the wallet SDK portals
  * into the header's wallet slots.
  */
-export type AccountPanelSlotKind = "value" | "activity"
+// "health": the Notifications drawer's health card (Health factor, Net value, Deposited, Borrowed), drawn the same way.
+export type AccountPanelSlotKind = "value" | "activity" | "health"
 
 export type AccountPanelSlot = { id: string; kind: AccountPanelSlotKind; element: HTMLElement }
 

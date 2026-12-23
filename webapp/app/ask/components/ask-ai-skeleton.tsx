@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
 import { askAIGreetingLines, formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
-import { AskAIQuotaCard, readAskAIQuota } from "./ask-ai-quota-card"
+import { AskAIBetaNote } from "./ask-ai-quota-card"
 import { ASK_AI_CHIP_CLASS, ASK_AI_STARTER_ROW_CLASS, ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -99,7 +99,6 @@ export function AskAILoadingBody() {
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
   const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
-  const [quota, setQuota] = useState(() => (loadingViewReady ? readAskAIQuota() : null))
   // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
   // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
@@ -107,7 +106,6 @@ export function AskAILoadingBody() {
     loadingViewReady = true
     setGreetingAt(new Date())
     setResuming(readResuming())
-    setQuota(readAskAIQuota())
     loadingSince ??= Date.now()
     const left = SLOW_LOAD_MS - (Date.now() - loadingSince)
     if (left <= 0) {
@@ -139,11 +137,9 @@ export function AskAILoadingBody() {
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-4 w-36" />
         </div>
-        {quota ? (
-          <div className="mt-auto">
-            <AskAIQuotaCard quota={quota} />
-          </div>
-        ) : null}
+        <div className="mt-auto">
+          <AskAIBetaNote className="" />
+        </div>
       </aside>
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {/* The live page's top row exactly (ask-ai-thread: h-12, px-3 sm:px-4), so nothing under it moves on the swap. */}

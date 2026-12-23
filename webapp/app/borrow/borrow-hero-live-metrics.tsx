@@ -26,7 +26,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
         <div className="min-w-0 space-y-1.5">
           {/* Σ of the markets' pledged collateral, less what sits in Loop pools: that is Loop's Total Deposits, so the
               two pages never count one pledge twice. Credit and loans are the Hub's, Loop's draws included. */}
-          <p className={STAT_LABEL_CLASS}>{t("Total Pledged")}</p>
+          <p className={STAT_LABEL_CLASS}>{t("Collaterals Pledged")}</p>
           <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
             <FitFigure roll value={fc.compact(metrics.totalTvlUsd)} />
             <NetworkBadge />
@@ -44,7 +44,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
           <div className="min-w-0 space-y-1.5">
             <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-              {t("Available Credit")}
+              {t("Available to borrow")}
             </p>
             <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
               <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />
@@ -70,7 +70,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
         <div className="min-w-0 space-y-1">
           <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
             <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-            {t("Available Credit")}
+            {t("Available to borrow")}
           </p>
           <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
             <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />

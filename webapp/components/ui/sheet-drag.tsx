@@ -6,47 +6,118 @@ import { cn } from "@/lib/utils"
 /** Below md every sheet is a bottom sheet (globals.css `.app-sheet`), so dragging only applies there. */
 const SHEET_MAX_WIDTH = 768
 
-/**
- * Drag-down-to-close for a bottom sheet: spread `handleProps` on the grabber and `style` on the sheet. Past a quarter
- * of the sheet's height (at least 120px), or a quick flick, the sheet closes; otherwise it springs back.
- */
-export function useSheetDrag(onClose: () => void) {
-  const [offset, setOffset] = React.useState(0)
-  const [dragging, setDragging] = React.useState(false)
-  const sheetRef = React.useRef<HTMLElement | null>(null)
-  const drag = React.useRef<{ id: number; startY: number; startT: number; height: number } | null>(null)
+/** The expanded sheet: the whole screen under the status bar, its rounded top still showing (globals.css). */
+const FULL_HEIGHT_CSS = "calc(100dvh - env(safe-area-inset-top, 0px) - 0.5rem)"
+/** How long a snap animates (globals.css `.app-sheet` transition); the rest height goes back to auto after it. */
+const SNAP_MS = 340
 
-  const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLElement>) => {
-    if (window.innerWidth >= SHEET_MAX_WIDTH) return
-    drag.current = { id: event.pointerId, startY: event.clientY, startT: performance.now(), height: sheetRef.current?.offsetHeight ?? 0 }
-    setDragging(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.preventDefault()
-  }, [])
-  const onPointerMove = React.useCallback((event: React.PointerEvent<HTMLElement>) => {
-    const state = drag.current
-    if (!state || state.id !== event.pointerId) return
-    setOffset(Math.max(0, event.clientY - state.startY))
-    event.preventDefault()
-  }, [])
+type Snap = "rest" | "full"
+type DragState = { id: number; startY: number; startT: number; startH: number; startSnap: Snap; lastY: number; lastT: number; v: number }
+
+/**
+ * A bottom sheet's drag (Josue, 23 Dec, after Claude's own sheets): it opens at its rest height (60% of the screen at
+ * most), the grabber drags it up to the full screen and back down, and down past its rest height it closes. A flick
+ * counts as well as a long drag; a release in between snaps to the nearer height. Spread `handleProps` on the grabber
+ * and `style` on the sheet; `open` false puts it back at rest for its next opening. `expandable: false` keeps drag-down
+ * to close only (the phone menu, a short list that always fits).
+ */
+export function useSheetDrag(onClose: () => void, { open = true, expandable = true }: { open?: boolean; expandable?: boolean } = {}) {
+  const [snap, setSnap] = React.useState<Snap>("rest")
+  const [live, setLive] = React.useState<number | null>(null)
+  const [settle, setSettle] = React.useState<number | null>(null)
+  const [dragFrom, setDragFrom] = React.useState<Snap | null>(null)
+  const sheetRef = React.useRef<HTMLElement | null>(null)
+  const restHeight = React.useRef(0)
+  const drag = React.useRef<DragState | null>(null)
+  const settleTimer = React.useRef<number | undefined>(undefined)
+
+  React.useEffect(() => {
+    if (open) return
+    setSnap("rest")
+    setLive(null)
+    setSettle(null)
+  }, [open])
+  React.useEffect(() => () => window.clearTimeout(settleTimer.current), [])
+
+  const onPointerDown = React.useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      if (window.innerWidth >= SHEET_MAX_WIDTH) return
+      const height = sheetRef.current?.offsetHeight ?? 0
+      if (snap === "rest" && settle === null) restHeight.current = height
+      const now = performance.now()
+      drag.current = { id: event.pointerId, startY: event.clientY, startT: now, startH: height, startSnap: snap, lastY: event.clientY, lastT: now, v: 0 }
+      setLive(height)
+      setDragFrom(snap)
+      event.currentTarget.setPointerCapture(event.pointerId)
+      event.preventDefault()
+    },
+    [settle, snap],
+  )
+  const onPointerMove = React.useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      const state = drag.current
+      if (!state || state.id !== event.pointerId) return
+      const now = performance.now()
+      // Velocity from the last moves, so a flick at the end of a slow drag still counts (px/ms, downward positive).
+      if (now > state.lastT) state.v = 0.7 * ((event.clientY - state.lastY) / (now - state.lastT)) + 0.3 * state.v
+      state.lastY = event.clientY
+      state.lastT = now
+      const max = expandable ? window.innerHeight - 8 : Math.max(state.startH, restHeight.current)
+      setLive(Math.min(max, Math.max(0, state.startH - (event.clientY - state.startY))))
+      event.preventDefault()
+    },
+    [expandable],
+  )
   const end = React.useCallback(
     (event: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
       const state = drag.current
       if (!state || state.id !== event.pointerId) return
       drag.current = null
-      setDragging(false)
-      const moved = Math.max(0, event.clientY - state.startY)
-      const velocity = moved / Math.max(1, performance.now() - state.startT)
-      setOffset(0)
-      if (!cancelled && (moved > Math.max(120, state.height * 0.25) || (moved > 40 && velocity > 0.6))) onClose()
+      const rest = restHeight.current || state.startH
+      const height = state.startH - (event.clientY - state.startY)
+      const moved = event.clientY - state.startY
+      const v = performance.now() - state.lastT > 120 ? 0 : state.v
+      setLive(null)
+      setDragFrom(null)
+      // Closing: well below the rest height, or a quick flick down from rest (from full a flick goes back to rest).
+      const closing =
+        !cancelled && (height < rest - Math.max(120, rest * 0.25) || (state.startSnap === "rest" && moved > 40 && v > 0.6))
+      if (closing) {
+        setSnap("rest")
+        setSettle(null)
+        onClose()
+        return
+      }
+      const full = window.innerHeight - 8
+      const projected = height - v * 160
+      const target: Snap = expandable && !cancelled && projected > (rest + full) / 2 ? "full" : "rest"
+      setSnap(target)
+      window.clearTimeout(settleTimer.current)
+      if (target === "rest" && (state.startSnap === "full" || height > rest)) {
+        // Animate down to the rest height, then let the sheet size to its content again.
+        setSettle(rest)
+        settleTimer.current = window.setTimeout(() => setSettle(null), SNAP_MS)
+      } else setSettle(null)
     },
-    [onClose],
+    [expandable, onClose],
   )
+
+  const rest = restHeight.current
+  let style: React.CSSProperties | undefined
+  if (live !== null) {
+    const grown = live > rest || dragFrom === "full"
+    style = {
+      ...(grown ? sizeVars(`${Math.max(live, rest)}px`) : null),
+      ...(live < rest ? { transform: `translateY(${rest - live}px)` } : null),
+    }
+  } else if (snap === "full") style = sizeVars(FULL_HEIGHT_CSS)
+  else if (settle !== null) style = sizeVars(`${settle}px`)
 
   return {
     sheetRef,
-    dragging,
-    style: offset ? ({ transform: `translateY(${offset}px)` } as React.CSSProperties) : undefined,
+    dragging: live !== null,
+    expanded: snap === "full",
+    style,
     handleProps: {
       onPointerDown,
       onPointerMove,
@@ -56,7 +127,12 @@ export function useSheetDrag(onClose: () => void) {
   }
 }
 
-/** The sheet's grabber: a small grey pill, the drag target. Hidden from md, where the sheet is a centred pop-up. */
+/** The sheet's height and its cap (globals.css reads both, over the 60% rest cap). */
+function sizeVars(value: string): React.CSSProperties {
+  return { ["--app-sheet-height" as string]: value, ["--app-sheet-max" as string]: value }
+}
+
+/** The sheet's grabber: a small grey pill in a full-width strip, the drag target. Hidden from md (a centred pop-up). */
 export function SheetHandle({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div aria-hidden className={cn("app-sheet-handle md:hidden", className)} {...props}>

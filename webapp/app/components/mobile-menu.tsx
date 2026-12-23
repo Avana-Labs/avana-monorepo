@@ -202,10 +202,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       setSheetClosing(false)
     }, 260)
   }
-  const selectorSheet = useSheetDrag(closeSelectorSheet)
+  // Notifications, Settings, Language, Currency: drag up to the full screen, down to close (sheet-drag.tsx).
+  const selectorSheet = useSheetDrag(closeSelectorSheet, { open: isSelectorSheetOpen && !sheetClosing })
   escapeRef.current = () => (view !== "root" ? closeSelectorSheet() : onCloseRef.current())
   // The menu itself is a bottom sheet: dragged down past its grabber's threshold, it closes.
-  const menuSheet = useSheetDrag(() => onCloseRef.current())
+  // The menu is a short list that always fits: it only drags down to close.
+  const menuSheet = useSheetDrag(() => onCloseRef.current(), { expandable: false })
   // Focus moves into the sheet that opens (23 Dec review: it stayed on the page behind the menu), so a keyboard or a
   // screen reader starts inside it; back on the menu, it returns there.
   const menuSheetRef = menuSheet.sheetRef
@@ -538,7 +540,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           {view === "notifications"
             ? renderSelectorSheet(
                 "Notifications",
-                <div className="h-[calc(60dvh-3rem)]">
+                // The sheet's own height (60% at rest, the full screen when dragged up; sheet-drag.tsx), less its grabber.
+                <div className="h-[calc(var(--app-sheet-max,60dvh)-3rem)]">
                   <Suspense fallback={null}>
                     <NotificationsPanel onClose={onClose} showHeader={false} />
                   </Suspense>

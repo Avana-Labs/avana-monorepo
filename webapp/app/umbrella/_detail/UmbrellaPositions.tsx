@@ -70,7 +70,9 @@ export function reserveCaption(assetName: string | null | undefined): string | n
  * with the shorter reserve words ("WETH Reserve", the longest at ~101px) the reserve column gives 4px and In cooldown
  * 1px to Rewards, so "Recompensas" and "Récompenses" (~82px) stay inside their column instead of running into Claim's.
  */
-export const POSITION_COLUMN_MIN_PX = [40, 170, 124, 125, 107, 108] as const
+// No In cooldown column (Josue, 23 Dec: redundant): a tag beside the reserve's name says "Cooldown", and the reserve
+// column takes its room.
+export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
 
 /** The cells' side padding: 12px, so the six columns' headings and figures fit the 680px section (T10, P9). */
 const CELL_X = "px-3"
@@ -174,9 +176,6 @@ export function UmbrellaPositions({
                   {header("Staked", "Your staked assets, including any stake in cooldown.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
-                  {header("In cooldown", "Your stake in an active cooldown or unstake window. It remains slashable.")}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
                   {header("Rewards", "Rewards you can claim now, read from the contracts.")}
                 </th>
                 <SilentActionHeader className="pr-5" />
@@ -185,7 +184,7 @@ export function UmbrellaPositions({
             <tbody>
               {!rows.length ? (
                 <tr>
-                  <td colSpan={6} className="py-8 pl-5 pr-5 text-center">
+                  <td colSpan={5} className="py-8 pl-5 pr-5 text-center">
                     {emptyContent}
                   </td>
                 </tr>
@@ -240,9 +239,7 @@ function UmbrellaPositionCard({
   const { t } = useTranslation()
   const market = entry.market!
   const position = entry.position!
-  const price = Number(market.priceUsd8) / 1e8
   const status = cooldownStatus(position)
-  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
   return (
     <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
       {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
@@ -250,7 +247,12 @@ function UmbrellaPositionCard({
         identity={
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
-            name={`${market.symbol} ${t("reserve")}`}
+            name={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
+                <CooldownTag status={status} />
+              </span>
+            }
             caption={reserveCaption(market.assetName)}
           />
         }
@@ -267,18 +269,6 @@ function UmbrellaPositionCard({
           value={masked(tokenFigure(position.staked, market.decimals, market.symbol))}
           valueClassName={TABLE_CELL_NUMERIC_CLASS}
         />
-        {/* The stake in cooldown or in its unstake window, as the table's column shows it. */}
-        {cooling > 0n ? (
-          <MarketMobileStatRow
-            label={status === "ready" ? t("Ready to unstake") : t("In cooldown")}
-            value={
-              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
-                {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
-              </Toned>
-            }
-            valueClassName={TABLE_CELL_NUMERIC_CLASS}
-          />
-        ) : null}
         {position.idle > 0n ? (
           <MarketMobileStatRow
             label={t("Deposited, not staked")}
@@ -298,7 +288,23 @@ function UmbrellaPositionCard({
   )
 }
 
-/** A position in the table: its reserve, stake, cooldown and rewards, with Claim on hover. */
+/** The small tag beside a reserve's name while its stake cools down, or once it can be unstaken. */
+function CooldownTag({ status }: { status: ReturnType<typeof cooldownStatus> }) {
+  const { t } = useTranslation()
+  if (status !== "cooling" && status !== "ready") return null
+  return (
+    <span
+      className={cn(
+        "shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none",
+        status === "ready" ? "bg-success/10 text-success" : "bg-warning/10 text-warning",
+      )}
+    >
+      {status === "ready" ? t("Ready to unstake") : t("Cooldown")}
+    </span>
+  )
+}
+
+/** A position in the table: its reserve (with its cooldown tag), stake and rewards, with Claim on hover. */
 function UmbrellaPositionRow({
   entry,
   index,
@@ -317,7 +323,6 @@ function UmbrellaPositionRow({
   const position = entry.position!
   const price = Number(market.priceUsd8) / 1e8
   const status = cooldownStatus(position)
-  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
   const claimable = rewardValueUsd(entry)
   return (
     <tr
@@ -331,7 +336,12 @@ function UmbrellaPositionRow({
           {/* The reserve's reward APR under its name: the Rewards column holds dollars only, one unit per column. */}
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
-            name={`${market.symbol} ${t("reserve")}`}
+            name={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
+                <CooldownTag status={status} />
+              </span>
+            }
             caption={masked(t("{pct} APY").replace("{pct}", formatPct(market.rewardApr)))}
           />
         </button>
@@ -351,24 +361,6 @@ function UmbrellaPositionRow({
                   "{amount}",
                   masked(tokenFigure(position.idle, market.decimals, market.symbol)),
                 )}
-              </Toned>
-            </span>
-          ) : null}
-        </div>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
-        <div className="flex flex-col items-end">
-          <span className={TABLE_CELL_NUMERIC_CLASS}>
-            <Toned tone={status === "cooling" ? "text-warning" : undefined}>
-              {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
-            </Toned>
-          </span>
-          {/* The same state the summary counts it under (AN-14): it read $1,000 under "In cooldown"
-              while the summary had it as Ready to unstake. */}
-          {status === "cooling" || status === "ready" ? (
-            <span className={TABLE_CAPTION_CLASS}>
-              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
-                {status === "ready" ? t("Ready to unstake") : t("In cooldown")}
               </Toned>
             </span>
           ) : null}

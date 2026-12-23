@@ -384,11 +384,11 @@ export function ActionAmountCard({
           title={t("Use max")}
           className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          {t(balanceLabel ?? "Wallet balance")}: <span className="text-foreground">{balanceDisplay}</span>
+          {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </button>
       ) : (
         <div className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground">
-          {t(balanceLabel ?? "Wallet balance")}: <span className="text-foreground">{balanceDisplay}</span>
+          {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </div>
       )
     ) : null

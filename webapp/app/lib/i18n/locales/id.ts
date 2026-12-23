@@ -3086,6 +3086,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Tidak terdaftar di Pinjam",
   "{fee} fee": "Biaya {fee}",
   "Redeemable": "Dapat ditukar",
+  "Collaterals Pledged": "Jaminan yang dijaminkan",
+  "Beta": "Beta",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI bisa keliru, jadi periksa angka-angka penting.",
+  "Share feedback on X": "Beri masukan di X",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Imbal hasil tahunan yang Anda peroleh dengan menyetor aset ini. Angka hijau di bawahnya adalah premi risiko, dibayar sebagai tambahan.",
 }
 
 export default dict

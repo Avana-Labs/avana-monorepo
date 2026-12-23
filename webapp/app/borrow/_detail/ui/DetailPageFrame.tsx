@@ -118,7 +118,9 @@ export function DetailPageFrame({
               <aside
                 className={cn(
                   "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start",
-                  stickySidebar && "lg:sticky lg:top-20",
+                  // Below the pinned header (48px) and the network strip's band under it (to 89px, kept when the strip is
+                  // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs (Josue, 23 Dec).
+                  stickySidebar && "lg:sticky lg:top-[112px]",
                 )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}

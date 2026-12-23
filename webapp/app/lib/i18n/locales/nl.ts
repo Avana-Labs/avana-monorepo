@@ -3091,6 +3091,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Niet vermeld bij Lenen",
   "{fee} fee": "{fee} kosten",
   "Redeemable": "Inwisselbaar",
+  "Collaterals Pledged": "Verpande onderpanden",
+  "Beta": "Bèta",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI kan fouten maken, controleer dus belangrijke cijfers.",
+  "Share feedback on X": "Deel feedback op X",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Jaarlijks rendement dat je verdient door dit actief te storten. Het groene cijfer eronder is de risicopremie, die erbovenop wordt betaald.",
 }
 
 export default dict

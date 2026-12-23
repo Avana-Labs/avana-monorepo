@@ -22,7 +22,8 @@ function sources(directory: string): string[] {
 
 // S7-117 (P0): Umbrella's actions covered the whole phone through a `fullScreenOnMobile` option of the shared dialog.
 describe("no pop-up covers a phone", () => {
-  it("the shared dialog is the app's bottom sheet, capped at 60% of the screen", () => {
+  // It opens at 60% at most; only the visitor's drag on its grabber takes it to the full screen (Josue, 23 Dec).
+  it("the shared dialog is the app's bottom sheet, opening at 60% of the screen at most", () => {
     render(
       <Dialog open>
         <DialogContent aria-describedby={undefined}>
@@ -34,7 +35,7 @@ describe("no pop-up covers a phone", () => {
     expect(dialog).toHaveClass("app-sheet")
     expect(dialog.className).not.toMatch(FULL_HEIGHT)
     const css = readFileSync(join(root, "app/globals.css"), "utf8")
-    expect(css).toMatch(/\.app-sheet \{[^}]*max-height: 60dvh !important;/)
+    expect(css).toMatch(/\.app-sheet \{[^}]*max-height: var\(--app-sheet-max, 60dvh\) !important;/)
     expect(css).not.toContain("fullscreen")
   })
 

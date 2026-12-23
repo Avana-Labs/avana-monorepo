@@ -268,7 +268,7 @@ export function HomeSwapAction() {
       // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
-      balanceLabel: t("Wallet balance"),
+      balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,
       // The review's key rows, as on /swap: Rate, Minimum received, Price impact, Provider and the fees.
@@ -787,7 +787,7 @@ function HomeSwapAssetField({
             onClick={onBalanceClick}
             className="max-w-[12rem] shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
-            {t("Wallet balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
+            {t("Balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
           </button>
         ) : null}
       </div>

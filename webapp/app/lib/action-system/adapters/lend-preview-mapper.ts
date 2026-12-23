@@ -206,7 +206,7 @@ export function mapLendDepositPreviewToActionUi(
       symbol: options.symbol,
       amount: options.amount,
       marketLabel: options.marketLabel,
-      balanceLabel: "Wallet balance",
+      balanceLabel: "Balance",
       balanceAmount: options.balanceAmount,
       rateLabel: "Deposit APY",
       rateValue: baseApyLabel,

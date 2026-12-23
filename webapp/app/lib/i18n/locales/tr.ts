@@ -3083,6 +3083,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Borç Al'da listelenmiyor",
   "{fee} fee": "{fee} ücret",
   "Redeemable": "Kullanılabilir",
+  "Collaterals Pledged": "Rehnedilen teminatlar",
+  "Beta": "Beta",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI hata yapabilir, bu yüzden önemli rakamları kontrol et.",
+  "Share feedback on X": "X'te geri bildirim paylaş",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Bu varlığı yatırarak kazandığın yıllık getiri. Altındaki yeşil rakam risk primidir ve üstüne ödenir.",
 }
 
 export default dict

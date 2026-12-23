@@ -25,6 +25,13 @@ import {
 import { usePublishedPortfolioBrief, withPortfolioBrief } from "@/app/portfolio-2/portfolio-brief"
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
+import { useAccountPanelSlotRef } from "./account-panel-slots"
+
+/** Where the page tree draws the health card; empty (no height) until it does. */
+function HealthSlot() {
+  const ref = useAccountPanelSlotRef("health")
+  return <div ref={ref} data-testid="notifications-health" className="empty:hidden" />
+}
 
 export type { NotificationRow } from "./notification-feed"
 export { relativeTime } from "./notification-feed"
@@ -337,6 +344,9 @@ export function NotificationsPanel({
                 </ul>
               </Card>
             ) : null}
+            {/* The wallet's health card, under Needs you (moved from Ask AI, Josue 23 Dec). It reads the page's Portfolio
+                figures, which sit below the header, so the page tree draws it into this slot (account-panel-slots.ts). */}
+            <HealthSlot />
             {watch.length > 0 ? (
               <section data-testid="notifications-watch">
                 <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>

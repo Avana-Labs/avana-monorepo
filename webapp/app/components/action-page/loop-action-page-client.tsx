@@ -1101,10 +1101,8 @@ export function LoopActionPageClient({
       }
       leverageBefore={kind === "loop" && realPosition && !openingNew ? realPosition.leverage : undefined}
       currentDebt={kind !== "loop" || !quote?.allowed}
-      // A loop on a held position reads its debt now, then now → after once a quote lands: the box read "0 GHO $0.00"
-      // at the current leverage while the position owed 10,025.80 GHO (23 Dec review).
+      // A held loop shows the debt it carries, never "0" (P10); a wallet with no loop shows the empty box.
       empty={loopNeutral && !((position?.debtValueUsd ?? 0) > 0)}
-      debtBeforeUsd={kind === "loop" && !openingNew && quote?.allowed ? position?.debtValueUsd : undefined}
       footer={debtFooter}
       repay={
         kind === "deleverage"
@@ -1120,22 +1118,9 @@ export function LoopActionPageClient({
     />
   ) : null
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
-  // A top-up states the loop's collateral under the field: as it stands, then as the quoted loop leaves it.
-  // Projected, it reads "current → projected"; at the current leverage just the current figure.
-  const addingCollateralNow = adding && realPosition ? formatActionUsd(realPosition.collateralValueUsd, { exact: true }) : ""
-  const addingCollateralAfter =
-    adding && realPosition && quote?.allowed && quoteCurrent
-      ? formatActionUsd(quote.after.collateralValueUsd, { exact: true })
-      : addingCollateralNow
-  const addingUsdLabel =
-    adding && realPosition
-      ? `${t("Total collateral")}: ${
-          addingCollateralAfter === addingCollateralNow
-            ? addingCollateralNow
-            : // Short figures, so both fit the line beside the balance ("$30.1K → $42.3K", not cut off mid-figure).
-              `${formatActionUsd(realPosition.collateralValueUsd, { compact: true })} → ${formatActionUsd(quote!.after.collateralValueUsd, { compact: true })}`
-        }`
-      : undefined
+  // A top-up's field reads like Borrow's: the typed amount's dollars under it, nothing more (Josue, 23 Dec: no
+  // "Total collateral → …" detail on the card).
+  const addingUsdLabel = adding ? formatActionUsd(parsePositiveActionAmount(openAmount) ?? 0, { exact: true }) : undefined
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
   // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   // Neutral, the ruler stands at the position's own leverage (never its 1x start): a 1.50x loop opened at 1x.
@@ -1404,7 +1389,6 @@ export function LoopActionPageClient({
           multiplierStep={leverageStep}
           multiplierLabel={leverageLabel}
           // The list's Leverage is where the slider opens; the market's max is stated at its end.
-          multiplierShowMax={kind === "loop"}
           // A full page on a phone: the action in the one bar pinned to the screen's bottom.
           pinPhoneButton={!embedded && !sidebar}
           onPrimary={() => void handlePrimary()}
@@ -1414,13 +1398,11 @@ export function LoopActionPageClient({
           outcome={outcome}
           // Only a Sandbox loop being opened or topped up has a balance to state: an open position's value is the field.
           showBalance={takesAmount}
-          balanceLabel={takesAmount ? t("Wallet balance") : undefined}
+          balanceLabel={takesAmount ? t("Available") : undefined}
           // No figure until the wallet is read: it said "$0.00" for a wallet that holds thousands.
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
-          // The pill names the pair ("ETH / USDT LP"), as Pledge and Remove name it: icons alone named it nowhere.
-          showPairName
           hideAmountInput={!market}
           belowAmountSlot={debtCard}
           amountPlacement="inline"

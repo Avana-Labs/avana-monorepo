@@ -106,7 +106,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
           href={depositHref}
-          className="inline-flex h-11 shrink-0 max-lg:hidden items-center justify-center rounded-full bg-brand px-6 text-[15px] font-medium text-white transition-colors hover:bg-brand/90 active:bg-brand/80"
+          className="inline-flex h-11 shrink-0 max-lg:hidden items-center justify-center rounded-full bg-[#2EBA4A] px-6 text-[15px] font-medium text-white transition-colors hover:bg-[#2EBA4A]/90 active:bg-[#2EBA4A]/80"
         >
           {t("Deposit")}
         </Link>

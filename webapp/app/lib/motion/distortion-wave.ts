@@ -3,11 +3,11 @@
 /**
  * The distortion wave (Josue, 22 Dec, the first thing he asked for): a click sends a ripple through the page in Avana
  * cyan. The surface bends (an SVG turbulence + displacement filter whose strength swells then settles) while a cyan
- * ring runs out from the click and the send button's light pool rises up the surface with it. Where it runs (Josue,
- * 22 Dec): onboarding and Ask AI take the whole page everywhere; an action (action pages, detail sidebars, the home
- * card) takes the whole page on a phone but only its own card on desktop, where a full-page wave is too much
- * (`actionWaveSurface`). A confirmed transaction runs a thin cyan light once round the same surface's edge
- * (`playSuccessGlow`). People who turn motion off get a plain short fade.
+ * ring runs out from the click and the send button's light pool rises up the surface with it. It takes the whole page
+ * everywhere, desktop included (Josue, 23 Dec; it used to stay in the action's card on desktop). A confirmed
+ * transaction runs a thin cyan light once round the screen's edge (`playSuccessGlow`). Light mode gets more cyan than
+ * dark, where the same light already shows (Josue, 23 Dec: on white the wave and the edge light barely read). People
+ * who turn motion off get a plain short fade.
  *
  * An effect layer only: it never changes a card, a label or a button. The rest light is a pseudo-element
  * (globals.css `.wave-rest`); the press and success lights are pre-blurred gradients that animate only transform and
@@ -16,8 +16,8 @@
 
 const FILTER_ID = "avana-distortion-wave"
 const DURATION_MS = 1200
-/** Peak bend in px: strong enough to read as a wave, never enough to lose the page. */
-const PEAK_SCALE = 56
+/** Peak bend in px: strong enough to read as a wave, never enough to lose the page (56 → 64, Josue 23 Dec). */
+const PEAK_SCALE = 64
 const REDUCED_MS = 280
 const SUCCESS_MS = 1400
 /** A confirmed transaction that lands while the press wave still runs (Sandbox) lets the wave settle this long at most. */
@@ -72,20 +72,12 @@ function originOf(source?: Element | Origin | null): Origin {
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 }
 
-/** Desktop: an action's wave stays in its card. */
-const DESKTOP_QUERY = "(min-width: 1024px)"
-
-function isDesktop(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia(DESKTOP_QUERY).matches
-}
-
 /**
- * Where an action's wave runs: on desktop the card the pressed control sits in (`data-wave-surface`), on a phone the
- * whole page.
+ * Where an action's wave runs: the whole page, on a phone and on desktop alike (Josue, 23 Dec: desktop full screen
+ * too). Kept as the one place that decides it; `null` means the page.
  */
-export function actionWaveSurface(control: Element | null): HTMLElement | null {
-  if (!control || !isDesktop()) return null
-  return control.closest<HTMLElement>("[data-wave-surface]")
+export function actionWaveSurface(_control: Element | null): HTMLElement | null {
+  return null
 }
 
 /** The box an overlay covers: the card, or the whole window. */
@@ -113,15 +105,15 @@ function overlayHolder(box: Frame): HTMLElement {
  */
 function ringGradient(): string {
   return isDark()
-    ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.22) 60%, hsl(var(--brand) / 0.5) 64%, hsl(var(--brand) / 0.18) 68%, transparent 74%)"
-    : "radial-gradient(circle, hsl(var(--brand) / 0.05) 30%, hsl(var(--brand) / 0.12) 52%, hsl(var(--brand) / 0.45) 60%, hsl(var(--brand) / 0.85) 64%, hsl(var(--brand) / 0.35) 68%, transparent 74%)"
+    ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.26) 60%, hsl(var(--brand) / 0.58) 64%, hsl(var(--brand) / 0.22) 68%, transparent 74%)"
+    : "radial-gradient(circle, hsl(var(--brand) / 0.1) 30%, hsl(var(--brand) / 0.22) 52%, hsl(var(--brand) / 0.6) 59%, hsl(var(--brand) / 1) 64%, hsl(var(--brand) / 0.5) 69%, transparent 76%)"
 }
 
-/** The light pool, pre-blurred in its gradient (no live blur): lower alpha on white, brighter on dark. */
+/** The light pool, pre-blurred in its gradient (no live blur): as strong on white as on dark, where it reads easier. */
 function poolGradient(): string {
   return isDark()
-    ? "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.34), hsl(var(--brand) / 0.14) 45%, hsl(var(--brand) / 0.04) 75%, transparent)"
-    : "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.22), hsl(var(--brand) / 0.09) 45%, hsl(var(--brand) / 0.025) 75%, transparent)"
+    ? "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.38), hsl(var(--brand) / 0.16) 45%, hsl(var(--brand) / 0.05) 75%, transparent)"
+    : "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.4), hsl(var(--brand) / 0.18) 45%, hsl(var(--brand) / 0.05) 75%, transparent)"
 }
 
 function poolElement(holder: HTMLElement, x: number, y: number, box: Frame): { el: HTMLElement; width: number; height: number } {
@@ -284,7 +276,7 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
 
 /** The edge line's light: a bright head with a fading tail, in a conic gradient that turns (transform only). */
 function edgeGradient(): string {
-  const head = isDark() ? 0.95 : 0.9
+  const head = 1
   return (
     "conic-gradient(from 0deg, transparent 0deg, transparent 220deg, " +
     `hsl(var(--brand) / ${(head * 0.25).toFixed(2)}) 290deg, hsl(var(--brand) / ${head}) 352deg, transparent 360deg)`
@@ -293,8 +285,8 @@ function edgeGradient(): string {
 
 function edgeHalo(): string {
   return isDark()
-    ? "inset 0 0 24px 2px hsl(var(--brand) / 0.32), inset 0 0 0 1px hsl(var(--brand) / 0.35)"
-    : "inset 0 0 20px 1px hsl(var(--brand) / 0.2), inset 0 0 0 1px hsl(var(--brand) / 0.3)"
+    ? "inset 0 0 28px 3px hsl(var(--brand) / 0.36), inset 0 0 0 1px hsl(var(--brand) / 0.4)"
+    : "inset 0 0 36px 4px hsl(var(--brand) / 0.38), inset 0 0 0 1px hsl(var(--brand) / 0.55)"
 }
 
 let successRunning: Promise<void> | null = null
@@ -330,7 +322,8 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
       if (!reduced) {
         // A 2px band round the edge (the beam-border mask); the turning light inside it shows only there.
         const band = document.createElement("div")
-        const thickness = surface ? 1.5 : 2
+        // Thicker on white, where a 2px cyan line was lost (Josue, 23 Dec).
+        const thickness = surface ? 1.5 : isDark() ? 2.5 : 3
         band.style.cssText =
           `position:absolute;inset:0;border-radius:inherit;padding:${thickness}px;pointer-events:none;` +
           "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);" +
@@ -371,13 +364,10 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
 }
 
 /**
- * A callback ref for the receipt every action ends on: when it shows, the success light runs round the action's
- * surface, the whole screen on a phone, its own card on desktop (an action never takes the whole desktop page).
+ * A callback ref for the receipt every action ends on: when it shows, the success light runs round the whole screen,
+ * on a phone and on desktop alike (Josue, 23 Dec).
  */
 export function successGlowRef(node: HTMLElement | null): void {
   if (!node) return
-  const desktop = isDesktop()
-  const surface = desktop ? node.closest<HTMLElement>("[data-wave-surface]") : null
-  if (desktop && !surface) return
-  void playSuccessGlow(surface)
+  void playSuccessGlow(null)
 }

@@ -180,14 +180,12 @@ describe("Rewards in Sandbox", () => {
     )
   })
 
-  // T10/T13 (23 Dec): Dutch and Korean hints were cut at two lines, and an earned quest's hint faded to 2.1:1.
-  it("shows each quest card's description whole and unfaded", () => {
+  // Two lines at most, never three (Josue, 22 Dec); the earned quest's faded hint stays as designed (23 Dec).
+  it("keeps each quest card's description to two lines", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
     expect(descriptions.length).toBeGreaterThan(0)
-    for (const description of descriptions) {
-      expect(description.className).not.toMatch(/line-clamp|truncate|opacity-/)
-    }
+    for (const description of descriptions) expect(description.className).toMatch(/line-clamp-2/)
   })
 
   it("shows the Sandbox referral link, the invited friends and what they did", async () => {

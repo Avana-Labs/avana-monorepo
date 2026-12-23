@@ -47,18 +47,19 @@ describe("RiskSection (Risk Module)", () => {
     )
     expect(screen.getByText("Risk module")).toBeInTheDocument()
     // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low". The
-    // premium is a share of the base rate ("1.50% of base rate"), not an APY to add, so it is not green (R2#4).
+    // premium's bps is the headline, its share of the base rate small beside it (Josue, 23 Dec); not green (R2#4).
     const figure = screen.getByTestId("risk-premium-figure")
     expect(figure).toHaveAttribute("data-risk-level", "low")
     expect(figure).not.toHaveClass("text-success")
-    expect(figure.textContent).toBe("1.50% of base rate")
+    expect(figure.textContent).toBe("150 bps")
+    expect(screen.getByText("(1.50% of base rate)")).toBeInTheDocument()
     expect([...container.querySelectorAll("[data-risk-row]")].map((row) => row.getAttribute("data-risk-row"))).toEqual([
       "collateralRiskPremium",
       "debtLiquidity",
       "capacityUsed",
     ])
-    // The premium row states it the same way as the headline.
-    expect(screen.getAllByText("1.50% of base rate").length).toBeGreaterThanOrEqual(2)
+    // The premium row states the share too.
+    expect(screen.getAllByText(/1\.50% of base rate/).length).toBeGreaterThanOrEqual(1)
     // The long list of checks is not on the page.
     expect(screen.queryByText("Keeper coverage")).toBeNull()
     expect(screen.queryByText("Oracle price")).toBeNull()
@@ -145,7 +146,8 @@ describe("RiskSection (Risk Module)", () => {
         }}
       />,
     )
-    expect(screen.getByTestId("risk-premium-figure").textContent).toBe("0.00% of base rate")
+    expect(screen.getByTestId("risk-premium-figure").textContent).toBe("0 bps")
+    expect(screen.getByText("(0.00% of base rate)")).toBeInTheDocument()
     expect(document.querySelector('[data-risk-row="riskScore"]')).toBeNull()
     expect(screen.getAllByRole("img", { name: /Risk gauge/ })).toHaveLength(1)
   })

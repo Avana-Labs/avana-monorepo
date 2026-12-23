@@ -16,7 +16,7 @@ describe("Ask AI loading body", () => {
 
     // Nobody is known yet: the neutral greeting, never "Welcome back" to a first-time visitor.
     expect(screen.getByRole("heading").textContent).toMatch(/^(Good morning!|Good afternoon!|Good evening!|Hello!)$/)
-    expect(screen.queryByText(/back/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/welcome back/i)).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Ask Avana about markets/)).toBeDisabled()
     for (const chip of ["Markets", "Positions", "Borrow", "Charts", "Stress test"])
       expect(screen.getByText(chip)).toBeInTheDocument()

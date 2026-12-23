@@ -57,7 +57,7 @@ export function HeaderPanel({
   children: ReactNode
 }) {
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
-  const sheet = useSheetDrag(() => onOpenChange(false))
+  const sheet = useSheetDrag(() => onOpenChange(false), { open })
   const sheetTrigger = useRef<HTMLButtonElement | null>(null)
 
   // Another popup opening hides this one in the same frame (globals.css `[data-instant-close]`), and focus stays on the

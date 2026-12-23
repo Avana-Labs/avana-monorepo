@@ -221,7 +221,7 @@ describe("Umbrella's type scale", () => {
     const row = table.querySelector("tbody tr")
     expect(classes(row)).toContain("h-[66px]")
     const name = within(table).getByText("GHO reserve")
-    expect(classes(name)).toContain("text-[15px]")
+    expect(name.closest('[class~="text-[15px]"]')).not.toBeNull()
     // The reserve's caption is its reward APR: the Rewards column holds dollars only.
     expect(classes(within(table).getByText("5.00% APY"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
@@ -236,7 +236,7 @@ describe("Umbrella's type scale", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)
-    for (const title of titles) expect(classes(title)).toContain("text-[15px]")
+    for (const title of titles) expect(title.closest('[class~="text-[15px]"]')).not.toBeNull()
     const table = screen.getByRole("table")
     const outside = screen.queryAllByRole("button", { name: /Claim|Stake/ }).filter((button) => !table.contains(button))
     expect(outside).toEqual([])

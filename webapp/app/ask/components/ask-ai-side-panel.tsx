@@ -23,18 +23,15 @@ import {
 } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { fixedDigits, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
-import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
-import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
-import { loopsOutsideBorrow } from "@/app/portfolio-2/loop-groups"
-import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
+import { DUST_USD, usePositionSummary, type PositionRow } from "@/app/portfolio-2/use-position-summary"
 import { Dialog } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SheetContent } from "@/components/ui/sheet"
@@ -43,6 +40,7 @@ import { Switch } from "@/components/ui/switch"
 import { AskAIProposalPreview, type AskAIProposal } from "./ask-ai-action-proposal"
 import { useAskAIContextUsage } from "./ask-ai-environment-store"
 import { ASK_AI_AMOUNT_MASK } from "./ask-ai-financial-result-card"
+import { AskAIQuotaCard, readAskAIQuota, type AskAIQuota } from "./ask-ai-quota-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 
 /** Puts a question in the Ask AI composer (the thread listens), without sending it. */
@@ -105,90 +103,7 @@ function PanelRow({
   )
 }
 
-type PositionGroup = { key: string; label: string; count: number; usd: number }
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-
-type PositionRow = { key: string; symbol: string; usd: number; side: "borrow" | "supply" }
-
-/** The wallet's figures and positions, from the portfolio's own hooks. */
-/** Below half a cent a row reads "$0.00": interest dust left after a full repay is not a position (B1z14). */
-const DUST_USD = 0.005
-
-export function usePositionSummary() {
-  const { walletId } = useAvanaIdentity()
-  const { heroFigures: figures, figuresPending, lend, borrow, loops, wallet, unpledged, umbrella } = usePortfolioFigures(walletId)
-  const sandbox = useIsSandbox()
-  const debts: PositionRow[] = borrow.groups.flatMap((group) =>
-    group.accounts.flatMap((block) =>
-      block.debts
-        .filter((debt) => debt.borrowedUsd >= DUST_USD)
-        .map((debt, i) => ({
-          key: `b:${block.accountId}:${i}`,
-          symbol: debt.debtAssetSymbol,
-          usd: debt.borrowedUsd,
-          side: "borrow" as const,
-        })),
-    ),
-  )
-  // Loops' debt the Borrow accounts do not hold (the Sandbox's loops), as Borrowed counts it.
-  const withDebt = new Set(
-    borrow.groups.flatMap((group) =>
-      group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId),
-    ),
-  )
-  for (const [i, debt] of loopsOutsideBorrow(loops.rows, withDebt, !sandbox).debts.entries())
-    if (debt.usd >= DUST_USD) debts.push({ key: `l:${i}`, symbol: debt.symbol, usd: debt.usd, side: "borrow" })
-  const supplies: PositionRow[] = (lend.data?.investments ?? [])
-    .filter((item) => item.suppliedUsd >= DUST_USD)
-    .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
-  // Debts first (what the health factor hangs on), then the largest supplies.
-  const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
-  // Every position (Josue): debts first, then supplies, each by size.
-  const positions = [...byUsd(debts), ...byUsd(supplies)]
-  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
-  // debt, as the Portfolio counts it; Loop is each loop's equity. So the rows add up to Net value: "Borrow · 8 $0.00"
-  // summed the debt alone (23 Dec deep dive).
-  // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".
-  // On a chain a loop's NFT and debt sit in its market's Borrow account: they are the Loop row's, not a pledge.
-  const loopCollateral = new Map<string, number>()
-  const loopDebt = new Map<string, number>()
-  if (!sandbox)
-    for (const row of loops.rows) {
-      const slug = row.position.marketSlug
-      loopCollateral.set(slug, (loopCollateral.get(slug) ?? 0) + Math.max(0, row.position.collateralValueUsd))
-      loopDebt.set(slug, (loopDebt.get(slug) ?? 0) + Math.max(0, row.position.debtValueUsd))
-    }
-  const accounts = borrow.groups.flatMap((group) => group.accounts)
-  const pledged = accounts.filter((block) => block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0) >= DUST_USD)
-  const borrowValueUsd = sum(
-    accounts.map((block) => {
-      const debt = sum(block.debts.map((row) => row.borrowedUsd))
-      return (
-        Math.max(0, block.collateralUsd - (loopCollateral.get(block.accountId) ?? 0)) -
-        Math.max(0, debt - (loopDebt.get(block.accountId) ?? 0))
-      )
-    }),
-  )
-  const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
-  const groups: PositionGroup[] = [
-    { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
-    // The wallet's LPs no market holds yet: part of the net value above, so they need a row.
-    ...(unpledged.pools.length > 0
-      ? [{ key: "lps", label: "Unpledged LPs", count: unpledged.pools.length, usd: sum(unpledged.pools.map((pool) => pool.row.valueUsd)) }]
-      : []),
-    { key: "lend", label: "Earn", count: supplies.length, usd: sum(supplies.map((row) => row.usd)) },
-    { key: "borrow", label: "Borrow", count: pledged.length, usd: borrowValueUsd },
-    {
-      key: "loop",
-      label: "Loop",
-      count: loopRows.length,
-      usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
-    },
-    // The wallet's Umbrella stakes (17 Dec: a 100 GHO stake had no row here).
-    { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
-  ]
-  return { walletId, figures, pending: figuresPending, positions, debts, supplies, groups }
-}
+export { usePositionSummary } from "@/app/portfolio-2/use-position-summary"
 
 export function positionQuestion(row: PositionRow) {
   return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} deposit doing?`
@@ -228,7 +143,8 @@ function EnvironmentSection() {
   const usage = useAskAIContextUsage()
   const positionSource = useIsSandbox()
     ? { name: "Sandbox engine", note: "Your positions", icon: FlaskConical }
-    : { name: "Wallet", note: "Your positions", icon: Wallet }
+    : // The network the positions are read on, as "Sandbox engine" names Sandbox's (Josue, 23 Dec; was "Wallet").
+      { name: "Ethereum Sepolia", note: "Your positions", icon: Wallet }
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
   return (
@@ -290,11 +206,30 @@ function EnvironmentSection() {
   )
 }
 
-export function AskAIPositionContent() {
+/**
+ * The day's messages left, when they reset and Need Help?, at the top of the right panel so the limit is in plain
+ * sight (Josue, 23 Dec). The live count when the page has it, else the last one this device saw.
+ */
+function UsageSection({ quota }: { quota?: AskAIQuota | null }) {
+  const [saved, setSaved] = useState<AskAIQuota | null>(null)
+  useEffect(() => setSaved(readAskAIQuota()), [])
+  const shown = quota ?? saved
+  if (!shown) return null
+  return (
+    <Section>
+      <div data-testid="ask-ai-usage">
+        <AskAIQuotaCard quota={shown} className="max-w-none" />
+      </div>
+    </Section>
+  )
+}
+
+export function AskAIPositionContent({ quota }: { quota?: AskAIQuota | null } = {}) {
   const { t } = useTranslation()
   if (!useHasAvanaSession()) {
     return (
       <div className="flex flex-col pb-3" data-testid="ask-ai-position">
+        <UsageSection quota={quota} />
         <EnvironmentSection />
         <Section title={t("Your position")}>
           <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">
@@ -304,7 +239,7 @@ export function AskAIPositionContent() {
       </div>
     )
   }
-  return <SessionPositionContent />
+  return <SessionPositionContent quota={quota} />
 }
 
 const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
@@ -316,53 +251,15 @@ const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
   umbrella: Umbrella,
 }
 
-function SessionPositionContent() {
+function SessionPositionContent({ quota }: { quota?: AskAIQuota | null }) {
   const { t } = useTranslation()
-  const { walletId, figures, pending, groups } = usePositionSummary()
+  const { walletId, pending, groups } = usePositionSummary()
   const amount = useWalletAmount()
-  const hf = figures.lowestHealthFactor
-  const hasDebt = !pending && figures.borrowedUsd >= DUST_USD
-  const tone = healthFactorBarTone(hasDebt ? hf : null)
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
-      {/* S41 (Josue): the figures first, untitled; then Environment, Settings, every position. */}
-      <Section>
-        {walletId ? (
-          // S42: one quiet card: the health factor large over a thin bar, then Net value / Supplied / Borrowed.
-          <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5 lg:[@media(max-height:900px)]:py-2.5">
-            {hasDebt ? (
-              <div className="pb-3.5 lg:[@media(max-height:900px)]:pb-2.5">
-                <span className="text-[13px] leading-5 text-muted-foreground">{t("Health factor")}</span>
-                <div
-                  className={cn("mt-0.5 text-[30px] font-medium leading-9 tracking-[-0.02em] tabular-nums", tone.text)}
-                  data-testid="ask-ai-position-hf"
-                >
-                  {hfText(hf)}
-                </div>
-                <HealthFactorPositionBar value={hf} className="mt-2.5" heightClassName="h-1" />
-              </div>
-            ) : null}
-            <dl className={cn("flex justify-between gap-3", hasDebt && "border-t border-border/50 pt-3")}>
-              {[
-                [t("Net value"), figures.netValueUsd],
-                [t("Deposited"), figures.suppliedUsd],
-                [t("Borrowed"), figures.borrowedUsd],
-              ].map(([label, value]) => (
-                <div key={label as string} className="min-w-0">
-                  <dt className="text-[12px] leading-4 text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 text-[15px] font-medium leading-5 tabular-nums text-foreground">
-                    {pending ? <Skeleton className="h-4 w-14" /> : <FitFigure value={amount(value as number)} />}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ) : (
-          <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">
-            {t("Connect a wallet to see your position here.")}
-          </p>
-        )}
-      </Section>
+      {/* Usage first, where the health card was (it moved to Notifications, Josue 23 Dec); then Environment, Settings
+          and every position. */}
+      <UsageSection quota={quota} />
       <EnvironmentSection />
       {walletId ? (
         <Section title={t("Your positions")}>
@@ -474,10 +371,13 @@ export function AskAISettingsMenu({ hiddenTrigger = false }: { hiddenTrigger?: b
 export function AskAISidePanel({
   proposal,
   onCloseProposal,
+  quota,
   className = "",
 }: {
   proposal: AskAIProposal | null
   onCloseProposal: () => void
+  /** The day's message count, shown at the panel's top. */
+  quota?: AskAIQuota | null
   className?: string
 }) {
   const { t } = useTranslation()
@@ -488,7 +388,7 @@ export function AskAISidePanel({
       data-testid="ask-ai-side-panel"
     >
       <div className="min-h-0 overflow-y-auto pt-4">
-        <AskAIPositionContent />
+        <AskAIPositionContent quota={quota} />
       </div>
       <div
         className={`absolute inset-0 z-10 flex flex-col bg-background transition-transform duration-200 ease-out ${

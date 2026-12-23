@@ -185,7 +185,7 @@ describe("Umbrella weighted APY", () => {
   })
 })
 
-describe("Umbrella cooldown column", () => {
+describe("Umbrella cooldown tag", () => {
   const staked = 1_000n * 10n ** 18n
   const inCooldown = (chainTime: bigint) => ({
     ...emptyPosition,
@@ -201,13 +201,11 @@ describe("Umbrella cooldown column", () => {
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
   })
 
-  it("names it in cooldown while the cooldown runs", () => {
-    const ready = renderUmbrella([entry({ position: inCooldown(2_100n) })])
-    const readyCount = within(ready.positions).queryAllByText("In cooldown").length
-    cleanup()
+  it("tags the reserve Cooldown while the cooldown runs, with no In cooldown column (Josue, 23 Dec)", () => {
     const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
     expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
-    // The header, plus the row's own caption and the phone card's row (it showed none, 22 Dec review).
-    expect(within(positions).queryAllByText("In cooldown").length).toBe(readyCount + 2)
+    // The table row's tag and the phone card's tag.
+    expect(within(positions).getAllByText("Cooldown")).toHaveLength(2)
+    expect(within(positions).queryAllByText("In cooldown")).toHaveLength(0)
   })
 })

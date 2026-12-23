@@ -14,6 +14,10 @@
  * keys still awaiting a locale. Regenerated from actual coverage; it may only get shorter.
  */
 export const KNOWN_UNTRANSLATED: readonly string[] = [
+  // Ask AI's beta tag: Spanish, German, Turkish, Indonesian and Portuguese use the same word.
+  "Beta",
+  // The testnet's name, as the network switch and pill show it in every language.
+  "Ethereum Sepolia",
   // The practice mode's name; several locales use the English word.
   "Sandbox",
   // The hover chip that fills the whole balance (Uniswap's "Max"); German, Dutch and French use the same word.

@@ -3076,6 +3076,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "उधार में सूचीबद्ध नहीं",
   "{fee} fee": "{fee} शुल्क",
   "Redeemable": "रिडीम योग्य",
+  "Collaterals Pledged": "गिरवी रखा कोलैटरल",
+  "Beta": "बीटा",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI गलती कर सकता है, इसलिए ज़रूरी आंकड़े जांच लें।",
+  "Share feedback on X": "X पर फ़ीडबैक दें",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "इस एसेट को जमा करके मिलने वाली वार्षिक यील्ड। इसके नीचे हरा आंकड़ा रिस्क प्रीमियम है, जो ऊपर से मिलता है।",
 }
 
 export default dict

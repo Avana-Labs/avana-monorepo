@@ -195,12 +195,15 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   // The premium as a share of the base rate, the same words on both networks and on the premium row: "30.00% of base
   // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere (R4#10, R2#21).
   const premiumPct = (bps: number) => fixedDigits(bps / 100, 2)
-  const premiumText = t(premiumKind === "depositYield" ? "{value} added to Deposit APY" : "{value} of base rate").replace(
-    "{value}",
+  const premiumPctText =
     risk.premiumMaxBps != null
       ? `${premiumPct(risk.premiumBps)}–${premiumPct(risk.premiumMaxBps)}%`
-      : `${noPremium ? "0.00" : premiumPct(risk.premiumBps)}%`,
-  )
+      : `${noPremium ? "0.00" : premiumPct(risk.premiumBps)}%`
+  // The bps is the headline and the share sits small beside it (Josue, 23 Dec: "2500 bps (25.00% of base rate)").
+  // Earn's needs no words: "(0.89%)".
+  const premiumText = `${risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps`
+  const premiumShare =
+    premiumKind === "depositYield" ? premiumPctText : t("{value} of base rate").replace("{value}", premiumPctText)
 
   return (
     <SectionCard
@@ -217,9 +220,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
                 <SectionCardPrimaryMetric data-risk-level={headlineLevel} data-testid="risk-premium-figure">
                   {premiumText}
                 </SectionCardPrimaryMetric>
-                <SectionCardSupportingLabel>
-                  ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps)
-                </SectionCardSupportingLabel>
+                <SectionCardSupportingLabel>({premiumShare})</SectionCardSupportingLabel>
                 <ActionMetricHelp
                   text={premiumKind === "depositYield" ? DEPOSIT_YIELD_HELP : PREMIUM_HELP}
                   topic={premiumKind === "depositYield" ? "Risk premium" : "Collateral risk premium"}

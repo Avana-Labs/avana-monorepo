@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { Wallet, X } from "@/app/components/icons"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -103,11 +104,13 @@ export function SwapAssetPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Josue (21 Dec): 380 px, so the value column sits near the names; the list fits its rows up to the cap. */}
       <DialogContent
-        // The search field takes the keyboard on open; closing gives it back to the token pill that opened the list.
+        // With a mouse the search field takes the keyboard on open; on a phone the list stays in view until the field
+        // is tapped (typing-focus.ts). Closing gives focus back to the token pill that opened the list.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           opener.current = document.activeElement as HTMLElement | null
-          search.current?.focus()
+          if (canFocusTypingOnOpen()) search.current?.focus()
+          else (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true })
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()

@@ -1,6 +1,5 @@
 "use client"
 
-import { formatMultiple } from "@/app/lib/format"
 import type { ReactNode } from "react"
 import { ActionConfigureAmountSection } from "@/app/components/action-page/action-configure-stage"
 import { groupDecimalInput, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
@@ -43,13 +42,11 @@ export function LoopDebtCard({
   debtSymbol,
   debtUsd,
   debtPriceUsd,
-  leverage,
-  leverageBefore,
+  leverage: _leverage,
   currentDebt = false,
   footer,
   repay,
   empty = false,
-  debtBeforeUsd,
 }: {
   debtSymbol: string
   debtUsd: number
@@ -64,13 +61,10 @@ export function LoopDebtCard({
   repay?: LoopDebtRepayInput
   /** The neutral state: nothing picked yet, so the field is empty (placeholder 0) like every other amount. */
   empty?: boolean
-  /** The debt the position carries now, for a "now → after" line under a quoted change. */
-  debtBeforeUsd?: number
 }) {
   const { t } = useTranslation()
   const tokenAmount = loopDebtTokenAmount(debtUsd, debtPriceUsd, debtSymbol)
   const priced = tokenAmount != null
-  const showLeverage = leverage != null && Number.isFinite(leverage)
   const usd = formatActionUsd(Math.max(0, debtUsd), { exact: true })
 
   if (repay) {
@@ -104,14 +98,11 @@ export function LoopDebtCard({
   // Without the token's price the quantity is unknown: the field says so instead of a misleading "0", and the
   // line under it names the USD figure it states.
   const fieldAmount = empty ? "" : (tokenAmount ?? (debtUsd > 0 ? "—" : "0"))
-  const before = debtBeforeUsd != null && debtBeforeUsd > 0 ? formatActionUsd(debtBeforeUsd, { exact: true }) : null
   const usdLabel = empty
     ? formatActionUsd(0, { exact: true })
     : !priced && currentDebt && debtUsd > 0
       ? `${t("Current debt")}: ${usd}`
-      : before && before !== usd
-        ? `${before} → ${usd}`
-        : usd
+      : usd
   return (
     <div data-testid="loop-debt-card">
       <ActionConfigureAmountSection
@@ -126,17 +117,8 @@ export function LoopDebtCard({
         assetLabel={debtSymbol}
         amountReadOnly
         amountVariant="inset"
-        showBalance={showLeverage}
-        balanceLabel={showLeverage ? "Leverage" : undefined}
-        balanceValue={
-          showLeverage
-            ? leverageBefore != null &&
-              Number.isFinite(leverageBefore) &&
-              leverageBefore.toFixed(2) !== leverage.toFixed(2)
-              ? `${formatMultiple(leverageBefore)} → ${formatMultiple(leverage)}`
-              : formatMultiple(leverage)
-            : undefined
-        }
+        // No "Leverage: 1.50×" detail on the card: the slider below shows it (Josue, 23 Dec).
+        showBalance={false}
         amountFooter={footer}
       />
     </div>

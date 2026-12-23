@@ -12,6 +12,7 @@ import { HotMarketTrend } from "@/app/components/hot-markets/hot-markets-card"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
+import { PositionHealthCard } from "@/app/components/position-health-card"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
@@ -323,7 +324,13 @@ export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[]
       {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} walletAddress={sessions.walletAddress} />}
       {slots.map((slot) =>
         createPortal(
-          slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} walletAddress={sessions.walletAddress} /> : <AccountPanelActivity />,
+          slot.kind === "value" ? (
+            <AccountPanelValue walletId={sessions.walletId} walletAddress={sessions.walletAddress} />
+          ) : slot.kind === "health" ? (
+            <PositionHealthCard />
+          ) : (
+            <AccountPanelActivity />
+          ),
           slot.element,
           slot.id,
         ),

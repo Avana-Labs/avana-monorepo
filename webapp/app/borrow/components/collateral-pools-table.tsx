@@ -526,8 +526,8 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   onBorrowAsset,
 }: CollateralPoolsTableProps) {
   const spokes = groups.flatMap((group) => group.spokes)
-  // One Collateral / Borrowable switch for the page, over every Spoke: a pair of tabs above each of the 17 groups
-  // switched only its own (22 Dec review).
+  // Phones: one Collateral / Borrowable switch for the page, over every Spoke (22 Dec review). Desktop: each Spoke has
+  // its own Collateral / Borrowable tabs on its bar, as before (Josue, 23 Dec: "on desktop, put it back").
   // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
   const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
   const [picked, setPicked] = useState<SectionTabId | null>(null)
@@ -542,7 +542,9 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
 
   return (
     <div className="space-y-10">
-      <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      <div className="md:hidden">
+        <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      </div>
       {spokes.map((entry) => (
         <SpokeDesktopSection
           key={entry.spoke.id}
@@ -560,6 +562,15 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
+const DESKTOP_QUERY = "(min-width: 768px)"
+const readDesktop = () => (typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true)
+function onViewportChange(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => undefined
+  const query = window.matchMedia(DESKTOP_QUERY)
+  query.addEventListener("change", listener)
+  return () => query.removeEventListener("change", listener)
+}
+
 const readAddressTab = (): SectionTabId =>
   new URLSearchParams(window.location.search).get("tab") === "borrowable" ? "borrow" : "collateral"
 
@@ -568,7 +579,7 @@ function onAddressChange(listener: () => void) {
   return () => window.removeEventListener("popstate", listener)
 }
 
-/** A Spoke's bar: its logo and name (C38); the page's one Collateral / Borrowable switch sits above every Spoke. */
+/** A Spoke's bar: its logo and name (C38); on desktop its own Collateral / Borrowable tabs beside the name. */
 const SPOKE_BAR_LAYOUT_CLASS =
   "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
 
@@ -591,21 +602,27 @@ function SpokeDesktopSection({
   onUseAsCollateral: (pool: BorrowPoolRow) => void
   onBorrowAsset: (asset: BorrowableAsset) => void
 }) {
-  // The page's one Collateral/Borrowable switch picks what every Spoke lists. Every section renders its rows right
+  // Desktop: the Spoke's own tabs pick what it lists; phones: the page's one switch. Every section renders its rows right
   // away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank
   // placeholder (heading over empty space) until it was scrolled to.
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
   // site header, its spoke title on an opaque square bar, while its own table scrolls
   // under it; then the next spoke's header takes over.
+  const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
+  const [ownTab, setOwnTab] = useState<SectionTabId>("collateral")
+  const shownTab = desktop ? ownTab : activeTab
   return (
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section className="mb-2" data-testid="borrow-spoke-section">
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
+          <div className="max-md:hidden">
+            <SectionTabs activeTab={ownTab} onTabChange={setOwnTab} />
+          </div>
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
-              The Collateral / Borrowable switch is the page's own, above every Spoke. */}
+              Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
             data-testid="borrow-spoke-title"
@@ -617,7 +634,7 @@ function SpokeDesktopSection({
           </h3>
         </div>
         <div className="bg-transparent">
-          {activeTab === "collateral" ? (
+          {shownTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
               pending={pending}

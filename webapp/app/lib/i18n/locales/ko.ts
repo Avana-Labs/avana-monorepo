@@ -3048,6 +3048,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "대출에 미등록",
   "{fee} fee": "수수료 {fee}",
   "Redeemable": "교환 가능",
+  "Collaterals Pledged": "담보 예치액",
+  "Beta": "베타",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI는 실수할 수 있으니 중요한 수치는 확인하세요.",
+  "Share feedback on X": "X에서 의견 보내기",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "이 자산을 예치해 얻는 연간 수익률입니다. 아래의 초록색 수치는 위험 프리미엄으로, 추가로 지급됩니다.",
 }
 
 export default dict

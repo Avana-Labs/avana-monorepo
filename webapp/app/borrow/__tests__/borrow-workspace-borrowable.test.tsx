@@ -88,10 +88,9 @@ describe("BorrowWorkspace Borrowable tab", () => {
       </DisplayPreferencesProvider>,
     )
 
-    // One Collateral / Borrowable switch for the page, over every Spoke.
-    expect(screen.getAllByRole("button", { name: "Borrowable" })).toHaveLength(1)
-    fireEvent.click(screen.getByRole("button", { name: "Borrowable" }))
+    // Desktop: each Spoke has its own Collateral / Borrowable tabs (Josue, 23 Dec); the page's switch is the phone's.
     const section = screen.getByRole("heading", { name: /^Uniswap v3 Bluechip/ }).closest("section") as HTMLElement
+    fireEvent.click(within(section).getByRole("button", { name: "Borrowable" }))
 
     expect(within(section).getAllByText("GHO").length).toBeGreaterThan(0)
   })

@@ -1930,7 +1930,7 @@ export function BorrowActionPageClient({
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
           balanceLabel={
-            repayDebtHint ? "Current debt" : kind === "supply" ? "Wallet balance" : borrowHintSettled ? "Available to borrow" : undefined
+            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHintSettled ? "Available to borrow" : undefined
           }
           balanceValue={
             kind === "supply"
@@ -2337,7 +2337,7 @@ export function BorrowActionPageClient({
           multiplierValueSuffix={kind === "remove" ? "%" : undefined}
           showBalance={showActionMax}
           balanceLabel={
-            repayDebtHint ? "Current debt" : kind === "supply" ? "Wallet balance" : borrowHintSettled ? "Available to borrow" : undefined
+            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHintSettled ? "Available to borrow" : undefined
           }
           balanceValue={
             kind === "supply"

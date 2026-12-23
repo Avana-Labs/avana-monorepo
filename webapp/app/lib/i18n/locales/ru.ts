@@ -3091,6 +3091,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Нет в разделе Заём",
   "{fee} fee": "Комиссия {fee}",
   "Redeemable": "Доступно к обмену",
+  "Collaterals Pledged": "Заложенное обеспечение",
+  "Beta": "Бета",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI может ошибаться, поэтому проверяйте важные цифры.",
+  "Share feedback on X": "Оставьте отзыв в X",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Годовая доходность, которую вы получаете, внося этот актив. Зелёная цифра под ней — премия за риск, выплачиваемая сверху.",
 }
 
 export default dict

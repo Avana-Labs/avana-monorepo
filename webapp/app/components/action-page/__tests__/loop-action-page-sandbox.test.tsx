@@ -140,8 +140,9 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     const field = screen.getByRole("textbox", { name: "Add collateral amount" })
     expect(field).not.toHaveAttribute("readonly")
-    expect(screen.getByText("Total collateral: $40,201.50")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Wallet balance/ })).toBeInTheDocument()
+    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail (Josue, 23 Dec).
+    expect(screen.queryByText(/Total collateral:/)).toBeNull()
+    expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
 
     fireEvent.change(field, { target: { value: "5000" } })
     await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
@@ -151,9 +152,9 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     // The ruler holds the loop's own leverage: the top-up keeps it.
     expect(intent.targetLeverage).toBe(1.5)
 
-    // Once the quote lands both read "current → quoted": short collateral figures, the leverage from the loop's own.
-    await waitFor(() => expect(screen.getByText("Total collateral: $40.20K → $101.16K")).toBeInTheDocument())
-    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 1\.50× → 3\.80×/)
+    // Once the quote lands the field states the typed dollars only, and the Debt box carries no leverage line.
+    await waitFor(() => expect(screen.getByText("$5,000.00")).toBeInTheDocument())
+    expect(screen.getByTestId("loop-debt-card")).not.toHaveTextContent(/Leverage:/)
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 

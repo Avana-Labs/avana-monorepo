@@ -3059,6 +3059,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "未在借款中列出",
   "{fee} fee": "{fee} 费率",
   "Redeemable": "可兑换",
+  "Collaterals Pledged": "已质押抵押品",
+  "Beta": "测试版",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI 可能会出错，请核对重要数字。",
+  "Share feedback on X": "在 X 上反馈",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "存入此资产可获得的年化收益率。下方的绿色数字是风险溢价，额外支付。",
 }
 
 export default dict

@@ -383,7 +383,7 @@ export function LendActionPageClient({
       ? getWalletBalanceForLendMarket(session.state, walletId, market)
       : (position?.currentSuppliedAmount ?? 0)
   }, [kind, market, position, session.state, walletId])
-  const spendableBalanceLabel = kind === "deposit" ? "Wallet balance" : "Deposited"
+  const spendableBalanceLabel = kind === "deposit" ? "Balance" : "Deposited"
   const spendableBalanceValue = market ? formatActionAmount(spendableBalanceAmount, market.asset.symbol, 4) : undefined
 
   // Max fills the relevant balance: wallet balance for deposit, max withdrawable

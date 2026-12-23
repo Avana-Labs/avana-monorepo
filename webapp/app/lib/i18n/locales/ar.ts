@@ -358,7 +358,7 @@ const dict: TranslationDictionary = {
   "Total Borrowed": "إجمالي المقترَض",
   "Liquidation Buffer": "هامش التصفية",
   "Pool Collateral": "ضمان المجمّع",
-  "Net APY": "صافي العائد السنوي",
+  "Net APY": "صافي العائد",
   "Interest Earned": "الفائدة المكتسبة",
   "Interest Owed": "الفائدة المستحقة",
   "Total Supplied": "إجمالي المودَع",
@@ -3052,6 +3052,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "غير مدرج في الاقتراض",
   "{fee} fee": "رسوم {fee}",
   "Redeemable": "قابل للاسترداد",
+  "Collaterals Pledged": "الضمانات المرهونة",
+  "Beta": "تجريبي",
+  "Ask AI can make mistakes, so check important figures.": "قد يخطئ Ask AI، لذا تحقق من الأرقام المهمة.",
+  "Share feedback on X": "شاركنا رأيك على X",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "العائد السنوي الذي تحصل عليه من إيداع هذا الأصل. الرقم الأخضر تحته هو علاوة المخاطر، وتُدفع فوقه.",
 }
 
 export default dict

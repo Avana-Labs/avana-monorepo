@@ -35,7 +35,7 @@ describe("Featured GHO card", () => {
     const links = getAllByRole("link", { name: "Deposit" })
     expect(links).toHaveLength(2)
     for (const link of links) expect(link.getAttribute("href")).toContain("/actions/lend/deposit")
-    expect(links[0]).toHaveClass("max-lg:hidden", "bg-brand", "text-white")
+    expect(links[0]).toHaveClass("max-lg:hidden", "bg-[#2EBA4A]", "text-white")
     expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
   })
 

@@ -3080,6 +3080,11 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "借入に未掲載",
   "{fee} fee": "手数料 {fee}",
   "Redeemable": "交換可能",
+  "Collaterals Pledged": "差し入れ担保",
+  "Beta": "ベータ",
+  "Ask AI can make mistakes, so check important figures.": "Ask AI は間違えることがあります。重要な数値は確認してください。",
+  "Share feedback on X": "X でフィードバックを送る",
+  "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "この資産を預け入れて得られる年間利回り。下の緑の数値はリスクプレミアムで、上乗せで支払われます。",
 }
 
 export default dict

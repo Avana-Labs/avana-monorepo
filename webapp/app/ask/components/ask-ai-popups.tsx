@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { CalendarClock, MessageSquare, Plus, Search } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
@@ -46,7 +47,7 @@ function PopupShell({
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
           <input
-            autoFocus
+            autoFocus={canFocusTypingOnOpen()}
             value={query}
             onChange={(event) => onQuery(event.target.value)}
             placeholder={placeholder}
@@ -54,7 +55,7 @@ function PopupShell({
             className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div className="max-h-[430px] min-h-[300px] overflow-y-auto px-2 py-2.5">{children}</div>
+        <div className="max-h-[430px] min-h-[300px] overflow-y-auto px-2 py-2.5 max-md:min-h-0 max-md:max-h-none max-md:flex-1">{children}</div>
         {footer ? <div className="border-t border-border px-3 py-2.5">{footer}</div> : null}
       </DialogContent>
     </Dialog>

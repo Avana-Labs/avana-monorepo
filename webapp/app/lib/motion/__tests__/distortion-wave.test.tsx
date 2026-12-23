@@ -50,12 +50,13 @@ afterEach(async () => {
 })
 
 describe("surface choice", () => {
-  it("an action takes the whole page on a phone and its own card on desktop", () => {
-    const { el, button } = card()
+  // Josue, 23 Dec: an action's wave takes the whole page on desktop too, as on a phone.
+  it("an action takes the whole page on a phone and on desktop", () => {
+    const { button } = card()
     setMedia({ desktop: false })
     expect(actionWaveSurface(button)).toBeNull()
     setMedia({ desktop: true })
-    expect(actionWaveSurface(button)).toBe(el)
+    expect(actionWaveSurface(button)).toBeNull()
   })
 
   it("onboarding and Ask AI (no target) bend the main area with the lights over the whole window, on desktop too", () => {
@@ -70,42 +71,36 @@ describe("surface choice", () => {
     expect(holder!.style.height).toBe(`${window.innerHeight}px`)
   })
 
-  it("a desktop action's wave and lights stay cut to its card", () => {
+  it("a desktop action bends the main area, its lights over the whole window", () => {
     setMedia({ desktop: true })
     const { el, button } = card()
     void playDistortionWave(button, actionWaveSurface(button))
-    expect(el.style.filter).toContain("#avana-distortion-wave")
-    expect(document.querySelector("main")!.style.filter).toBe("")
+    expect(document.querySelector("main")!.style.filter).toContain("#avana-distortion-wave")
+    expect(el.style.filter).toBe("")
     const [holder] = overlays()
-    expect([holder!.style.left, holder!.style.top, holder!.style.width, holder!.style.height]).toEqual(["600px", "120px", "420px", "520px"])
+    expect([holder!.style.left, holder!.style.top, holder!.style.width, holder!.style.height]).toEqual([
+      "0px",
+      "0px",
+      `${window.innerWidth}px`,
+      `${window.innerHeight}px`,
+    ])
     expect(holder!.style.pointerEvents).toBe("none")
     // The rising pool and the ring.
     expect(holder!.children).toHaveLength(2)
   })
 
-  it("the success light runs round the screen on a phone and round the card on desktop, never the whole desktop page", async () => {
+  it("the success light runs round the whole screen on a phone and on desktop", async () => {
     const { el } = card()
     const receipt = document.createElement("div")
     el.appendChild(receipt)
-
-    setMedia({ desktop: false })
-    successGlowRef(receipt)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(overlays()[0]!.style.width).toBe(`${window.innerWidth}px`)
-    await vi.advanceTimersByTimeAsync(3000)
-
-    setMedia({ desktop: true })
-    successGlowRef(receipt)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(overlays()[0]!.style.left).toBe("600px")
-    expect(overlays()[0]!.style.width).toBe("420px")
-    await vi.advanceTimersByTimeAsync(3000)
-
-    const loose = document.createElement("div")
-    document.querySelector("main")!.appendChild(loose)
-    successGlowRef(loose)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(overlays()).toHaveLength(0)
+    for (const desktop of [false, true]) {
+      setMedia({ desktop })
+      successGlowRef(receipt)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(overlays()[0]!.style.left).toBe("0px")
+      expect(overlays()[0]!.style.width).toBe(`${window.innerWidth}px`)
+      await vi.advanceTimersByTimeAsync(3000)
+    }
   })
 })
 

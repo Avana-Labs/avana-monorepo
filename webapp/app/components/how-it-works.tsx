@@ -126,7 +126,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
+        <DialogContent className="max-md:flex max-md:flex-col max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
           <div className="border-b border-border px-5 py-4 pr-12">
             <DialogTitle className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
               {content.title}
@@ -136,7 +136,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
             </DialogDescription>
           </div>
 
-          <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4">
+          <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4 max-md:min-h-0 max-md:max-h-none max-md:flex-1">
             {content.sections.map((section) => (
               <div key={section.heading}>
                 <div className="text-[14px] font-semibold text-foreground">{section.heading}</div>

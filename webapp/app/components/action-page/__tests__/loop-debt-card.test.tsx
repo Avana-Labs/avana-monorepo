@@ -9,12 +9,12 @@ const identity = (key: string) => key
 describe("LoopDebtCard", () => {
   afterEach(() => cleanup())
 
-  it("shows the debt in the market's debt token with its USD value and the position's leverage", () => {
+  it("shows the debt in the market's debt token with its USD value, and no leverage line (the slider has it)", () => {
     render(<LoopDebtCard debtSymbol="ETH" debtUsd={8_000} debtPriceUsd={2_000} leverage={5} />)
     const card = screen.getByTestId("loop-debt-card")
     expect(within(card).getByText("Debt")).toBeInTheDocument()
     expect(within(card).getByTitle("4")).toBeInTheDocument()
-    expect(within(card).getByText(/5\.00×/)).toBeInTheDocument()
+    expect(within(card).queryByText(/5\.00×/)).toBeNull()
     // The secondary (gray) surface, under the white collateral card.
     expect(within(card).getByTestId("action-amount-card")).toHaveAttribute("data-tone", "inset")
     // Locked to the market's debt: a fixed pill, no picker.

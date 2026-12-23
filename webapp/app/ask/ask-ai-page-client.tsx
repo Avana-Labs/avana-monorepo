@@ -1505,6 +1505,7 @@ export function AskAIPageClient({
         />
         <AskAISidePanel
           className="max-lg:hidden"
+          quota={quota}
           proposal={panelProposal}
           onCloseProposal={() => setPanelProposal(null)}
         />

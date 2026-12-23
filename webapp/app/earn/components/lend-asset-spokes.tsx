@@ -555,7 +555,7 @@ function AssetSection({
                   desktop={sortHeader(
                     "supplyApy",
                     t("APY"),
-                    t("Annual percentage yield you earn by depositing this asset."),
+                    t("Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top."),
                     true,
                   )}
                 />

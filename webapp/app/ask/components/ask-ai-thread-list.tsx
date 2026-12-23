@@ -3,7 +3,7 @@
 import { Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useRef, useState } from "react"
-import { AskAIQuotaCard, readAskAIQuota, saveAskAIQuota } from "./ask-ai-quota-card"
+import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
 
@@ -69,9 +69,7 @@ export function AskAIThreadList({
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
-  // Until the live count arrives, the last one this device saw, so the card never blinks out on a reload.
-  const [savedQuota] = useState(readAskAIQuota)
-  const shownQuota = quota ?? savedQuota
+  // The right panel's usage card draws the last count this device saw until the live one arrives.
   useEffect(() => {
     if (quota) saveAskAIQuota(quota)
   }, [quota])
@@ -270,7 +268,7 @@ export function AskAIThreadList({
             </div>
           ) : null}
         </div>
-        {shownQuota ? <AskAIQuotaCard quota={shownQuota} /> : null}
+        <AskAIBetaNote />
       </aside>
     </>
   )

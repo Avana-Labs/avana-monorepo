@@ -161,7 +161,7 @@ it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
       </SwapSessionContext.Provider>
     </TokenPricesContext.Provider>,
   )
-  fireEvent.click(screen.getByRole("button", { name: /^Wallet balance:/ }))
+  fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
   expect(screen.getByRole("textbox", { name: "Sell" })).toHaveValue("0.007")
 })
 
