@@ -171,9 +171,11 @@ export function ActivityPageClient() {
           value={tab}
           onChange={setTab}
           ariaLabel={t("Activity filters")}
-          // Seven tabs fit a 375px phone whole, spread across it at 14px ("Umb…" was cut off, the strip scrolled).
-          listClassName={cn(TAB_LIST_CLASS, "max-sm:w-full max-sm:gap-2 max-sm:px-0")}
-          tabClassName={cn(TAB_CLASS, "max-sm:text-[14px]")}
+          // The Rewards page's tabs (Season 1, Referral, Leaderboard): the same size and gaps at every width. On a phone the
+          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (Josue, 23 Dec
+          // 2026: the 14px tabs squeezed to fit were too small).
+          listClassName={cn(TAB_LIST_CLASS, "max-sm:px-0")}
+          tabClassName={TAB_CLASS}
         />
       </div>
       {tab === "rewards" ? (
