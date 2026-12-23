@@ -66,7 +66,9 @@ describe("Resources links in Settings", () => {
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "https://avana.cc")
   })
 
-  it("sits in the Settings sections that the gear panel and the phone menu both render", () => {
+  // The desktop gear panel keeps them in Settings; on a phone they sit under the ☰ menu's pages and the "⋯" sheet's
+  // slim Settings leaves them out (Josue, 23 Dec).
+  it("sits in the gear panel's Settings and under the phone menu's pages", () => {
     const sections = source("../site-chrome/settings-sections.tsx")
     const resources = sections.indexOf('<Section title={t("Resources")}>')
     expect(resources).toBeGreaterThan(-1)
@@ -74,7 +76,8 @@ describe("Resources links in Settings", () => {
     // Ask AI settings moved to the Ask AI page's right panel.
     expect(sections).not.toContain('<Section title={t("Ask AI")}>')
     expect(source("../site-chrome/settings-menu.tsx")).toMatch(/<SettingsSections \/>/)
-    expect(source("../mobile-menu.tsx")).toMatch(/<SettingsSections \/>/)
-    expect(source("../mobile-menu.tsx")).not.toMatch(/RESOURCE_LINKS|MORE_MENU_ITEMS|mobile-menu-more/)
+    expect(source("../site-chrome/header-more-sheet.tsx")).toMatch(/<SettingsSections slim \/>/)
+    expect(source("../mobile-menu.tsx")).toMatch(/<ResourceLinkRows \/>/)
+    expect(source("../mobile-menu.tsx")).not.toMatch(/SettingsSections|MORE_MENU_ITEMS|mobile-menu-more/)
   })
 })

@@ -52,13 +52,14 @@ it("shows the desktop header's items in order and the You rows, with no More gro
   expect([...container.querySelectorAll("ol a")].map((link) => link.getAttribute("href"))).toEqual(
     HEADER_NAV_LINKS.map((link) => link.href),
   )
-  // The Network row holds the Sandbox | chain switch (H10), so it is a row of its own rather than a button.
-  const rows = [...container.querySelectorAll("ul > li")].map((row) => row.textContent ?? "")
-  expect(rows.findIndex((row) => row.startsWith("Network"))).toBe(
-    rows.findIndex((row) => row.startsWith("Notifications")) + 1,
-  )
+  // The pages only (Josue, 23 Dec): Notifications, Network, theme, Language, Currency and Settings are in the "⋯"
+  // sheet; the reference links sit small under the pages.
+  for (const label of ["Notifications", "Network", "Dark Mode", "Language", "Currency", "Settings"]) {
+    expect(container.querySelector("ol")!.textContent).not.toContain(label)
+  }
+  expect(container.querySelector("button[type='button']:not([aria-label])")).toBeNull()
   expect(container.querySelector('[data-testid="mobile-menu-more"]')).toBeNull()
-  expect(container.textContent).not.toContain("Read the ARFC")
+  expect(container.querySelector("[data-mobile-menu-resources]")!.textContent).toContain("Read the ARFC")
 })
 
 it("keeps the lazy menu open on its first tap and closes it after navigation", () => {
