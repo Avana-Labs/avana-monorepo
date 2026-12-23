@@ -86,7 +86,9 @@ describe("P1: the daily log prune", () => {
   })
 })
 
-describe("P2: top holders", () => {
+// Each test writes 2,200-2,500 rows one by one, which takes about 20 s here and over 30 s on CI's runners. The read
+// count below is the speed check; the longer limit only covers the setup.
+describe("P2: top holders", { timeout: 90_000 }, () => {
   const asset = { ...fixtureHubAsset, lendReserves: [...fixtureHubAsset.lendReserves], slug: "lend-usdc", updatedAt: 0 }
 
   test("one reserve: the largest holders and the stored totals, without reading every holder", async () => {
