@@ -22,17 +22,31 @@ const scoreField = (field: string, query: string): number => {
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+/** Title matches dominate; then eyebrow/subtitle; then the keyword blob (fuzzy). */
+const scoreAll = (result: RankableResult, query: string): number =>
+  scoreField(result.title, query) * 4 +
+  scoreField(result.eyebrow, query) * 2 +
+  scoreField(result.subtitle, query) * 2 +
+  scoreField(result.keywords, query)
+
+/**
+ * A query of several words ("borrow gho", "deposit usdc", "ETH/GHO") matches a result that has every word somewhere,
+ * in any order, across its fields (Sandbox check 92: they found nothing while the whole query had to appear as one
+ * run of text). Each word scores on its own and the whole phrase adds its score on top, so an exact phrase still ranks
+ * first.
+ */
 export function scoreResult(result: RankableResult, normalizedQuery: string): number {
   const query = normalizedQuery.trim().toLowerCase()
   if (!query) return 0
-
-  // Title matches dominate; then eyebrow/subtitle; then the keyword blob (fuzzy).
-  return (
-    scoreField(result.title, query) * 4 +
-    scoreField(result.eyebrow, query) * 2 +
-    scoreField(result.subtitle, query) * 2 +
-    scoreField(result.keywords, query)
-  )
+  const words = query.split(/[\s/,+]+/).filter(Boolean)
+  if (words.length <= 1) return scoreAll(result, words[0] ?? query)
+  let total = 0
+  for (const word of words) {
+    const score = scoreAll(result, word)
+    if (score === 0) return 0
+    total += score
+  }
+  return total + scoreAll(result, query)
 }
 
 // Filter to matching results and sort most-relevant first (stable for ties).
