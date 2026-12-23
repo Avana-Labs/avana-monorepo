@@ -24,9 +24,10 @@ const Q96 = 2n ** 96n;
 
 describe("riskModule factors", () => {
   it("marks only the premium as a rate add-on and buckets it like the card", () => {
-    expect(premiumFactor({ min: 150, max: 150 })).toMatchObject({ level: "low", value: "1.50% (150 bps)", ratesBorrow: true });
-    expect(premiumFactor({ min: 300, max: 300 }).level).toBe("moderate");
-    expect(premiumFactor({ min: 100, max: 1_200 })).toMatchObject({ level: "high", value: "1.00%–12.00%" });
+    // Aave-like scale (10–50% of the rate): Moderate from 20%, High from 40%.
+    expect(premiumFactor({ min: 1_500, max: 1_500 })).toMatchObject({ level: "low", value: "15.00% (1500 bps)", ratesBorrow: true });
+    expect(premiumFactor({ min: 3_000, max: 3_000 }).level).toBe("moderate");
+    expect(premiumFactor({ min: 1_000, max: 5_000 })).toMatchObject({ level: "high", value: "10.00%–50.00%" });
     expect(oraclePriceFactor({ priceAvailable: true }).ratesBorrow).toBeUndefined();
   });
 

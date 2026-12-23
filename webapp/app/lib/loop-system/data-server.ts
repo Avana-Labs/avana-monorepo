@@ -5,7 +5,7 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { getAssetDetailFromConvex, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
-import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
+import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
 import { buildLoopMarketDetail, type LoopMarketDetail } from "./detail"
 import type { LoopRateHistory } from "@/convex/lib/loop"
@@ -52,10 +52,8 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
   }
   const client = publicConvexClient()
   if (!client) return EMPTY_LOOP_PAGE
-  const startedAt = Date.now()
   try {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
-    reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
     // FEATURED FIXTURE (Josue, 22 Dec): with too little rate history yet, every Featured card draws the stand-in line,
@@ -145,7 +143,6 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
   const parsed = parseLoopMarketSlug(slug)
   const client = publicConvexClient()
   if (!parsed || !client) return null
-  const startedAt = Date.now()
   try {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     const named = rows.find((row) => row.slug === parsed.poolSlug)
@@ -165,11 +162,6 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
       // The page covers every band of the pool, so its hero sums the bands' series (Loop TVL is their sum too).
       loadPoolBandsHeroHistory([canonical.poolSlug, ...bandRows.map((row) => row.slug).filter((slug) => slug !== canonical.poolSlug)]),
     ])
-    reportServerFetchSuccess(
-      "fetchLoopMarketDetail",
-      { product: "loop", slug, query: "loop.market" },
-      Date.now() - startedAt,
-    )
     const bandDocs = docs.filter((doc): doc is NonNullable<typeof doc> => doc != null)
     if (bandDocs.length === 0) return null
     const pool = poolRaw ? { ...poolRaw, ...feeds } : null

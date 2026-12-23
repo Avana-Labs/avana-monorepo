@@ -7,21 +7,15 @@ import type { ConvexMarketSnapshot } from "@sandbox/app/lib/borrow-system/market
 import { BORROW_POOL_CATALOG } from "@sandbox/app/lib/borrow-sim"
 import { allocationVenueLabel } from "@sandbox/app/lib/borrow-detail/allocation"
 import type { AllocationRow } from "@sandbox/app/lib/borrow-detail/types"
-import { reportServerFetchFailure, reportServerFetchSuccess } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
+import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
 
 export { fetchTokenPrices } from "@sandbox/app/lib/prices/server-snapshot"
 
 export async function fetchBorrowPoolDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) return null
-  const startedAt = Date.now()
   try {
     const result = await client.query(api.detailHydration.getBorrowPoolDetail, { slug })
-    reportServerFetchSuccess(
-      "fetchBorrowPoolDetailHydration",
-      { product: "borrow", route, slug, query: "detailHydration.getBorrowPoolDetail" },
-      Date.now() - startedAt,
-    )
     return result
   } catch (error) {
     reportServerFetchFailure("fetchBorrowPoolDetailHydration", error, {
@@ -37,14 +31,8 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
 export async function fetchBorrowAssetDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) return null
-  const startedAt = Date.now()
   try {
     const result = await client.query(api.detailHydration.getBorrowAssetDetail, { slug })
-    reportServerFetchSuccess(
-      "fetchBorrowAssetDetailHydration",
-      { product: "borrow", route, slug, query: "detailHydration.getBorrowAssetDetail" },
-      Date.now() - startedAt,
-    )
     return result
   } catch (error) {
     reportServerFetchFailure("fetchBorrowAssetDetailHydration", error, {

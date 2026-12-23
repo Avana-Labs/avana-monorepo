@@ -117,7 +117,6 @@ Installed from the lock files, not committed. TypeScript packages are bundled in
 | tailwind-merge | 2.6.1 | MIT | `webapp/` |
 | tailwindcss-animate | 1.0.7 | MIT | `webapp/` |
 | wagmi | 2.19.5 | MIT | `webapp/` |
-| web-vitals | 4.2.4 | Apache-2.0 | `webapp/` |
 | zod | 4.6.7 | MIT | `webapp/`, `services/convex` (Ask AI) |
 | @eslint/js | 10.0.1 | MIT | `webapp/` (build, tests) |
 | @next/bundle-analyzer | 16.4.5 | MIT | `webapp/` (build, tests) |

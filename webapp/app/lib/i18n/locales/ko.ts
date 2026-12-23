@@ -2788,7 +2788,6 @@ const dict: TranslationDictionary = {
   "Looped": "루프 중",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "퀘스트 {quests} · 추천 {referral} · 지불 수수료 {fees} · 멤버십 {tenure}",
   "Summary": "요약",
-  "Today": "오늘",
   "Watching": "지켜보는 중",
   "Earned, 24h": "수익, 24시간",
   "Best position": "최고 포지션",

@@ -2825,7 +2825,6 @@ const dict: TranslationDictionary = {
   "Looped": "Döngüde",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Görevler {quests} · Davet {referral} · Ödenen ücretler {fees} · Üyelik {tenure}",
   "Summary": "Özet",
-  "Today": "Bugün",
   "Watching": "İzleniyor",
   "Earned, 24h": "Kazanç, 24 sa",
   "Best position": "En iyi pozisyon",

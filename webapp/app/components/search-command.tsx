@@ -28,7 +28,8 @@ import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { fetchSearchIndex } from "@/app/lib/search/search-index-client"
+import { fetchSearchIndex, readyClientSearchIndex } from "@/app/lib/search/search-index-client"
+import type { SearchIndex } from "@/app/lib/search/search-index-server"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -68,14 +69,32 @@ function SearchResultImage({ src }: { src: string }) {
   )
 }
 
-async function getSearchResults(
+type SearchSessions = {
+  borrow: ReturnType<typeof useBorrowSessionContextOptional>
+  lend: ReturnType<typeof useLendSessionContextOptional>
+}
+
+/** The results from the sessions, else the server's index (the header sits above the session providers). Loop markets always come from the index. */
+function resultsFromIndex(
+  index: SearchIndex | null,
+  sessions: SearchSessions,
+  formatCompactCurrency: (usd: number) => string,
+  t: (key: string) => string,
+): SearchResult[] {
+  const pools = sessions.borrow ? sessions.borrow.marketSummaries : (index?.pools ?? [])
+  const assets = sessions.borrow ? sessions.borrow.borrowableAssets : (index?.assets ?? [])
+  const lendMarkets = sessions.lend ? Object.values(sessions.lend.state.markets) : (index?.lendMarkets ?? [])
+  return getSearchResults(formatCompactCurrency, t, pools, assets, lendMarkets, index?.loopMarkets ?? [])
+}
+
+function getSearchResults(
   formatCompactCurrency: (usd: number) => string,
   t: (key: string) => string,
   hydratedPools: BorrowPoolRow[],
   hydratedAssets: BorrowableAsset[],
   lendMarkets: LendMarket[],
   loopMarkets: LoopMarket[] = [],
-): Promise<SearchResult[]> {
+): SearchResult[] {
   // Pools, borrowable assets and Lend markets come from the session state, which holds the
   // markets services/convex reports, so the search box shows the same numbers as the lists.
   const poolResults = hydratedPools.slice(0, 18).map((pool) => ({
@@ -282,7 +301,11 @@ export function SearchCommand({
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
   const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
-  const [results, setResults] = useState<SearchResult[] | null>(null)
+  // Opens on its results: the page read the index while idle, and a session's own markets need no read at all.
+  const [results, setResults] = useState<SearchResult[] | null>(() => {
+    const ready = readyClientSearchIndex()
+    return ready ? resultsFromIndex(ready, { borrow: borrowSession, lend: lendSession }, compact, t) : null
+  })
   const [loadingResults, setLoadingResults] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   // The highlighted result's soft pill glides from row to row, with the pointer or the arrow keys.
@@ -301,29 +324,18 @@ export function SearchCommand({
     setLoadingResults(true)
 
     try {
-      let hydratedPools: BorrowPoolRow[] = borrowSession?.marketSummaries ?? []
-      let hydratedAssets: BorrowableAsset[] = borrowSession?.borrowableAssets ?? []
-      let lendMarkets = lendSession ? Object.values(lendSession.state.markets) : []
-      let loopMarkets: LoopMarket[] = []
-      // The header sits above the session providers, so it usually has no session: read the server's index instead.
-      // Loop markets always come from the index.
       const index = await fetchSearchIndex()
-      if (index) {
-        if (!borrowSession) {
-          hydratedPools = index.pools
-          hydratedAssets = index.assets
-        }
-        if (!lendSession) lendMarkets = index.lendMarkets
-        loopMarkets = index.loopMarkets
-      }
-      const nextResults = await getSearchResults(compact, t, hydratedPools, hydratedAssets, lendMarkets, loopMarkets)
-      setResults(nextResults)
+      setResults(resultsFromIndex(index, { borrow: borrowSession, lend: lendSession }, compact, t))
     } finally {
       setLoadingResults(false)
     }
   }, [borrowSession, compact, lendSession, loadingResults, results, t])
 
+  // A currency change rebuilds the figures; the first render keeps the results it opened on.
+  const shownCompact = useRef(compact)
   useEffect(() => {
+    if (shownCompact.current === compact) return
+    shownCompact.current = compact
     setResults(null)
   }, [compact])
 

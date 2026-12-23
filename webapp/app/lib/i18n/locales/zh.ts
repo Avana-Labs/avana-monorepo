@@ -2833,7 +2833,6 @@ const dict: TranslationDictionary = {
   "Looped": "循环中",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "任务 {quests} · 推荐 {referral} · 已付费用 {fees} · 会员时长 {tenure}",
   "Summary": "摘要",
-  "Today": "今日",
   "Watching": "关注中",
   "Earned, 24h": "24 小时收益",
   "Best position": "最佳仓位",

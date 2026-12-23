@@ -2827,7 +2827,6 @@ const dict: TranslationDictionary = {
   "Looped": "Di-loop",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Misi {quests} · Referral {referral} · Biaya dibayar {fees} · Keanggotaan {tenure}",
   "Summary": "Ringkasan",
-  "Today": "Hari ini",
   "Watching": "Dipantau",
   "Earned, 24h": "Hasil, 24 jam",
   "Best position": "Posisi terbaik",

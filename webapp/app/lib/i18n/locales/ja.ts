@@ -2851,7 +2851,6 @@ const dict: TranslationDictionary = {
   "Looped": "ループ中",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "クエスト {quests} · 紹介 {referral} · 支払手数料 {fees} · メンバー期間 {tenure}",
   "Summary": "概要",
-  "Today": "今日",
   "Watching": "ウォッチ中",
   "Earned, 24h": "収益（24時間）",
   "Best position": "最良のポジション",

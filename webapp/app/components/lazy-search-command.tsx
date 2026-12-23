@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ComponentType } from "react"
+import { prefetchSearchIndex } from "@/app/lib/search/search-index-client"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 
@@ -19,6 +20,21 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   const [requested, setRequested] = useState(false)
   const [Loaded, setLoaded] = useState<SearchComponent | null>(null)
   const request = () => setRequested(true)
+
+  // Once the page is idle, the palette's code and its results load, so a press opens it on its results (never on
+  // "Loading results", Josue 23 Dec). Idle only: it never competes with the page's own first load.
+  useEffect(() => {
+    const warm = () => {
+      void loadSearchCommand()
+      prefetchSearchIndex()
+    }
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = window.setTimeout(warm, 2000)
+    return () => window.clearTimeout(id)
+  }, [])
 
   // Until the palette's code loads, "/" and Ctrl/Cmd+K load it and open it; the loaded palette then takes the keys.
   useEffect(() => {
@@ -42,7 +58,10 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
     <SearchTrigger
       iconOnly={iconOnly}
       tone={tone}
-      onIntent={() => void loadSearchCommand()}
+      onIntent={() => {
+        void loadSearchCommand()
+        prefetchSearchIndex()
+      }}
       onClick={request}
     />
   )

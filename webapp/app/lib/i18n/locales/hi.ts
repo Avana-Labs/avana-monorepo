@@ -2817,7 +2817,6 @@ const dict: TranslationDictionary = {
   "Looped": "लूप में",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "क्वेस्ट {quests} · रेफ़रल {referral} · चुकाया शुल्क {fees} · सदस्यता {tenure}",
   "Summary": "सारांश",
-  "Today": "आज",
   "Watching": "नज़र में",
   "Earned, 24h": "कमाई, 24 घं.",
   "Best position": "सबसे अच्छी पोज़िशन",

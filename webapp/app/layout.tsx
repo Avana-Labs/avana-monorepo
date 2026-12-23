@@ -6,7 +6,6 @@ import { Suspense } from "react"
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { AnalyticsErrorSuppressor } from "./components/analytics-error-boundary"
-import { InpReporter } from "./components/inp-reporter"
 import { ThemeProvider } from "./components/theme-provider"
 import { DisplayPreferencesProvider } from "./components/display-preferences"
 import { LANGUAGE_COOKIE, languageFromCookie } from "./lib/i18n/language-cookie"
@@ -39,8 +38,6 @@ import { DIATYPE_FONT_URL, diatypeFontFaceCss } from "./lib/fonts/diatype"
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
 // VERCEL env var is set and the scripts resolve normally.
 const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boolean(process.env.VERCEL)
-const enableInpReporter = process.env.NODE_ENV !== "production" || process.env.ENABLE_WEB_VITALS_LOGS === "1"
-const enableWebVitalsBeacon = process.env.ENABLE_WEB_VITALS_LOGS === "1"
 
 const themeBootstrapScript = `(()=>{const storageKey="avana-theme";const root=document.documentElement;const storedTheme=window.localStorage.getItem(storageKey);const theme=storedTheme==="light"||storedTheme==="dark"||storedTheme==="system"?storedTheme:"light";const systemTheme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const resolvedTheme=theme==="system"?systemTheme:theme;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme})()`
 
@@ -208,8 +205,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {networkMode ? <NetworkSwitchStatus /> : null}
         </ThemeProvider>
         </NetworkModeProvider>
-        {/* In production, don't load or call the custom collector unless it is explicitly enabled. */}
-        {enableInpReporter ? <InpReporter enableBeacon={enableWebVitalsBeacon} /> : null}
         {enableProductionAnalytics ? <AnalyticsErrorSuppressor /> : null}
         {enableProductionAnalytics ? <Analytics /> : null}
         {enableProductionAnalytics ? <SpeedInsights /> : null}

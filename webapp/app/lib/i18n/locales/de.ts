@@ -2884,7 +2884,6 @@ const dict: TranslationDictionary = {
   "Looped": "Geloopt",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quests {quests} · Empfehlungen {referral} · Gezahlte Gebühren {fees} · Mitgliedschaft {tenure}",
   "Summary": "Zusammenfassung",
-  "Today": "Heute",
   "Watching": "Im Blick",
   "Earned, 24h": "Verdient, 24 Std.",
   "Best position": "Beste Position",

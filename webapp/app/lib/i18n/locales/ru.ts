@@ -2832,7 +2832,6 @@ const dict: TranslationDictionary = {
   "Looped": "В лупах",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Задания {quests} · Рефералы {referral} · Уплаченные комиссии {fees} · Стаж {tenure}",
   "Summary": "Сводка",
-  "Today": "Сегодня",
   "Watching": "Под наблюдением",
   "Earned, 24h": "Доход за 24 ч",
   "Best position": "Лучшая позиция",

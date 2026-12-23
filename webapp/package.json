@@ -92,7 +92,6 @@
     "thinking-orbs": "0.3.2",
     "viem": "2.57.11",
     "wagmi": "2.19.5",
-    "web-vitals": "4.2.4",
     "zod": "4.6.7"
   },
   "devDependencies": {

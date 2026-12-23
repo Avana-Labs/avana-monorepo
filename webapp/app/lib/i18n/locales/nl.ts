@@ -2832,7 +2832,6 @@ const dict: TranslationDictionary = {
   "Looped": "Geloopt",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quests {quests} · Verwijzingen {referral} · Betaalde kosten {fees} · Lidmaatschap {tenure}",
   "Summary": "Samenvatting",
-  "Today": "Vandaag",
   "Watching": "In de gaten",
   "Earned, 24h": "Verdiend, 24 u",
   "Best position": "Beste positie",

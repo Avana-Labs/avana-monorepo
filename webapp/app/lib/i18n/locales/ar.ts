@@ -2793,7 +2793,6 @@ const dict: TranslationDictionary = {
   "Looped": "في الحلقات",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "المهام {quests} · الإحالة {referral} · الرسوم المدفوعة {fees} · العضوية {tenure}",
   "Summary": "الملخص",
-  "Today": "اليوم",
   "Watching": "قيد المتابعة",
   "Earned, 24h": "الأرباح، 24 س",
   "Best position": "أفضل مركز",

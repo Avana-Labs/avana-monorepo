@@ -40,11 +40,13 @@ function ActionTokenIconBase({
   // Avana's own points are no listed token: they carry the app's mark (S7-74).
   if (symbol === "AVA") {
     return (
+      // eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box: the image optimizer adds a request for nothing.
       <img src="/avana-icon-64.png" alt="" className={cn(box, "object-contain dark:brightness-0 dark:invert", className)} />
     )
   }
 
   if (icon.iconUrl && !isPlaceholder) {
+    // eslint-disable-next-line @next/next/no-img-element -- a pre-sized local token icon (sizedLocalIconSrc): the optimizer adds a request for nothing.
     return <img src={sizedLocalIconSrc(icon.iconUrl, px)} alt="" className={cn(box, "object-contain", className)} />
   }
 
