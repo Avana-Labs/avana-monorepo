@@ -5,12 +5,12 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { ArrowRight, Check, Copy, Globe2, Power } from "@/app/components/icons"
+import { Check, Copy, Globe2, Power } from "@/app/components/icons"
+import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { truncateAddress, type WalletControlSize } from "@/app/components/wallet-control-shared"
 import { WalletAvatar } from "@/app/components/wallet-avatar"
-import { Button } from "@/components/ui/button"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
@@ -86,7 +86,7 @@ function useLeaveSandbox(): () => void {
 /**
  * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
  * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
- * three across; View activity; then the last eight rows of Activity. The value and the rows read
+ * three across; a line, the last eight rows of Activity, then View activity. The value and the rows read
  * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
  * panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it.
  */
@@ -250,21 +250,21 @@ function AccountPanelBody({
           </li>
         ))}
       </ul>
-      <div className="px-4 pt-2">
-        <Button asChild variant="secondary" className="h-8 w-full gap-1.5 text-[13px]">
-          <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose}>
-            <span>{t("View activity")}</span>
-            <ArrowRight aria-hidden />
-          </Link>
-        </Button>
-      </div>
 
-      <section className="pt-5" aria-labelledby={activityTitleId}>
+      {/* The wallet's groups split by the "⋯" sheet's line, and the panel ends on the same big View activity link as
+          that sheet's View portfolio (Josue, 23 Dec). */}
+      <div aria-hidden className={cn(PANEL_SEPARATOR_CLASS, "mx-4 mt-4")} />
+      <section className="pt-2" aria-labelledby={activityTitleId}>
         <h3 id={activityTitleId} className={cn(SECTION_TITLE_CLASS, "px-4 pb-1")}>
           {t("Recent activity")}
         </h3>
         <div ref={activitySlot} data-account-slot="activity" />
       </section>
+      <div className="px-4 pt-3">
+        <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose} className={PANEL_END_LINK_CLASS}>
+          {t("View activity")}
+        </Link>
+      </div>
     </div>
   )
 }

@@ -31,6 +31,7 @@ import { useAccountPanelSlots } from "@/app/components/site-chrome/account-panel
 import { HEADER_PANEL_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { QUICK_ACTIONS } from "@/app/components/site-chrome/header-actions"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { PANEL_END_LINK_CLASS } from "@/app/components/card-surface-tokens"
 import { WALLET_TRIGGER_WIDTH } from "@/app/components/wallet-control-shared"
 
 /** A made-up wallet: these tests never touch a real one. */
@@ -86,7 +87,7 @@ describe("account trigger", () => {
   })
 
   // H17: the Sandbox's control has no frame or fill either, only a light gray surface hover (never cyan).
-  it.each(["desktop", "mobile"] as const)(
+  it.each(["desktop"] as const)(
     "draws the Sandbox's control frameless at the same width on %s, with a gray hover",
     (size) => {
       render(<AccountPanelMenu size={size} address={ADDRESS} label="Sandbox" chip sandbox />)
@@ -107,6 +108,16 @@ describe("account trigger", () => {
   )
 })
 
+// Header B (Josue, 23 Dec): on a phone the Sandbox's control is its avatar alone in the round frame, named for readers.
+it("draws the Sandbox's control on mobile as the avatar in a round frame", () => {
+  render(<AccountPanelMenu size="mobile" address={ADDRESS} label="Sandbox" chip sandbox />)
+  const chip = screen.getByRole("button", { name: "Account: Sandbox" })
+  expect(classes(chip)).toEqual(expect.arrayContaining(["size-9", "rounded-full", "border", "border-border"]))
+  expect(chip.querySelector("[data-testid='wallet-avatar']")).not.toBeNull()
+  expect(chip.querySelector("[data-account-chevron]")).toBeNull()
+  expect(chip).not.toHaveTextContent("Sandbox")
+})
+
 describe("account panel", () => {
   it("opens in the header panels' frame, Settings' width, scrolling inside its max height", () => {
     const { panel } = open()
@@ -114,8 +125,8 @@ describe("account panel", () => {
     expect(classes(panel())).toEqual(expect.arrayContaining([...frame, "w-[340px]", "overflow-y-auto"]))
   })
 
-  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; View activity; then Activity.
-  it("shows the testnet banner, the address with copy and Log out, then the value, tiles, View activity and Activity", () => {
+  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; Activity, then View activity.
+  it("shows the testnet banner, the address with copy and Log out, then the value, tiles, Activity and View activity", () => {
     const { panel } = open()
     const content = panel()
     expect(content).toHaveAccessibleName(`Account: ${SHORT}`)
@@ -139,9 +150,8 @@ describe("account panel", () => {
     expect(portfolio).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
     expect(ACCOUNT_ACTIVITY_HREF).toBe("/activity")
     expect(within(content).queryByRole("link", { name: "View all activity" })).toBeNull()
-    // Both the shared Button's gray secondary look (light gray fill, subtle border; its size sets the corner); the pill
-    // is the small size.
-    expect(classes(portfolio)).toEqual(expect.arrayContaining(["bg-control-secondary", "border", "border-border"]))
+    // The big round link that ends the panel, the same classes as the "⋯" sheet's View portfolio (Josue, 23 Dec).
+    expect(classes(portfolio)).toEqual(PANEL_END_LINK_CLASS.split(" "))
     expect(shownSlots.map((slot) => slot.kind).sort()).toEqual(["activity", "value"])
     for (const slot of shownSlots) expect(content.contains(slot.element)).toBe(true)
     const value = content.querySelector('[data-account-slot="value"]')!
@@ -150,8 +160,8 @@ describe("account panel", () => {
     const grid = within(content).getByTestId("account-quick-actions")
     const activity = content.querySelector('[data-account-slot="activity"]')!
     expect(value.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(grid.compareDocumentPosition(portfolio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(portfolio.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(grid.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(activity.compareDocumentPosition(portfolio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("lays all nine Quick actions out as gray tiles with cyan icons, the first one the solid cyan accent tile", () => {
