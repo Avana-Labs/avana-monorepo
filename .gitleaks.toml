@@ -12,3 +12,8 @@ regexes = ['''^\s*"(src|test|script)/[A-Za-z0-9_./-]+\.sol": "[0-9a-f]{64}",?\s*
 description = "Spec traceability comments made only of a check ID and requirement IDs (for example `// TEST-166 verifies: REQ-ACCESS-060, REQ-ACCESS-010`), not credentials. Approved by Avana Labs, 2026-11-13."
 regexTarget = "line"
 regexes = ['''^\s*//+\s*(?:@custom:spec|(?:TEST|PROP|MATH|HYP|QNT|SYM|SIM)-[A-Za-z0-9-]+ verifies:)\s+[A-Z]+(?:-[A-Za-z0-9]+)+(?:,\s*[A-Z]+(?:-[A-Za-z0-9]+)+)*\s*$''']
+
+[[allowlists]]
+description = "Public contract addresses in deployment manifests and generated address maps (a quoted name and a 40-hex address, nothing else on the line), not credentials. Approved by Avana Labs, 2026-12-23."
+regexTarget = "line"
+regexes = ['''^\s*"[A-Za-z0-9_]+": "0x[0-9a-fA-F]{40}",?\s*$''']

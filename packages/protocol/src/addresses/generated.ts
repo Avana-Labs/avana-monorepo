@@ -6,7 +6,5414 @@
 import type { AvanaAddresses } from "./fromManifest.ts";
 
 /** Every verified deployment: chain ID → release tag → addresses. */
-export const DEPLOYMENTS = {} as const satisfies Readonly<Record<number, Readonly<Record<string, AvanaAddresses>>>>;
+export const DEPLOYMENTS = {
+  11155111: {
+    "v0.1.0-sepolia.4": {
+      "chainId": 11155111,
+      "network": "sepolia",
+      "release": "v0.1.0-sepolia.4",
+      "commit": "67218b51f12b5a1ccb4391b6f34f86d618cfd694",
+      "abiHash": "0xd86c736ecbc3aab826588b86db18989e22ccf37ea771eb56374e11f87d376c4c",
+      "startBlock": 12263641,
+      "accessManager": "0xcd9Ce19D9576DE039248f6fdEB63bCAb2AB943a5",
+      "integrations": [
+        {
+          "integrationId": 1,
+          "kind": "uniswap-v3",
+          "lpVault": "0x941Fae1Bd1BaE81CEE19d6e4b4Ca7e777fC5c066",
+          "riskModule": "0x8851766B54747B81628d9297b1E7D6f17702fEF0",
+          "liquidationModule": "0x421cC8AeD0aae861fe7761Ef6F58561C712331a0",
+          "aaveAdapter": "0x5B27368BB51286FF779FcbF890444e0Dc82F4C5A",
+          "flashloanRepay": "0xf883b196592b6C886B51B4CAB85Fe1Da9e2FC078"
+        },
+        {
+          "integrationId": 3,
+          "kind": "uniswap-v4",
+          "lpVault": "0x0625E2e96534e7AaabC57c3E44557e4a66d4448d",
+          "riskModule": "0xD6733C850fc4CE1AE8391dF283110019aF99711d",
+          "liquidationModule": "0xFeF59D73266f5e91a1401bdb7870844C5E81E148",
+          "aaveAdapter": "0x7f920E2788b5875dDB3874bc49f44A79e09e21fB",
+          "flashloanRepay": "0xF942Bd8fCDe3aD8a562c23fb4cd0f063Ef5BbAC2"
+        },
+        {
+          "integrationId": 4,
+          "kind": "uniswap-v2",
+          "lpVault": "0x4A59433937B1a53b51328A9feA64F3687F5168bE",
+          "riskModule": "0x7778b7c665229c9F1FFb4E3A7aD7148702b268d4",
+          "liquidationModule": "0xCa0f656d5B0bA629aC97aDCa490A897B3CFDa5C8",
+          "aaveAdapter": "0x6d2816f3953cA6eb9d4e069aF1fc7582ECeE37A8",
+          "flashloanRepay": "0x98B60803194439E8302093F66d99296044ce5DaD"
+        }
+      ],
+      "flashLiquidators": [
+        {
+          "integrationId": 1,
+          "address": "0x8885f12007401964693DAd45720496E8215F2030",
+          "operator": "0xB551dA6133dc4c0950f298d75e526B247F87Db2B"
+        },
+        {
+          "integrationId": 3,
+          "address": "0xa981e0cA988d65Bf4662Fc2fBf088a2a0AA7f8ac",
+          "operator": "0xB551dA6133dc4c0950f298d75e526B247F87Db2B"
+        },
+        {
+          "integrationId": 4,
+          "address": "0xB6008Acb73Bc6B3D61533983d418Fd92Fc8F4A3d",
+          "operator": "0xB551dA6133dc4c0950f298d75e526B247F87Db2B"
+        }
+      ],
+      "markets": [
+        {
+          "marketId": "1",
+          "name": "uni-v2-WBTC-USDC",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000ad3fb739b52aeb4edd63b020274c868b12f2faa7",
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "reserveId": "3",
+          "vaultToken": "0x62675228591889e9bA402426c85c796Cc6D2E23f",
+          "lpOracle": "0x3dAc9EC1774c680bB6f26eBA7FbdB05cce90A39D",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "1",
+          "name": "uni-USDC-USDT-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000018f0d269371e1a492df7fa2f2bebc9e78bdd1ce1",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "3",
+          "vaultToken": "0xDeddaBcF4C0B6A3C9F007fEe1B5d968a4b384bD7",
+          "lpOracle": "0x06A21781dAd34540120015B3bc69B7CC48554d2A",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "2",
+          "name": "uni-USDC-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000018f0d269371e1a492df7fa2f2bebc9e78bdd1ce1",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "4",
+          "vaultToken": "0xf8FCA91506CD4659f019bCe94B2ad000DDAF27Cf",
+          "lpOracle": "0x52Ad7D5a5FDd47E1F2B4bd9B51c63fF0E56Af6b5",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -10635,
+          "bandUpper": 10649,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "3",
+          "name": "uni-DAI-USDT-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000008f96169cbce2c4ac7c79af8680b02daa10003c42",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "5",
+          "vaultToken": "0x7110779E45C191C6797B6A5918A97931625Cb365",
+          "lpOracle": "0x227d3296E6b680910cF5bbF56F91e3007D1b5bCD",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "4",
+          "name": "uni-DAI-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000008f96169cbce2c4ac7c79af8680b02daa10003c42",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "6",
+          "vaultToken": "0x2A5225E925447f9FdA488eF6EebA3c5B02Eb73e2",
+          "lpOracle": "0x4ccf77714c56Fe945b8E694454712df68d48c554",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286962,
+          "bandUpper": -265678,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "5",
+          "name": "uni-WETH-USDC-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000e6af1c961b3a5b8d332fec019199b39d77cb8f44",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "3",
+          "vaultToken": "0x2Cf3D747281E8bAC04Ee351448a23efB2aD181CE",
+          "lpOracle": "0x74b4443CEA0ef75727Eeeb7Bba3Ea5056F5cF238",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "6",
+          "name": "uni-WETH-USDC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000e6af1c961b3a5b8d332fec019199b39d77cb8f44",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "4",
+          "vaultToken": "0x5993fd6f98E12A2132E2cD5404535A29b6F272c1",
+          "lpOracle": "0xD812A4E34d2215f005B12bF239B261B7E6d34085",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192040,
+          "bandUpper": 213330,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "7",
+          "name": "uni-WBTC-USDC-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000b4de060870eb01a88fff65d57a6c7e299f8c19c7",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "5",
+          "vaultToken": "0x51bBC830F1F9Bc0C16A43DeC07bCAf7Cc9E66eF6",
+          "lpOracle": "0x85b1992f50c8CEe646776103CA07065695E5F78d",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "8",
+          "name": "uni-WBTC-USDC-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000b4de060870eb01a88fff65d57a6c7e299f8c19c7",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "6",
+          "vaultToken": "0x8634359B28bb7d04CE0716e19Bfd79b0d9b803B2",
+          "lpOracle": "0xb5aE5E486540B533B662E9DA0e2A2724Cf405187",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 51960,
+          "bandUpper": 73320,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "9",
+          "name": "uni-wstETH-WETH-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000004a27236efb1d0e3c077127e90f21538aaaa0d908",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "3",
+          "vaultToken": "0x8da047850F4780B54d49bEd858680cdE43D1B01e",
+          "lpOracle": "0x1FA8b418110A6bE5252A95d3547e32c6dfDE6A95",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "10",
+          "name": "uni-wstETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000004a27236efb1d0e3c077127e90f21538aaaa0d908",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "4",
+          "vaultToken": "0xe4A9Ab97add5c1b79bb36b9D0e041505B47dB91f",
+          "lpOracle": "0xB1CbA30d151d360d0AC41b1e5b67adC1231914E1",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -8743,
+          "bandUpper": 12541,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "11",
+          "name": "uni-AAVE-WETH-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000ac0fcb9e474df1f8f7dac3f3f820c6bd5e38f8f3",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "3",
+          "vaultToken": "0xe561494d12f830fdce4f631e4d519FE7C4394663",
+          "lpOracle": "0x319247300E1357256A4f7984d10b3b9b6295b879",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "12",
+          "name": "uni-AAVE-WETH-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000ac0fcb9e474df1f8f7dac3f3f820c6bd5e38f8f3",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "4",
+          "vaultToken": "0x7FFdb0C63B8bCd898292c7aA0F78CdB37C188324",
+          "lpOracle": "0x5ec26CD0d6Dd2a44E1bF38a200A6F3ba021E1E90",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39600,
+          "bandUpper": -18240,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "13",
+          "name": "uni-UNI-WETH-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000d049229803e296a8d19c9332472badb81162d052",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "5",
+          "vaultToken": "0x6659589f416ec73A40fBB39b83DF6887C3C8D257",
+          "lpOracle": "0x1482c1Eff445B9dD3Ff66641021b4Df8658d3f06",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "14",
+          "name": "uni-UNI-WETH-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000d049229803e296a8d19c9332472badb81162d052",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "6",
+          "vaultToken": "0x397790Cabd94649C48D57A290f402a940B8EEC0d",
+          "lpOracle": "0x826F58c7a455EA4766f3a75DE6370eeee220aBc1",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69540,
+          "bandUpper": -48240,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "15",
+          "name": "uni-LINK-WETH-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000000588d9d4e1b3ce9d4d6e1538d2254516a9aab01e",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "7",
+          "vaultToken": "0x5865D5e942d8bC28741f33F58CF987bA7172FFA7",
+          "lpOracle": "0x246f44f9DD5C5d1719Fd629E520CA35Da556373e",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "16",
+          "name": "uni-LINK-WETH-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000000588d9d4e1b3ce9d4d6e1538d2254516a9aab01e",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "8",
+          "vaultToken": "0xa3401a58143efade71E7179A3e453697dDb57C81",
+          "lpOracle": "0x79ad8d3d3D4452c670e89faF702B9d2d18d0E578",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62820,
+          "bandUpper": -41460,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "3",
+          "name": "uni-v2-WETH-USDC",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000003082eec238eca7b19129f4eaaa4c4ea1c2bffff9",
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "reserveId": "4",
+          "vaultToken": "0x120115dEE83F1ee1B86EEab05Af81729451bDE9a",
+          "lpOracle": "0x036cadaD12F758F4b380b0aC8e81EDE964Ae9812",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "5",
+          "name": "uni-v2-WETH-USDT",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000004af8afc3b4a8f50fa2d94d0c6dde08b22fbb2e8c",
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "reserveId": "5",
+          "vaultToken": "0xE73eDd2C06397cd96933aB4d541EC373D20c6225",
+          "lpOracle": "0x6caFe2fF11f24769c4404B72D157fe48c23db61D",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "7",
+          "name": "uni-v2-WBTC-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000b7f86d852e58c4a3414079bfdfcc3124f92bdfc4",
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "reserveId": "6",
+          "vaultToken": "0xcCc0DD60346a507e4dEC4d0Ea2A1958D8bEFB8C0",
+          "lpOracle": "0xe3A0e0760a35C573b6dbAc7A23B3a0d611f232D1",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "17",
+          "name": "uni-USDC-USDT-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000cce57f971c5d091d2ea8970ced8dc15a479de7d2",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "7",
+          "vaultToken": "0x63ef62BB09f85594b29ea806d1Db681E6d735815",
+          "lpOracle": "0x29b71Fd794d4A10b37aB217c19F015966A2f7739",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "18",
+          "name": "uni-USDC-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000cce57f971c5d091d2ea8970ced8dc15a479de7d2",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "8",
+          "vaultToken": "0xe0fE2D26ca03FB29e5241755E5dE0Db8726cC631",
+          "lpOracle": "0x719B043b1b6EEf02E05D1161678A9068A4FCf4d5",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -10640,
+          "bandUpper": 10650,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "19",
+          "name": "uni-USDC-DAI-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000003a25323387af0cd985e721257ed6cbf421b0247d",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "9",
+          "vaultToken": "0x2039a319eC38b6c011243486E9d250C92b857aED",
+          "lpOracle": "0x53d8E02A7392A74fc4630021bEB01B3eDB647AC0",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "20",
+          "name": "uni-USDC-DAI-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000003a25323387af0cd985e721257ed6cbf421b0247d",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "10",
+          "vaultToken": "0xeF109a9d450e3069f44DD7E85db64E8E194e251C",
+          "lpOracle": "0x554b0b52f4c08C800cdba74f0B04e5C1C0fC1581",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 265683,
+          "bandUpper": 286967,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "21",
+          "name": "uni-USDC-DAI-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000f5c12bd401ce8707780d605b3fa87f83907519e9",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "11",
+          "vaultToken": "0x90b04C6abAb91b60A256d17235418f41B4CB81c1",
+          "lpOracle": "0x3434E4538A4d53D1304674D5c222C39d1348FC0c",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "22",
+          "name": "uni-USDC-DAI-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000f5c12bd401ce8707780d605b3fa87f83907519e9",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "12",
+          "vaultToken": "0x96beFc030e81FbAA463d03B0ecf3B7E00367220e",
+          "lpOracle": "0x39dE61273fB02CC39e2b50639d59285742f2956A",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 265680,
+          "bandUpper": 286970,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "23",
+          "name": "uni-DAI-USDT-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000042c6f7dcaf0f380f280bc8aa310eb49238deb142",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "13",
+          "vaultToken": "0x45c13a27580f27BE0322D07f585377711A2EDce5",
+          "lpOracle": "0xcb20Ebd1BF35b9ECac114ea8930FDd4221655723",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "24",
+          "name": "uni-DAI-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000042c6f7dcaf0f380f280bc8aa310eb49238deb142",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "14",
+          "vaultToken": "0xE72fB5e6Ed6b264ec42B2faD6ED9db0Bf3aFEe90",
+          "lpOracle": "0x61f7Ecb737CA6305290dD902BB5919B7E9adadf7",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286970,
+          "bandUpper": -265670,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "25",
+          "name": "uni-USDC-GHO-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000005ead506cb1bd82bf981769576a6ba2d398a55bdb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "15",
+          "vaultToken": "0xCA8f05C17DB24FB7DB63CaD386b89BCb32E06aa6",
+          "lpOracle": "0x57dD2586b1580EEF538B4871B0eBC1538FEA5243",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "26",
+          "name": "uni-USDC-GHO-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000005ead506cb1bd82bf981769576a6ba2d398a55bdb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "16",
+          "vaultToken": "0xa02989D8d21dd3b1b345aAa8455B1Fd2B65b0396",
+          "lpOracle": "0x26389F79cC4d11c0c3B4Aa7631D9fd7Fa3a6e4a2",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -286974,
+          "bandUpper": -265690,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "27",
+          "name": "uni-USDC-GHO-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000038f46fae33b83f66a049b1c329baca5042e32b19",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "17",
+          "vaultToken": "0x23F2d60F96266826a02C1B9505DC394588dcbcE9",
+          "lpOracle": "0x5a61404F3e754f62BbAbBCabf45a5A099c4e7F78",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "28",
+          "name": "uni-USDC-GHO-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000038f46fae33b83f66a049b1c329baca5042e32b19",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "18",
+          "vaultToken": "0x6670EB8D7AddD93d3C2657D2b92e2Aa4B22b0d3a",
+          "lpOracle": "0x579203de20d17177f5F50568D28fEDa1024D051C",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -286980,
+          "bandUpper": -265690,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "29",
+          "name": "uni-GHO-USDT-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000003ad9de844af6e9fd6661cf921e49a6c51bd6faeb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "19",
+          "vaultToken": "0x15cae78a05616A188Fc7D212C4F225112A9c3fEE",
+          "lpOracle": "0x860e4Fe73C649376F201AC82dF96245fEf2902de",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "30",
+          "name": "uni-GHO-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000003ad9de844af6e9fd6661cf921e49a6c51bd6faeb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "20",
+          "vaultToken": "0x1De8FDc2c9a352366Ae396E797Ff538a474FfeEC",
+          "lpOracle": "0xd6dA4e88c98721CF6aa0C406Ad171a8375EACA37",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286965,
+          "bandUpper": -265681,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "31",
+          "name": "uni-GHO-USDT-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000bc32a29d6f66b7ea5f986868b94abc04c0256c63",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "21",
+          "vaultToken": "0x32DE6F9eC49B50c944D3a1c110db1b38E77Aac46",
+          "lpOracle": "0x8d4d6c5209Ae90a8ED53524441A8cCe66b8a3304",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "32",
+          "name": "uni-GHO-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000bc32a29d6f66b7ea5f986868b94abc04c0256c63",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "22",
+          "vaultToken": "0x5a81DD1Dd9C38120D21acAf9cB6bC734f7c7aE40",
+          "lpOracle": "0x3AD0b28C5a54fBE676707dDc4d174bF932c0023f",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286970,
+          "bandUpper": -265680,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "33",
+          "name": "uni-USDC-USDS-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000e870ec1a04f028521c00fa6a70c9ec16771d31c8",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "23",
+          "vaultToken": "0xCd3B97a5df1C6ae4a072D2DBd329c8e4FCb384b4",
+          "lpOracle": "0x4259949dC8bDBD4DB58C4Ea7d31D3b3feBF53285",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "34",
+          "name": "uni-USDC-USDS-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000e870ec1a04f028521c00fa6a70c9ec16771d31c8",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "24",
+          "vaultToken": "0xbcf4228cD53F7d7C660a322e80A7E494b3A64e4E",
+          "lpOracle": "0x0f6Ab319ab8306a16505db2B2ad28938923f591A",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 265679,
+          "bandUpper": 286963,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "35",
+          "name": "uni-USDC-USDS-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000001b3fde4110b3942eab24daeb33178aec7d565f7e",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "25",
+          "vaultToken": "0x76cFD3cc1aDaC1bbfa07fB273c0ef116773029D7",
+          "lpOracle": "0xcD66971B7542Ad421ab496E365e6d54254ACe9D4",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "36",
+          "name": "uni-USDC-USDS-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001b3fde4110b3942eab24daeb33178aec7d565f7e",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "26",
+          "vaultToken": "0x11517d11C63EEE74259DA6b05A23F4E85eC0aEE3",
+          "lpOracle": "0xf0fBdB41E4f1b37F85573f0eE67B567A3a82c950",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 265670,
+          "bandUpper": 286970,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "37",
+          "name": "uni-USDC-USDe-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000ecf293d6c4def7e791be7de5f4445b1d386a26da",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "27",
+          "vaultToken": "0xda908B3cB9aad63965BF97e5d5601F188685Aa2A",
+          "lpOracle": "0x15C0839e8e5c6a2340AFC37bf0916D0fCF98eb12",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "38",
+          "name": "uni-USDC-USDe-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000ecf293d6c4def7e791be7de5f4445b1d386a26da",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "28",
+          "vaultToken": "0x010617c6756B106e44645D26Ea7447F81909E081",
+          "lpOracle": "0x489eBC12b3a742ec172d3b5324fF7331923f20FC",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 265689,
+          "bandUpper": 286973,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "39",
+          "name": "uni-USDC-USDe-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000f62a8c80d75a8e654cc8e19a738bbadc8b03d77c",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "29",
+          "vaultToken": "0xF55dA8648aA25B50531cbCAaf5C689A8C6525eFB",
+          "lpOracle": "0xD414c1B800445b08958bC890F11d4EB7fe2974Cc",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "40",
+          "name": "uni-USDC-USDe-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000f62a8c80d75a8e654cc8e19a738bbadc8b03d77c",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "30",
+          "vaultToken": "0xcFe38F8cc11805364EbF26A2eb4960C86d5DF51B",
+          "lpOracle": "0x79d41cCE6dA1cdDc4A7ed6eb69ea15aDbfB376A7",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 265680,
+          "bandUpper": 286980,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "41",
+          "name": "uni-wstETH-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000000e2a3a9bb40c26e36601b81ec8ca3131cae7e7a4",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "5",
+          "vaultToken": "0xa0f22617aF3B9C2f56cb28658fc2215A9fa0Cb12",
+          "lpOracle": "0x434b33BF3a301126C30cDdCCf405610a0363D2E9",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "42",
+          "name": "uni-wstETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000000e2a3a9bb40c26e36601b81ec8ca3131cae7e7a4",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "6",
+          "vaultToken": "0x49316103165C39fa474D2546526D358eE5f8E70b",
+          "lpOracle": "0x36ddC42026384694Ac62C1570D311B97538d1384",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -8750,
+          "bandUpper": 12550,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "43",
+          "name": "uni-cbETH-WETH-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000a588b3e48f55b6c481ca1f97c27a6d4b1a2b314c",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "7",
+          "vaultToken": "0x19F056e766126487dA6514ad888a4202AB560c5F",
+          "lpOracle": "0xCE262c67F6C780Ec08a3425acA1609d21BA9D3B5",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "44",
+          "name": "uni-cbETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000a588b3e48f55b6c481ca1f97c27a6d4b1a2b314c",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "8",
+          "vaultToken": "0x74aF64A095E74A96d75f06da723a81ffd91b50F0",
+          "lpOracle": "0x41AdbDd54B974466231a569F6C6361293beb8F02",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9621,
+          "bandUpper": 11663,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "45",
+          "name": "uni-cbETH-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000001a4060102137f9607fb83653ce8ecdda1d92c94a",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "9",
+          "vaultToken": "0x44BDf9772Be416FB7ab99A1100a00a78AaE754e8",
+          "lpOracle": "0x015cDbc39e3C55D0A4a37D1DFCA1843512514819",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "46",
+          "name": "uni-cbETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001a4060102137f9607fb83653ce8ecdda1d92c94a",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "10",
+          "vaultToken": "0x8882faC13B27eA8c701051bA580ad673A3284047",
+          "lpOracle": "0x2d1B4247e1Ea0Be4C7CEc62954f45e8f2dBDC2a0",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9630,
+          "bandUpper": 11670,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "47",
+          "name": "uni-rETH-WETH-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000001d75e81309dcc6020e90791d2a59b6fbb2d24e06",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "11",
+          "vaultToken": "0xc390d06035e0a8A7D2ea10Abb951987740F8CF04",
+          "lpOracle": "0xE2EbeAEf9e4c704C0826D9b2d14cFEca980DEAb4",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "48",
+          "name": "uni-rETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001d75e81309dcc6020e90791d2a59b6fbb2d24e06",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "12",
+          "vaultToken": "0x5c80cbF4D400bb1FBe2bb69018e6E097B0053484",
+          "lpOracle": "0xCeD64a7470f9703dA80c046200Aa3a515C67F46F",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9351,
+          "bandUpper": 11933,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "49",
+          "name": "uni-rETH-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000001c01c44e38ad2839ead8c2e6af4e88ce33eb2dd5",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "13",
+          "vaultToken": "0x433017a1167532221447bE82242A455f458Db836",
+          "lpOracle": "0x8E836F37616d6cF56C9E9E20B524d9bfE429585C",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "50",
+          "name": "uni-rETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001c01c44e38ad2839ead8c2e6af4e88ce33eb2dd5",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "14",
+          "vaultToken": "0x2F12348fa325210D71780b724D1Ed29817dd9a11",
+          "lpOracle": "0x62fe0EF562E78B9858e3A3642710C23a748E6D64",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9360,
+          "bandUpper": 11940,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "51",
+          "name": "uni-WETH-USDC-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000023181eb4676065f79824cf8da8e4458e15a5ed68",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "7",
+          "vaultToken": "0xb1a50d4946366DE231c83909D8Ea119baef35C2C",
+          "lpOracle": "0x463b4b6F284df1Aac34e210CDeF5EeA1309b29fe",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "52",
+          "name": "uni-WETH-USDC-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000023181eb4676065f79824cf8da8e4458e15a5ed68",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "8",
+          "vaultToken": "0xF39910C65f329783d16d66BA773F0435865D22c9",
+          "lpOracle": "0x4399960fF6EaBd3A5386523BF50860d5dA73fDD0",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192000,
+          "bandUpper": 213360,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "53",
+          "name": "uni-WETH-USDC-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000009f27c224bf6ce4c000716c3431291a0ae77ac4e0",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "9",
+          "vaultToken": "0x0A2c3934eccdd97dd97A65e6734e8095518Ea69A",
+          "lpOracle": "0x94CbEC1F3990eC1096882915CA1796726E3c8F3d",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "54",
+          "name": "uni-WETH-USDC-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000009f27c224bf6ce4c000716c3431291a0ae77ac4e0",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "10",
+          "vaultToken": "0x946e524CdcAe518A2B45140EF004830025473503",
+          "lpOracle": "0xd84424B3CB63680853763146A87e7faec4f58429",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192000,
+          "bandUpper": 213400,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "55",
+          "name": "uni-WETH-USDT-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000ff95fb6336da210c559d54db3277ffee6937480d",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "11",
+          "vaultToken": "0x629166810E629d433F48e60D88746C2D1563Ae8D",
+          "lpOracle": "0x4cC8A7b0E772861112BaE3B37b4c363cFad1e44D",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "56",
+          "name": "uni-WETH-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000ff95fb6336da210c559d54db3277ffee6937480d",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "12",
+          "vaultToken": "0x01294Aa6685FBd7b0Dc8643063110D194C97492B",
+          "lpOracle": "0x8a7DF0f26bBa140C0898AC74DA34f567cf62Fca6",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192030,
+          "bandUpper": 213320,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "57",
+          "name": "uni-WETH-USDT-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000005dcb56acef1c652d0695930692e1c40751935a64",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "13",
+          "vaultToken": "0x2DFc8DE1DB97ABe85E1eA8F1CB431BC5576a2580",
+          "lpOracle": "0x77655245fEb85fc87Bef8A38b7E97F708ae9eD59",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "58",
+          "name": "uni-WETH-USDT-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000005dcb56acef1c652d0695930692e1c40751935a64",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "14",
+          "vaultToken": "0xdF8a88471B6a4B66F35f49FCb0B5DCffbC5253f4",
+          "lpOracle": "0xE69877DeF964b5B27658F8C7730c191Cbc6102b1",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192000,
+          "bandUpper": 213360,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "59",
+          "name": "uni-WETH-USDT-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000040ce705a52faf13125df7451fe0178dec6a3405",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "15",
+          "vaultToken": "0x9ceFA62D4c833F1B409E7dcBD4384FbF60C73D7B",
+          "lpOracle": "0x96508e337A63462A3D18d324f1882dEf873Eb6e2",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "60",
+          "name": "uni-WETH-USDT-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000040ce705a52faf13125df7451fe0178dec6a3405",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "16",
+          "vaultToken": "0x9D211fc20b870B2f3F19fE8fd777c9002143EcF9",
+          "lpOracle": "0x76f7A341c1F3F4d7370F1df10239d8491D7aF912",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 192000,
+          "bandUpper": 213400,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "61",
+          "name": "uni-WBTC-USDC-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000070d53fce5a9c6c3293ce6cf60f69ae111f67f0fb",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "17",
+          "vaultToken": "0x354F3615455BD227A47869F953E3c51C5e022101",
+          "lpOracle": "0x65f83078e0a9163C8C71a8d75E60F7C4472B1634",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "62",
+          "name": "uni-WBTC-USDC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000070d53fce5a9c6c3293ce6cf60f69ae111f67f0fb",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "18",
+          "vaultToken": "0x7059efA845c4147f22Dde7255EA1507B75f8f3c8",
+          "lpOracle": "0x8EdA614464abA962d3C7f106379f9A76F9C212bF",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 52000,
+          "bandUpper": 73290,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "63",
+          "name": "uni-WBTC-USDC-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000705fae4a78c6a5881ab6f2efdd7446e8316bd40d",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "19",
+          "vaultToken": "0x67C11c817Ae9fC71fae7957D8d48D7042aEc0b71",
+          "lpOracle": "0x70423dC8E7983cE83F496A184A00c7d68B157989",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "64",
+          "name": "uni-WBTC-USDC-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000705fae4a78c6a5881ab6f2efdd7446e8316bd40d",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "20",
+          "vaultToken": "0xb4795A6337756D23D11e84801ED6079B36B0d7f1",
+          "lpOracle": "0xc509449F4063fe4C97cF43380a9D2a0C65EFCf89",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 52000,
+          "bandUpper": 73400,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "65",
+          "name": "uni-WBTC-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000cfe85811f45842e028b678587f26aeec66839365",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "21",
+          "vaultToken": "0x83cb0eCd7B6AD1c8a6d71d59c39D13056b48f93E",
+          "lpOracle": "0x93BAec2AA4eAf892D3DBd77f81eaB522a17C7EE0",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "66",
+          "name": "uni-WBTC-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000cfe85811f45842e028b678587f26aeec66839365",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "22",
+          "vaultToken": "0x3040d1aE558f825baDcc62c16b1a649D6AC825E8",
+          "lpOracle": "0x7FC64264C70600B44054430eFD5799799B05E5F0",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254690,
+          "bandUpper": 275980,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "67",
+          "name": "uni-WBTC-WETH-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000e11034de5d855083696ee721b051d8024897ce54",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "23",
+          "vaultToken": "0xE827e50528366f74B60d4f99161B7d38F7758821",
+          "lpOracle": "0xf0358F9758c9a8E9f9800A5586cDCF964580cce2",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "68",
+          "name": "uni-WBTC-WETH-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000e11034de5d855083696ee721b051d8024897ce54",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "24",
+          "vaultToken": "0x004232298CE0F9e2992B5D66cEd5C92dA10dE3A1",
+          "lpOracle": "0x1A9C8DF87b6B10282187C388b08627986b74F833",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254640,
+          "bandUpper": 276000,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "69",
+          "name": "uni-WBTC-WETH-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000845358db5a968b82ba3f26019f80ae288787278b",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "25",
+          "vaultToken": "0xa06A613CE151b1829D64401C7a1f01931FbFED67",
+          "lpOracle": "0x6C3919a3FEb51DF02cBED0A3201c8B05C856B746",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "70",
+          "name": "uni-WBTC-WETH-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000845358db5a968b82ba3f26019f80ae288787278b",
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "reserveId": "26",
+          "vaultToken": "0xAF381d7B272624A42494B4834aAeE932d7D313F5",
+          "lpOracle": "0xfB362726f3097A45BB35Ab75ce596EC0f12d7e6f",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254600,
+          "bandUpper": 276000,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "71",
+          "name": "uni-LINK-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000509bb1b2441a9d668094ef216e1d2c136eb88bc8",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "9",
+          "vaultToken": "0x5Ce27AD778e98c029C8631b6A12Df29F7993DEc5",
+          "lpOracle": "0xc13ACC227459c23789242f079eb592536779782F",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "72",
+          "name": "uni-LINK-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000509bb1b2441a9d668094ef216e1d2c136eb88bc8",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "10",
+          "vaultToken": "0x15f7DD49a22Bce18a27bb1BC8eBc1ad889B5b7DB",
+          "lpOracle": "0x6A886A154694Aba118D1Afe720A943EE4647c1e5",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62780,
+          "bandUpper": -41480,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "73",
+          "name": "uni-LINK-WETH-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000834466c31ecb5fe807c5607fac780c9afdc399f9",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "11",
+          "vaultToken": "0x49870b6D58BA15b0056AaBF8d8593B428C1b6732",
+          "lpOracle": "0x8d3DF15dF6d7238212A71fF528E974BfbF235651",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "74",
+          "name": "uni-LINK-WETH-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000834466c31ecb5fe807c5607fac780c9afdc399f9",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "12",
+          "vaultToken": "0xF21b1Dd7A442c17413b7833Bc556200643BDfe0f",
+          "lpOracle": "0x85e04f51EC07b95AfA493fAEd907893870678cf5",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62800,
+          "bandUpper": -41400,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "75",
+          "name": "uni-LINK-USDC-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000094d8ef1372060e7e4a12bacc783f9d8698af0eca",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "13",
+          "vaultToken": "0xB7b2fa5e27850EB50748d8a6F384fE519559Da49",
+          "lpOracle": "0x4bBB0F1841dA17a781e9D1fa75f8fb46314122c1",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "76",
+          "name": "uni-LINK-USDC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000094d8ef1372060e7e4a12bacc783f9d8698af0eca",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "14",
+          "vaultToken": "0xbC1f52675456fc0559D77F5f6bAbcc0f07d6F09b",
+          "lpOracle": "0x28BAf7Ae61e1186BB24B6846908fF3663ce0FB43",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265460,
+          "bandUpper": -244170,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "77",
+          "name": "uni-LINK-USDC-3000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000074dda3ad2e577219f48563053fe2c1f62879f439",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "15",
+          "vaultToken": "0x294C7E73C7A2702821A5c7243D82B2B89B6B59c0",
+          "lpOracle": "0x61df4D8b0904aFad8E98b798F42de91494e85FB1",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "78",
+          "name": "uni-LINK-USDC-3000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000074dda3ad2e577219f48563053fe2c1f62879f439",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "16",
+          "vaultToken": "0x896411B6FE1Ed874b8Ed3cD1e0C614Cc20a326d5",
+          "lpOracle": "0x515a96E558Bc97BDFcDB40771C1595ac511B92eB",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265500,
+          "bandUpper": -244140,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "79",
+          "name": "uni-LINK-USDC-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000c49bb63775780a52b09fd6b6a6fa9a65093ccea9",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "17",
+          "vaultToken": "0x1CC7da168619eF2eD4959c901DD54881392C5992",
+          "lpOracle": "0x9AaD0E7223848EB94B85bd650a8b22f6e4f326e1",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "80",
+          "name": "uni-LINK-USDC-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000c49bb63775780a52b09fd6b6a6fa9a65093ccea9",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "18",
+          "vaultToken": "0xCEeBF84335658D50b48c9917178CD0325C5fcB3b",
+          "lpOracle": "0x9EF22D52c25100ebd6B6f8EE67562bd745b5B0A2",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265600,
+          "bandUpper": -244000,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "81",
+          "name": "uni-AAVE-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000e248d5e666f77b5499446dba9b13eb367700d3cb",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "19",
+          "vaultToken": "0xFa64AFB351ba368CfD5e7F489790f1Ec7111c934",
+          "lpOracle": "0xde2d7a32de9530a5691F03d52d130c532Fe1c052",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "82",
+          "name": "uni-AAVE-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000e248d5e666f77b5499446dba9b13eb367700d3cb",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "20",
+          "vaultToken": "0x5Aa03417Ef67F034b3E3147D51298BBfC9305E6A",
+          "lpOracle": "0x79C74C2FFA1F4a1151662c905Fc28cA983F247Ca",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39580,
+          "bandUpper": -18280,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "83",
+          "name": "uni-AAVE-WETH-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000005768097d88a2f6973c36312d889e211ab1267bbc",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "21",
+          "vaultToken": "0xEBdDa7548d986d6883A033722057C409f3FEeBC6",
+          "lpOracle": "0x9bD7f6a1a1BEE22938C5a7B67dD467339107A5cE",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "84",
+          "name": "uni-AAVE-WETH-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000005768097d88a2f6973c36312d889e211ab1267bbc",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "22",
+          "vaultToken": "0x4020439301148a0390E1E468660A60A89D7fB239",
+          "lpOracle": "0x3fd696aE24d9cd1D9965D721145eC15f024d3D83",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39600,
+          "bandUpper": -18200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "85",
+          "name": "uni-UNI-WETH-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000783a6cc277683b6b17623e95c4a62d2308dd230a",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "23",
+          "vaultToken": "0x4BAd96a1290fe34dE8B410764F6603AefD9C6604",
+          "lpOracle": "0x41b25c305aa6cFF70C31690AF6E314b01CD77689",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "86",
+          "name": "uni-UNI-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000783a6cc277683b6b17623e95c4a62d2308dd230a",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "24",
+          "vaultToken": "0x8537C0e3648af8288725b00D2128C8Ee639647c7",
+          "lpOracle": "0x707aEeBCe8f45549b31d901CeF04c1f3435C5299",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69540,
+          "bandUpper": -48250,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "87",
+          "name": "uni-UNI-WETH-10000",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000c7f5370397691da7aafbd1a5593e73268d82abb0",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "25",
+          "vaultToken": "0xA682257BEd62f96183177AB181FdB597ad27e938",
+          "lpOracle": "0x0Ef6a1655271F88d376D599401D1E50eB516326d",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "88",
+          "name": "uni-UNI-WETH-10000",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000c7f5370397691da7aafbd1a5593e73268d82abb0",
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "reserveId": "26",
+          "vaultToken": "0x66bbCf17a4Ec528C315FF75647cc64072AF55910",
+          "lpOracle": "0x7ec2D710cb054Ae3d44c84F41958B033D3F6FD03",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69600,
+          "bandUpper": -48200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "1",
+          "name": "univ4-USDC-USDT-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x3606b9afe73b557bb0255b1bc869d2938d8944e58a54541184ddd983fec4887b",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "3",
+          "vaultToken": "0xb0eB6f798E0bf87Be925b538B65314C71710B57E",
+          "lpOracle": "0xACF4Ee67b47477C215d3D1dCf1aC115613631b28",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "2",
+          "name": "univ4-USDC-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x3606b9afe73b557bb0255b1bc869d2938d8944e58a54541184ddd983fec4887b",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "4",
+          "vaultToken": "0x885f555632175e90D10c261fdDe9Ae8D7854c5f9",
+          "lpOracle": "0x8AAF6082bAfE4630675c0b47Fdd0592242a4Fd74",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -10635,
+          "bandUpper": 10649,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "3",
+          "name": "univ4-cbBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xdf3584953be5fdb22564ad9378c45f4ae5aa1bbbb94cbafe14de44d22267b7dc",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "3",
+          "vaultToken": "0xDcDE12Ea7BFEaA71008771C99695456FF56EFdb1",
+          "lpOracle": "0x1120A8317d304b87d31D977c58DAEd5198A1fACB",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "4",
+          "name": "univ4-cbBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xdf3584953be5fdb22564ad9378c45f4ae5aa1bbbb94cbafe14de44d22267b7dc",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "4",
+          "vaultToken": "0x678ea0Ce78A56dad1DCba111547884eD6951ab88",
+          "lpOracle": "0x098b4467352Aed475d702E4e058C9f127C5da906",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -10643,
+          "bandUpper": 10641,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "5",
+          "name": "univ4-USDC-USDT-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x67b66e64d71a65456c3d09473294a463d57f427530ea8c6d20ac637a679ef21d",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "5",
+          "vaultToken": "0xd2431ec02271c75db3cf7a24bEF37E2782c64108",
+          "lpOracle": "0x08b6450A372Ba9f0B1efD7a86cb62E99ad97F1f7",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "6",
+          "name": "univ4-USDC-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x67b66e64d71a65456c3d09473294a463d57f427530ea8c6d20ac637a679ef21d",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "6",
+          "vaultToken": "0x92897b8A4364Fb335878aB7c3AFC9d9476877A01",
+          "lpOracle": "0xEEa31E7fbd1609c3b2a1A693bADe165bbD0A6Eca",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -10640,
+          "bandUpper": 10650,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "7",
+          "name": "univ4-USDC-DAI-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xd17223d5d480adca03d8e8b2dce45ea8cdfeb500c8753c1f68dbf0a57e941bc7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "7",
+          "vaultToken": "0xE8DA53504f84B24a528873CBf01a20C7ee1E5d5b",
+          "lpOracle": "0xf72D75d1D690c1E5467eFC75d317C08AaacE60Dd",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "8",
+          "name": "univ4-USDC-DAI-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd17223d5d480adca03d8e8b2dce45ea8cdfeb500c8753c1f68dbf0a57e941bc7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "8",
+          "vaultToken": "0x4059DF0966A42074A083e71BaA5F6A4938af5114",
+          "lpOracle": "0xbb8568E49935c146edF5f55679249B678c3dAfA1",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 265683,
+          "bandUpper": 286967,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "9",
+          "name": "univ4-USDC-DAI-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xb992feb305b95c7251a2ac2fc874b341272233a21f42131fb1241274cdf0ceeb",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "9",
+          "vaultToken": "0xAAD78528a68BCFeB799CC60f8C5Ab2AD927e7dCC",
+          "lpOracle": "0xe325dd3c27a92065433C7B3C9C7e7464Ad7f598D",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "10",
+          "name": "univ4-USDC-DAI-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb992feb305b95c7251a2ac2fc874b341272233a21f42131fb1241274cdf0ceeb",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "10",
+          "vaultToken": "0x6f5FE127e7814e553AE235E71607B00a15af04A1",
+          "lpOracle": "0x2889C8A73ef7E96C03c946806C90B1845d94a3f0",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 265680,
+          "bandUpper": 286970,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "11",
+          "name": "univ4-DAI-USDT-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x7604da6db32ab858781e8ca8038ef0ddf0e4f1fde9f742045293c91ae03adc14",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "11",
+          "vaultToken": "0x2AA8DFd651DD85B0A61A3bD42979cBD0C220c21F",
+          "lpOracle": "0x88238c1A29F0bD8F7049504E0c6eB4fe626e2aea",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "12",
+          "name": "univ4-DAI-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x7604da6db32ab858781e8ca8038ef0ddf0e4f1fde9f742045293c91ae03adc14",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "12",
+          "vaultToken": "0x14Ac94B23C4b1Bc177e1b6b592D95809b9783780",
+          "lpOracle": "0x937D837285F1b7c9b1be3E3D3d4df6fb73b0002F",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286962,
+          "bandUpper": -265678,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "13",
+          "name": "univ4-DAI-USDT-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x11e281e1bd14debe853afc7169b3a058c9a547ac262ab0874f20b39371cd7a56",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "13",
+          "vaultToken": "0x96f80Ec4F5dB99e3ee24841c693A6B8B9B10fB7C",
+          "lpOracle": "0xE4a7F1Dcabb331f5a7FBee4816C2913179605ecd",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "14",
+          "name": "univ4-DAI-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x11e281e1bd14debe853afc7169b3a058c9a547ac262ab0874f20b39371cd7a56",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "14",
+          "vaultToken": "0xe91C459B3bF50814aD55F323Aca55aAf2B9E3da6",
+          "lpOracle": "0x2732061fAF2F60f70347FE4E3539785B9ebEc743",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286970,
+          "bandUpper": -265670,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "15",
+          "name": "univ4-USDC-GHO-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x4a2cb76358678c058558947381082ee958f4c5e065ad85e65e6b295932636b25",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "15",
+          "vaultToken": "0xc045c2Ca80FC42ED082dB319C39E7Bb973F40F29",
+          "lpOracle": "0xB0630200154b9e4fAe78EeF4D4B43E61a3279370",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "16",
+          "name": "univ4-USDC-GHO-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x4a2cb76358678c058558947381082ee958f4c5e065ad85e65e6b295932636b25",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "16",
+          "vaultToken": "0x58769488DEccf188D0406bb61bA0ebF85d1c7C7F",
+          "lpOracle": "0xCB6508630bc148FD07857C80ECfBe3eA6a26A1a2",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -286974,
+          "bandUpper": -265690,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "17",
+          "name": "univ4-USDC-GHO-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x715bec25adb56e6b428cf6321aad995b9e6dfbf0b3baec38879b50ee5230283a",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "17",
+          "vaultToken": "0x070477F246aCf8fF1f1eC60fD54F1DEac8322AeF",
+          "lpOracle": "0xC5b2D638BDFbA1eD6AE57c1d1A7401aB4B7C454A",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "18",
+          "name": "univ4-USDC-GHO-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x715bec25adb56e6b428cf6321aad995b9e6dfbf0b3baec38879b50ee5230283a",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "18",
+          "vaultToken": "0x8AC300BAc58506eaee1f15E76d3c6775Ff4FE448",
+          "lpOracle": "0x3D454298900aFBA89DFfb993004C80cc9E8051e2",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -286980,
+          "bandUpper": -265690,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "19",
+          "name": "univ4-GHO-USDT-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xf2856b4c67e51138737554b3ffda6009761097805d6387c6c3b8fd38247ca1d4",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "19",
+          "vaultToken": "0x5eb257f72D3cafb88eE0AEc40E8769EdCea75AD6",
+          "lpOracle": "0x2A007fc4E60d6c6f25806133757031d993a2F8E8",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "20",
+          "name": "univ4-GHO-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xf2856b4c67e51138737554b3ffda6009761097805d6387c6c3b8fd38247ca1d4",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "20",
+          "vaultToken": "0x006432a48854E0a7bd8D421c640a503f08E3F981",
+          "lpOracle": "0xAa186Adc0583860D35Eae57980208841371f06A9",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286965,
+          "bandUpper": -265681,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "21",
+          "name": "univ4-GHO-USDT-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xe5db8f6464708be6ff32ffeaa6d6a7f079ef068f1713c430e1b54adfcf436a67",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "21",
+          "vaultToken": "0xE5DAe2C71142207188e7514b7a8a689506e41700",
+          "lpOracle": "0x2487f565da42B5401E11DE45caac42dDcc424bE7",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "22",
+          "name": "univ4-GHO-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xe5db8f6464708be6ff32ffeaa6d6a7f079ef068f1713c430e1b54adfcf436a67",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "22",
+          "vaultToken": "0xfE169327CfB5B00Efa95658b7162346ac9EBed17",
+          "lpOracle": "0xE1CbEa1869f44646c61C7da1fBE4d36091cf88a9",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -286970,
+          "bandUpper": -265680,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "23",
+          "name": "univ4-USDC-USDS-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x8bee0d1559e78aa994fffbfbbf5da22c565d9055757d315a4464e4ea7a2839da",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "23",
+          "vaultToken": "0xBCd1701aaEaFb54Dcc73120AFA1012C710Fa8b49",
+          "lpOracle": "0x20232D1661aF4C45fAaBBCff2f16a27B5AE1fF56",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "24",
+          "name": "univ4-USDC-USDS-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x8bee0d1559e78aa994fffbfbbf5da22c565d9055757d315a4464e4ea7a2839da",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "24",
+          "vaultToken": "0x569E496dbeCBDAb43dAeb450Ff26B5C173050F54",
+          "lpOracle": "0x44A5006Abc2af4b31A0ACa800C9D3174239D2B17",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 265679,
+          "bandUpper": 286963,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "25",
+          "name": "univ4-USDC-USDS-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xa0a4f32493ccf4d71a8354253b180eac41e8831fbee3dd412c1e6f50324e0c15",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "25",
+          "vaultToken": "0xe427D01D8e912B4bf60abBA2Be8fDb3033D0aF16",
+          "lpOracle": "0xe0584Ac9ecf3963DCaA9E17eaf75EDC89709871E",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "26",
+          "name": "univ4-USDC-USDS-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xa0a4f32493ccf4d71a8354253b180eac41e8831fbee3dd412c1e6f50324e0c15",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "26",
+          "vaultToken": "0x25FaF5A132DCc475286FbD0FBff26077ed72A1f0",
+          "lpOracle": "0xAF44A06EACF464CF970c168628Da208e052FD09f",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 265670,
+          "bandUpper": 286970,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "27",
+          "name": "univ4-USDC-USDe-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x705c5834654d75e1de220198e35e05586f9a3b86a68464959e5a76c985393d6e",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "27",
+          "vaultToken": "0xD90D1b013991bC07183d582525bCfEb5e503d800",
+          "lpOracle": "0x668d74a0Db4eeed19BdE2149b11D16c089E825E9",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "28",
+          "name": "univ4-USDC-USDe-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x705c5834654d75e1de220198e35e05586f9a3b86a68464959e5a76c985393d6e",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "28",
+          "vaultToken": "0xc6dD46070f6b6899BB2B4a10e3e4D0Cf04fd1f62",
+          "lpOracle": "0x8Ab67E64ABC546158CDAe0f70F59e4bF505Be039",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 265689,
+          "bandUpper": 286973,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "29",
+          "name": "univ4-USDC-USDe-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xb421fdb0cb38a12a40b8b5ddf3df48bf544375f61cab4b4c6ed4c141d400fab7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "29",
+          "vaultToken": "0x7e93C6aB69Ddb73aE4288180828bf438469ce7cA",
+          "lpOracle": "0xE2019597f47A1E03B345F5D636a4A1c218530c9E",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "30",
+          "name": "univ4-USDC-USDe-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb421fdb0cb38a12a40b8b5ddf3df48bf544375f61cab4b4c6ed4c141d400fab7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "30",
+          "vaultToken": "0xFFEf53060985eAEe47b7E2600820A35683E5d7C4",
+          "lpOracle": "0x9a9ebCeC2b36E67A068C26DaFE93C4937d9736D6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 265680,
+          "bandUpper": 286980,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "31",
+          "name": "univ4-cbBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x38e29beda90fb762d04c09a8df0f28051235bb909ee82d72869f4ea87c7d8787",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "5",
+          "vaultToken": "0xc75e9a5357ad38Da6048b49415c13B49EF2D26Df",
+          "lpOracle": "0x5e0334298AAa6853Ac9cF592eA5EDFbeDDD251ab",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "32",
+          "name": "univ4-cbBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x38e29beda90fb762d04c09a8df0f28051235bb909ee82d72869f4ea87c7d8787",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "6",
+          "vaultToken": "0x10823226B7769b7613a45660F964cE93c82c4ae9",
+          "lpOracle": "0x48C04382Dde1997a4FB046d473AD5fF4B2c8bD2e",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -10650,
+          "bandUpper": 10650,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "33",
+          "name": "univ4-tBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xdb359af399530851956ea2c4da2f66a3d64dd5bc178dc89ff9a1af276439af9d",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "7",
+          "vaultToken": "0x532058727C98b48a0213602754Fc03eBC62Fe6E9",
+          "lpOracle": "0x375B1ab355DD1Cec98671dFC09d60f9975e4175D",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "34",
+          "name": "univ4-tBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xdb359af399530851956ea2c4da2f66a3d64dd5bc178dc89ff9a1af276439af9d",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "8",
+          "vaultToken": "0x6F915697AbCC93109269e358e79666E43A1664f2",
+          "lpOracle": "0xAA763D7b275A1219732707B558E4bC8E7DD87afA",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 219627,
+          "bandUpper": 240911,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "35",
+          "name": "univ4-tBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xb85480a2f09e6558bba446b2771b27f67b7e873fff11c4a216a397f4d5334219",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "9",
+          "vaultToken": "0x507ED356c03D39738d86246110cb7379B7071587",
+          "lpOracle": "0x791FE2926241391BDdD17E827C59103a52718D31",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "36",
+          "name": "univ4-tBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb85480a2f09e6558bba446b2771b27f67b7e873fff11c4a216a397f4d5334219",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "10",
+          "vaultToken": "0x8EbF61EfF1FC8e28119Ef59dfD60871eD399512B",
+          "lpOracle": "0x3a6cCc649AEc151c54f77a82834974798dA24EB9",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 219620,
+          "bandUpper": 240920,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "37",
+          "name": "univ4-loop-USDC-GHO",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xab7c6f84f725130389bc9f489460021af6187e29bd54f98219081359814b3a73",
+          "spoke": "0x13C7ece7D3999119db65eE0696CffF48B724AB7C",
+          "reserveId": "3",
+          "vaultToken": "0xF18d912C9e92FA5c8aA3d4451F849135Da02b32E",
+          "lpOracle": "0x4dA8680892e9257Fb720d9FABD11021Fa3808b5f",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "38",
+          "name": "univ4-loop-USDC-GHO",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xab7c6f84f725130389bc9f489460021af6187e29bd54f98219081359814b3a73",
+          "spoke": "0x13C7ece7D3999119db65eE0696CffF48B724AB7C",
+          "reserveId": "4",
+          "vaultToken": "0x54a7461a69a4b12413663bCe72E76B30eAb6Ad3B",
+          "lpOracle": "0x783A85F1F17FE14e101B025e5A8170950Ad507b8",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -286974,
+          "bandUpper": -265690,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "39",
+          "name": "univ4-loop-WETH-USDC",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xa580f5f2f3fe7184f3551e67922ecab2b7d3a8a1f5a894d6171d0737c0f9a0ae",
+          "spoke": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199",
+          "reserveId": "3",
+          "vaultToken": "0xB56c4869B317D9437a67ACa9c4e445E66B0e9D88",
+          "lpOracle": "0x7417B9365213Ab2DFd98F154517B2395207D1679",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "40",
+          "name": "univ4-loop-WETH-USDC",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xa580f5f2f3fe7184f3551e67922ecab2b7d3a8a1f5a894d6171d0737c0f9a0ae",
+          "spoke": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199",
+          "reserveId": "4",
+          "vaultToken": "0x2e3b5b74B8880bBbE29Cd6FbF16164B14fAd21B9",
+          "lpOracle": "0xC8d32522e1c786a1A06DB0223017F04FAc5245a6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191832,
+          "bandUpper": 213120,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "41",
+          "name": "univ4-loop-WETH-USDT",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x1c3d20ff2ec4a9d670abaa84be37a8b0d06e2834135c19a00189e338f145dd33",
+          "spoke": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199",
+          "reserveId": "5",
+          "vaultToken": "0xA44cB4600C29dB5bED995d8B400b72f9b0f8975f",
+          "lpOracle": "0xCc256AAc93E43e84fF917CA5ce40Bc01b90A3ea3",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "42",
+          "name": "univ4-loop-WETH-USDT",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x1c3d20ff2ec4a9d670abaa84be37a8b0d06e2834135c19a00189e338f145dd33",
+          "spoke": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199",
+          "reserveId": "6",
+          "vaultToken": "0xc20eCBAe997420AFF97f609f8E4B0Cac047Cf57f",
+          "lpOracle": "0x61fd657E3B3a8828873d3A46d9EBccDf37d32F02",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191824,
+          "bandUpper": 213112,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "9",
+          "name": "uni-v2-USDC-USDT",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000092703c945e50d6b8382d157afa9c72eafdd7b296",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "3",
+          "vaultToken": "0xE8478b968C1bAE19bc2BBaE7a038B06eE1Dae578",
+          "lpOracle": "0xdb7Bd57914abb449A4D96c2E523F9dc6C3257579",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "11",
+          "name": "uni-v2-USDC-DAI",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000008486d3fcfcee11dba48de5a6ff77ba5604064e85",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "4",
+          "vaultToken": "0xD9C8FDCA2c6d468AEaA0388f6C57779bc15034Fb",
+          "lpOracle": "0x179f2a413Aec48eAd3965A59aa0867799b9De7d8",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "13",
+          "name": "uni-v2-DAI-USDT",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000dd679d3aab4c5e093a7460a9d16b5a6a8587dbc0",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "5",
+          "vaultToken": "0x8cA9f6917C2A7c76Ec8e25795028C711F04b5980",
+          "lpOracle": "0xcdB0FeA4EA96f37852F22661EDce9949B0e7262e",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "15",
+          "name": "uni-v2-USDC-GHO",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000d947f7eac6c69b9dd8f014e9b785ba36b28636e9",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "6",
+          "vaultToken": "0xe5f01e34A96a7154f26b3fE8bA3D0c8bA9122aA0",
+          "lpOracle": "0x322b6ab842B5BCb9EE933a8B9Eb25aA7f859A4bd",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "17",
+          "name": "uni-v2-GHO-USDT",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000009cd5e13f7eee1e0915a796d4e5a9f036891f724c",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "7",
+          "vaultToken": "0x87D8758FD29A91A825d8D26CAB9C63603E5c90b1",
+          "lpOracle": "0xEAab07AcdB7c37e3cC65417180F43E49DbB99A6a",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "19",
+          "name": "uni-v2-USDC-USDS",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000a9a9c5877df596cfd846ad31024e0d601228f79f",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "8",
+          "vaultToken": "0xa1AfF642fA08146994b40F71778DC8caAd53FE2D",
+          "lpOracle": "0xBC2f6679A7A4B8FA22642593D2E1011D0888Fe35",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "21",
+          "name": "uni-v2-USDC-USDe",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000008f38d3b396a88472f856107a9ccc7b9335a50366",
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "reserveId": "9",
+          "vaultToken": "0xfEa23d2d962A500e0A725dce9C4475D474EE2959",
+          "lpOracle": "0x4Bbd9E6d6D8442a289D74D27F5dfC88f52dbF115",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "23",
+          "name": "uni-v2-wstETH-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000e76cb0c817cd7daac3036dd9822598e95cb3cb07",
+          "spoke": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874",
+          "reserveId": "3",
+          "vaultToken": "0x5A79FDa93D19809512E46DB5bb2F19Ee46B4688D",
+          "lpOracle": "0x2Da67834cd86dB77139ec7A73094010a6c170a3e",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "25",
+          "name": "uni-v2-cbETH-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000009043c35d221d3cc82a5ca581c43064e6ab8ffb7c",
+          "spoke": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874",
+          "reserveId": "4",
+          "vaultToken": "0xD9585B5dE74868e279c49D5614a00b33c28C6eae",
+          "lpOracle": "0x0D66e056173cAfC3c5dF45A65ee0293AEb15f3d9",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "27",
+          "name": "uni-v2-rETH-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000005d6ee93ecbc665f8f6e2be3f2f84b6f5e330fe1c",
+          "spoke": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874",
+          "reserveId": "5",
+          "vaultToken": "0x76293884Bc0D0bf1546eeFc1e95f09696A00E1F9",
+          "lpOracle": "0x035AC1bba4878d5E8F3b8D865354e810EFbdC2cF",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "29",
+          "name": "uni-v2-cbBTC-WBTC",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000b4066f4a36db6e472b5113fe0f8f24fe60aa924e",
+          "spoke": "0x0b0842E05Ae68b88d1F5cfa9454F83a4B291865A",
+          "reserveId": "3",
+          "vaultToken": "0xa45d972c55415c18d3121EA3065F71b00d768A3d",
+          "lpOracle": "0xAbF0FD187A4CDE515DF2f41281038Ee4859c48b8",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "31",
+          "name": "uni-v2-tBTC-WBTC",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000a8057511b8baa4e6dd5451f7344c59b8126bd942",
+          "spoke": "0x0b0842E05Ae68b88d1F5cfa9454F83a4B291865A",
+          "reserveId": "4",
+          "vaultToken": "0x22464C3366d13e1dAd6aAc1B37d9a34de80CaEAE",
+          "lpOracle": "0x38aC3f91a6989baA86e327Fa956d8e659c93AAa7",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "33",
+          "name": "uni-v2-LINK-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000009ddd7b50363e2c13338382aeacf67c711bdce4ef",
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "reserveId": "3",
+          "vaultToken": "0xEF3F00C1CB16b86c6ED0D337c24feA2db27cd9E7",
+          "lpOracle": "0xB031dc7D480612F72ff6759cD4e64c0F83f03e21",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "35",
+          "name": "uni-v2-LINK-USDC",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000bc148447f07ed731eac75106754ec3dd86bf5e5f",
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "reserveId": "4",
+          "vaultToken": "0x1e0eed07A6bd091058F3B8fbF7E893e1055Ae7f6",
+          "lpOracle": "0x71F24504C6483dbF766e1a827507e4c697A69f38",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "37",
+          "name": "uni-v2-AAVE-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000fa6a6dbdaa8ebf0cf9e33713742d01bb4ce49255",
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "reserveId": "5",
+          "vaultToken": "0xb671eFC04c1d67eF9e37134973699995CEce9635",
+          "lpOracle": "0x14440E417BF9Ef29976fd5B61D9C6A1b7193A76B",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "39",
+          "name": "uni-v2-UNI-WETH",
+          "integrationId": 4,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000818519754cf2a7cfef10a6b29f877c0dc087567c",
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "reserveId": "6",
+          "vaultToken": "0xBbB880d083C6E083B68874582701B5Bc4ab291E3",
+          "lpOracle": "0xd5CdF049BE8E08b3848F5D2903df320DE2955005",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "89",
+          "name": "uni-cbBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000606d6b62098145744ee111f8c6ca49c87b0b8e1a",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "3",
+          "vaultToken": "0x078cC311613cB555A9249bee13e9AC66e810e7eF",
+          "lpOracle": "0x8e419581e7F3Ee62A6153A91313f95E300f025ed",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "90",
+          "name": "uni-cbBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000606d6b62098145744ee111f8c6ca49c87b0b8e1a",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "4",
+          "vaultToken": "0x431EE2b17D4f507a08e1c032833f7fd0ac9cb338",
+          "lpOracle": "0x3dCE085Eb55E33AF6E2522855087Eee43d951903",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -10643,
+          "bandUpper": 10641,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "91",
+          "name": "uni-cbBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x000000000000000000000000408eb08c1ab58cdaaaa09fde27774596e7eaa04e",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "5",
+          "vaultToken": "0x3243C5F8e78F3Ed0010D2d4ab7Bb92F706cB013F",
+          "lpOracle": "0xf1EB09Ca13F766128E07a50A41f90Ff2fF6348FF",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "92",
+          "name": "uni-cbBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000408eb08c1ab58cdaaaa09fde27774596e7eaa04e",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "6",
+          "vaultToken": "0xA4253cc2f668F15FA2028dD61731EB93Bbf588DD",
+          "lpOracle": "0x3B64c17928a120AF348AE1e004178C2187029Edf",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -10650,
+          "bandUpper": 10650,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "93",
+          "name": "uni-tBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x00000000000000000000000072c6963d0a8f4bd885df2f69a94e383d62c94b0d",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "7",
+          "vaultToken": "0x41921D9a23997f04e12eD77C09d21bd22ccdF41c",
+          "lpOracle": "0xF1942c5f849e296c15E31BdD5EA8fc1c2893D4C1",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "94",
+          "name": "uni-tBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000072c6963d0a8f4bd885df2f69a94e383d62c94b0d",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "8",
+          "vaultToken": "0x46F539Ca4a9bA03c6239D65eF2DEFF695A7986b1",
+          "lpOracle": "0x6b0F722c6d846268554417454AB28d1ED2BF5a06",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 219627,
+          "bandUpper": 240911,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "95",
+          "name": "uni-tBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "full-range",
+          "pool": "0x0000000000000000000000002a013b92f01477555d1755d8929e8e4719e41a1f",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "9",
+          "vaultToken": "0x1fc9c2f12d03Cc3472A52945378Bb92531C25451",
+          "lpOracle": "0x292918BBd924Ea7c78F4066C21A0ef2B03410FFc",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "96",
+          "name": "uni-tBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000002a013b92f01477555d1755d8929e8e4719e41a1f",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "10",
+          "vaultToken": "0x89C9c4D1d4b1F8e3D644f2F35ad75Ce1508f961D",
+          "lpOracle": "0x4816bf760B27f51A13bc5b55Fad390E1d2b83B3e",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 219620,
+          "bandUpper": 240920,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "43",
+          "name": "univ4-wstETH-WETH-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x938f1d8a4c4c3560c33c5ec35c1855da81e7b09ea4ec4b84c728b46ab7e2177c",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "3",
+          "vaultToken": "0xb76fDCF5d9e6921e7C403Ae9f892fdF74A714B70",
+          "lpOracle": "0xF0d00e7591067fc0C53414B8530A990FBBB90290",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "44",
+          "name": "univ4-wstETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x938f1d8a4c4c3560c33c5ec35c1855da81e7b09ea4ec4b84c728b46ab7e2177c",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "4",
+          "vaultToken": "0x975f9B7ff0e57a9CD82E57b4ed0eb49A587F14c9",
+          "lpOracle": "0x44D06500B2142248473BF9DfBc78d325357f4C51",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -8952,
+          "bandUpper": 12332,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "45",
+          "name": "univ4-wstETH-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xde51fecbf696e6ad1c87522cc2d9e26cc97754a89a2a35902e12ad960a4dd4ba",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "5",
+          "vaultToken": "0xA047fa7d7fb5bacFcD29D98AffEaf86b9F06C3DC",
+          "lpOracle": "0x78874bda6963a5D46981f79e44d1f753f088a0fA",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "46",
+          "name": "univ4-wstETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xde51fecbf696e6ad1c87522cc2d9e26cc97754a89a2a35902e12ad960a4dd4ba",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "6",
+          "vaultToken": "0x31aaFF178aE68D0D6A97D07C7b1A1a711555B9Bc",
+          "lpOracle": "0xb118191DE6c62Fcf02cC56aA4e94E6ADB35e69Af",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -8960,
+          "bandUpper": 12340,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "47",
+          "name": "univ4-cbETH-WETH-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x4ded633ff6cf4405c71a8e32de717113f7ebbc7e7a541f0010d566ee9d66fdc0",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "7",
+          "vaultToken": "0x4560A41a133174e7f8DF0254e57F1bbaef0439B4",
+          "lpOracle": "0x9b2e1b3e986313270e6Cbc13CcF8cf60D61FF3DF",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "48",
+          "name": "univ4-cbETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x4ded633ff6cf4405c71a8e32de717113f7ebbc7e7a541f0010d566ee9d66fdc0",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "8",
+          "vaultToken": "0xe081E9895C036090A92f94407fE1E91c59Bdc044",
+          "lpOracle": "0xB0CfB5940D4c9E263b0C35c4d1bFeB9C29f40FB7",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9831,
+          "bandUpper": 11453,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "49",
+          "name": "univ4-cbETH-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x847dae48c4cc618e79ddd3847c997c7175daedd1056239848c605eaca276f577",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "9",
+          "vaultToken": "0xcbcFAf3122E0C80d552178CC32987D0Fe8564e01",
+          "lpOracle": "0x47436824528D742C0A1B6E7e042886774B2e3cc4",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "50",
+          "name": "univ4-cbETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x847dae48c4cc618e79ddd3847c997c7175daedd1056239848c605eaca276f577",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "10",
+          "vaultToken": "0x17842b5F24335DC9f6d1bCf996B62273F8F1a5BF",
+          "lpOracle": "0x3921b5aEE311F52D063ba77fC3d2763f1341fD55",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9840,
+          "bandUpper": 11460,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "51",
+          "name": "univ4-rETH-WETH-100",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x506a5ec9a49a5e5a25a7c1b1b07feb0fb093e18331286852ab2462d5ec49ef7f",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "11",
+          "vaultToken": "0xa7A0F44e40B4B918A99F64934714028539103338",
+          "lpOracle": "0x6111A72E8D1E7888D5621976eEeCb657C610bD00",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "52",
+          "name": "univ4-rETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x506a5ec9a49a5e5a25a7c1b1b07feb0fb093e18331286852ab2462d5ec49ef7f",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "12",
+          "vaultToken": "0xaf6657DBa530ef5e240F081D5D2F831f8585D01D",
+          "lpOracle": "0x987e77bEdbAD515A111CA7C46a755b38d03488fE",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9560,
+          "bandUpper": 11724,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "53",
+          "name": "univ4-rETH-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x9f43e0ee66cd1fbae175fc61429f37ed95108a7f61fdfb6b0b9f4d425511456a",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "13",
+          "vaultToken": "0x477e26C6d18914f2af95177D1718fEc162243654",
+          "lpOracle": "0xf62e67C31271a19ea3591967eE0A4768eAaac7f7",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "54",
+          "name": "univ4-rETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x9f43e0ee66cd1fbae175fc61429f37ed95108a7f61fdfb6b0b9f4d425511456a",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "14",
+          "vaultToken": "0x83CD27bB2614C641790e6c8B9BD75642696D97e5",
+          "lpOracle": "0xfbf16226ca4460fD9332d85F3FC07f45438FFB87",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -9560,
+          "bandUpper": 11730,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "55",
+          "name": "univ4-WETH-USDC-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xf19414de706420c41d70c3bd471e7d3971a312e37850d8fef4e14b0e467f55fa",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "3",
+          "vaultToken": "0x2bAa51c476b9C11ED3bEBF4683762C668124C94a",
+          "lpOracle": "0x202EBA461E8590911cA8Bb4f3DCae173C6038F5F",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "56",
+          "name": "univ4-WETH-USDC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xf19414de706420c41d70c3bd471e7d3971a312e37850d8fef4e14b0e467f55fa",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "4",
+          "vaultToken": "0xFe0bE7fd6fBAea7D11AF342889b422b617191F2c",
+          "lpOracle": "0x23b982a0C50a0Ff527F22D9eA3A10959860Ba46e",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191830,
+          "bandUpper": 213120,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "57",
+          "name": "univ4-WETH-USDC-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x81d8769fe6a22488b47e6a876cba022b87aed74e492741217729cb21596d4987",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "5",
+          "vaultToken": "0xf325f3928E310819bC27d00FedC599a362d9A7F5",
+          "lpOracle": "0x5b781CC737d257a14Cf4236Bc3214bA8375460BD",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "58",
+          "name": "univ4-WETH-USDC-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x81d8769fe6a22488b47e6a876cba022b87aed74e492741217729cb21596d4987",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "6",
+          "vaultToken": "0x56f496324f77c0b9Ca0eb663a0fa4000362a3fD7",
+          "lpOracle": "0xF59a0A59f14A296ceDa48EEb3B455Bf87e8A16F8",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191820,
+          "bandUpper": 213120,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "59",
+          "name": "univ4-WETH-USDC-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xb254270aacbefc4afa1ee7e9b49a40e89797f7d494a8207148370a97b548d129",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "7",
+          "vaultToken": "0x27C5Eaa76298Af407B2C08708458d96ccd513632",
+          "lpOracle": "0x573775361d990A8dA481EC060F8405Ab15bc3ce3",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "60",
+          "name": "univ4-WETH-USDC-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb254270aacbefc4afa1ee7e9b49a40e89797f7d494a8207148370a97b548d129",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "8",
+          "vaultToken": "0xDaD0735a1C9D661cc07263f8D2F7f8c62E0326Bd",
+          "lpOracle": "0x01531623a68996D72D57024e767c788CB766E989",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191800,
+          "bandUpper": 213200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "61",
+          "name": "univ4-WETH-USDT-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x9283ee36ee9630bff3fb390bd403ff589620220cc2281cdc42a636b694c86800",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "9",
+          "vaultToken": "0xb0a647526daa6741dA25eD7CCaD7Fbe201F4A986",
+          "lpOracle": "0xbE4EE8947E6053Ff15bD18a3CF992c0455fe2588",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "62",
+          "name": "univ4-WETH-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x9283ee36ee9630bff3fb390bd403ff589620220cc2281cdc42a636b694c86800",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "10",
+          "vaultToken": "0x64eCBAd3D6b8F617FdB171D1E3b14dF0eb934479",
+          "lpOracle": "0x401A979fD2bBCa38f7f939B860fb349e7067770F",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191820,
+          "bandUpper": 213110,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "63",
+          "name": "univ4-WETH-USDT-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x63b2f0789a92158aa3046e31f8fed9bd7272fc71d3b82f3f43edca17f60801c1",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "11",
+          "vaultToken": "0xb6591b9d34B7000490a78930a345F405CD6F4b0a",
+          "lpOracle": "0xf49887b17eA1A250932d9CF8C4051f588767bF01",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "64",
+          "name": "univ4-WETH-USDT-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x63b2f0789a92158aa3046e31f8fed9bd7272fc71d3b82f3f43edca17f60801c1",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "12",
+          "vaultToken": "0x9dFaf6b688b01C98992B6Ed575Da02f93026956D",
+          "lpOracle": "0x10916FD5C0D9EcE64269b6c5B230874885D5e2eF",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191820,
+          "bandUpper": 213120,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "65",
+          "name": "univ4-WETH-USDT-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x1602d2ca9383f8cdb39680c8aee3464e79880d8bbf89ee583fd733e4b1e00991",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "13",
+          "vaultToken": "0x3a7C7074b2eB31199bc324832113Ff0458fcB9d9",
+          "lpOracle": "0xC0452A3F890cEEFBEb9c6fff2ccffCbFBA4D6Ee6",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "66",
+          "name": "univ4-WETH-USDT-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x1602d2ca9383f8cdb39680c8aee3464e79880d8bbf89ee583fd733e4b1e00991",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "14",
+          "vaultToken": "0xA955639C58Dd6303c38B23BafB26F0E86A2c7074",
+          "lpOracle": "0x4305bf019cC2F2656CAbB9d24d01C1270310F65f",
+          "tokens": [
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 191800,
+          "bandUpper": 213200,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "67",
+          "name": "univ4-WBTC-USDC-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x7848e0cbf99079dbb81722e556fffa1401359a187e65d6d1728f9fcc15b4df76",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "15",
+          "vaultToken": "0xc0C4722c67eDB464408A950ae6539471F1d99F58",
+          "lpOracle": "0xBB0631C0e3772FF961eA7889111a3C5b204CA3b4",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "68",
+          "name": "univ4-WBTC-USDC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x7848e0cbf99079dbb81722e556fffa1401359a187e65d6d1728f9fcc15b4df76",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "16",
+          "vaultToken": "0x75069988F8De70C4b848cEC277F944B6dc4e18A3",
+          "lpOracle": "0xFeCbeFD7F9Fc3C39D71597c39a7dFddD4e209992",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 52360,
+          "bandUpper": 73660,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "69",
+          "name": "univ4-WBTC-USDC-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xfe88b4dc2fb1be4075459e5dc1fd5dc82dd28869bb58ca43ec2bd4e94fded5f2",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "17",
+          "vaultToken": "0xc6992326752475d94b71F30413aa02202D4A963F",
+          "lpOracle": "0xDbf4aB41AbFeFC1334380Cdb464BEdb5380819c3",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "70",
+          "name": "univ4-WBTC-USDC-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xfe88b4dc2fb1be4075459e5dc1fd5dc82dd28869bb58ca43ec2bd4e94fded5f2",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "18",
+          "vaultToken": "0x1fF0481D79ad3CC79b9E912CF23C7697dD2c6C61",
+          "lpOracle": "0x4ae2681bFaFE0BF0Dd879f1241644854D05CaC69",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 52320,
+          "bandUpper": 73680,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "71",
+          "name": "univ4-WBTC-USDC-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x11ed5929050d737542b0664e2775fd9f5f41af09a6a772575ab6d366c8765d52",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "19",
+          "vaultToken": "0x090B6594435dF9d72388039241042898AfE04B9c",
+          "lpOracle": "0x3bd3962d2D89B30E7857562eD9Df4e16fF1CB4e9",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "72",
+          "name": "univ4-WBTC-USDC-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x11ed5929050d737542b0664e2775fd9f5f41af09a6a772575ab6d366c8765d52",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "20",
+          "vaultToken": "0x52E033B121Daf14360fC18d904F1ce2dad68Fa4f",
+          "lpOracle": "0x1A39e716E0480eFA17bE79289c20D89C49cad358",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": 52200,
+          "bandUpper": 73800,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "73",
+          "name": "univ4-WBTC-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x379de4f1426d93dd1c9f5a8c9b6766a4c2a1a65ebd9d01d09f3c7e1fe1723b4f",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "21",
+          "vaultToken": "0x0bdDFaAbF8a335c2CCFF8a6Bb5EE8Af6A1AEf709",
+          "lpOracle": "0x31b12B0051455D932ccaf907835c841371f08B60",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "74",
+          "name": "univ4-WBTC-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x379de4f1426d93dd1c9f5a8c9b6766a4c2a1a65ebd9d01d09f3c7e1fe1723b4f",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "22",
+          "vaultToken": "0xEA7d513329b122965eacF1671E27291EC2fA714C",
+          "lpOracle": "0x7D10abDf6cc52d8a7e01713D6aFAD5d1a7561f90",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254840,
+          "bandUpper": 276130,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "75",
+          "name": "univ4-WBTC-WETH-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x9670f5cc955f8b22d166f3824a0d20372ca4f189ad2ec846897a707b5b3c0184",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "23",
+          "vaultToken": "0x0a4547Dc6D473c91725d07AB7A44d6fFabF8b99b",
+          "lpOracle": "0x7C098580DcE78c934bcBFDFa991fBB3B2e0afc17",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "76",
+          "name": "univ4-WBTC-WETH-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x9670f5cc955f8b22d166f3824a0d20372ca4f189ad2ec846897a707b5b3c0184",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "24",
+          "vaultToken": "0x8C8c2F31F9f7deCD79cBe5C10D34BBC2288a6b30",
+          "lpOracle": "0x9b51f430643FE183197bf8B207B8662D3873a188",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254820,
+          "bandUpper": 276180,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "77",
+          "name": "univ4-WBTC-WETH-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x7edcea890d9101e49326fc0db4aebe0ba42622defbbc652fb1ae745bec089391",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "25",
+          "vaultToken": "0xD9B56107afBA2F39446dA7ae2E3632C7AccFad08",
+          "lpOracle": "0x8a3EA9E5A42B9Ece7D2b29E31f863C2Ec65d3382",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "78",
+          "name": "univ4-WBTC-WETH-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x7edcea890d9101e49326fc0db4aebe0ba42622defbbc652fb1ae745bec089391",
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "reserveId": "26",
+          "vaultToken": "0x705B3709fc40090e2762F23846bE5ea8e025dF73",
+          "lpOracle": "0xF1572b8EfB0Ac829f6B1892e2A84eA19CD922Cb6",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 254800,
+          "bandUpper": 276200,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "79",
+          "name": "univ4-LINK-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x0668d80f0cb70ca0c0e2222e24704608798e7213798dac5cf4b16514bab5fe6b",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "3",
+          "vaultToken": "0x39eEb75E03c202CB7cb0294e1f305b5d6301E6c8",
+          "lpOracle": "0x6F41820d0850DfC3112745F4F35340C275922E6E",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "80",
+          "name": "univ4-LINK-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x0668d80f0cb70ca0c0e2222e24704608798e7213798dac5cf4b16514bab5fe6b",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "4",
+          "vaultToken": "0x367B2299Ea3C5f837e147c0749fE429A21CeE704",
+          "lpOracle": "0x19056adafa28d59730DAc36D32614D94b3A6A819",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62780,
+          "bandUpper": -41490,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "81",
+          "name": "univ4-LINK-WETH-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x7e19470075c15ae57a599e6b53ff7299e09301d5ea9795b145f726baa2d1cbfd",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "5",
+          "vaultToken": "0x1e5aDcC9642A82e90f429E656d2719C129bEF7A9",
+          "lpOracle": "0xbF5479E7fb3CbA53B6dE8bFE4B41B004285fC620",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "82",
+          "name": "univ4-LINK-WETH-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x7e19470075c15ae57a599e6b53ff7299e09301d5ea9795b145f726baa2d1cbfd",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "6",
+          "vaultToken": "0x347ABdA19a37A52CBD045e878DFe7702b58838CB",
+          "lpOracle": "0xEE6A3b95A72678ba3a33312662a1fD03Ab9C1ae1",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62820,
+          "bandUpper": -41460,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "83",
+          "name": "univ4-LINK-WETH-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x2e84bc41b2d74dd611e2ed0169875b020cc98804253c60b475b4fc6c46b95acc",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "7",
+          "vaultToken": "0xe9Ae023ab44ED7054f151E27dBdEA39C7064C6c5",
+          "lpOracle": "0xA4Dc47659760f501a9b5514e31eB272dE3aa956b",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "84",
+          "name": "univ4-LINK-WETH-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x2e84bc41b2d74dd611e2ed0169875b020cc98804253c60b475b4fc6c46b95acc",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "8",
+          "vaultToken": "0x163dE1fD9590885E2952b1A08ADae27eed62D8A4",
+          "lpOracle": "0x3A3dA69881C01fa214cA3B0201c5abC9174cE8e4",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -62800,
+          "bandUpper": -41400,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "85",
+          "name": "univ4-LINK-USDC-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xa61f68d2cead41ee33feca303bb245d5c4057809c9ebc4497b44740080042272",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "9",
+          "vaultToken": "0x551C96283d5ed24b8fa795c941Acd66fF4d8530c",
+          "lpOracle": "0xE4d7a7D5eCb5024ab018938129B6317B7A406574",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "86",
+          "name": "univ4-LINK-USDC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xa61f68d2cead41ee33feca303bb245d5c4057809c9ebc4497b44740080042272",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "10",
+          "vaultToken": "0x0772586eFf81FDeF2D2040005BaecdB57fE024d2",
+          "lpOracle": "0x873E33Ad3c31B4De0b264303D420e31600EB196B",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265260,
+          "bandUpper": -243970,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "87",
+          "name": "univ4-LINK-USDC-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x803e6daeaa36751004820840e89ac7516637ed50be37853eceed035641d38d37",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "11",
+          "vaultToken": "0x9A15c61D122892271C39d330a54996891156f0BC",
+          "lpOracle": "0x05c359704Bc0d95C853F980263A75F504962C1D2",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "88",
+          "name": "univ4-LINK-USDC-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x803e6daeaa36751004820840e89ac7516637ed50be37853eceed035641d38d37",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "12",
+          "vaultToken": "0xc40878361c899e9c9431fc5d5a5b71dCbFcB87b2",
+          "lpOracle": "0xf352A601037fF8dDEd7a125d4AaeE2F54bC803D9",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265260,
+          "bandUpper": -243960,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "89",
+          "name": "univ4-LINK-USDC-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x18ea876aecf180a56cb72de5f51b00fbb6ee18f05a55aad474fe4a6cc6ef5bba",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "13",
+          "vaultToken": "0x5114f1119DDD2a3eE655B9Ec79De5Cd298074772",
+          "lpOracle": "0x57f2A191253eA7847912746Ea2aADADa97485c88",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "90",
+          "name": "univ4-LINK-USDC-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x18ea876aecf180a56cb72de5f51b00fbb6ee18f05a55aad474fe4a6cc6ef5bba",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "14",
+          "vaultToken": "0x4312E625996F5E77a82D127f08A2d4249fbD7C35",
+          "lpOracle": "0x350b7022cDA92EDd31D9CfC896eE70417A58e40e",
+          "tokens": [
+            "0x0f20556a8c6489f0024FFf94b0e427e603327BA8",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -265400,
+          "bandUpper": -243800,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "91",
+          "name": "univ4-AAVE-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x62f42494fdb4d4032d891082785aa407e06d404a60915081362ec98c7fff251d",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "15",
+          "vaultToken": "0x205e15aa3A87Ba358F7a1f685DE64643972df1C2",
+          "lpOracle": "0xCED849f9427D31dA8967673A576a8a2E0621EB52",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "92",
+          "name": "univ4-AAVE-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x62f42494fdb4d4032d891082785aa407e06d404a60915081362ec98c7fff251d",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "16",
+          "vaultToken": "0xAca1a27a30fF12721feceEa45298bD752AB957C4",
+          "lpOracle": "0x4B49880f63305b4010E6533E10Fa2C6C30BeD997",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39790,
+          "bandUpper": -18490,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "93",
+          "name": "univ4-AAVE-WETH-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xbb93ba5b0f3fd3b37ba48913714e99eaecc9c4adcbb6be6689ea0e7789264d67",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "17",
+          "vaultToken": "0x53D80d4515F1b8Ac2221258ec4CEAe81d96e3daf",
+          "lpOracle": "0x48967bFfCEE69DEafDd24742A8792f774c1431e9",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "94",
+          "name": "univ4-AAVE-WETH-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xbb93ba5b0f3fd3b37ba48913714e99eaecc9c4adcbb6be6689ea0e7789264d67",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "18",
+          "vaultToken": "0x9963c2dDfc9C874cA3D826879c529474aD069fDA",
+          "lpOracle": "0x808624442776Bb547AB6cc082aE71a973ca83465",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39840,
+          "bandUpper": -18480,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "95",
+          "name": "univ4-AAVE-WETH-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xda986ae9ce52daa209d57cd6fb3ebed7103f8846481351bd5429fa1904c9a223",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "19",
+          "vaultToken": "0xE8Fa2A9cD02D5733C9B06C317235Ff7E4f9A5977",
+          "lpOracle": "0xAF49473B675ECb5AB1E4B8994Df537Ccd7bcbf25",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "96",
+          "name": "univ4-AAVE-WETH-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xda986ae9ce52daa209d57cd6fb3ebed7103f8846481351bd5429fa1904c9a223",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "20",
+          "vaultToken": "0x91154Fa91801DAcE3854D4d39eB66458F3994C22",
+          "lpOracle": "0x4a1D81F8e7c673c98D34627b6468dc6faf6E6789",
+          "tokens": [
+            "0xBA3941fF58CB3949a51003b0c9Fb8Ae5C0010531",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -39800,
+          "bandUpper": -18400,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "97",
+          "name": "univ4-UNI-WETH-500",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x277068539250e21b7b5475fc610228888db45e2bcf4eb34d2907916d86e77bc7",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "21",
+          "vaultToken": "0x50F64ded456e5E5064009BF8466519886A8bf8Ec",
+          "lpOracle": "0xF23b9941380698A3c6CdC02BC374d9F7E33A4Bf4",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887270,
+          "bandUpper": 887270,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "98",
+          "name": "univ4-UNI-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x277068539250e21b7b5475fc610228888db45e2bcf4eb34d2907916d86e77bc7",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "22",
+          "vaultToken": "0x35dAc728Cb9621636Fa695B74BB01554484a5C3a",
+          "lpOracle": "0xaE16419494C3Dfed382970aE44e5eCcE98d0B41B",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69750,
+          "bandUpper": -48460,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "99",
+          "name": "univ4-UNI-WETH-3000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xae0fac2be4f85b6d288a398503af3d619e6b95e2303d6e44b14b3fc484de449a",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "23",
+          "vaultToken": "0x6C104eF108019500Be80aE622d59Cc71CF9fD67B",
+          "lpOracle": "0x8514ce1cff10D531B4e73c269ccaC86d39e8DBCf",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887220,
+          "bandUpper": 887220,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "100",
+          "name": "univ4-UNI-WETH-3000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xae0fac2be4f85b6d288a398503af3d619e6b95e2303d6e44b14b3fc484de449a",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "24",
+          "vaultToken": "0xDc9eb821882708d6b763De43DCe900845C082280",
+          "lpOracle": "0x5721F8385e13E6777b7854979B0fD3953c96A3e5",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69780,
+          "bandUpper": -48420,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "101",
+          "name": "univ4-UNI-WETH-10000",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x4fe75f205ebf80fa4bfb946b52ab3c47596e2b5b0e8dda45b2640de2429e42a2",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "25",
+          "vaultToken": "0x136E25b3570355c1Ffd19fD2104BBa0527a0DB07",
+          "lpOracle": "0xBbeADf606DaE82E6e3D8bc08b9D3D9063C910dEc",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -887200,
+          "bandUpper": 887200,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "102",
+          "name": "univ4-UNI-WETH-10000",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x4fe75f205ebf80fa4bfb946b52ab3c47596e2b5b0e8dda45b2640de2429e42a2",
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "reserveId": "26",
+          "vaultToken": "0x9b2aeD18E63e0139920E3C78ed488379976d3242",
+          "lpOracle": "0xB347b95fF263Ffa277e670148C0eAe4Db6be9008",
+          "tokens": [
+            "0xf3B57c01F7E51FBDf6bbca14Dfe537e551DCafC6",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": -69800,
+          "bandUpper": -48400,
+          "ltvBps": 7600
+        },
+        {
+          "marketId": "103",
+          "name": "univ4-loop-USDC-USDT",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x60aea6167fd01d6f8b60e48fdf07429702d96c4b2d302674abe2885b506418be",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "3",
+          "vaultToken": "0x810B3e57eF752FF79a4bBE8482c80c6746b6FB5a",
+          "lpOracle": "0x093b3173618a3DaF3033F6B4B428AB80Bc272ac2",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "104",
+          "name": "univ4-loop-USDC-USDT",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x60aea6167fd01d6f8b60e48fdf07429702d96c4b2d302674abe2885b506418be",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "4",
+          "vaultToken": "0x402D0e6668e64f76460C5a9add96CB3eF57B8533",
+          "lpOracle": "0x84d80BEefB76B3784066B6CcFCB2650Faa0be7e5",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -10635,
+          "bandUpper": 10649,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "105",
+          "name": "univ4-loop-USDC-DAI",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xd8f289e04c8b471ab22c23efc1c672181e19ba763ccd95f52900124c8d4ae598",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "5",
+          "vaultToken": "0x7f505B34a68fD4f38A23d0097e8223CFFc01F6a2",
+          "lpOracle": "0xF3Dde5b0b8FF53D82706098A51912b0E8Add477F",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "106",
+          "name": "univ4-loop-USDC-DAI",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd8f289e04c8b471ab22c23efc1c672181e19ba763ccd95f52900124c8d4ae598",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "6",
+          "vaultToken": "0xdD2AEB0bb8485Ba6aaaaccc70f7679D8E5d2a018",
+          "lpOracle": "0x53209ebFE44a1F1E6f21AacD061025D4D4f4b78F",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 265683,
+          "bandUpper": 286967,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "107",
+          "name": "univ4-loop-USDC-USDS",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0xd9327fd11211ea349919309ffebba726026492e42ad411d4f89792461dab031c",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "7",
+          "vaultToken": "0xFF317A3018bD78573dD82fc8B1d136959A608Ef9",
+          "lpOracle": "0x33d61E0F06bbC7a4DDb616ca02AF4fB69E3bb0f1",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "108",
+          "name": "univ4-loop-USDC-USDS",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd9327fd11211ea349919309ffebba726026492e42ad411d4f89792461dab031c",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "8",
+          "vaultToken": "0x61a10D7D7651B05238eA4dfF64D94B68658362d3",
+          "lpOracle": "0x1458baBFc2f0F08425aAFab287bA94d2Ce82cE26",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 265679,
+          "bandUpper": 286963,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "109",
+          "name": "univ4-loop-USDC-USDe",
+          "integrationId": 3,
+          "kind": "full-range",
+          "pool": "0x0ec91edd1c79eca9ade8214462ca77e50bea4ed3528a34cfe49c70c6752a7551",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "9",
+          "vaultToken": "0xe5F41b18E2C8045D89B6af3F7E5668698EDf4ee1",
+          "lpOracle": "0xc23DEC628156952E5ceE16dfafdD123067096563",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": -887272,
+          "bandUpper": 887272,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "110",
+          "name": "univ4-loop-USDC-USDe",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x0ec91edd1c79eca9ade8214462ca77e50bea4ed3528a34cfe49c70c6752a7551",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "10",
+          "vaultToken": "0x846899f1467f5A4C3474cA3E543d999e98ef7482",
+          "lpOracle": "0xCF1289bAe466050A5826dBAe333a31798ea07762",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 265689,
+          "bandUpper": 286973,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "97",
+          "name": "uni-USDC-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000018f0d269371e1a492df7fa2f2bebc9e78bdd1ce1",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "31",
+          "vaultToken": "0x6f3526c98481c7a6d3F968d0B71Cd130Adde95Ce",
+          "lpOracle": "0xD740c68AB2968ab7397E6808C2a28E6C6f268817",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -92,
+          "bandUpper": 109,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "98",
+          "name": "uni-DAI-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000008f96169cbce2c4ac7c79af8680b02daa10003c42",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "32",
+          "vaultToken": "0x0677b37584bEa21B360Af535A4e2e4C3988E38F6",
+          "lpOracle": "0xeE691459B83ABc506ae05F1477184A2Ac6E85ee3",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276418,
+          "bandUpper": -276217,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "99",
+          "name": "uni-wstETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000004a27236efb1d0e3c077127e90f21538aaaa0d908",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "15",
+          "vaultToken": "0xe4454731d81EcBE906572087372966328632A9f8",
+          "lpOracle": "0x6166AE0ffd4AdBd703A8d3c2A5532b8778674a9c",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1736,
+          "bandUpper": 2737,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "100",
+          "name": "uni-USDC-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000cce57f971c5d091d2ea8970ced8dc15a479de7d2",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "33",
+          "vaultToken": "0xd36AF772a4C324A69649098De343A5b3e41B0Fbd",
+          "lpOracle": "0x3f1DB03DC8255ef6b6530827a63214E7087470Cb",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -100,
+          "bandUpper": 110,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "101",
+          "name": "uni-USDC-DAI-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000003a25323387af0cd985e721257ed6cbf421b0247d",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "34",
+          "vaultToken": "0x50aD2d62e170f5FA686F7b43f2af827333973C4C",
+          "lpOracle": "0x76dB309251E4f6E513B097424385c0784F54f002",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 276225,
+          "bandUpper": 276426,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "102",
+          "name": "uni-USDC-DAI-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000f5c12bd401ce8707780d605b3fa87f83907519e9",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "35",
+          "vaultToken": "0xDB0ac1c3d581cC39720410875a84003bB2FF6175",
+          "lpOracle": "0x8cD00331253775B1cbf8FD53903BE2890a300910",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 276220,
+          "bandUpper": 276430,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "103",
+          "name": "uni-DAI-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000042c6f7dcaf0f380f280bc8aa310eb49238deb142",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "36",
+          "vaultToken": "0xD4374f8746B5400E535759a271d4aE080fE5adeC",
+          "lpOracle": "0x46629573373C57352B1b83FA448fE3beD81ed2eF",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276420,
+          "bandUpper": -276210,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "104",
+          "name": "uni-USDC-GHO-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000005ead506cb1bd82bf981769576a6ba2d398a55bdb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "37",
+          "vaultToken": "0x5828C4BEbd23a502f3eF655925e432628BC4a294",
+          "lpOracle": "0xd221c7E59B3974480F44021556029e476A0679Cb",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -276427,
+          "bandUpper": -276226,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "105",
+          "name": "uni-USDC-GHO-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000038f46fae33b83f66a049b1c329baca5042e32b19",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "38",
+          "vaultToken": "0xF177b6Eed727C862CC2C04D3BE0315EC3A3052e7",
+          "lpOracle": "0xA1F55653abd0886832587a9fa87E1AC1cdE7e321",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -276430,
+          "bandUpper": -276220,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "106",
+          "name": "uni-GHO-USDT-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000003ad9de844af6e9fd6661cf921e49a6c51bd6faeb",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "39",
+          "vaultToken": "0x6523fE0c6b38443338764c0aD22608c4B08A031E",
+          "lpOracle": "0x88aF99FB6F8ab5d604f5Ed58cdDbd2D81182072E",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276417,
+          "bandUpper": -276216,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "107",
+          "name": "uni-GHO-USDT-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000bc32a29d6f66b7ea5f986868b94abc04c0256c63",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "40",
+          "vaultToken": "0xd188307561e48daeCd53a52A439858e204fe1582",
+          "lpOracle": "0xbe24fAE88898C0db4043686Da187CF5F4964738f",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276420,
+          "bandUpper": -276210,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "108",
+          "name": "uni-USDC-USDS-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000e870ec1a04f028521c00fa6a70c9ec16771d31c8",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "41",
+          "vaultToken": "0x7857349C8175202241C720285F7d0eE476c3F518",
+          "lpOracle": "0x5bEE35Cf57081953AF3C6049ae174859258a07b5",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 276223,
+          "bandUpper": 276424,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "109",
+          "name": "uni-USDC-USDS-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001b3fde4110b3942eab24daeb33178aec7d565f7e",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "42",
+          "vaultToken": "0xf69B35a67d06454a742dE3719E1F9D0344948A5E",
+          "lpOracle": "0xB8563F5AF67B19345f5071e6AA9476272cf6dfD8",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 276220,
+          "bandUpper": 276430,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "110",
+          "name": "uni-USDC-USDe-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000ecf293d6c4def7e791be7de5f4445b1d386a26da",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "43",
+          "vaultToken": "0xF2fA87B378B762a207b1B4963F2376b10d5151d8",
+          "lpOracle": "0x19b15aDeF627536Bb4205bb53dC6001D3cd9d699",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 276232,
+          "bandUpper": 276433,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "111",
+          "name": "uni-USDC-USDe-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000f62a8c80d75a8e654cc8e19a738bbadc8b03d77c",
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "reserveId": "44",
+          "vaultToken": "0x8b951488245ab78B56451A7006D40E758f124475",
+          "lpOracle": "0xe5dc3bA2D5Cf97e13E369C7b5F1cBc8c96dAe8a6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 276230,
+          "bandUpper": 276440,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "112",
+          "name": "uni-wstETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000000e2a3a9bb40c26e36601b81ec8ca3131cae7e7a4",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "16",
+          "vaultToken": "0xb6E858F7401aB0381bcF300D3A3F3e00DBD06AB1",
+          "lpOracle": "0x3Fc42C6220325Ac63ED6d0b3a562BC62Cb50E6AC",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1730,
+          "bandUpper": 2740,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "113",
+          "name": "uni-cbETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000a588b3e48f55b6c481ca1f97c27a6d4b1a2b314c",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "17",
+          "vaultToken": "0x1CB7564344783Ad9aA921633454CC6B0F3254821",
+          "lpOracle": "0xc9dDfAcF8F0CaBcA9D07E690c21fbBefA3eAc1c0",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 856,
+          "bandUpper": 1857,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "114",
+          "name": "uni-cbETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001a4060102137f9607fb83653ce8ecdda1d92c94a",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "18",
+          "vaultToken": "0x7663471589A5dc41E930a4AE76081Db05eD34CdE",
+          "lpOracle": "0xf440C670889DA0E7B877C0d07ebb8b69dFFD5234",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 850,
+          "bandUpper": 1860,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "115",
+          "name": "uni-rETH-WETH-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001d75e81309dcc6020e90791d2a59b6fbb2d24e06",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "19",
+          "vaultToken": "0x636594b81c3cc949BF7a262DF766ab798F6A934e",
+          "lpOracle": "0x60D05503b51EA011370F570770af4F95DA38157d",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1123,
+          "bandUpper": 2124,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "116",
+          "name": "uni-rETH-WETH-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000001c01c44e38ad2839ead8c2e6af4e88ce33eb2dd5",
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "reserveId": "20",
+          "vaultToken": "0x33dF6dD5b5281CB3C830Cd23Fd78C7BeD2A01C96",
+          "lpOracle": "0x7Fc1a3c7DE5c30b08DBcd3Fd7911337A937AE31d",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1120,
+          "bandUpper": 2130,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "111",
+          "name": "univ4-USDC-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x3606b9afe73b557bb0255b1bc869d2938d8944e58a54541184ddd983fec4887b",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "31",
+          "vaultToken": "0x1aAE17B4270DA98533d4F562c0b1766de49C211A",
+          "lpOracle": "0xDD45FF6d3C4Dbc50b99C3C45d92852D3779C8672",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -92,
+          "bandUpper": 109,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "112",
+          "name": "univ4-cbBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xdf3584953be5fdb22564ad9378c45f4ae5aa1bbbb94cbafe14de44d22267b7dc",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "11",
+          "vaultToken": "0xdd5fC64f857362f36dF9B3cb1F897525B826Ee0d",
+          "lpOracle": "0x27f3D948dDDdF8f50dB7c2f1ec7fE8345766D4E7",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -513,
+          "bandUpper": 488,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "113",
+          "name": "univ4-USDC-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x67b66e64d71a65456c3d09473294a463d57f427530ea8c6d20ac637a679ef21d",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "32",
+          "vaultToken": "0xbBc30591a8ca6c89007BEBFE2311Aa07E5F92152",
+          "lpOracle": "0x29d2369198098538128c13711c9E49199f3b68a6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -100,
+          "bandUpper": 110,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "114",
+          "name": "univ4-USDC-DAI-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd17223d5d480adca03d8e8b2dce45ea8cdfeb500c8753c1f68dbf0a57e941bc7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "33",
+          "vaultToken": "0x4e88f9C15b1016478B981fe17e6Cb4Bd0ADC51e4",
+          "lpOracle": "0x4f911A4e39750fe98ff187Ea2E97c61b456e86C6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 276225,
+          "bandUpper": 276426,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "115",
+          "name": "univ4-USDC-DAI-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb992feb305b95c7251a2ac2fc874b341272233a21f42131fb1241274cdf0ceeb",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "34",
+          "vaultToken": "0xE41181E7e0178fb4ccA9e3183a9d5ba241c27fc1",
+          "lpOracle": "0xEb37eA72b09dc9317e463A659C12E8a37bBA0F31",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 276220,
+          "bandUpper": 276430,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "116",
+          "name": "univ4-DAI-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x7604da6db32ab858781e8ca8038ef0ddf0e4f1fde9f742045293c91ae03adc14",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "35",
+          "vaultToken": "0xbF00941f76D6BA8370A87b42D8A87a16338dDc61",
+          "lpOracle": "0x367818cDC746ABecE7BA22120F2520fe2576Ff54",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276418,
+          "bandUpper": -276217,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "117",
+          "name": "univ4-DAI-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x11e281e1bd14debe853afc7169b3a058c9a547ac262ab0874f20b39371cd7a56",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "36",
+          "vaultToken": "0x1803f746eb2B21Da5aA5a2D481E1a330DA50cF2f",
+          "lpOracle": "0xdCD4355648D49B75544cd421E4e79a71059b44C3",
+          "tokens": [
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276420,
+          "bandUpper": -276210,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "118",
+          "name": "univ4-USDC-GHO-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x4a2cb76358678c058558947381082ee958f4c5e065ad85e65e6b295932636b25",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "37",
+          "vaultToken": "0x2965FB4694A383415458b6062a524b9fCB4F8400",
+          "lpOracle": "0xf58101273aC864CFb135e928769142DE6Ed0fE76",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -276427,
+          "bandUpper": -276226,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "119",
+          "name": "univ4-USDC-GHO-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x715bec25adb56e6b428cf6321aad995b9e6dfbf0b3baec38879b50ee5230283a",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "38",
+          "vaultToken": "0x397Ea7742F0B08225997B0f5D9f64b8ECa942662",
+          "lpOracle": "0x8939DF1F9A434B812c8cC2CDAb1381B5CA090AaD",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -276430,
+          "bandUpper": -276220,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "120",
+          "name": "univ4-GHO-USDT-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xf2856b4c67e51138737554b3ffda6009761097805d6387c6c3b8fd38247ca1d4",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "39",
+          "vaultToken": "0x473FBC612363D71848375DBCE11ef6815300bE54",
+          "lpOracle": "0x2F95632A7B9A6e1b6651F0B89804BD7670721650",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276417,
+          "bandUpper": -276216,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "121",
+          "name": "univ4-GHO-USDT-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xe5db8f6464708be6ff32ffeaa6d6a7f079ef068f1713c430e1b54adfcf436a67",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "40",
+          "vaultToken": "0x987eCCde3f3167EF7422F9c2313E404C918B2Def",
+          "lpOracle": "0x34785F44d693dD5E0128782e4bc4513521411B00",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -276420,
+          "bandUpper": -276210,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "122",
+          "name": "univ4-USDC-USDS-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x8bee0d1559e78aa994fffbfbbf5da22c565d9055757d315a4464e4ea7a2839da",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "41",
+          "vaultToken": "0xd2ecA01a716a590fbAe262fD7d70a27681b7BDb5",
+          "lpOracle": "0xB88a58Feb3f53b47a2fF2FDfeB140CCAa76FBC94",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 276223,
+          "bandUpper": 276424,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "123",
+          "name": "univ4-USDC-USDS-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xa0a4f32493ccf4d71a8354253b180eac41e8831fbee3dd412c1e6f50324e0c15",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "42",
+          "vaultToken": "0x72A3A1B7D20823573d7986F9D83bDfC330fd30f6",
+          "lpOracle": "0x7f3CfC7bA74cF01378F5145792593763de0688B7",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 276220,
+          "bandUpper": 276430,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "124",
+          "name": "univ4-USDC-USDe-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x705c5834654d75e1de220198e35e05586f9a3b86a68464959e5a76c985393d6e",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "43",
+          "vaultToken": "0x4Af2F1a25B1b2dB7f25dED83A8a00076cA954C17",
+          "lpOracle": "0x28a8e0F6E6A4483bE69996a5597ec34d92bbDCe6",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 276232,
+          "bandUpper": 276433,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "125",
+          "name": "univ4-USDC-USDe-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb421fdb0cb38a12a40b8b5ddf3df48bf544375f61cab4b4c6ed4c141d400fab7",
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "reserveId": "44",
+          "vaultToken": "0x0d39D082E96D39CFBaA0B809C7b496cC8e95A6fA",
+          "lpOracle": "0x49596F29E742e40dcbAb0172C178D5FbFA30B66a",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 276230,
+          "bandUpper": 276440,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "126",
+          "name": "univ4-cbBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x38e29beda90fb762d04c09a8df0f28051235bb909ee82d72869f4ea87c7d8787",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "12",
+          "vaultToken": "0xa7c138B5d62e662E85ebe934fFA974c24eA8c208",
+          "lpOracle": "0xe50c729A854bB3C18b90905509814e152118Df91",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -520,
+          "bandUpper": 490,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "127",
+          "name": "univ4-tBTC-WBTC-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xdb359af399530851956ea2c4da2f66a3d64dd5bc178dc89ff9a1af276439af9d",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "13",
+          "vaultToken": "0x1E18209def3538451e4DBAB6cdF0b15980De96a4",
+          "lpOracle": "0xB946ac54dd96FC71188ec8be73b7c7109811525a",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 229757,
+          "bandUpper": 230758,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "128",
+          "name": "univ4-tBTC-WBTC-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xb85480a2f09e6558bba446b2771b27f67b7e873fff11c4a216a397f4d5334219",
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "reserveId": "14",
+          "vaultToken": "0x6F1CE42cef6f97dB114A86aF54348EBb98b03a9A",
+          "lpOracle": "0xCb36e3E146e2358cA71f1bBEd6523Dcb3C796381",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 229750,
+          "bandUpper": 230760,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "129",
+          "name": "univ4-loop-USDC-GHO",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xab7c6f84f725130389bc9f489460021af6187e29bd54f98219081359814b3a73",
+          "spoke": "0x13C7ece7D3999119db65eE0696CffF48B724AB7C",
+          "reserveId": "5",
+          "vaultToken": "0x5D02e3E92dCBf5C816608F464F3a7946C1E3C77d",
+          "lpOracle": "0xe66cf3e2006bCC9cB3208a0bde41654f2A55aD92",
+          "tokens": [
+            "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0"
+          ],
+          "bandLower": -276427,
+          "bandUpper": -276226,
+          "ltvBps": 7500
+        },
+        {
+          "marketId": "117",
+          "name": "uni-cbBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000606d6b62098145744ee111f8c6ca49c87b0b8e1a",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "11",
+          "vaultToken": "0x8c0EA23e484495c50ef2c97908c2e01458790B0f",
+          "lpOracle": "0xE79567CeEF30DA342cD9542D1C4B81dAc5bAf27F",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -513,
+          "bandUpper": 488,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "118",
+          "name": "uni-cbBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x000000000000000000000000408eb08c1ab58cdaaaa09fde27774596e7eaa04e",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "12",
+          "vaultToken": "0x337F58B5dE9483Cde9cA0055B220D9bC49604f4e",
+          "lpOracle": "0x8b879207f0D9E616df26084310d66B8bA56D079d",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x3334Bc384D09D18102846d6566F8589aD1460703"
+          ],
+          "bandLower": -520,
+          "bandUpper": 490,
+          "ltvBps": 8400
+        },
+        {
+          "marketId": "119",
+          "name": "uni-tBTC-WBTC-100",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x00000000000000000000000072c6963d0a8f4bd885df2f69a94e383d62c94b0d",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "13",
+          "vaultToken": "0x9BDb903Bd22F3DBA002bc4143CC7cdc1fBc29770",
+          "lpOracle": "0xB736C7B7dba53EDE35Ae5100689adafF26766021",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 229757,
+          "bandUpper": 230758,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "120",
+          "name": "uni-tBTC-WBTC-500",
+          "integrationId": 1,
+          "kind": "custom-range",
+          "pool": "0x0000000000000000000000002a013b92f01477555d1755d8929e8e4719e41a1f",
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "reserveId": "14",
+          "vaultToken": "0x1a9a97E51dF118E30c49bDD3A955d16Fe070C7AA",
+          "lpOracle": "0x1e917eAd4747E28F22266ED0865C97C8a0DE979A",
+          "tokens": [
+            "0x0Aa7Da3c814dec5e4414c641241393Ff084423FA",
+            "0x31E62821cf96e227C57407CC49aebf05721E7293"
+          ],
+          "bandLower": 229750,
+          "bandUpper": 230760,
+          "ltvBps": 8000
+        },
+        {
+          "marketId": "130",
+          "name": "univ4-wstETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x938f1d8a4c4c3560c33c5ec35c1855da81e7b09ea4ec4b84c728b46ab7e2177c",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "15",
+          "vaultToken": "0xdc2ea007c2A19527c888b40d28140Eb899492C83",
+          "lpOracle": "0x775784A5eA39A2116AAE4a3431f1581F4E5318Aa",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1736,
+          "bandUpper": 2737,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "131",
+          "name": "univ4-wstETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xde51fecbf696e6ad1c87522cc2d9e26cc97754a89a2a35902e12ad960a4dd4ba",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "16",
+          "vaultToken": "0x63C96c1a4d22D4a40d271DA818E5A0A03Fde4c14",
+          "lpOracle": "0xe0b822f252D64EF9ab3DD60FE43D8F32aB816EEd",
+          "tokens": [
+            "0x26ccBcD4111345735a914D143D23c1bcC3252F48",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1730,
+          "bandUpper": 2740,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "132",
+          "name": "univ4-cbETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x4ded633ff6cf4405c71a8e32de717113f7ebbc7e7a541f0010d566ee9d66fdc0",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "17",
+          "vaultToken": "0x2337D3CD158a3681F36F52DbBc10ea38F633D48B",
+          "lpOracle": "0x67484078Ae1B43a57f9bB1382E5ABE4a498B9Ad1",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 856,
+          "bandUpper": 1857,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "133",
+          "name": "univ4-cbETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x847dae48c4cc618e79ddd3847c997c7175daedd1056239848c605eaca276f577",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "18",
+          "vaultToken": "0x51eb820EFBE7f4d58d7f39CE0dAc77Ab04A31776",
+          "lpOracle": "0xce8c2123709e881ee3C51e1b8eB8b18727b2f893",
+          "tokens": [
+            "0xc5EC9872Bb9786590a4e3309A97d8fE67053263C",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 850,
+          "bandUpper": 1860,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "134",
+          "name": "univ4-rETH-WETH-100",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x506a5ec9a49a5e5a25a7c1b1b07feb0fb093e18331286852ab2462d5ec49ef7f",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "19",
+          "vaultToken": "0x6FF38a585323069E5418DA052030148b2fae5dFf",
+          "lpOracle": "0x237bCe827900B9b78BdBA78eE0550aD11Baa0edD",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1123,
+          "bandUpper": 2124,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "135",
+          "name": "univ4-rETH-WETH-500",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x9f43e0ee66cd1fbae175fc61429f37ed95108a7f61fdfb6b0b9f4d425511456a",
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "reserveId": "20",
+          "vaultToken": "0xfE060f78097D46ca2437fb2FB394C33fBc5D9262",
+          "lpOracle": "0x9C3D1C0024D2D63f9691514454F1A8795f9B3430",
+          "tokens": [
+            "0x6Da15168d2bA21712C2F8d907d61E56b6f056799",
+            "0xf81F26570EeDE0f4586B720F95dA6ea3F12bA613"
+          ],
+          "bandLower": 1120,
+          "bandUpper": 2130,
+          "ltvBps": 8500
+        },
+        {
+          "marketId": "136",
+          "name": "univ4-loop-USDC-USDT",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x60aea6167fd01d6f8b60e48fdf07429702d96c4b2d302674abe2885b506418be",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "11",
+          "vaultToken": "0xBC3d2645fb0c0662Ff14081f970bE4Ab984724f6",
+          "lpOracle": "0x0186A131d2506749803AdE42135A2ac698ae0f74",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xF658d36A34FDb8614CF1CBbC8be5628972612c65"
+          ],
+          "bandLower": -92,
+          "bandUpper": 109,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "137",
+          "name": "univ4-loop-USDC-DAI",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd8f289e04c8b471ab22c23efc1c672181e19ba763ccd95f52900124c8d4ae598",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "12",
+          "vaultToken": "0xEFC94FBb3D7fd17f92790C09E5A90B2203443d2F",
+          "lpOracle": "0xdC70cdb59D024b35Ef2ec900Ff039b826d8e7f23",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xA433F7fE5C4Def3Fe341d65fe35cc8cFA49DedA3"
+          ],
+          "bandLower": 276225,
+          "bandUpper": 276426,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "138",
+          "name": "univ4-loop-USDC-USDS",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0xd9327fd11211ea349919309ffebba726026492e42ad411d4f89792461dab031c",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "13",
+          "vaultToken": "0x73Ae287Af17715D5D7B30DA817B260965Ec6F4a2",
+          "lpOracle": "0x42b70606C433a797E6d0234E62248219A4AdC279",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0x86f7daF0166a8cf5e9D1b85059c6948f336EE09c"
+          ],
+          "bandLower": 276223,
+          "bandUpper": 276424,
+          "ltvBps": 9000
+        },
+        {
+          "marketId": "139",
+          "name": "univ4-loop-USDC-USDe",
+          "integrationId": 3,
+          "kind": "custom-range",
+          "pool": "0x0ec91edd1c79eca9ade8214462ca77e50bea4ed3528a34cfe49c70c6752a7551",
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "reserveId": "14",
+          "vaultToken": "0xe0c1F1c2F0109eC23651A2b54A1e4128175272fE",
+          "lpOracle": "0xF7a18e3841C6f3e373B5305be6B1FD7387d5ec51",
+          "tokens": [
+            "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+            "0xd27D3f8624A2434133c5Ccc0a49451763E59293E"
+          ],
+          "bandLower": 276232,
+          "bandUpper": 276433,
+          "ltvBps": 9000
+        }
+      ],
+      "debtReserves": [
+        {
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x8bC7850606634E5531671518f4C4Ef77FA618C85",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0xf024020125e24161d0163B58bF1077C7b6C5296F",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x13C7ece7D3999119db65eE0696CffF48B724AB7C",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x48B8944fBD0226658c1Fea999c8952b3C966543D",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x0b0842E05Ae68b88d1F5cfa9454F83a4B291865A",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x0b0842E05Ae68b88d1F5cfa9454F83a4B291865A",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0xF8710b598106060551c2694876a87Cc6d1dAbc87",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "debtReserveId": "0",
+          "asset": "0x149f8a3503e1F2E431324e457aE3003354BE365F",
+          "decimals": 18,
+          "isGho": true
+        },
+        {
+          "spoke": "0x8B4dc61070c61329425649C32668fDe7815cC349",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        },
+        {
+          "spoke": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783",
+          "debtReserveId": "1",
+          "asset": "0x8568AB70011E5fFeC977259dB83aa249E48412A0",
+          "decimals": 6,
+          "isGho": false
+        }
+      ],
+      "aave": {
+        "hubs": [
+          {
+            "label": "ethereum",
+            "tier": 3,
+            "address": "0x12A18a54AB0d2FFB2Fc653102453238f55423Fd6"
+          }
+        ],
+        "borrowSpokes": [
+          {
+            "label": "uniV2Volatile",
+            "address": "0xfFd869334D26658Fea66dED6c3Fa31E63eBB2C8E"
+          },
+          {
+            "label": "uniV3Stable",
+            "address": "0x96CF5c8e409482EA4a5B64F31ec4f6c200A8888e"
+          },
+          {
+            "label": "uniV3BlueChip",
+            "address": "0x13fFd1A974875192018ce92F63E3D03cC12e5D72"
+          },
+          {
+            "label": "uniV3CorrelatedEth",
+            "address": "0xE3CbCEE6A63903Fd2f90933FF244298D639c529e"
+          },
+          {
+            "label": "uniV3GovDefi",
+            "address": "0x8bC7850606634E5531671518f4C4Ef77FA618C85"
+          },
+          {
+            "label": "uniV4Stable",
+            "address": "0xf024020125e24161d0163B58bF1077C7b6C5296F"
+          },
+          {
+            "label": "uniV4CorrelatedBtc",
+            "address": "0x1a883F3B920d8307179bD876a2eA08f62a4a6cC6"
+          },
+          {
+            "label": "uniV4LoopStable",
+            "address": "0x13C7ece7D3999119db65eE0696CffF48B724AB7C"
+          },
+          {
+            "label": "uniV4LoopBlueChip",
+            "address": "0x93585f4ABb797bfcE7F6c7427cd0f7c34C0C3199"
+          },
+          {
+            "label": "uniV2Stable",
+            "address": "0x48B8944fBD0226658c1Fea999c8952b3C966543D"
+          },
+          {
+            "label": "uniV2CorrelatedEth",
+            "address": "0x7b1CE1FCbCbaDC581c7477c54d28606Fbcb24874"
+          },
+          {
+            "label": "uniV2CorrelatedBtc",
+            "address": "0x0b0842E05Ae68b88d1F5cfa9454F83a4B291865A"
+          },
+          {
+            "label": "uniV2GovDefi",
+            "address": "0x113F30a0179A875B8AE99e1972653bCa0b8769BD"
+          },
+          {
+            "label": "uniV3CorrelatedBtc",
+            "address": "0x28DaBF36d6a5409e76b16bF515E9E210cfb58D0B"
+          },
+          {
+            "label": "uniV4CorrelatedEth",
+            "address": "0x8c19Ae9bC4c3f6773a1f66A5745BCe2b13B00a5E"
+          },
+          {
+            "label": "uniV4BlueChip",
+            "address": "0xF8710b598106060551c2694876a87Cc6d1dAbc87"
+          },
+          {
+            "label": "uniV4GovDefi",
+            "address": "0x8B4dc61070c61329425649C32668fDe7815cC349"
+          },
+          {
+            "label": "uniV4LoopSmart",
+            "address": "0x31Ad15eCe1B0245EC3de3E6786c87DD675da6783"
+          }
+        ],
+        "lendSpokes": [
+          {
+            "label": "lendEthereum",
+            "address": "0xEb41C94bb19acA616a1aDac19Ee6f0b3fB15b36a"
+          }
+        ],
+        "v3Pool": "0xcc2539DD7e985c7543B5BA2C174f838eDBC4d823"
+      }
+    }
+  },
+} as const satisfies Readonly<Record<number, Readonly<Record<string, AvanaAddresses>>>>;
 
 /** The newest verified release of each chain. */
-export const LATEST_RELEASE = {} as const satisfies Readonly<Record<number, string>>;
+export const LATEST_RELEASE = {
+  11155111: "v0.1.0-sepolia.4",
+} as const satisfies Readonly<Record<number, string>>;
