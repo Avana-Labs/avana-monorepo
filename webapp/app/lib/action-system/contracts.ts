@@ -140,6 +140,8 @@ export type ActionSuccessUi = {
     amountLabel: string
     rateLabel: string
     rateValue: string
+    /** The green "+X%" the review showed under that rate (a market's risk premium), so the receipt says the same. */
+    ratePremium?: string
     marketValue: string
     /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana fee" row. */
     platformFeeUsd?: number

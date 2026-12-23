@@ -57,8 +57,8 @@ describe("F3: an LP's value and the fee's token", () => {
       { intent: { id: "p" }, allowed: true, before: snapshot(0n), after: snapshot(4_000_000_000n), validationErrors: [], warnings: [] } as never,
       { ...supplyOptions, amountUsd: 4_000, lpFeeHoldings: [{ assetId: "usdc", amount: 25_000 }] },
     )
-    // What leaves the wallet: the LP and the fee's 4 USDC (the ledger's −4 USDC).
-    expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00) + 4.00 USDC")
+    // The LP alone: the fee's 4 USDC is on its own row, never said twice.
+    expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")
     expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
   })
 

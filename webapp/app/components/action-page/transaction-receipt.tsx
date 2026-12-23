@@ -43,6 +43,8 @@ export type TransactionReceiptData = {
   amountUsd?: number | null
   rateLabel?: string | null
   rateValue?: string | null
+  /** The green "+X%" risk premium the review showed under the rate; a row right under the rate, as on Review. */
+  ratePremium?: string | null
   marketValue?: string | null
   quoteId?: string | null
   /** Raw USD network fee; rendered as a currency-reactive "Avana fee" row when present. */
@@ -166,6 +168,14 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
     )
   ) : null
 
+  // The review's green "Risk premium +X%" row under the rate, the same on the receipt (Sandbox run 23 Dec, 18 and 29).
+  const premiumRow = data.ratePremium ? (
+    <ActionInfoRow
+      label="Risk premium"
+      value={<span className="text-emerald-500">{data.ratePremium}</span>}
+    />
+  ) : null
+
   return (
     <div data-testid="transaction-receipt" data-status={data.tone ?? "confirmed"} className={cn("space-y-4", className)}>
       <ActionCard
@@ -249,7 +259,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
             {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+              <>
+                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+                {premiumRow}
+              </>
             ) : null}
             {data.compact
               ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
@@ -258,7 +271,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <>
             {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
             {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+              <>
+                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+                {premiumRow}
+              </>
             ) : null}
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
             {data.networkCostLabel ? (

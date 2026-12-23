@@ -450,7 +450,9 @@ export function ActionConfigureStage({
       : restingCostRows
     : claimSummary
       ? claimSummaryRows(summaryPreview)
-      : withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false } : {}), restingCostRows)
+      : // A blocked action sends nothing, so it charges nothing: its line reads the resting $0.00 fee, never the fee of
+        // an amount it refuses (Sandbox run 23 Dec, item 32: "Repay debt first" over "Avana fee $8.08"). Both networks.
+        withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: false } : {}), restingCostRows)
   const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (

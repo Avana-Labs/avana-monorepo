@@ -669,6 +669,10 @@ export function mapBorrowSuccessToActionUi(options: {
 }): ActionSuccessUi {
   const healthFactor = options.metrics.find((row) => row.id === "hf" || row.id === "health-factor")
   const health = healthFactor?.after ?? healthFactor?.value
+  // The review's risk premium under the rate (Deposit, Borrow, Loop), on the receipt too: the receipt never shows a
+  // rate without the "+X%" the review added to it (Sandbox run 23 Dec, items 18 and 29). One builder for both networks.
+  const premiumRow = options.metrics.find((row) => row.id === "risk-premium" || row.id === "loop-risk-premium")
+  const ratePremium = options.preview?.rateValue?.trim() ? (premiumRow?.after ?? premiumRow?.value)?.trim() : undefined
   return {
     ...(health && health !== "∞" && health !== "—"
       ? { receiptRows: [{ id: "hf", label: "Health factor", value: health }] }
@@ -689,6 +693,7 @@ export function mapBorrowSuccessToActionUi(options: {
           amountLabel: options.preview.amountLabel,
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
+          ...(ratePremium ? { ratePremium } : {}),
           marketValue: options.preview.marketValue,
           // The review's own fee and wallet rows, so the two cannot disagree.
           platformFeeUsd:
