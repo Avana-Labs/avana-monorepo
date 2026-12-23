@@ -12,7 +12,8 @@ import { getSessionWallet } from "./walletAuth"
  * lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. They never
  * sign or send anything.
  */
-export const MAX_CHECKINS = 20
+// No cap on how many check-ins a wallet keeps (Josue, 23 Dec 2026: Ask AI's only limit is 50 messages a day); the cron
+// pages through them.
 const REFIRE_MS = 6 * 60 * 60 * 1000
 
 const kind = v.union(v.literal("price"), v.literal("health"), v.literal("rate"))
@@ -68,8 +69,6 @@ export async function createCheckin(
   input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number },
 ) {
   const owner = wallet.toLowerCase()
-  const existing = await ctx.db.query("askAICheckins").withIndex("by_wallet", (q) => q.eq("wallet", owner)).take(MAX_CHECKINS + 1)
-  if (existing.length >= MAX_CHECKINS) return { ok: false as const, message: `You can keep up to ${MAX_CHECKINS} check-ins.` }
   if (!Number.isFinite(input.threshold)) return { ok: false as const, message: "That threshold is not a number." }
   if (input.kind !== "health" && !input.symbol) return { ok: false as const, message: "Name the token to watch." }
   const doc = {
@@ -86,7 +85,7 @@ export async function createCheckin(
 }
 
 const listFor = async (ctx: Pick<QueryCtx, "db">, wallet: string) =>
-  (await ctx.db.query("askAICheckins").withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase())).take(MAX_CHECKINS)).map((c) => ({
+  (await ctx.db.query("askAICheckins").withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase())).collect()).map((c) => ({
     id: c._id,
     kind: c.kind,
     symbol: c.symbol,

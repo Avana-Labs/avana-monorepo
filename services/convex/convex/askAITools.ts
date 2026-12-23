@@ -20,6 +20,10 @@ import {
   sandboxSimulationUnavailable,
   sandboxStress,
   withoutChainMarkets,
+  positionsLoadingAnswer,
+  positionsStillLoading,
+  localTimeLabel,
+  ACTIVITY_TIME_NOTE,
   MARKET_ROWS_MAX,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
@@ -97,6 +101,9 @@ async function walletReadForTurn(
   fromSandbox: (snapshot: SandboxSnapshot, prompt: string) => WalletToolAnswer,
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
+  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (23 Dec
+  // review: a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
+  if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return positionsLoadingAnswer(turn.sandboxSnapshot)
   if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot, turn.prompt)
   if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
   const onchain = await chainSnapshot(ctx, turn.wallet)
@@ -113,10 +120,18 @@ export const activityForTurn = internalQuery({
   handler: async (ctx, { turnId, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
-    // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead.
-    if (shot && !(shot.source === "wallet" && !shot.activity?.length && turn.wallet)) return sandboxActivity(shot, limit)
+    // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead, unless
+    // the tab is still reading it (then an older indexed row is never given as the latest).
+    const tabStillReading = shot ? positionsStillLoading(shot) || (shot.notReadYet ?? []).some((part) => /activity/i.test(part)) : false
+    if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet))) return sandboxActivity(shot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
-    return { dataSource: "onchain", rows: await chainActivity(ctx, turn.wallet, limit) }
+    const rows = await chainActivity(ctx, turn.wallet, limit)
+    // Times as the user's app shows them, in their own zone (23 Dec review: "6:27 AM UTC" where the app read 1:27 AM).
+    return {
+      dataSource: "onchain",
+      timeNote: ACTIVITY_TIME_NOTE,
+      rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, shot?.timeZone) ?? row.at })),
+    }
   },
 })
 
@@ -523,8 +538,10 @@ export const loopMarketsForTurn = internalQuery({
  */
 export const actionTargetsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
-  handler: async (ctx, { turnId }): Promise<{ snapshot: SandboxSnapshot | null; wallet: boolean }> => {
+  handler: async (ctx, { turnId }): Promise<{ snapshot: SandboxSnapshot | null; wallet: boolean; loading?: true }> => {
     const turn = await readRunningTurn(ctx, turnId)
+    // Still loading: no card is opened on a part of the positions, and none is said to be missing.
+    if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return { snapshot: null, wallet: Boolean(turn.wallet), loading: true }
     if (turn.sandboxSnapshot) return { snapshot: turn.sandboxSnapshot, wallet: Boolean(turn.wallet) }
     if (!turn.wallet) return { snapshot: null, wallet: false }
     return { snapshot: (await chainSnapshot(ctx, turn.wallet)) ?? null, wallet: true }

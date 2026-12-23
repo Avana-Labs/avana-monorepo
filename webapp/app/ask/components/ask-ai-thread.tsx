@@ -11,7 +11,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowUp, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { Archive, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent } from "react"
@@ -29,6 +29,7 @@ import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
+import { AskAIPausedNote } from "./ask-ai-paused-note"
 import { FeedbackDialog } from "@/components/elements/feedback-dialog"
 import {
   Composer as ElementComposer,
@@ -63,13 +64,29 @@ const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing 
 export const ASK_AI_ERROR_COPY: Record<string, string> = {
   ASK_AI_GENERATION_FAILED: "Avana couldn't finish this answer. Please try again.",
   ASK_AI_ATTACHMENT_FAILED: "We couldn't read that attachment. Remove it and try again.",
-  ASK_AI_RATE_LIMITED: "You're sending messages too quickly. Wait a moment, then try again.",
+  // A file Ask AI does not take, or over 50 MB (the server's own words name which).
+  ASK_AI_ATTACHMENT_REFUSED: "File type not supported",
+  // Ask AI's one limit, 50 messages a day per person (the server's own words name the number).
+  ASK_AI_RATE_LIMITED:
+    "You've used today's Ask AI messages. Your chats stay open to read, and you can send again after the daily reset.",
   ASK_AI_UNAVAILABLE: "Ask AI is temporarily unavailable. Please try again shortly.",
   ASK_AI_NOT_CONFIGURED: "Ask AI is not set up on this server yet: its AI model key is missing. Contact Avana Support.",
+  ASK_AI_PAUSED:
+    "Ask AI is paused for this session because of unusually fast activity. Everything else in Avana works as normal.",
 }
 export const FALLBACK_ASK_AI_ERROR = "Something went wrong generating this answer. Please try again."
 
-export type FriendlyAskAIError = { code?: string; message: string }
+/** `pausedUntil`: when the bot guard's pause ends (ASK_AI_PAUSED only). */
+export type FriendlyAskAIError = { code?: string; message: string; pausedUntil?: number }
+
+/** The end of the bot guard's pause an error carries, or null when it is not ASK_AI_PAUSED. */
+export function askAIPausedUntil(rawError: unknown): number | null {
+  if (!rawError || typeof rawError !== "object") return null
+  const err = rawError as { code?: unknown; pausedUntil?: unknown }
+  return err.code === "ASK_AI_PAUSED" && typeof err.pausedUntil === "number" && Number.isFinite(err.pausedUntil)
+    ? err.pausedUntil
+    : null
+}
 
 /** A message over the server's limit (`ASK_AI_CONFIG.maxInputCharacters`, counted as the server counts it: trimmed). */
 export function isOverAskAILimit(prompt: string): boolean {
@@ -88,6 +105,8 @@ export function toFriendlyAskAIError(error: unknown): FriendlyAskAIError {
       typeof record.message === "string" && record.message.trim()
         ? record.message
         : ((code ? ASK_AI_ERROR_COPY[code] : undefined) ?? FALLBACK_ASK_AI_ERROR)
+    const pausedUntil = askAIPausedUntil(data)
+    if (code && pausedUntil !== null) return { code, message, pausedUntil }
     return code ? { code, message } : { message }
   }
   return { message: FALLBACK_ASK_AI_ERROR }
@@ -155,6 +174,19 @@ export function userMessageImages(message: ThreadMessage): string[] {
   return Array.isArray(images) ? images.filter((url): url is string => typeof url === "string" && url.length > 0) : []
 }
 
+/** A file sent with a question that is not an image (a PDF, a document, text…), shown as a chip with its name. */
+export type AskAIFileChip = { url: string; name: string }
+
+/** The files a user message carries (`metadata.custom.files`, set by the page client). */
+export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
+  const files = (message.metadata?.custom as { files?: unknown } | undefined)?.files
+  if (!Array.isArray(files)) return []
+  return files.flatMap((file) => {
+    const { url, name } = (file && typeof file === "object" ? file : {}) as { url?: unknown; name?: unknown }
+    return typeof url === "string" && url.length > 0 ? [{ url, name: typeof name === "string" && name ? name : "File" }] : []
+  })
+}
+
 function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const { t } = useTranslation()
   const text = message.content
@@ -162,8 +194,28 @@ function DirectUserMessage({ message }: { message: ThreadMessage }) {
     .map((part) => part.text)
     .join("\n")
   const images = userMessageImages(message)
+  const files = userMessageFiles(message)
   return (
     <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col px-2 py-2 text-[15px] leading-6 tracking-normal">
+      {files.length ? (
+        <div className="mb-1.5 ml-auto flex max-w-[min(80%,32rem)] flex-wrap justify-end gap-1.5" data-testid="ask-ai-user-files">
+          {files.map((file, index) => (
+            <a
+              key={`${index}-${file.url}`}
+              href={file.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${t("Open file")}: ${file.name}`}
+              className="flex h-14 w-44 items-center gap-2 overflow-hidden rounded-xl border border-border/60 bg-muted px-3 transition hover:bg-muted/70"
+            >
+              <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 truncate text-xs leading-4 text-foreground" title={file.name}>
+                {file.name}
+              </span>
+            </a>
+          ))}
+        </div>
+      ) : null}
       {images.length ? (
         <div className="mb-1.5 ml-auto flex max-w-[min(80%,32rem)] flex-wrap justify-end gap-1.5" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
@@ -325,6 +377,8 @@ function DirectAssistantMessage({
   const complete = status?.type === "complete"
   const failed = status?.type === "incomplete"
   const errorValue = failed && status && "error" in status ? status.error : undefined
+  // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
+  const pausedUntil = askAIPausedUntil(errorValue)
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = message.content.filter(isRenderableAssistantPart)
   return (
@@ -350,7 +404,9 @@ function DirectAssistantMessage({
             />
           ))
         )}
-        {failed ? (
+        {failed && pausedUntil !== null ? (
+          <AskAIPausedNote until={pausedUntil} />
+        ) : failed ? (
           <ErrorState
             title="The response stopped"
             detail={resolveAskAIErrorDetail(errorValue)}
@@ -478,8 +534,8 @@ export function Composer({
   // Send waits for the images still uploading, and for a failed one to be taken out.
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
-  // The server takes up to 2,000 characters. Typing stops there (`maxLength`), but dictation or a script can go past it:
-  // such a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: six "Server Error" lines).
+  // No length limit a person meets (the 2,000 cap went, Josue 23 Dec 2026). Past the storage bound (100,000 characters,
+  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: "Server Error" lines).
   const tooLong = isOverAskAILimit(value)
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
   // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
@@ -599,11 +655,12 @@ export function Composer({
                       formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }),
                     )
                   : t("Your chats reset tomorrow")
-                : attachments.drafts.length
+                : attachments.drafts.some((draft) => draft.kind === "file")
+                  ? t("Ask about your file…")
+                  : attachments.drafts.length
                   ? t("Ask about your image…")
                   : t("Ask Avana about markets, your positions, or how it works…")
             }
-            maxLength={ASK_AI_CONFIG.maxInputCharacters}
             rows={1}
             disabled={disabled}
             enterKeyHint="send"

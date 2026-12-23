@@ -23,12 +23,12 @@ const tokens = (value: unknown) => {
 const bool = (value: unknown) => (value === true ? "Met" : value === false ? "Not met" : "Unavailable")
 
 const metricNames: Record<string, string> = {
-  suppliedUsd: "Supplied",
+  suppliedUsd: "Deposits",
   borrowedUsd: "Borrowed",
-  supplyCapUsd: "Supply cap",
+  supplyCapUsd: "Deposit cap",
   borrowCapUsd: "Borrow cap",
   utilizationPct: "Utilization",
-  totalSuppliedUsd: "Supplied",
+  totalSuppliedUsd: "Deposits",
   totalCollateralUsd: "Collateral",
   totalDebtUsd: "Debt",
   netWorthUsd: "Net worth",
@@ -36,7 +36,7 @@ const metricNames: Record<string, string> = {
   healthFactor: "Health factor",
   lowestHealthFactor: "Lowest health factor",
   totalBorrowsUsd: "Borrows",
-  totalSupplyBalanceUsd: "Supply balance",
+  totalSupplyBalanceUsd: "Deposit balance",
   totalBorrowBalanceUsd: "Borrow balance",
   collateralValueUsd: "Collateral",
   debtValueUsd: "Debt",
@@ -100,14 +100,14 @@ export function buildAaveCard(
       metrics: [
         { label: "Market", value: aavePlainText(data.marketName ?? data.spoke, 100) || "Aave" },
         { label: "Chain", value: number(data.chainId) },
-        { label: "Supply APY", value: pct(data.supplyApyPct) },
+        { label: "Deposit APY", value: pct(data.supplyApyPct) },
         { label: "Borrow APY", value: pct(data.borrowApyPct) },
         { label: "Max LTV", value: pct(data.maxLtvPct) },
         {
           label: data.collateralFactorPct !== undefined ? "Collateral factor (v4)" : "Liquidation threshold",
           value: pct(data.liquidationThresholdPct ?? data.collateralFactorPct),
         },
-        { label: "Supply cap (tokens)", value: tokens(aaveObject(data.supplyCap).value ?? data.supplyCap) },
+        { label: "Deposit cap (tokens)", value: tokens(aaveObject(data.supplyCap).value ?? data.supplyCap) },
         { label: "Borrow cap (tokens)", value: tokens(aaveObject(data.borrowCap).value ?? data.borrowCap) },
         {
           label: data.liquidityFeePct !== undefined ? "Liquidity fee (v4)" : "Reserve factor",

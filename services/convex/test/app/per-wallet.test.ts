@@ -7,7 +7,7 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
 import { hmacHex } from "../../convex/lib/keeperHealth"
@@ -141,6 +141,32 @@ describe("askAI.claimGuestThreads", () => {
     // The guest no longer reaches the thread; a repeat claim moves nothing.
     await expect(t.withIdentity({ subject: GUEST }).query(api.askAI.turnQueue, { threadId })).rejects.toThrow("Thread not found")
     expect(await asA.mutation(api.askAI.claimGuestThreads, { guestSubject: GUEST, expiresAt, proof })).toEqual({ moved: 0, done: true })
+  })
+
+  test("a guest's messages today count toward the wallet's day once it connects, and a repeat claim counts none twice", async () => {
+    vi.stubEnv("ASK_AI_CLAIM_SECRET", SECRET)
+    // The answers are held: each queued turn would run on a timer, fail with no model here and refund its message,
+    // so how many were still counted at the claim depended on the machine's speed (a flaky full run, 23 Dec).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const t = harness()
+    const guest = t.withIdentity({ subject: GUEST })
+    const thread = await guest.mutation(api.askAI.create, {})
+    for (const [index, prompt] of ["What is a Loop?", "What is Earn?", "What is Umbrella?"].entries())
+      await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt, clientRequestId: `guest-count-${index}` })
+    expect((await guest.query(api.askAI.quota, {})).used).toBe(3)
+    const asA = t.withIdentity({ subject: A })
+    expect((await asA.query(api.askAI.quota, {})).used).toBe(0)
+
+    const expiresAt = Date.now() + 5 * 60 * 1000
+    const proof = await hmacHex(SECRET, `${GUEST}.${A}.${expiresAt}`)
+    await asA.mutation(api.askAI.claimGuestThreads, { guestSubject: GUEST, expiresAt, proof })
+    expect((await asA.query(api.askAI.quota, {})).used).toBe(3)
+    // Claimed again (each sign-in signs a new proof): nothing is counted twice.
+    await asA.mutation(api.askAI.claimGuestThreads, { guestSubject: GUEST, expiresAt, proof })
+    expect((await asA.query(api.askAI.quota, {})).used).toBe(3)
   })
 
   test("rejects a bad proof, an expired or far-future proof, a non-guest subject, a guest caller and a missing secret", async () => {

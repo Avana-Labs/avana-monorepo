@@ -22,7 +22,7 @@ vi.mock("convex/react", () => ({
 const messagesMock = vi.fn()
 vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() }))
 
-import { AskAIPageClient, messageImageUrls, userImageUrls } from "../ask-ai-page-client"
+import { AskAIPageClient, messageFileChips, messageImageUrls, userImageUrls } from "../ask-ai-page-client"
 
 // The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
@@ -35,6 +35,7 @@ afterEach(() => {
 })
 
 const IMAGE = "https://example.convex.cloud/api/storage/0b3c-image"
+const DOC = "https://example.convex.cloud/api/storage/0b3c-doc"
 const DAY = 86_400_000
 
 describe("Ask AI thread: images and price charts", () => {
@@ -60,6 +61,29 @@ describe("Ask AI thread: images and price charts", () => {
     expect(within(images).getByRole("link", { name: "Open image" })).toHaveAttribute("href", IMAGE)
     expect(images.querySelector("img")).toHaveAttribute("src", IMAGE)
     expect(screen.getByText("What does this chart say?")).toBeInTheDocument()
+  })
+
+  it("shows a PDF sent with a question as a chip with its name, not as a picture", () => {
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [{ id: "u1", role: "user", text: "Summarise this", _creationTime: 1, status: "success" }],
+    })
+    partsMock.mockReturnValue([
+      {
+        promptMessageId: "u1",
+        images: [
+          { storageId: "kg1", url: IMAGE, contentType: "image/png" },
+          { storageId: "kg2", url: DOC, contentType: "application/pdf", name: "report.pdf" },
+        ],
+      },
+    ] as unknown as Array<{ messageId: string; parts: unknown }>)
+    render(<AskAIPageClient />)
+    const files = screen.getByTestId("ask-ai-user-files")
+    expect(within(files).getByRole("link", { name: "Open file: report.pdf" })).toHaveAttribute("href", DOC)
+    expect(within(files).getByText("report.pdf")).toBeInTheDocument()
+    expect(files.querySelector("img")).toBeNull()
+    expect(screen.getByTestId("ask-ai-user-images").querySelectorAll("img")).toHaveLength(1)
   })
 
   it("draws an answer's saved price chart (richParts.widgets), with the mode-run cards off", async () => {
@@ -112,6 +136,24 @@ describe("messageImageUrls", () => {
       { messageId: "m4", parts: {} },
     ])
     expect([...byMessage]).toEqual([["m1", [IMAGE]]])
+  })
+
+  it("leaves files that are not images to messageFileChips, which names them", () => {
+    const rows = [
+      {
+        promptMessageId: "m1",
+        images: [
+          { storageId: "a", url: IMAGE, contentType: "image/png" },
+          { storageId: "b", url: DOC, contentType: "application/pdf", name: "report.pdf" },
+          { storageId: "c", url: DOC, contentType: "text/markdown" },
+          { storageId: "d", url: null, contentType: "text/csv", name: "gone.csv" },
+        ],
+      },
+    ]
+    expect([...messageImageUrls(rows)]).toEqual([["m1", [IMAGE]]])
+    expect([...messageFileChips(rows)]).toEqual([
+      ["m1", [{ url: DOC, name: "report.pdf" }, { url: DOC, name: "File" }]],
+    ])
   })
 })
 

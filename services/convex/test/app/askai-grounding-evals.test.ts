@@ -80,3 +80,31 @@ describe("the check on an answer's figures", () => {
     expect(ungroundedNumbers(answer, read)).toEqual([madeUp])
   })
 })
+
+// Live check 23 Dec: a French answer's "214 974,92 ARB" was read as "214" and "974", and both were flagged "Not found
+// in your data" though the wallet held exactly that.
+describe("French and German figures", () => {
+  it("reads them whole, as written, and grounds them like English ones", () => {
+    const answer = "Vos dépôts : 13,69 wstETH, 214 974,92 ARB, 52\u202F238,13 frxUSD, 185.123,55 LDO, à 17,85 % et 145 330,46 $."
+    expect(numbersIn(answer).map((figure) => [figure.text, figure.value, figure.kind])).toEqual([
+      ["13,69", 13.69, "plain"],
+      ["214 974,92", 214974.92, "plain"],
+      ["52\u202F238,13", 52238.13, "plain"],
+      ["185.123,55", 185123.55, "plain"],
+      ["17,85 %", 17.85, "pct"],
+      ["145 330,46 $", 145330.46, "usd"],
+    ])
+    const read = { lend: [13.6912, 214974.921, 52238.13, 185123.551, 17.85, 145330.46] }
+    expect(ungroundedNumbers(answer, read)).toEqual([])
+    expect(ungroundedNumbers("Vous avez 999 999,99 ARB.", read)).toEqual(["999 999,99"])
+  })
+
+  it("leaves English figures as they were", () => {
+    expect(numbersIn("$1,979.71 at 7.56%, 1,234 USDC and 2x").map((figure) => [figure.text, figure.value])).toEqual([
+      ["$1,979.71", 1979.71],
+      ["7.56%", 7.56],
+      ["1,234", 1234],
+      ["2x", 2],
+    ])
+  })
+})

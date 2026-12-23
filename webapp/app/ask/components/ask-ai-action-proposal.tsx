@@ -12,6 +12,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
+import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import {
@@ -62,7 +64,12 @@ export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
   if (useContext(AvanaIdentityContext) === null) {
-    return <p className="px-2 py-2 text-[13px] leading-5 text-muted-foreground">{t("Connect a wallet first.")}</p>
+    return (
+      <div className="flex flex-col items-start gap-3 px-2 py-2" data-testid="ask-ai-proposal-connect">
+        <p className="mb-0 text-[13px] leading-5 text-muted-foreground">{t("Connect a wallet first.")}</p>
+        <ConnectWalletButton />
+      </div>
+    )
   }
   if (proposal.type === "action" && proposal.product === "umbrella") {
     const { tab, asset } = umbrellaProposalTarget(proposal)
@@ -81,6 +88,20 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
       initialAmount={proposal.amount}
       initialLeverage={proposal.leverage}
     />
+  )
+}
+
+/**
+ * The app's own connect step under "Connect a wallet first.", as the Activity page shows it: the reply had no way to
+ * connect (23 Dec review).
+ */
+function ConnectWalletButton() {
+  const { t } = useTranslation()
+  const cta = useTransactAccessCta()
+  return (
+    <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
+      {t(cta.label ?? "Connect wallet")}
+    </Link>
   )
 }
 

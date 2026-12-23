@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { buildSandboxSnapshot, snapshotBeforeMarkets, snapshotForOlderBackend, snapshotWhenRead, walletLpRows, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
+import { assertSandboxSnapshotBounds } from "@/convex/lib/askAI/sandboxSnapshot"
+import {
+  buildSandboxSnapshot,
+  positionsLoadingSnapshot,
+  positionsStillLoading,
+  snapshotBeforeMarkets,
+  snapshotForOlderBackend,
+  snapshotWhenRead,
+  walletLpRows,
+  type SandboxSnapshotInput,
+} from "../sandbox-portfolio-snapshot"
 
 const FIGURES: SandboxSnapshotInput["figures"] = {
   netValueUsd: 12_500,
@@ -166,16 +176,40 @@ describe("the wallet's unpledged LPs", () => {
 
 describe("a question sent before the positions have loaded", () => {
   const snapshot = buildSandboxSnapshot(input())
-  it("waits for them when it is about the asker's money, and sends any other question at once", async () => {
-    let ready: typeof snapshot | null = null
-    setTimeout(() => (ready = snapshot), 40)
-    expect(await snapshotWhenRead(() => ready, "Do I have a loop open?", { expected: true, waitMs: 1_000, everyMs: 5 })).toBe(snapshot)
-    ready = null
-    expect(await snapshotWhenRead(() => ready, "price of ETH", { expected: true, waitMs: 1_000, everyMs: 5 })).toBeNull()
-    expect(await snapshotWhenRead(() => ready, "my loops", { expected: false, waitMs: 1_000, everyMs: 5 })).toBeNull()
+  // 23 Dec review: a French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
+  // vos emprunts"); an English one sent 4 s after the page opened carried a part of them as the whole.
+  it.each(["Do I have a loop open?", "Quel taux je paie sur mes emprunts ?", "price of ETH", "¿Cuánto tengo depositado?"])(
+    "waits for them on every question, in any language: %s",
+    async (prompt) => {
+      let ready: typeof snapshot | null = null
+      setTimeout(() => (ready = snapshot), 40)
+      expect(prompt).toBeTruthy()
+      expect(await snapshotWhenRead(() => ready, { expected: true, waitMs: 1_000, everyMs: 5 })).toBe(snapshot)
+    },
+  )
+  it("sends at once when no positions are expected", async () => {
+    expect(await snapshotWhenRead(() => null, { expected: false, waitMs: 1_000, everyMs: 5 })).toBeNull()
   })
-  it("sends what there is once the wait is over", async () => {
-    const partial = { ...snapshot, notReadYet: ["loops"] }
-    expect(await snapshotWhenRead(() => partial, "my loops", { expected: true, waitMs: 20, everyMs: 5 })).toBe(partial)
+  it("never sends a part of them as the whole: still loading after the wait, the snapshot says so and holds no figure", async () => {
+    const loading = positionsLoadingSnapshot({ now: 1, source: "wallet", timeZone: "America/New_York" })
+    expect(await snapshotWhenRead(() => loading, { expected: true, waitMs: 20, everyMs: 5 })).toBe(loading)
+    expect(positionsStillLoading(loading)).toBe(true)
+    expect(loading).toMatchObject({ notReadYet: ["positions"], source: "wallet", timeZone: "America/New_York", wallet: [], lend: [], borrow: [], loops: [] })
+    expect(positionsStillLoading(snapshot)).toBe(false)
+    expect(() => assertSandboxSnapshotBounds(loading)).not.toThrow()
+  })
+  it("names what is still loading, figures not yet settled and Activity included", async () => {
+    const partial = buildSandboxSnapshot({ ...input(), notReadYet: ["net value", "activity"] })
+    expect(partial.notReadYet).toEqual(["net value", "activity"])
+    expect(await snapshotWhenRead(() => partial, { expected: true, waitMs: 20, everyMs: 5 })).toBe(partial)
+  })
+})
+
+describe("the asker's time zone", () => {
+  it("goes with the snapshot so Activity times are their own, and is left out for a backend from before it", () => {
+    const snapshot = buildSandboxSnapshot({ ...input(), timeZone: "America/New_York" })
+    expect(snapshot.timeZone).toBe("America/New_York")
+    expect("timeZone" in snapshotBeforeMarkets(snapshot)).toBe(false)
+    expect("timeZone" in snapshotForOlderBackend(snapshot)).toBe(false)
   })
 })

@@ -1,30 +1,18 @@
 import crypto from "node:crypto"
 import { mintAskGuestJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
-import { ASK_AI_GUEST_COOKIE, guestMintDecision, readAskGuestId, readClientIp, signGuestId } from "./route-utils"
+import { rejectBots } from "../../_lib/bot-check"
+import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin, signGuestId } from "./route-utils"
 
+/**
+ * A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit, Josue 23 Dec 2026). A new
+ * session's network is filed (as a salted hash) for Ask AI's bot guard.
+ */
 export async function POST(request: Request) {
+  const bot = await rejectBots("/api/ask-ai/session")
+  if (bot) return bot
   const existingGuestId = readAskGuestId(request.headers.get("cookie"))
-  const decision = existingGuestId ? "allowed" : await guestMintDecision(readClientIp(request))
-  if (decision === "unavailable") {
-    console.error("[ask-ai] guest sessions unavailable: shared mint limiter misconfigured or unreachable")
-    return Response.json(
-      { error: "Ask AI is temporarily unavailable. Try again in a moment." },
-      { status: 503, headers: { "Cache-Control": "no-store, private", "Retry-After": "30" } },
-    )
-  }
-  if (decision === "limited") {
-    return Response.json(
-      { error: "Too many new Ask AI sessions from this network. Try again later." },
-      {
-        status: 429,
-        headers: {
-          "Cache-Control": "no-store, private",
-          "Retry-After": String(60 * 60),
-        },
-      },
-    )
-  }
   const guestId = existingGuestId ?? crypto.randomUUID()
+  if (!existingGuestId) await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`)
   let token: string
   try {
     token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))

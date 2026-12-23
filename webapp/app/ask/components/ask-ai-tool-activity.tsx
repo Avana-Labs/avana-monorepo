@@ -42,6 +42,7 @@ const TOOLS: Record<string, { label: string; source: Source }> = {
   search_governance_proposals: { label: "Searched governance", source: "aave" },
   get_proposal_votes: { label: "Read proposal votes", source: "aave" },
   get_hubs: { label: "Read Aave hubs", source: "aave" },
+  get_chains: { label: "Read Aave chains", source: "aave" },
   get_reserve_details: { label: "Read reserve details", source: "aave" },
   get_user_rewards: { label: "Read your Aave rewards", source: "aave" },
   read_aave_positions: { label: "Read your Aave positions", source: "aave" },

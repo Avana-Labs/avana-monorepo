@@ -4,15 +4,17 @@ import { tool } from "ai"
 import { z } from "zod"
 import { AAVE_MODEL_TOOLS, comparesAvanaToAave, type AaveModelTool } from "./aaveRouting"
 import {
+  AAVE_TESTNETS,
   AaveMcpClient,
   AaveMcpError,
   aaveApyVisual,
+  aaveChainsFrom,
+  aaveChainsNamed,
   aaveEnvelope,
-  aaveNumber,
   aaveObject,
-  aavePlainText,
   aaveRows,
   normalizeAaveMarkets,
+  type AaveChain,
   type AaveObject,
 } from "./aaveMcp"
 
@@ -78,22 +80,43 @@ export function createAaveModelTools(deps: Dependencies) {
         : { walletRequired: true, message: "Connect your wallet to read your on-chain Aave position." }
     return execute(wallet)
   }
+  /** Aave's chain list, read once per turn (the client keeps one answer per request). */
+  const liveChains = async () => aaveChainsFrom(await client.call("get_chains", { version: "all" }))
+  /** Said for a chain Aave's data does not serve (a testnet, or one it lists as not served): never "no reserve found". */
+  const notServedAnswer = (chainId: number, chains: readonly AaveChain[]) => {
+    if (chains.some((chain) => chain.chainId === chainId && chain.served)) return undefined
+    const name = chains.find((chain) => chain.chainId === chainId)?.name ?? AAVE_TESTNETS.find((net) => net.chainId === chainId)?.name ?? `chain ${chainId}`
+    return {
+      ...aaveEnvelope({ chainsNotServed: [chainId], chainName: name }),
+      status: "unavailable",
+      message: `Aave's data does not cover ${name} (chain id ${chainId}), so no Aave figures exist for it here. Aave's data covers the chains its get_chains list returns.`,
+    }
+  }
+  /** The chain a read is scoped to: the one given, else the one the question names on Aave's live list; or why none. */
+  const chainScope = async (given: number | undefined): Promise<{ chainId?: number; notServed?: ReturnType<typeof notServedAnswer> }> => {
+    const chains = await liveChains().catch(() => null)
+    if (!chains) return given ? { chainId: given } : {}
+    const chainId = given ?? aaveChainsNamed(prompt, chains)[0]?.chainId
+    if (!chainId) return {}
+    const notServed = notServedAnswer(chainId, chains)
+    return notServed ? { notServed } : { chainId }
+  }
   const reserveRead = async (
-    input: z.infer<typeof selectionSchema>,
+    requested: z.infer<typeof selectionSchema>,
     execute: (selector: AaveObject, label: string) => Promise<unknown>,
   ) => {
+    let input = requested
     // Opaque IDs are always discovered in this request and never accepted from the model.
-    const chainData = aaveObject(await client.call("get_chains", { version: "all" }))
-    const chainRows =
-      Array.isArray(chainData.v3) || Array.isArray(chainData.v4)
-        ? [...aaveRows(chainData.v3), ...aaveRows(chainData.v4)]
-        : aaveRows(chainData.chains)
-    const chainNames = new Map(
-      chainRows.flatMap((chain) => {
-        const id = aaveNumber(chain.chainId)
-        return id ? [[id, aavePlainText(chain.name, 60)] as const] : []
-      }),
-    )
+    const chains = await liveChains()
+    const chainNames = new Map(chains.map((chain) => [chain.chainId, chain.name] as const))
+    // The chain the question names, read from Aave's own live list when the turn did not resolve one (Monad, X Layer,
+    // MegaETH... are found as soon as Aave lists them).
+    if (!input.chainId) {
+      const named = aaveChainsNamed(prompt, chains)[0]
+      if (named) input = { ...input, chainId: named.chainId }
+    }
+    const notServed = input.chainId ? notServedAnswer(input.chainId, chains) : undefined
+    if (notServed) return notServed
     const data = await client.call("get_markets", {
       version: "all",
       symbols: [input.symbol],
@@ -186,7 +209,11 @@ export function createAaveModelTools(deps: Dependencies) {
         })
         .strict(),
       execute: (input) =>
-        run("get_emode_categories", async () => aaveEnvelope(await client.call("get_emode_categories", input))),
+        run("get_emode_categories", async () => {
+          const scope = await chainScope(input.chainId)
+          if (scope.notServed) return scope.notServed
+          return aaveEnvelope(await client.call("get_emode_categories", { ...input, ...(scope.chainId ? { chainId: scope.chainId } : {}) }))
+        }),
     }),
     get_aave_guide: tool({
       description:
@@ -220,9 +247,12 @@ export function createAaveModelTools(deps: Dependencies) {
       description:
         "Read the authenticated wallet's real on-chain Aave summary, positions, activity or v4 history. Keep Avana balances separate.",
       inputSchema: walletSchema,
-      execute: (input) =>
+      execute: (requested) =>
         run("read_aave_positions", () =>
           walletRead(async (user) => {
+            const scope = await chainScope(requested.chainId)
+            if (scope.notServed) return scope.notServed
+            const input = { ...requested, ...(scope.chainId ? { chainId: scope.chainId } : {}) }
             const summary = await client.call("get_user_summary", { ...input, user })
             const details = await client.call(
               /\bactivity|transactions?\b/i.test(prompt) ? "get_user_activity" : "get_user_positions",
@@ -345,8 +375,11 @@ export function createAaveModelTools(deps: Dependencies) {
       inputSchema: z
         .object({ chainId: z.number().int().positive().optional(), hubName: z.string().max(100).optional() })
         .strict(),
-      execute: (input) =>
+      execute: (requested) =>
         run("get_hubs", async () => {
+          const scope = await chainScope(requested.chainId)
+          if (scope.notServed) return scope.notServed
+          const input = { ...requested, ...(scope.chainId ? { chainId: scope.chainId } : {}) }
           if (/\bhistory|historical\b/i.test(prompt))
             return aaveEnvelope(
               await client.call("get_protocol_history", {
@@ -372,6 +405,19 @@ export function createAaveModelTools(deps: Dependencies) {
             return aaveEnvelope(await client.call("get_hub_assets", { version: "v4", hubId: selected[0]!.hubId }))
           }
           return aaveEnvelope(hubs)
+        }),
+    }),
+    get_chains: tool({
+      description: "Read the chains Aave's data covers (v3 and v4), and whether a chain the user names is one of them.",
+      inputSchema: z.object({}).strict(),
+      execute: () =>
+        run("get_chains", async () => {
+          const chains = await liveChains()
+          const asked = aaveChainsNamed(prompt, chains)
+          return aaveEnvelope({
+            chains: chains.map((chain) => ({ chainId: chain.chainId, name: chain.name, versions: chain.versions, served: chain.served })),
+            ...(asked.length ? { asked } : {}),
+          })
         }),
     }),
   } satisfies Record<AaveModelTool, unknown>

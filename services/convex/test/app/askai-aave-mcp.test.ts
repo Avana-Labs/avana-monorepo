@@ -104,7 +104,8 @@ describe("Aave read-only MCP boundary", () => {
   it("binds summary and positions to the scheduled authenticated wallet", async () => {
     const { tools, calls } = setup("read_aave_positions", `Show my Aave positions for ${attacker}`)
     const output = await tools.read_aave_positions.execute!({ version: "all" }, options)
-    expect(calls().map((call) => call.arguments.user)).toEqual([wallet, wallet])
+    // Aave's chain list is read first (no wallet in it): the chain a question names is found there.
+    expect(calls().filter((call) => call.name !== "get_chains").map((call) => call.arguments.user)).toEqual([wallet, wallet])
     expect(JSON.stringify(output)).not.toContain(attacker)
     expect(output).toMatchObject({ dataProvenance: "onchain", trust: expect.stringContaining("untrusted") })
   })

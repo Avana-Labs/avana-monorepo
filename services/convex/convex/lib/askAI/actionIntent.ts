@@ -147,6 +147,26 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
 }
 
 /**
+ * A request to act inside a question that also asks something else ("What does Aave pay on Ethereum? Then deposit 100
+ * USDC into Earn for me"): each sentence, and each part after "then" or "also", is read on its own, and the first that
+ * asks to act is returned with its words. Null for a question with one part (actionAskFromPrompt reads it whole) or
+ * none that acts (23 Dec review: the deposit got "I can't prepare it from here", no card).
+ */
+export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: string } | null {
+  const clauses = normalizeAskAIPrompt(prompt.trim())
+    .split(/(?<=[.!?;])\s+|\s*,?\s+\b(?:and then|then|and also|also|after that|afterwards|plus)\b[,:]?\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (clauses.length < 2) return null
+  for (const clause of clauses) {
+    if (/\baave\b/i.test(clause)) continue
+    const ask = actionAskFromPrompt(clause)
+    if (ask) return { ask, clause }
+  }
+  return null
+}
+
+/**
  * The same requests in the app's other 12 languages, read loosely: the verb anywhere, with an amount and a token
  * ("pide prestado 100 USDC", "100 USDCを借りたい", "100 USDC 빌려줘"). An amount is required, so a question about
  * borrowing ("¿cuánto puedo pedir prestado?") stays a question.

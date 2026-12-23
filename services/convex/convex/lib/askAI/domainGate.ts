@@ -195,9 +195,18 @@ const FOREIGN_PERSONAL_PATTERN = new RegExp(
   "iu",
 )
 
+/**
+ * A question written in another language than English: any of the app's other 12 languages' first-person words, or a
+ * letter outside plain English. A turn carrying the asker's positions answers it with them whatever its words
+ * (23 Dec review: "Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts").
+ */
+export function isNonEnglishPrompt(message: string): boolean {
+  return FOREIGN_PERSONAL_PATTERN.test(message) || /[^\u0000-\u024f\s\p{P}\p{S}\p{N}\p{M}]|[àâçéèêëîïôûùüÿœæñáíóúãõäößışğ]/iu.test(message)
+}
+
 /** Holdings words in those languages, plus the product names the app shows in every language. */
 const FOREIGN_HOLDINGS_PATTERN = new RegExp(
-  "(?<![\\p{L}])(?:earn|lend|borrow|loop|umbrella|apy|apr|lps?|depositad\\p{L}*|deposit\\p{L}*|dépos\\p{L}*|saldo|solde|cartera|carteira|billetera|portefeuille|portfolio|wallet|posici\\p{L}*|posiç\\p{L}*|position\\p{L}*|positie\\p{L}*|pozisyon\\p{L}*|posisi|préstamos?|empréstimos?|prêts?|kredit\\p{L}*|lening\\p{L}*|pinjaman|deuda|dívida|dette|schulden|schuld|borç\\p{L}*|utang|colateral|garantía|ganando|ganhando|gagne\\p{L}*|verdien\\p{L}*|kazan\\p{L}*|invertid\\p{L}*|investi\\p{L}*|eingezahlt|gestort|yatır\\p{L}*|setor\\p{L}*|guthaben|bakiye|dompet\\p{L}*|cüzdan\\p{L}*|health factor|баланс\\p{L}*|кошел\\p{L}*|позици\\p{L}*|долг\\p{L}*|депозит\\p{L}*|вложен\\p{L}*|заработ\\p{L}*|رصيد|محفظ\\p{L}*|مركز|مراكز|قرض|دين|إيداع|أودع\\p{L}*|बैलेंस|वॉलेट|पोजीशन|जमा|ऋण|कर्ज|कमा\\p{L}*)(?![\\p{L}])|余额|钱包|仓位|持仓|存入|存了|借款|债务|收益|赚|残高|ウォレット|ポジション|預け|借入|収益|稼|잔액|지갑|포지션|예치|대출|부채|수익",
+  "(?<![\\p{L}])(?:earn|lend|borrow|loop|umbrella|apy|apr|lps?|depositad\\p{L}*|deposit\\p{L}*|dépos\\p{L}*|saldo|solde|cartera|carteira|billetera|portefeuille|portfolio|wallet|posici\\p{L}*|posiç\\p{L}*|position\\p{L}*|positie\\p{L}*|pozisyon\\p{L}*|posisi|préstamos?|empréstimos?|prêts?|kredit\\p{L}*|lening\\p{L}*|pinjaman|deuda|dívida|dette|schulden|schuld|borç\\p{L}*|utang|colateral|garantía|ganando|ganhando|gagne\\p{L}*|verdien\\p{L}*|kazan\\p{L}*|invertid\\p{L}*|investi\\p{L}*|eingezahlt|gestort|yatır\\p{L}*|setor\\p{L}*|guthaben|bakiye|dompet\\p{L}*|cüzdan\\p{L}*|health factor|emprunt\\p{L}*|empresti\\p{L}*|emprest\\p{L}*|prestad\\p{L}*|pedí|pedi|geliehen|geleend|ödünç|dipinjam|pinjam\\p{L}*|taux|tasas?|taxas?|zins\\p{L}*|rente\\p{L}*|faiz\\p{L}*|bunga|intérêts?|intereses|interés|juros|paie|paye\\p{L}*|pago|pagando|pagar|zahle\\p{L}*|betaal\\p{L}*|öd\\p{L}*|bayar\\p{L}*|santé|salud|saúde|gesundheitsfaktor|gezondheidsfactor|sağlık|kesehatan|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rendite|getiri\\p{L}*|imbal\\p{L}*|staked?|stak\\p{L}*|apost\\p{L}*|actividad|atividade|activité|aktivität|activiteit|aktivite|aktivitas|transa\\p{L}*|ставк\\p{L}*|процент\\p{L}*|плач\\p{L}*|занял\\p{L}*|заём\\p{L}*|займ\\p{L}*|кредит\\p{L}*|здоровь\\p{L}*|актив\\p{L}*|сделк\\p{L}*|فائدة|معدل|أدفع|ادفع|اقترض\\p{L}*|الصحة|نشاط|معاملات|ब्याज|दर|चुका\\p{L}*|उधार|गतिविधि|लेनदेन|баланс\\p{L}*|кошел\\p{L}*|позици\\p{L}*|долг\\p{L}*|депозит\\p{L}*|вложен\\p{L}*|заработ\\p{L}*|رصيد|محفظ\\p{L}*|مركز|مراكز|قرض|دين|إيداع|أودع\\p{L}*|बैलेंस|वॉलेट|पोजीशन|जमा|ऋण|कर्ज|कमा\\p{L}*)(?![\\p{L}])|余额|钱包|仓位|持仓|存入|存了|借款|借了|债务|收益|赚|利率|利息|支付|健康因子|活动|交易|质押|贷款|残高|ウォレット|ポジション|預け|借入|借り|収益|稼|金利|利息|払|ヘルスファクター|健全性|履歴|取引|ステーク|잔액|지갑|포지션|예치|대출|부채|수익|이자|금리|지불|건강|활동|거래|스테이킹",
   "iu",
 )
 
@@ -419,6 +428,9 @@ export function applyAskAITurnPreferences(
 }
 
 export function toolChoiceForAskAIStep(route: AskAITurnRoute, stepNumber: number): AskAITurnRoute["toolChoice"] {
+  // The last step always writes the answer: a tool call there ended the turn with no prose (23 Dec review: an answer
+  // of tool steps only, "Used 1 tool" and nothing under it).
+  if (route.maxSteps > 1 && stepNumber >= route.maxSteps - 1) return "none"
   if (stepNumber === 0) return route.toolChoice
   if (route.tools.some((tool) => (AAVE_MODEL_TOOLS as readonly string[]).includes(tool))) return "none"
   return route.tools.length > 0 ? "auto" : "none"
@@ -530,6 +542,13 @@ const HELD_LIST_PATTERN =
  */
 const LIVE_RATE_PATTERN =
   /\b(?:best|lowest|cheapest|highest|top|current|latest|today['\u2019]?s)\b.{0,40}\b(?:rates?|aprs?|apys?|yields?|borrow(?:ing)? costs?)\b|\bwhat(?:['\u2019]s| is| are)\s+the\s+(?:[a-z0-9.]{2,10}\s+){0,2}(?:supply|supplying|borrow(?:ing)?|lending|deposit|earn|savings)\s+(?:rates?|aprs?|apys?|yields?)\b|\b(?:rates?|aprs?|apys?|yields?)\s+(?:on|in|for)\s+(?:avana\s+)?(?:earn|borrow|loops?)\b|\b(?:rates?|aprs?|apys?|yields?)\b.{0,24}\b(?:right now|today|currently|at the moment)\b|\b(?:cheapest|best|lowest[- ]cost)\s+(?:place|spot|spoke|market|venue|way)s?\s+to\s+(?:borrow|lend|earn|supply|deposit)\b|\bwhat\s+(?:does|do|would|will)\s+(?:avana\s+)?(?:earn|savings|a\s+loop|loops?|lending|deposits?|[a-z0-9.]{2,10}\s+deposits?)\s+pay\b|\b(?:earn|savings|loops?)\s+pays?\b.{0,24}\b(?:on|for)\b|\bwhich\s+(?:loops?|markets?|assets?|spokes?|pools?)\b.{0,30}\b(?:pays?|earns?|yields?|cheapest|lowest|highest|most|best)\b|\b(?:costs?|price)\s+(?:of|to)\s+borrow(?:ing)?\b|\b(?:draw caps?|utili[sz]ation)\b.{0,40}\b(?:spokes?|borrow\w*)\b|\b(?:spokes?|borrow\w*)\b.{0,40}\b(?:draw caps?|utili[sz]ation)\b/i
+/**
+ * "What is the best Loop right now?", "top Earn market", "highest USDC loop": a ranking of live markets with no rate
+ * word, read from the markets. Its "what is" made it an explanation, answered from the docs, which carry no figures
+ * (live check 23 Dec: "I can't identify the best Loop right now"). "Best way", "best practice" stay as they were.
+ */
+const BEST_MARKET_PATTERN =
+  /\b(?:best|top|highest|lowest|cheapest)\s+(?!way\b|practice\b|time\b)(?:[a-z0-9./-]{2,12}\s+){0,2}(?:loops?|earn(?:\s+markets?)?|borrow\s+markets?|lend(?:ing)?\s+markets?|markets?|spokes?)\b/i
 /** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
 /** "What was my last transaction", "what did I do today", "show my activity". */
@@ -628,7 +647,7 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
     EXPLAINS_PATTERN.test(normalized) &&
     // "What does Earn pay on USDC?" asks a figure, not an explanation (22 Dec localhost: it read the docs).
     !/\b(?:best|lowest|cheapest|highest|top|current|latest|right now|today|currently|pays?|costs? to borrow)\b/i.test(normalized)
-  if (LIVE_RATE_PATTERN.test(normalized) && !explainsOnly && (intent === "education" || intent === "unsupported"))
+  if ((LIVE_RATE_PATTERN.test(normalized) || BEST_MARKET_PATTERN.test(normalized)) && !explainsOnly && (intent === "education" || intent === "unsupported"))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
 
   switch (intent) {

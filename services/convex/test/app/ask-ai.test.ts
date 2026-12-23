@@ -164,7 +164,7 @@ describe("Ask AI turn lifecycle", () => {
     expect(queue.at(-1)?.promptMessageId).toBe("failed-74")
   })
 
-  test("enqueueTurn closes a full thread before writing another prompt", async () => {
+  test("a chat has no length cap: a 501st message is taken (Josue, 23 Dec 2026)", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:owner" })
     const thread = await owner.mutation(api.askAI.create, {})
@@ -182,20 +182,18 @@ describe("Ask AI turn lifecycle", () => {
       }
     })
 
-    await expect(
-      owner.mutation(api.askAI.enqueueTurn, {
-        threadId: thread.threadId,
-        prompt: "one turn too many",
-        clientRequestId: "full-thread-request",
-      }),
-    ).rejects.toThrow(/This chat is full/)
+    await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "one more question",
+      clientRequestId: "long-thread-request",
+    })
     const turns = await t.run(async (ctx) =>
       ctx.db
         .query("askAITurns")
         .withIndex("by_thread_status_created", (q) => q.eq("threadId", thread.threadId))
         .collect(),
     )
-    expect(turns).toHaveLength(500)
+    expect(turns).toHaveLength(501)
   })
 
   test("messageParts returns persisted rich parts for an owned thread", async () => {

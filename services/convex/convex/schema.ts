@@ -425,7 +425,9 @@ export default defineSchema({
     source: v.string(),
   })
     .index("by_scope", ["scope", "chainId", "key", "at"])
-    .index("by_parameter", ["chainId", "scope", "key", "parameter", "at"]),
+    .index("by_parameter", ["chainId", "scope", "key", "parameter", "at"])
+    // A rewind removes the changes of each log it removes (ingest/apply.ts `rewind`), without reading the chain's others.
+    .index("by_chain_tx", ["chainId", "txHash"]),
 
   /**
    * Accounts announced on chain (`AaveAdapter.AccountCreated`): wallet ↔ proxy, for wallet views and borrower lists.
@@ -760,6 +762,8 @@ export default defineSchema({
     spokeReserveKey: v.optional(v.string()),
     marketKey: v.optional(v.string()),
     wallet: v.optional(address),
+    /** A wallet's Lend supply: the USD it added to `rewardTotals.supplyUsd` when stored, so a rewind takes back exactly that. */
+    supplyUsd: v.optional(v.number()),
   })
     .index("by_key", ["key"])
     .index("by_hub_asset", ["hubAssetKey", "at"])
@@ -770,7 +774,11 @@ export default defineSchema({
     // One reserve's config events (a pool page's band freezes and risk configs) without reading the Spoke's others.
     .index("by_contract_event_reserve", ["chainId", "address", "kind", "args.reserveId"])
     .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
-    .index("by_at", ["at"]),
+    // A rewind finds the wallet's earliest other log of a quest kind (lib/rewindDerived.ts).
+    .index("by_wallet_kind", ["wallet", "kind", "at"])
+    .index("by_at", ["at"])
+    // A rewind reads one chain's newest logs (ingest/apply.ts `rewind`), never another chain's.
+    .index("by_chain_at", ["chainId", "at"]),
 
   /** Progress of each pool's pre-listing history import; ranges apply in order, each once. */
   /**
@@ -1305,6 +1313,8 @@ export default defineSchema({
   })
     .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_wallet", ["wallet", "submittedAt"])
+    // A rewind asks whether an on-chain intent of a kind still earns a quest (lib/rewindDerived.ts).
+    .index("by_wallet_kind_status", ["wallet", "kind", "status"])
     .index("by_open", ["chainId", "open", "checkedAt"]),
 
   /**
@@ -1429,6 +1439,43 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_owner_bucket", ["ownerSubject", "bucketStart"]),
 
+  /**
+   * Ask AI's bot guard (lib/askAI/botGuard.ts), one row per sender (`s:<subject>`) or guest network
+   * (`n:<salted IP hash>`): its last few minutes of messages (times, and a hash of longer texts) and any pause.
+   */
+  askAIBotGuard: defineTable({
+    key: v.string(),
+    recent: v.array(v.object({ at: v.number(), text: v.optional(v.string()) })),
+    pausedUntil: v.optional(v.number()),
+    pausedAt: v.optional(v.number()),
+    pauseReason: v.optional(v.union(v.literal("burst"), v.literal("repeat"), v.literal("network"))),
+    /** A network pause covers the guest sessions minted from it at or after this time (0: all of them). */
+    pauseCoversMintsFrom: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  /** The network a guest session was minted from, as a salted hash of its IP (never the IP itself). */
+  askAIGuestOrigins: defineTable({
+    guestSubject: v.string(),
+    networkHash: v.string(),
+    mintedAt: v.number(),
+  }).index("by_guest", ["guestSubject"]),
+
+  /** Reserved Ask AI tokens per UTC day, spread over a few shards: counted for the cost alarm, never a cap. */
+  askAIGlobalTokenDays: defineTable({
+    day: v.number(),
+    shard: v.number(),
+    tokens: v.number(),
+  }).index("by_day_shard", ["day", "shard"]),
+
+  /** Each cost alarm raised: one per UTC day and level (0.8, 1). */
+  askAIGlobalTokenAlarms: defineTable({
+    day: v.number(),
+    fraction: v.number(),
+    tokens: v.number(),
+    at: v.number(),
+  }).index("by_day_fraction", ["day", "fraction"]),
+
   /** Marks that legacy usage/reservations were folded into the bounded cost buckets. */
   askAIQuotaState: defineTable({
     ownerSubject: v.string(),
@@ -1465,7 +1512,7 @@ export default defineSchema({
     pageMarkets: v.optional(pageMarketsValidator),
     /** True when the asker's Memory switch was on: the answer may draw on their earlier chats. */
     memory: v.optional(v.boolean()),
-    /** Images sent with the question (checked in askAI.enqueueTurn); the model sees them on this turn only. */
+    /** Files sent with the question (checked in askAI.enqueueTurn); the model sees them on this turn only. */
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     /** Why a failed turn failed, when the reason is a server setting the asker should hear about (no model key). */
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
@@ -1489,8 +1536,9 @@ export default defineSchema({
     .index("by_wallet", ["wallet", "createdAt"]),
 
   /**
-   * Images uploaded to Ask AI (askAI.generateImageUploadUrl). A row claims the file for its owner when a turn sends
-   * it. Images are never deleted: they stay as part of the chat's record.
+   * Files uploaded to Ask AI (askAI.generateImageUploadUrl): images, PDFs, documents, spreadsheets, text and code. A
+   * row claims the file for its owner when a turn sends it. They are never deleted: they stay as part of the chat's
+   * record.
    */
   askAIImages: defineTable({
     storageId: v.id("_storage"),
@@ -1501,6 +1549,8 @@ export default defineSchema({
     promptMessageId: v.string(),
     contentType: v.string(),
     size: v.number(),
+    /** The file's name as it was picked, for its chip in the chat (absent on images sent before 23 Dec 2026). */
+    name: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_storage", ["storageId"])

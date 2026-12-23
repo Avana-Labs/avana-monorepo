@@ -100,8 +100,13 @@ export const sandboxSnapshotValidator = v.object({
    * Sandbox tabs only; absent from tabs before this field.
    */
   markets: v.optional(v.array(marketRowValidator)),
-  /** What the tab had not finished reading when the question was sent ("loops", "wallet LPs"): unknown, not zero. */
+  /**
+   * What the tab had not finished reading when the question was sent ("loops", "wallet LPs", "activity"): unknown, not
+   * zero. "positions" or "net value": the Portfolio itself was still loading, so no figure in the snapshot is final.
+   */
   notReadYet: v.optional(v.array(v.string())),
+  /** The asker's time zone (IANA, "America/New_York"): Activity times are given in it, as the app shows them. */
+  timeZone: v.optional(v.string()),
   netValueUsd: v.number(),
   walletUsd: v.number(),
   suppliedUsd: v.number(),
@@ -180,7 +185,47 @@ export function assertSandboxSnapshotBounds(snapshot: SandboxSnapshot): void {
 }
 
 export const SANDBOX_DATA_NOTE =
-  "Simulated Sandbox positions, as the user's Sandbox Portfolio shows them. Sandbox is Avana's practice mode: nothing here is on-chain or real money."
+  "Simulated Sandbox positions, as the user's Sandbox Portfolio shows them right now, every action they just made included. Sandbox is Avana's practice mode: nothing here is on-chain or real money."
+
+/**
+ * What a read says while the asker's Portfolio is still loading: no figure, so none is computed from a part of it
+ * (23 Dec review: "$55,777.62 deposited" 4 s after the page opened, while Portfolio read $301,234.00).
+ */
+export const POSITIONS_LOADING_MESSAGE =
+  "The user's positions are still loading in the app, so no figure is available yet. Say in one sentence that their positions are still loading and to ask again in a moment. Never give, estimate or compute a figure, and never say they have none."
+
+/** What an Activity read says while the tab is still reading Activity: never an older row given as the latest. */
+export const ACTIVITY_LOADING_MESSAGE =
+  "The user's Activity is still loading in the app. Say in one sentence that their activity is still loading and to ask again in a moment. Never name a transaction as their latest."
+
+/** Whether the tab sent its positions before its Portfolio had finished loading them. */
+export function positionsStillLoading(snapshot: SandboxSnapshot): boolean {
+  return (snapshot.notReadYet ?? []).some((part) => /^(?:positions|net value)$/i.test(part.trim()))
+}
+
+/** The answer of every wallet read while the positions are still loading: what is loading, and no figures. */
+export function positionsLoadingAnswer(snapshot: SandboxSnapshot) {
+  return { ...sandboxBase(snapshot), loading: true as const, notReadYet: snapshot.notReadYet ?? ["positions"], message: POSITIONS_LOADING_MESSAGE }
+}
+
+/**
+ * A time as the user's app shows it: in their own time zone ("Dec 23, 2026, 1:27 AM"), never UTC (23 Dec review: an
+ * Activity time read "6:27 AM UTC" where the app showed 1:27 AM). Without a known zone it names UTC.
+ */
+export function localTimeLabel(at: string | number, timeZone?: string): string | undefined {
+  const date = new Date(at)
+  if (!Number.isFinite(date.getTime())) return undefined
+  const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
+  try {
+    if (timeZone) return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(date)
+  } catch {
+    // An unknown zone falls through to UTC, named as such.
+  }
+  return `${new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(date)} UTC`
+}
+
+/** Said with Activity rows: their times are the user's own. */
+export const ACTIVITY_TIME_NOTE = "Each row's at is the time in the user's own time zone, as their app shows it: write it as given, never convert it."
 
 const SANDBOX_SIMULATION_UNAVAILABLE =
   "Borrow simulations and stress tests do not run on Sandbox positions in Ask AI yet. The Sandbox Borrow page shows the new health factor before you confirm."
@@ -195,7 +240,7 @@ function lowest(values: ReadonlyArray<number | undefined>): number | null {
 }
 
 export const WALLET_DATA_NOTE =
-  "The connected wallet's live positions on Avana, read from the chain by the user's own app a moment ago: the same figures their Portfolio and the panel beside this chat show. Real, not simulated."
+  "The connected wallet's live positions on Avana, read from the chain by the user's own app a moment ago: the same figures their Portfolio and the panel beside this chat show, every action they just made included. Real, not simulated."
 
 function sandboxBase(snapshot: SandboxSnapshot) {
   if (snapshot.source === "wallet")
@@ -338,7 +383,16 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
 
 /** The activity tool's answer in Sandbox: the tab's own Activity rows, as the Portfolio shows them. */
 export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
-  return { ...sandboxBase(snapshot), rows: (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows))) }
+  // Still reading Activity: say so, never an older row as the latest (23 Dec review: "a $2,500.00 USDC swap" beside a
+  // Deposit GHO made a minute before).
+  if (positionsStillLoading(snapshot) || (snapshot.notReadYet ?? []).some((part) => /activity/i.test(part)))
+    return { ...sandboxBase(snapshot), loading: true as const, notReadYet: ["activity"], rows: [], message: ACTIVITY_LOADING_MESSAGE }
+  const rows = (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows)))
+  return {
+    ...sandboxBase(snapshot),
+    timeNote: ACTIVITY_TIME_NOTE,
+    rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at })),
+  }
 }
 
 /**
@@ -396,7 +450,8 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       amount: row.amount,
       valueUsd: cents(row.valueUsd),
       apyPct: row.apyPct,
-      state: "supplied",
+      // The app's word: an Earn row is deposited, never "supplied" (23 Dec review).
+      state: "deposited",
     })),
     borrow: snapshot.borrow.flatMap((row) => [
       {
@@ -571,6 +626,31 @@ export function assertPageMarketsBounds(rows: readonly SandboxMarketRow[]): void
   assertSandboxSnapshotBounds(snapshot)
 }
 
+/** A market pair's tokens ("cbBTC / WETH" → cbbtc, weth). */
+const pairTokens = (pair: string) =>
+  pair
+    .split(/[/\-–]/)
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
+
+/** Whether a Loop pair and a collateral pair hold the same two tokens ("USDC / WETH" and "WETH/USDC"). */
+function samePair(loop: string, collateral: string): boolean {
+  const a = pairTokens(loop).sort()
+  const b = pairTokens(collateral).sort()
+  return a.length === b.length && a.every((token, index) => token === b[index])
+}
+
+/**
+ * Whether the question names a pair as one market ("the GHO / USDC market", "my GHO-USDC LP", "against GHO and USDC"),
+ * not two tokens on their own ("GHO and USDC borrow rates").
+ */
+function namesPairAsMarket(text: string, pair: string): boolean {
+  if (/\b(?:lps?|pools?|pair|against|collateral|pledged?)\b/.test(text)) return true
+  const [a, b] = pairTokens(pair).map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`))
+  if (!a || !b) return false
+  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(text)
+}
+
 function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
@@ -612,25 +692,51 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   // Every row the question names (of the kind it asks, if any) is listed: "USDC rates" showed 7 of the 16 USDC Spokes
   // under an 8-row cut (22 Dec Sandbox QA). "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
   const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets)\b/.test(text)
-  const relevant = scored.filter((entry) =>
-    entry.named > 0 ? !kindWanted || entry.kind === 1 : wantsAll && entry.kind === 1,
-  )
+  // "The best Loop", "the top Earn rate": ranked over every market of that kind, best first. A token named elsewhere in
+  // the question never narrows the Loops (23 Dec review: "best Loop" said USDC / WETH 17.85% while the Loop page's top
+  // was USDT / WETH 20.12%); a Borrow or Earn question that names its token stays that token's ("the cheapest WBTC").
+  const superlative = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/.test(text)
+  const wholeKind =
+    kindWanted !== null &&
+    superlative &&
+    (kindWanted === "loop" || !scored.some((entry) => entry.row.kind === kindWanted && entry.exact > 0))
+  // A question about one collateral market ("borrowing GHO against my GHO / USDC LP") is answered with that market's
+  // rows alone, each with its pool (23 Dec review: a 32-row table of every GHO and USDC Spoke, no pool name).
+  const collateralRows = wholeKind ? [] : scored.filter((entry) => entry.row.collateral && entry.exact > 0)
+  const oneMarket = collateralRows.length > 0 && namesPairAsMarket(text, collateralRows[0]!.row.collateral!)
+  const relevant = oneMarket
+    ? [
+        ...collateralRows,
+        ...(kindWanted === "loop" ? scored.filter((entry) => entry.row.kind === "loop" && samePair(entry.row.name, collateralRows[0]!.row.collateral!)) : []),
+      ]
+    : wholeKind
+      ? [
+          ...scored.filter((entry) => entry.row.kind === kindWanted).sort((a, b) => rate(a.row) - rate(b.row) || a.index - b.index),
+          ...scored.filter((entry) => entry.named > 0 && entry.row.kind !== kindWanted),
+        ]
+      : scored.filter((entry) => (entry.named > 0 ? !kindWanted || entry.kind === 1 : wantsAll && entry.kind === 1))
   const cap = relevant.length > 0 ? MARKET_ROWS_MAX : MARKET_ROWS_SHOWN
   const shown = (relevant.length > 0 ? relevant : scored).slice(0, cap)
   // The named token's Earn row is always kept: "USDC borrow and supply rates" ranked 16 USDC Spokes first and dropped
   // the Earn row, so the answer had no supply APY (23 Dec Sandbox QA).
   // Only when the question asks about deposits too: a borrow or loop answer carried a stray "USDC 2.97% APY +0.55%" Earn
   // row (23 Dec Sepolia review).
+  // Every named token's Earn row, not the first one only: "GHO and USDC" lost GHO's ("GHO has no deposit APY listed"
+  // beside the Earn page's 2.37% +0.55%, 23 Dec review).
   const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text)
-  const earn = asksDeposit ? scored.find((entry) => entry.row.kind === "earn" && entry.exact >= 2) : undefined
-  const ranked = earn && !shown.includes(earn) ? [...shown.slice(0, cap - 1), earn] : shown
+  const earnRows = asksDeposit && !oneMarket ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
+  const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   return {
     note: `${source} drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
       loops
-        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
+        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
+        : ""
+    }${
+      wholeKind
+        ? ` Every ${kindWanted === "loop" ? "Loop" : kindWanted === "earn" ? "Earn" : "Borrow"} market is listed, best first: the first one is the best of all of them. When the user names a token for it, the best is the first row holding that token.`
         : ""
     }`,
     markets: ranked.map(({ row }) => ({
@@ -639,7 +745,8 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       slug: row.slug,
       name: row.name,
       symbol: row.name,
-      ...(row.spoke ? { venueLabel: row.collateral ? `${row.spoke} · ${row.collateral}` : row.spoke } : {}),
+      // The pool on every collateral row ("Uniswap v3 Stable · GHO / USDC"), so two rows never read alike.
+      ...(row.spoke || row.collateral ? { venueLabel: [row.spoke, row.collateral].filter(Boolean).join(" · ") } : {}),
       ...(row.collateral ? { collateral: row.collateral } : {}),
       ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
       ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),

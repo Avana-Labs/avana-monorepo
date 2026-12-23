@@ -98,7 +98,7 @@ describe("Ask AI composer images", () => {
   it("uploads a picked image with progress and sends its storage id with the message", async () => {
     const onSend = vi.fn()
     render(<Chat onSend={onSend} />)
-    expect(screen.getByRole("button", { name: "Attach image" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
 
     pick([gif()])
     expect(screen.getByRole("listitem")).toHaveAttribute("data-status", "preparing")
@@ -145,21 +145,90 @@ describe("Ask AI composer images", () => {
 
   it("says plainly what it cannot take, and takes any number of images", async () => {
     render(<Chat onSend={vi.fn()} />)
-    pick([new File(["x"], "notes.pdf", { type: "application/pdf" })])
-    expect(screen.getByRole("alert")).toHaveTextContent("Only PNG, JPEG, WebP or GIF images")
+    pick([new File(["x"], "archive.zip", { type: "application/zip" }), new File(["x"], "clip.mp4", { type: "video/mp4" })])
+    expect(screen.getByRole("alert")).toHaveTextContent("File type not supported")
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
 
     pick([gif("a.gif"), gif("b.gif"), gif("c.gif")])
     expect(screen.getAllByRole("listitem")).toHaveLength(3)
-    expect(screen.getByRole("button", { name: "Attach image" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
     await waitFor(() => expect(FakeXHR.all).toHaveLength(3))
   })
 
-  it("uploads an image of any size", async () => {
+  it("uploads a 6 MB image", async () => {
     render(<Chat onSend={vi.fn()} />)
     pick([gif("big.gif", 6 * 1024 * 1024)])
     await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("uploads a PDF as it is, shows it as a chip with its name, and sends its name and type", async () => {
+    const onSend = vi.fn()
+    render(<Chat onSend={onSend} />)
+    const pdf = new File(["%PDF-1.7"], "report.pdf", { type: "application/pdf" })
+    pick([pdf])
+    const item = screen.getByRole("listitem")
+    expect(item).toHaveAttribute("data-kind", "file")
+    expect(item).toHaveTextContent("report.pdf")
+    expect(item.querySelector("img")).toBeNull()
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
+    const xhr = FakeXHR.all[0]!
+    // Not re-encoded: the picked file itself goes up.
+    expect(xhr.body).toBe(pdf)
+    expect(xhr.headers["Content-Type"]).toBe("application/pdf")
+    expect(screen.getByRole("progressbar", { name: "Uploading file" })).toBeInTheDocument()
+    await act(async () => xhr.respond(200, { storageId: "kg_pdf" }))
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Ask about your file…")
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }))
+    expect(onSend).toHaveBeenCalledWith("", [
+      { storageId: "kg_pdf", previewUrl: "blob:local-1", name: "report.pdf", contentType: "application/pdf" },
+    ])
+  })
+
+  it("knows a Markdown or Word file by its extension when the browser gives no type", async () => {
+    render(<Chat onSend={vi.fn()} />)
+    pick([new File(["# Notes"], "notes.md", { type: "" }), new File(["x"], "letter.docx", { type: "" })])
+    expect(screen.getAllByRole("listitem")).toHaveLength(2)
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(2))
+    expect(FakeXHR.all.map((xhr) => xhr.headers["Content-Type"])).toEqual([
+      "text/markdown",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ])
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("refuses a file over 50 MB, and a file that takes the message past 50 MB, before uploading it", async () => {
+    const sized = (name: string, type: string, size: number) => {
+      const file = new File(["x"], name, { type })
+      Object.defineProperty(file, "size", { value: size })
+      return file
+    }
+    const MB = 1024 * 1024
+    render(<Chat onSend={vi.fn()} />)
+    pick([sized("huge.pdf", "application/pdf", 50 * MB + 1)])
+    expect(screen.getByRole("alert")).toHaveTextContent("Files up to 50 MB each")
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
+
+    pick([sized("a.pdf", "application/pdf", 30 * MB)])
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+    pick([sized("b.csv", "text/csv", 30 * MB)])
+    expect(screen.getByRole("alert")).toHaveTextContent("Up to 50 MB of files per message")
+    expect(screen.getAllByRole("listitem")).toHaveLength(1)
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
+  })
+
+  it("keeps Send off while a message's images pass 50 MB together, until one is taken out", async () => {
+    render(<Chat onSend={vi.fn()} />)
+    pick([gif("a.gif", 30 * 1024 * 1024), gif("b.gif", 30 * 1024 * 1024)])
+    expect(screen.getByRole("alert")).toHaveTextContent("Up to 50 MB of files per message")
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Compare these" } })
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(2))
+    await act(async () => FakeXHR.all[0]!.respond(200, { storageId: "kg_a" }))
+    await act(async () => FakeXHR.all[1]!.respond(200, { storageId: "kg_b" }))
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove image" })[1]!)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled()
   })
 
   it("shows a failed upload and keeps Send off until the image is removed", async () => {
@@ -220,6 +289,6 @@ describe("Ask AI composer message count", () => {
     render(<Chat onSend={vi.fn()} remaining={0} resetsAt={resetsAt} />)
     expect(screen.getByRole("textbox")).toBeDisabled()
     expect(screen.getByRole("textbox").getAttribute("placeholder")).toMatch(/^Messages reset at 5:05\sPM$/)
-    expect(screen.getByRole("button", { name: "Attach image" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Attach file" })).toBeDisabled()
   })
 })

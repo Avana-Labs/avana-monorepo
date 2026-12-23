@@ -59,7 +59,6 @@ describe("cron budget", () => {
       24; // Merkl incentives, hourly
     const fixed =
       288 + // intent tracker wake, every 5 minutes
-      1 + // log retention prune
       24 + // market risk scores, hourly
       1 + // liquidation and revenue rollups
       1 + // expired SIWE sessions
@@ -68,6 +67,7 @@ describe("cron budget", () => {
       24 + // FX, hourly
       24 + // Ask AI DefiLlama pools, hourly
       48 + // Ask AI Aave markets, twice an hour
+      24 + // stray Ask AI uploads sweep, hourly
       144 + // rate-change notifications, every 10 minutes
       144 + // Ask AI check-ins, every 10 minutes
       1 + // rewards-ready sweep

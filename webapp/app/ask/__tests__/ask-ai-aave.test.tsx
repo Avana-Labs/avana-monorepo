@@ -60,7 +60,9 @@ describe("Aave rich results", () => {
     )!
     render(<AskAIFinancialResultCard result={card} />)
     expect(screen.getByText("75.00%")).toBeInTheDocument()
-    expect(screen.getByText("Supply cap (tokens)")).toBeInTheDocument()
+    // "Deposit", never "Supply" (23 Dec review).
+    expect(screen.getByText("Deposit cap (tokens)")).toBeInTheDocument()
+    expect(screen.queryByText(/Supply/)).not.toBeInTheDocument()
     expect(screen.getByText("3,000,000,000.00")).toBeInTheDocument()
     expect(screen.getByText("eMode: Stablecoins")).toBeInTheDocument()
   })

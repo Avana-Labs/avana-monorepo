@@ -65,23 +65,98 @@ describe("images on a question", () => {
     expect(shown[0]!.images.map((image) => image.contentType)).toEqual(["image/png", "image/jpeg"])
     expect(shown[0]!.images.every((image) => typeof image.url === "string")).toBe(true)
     const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
-    expect(claimed?.imageUrls).toHaveLength(2)
+    expect(claimed?.attachments?.map((file) => file.contentType)).toEqual(["image/png", "image/jpeg"])
   })
 
-  it("refuses files that are not small images and another asker's upload, and takes any number of images", async () => {
+  it("refuses files Ask AI does not take and another asker's upload, and takes any number of images", async () => {
     const t = setup()
     const guest = t.withIdentity({ subject: "ask-guest:images-checks" })
     const thread = await guest.mutation(api.askAI.create, {})
     const send = (ids: Id<"_storage">[], id: string, who = guest, threadId = thread.threadId) =>
       who.mutation(api.askAI.enqueueTurn, { threadId, prompt: "What is this?", clientRequestId: id, imageStorageIds: ids })
-    await expect(send([await store(t, 10, "text/plain")], "c1")).rejects.toThrow(/PNG, JPEG, WebP or GIF/)
-    // No size limit: a 6 MB image goes through.
+    await expect(send([await store(t, 10, "application/zip")], "c1")).rejects.toThrow(/File type not supported/)
+    // A 6 MB image goes through (the one size limit is 50 MB).
     await send([await store(t, 6 * 1024 * 1024, "image/png")], "c2")
     const three = [await store(t, 10, "image/png"), await store(t, 10, "image/webp"), await store(t, 10, "image/gif")]
     await send(three, "c3")
     const other = t.withIdentity({ subject: "ask-guest:images-other" })
     const otherThread = await other.mutation(api.askAI.create, {})
     await expect(send([three[0]!], "c5", other, otherThread.threadId)).rejects.toThrow(/no longer available/)
+  })
+
+  it("takes a PDF and a Markdown file, sends them to the model as files with their names, and asks about the file", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:files-send" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const pdf = await store(t, 2_000, "application/pdf")
+    const md = await store(t, 300, "text/markdown")
+    const png = await store(t, 100, "image/png")
+    const turn = await guest.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "",
+      clientRequestId: "f1",
+      imageStorageIds: [pdf, md, png],
+      imageNames: ["report.pdf", "notes.md", "chart.png"],
+    })
+    const row = await t.run((ctx) => ctx.db.get(turn.turnId))
+    expect(row?.prompt).toBe(ASK_AI_IMAGE_LIMITS.defaultFilePrompt)
+    const shown = await guest.query(api.askAI.messageImages, { threadId: thread.threadId })
+    expect(shown[0]!.images.map((file) => [file.contentType, file.name])).toEqual([
+      ["application/pdf", "report.pdf"],
+      ["text/markdown", "notes.md"],
+      ["image/png", "chart.png"],
+    ])
+    const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+    expect(claimed?.attachments?.map((file) => [file.contentType, file.name])).toEqual([
+      ["application/pdf", "report.pdf"],
+      ["text/markdown", "notes.md"],
+      ["image/png", "chart.png"],
+    ])
+    expect(claimed?.attachments?.every((file) => file.url.startsWith("http"))).toBe(true)
+  })
+
+  it("refuses a file over 50 MB and a message whose files pass 50 MB together, before a message is spent", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:files-size" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const send = (ids: Id<"_storage">[], id: string) =>
+      guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: "Read this", clientRequestId: id, imageStorageIds: ids })
+    const max = ASK_AI_IMAGE_LIMITS.maxBytes
+    expect(max).toBe(50 * 1024 * 1024)
+    const tooBig = await store(t, max + 1, "application/pdf")
+    await expect(send([tooBig], "s1")).rejects.toThrow(/Files up to 50 MB each/)
+    // Exactly 50 MB is taken.
+    await send([await store(t, max, "application/pdf")], "s2")
+    const half = max / 2 + 1
+    await expect(send([await store(t, half, "application/pdf"), await store(t, half, "text/csv")], "s3")).rejects.toThrow(
+      /Up to 50 MB of files per message/,
+    )
+    const turns = await t.run((ctx) => ctx.db.query("askAITurns").collect())
+    expect(turns).toHaveLength(1)
+  })
+
+  it("sweeps only stray uploads: off-list or over 50 MB and unclaimed; keeps every allowed file", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:files-sweep" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const zip = await store(t, 10, "application/zip")
+    const untyped = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(10)])))
+    const huge = await store(t, ASK_AI_IMAGE_LIMITS.maxBytes + 1, "image/png")
+    const image = await store(t, 10, "image/webp")
+    const pdf = await store(t, 10, "application/pdf")
+    const docx = await store(t, 10, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    const sent = await store(t, 10, "image/png")
+    await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: "Look", clientRequestId: "w1", imageStorageIds: [sent] })
+    // A file a question carries is kept even if its type later left the list.
+    await t.run((ctx) => (ctx.db as unknown as { patch: (id: string, value: object) => Promise<void> }).patch(sent, { contentType: "application/zip" }))
+
+    const result = await t.mutation(internal.askAI.sweepStrayUploads, {})
+    expect(result).toEqual({ scanned: 7, deleted: 3 })
+    const exists = (id: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get(id)) !== null)
+    for (const id of [zip, untyped, huge]) expect(await exists(id)).toBe(false)
+    for (const id of [image, pdf, docx, sent]) expect(await exists(id)).toBe(true)
+    // An upload older than the window is left to earlier runs.
+    expect(await t.mutation(internal.askAI.sweepStrayUploads, { after: Date.now() + 1 })).toEqual({ scanned: 0, deleted: 0 })
   })
 
   it("keeps a deleted chat, its turns, messages and images stored, and hides it from its owner", async () => {

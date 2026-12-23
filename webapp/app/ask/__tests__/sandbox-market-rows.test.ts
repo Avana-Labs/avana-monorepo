@@ -127,6 +127,42 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(gho.some((row) => (row.riskPremiumMaxPct ?? row.riskPremiumPct ?? 0) > 0)).toBe(true)
   })
 
+  // 23 Dec review, Sepolia: "best Loop by net APY is USDC / WETH at 17.85%" while the Loop page's top was USDT / WETH
+  // 20.12%, and "its Max LTV isn't provided".
+  it("ranks a best-Loop question over every Loop, whatever token it also names, each with its Max LTV", async () => {
+    const rows = await sandboxMarketRows("What is the best Loop right now, and what is the USDC deposit APY?")
+    const loops = rows.filter((row) => row.kind === "loop")
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
+    const every = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"))
+    expect(loops).toHaveLength(every.length)
+    const best = [...every].sort((a, b) => b.netApyAtMax - a.netApyAtMax)[0]!
+    expect(loops[0]).toMatchObject({ name: best.pairLabel, maxLtvPct: Math.round(best.collateralFactor * 1000) / 10 })
+    for (const row of loops) expect(row.maxLtvPct).toBeGreaterThan(0)
+    expect(rows.some((row) => row.kind === "earn" && row.name === "USDC")).toBe(true)
+  })
+
+  // 23 Dec review, Sepolia: "GHO has no deposit APY listed" beside the Earn page's 2.37% +0.55%.
+  it("sends every named token's Earn row, not only the first", async () => {
+    const rows = await sandboxMarketRows("What are the GHO and USDC borrow and deposit rates?")
+    const earn = rows.filter((row) => row.kind === "earn").map((row) => row.name)
+    expect(earn).toEqual(expect.arrayContaining(["GHO", "USDC"]))
+  })
+
+  // 23 Dec review, Sepolia: a one-market question drew 32 rows of every GHO and USDC Spoke, no pool named.
+  it("answers a one-market question with that market's rows alone, each naming its pool", async () => {
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; name?: string; symbol?: string }>
+    const pair = (list.find((row) => row.scope === "pool" && /\//.test(row.name ?? row.symbol ?? ""))!.name ?? "").replace(/\s+LPs?$/i, "")
+    const [a, b] = pair.split("/").map((token) => token.trim())
+    const rows = await sandboxMarketRows(`What does borrowing cost on the ${a} / ${b} market?`)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row).toMatchObject({ kind: "borrow", collateral: expect.stringMatching(new RegExp(`${a}\\s*/\\s*${b}`, "i")) })
+    // Two tokens on their own still get their Spokes.
+    const spokes = await sandboxMarketRows(`What are the ${a} and ${b} borrow rates?`)
+    expect(spokes.some((row) => row.kind === "borrow" && !row.collateral)).toBe(true)
+  })
+
   it("sends a backend from before the Loop figures the rows it takes", () => {
     const older = marketRowsForOlderBackend([
       { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77, maxLeverage: 3.7 },

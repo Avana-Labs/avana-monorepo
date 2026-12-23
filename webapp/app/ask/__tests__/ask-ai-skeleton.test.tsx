@@ -59,7 +59,12 @@ describe("Ask AI loading body", () => {
     render(<AskAILoadingBody />)
     expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", expect.stringMatching(/^Ask Avana about markets/))
     act(() => void vi.advanceTimersByTime(600))
-    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", "Connecting…")
+    expect(screen.getByTestId("ask-ai-loading-connecting")).toHaveTextContent("Connecting…")
+    // The live placeholder still sizes the box, so it does not change height when the page swaps in.
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute(
+      "placeholder",
+      "Ask Avana about markets, your positions, or how it works…",
+    )
   })
 
   it("opens on the new-chat welcome in a new tab even when this device has chats: /ask lands on a new chat", () => {

@@ -169,7 +169,7 @@ describe("Ask AI voice", () => {
       await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Stake 100 GHO in Umbrella"))
     })
 
-    it.each([[{ error: "Voice limit reached for today." }], [{ text: "" }]])("keeps the browser's words on %j", async (answer) => {
+    it.each([[{ error: "Could not hear that. Try again." }], [{ text: "" }]])("keeps the browser's words on %j", async (answer) => {
       backend.action.mockResolvedValue(answer)
       const onSend = vi.fn()
       await say("supply 5 ETH", onSend)

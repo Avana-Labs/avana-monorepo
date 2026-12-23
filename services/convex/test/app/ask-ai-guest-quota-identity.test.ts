@@ -34,7 +34,7 @@ async function seedUsage(t: ReturnType<typeof askAITest>, ownerSubject: string, 
 
 // REGRESSION MARKER — guest quota identity / rotation risk.
 //
-// Ask AI quota (request count AND daily token budget) is keyed entirely on
+// Ask AI quota (the 50 messages a day, and the tokens tracked for cost) is keyed entirely on
 // `ownerSubject` (convex/askAI.ts::quota, enqueueTurn). For an
 // authenticated wallet the subject is stable, but a *guest* subject is minted
 // per session ("ask-guest:*"). Nothing ties one guest subject to the next, so a
@@ -51,20 +51,19 @@ describe("Ask AI guest quota is keyed on ownerSubject", () => {
     const usedGuest = "ask-guest:rotation-before"
     const freshGuest = "ask-guest:rotation-after"
 
-    // The first guest subject has burned most of its token budget.
-    await seedUsage(t, usedGuest, ASK_AI_CONFIG.limits.dailyTokenBudget - 500)
+    // The first guest subject has used a lot of tokens (tracked for cost only; no token budget refuses a message).
+    await seedUsage(t, usedGuest, 1_000_000)
 
     await expect(t.withIdentity({ subject: usedGuest }).query(api.askAI.quota, {})).resolves.toMatchObject({
-      tokensUsed: ASK_AI_CONFIG.limits.dailyTokenBudget - 500,
-      tokensRemaining: 500,
+      tokensUsed: 1_000_000,
     })
 
-    // A brand-new guest subject — the rotation case — sees an untouched budget,
+    // A brand-new guest subject — the rotation case — sees an untouched day,
     // because usage is filtered by ownerSubject and nothing links the two.
     await expect(t.withIdentity({ subject: freshGuest }).query(api.askAI.quota, {})).resolves.toMatchObject({
       tokensUsed: 0,
-      tokenLimit: ASK_AI_CONFIG.limits.dailyTokenBudget,
-      tokensRemaining: ASK_AI_CONFIG.limits.dailyTokenBudget,
+      used: 0,
+      limit: ASK_AI_CONFIG.limits.messagesPerDay,
     })
   })
 

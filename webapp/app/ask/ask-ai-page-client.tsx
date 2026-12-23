@@ -31,6 +31,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
+  type AskAIFileChip,
   type FriendlyAskAIError,
   isOverAskAILimit,
   toFriendlyAskAIError,
@@ -54,9 +55,15 @@ import { ASK_AI_CONFIG, askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { SandboxPortfolioSnapshotSource, snapshotBeforeMarkets, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
+import {
+  SandboxPortfolioSnapshotSource,
+  positionsStillLoading,
+  snapshotBeforeMarkets,
+  snapshotForOlderBackend,
+  snapshotWhenRead,
+} from "./sandbox-portfolio-snapshot"
 import { chainMarketRows, sandboxMarketRows } from "./sandbox-market-rows"
-import { borrowApyPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 
 // The send mutation's args, the question's images (`imageStorageIds`, any number) included.
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
@@ -69,7 +76,7 @@ const CHAIN_MARKET_READS = {
 }
 
 /** What a backend from before a field says when it is sent one; production hides its validator behind "Server Error". */
-const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/
+const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|marketId|assetId|ArgumentValidationError|Server Error/
 
 /**
  * Whether a refused send is asked again with an older, plainer shape. The backend's own answer about the message
@@ -109,11 +116,18 @@ type PendingTurn = {
   error?: FriendlyAskAIError
   /** The images sent with the question, as local URLs, for its bubble until the saved message shows them. */
   images?: string[]
+  /** Its other files (a PDF, a document…), as chips with local URLs, likewise. */
+  files?: AskAIFileChip[]
+}
+
+/** Whether a row of askAI.messageImages is an image (rows from before other files came carry an image type). */
+function isImageRow(image: Record<string, unknown>): boolean {
+  return typeof image.contentType !== "string" || image.contentType.startsWith("image/")
 }
 
 /**
  * Each question's image URLs from askAI.messageImages, by its saved message id. A pruned file (url null) is left out;
- * a row of another shape is ignored.
+ * a row of another shape is ignored, and so is a file that is not an image (messageFileChips).
  */
 export function messageImageUrls(rows: readonly unknown[]): Map<string, string[]> {
   const byMessage = new Map<string, string[]>()
@@ -121,10 +135,29 @@ export function messageImageUrls(rows: readonly unknown[]): Map<string, string[]
     const r = asObject(row)
     if (typeof r.promptMessageId !== "string" || !Array.isArray(r.images)) continue
     const urls = r.images.flatMap((image) => {
-      const url = asObject(image).url
-      return typeof url === "string" && /^https?:/.test(url) ? [url] : []
+      const file = asObject(image)
+      const url = file.url
+      return isImageRow(file) && typeof url === "string" && /^https?:/.test(url) ? [url] : []
     })
     if (urls.length) byMessage.set(r.promptMessageId, urls)
+  }
+  return byMessage
+}
+
+/** Each question's other files (a PDF, a document, text…) from askAI.messageImages, as chips with their names. */
+export function messageFileChips(rows: readonly unknown[]): Map<string, AskAIFileChip[]> {
+  const byMessage = new Map<string, AskAIFileChip[]>()
+  for (const row of rows) {
+    const r = asObject(row)
+    if (typeof r.promptMessageId !== "string" || !Array.isArray(r.images)) continue
+    const files = r.images.flatMap((image) => {
+      const file = asObject(image)
+      const { url, name } = file
+      return !isImageRow(file) && typeof url === "string" && /^https?:/.test(url)
+        ? [{ url, name: typeof name === "string" && name ? name : "File" }]
+        : []
+    })
+    if (files.length) byMessage.set(r.promptMessageId, files)
   }
   return byMessage
 }
@@ -189,9 +222,38 @@ const healthFactor = (value: unknown): string | null =>
       : null
 
 
-/** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
 /** False until /ask first opens after a page load; true after, while the app stays loaded. */
 let askOpenedSinceLoad = false
+
+/**
+ * The chat this tab had open on a network, kept apart per network so a return to Ask AI on Sepolia never opens a
+ * Sandbox chat. A page load or reload that lands on /ask forgets them all, once, on both networks alike: the page
+ * mounting again during the same load (the loading frame, React's dev double run) found the chat still saved and
+ * reopened it in Sandbox only (23 Dec review: reloading /ask reopened the last chat, a finding fixed before).
+ */
+export function askActiveThreadKey(network: "sandbox" | "sepolia"): string {
+  return `${ACTIVE_THREAD_STORAGE_KEY}.${network}`
+}
+
+export function storedActiveThread(network: "sandbox" | "sepolia"): string | null {
+  try {
+    if (!askOpenedSinceLoad) {
+      askOpenedSinceLoad = true
+      if (landedOnAsk())
+        for (const key of [ACTIVE_THREAD_STORAGE_KEY, askActiveThreadKey("sandbox"), askActiveThreadKey("sepolia")])
+          window.sessionStorage.removeItem(key)
+    }
+    // A tab from before the per-network keys kept one; a chat of the other network is closed once the list loads.
+    return window.sessionStorage.getItem(askActiveThreadKey(network)) ?? window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** For tests: the next mount reads as the first after a page load. */
+export function resetAskLandingForTests(): void {
+  askOpenedSinceLoad = false
+}
 
 /** Whether this page load (a visit or a reload, not Back) opened /ask itself. */
 function landedOnAsk(): boolean {
@@ -204,6 +266,7 @@ function landedOnAsk(): boolean {
   }
 }
 
+/** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
 function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
   // A column no row has a figure for is left out ("No data" down a whole TVL column, 23 Dec review).
   const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—" && row.cells[index] !== "No data"))
@@ -613,11 +676,13 @@ export function buildFinancialCard(
               pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
               leverageOf(m) ?? NOT_APPLICABLE,
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
+              // The Loop page's Max LTV, as it writes it (73.5%).
+              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
               String(m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
           }
         })
-        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Venue"], loopRows))
+        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", "Venue"], loopRows))
       }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
@@ -658,7 +723,8 @@ export function buildFinancialCard(
                 spokeUsd(m.drawCapUsd),
                 venue,
               ]
-            : [label, rate, formatCompactUsd(m.tvlUsd) ?? NONE, venue, ...riskCells(m)],
+            : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data" (23 Dec review).
+              [label, rate, formatCompactUsd(m.tvlUsd) ?? (isLoopRow(m) ? NOT_APPLICABLE : NONE), venue, ...riskCells(m)],
         })
       })
       providerData.forEach((entry, index) => {
@@ -667,7 +733,8 @@ export function buildFinancialCard(
         const label = String(data.symbol ?? data.pool ?? data.name ?? result.key ?? "Market")
         const isPrice = result.kind === "token_price"
         const rate =
-          formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? NONE
+          // An Aave reserve's supply rate is its deposit APY, in the app's own word (never "supply", 23 Dec review).
+          formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "deposit APY") ?? NONE
         const size =
           formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.sizeUsd) ?? formatCompactUsd(data.availableLiquidityUsd) ?? NONE
         candidates.push({
@@ -872,12 +939,10 @@ export function AskAIPageClient({
   // sessionStorage in the initializer is safe and restores the active thread on the first paint.
   // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (23 Dec review, repeat:
   // reloading /ask reopened the last chat). The chat stays in the list.
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null
-    const landed = !askOpenedSinceLoad && landedOnAsk()
-    askOpenedSinceLoad = true
-    return landed ? null : window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
-  })
+  const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : storedActiveThread(activeNetwork),
+  )
   // A newly created thread is returned before the paginated thread query can
   // include it. Keep that explicit selection stable during the subscription
   // gap instead of falling back to the previous first thread.
@@ -894,9 +959,17 @@ export function AskAIPageClient({
   const [localImages, setLocalImages] = useState<Record<string, string[]>>({})
   const localImagesRef = useRef(localImages)
   localImagesRef.current = localImages
+  // The other files sent this visit (a PDF, a document…), likewise, as chips.
+  const [localFiles, setLocalFiles] = useState<Record<string, AskAIFileChip[]>>({})
+  const localFilesRef = useRef(localFiles)
+  localFilesRef.current = localFiles
   useEffect(
     () => () => {
-      for (const url of new Set(Object.values(localImagesRef.current).flat())) URL.revokeObjectURL(url)
+      const urls = [
+        ...Object.values(localImagesRef.current).flat(),
+        ...Object.values(localFilesRef.current).flatMap((files) => files.map((file) => file.url)),
+      ]
+      for (const url of new Set(urls)) URL.revokeObjectURL(url)
     },
     [],
   )
@@ -1013,6 +1086,7 @@ export function AskAIPageClient({
   // The images each question carried, from their own fail-soft query (askAI.messageImages).
   const [messageImages, setMessageImages] = useState<AskAIMessageImagesRow[]>([])
   const imagesByMessage = useMemo(() => messageImageUrls(messageImages), [messageImages])
+  const filesByMessage = useMemo(() => messageFileChips(messageImages), [messageImages])
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
@@ -1037,9 +1111,11 @@ export function AskAIPageClient({
     setDraftThread(true)
   }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus])
   useEffect(() => {
-    if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
-    else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
-  }, [activeThreadId])
+    const key = askActiveThreadKey(activeNetwork)
+    window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
+    if (activeThreadId) window.sessionStorage.setItem(key, activeThreadId)
+    else window.sessionStorage.removeItem(key)
+  }, [activeNetwork, activeThreadId])
   // The loading view reads this on the next visit: with chats it opens on the chat skeleton, without on the welcome.
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
@@ -1075,7 +1151,15 @@ export function AskAIPageClient({
         // The stored images first; this visit's local copies fill in until the query has them.
         const stored = imagesByMessage.get(message.id) ?? userImageUrls(message.parts)
         const images = stored.length ? stored : localImages[message.id]
-        return [{ ...common, role: "user", attachments: [], metadata: { custom: images?.length ? { images } : {} } }]
+        const files = filesByMessage.get(message.id) ?? localFiles[message.id]
+        return [
+          {
+            ...common,
+            role: "user",
+            attachments: [],
+            metadata: { custom: { ...(images?.length ? { images } : {}), ...(files?.length ? { files } : {}) } },
+          },
+        ]
       }
       if (message.role === "assistant")
         return [
@@ -1103,7 +1187,7 @@ export function AskAIPageClient({
         ]
       return []
     })
-  }, [hideAmounts, imagesByMessage, localImages, messageResults, richPartsByMessage])
+  }, [filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
 
   // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
@@ -1142,14 +1226,18 @@ export function AskAIPageClient({
         setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt, error: { message: tooLongMessage() } })
         return
       }
-      const imageUrls = images.map((image) => image.previewUrl)
+      // Images show as pictures; any other file (one that carries its name) as a chip.
+      const imageUrls = images.filter((image) => !image.name).map((image) => image.previewUrl)
+      const fileChips = images.flatMap((image) => (image.name ? [{ url: image.previewUrl, name: image.name }] : []))
       if (imageUrls.length) setLocalImages((current) => ({ ...current, [clientRequestId]: imageUrls }))
+      if (fileChips.length) setLocalFiles((current) => ({ ...current, [clientRequestId]: fileChips }))
       setPendingTurn({
         id: clientRequestId,
         clientRequestId,
         prompt,
         startedAt,
         ...(imageUrls.length ? { images: imageUrls } : {}),
+        ...(fileChips.length ? { files: fileChips } : {}),
       })
       try {
         let threadId = activeThreadIdRef.current
@@ -1166,6 +1254,8 @@ export function AskAIPageClient({
         // The uploaded images go on every attempt below: a backend without image support rejects the turn rather
         // than answering as if no image was sent.
         const imageStorageIds = images.map((image) => image.storageId as Id<"_storage">)
+        // Each file's name, for its chip in the chat (an image's is not shown); sent only with a file that has one.
+        const imageNames = fileChips.length ? images.map((image) => image.name ?? "") : []
         const base = {
           threadId,
           prompt,
@@ -1173,11 +1263,13 @@ export function AskAIPageClient({
           model: askAiModel,
           aaveData: askAiAaveData,
           ...(imageStorageIds.length ? { imageStorageIds } : {}),
+          ...(imageNames.length ? { imageNames } : {}),
         }
         // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
         // field still takes every other turn.
         const turn = askAiMemory ? { ...base, memory: true } : base
-        const positions = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
+        // Every question waits for the positions (in any language): one sent while they load says so, never a part.
+        const positions = await snapshotWhenRead(() => sandboxSnapshotRef.current, {
           expected: walletConnectedRef.current,
         })
         // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's (22 Dec live check:
@@ -1189,7 +1281,13 @@ export function AskAIPageClient({
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
         const attempts: EnqueueTurnArgs[] = []
-        if (sandboxSnapshot) {
+        if (sandboxSnapshot && positionsStillLoading(sandboxSnapshot)) {
+          // "Still loading" with no figure: a backend from before it would read the empty snapshot as zeros, so it is
+          // asked without one, as before.
+          attempts.push({ ...turn, sandboxSnapshot })
+          if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
+          if (askAiMemory) attempts.push(turn)
+        } else if (sandboxSnapshot) {
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
           // A backend from before the Sandbox markets and LP totals still gets the positions, LPs included.
@@ -1233,6 +1331,8 @@ export function AskAIPageClient({
         const promptMessageId = queued.promptMessageId
         if (imageUrls.length && typeof promptMessageId === "string")
           setLocalImages((current) => ({ ...current, [promptMessageId]: imageUrls }))
+        if (fileChips.length && typeof promptMessageId === "string")
+          setLocalFiles((current) => ({ ...current, [promptMessageId]: fileChips }))
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
             ? { ...current, id: String(queued.turnId), promptMessageId: queued.promptMessageId }
@@ -1275,6 +1375,7 @@ export function AskAIPageClient({
           startedAt: pending?.id === id ? pending.startedAt : Date.now(),
           // The question's images stay on its bubble while the server's copy of the turn takes over.
           ...(pending?.images?.length && pending.clientRequestId === clientRequestId ? { images: pending.images } : {}),
+          ...(pending?.files?.length && pending.clientRequestId === clientRequestId ? { files: pending.files } : {}),
           ...(failed
             ? {
                 // A turn the server failed for a missing setting carries its code; any other failure reads generic.
@@ -1354,7 +1455,12 @@ export function AskAIPageClient({
         content: [{ type: "text", text: pendingTurn.prompt }],
         attachments: [],
         createdAt: new Date(pendingTurn.startedAt),
-        metadata: { custom: pendingTurn.images?.length ? { images: pendingTurn.images } : {} },
+        metadata: {
+          custom: {
+            ...(pendingTurn.images?.length ? { images: pendingTurn.images } : {}),
+            ...(pendingTurn.files?.length ? { files: pendingTurn.files } : {}),
+          },
+        },
       })
     const promptIndex = pendingTurn.promptMessageId
       ? persistedMessages.findIndex((message) => message.id === pendingTurn.promptMessageId)

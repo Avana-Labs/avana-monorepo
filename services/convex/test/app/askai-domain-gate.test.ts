@@ -175,7 +175,13 @@ describe("routeAskAITurn (per-turn tool + cost routing)", () => {
     expect(route.tools).toEqual(["read_portfolio"])
     expect(route.toolChoice).toEqual({ type: "tool", toolName: "read_portfolio" })
     expect(toolChoiceForAskAIStep(route, 0)).toEqual({ type: "tool", toolName: "read_portfolio" })
-    expect(toolChoiceForAskAIStep(route, 1)).toBe("auto")
+    // Its last step writes the answer: a tool call there ended a turn with no prose (23 Dec review).
+    expect(route.maxSteps).toBe(2)
+    expect(toolChoiceForAskAIStep(route, 1)).toBe("none")
+    // A longer turn keeps its tools between the first and the last step.
+    const longer = { ...route, maxSteps: 3 }
+    expect(toolChoiceForAskAIStep(longer, 1)).toBe("auto")
+    expect(toolChoiceForAskAIStep(longer, 2)).toBe("none")
   })
 
   // A first-person money question must never reach `unsupported`, which plans

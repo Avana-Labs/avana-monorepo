@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { AskAIPageClient } from "../ask-ai-page-client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
@@ -40,12 +40,13 @@ describe("AskAIPageClient", () => {
     )
     expect(screen.getByRole("button", { name: /Positions: Analyze my positions/i })).toBeInTheDocument()
     expect(screen.queryByText(/Luna/i)).not.toBeInTheDocument()
-    // The + for images sits in the composer; voice shows only where the browser can listen (not in jsdom).
-    expect(screen.getByRole("button", { name: "Attach image" })).toBeEnabled()
+    // The + for files sits in the composer; voice shows only where the browser can listen (not in jsdom).
+    expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
     // No messages-left count by Send (Josue, 22 Dec).
     expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveAttribute("maxlength", "2000")
+    // No length cap on the box (owner, 23 Dec: no limits but the day's messages).
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).not.toHaveAttribute("maxlength")
   })
 
   it("shows the welcome at once while the chat list loads, with no chat to reopen", () => {
@@ -147,5 +148,39 @@ describe("AskAIPageClient", () => {
 
     expect(screen.queryByRole("button", { name: "Start voice input" })).not.toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveValue("")
+  })
+})
+
+// 23 Dec review: a reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
+// chat served both networks. A reload opening a new chat is the owner's rule (run 11, "reload new chat").
+describe("the chat a tab reopens", () => {
+  const landing = (type: string, url = "http://localhost:3220/ask") =>
+    vi.spyOn(window.performance, "getEntriesByType").mockReturnValue([{ type, name: url } as unknown as PerformanceEntry])
+  // Each case is a fresh page load: the tests above mounted the page in this one.
+  beforeEach(() => resetAskLandingForTests())
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each(["sandbox", "sepolia"] as const)("a reload of /ask opens a new chat on %s, and a second mount in that load keeps it new", (network) => {
+    landing("reload")
+    window.sessionStorage.setItem(askActiveThreadKey("sandbox"), "t-sandbox")
+    window.sessionStorage.setItem(askActiveThreadKey("sepolia"), "t-sepolia")
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "t-legacy")
+    expect(storedActiveThread(network)).toBeNull()
+    expect(storedActiveThread(network)).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("a return to Ask AI inside the app reopens that network's own chat, never the other's", () => {
+    landing("navigate", "http://localhost:3220/earn")
+    window.sessionStorage.setItem(askActiveThreadKey("sandbox"), "t-sandbox")
+    window.sessionStorage.setItem(askActiveThreadKey("sepolia"), "t-sepolia")
+    expect(storedActiveThread("sandbox")).toBe("t-sandbox")
+    expect(storedActiveThread("sepolia")).toBe("t-sepolia")
+  })
+
+  it("Back to /ask reopens the chat", () => {
+    landing("back_forward")
+    window.sessionStorage.setItem(askActiveThreadKey("sepolia"), "t-sepolia")
+    expect(storedActiveThread("sepolia")).toBe("t-sepolia")
   })
 })

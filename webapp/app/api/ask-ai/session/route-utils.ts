@@ -4,9 +4,6 @@ import { api } from "@/convex/_generated/api"
 
 export const ASK_AI_GUEST_COOKIE = "avana_ask_guest"
 const GUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-export const MINT_THROTTLE_MAX = 30
-const MINT_THROTTLE_WINDOW_MS = 60 * 60 * 1_000
-const mintHits = new Map<string, number[]>()
 
 function guestCookieSecret(): string | null {
   return process.env.ASK_AI_GUEST_SECRET || process.env.CONVEX_RATE_LIMIT_SECRET || null
@@ -40,8 +37,8 @@ export function readAskGuestId(cookieHeader: string | null, secret = guestCookie
     .find(([name]) => name === ASK_AI_GUEST_COOKIE)?.[1]
   if (!value) return null
   // Only a server-signed cookie counts as an existing guest, so a forged valid-format UUID cannot
-  // skip the per-IP mint throttle (the budget-drain bypass). With no secret configured, accept a
-  // well-formed id only outside production so local dev keeps working.
+  // take over another guest's chats. With no secret configured, accept a well-formed id only
+  // outside production so local dev keeps working.
   if (secret) return verifySignedGuestId(value, secret)
   if (process.env.NODE_ENV === "production") return null
   return GUEST_ID_PATTERN.test(value) ? value : null
@@ -58,42 +55,19 @@ export function readClientIp(request: Request) {
   return forwarded || "unknown"
 }
 
-export function allowGuestMint(ip: string, now = Date.now()) {
-  const windowStart = now - MINT_THROTTLE_WINDOW_MS
-  const recent = (mintHits.get(ip) ?? []).filter((ts) => ts > windowStart)
-  if (recent.length >= MINT_THROTTLE_MAX) {
-    mintHits.set(ip, recent)
-    return false
-  }
-  recent.push(now)
-  mintHits.set(ip, recent)
-  return true
-}
-
-export function resetGuestMintThrottle() {
-  mintHits.clear()
-}
-
-export type GuestMintDecision = "allowed" | "limited" | "unavailable"
-
 /**
- * Whether a new guest session may be minted for this IP. The Vercel deployment shares one budget
- * through Convex and fails closed when that limiter can't be reached (missing/mismatched secret,
- * Convex down), reported as "unavailable" so guests aren't told they were rate limited. Anywhere
- * else (local dev, a local `next start`) falls back to the per-instance limiter.
+ * Files a new guest session under its network for Ask AI's bot guard: Convex keeps a salted hash of the IP with the
+ * session (never the IP), so bot-speed use from that network's new guests can be paused. Best effort, and never a
+ * reason to refuse the session: there is no per-IP limit on guest sessions (Josue, 23 Dec 2026), and BotID screens
+ * bots at the route. Without the backend URL or secret (local dev) it records nothing.
  */
-export async function guestMintDecision(ip: string): Promise<GuestMintDecision> {
+export async function recordGuestOrigin(ip: string, guestSubject: string): Promise<void> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL
   const secret = process.env.CONVEX_RATE_LIMIT_SECRET
-  if (url && secret) {
-    try {
-      const client = new ConvexHttpClient(url)
-      const { ok } = await client.mutation(api.askAI.recordGuestMint, { ip, secret })
-      return ok ? "allowed" : "limited"
-    } catch (error) {
-      console.error("[ask-ai] guest mint limiter unreachable", error)
-    }
+  if (!url || !secret) return
+  try {
+    await new ConvexHttpClient(url).mutation(api.askAI.recordGuestMint, { ip, secret, guestSubject })
+  } catch (error) {
+    console.error("[ask-ai] could not record a guest session's network for the bot guard", error)
   }
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL === "1") return "unavailable"
-  return allowGuestMint(ip) ? "allowed" : "limited"
 }

@@ -242,6 +242,11 @@ export function sandboxMarketRowsFor(
         availableUsd: num(market.availableLiquidityUsd),
         utilizationPct: num(market.utilizationPct),
         maxLeverage: num(market.maxLeverage),
+        // The Loop page's Max LTV (its collateral factor, one decimal as formatLtvPct writes it): "its Max LTV isn't
+        // provided" (23 Dec review).
+        maxLtvPct: num(market.collateralFactor) !== undefined && market.collateralFactor > 0 ? Math.round(market.collateralFactor * 1000) / 10 : undefined,
+        liquidationThresholdPct:
+          num(market.liquidationThreshold) !== undefined && market.liquidationThreshold! > 0 ? Math.round(market.liquidationThreshold! * 1000) / 10 : undefined,
       }),
     })
   }
@@ -265,22 +270,69 @@ export function sandboxMarketRowsFor(
         ? "earn"
         : null
   const lead = (row: SandboxMarketRow) => (wanted && row.kind === wanted ? 1 : 0)
+  // "The best Loop", "the top Earn rate": ranked over every market of that kind, never only the ones holding a token the
+  // question also names (23 Dec review: "best Loop" said USDC / WETH 17.85% while the Loop page's top was USDT / WETH
+  // 20.12%).
+  const everyOfKind =
+    wanted && SUPERLATIVE.test(asked) && ranksWholeKind(wanted, rows, words) ? rows.filter((row) => row.kind === wanted).sort(best) : []
+  // A question about one collateral market ("borrowing GHO against my GHO / USDC LP") is answered with that market's
+  // rows alone: a 32-row table of every GHO and USDC Spoke buried it (23 Dec review).
+  if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
+    const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
+    return [...collateral, ...loopsOfPair].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+  }
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => lead(b.row) - lead(a.row) || b.score - a.score || best(a.row, b.row))
+  // A question naming no token at all gets the best of every kind below, the whole Loop list included.
   if (scored.length) {
-    const room = SANDBOX_SNAPSHOT_LIMITS.rows - collateral.length
-    const kept = scored.slice(0, room).map((entry) => entry.row)
-    // A token's Earn row always goes: "the USDC supply APY" must never lose it behind 16 USDC Spokes and 3 Loops.
+    const room = SANDBOX_SNAPSHOT_LIMITS.rows - collateral.length - everyOfKind.length
+    const kept = scored.filter((entry) => !everyOfKind.includes(entry.row)).slice(0, Math.max(0, room)).map((entry) => entry.row)
+    // A token's Earn rows always go, every token's: "the USDC supply APY" must never lose it behind 16 USDC Spokes and
+    // 3 Loops, nor GHO's behind USDC's ("GHO has no deposit APY listed", 23 Dec review).
     const earn = scored
-      .filter((entry) => entry.row.kind === "earn" && entry.score >= (wanted === "earn" ? 1 : 2) && !kept.includes(entry.row))
+      .filter((entry) => entry.row.kind === "earn" && entry.score >= (wanted === "earn" ? 1 : 2) && !kept.includes(entry.row) && !everyOfKind.includes(entry.row))
       .map((entry) => entry.row)
-    return [...collateral, ...(earn.length ? [...kept.slice(0, kept.length - earn.length), ...earn] : kept)]
+    const named = earn.length ? [...kept.slice(0, Math.max(0, kept.length - earn.length)), ...earn] : kept
+    return [...collateral, ...everyOfKind, ...named].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const top = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(best).slice(0, count)
   // Every Loop market (20) goes, so "the highest net APY" is read from the whole list, not the cheapest few.
   return [...top("borrow", 12), ...top("earn", 8), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+}
+
+/** A question for the best of a kind: ranked over every market of it. */
+const SUPERLATIVE = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/
+
+/**
+ * Whether a "best" question is ranked over every market of its kind: always for Loops (a token named elsewhere in the
+ * question never narrows them), and for Borrow or Earn when it names no token of that kind ("the best Earn rate"; "the
+ * cheapest place to borrow WBTC" stays WBTC's).
+ */
+function ranksWholeKind(kind: SandboxMarketRow["kind"], rows: readonly SandboxMarketRow[], words: ReadonlySet<string>): boolean {
+  if (kind === "loop") return true
+  return !rows.some((row) => row.kind === kind && score([row.name.toLowerCase()], words) > 0)
+}
+
+const escapeRegExp = (token: string) => token.replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`)
+
+/**
+ * Whether the question names a pair as one market ("the GHO / USDC market", "my GHO-USDC LP", "against GHO and USDC"),
+ * not two tokens on their own ("GHO and USDC borrow rates").
+ */
+function namesPairAsMarket(prompt: string, pair: string): boolean {
+  if (/\b(?:lps?|pools?|pair|against|collateral|pledged?)\b/.test(prompt)) return true
+  const [a, b] = symbolsOf(pair).map(escapeRegExp)
+  if (!a || !b) return false
+  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(prompt)
+}
+
+/** Whether a Loop pair and a collateral pair hold the same two tokens ("USDC / WETH" and "WETH/USDC"). */
+function samePair(loop: string, collateral: string): boolean {
+  const a = symbolsOf(loop).sort()
+  const b = symbolsOf(collateral).sort()
+  return a.length === b.length && a.every((token, index) => token === b[index])
 }
 
 /** An Earn row's risk-premium share of its APY, to the cent the Earn list's "+X%" shows; none below +0.01%. */

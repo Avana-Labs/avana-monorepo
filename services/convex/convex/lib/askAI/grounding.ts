@@ -27,10 +27,35 @@ const NOT_FIGURES = [
   /\b0x[0-9a-f]+\b/gi,
 ]
 
+/**
+ * A figure written the French or German way, as answers in those languages are (live check 23 Dec: "214 974,92 ARB"
+ * read as "214" and "974", both flagged): a space (or a narrow no-break space) or a dot between thousands, a comma
+ * before the decimals ("13,69", "214 974,92", "214.974,92", "17,85 %", "145 330,46 $"). A comma before exactly three
+ * digits stays English thousands ("1,979"); a dot alone stays an English decimal.
+ */
+const LOCALE_NUMBER =
+  /(?<![\w.,])(\$\s?)?(\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:,\d+)?|\d{1,3}(?:\.\d{3})+,\d+|\d+,\d{1,2}(?!\d))(?:[ \u00A0\u202F]?(%|\$|€))?(?![\w,]|\.\d)/g
+
 /** The figures written in `text`. */
 export function numbersIn(text: string): AnswerNumber[] {
-  const clean = NOT_FIGURES.reduce((rest, pattern) => rest.replace(pattern, " "), text)
   const found: AnswerNumber[] = []
+  // French and German figures first, then blanked so the English reading below never splits them.
+  const english = NOT_FIGURES.reduce((rest, pattern) => rest.replace(pattern, " "), text).replace(
+    LOCALE_NUMBER,
+    (written: string, dollar: string | undefined, digits: string, after: string | undefined) => {
+      const [whole, fraction = ""] = digits.replace(/[ \u00A0\u202F.]/g, "").split(",")
+      const value = Number(`${whole}${fraction ? `.${fraction}` : ""}`)
+      if (Number.isFinite(value))
+        found.push({
+          text: written.trim(),
+          value,
+          unit: 10 ** -fraction.length,
+          kind: dollar || after === "$" || after === "€" ? "usd" : after === "%" ? "pct" : "plain",
+        })
+      return " ".repeat(written.length)
+    },
+  )
+  const clean = english
   for (const match of clean.matchAll(NUMBER)) {
     const [written, dollar, whole, fraction = "", unitWord, scaleLetter, times] = match
     const scale = scaleLetter ? SCALE[scaleLetter.toLowerCase()]! : 1

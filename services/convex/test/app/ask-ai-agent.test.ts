@@ -7,7 +7,6 @@ import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import { convexTest } from "convex-test"
 import schema from "../../convex/schema"
-import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 
@@ -206,11 +205,11 @@ describe("Ask AI generated-turn lifecycle", () => {
       })
     })
 
-    await expect(t.withIdentity({ subject: ownerSubject }).query(api.askAI.quota, {})).resolves.toMatchObject({
-      tokensUsed: 150,
-      tokenLimit: ASK_AI_CONFIG.limits.dailyTokenBudget,
-      tokensRemaining: ASK_AI_CONFIG.limits.dailyTokenBudget - 150,
-    })
+    // Tokens are tracked for cost only: no token limit is reported or enforced (Josue, 23 Dec 2026).
+    const quota = await t.withIdentity({ subject: ownerSubject }).query(api.askAI.quota, {})
+    expect(quota).toMatchObject({ tokensUsed: 150 })
+    expect(quota).not.toHaveProperty("tokenLimit")
+    expect(quota).not.toHaveProperty("tokensRemaining")
   })
 
   test("reads yesterday's message count as a full day, its reset the next one ahead (23 Dec: '1 left' after the reset)", async () => {

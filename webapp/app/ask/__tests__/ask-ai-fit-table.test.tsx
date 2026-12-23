@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "../components/ask-ai-financial-result-card"
 import { ASK_AI_NAME_MIN_PX } from "../components/ask-ai-fit-table"
+import { AskAIMarkdown } from "../components/ask-ai-markdown"
 
 // jsdom lays nothing out: the card's box width, the full table's width and its name column's width are set here.
 const layout = vi.hoisted(() => ({ box: 0, table: 0, name: 0 }))
@@ -145,5 +146,38 @@ describe("Ask AI card table (A4)", () => {
     act(() => resized.forEach((callback) => callback()))
     expect(headers()).toHaveLength(4)
     globalThis.ResizeObserver = original
+  })
+})
+
+// 23 Dec review: an answer's own markdown table measured 510 px in a 375 px phone, its last columns off screen.
+describe("a table written in the answer's text", () => {
+  const TEXT = [
+    "Here are the rates:",
+    "",
+    "| Market | Borrow APY | Deposit APY | TVL |",
+    "| --- | --- | --- | --- |",
+    "| **Uniswap v3 Blue-Chip** · WBTC | 3.63% | 2.10% | $7.16M |",
+    "| Uniswap v2 · USDC | 5.10% | 2.42% | $20.27M |",
+  ].join("\n")
+
+  it("is the cards' own fitting table, every column shown where they fit", () => {
+    Object.assign(layout, { box: 900, table: 600, name: 200 })
+    render(<AskAIMarkdown text={TEXT} />)
+    const table = screen.getByTestId("ask-ai-fit-table")
+    expect(table).not.toHaveAttribute("data-one-figure")
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Market", "Borrow APY", "Deposit APY", "TVL"])
+    expect(within(table).getByText("Uniswap v3 Blue-Chip · WBTC")).toBeInTheDocument()
+    expect(within(table).getByText("$20.27M")).toBeInTheDocument()
+  })
+
+  it("drops to the name and one figure picked from the header on a phone", () => {
+    Object.assign(layout, { box: 343, table: 510, name: 160 })
+    render(<AskAIMarkdown text={TEXT} />)
+    const table = screen.getByTestId("ask-ai-fit-table")
+    expect(table).toHaveAttribute("data-one-figure")
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(2)
+    expect(screen.getByTestId("ask-ai-figure-menu")).toBeInTheDocument()
+    expect(within(table).getByText("3.63%")).toBeInTheDocument()
+    expect(within(table).queryByText("$7.16M")).not.toBeInTheDocument()
   })
 })

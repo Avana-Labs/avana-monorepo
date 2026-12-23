@@ -72,7 +72,10 @@ export function resetAskAILoadingClock(): void {
 function readResuming(): boolean {
   try {
     // Only a chat this tab had open is reopened: otherwise Ask AI lands on a new chat, the empty view.
-    return Boolean(window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY))
+    // Kept per network (ask-ai-page-client `askActiveThreadKey`); a reload that lands on /ask clears them before the page reads them.
+    return [ACTIVE_THREAD_STORAGE_KEY, `${ACTIVE_THREAD_STORAGE_KEY}.sandbox`, `${ACTIVE_THREAD_STORAGE_KEY}.sepolia`].some((key) =>
+      Boolean(window.sessionStorage.getItem(key)),
+    )
   } catch {
     return false
   }
@@ -173,10 +176,22 @@ export function AskAILoadingBody() {
                     disabled
                     rows={1}
                     aria-label={t("Ask Avana a question")}
-                    placeholder={slow ? t("Connecting…") : t("Ask Avana about markets, your positions, or how it works…")}
+                    // The live placeholder always sizes the box, also while "Connecting…" shows over it: a shorter
+                    // placeholder fits one line on a phone and the box grew 12px when the page swapped in.
+                    placeholder={t("Ask Avana about markets, your positions, or how it works…")}
                     data-testid="ask-ai-loading-input"
-                    className="min-h-[5.25rem] w-full resize-none bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                    // Sized as the live composer (ask-ai-thread): content-sized, so a placeholder that wraps on a
+                    // phone makes both boxes 96px and the greeting above them does not move when the page swaps in.
+                    className={`max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none ${slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60"}`}
                   />
+                  {slow ? (
+                    <span
+                      data-testid="ask-ai-loading-connecting"
+                      className="pointer-events-none absolute left-2.5 top-2.5 px-2.5 pt-1 text-base leading-6 text-muted-foreground/60"
+                    >
+                      {t("Connecting…")}
+                    </span>
+                  ) : null}
                   <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex size-9 items-center justify-center text-muted-foreground">
                     <Plus className="size-[18px]" aria-hidden />
                   </span>

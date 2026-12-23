@@ -4,6 +4,7 @@ import { memo } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
+import { AskAIFitTable } from "./ask-ai-fit-table"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -38,6 +39,42 @@ function fadeWords() {
 }
 
 const FADE_WORDS = [fadeWords]
+
+/** A node's text, its words joined as written (a cell's bold or faded words included). */
+function textOf(node: HastNode | undefined): string {
+  if (!node) return ""
+  if (node.type === "text") return node.value ?? ""
+  return (node.children ?? []).map(textOf).join("")
+}
+
+const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
+  (node?.children ?? []).flatMap((child) => (child.tagName === tagName ? [child] : child.type === "element" ? elements(child, tagName) : []))
+
+/**
+ * A table the reply writes in markdown, drawn as the cards' own table: it fits its column, and on a phone shows the
+ * name and one figure picked from the header (23 Dec review: a 510 px table in a 375 px phone).
+ */
+export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][] } {
+  const [header, ...body] = elements(node, "tr").map((row) => (row.children ?? []).filter((cell) => cell.tagName === "th" || cell.tagName === "td").map((cell) => textOf(cell).trim()))
+  return { columns: header ?? [], rows: body }
+}
+
+function MarkdownTable({ node }: { node?: HastNode }) {
+  const { columns, rows } = markdownTableRows(node)
+  if (columns.length < 2) return null
+  return (
+    <AskAIFitTable
+      className="my-3"
+      columns={columns}
+      contentKey={JSON.stringify([columns, rows])}
+      rows={rows.map((cells, index) => ({
+        id: `md-row-${index}`,
+        name: <span className="block truncate">{cells[0] ?? ""}</span>,
+        figures: columns.slice(1).map((_, column) => cells[column + 1] ?? ""),
+      }))}
+    />
+  )
+}
 
 /**
  * A line the model starts with "•" is a list item, as it reads in the plain text: markdown does not know the mark, so
@@ -80,6 +117,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
             )
           },
           img: ({ alt }) => <span>{alt}</span>,
+          table: ({ node }) => <MarkdownTable node={node as HastNode | undefined} />,
         }}
       >
         {bulletsAsList(text)}

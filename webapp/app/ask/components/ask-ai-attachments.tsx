@@ -1,24 +1,30 @@
 "use client"
 
 import { useMutation } from "convex/react"
-import { Plus, X } from "lucide-react"
+import { FileText, Plus, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { api } from "@/convex/_generated/api"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { ASK_AI_FILE_TYPES, ASK_AI_IMAGE_LIMITS, askAIFileTypeFor } from "@/convex/lib/askAI/config"
 
-/** What Ask AI reads: still images and GIFs. */
-export const ASK_AI_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const
-/** The largest upload the backend takes. */
+/**
+ * What the picker offers: every type and extension Ask AI takes (one list with the server, lib/askAI/config.ts
+ * ASK_AI_FILE_TYPES): images, PDFs, documents, spreadsheets, text and code.
+ */
+export const ASK_AI_FILE_ACCEPT = [...new Set(ASK_AI_FILE_TYPES.flatMap((row) => [row.mime, ...row.extensions]))].join(",")
 /** Longer sides are scaled down to this before upload: plenty for a model to read a chart or a screenshot. */
 export const ASK_AI_IMAGE_MAX_SIDE = 1600
 /** An image this heavy is re-encoded even when it is small enough on screen. */
 const REENCODE_BYTES = 1.5 * 1024 * 1024
 const ENCODE_QUALITY = 0.85
 
-/** The words shown for each problem: plain, and translated (all 13 locales). */
+/** The words shown for each problem: plain, and translated (all 13 locales). The server refuses with the same words. */
 export const ASK_AI_IMAGE_ERRORS = {
-  type: "Only PNG, JPEG, WebP or GIF images",
+  type: "File type not supported",
+  // OpenAI's limits (Josue, 23 Dec 2026): 50 MB a file, and 50 MB for all of one message's files.
+  size: "Files up to 50 MB each",
+  total: "Up to 50 MB of files per message",
   upload: "Upload failed. Remove it and try again.",
   // The backend's words when the whole service is busy (askAI.generateImageUploadUrl), for when its error carries none.
   busy: "Ask AI is handling a lot of requests right now. Please wait a moment and try again.",
@@ -26,16 +32,24 @@ export const ASK_AI_IMAGE_ERRORS = {
 
 export type AskAIImageDraft = {
   id: string
-  /** A local object URL for the thumbnail (and, once sent, for the message bubble this session). */
+  /** A local object URL for the thumbnail or the file's link (and, once sent, for the message this session). */
   previewUrl: string
+  /** "file" for anything that is not an image (a PDF, a document, text…): shown as a chip with its name. */
+  kind: "image" | "file"
+  /** The picked file's name. */
+  name: string
+  /** The type it is uploaded and stored under (ASK_AI_FILE_TYPES). */
+  contentType: string
+  /** Bytes it will weigh once uploaded: an image's after it is scaled down. */
+  size: number
   status: "preparing" | "uploading" | "ready" | "failed"
   /** Upload progress, 0 to 1. */
   progress: number
   storageId?: string
 }
 
-/** An uploaded image as it goes with a message. */
-export type AskAISentImage = { storageId: string; previewUrl: string }
+/** An uploaded file as it goes with a message; a file that is not an image also carries its name and type. */
+export type AskAISentImage = { storageId: string; previewUrl: string; name?: string; contentType?: string }
 
 /**
  * The upload-URL mutation's own words when it refuses for a limit (askAI.generateImageUploadUrl, ASK_AI_RATE_LIMITED):
@@ -49,14 +63,15 @@ function rateLimitMessage(error: unknown): string | null {
   return typeof message === "string" && message.trim() ? message : ASK_AI_IMAGE_ERRORS.busy
 }
 
-export function isAskAIImageType(type: string): boolean {
-  return (ASK_AI_IMAGE_TYPES as readonly string[]).includes(type)
+/** The type Ask AI stores a picked file under, or null when it does not take it (matched by extension too). */
+export function askAIUploadType(file: Pick<File, "name" | "type">): string | null {
+  return askAIFileTypeFor(file.name, file.type)
 }
 
-/** The image files in a paste or a drop. */
+/** The files in a paste or a drop (any type: one Ask AI does not take is refused with a note). */
 export function imageFilesFrom(data: DataTransfer | null): File[] {
   if (!data) return []
-  return Array.from(data.files ?? []).filter((file) => file.type.startsWith("image/"))
+  return Array.from(data.files ?? [])
 }
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
@@ -113,17 +128,18 @@ export async function prepareAskAIImage(file: Blob): Promise<Blob> {
   return size.scale === 1 && out.size >= file.size ? file : out
 }
 
-/** POSTs the image to a Convex upload URL, reporting progress; resolves with its storage id. */
+/** POSTs the file to a Convex upload URL under `contentType` (its blob's own by default), reporting progress; resolves with its storage id. */
 export function uploadAskAIImage(
   url: string,
   blob: Blob,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
+  contentType = blob.type,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open("POST", url)
-    xhr.setRequestHeader("Content-Type", blob.type || "application/octet-stream")
+    xhr.setRequestHeader("Content-Type", contentType || "application/octet-stream")
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total)
     }
@@ -144,8 +160,8 @@ export function uploadAskAIImage(
 }
 
 /**
- * The composer's images: each one is checked, scaled down and uploaded as soon as it is picked, pasted or dropped, so
- * Send only waits for what is still on its way. `error` holds the last problem's English key.
+ * The composer's files: each one is checked, scaled down (an image) and uploaded as soon as it is picked, pasted or
+ * dropped, so Send only waits for what is still on its way. `error` holds the last problem's English key.
  */
 export function useAskAIImageAttachments() {
   const generateUploadUrl = useMutation(api.askAI.generateImageUploadUrl)
@@ -160,16 +176,18 @@ export function useAskAIImageAttachments() {
   }, [])
 
   const upload = useCallback(
-    async (id: string, file: File) => {
+    async (id: string, file: File, kind: AskAIImageDraft["kind"], contentType: string) => {
       const controller = new AbortController()
       aborts.current.set(id, controller)
       try {
-        const blob = await prepareAskAIImage(file)
+        // Only an image is scaled down; every other file goes as it is, under its listed type.
+        const blob = kind === "image" ? await prepareAskAIImage(file) : file
         if (controller.signal.aborted) return
-        patch(id, { status: "uploading" })
+        const type = blob === file ? contentType : blob.type
+        patch(id, { status: "uploading", size: blob.size, contentType: type })
         const url = await generateUploadUrl({})
         if (controller.signal.aborted) return
-        const storageId = await uploadAskAIImage(url, blob, (progress) => patch(id, { progress }), controller.signal)
+        const storageId = await uploadAskAIImage(url, blob, (progress) => patch(id, { progress }), controller.signal, type)
         patch(id, { status: "ready", progress: 1, storageId })
       } catch (failure) {
         if (controller.signal.aborted) return
@@ -186,15 +204,43 @@ export function useAskAIImageAttachments() {
     (files: readonly File[]) => {
       if (files.length === 0) return
       setError(null)
-      const valid = files.filter((file) => isAskAIImageType(file.type))
-      if (valid.length < files.length) setError(ASK_AI_IMAGE_ERRORS.type)
-      if (valid.length === 0) return
-      const fresh = valid.map((file) => ({
-        file,
-        draft: { id: crypto.randomUUID(), previewUrl: URL.createObjectURL(file), status: "preparing", progress: 0 } satisfies AskAIImageDraft,
-      }))
+      // A file that is not an image goes as it is, so one that would take the message past 50 MB is refused here; an
+      // image's weight is known once it is scaled down (`overTotal` below).
+      let total = draftsRef.current.reduce((sum, draft) => sum + (draft.status === "failed" ? 0 : draft.size), 0)
+      const fresh: Array<{ file: File; draft: AskAIImageDraft }> = []
+      for (const file of files) {
+        const contentType = askAIUploadType(file)
+        if (!contentType) {
+          setError(ASK_AI_IMAGE_ERRORS.type)
+          continue
+        }
+        if (file.size > ASK_AI_IMAGE_LIMITS.maxBytes) {
+          setError(ASK_AI_IMAGE_ERRORS.size)
+          continue
+        }
+        const kind = contentType.startsWith("image/") ? "image" : "file"
+        if (kind === "file" && total + file.size > ASK_AI_IMAGE_LIMITS.maxMessageBytes) {
+          setError(ASK_AI_IMAGE_ERRORS.total)
+          continue
+        }
+        total += file.size
+        fresh.push({
+          file,
+          draft: {
+            id: crypto.randomUUID(),
+            previewUrl: URL.createObjectURL(file),
+            kind,
+            name: file.name,
+            contentType,
+            size: file.size,
+            status: "preparing",
+            progress: 0,
+          },
+        })
+      }
+      if (fresh.length === 0) return
       setDrafts((current) => [...current, ...fresh.map(({ draft }) => draft)])
-      for (const { file, draft } of fresh) void upload(draft.id, file)
+      for (const { file, draft } of fresh) void upload(draft.id, file, draft.kind, draft.contentType)
     },
     [upload],
   )
@@ -209,10 +255,16 @@ export function useAskAIImageAttachments() {
     })
   }, [])
 
-  /** Empties the tray after a send: the sent images' URLs now belong to the message, so they are not revoked. */
+  /** Empties the tray after a send: the sent files' URLs now belong to the message, so they are not revoked. */
   const takeReady = useCallback((): AskAISentImage[] => {
-    const sent = draftsRef.current.flatMap((draft) =>
-      draft.status === "ready" && draft.storageId ? [{ storageId: draft.storageId, previewUrl: draft.previewUrl }] : [],
+    const sent = draftsRef.current.flatMap((draft): AskAISentImage[] =>
+      draft.status === "ready" && draft.storageId
+        ? [
+            draft.kind === "file"
+              ? { storageId: draft.storageId, previewUrl: draft.previewUrl, name: draft.name, contentType: draft.contentType }
+              : { storageId: draft.storageId, previewUrl: draft.previewUrl },
+          ]
+        : [],
     )
     setDrafts([])
     setError(null)
@@ -229,13 +281,16 @@ export function useAskAIImageAttachments() {
   )
 
   const busy = drafts.some((draft) => draft.status === "preparing" || draft.status === "uploading")
-  const failed = drafts.some((draft) => draft.status === "failed")
-  return { drafts, error, add, remove, takeReady, busy, failed }
+  // A message's files may weigh 50 MB together (OpenAI's limit): past it Send waits until one is taken out.
+  const overTotal =
+    drafts.reduce((sum, draft) => sum + (draft.status === "failed" ? 0 : draft.size), 0) > ASK_AI_IMAGE_LIMITS.maxMessageBytes
+  const failed = drafts.some((draft) => draft.status === "failed") || overTotal
+  return { drafts, error: error ?? (overTotal ? ASK_AI_IMAGE_ERRORS.total : null), add, remove, takeReady, busy, failed }
 }
 
 export type AskAIImageAttachments = ReturnType<typeof useAskAIImageAttachments>
 
-/** The + at the composer's left, styled as the mic on its right; it opens the image picker. */
+/** The + at the composer's left, styled as the mic on its right; it opens the file picker. */
 export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -243,8 +298,8 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
     <>
       <button
         type="button"
-        aria-label={t("Attach image")}
-        title={t("Attach image")}
+        aria-label={t("Attach file")}
+        title={t("Attach file")}
         data-testid="ask-ai-attach"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
@@ -255,7 +310,7 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
       <input
         ref={inputRef}
         type="file"
-        accept={ASK_AI_IMAGE_TYPES.join(",")}
+        accept={ASK_AI_FILE_ACCEPT}
         multiple
         hidden
         tabIndex={-1}
@@ -270,7 +325,10 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
   )
 }
 
-/** The picked images over the text: a thumbnail each, its upload progress, and a × to take it out. */
+/**
+ * The picked files over the text: a thumbnail for an image, a chip with its name for any other file, each with its
+ * upload progress and a × to take it out.
+ */
 export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachments }) {
   const { t } = useTranslation()
   const { drafts, error, remove } = attachments
@@ -286,17 +344,28 @@ export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachm
               <li
                 key={draft.id}
                 className={cn(
-                  "relative size-14 shrink-0 overflow-hidden rounded-xl border bg-muted",
+                  "relative h-14 shrink-0 overflow-hidden rounded-xl border bg-muted",
+                  draft.kind === "file" ? "flex w-44 items-center gap-2 pl-3 pr-7" : "w-14",
                   draft.status === "failed" ? "border-destructive" : "border-border/60",
                 )}
                 data-status={draft.status}
+                data-kind={draft.kind}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL: next/image cannot load it. */}
-                <img src={draft.previewUrl} alt="" className={cn("size-full object-cover", pending && "opacity-60")} />
+                {draft.kind === "file" ? (
+                  <>
+                    <FileText className={cn("size-5 shrink-0 text-muted-foreground", pending && "opacity-60")} aria-hidden />
+                    <span className={cn("min-w-0 truncate text-xs leading-4 text-foreground", pending && "opacity-60")} title={draft.name}>
+                      {draft.name}
+                    </span>
+                  </>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- a local object URL: next/image cannot load it.
+                  <img src={draft.previewUrl} alt="" className={cn("size-full object-cover", pending && "opacity-60")} />
+                )}
                 {pending ? (
                   <span
                     role="progressbar"
-                    aria-label={t("Uploading image")}
+                    aria-label={draft.kind === "file" ? t("Uploading file") : t("Uploading image")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={percent}
@@ -310,8 +379,8 @@ export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachm
                 ) : null}
                 <button
                   type="button"
-                  aria-label={t("Remove image")}
-                  title={t("Remove image")}
+                  aria-label={draft.kind === "file" ? t("Remove file") : t("Remove image")}
+                  title={draft.kind === "file" ? t("Remove file") : t("Remove image")}
                   onClick={() => remove(draft.id)}
                   className="absolute right-1 top-1 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
                 >
