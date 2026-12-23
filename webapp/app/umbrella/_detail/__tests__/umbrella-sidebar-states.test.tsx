@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
@@ -194,7 +194,11 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByText(/Staked balance/)).not.toBeInTheDocument()
     expect(screen.getByText(/Claimable rewards:/)).toHaveTextContent("Claimable rewards: 11.43")
     fireEvent.click(mainButton())
-    expect(screen.getByText("11.43 GHO")).toBeInTheDocument()
+    // The review keeps the form's amount card (Josue, 23 Dec), not a "Claimable rewards" row under it.
+    const review = screen.getByTestId("action-review-stage")
+    expect(within(review).getByText("Amount")).toBeInTheDocument()
+    expect(within(review).getByTitle("11.43")).toBeInTheDocument()
+    expect(within(review).queryByText("Claimable rewards")).not.toBeInTheDocument()
   })
 
   it("shows a market read that failed inside the card, with Try again reading again", () => {

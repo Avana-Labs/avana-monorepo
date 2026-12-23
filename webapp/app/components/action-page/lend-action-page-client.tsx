@@ -613,6 +613,17 @@ export function LendActionPageClient({
           success={successUi}
           closeHref={closeHref}
           networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
+          // In a detail page's sidebar (or Home) the close link is the page itself, so "Done" did nothing: it returns to
+          // the form instead (Sandbox run 23 Dec, item 21; the same code on Sepolia).
+          onSecondary={
+            embedded || sidebar
+              ? () => {
+                  setSuccessUi(null)
+                  setAmount("")
+                  setStage("configure")
+                }
+              : undefined
+          }
         />
       ) : null}
 

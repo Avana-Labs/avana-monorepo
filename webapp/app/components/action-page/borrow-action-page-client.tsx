@@ -2221,9 +2221,10 @@ export function BorrowActionPageClient({
           success={successUi}
           closeHref={closeHref}
           networkCost={networkCost}
-          // On Home the close link is the page itself, so "Done" did nothing: it returns to the tab's form instead.
+          // On Home and in a detail page's sidebar the close link is the page itself, so "Done" did nothing: it returns
+          // to the form instead (Sandbox run 23 Dec, item 21).
           onSecondary={
-            embedded
+            embedded || sidebar
               ? () => {
                   setSuccessUi(null)
                   setAmount("")

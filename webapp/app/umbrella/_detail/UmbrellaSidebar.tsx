@@ -564,8 +564,6 @@ export function UmbrellaSidebar({
         blockedReason={blockedReason}
         primaryPending={session.busy}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
-        // A claim's review has no amount card: the rewards it takes lead the summary.
-        leadRows={tab === "claim" ? [{ id: "claim-amount", label: "Claimable rewards", value: claimLabel }] : undefined}
       />
     ) : (
       <ActionConfigureStage

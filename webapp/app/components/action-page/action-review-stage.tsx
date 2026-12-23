@@ -120,7 +120,9 @@ export function ActionReviewStage({
       variant={amountVariant}
     />
   )
-  const amountCards = isClaimReview ? null : buy ? (
+  // A fee claim's card is its collateral (`contextCard`); a claim with no such card (Umbrella's rewards) keeps the amount
+  // card its form showed, as every other review does (Josue, 23 Dec: "where is the claim card?").
+  const amountCards = isClaimReview && contextCard ? null : buy ? (
     // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
     <SwapStyleFieldStack>
       {sellCard}

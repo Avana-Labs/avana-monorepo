@@ -14,6 +14,8 @@ import {
   mapLoopDeleveragePreviewToActionUi,
   mapLoopPreviewToActionUi,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
+  loopBaseBorrowApy,
+  loopRiskPremiumLabel,
   withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
@@ -738,7 +740,9 @@ export function LoopActionPageClient({
                   ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
                   : formatActionUsd(debtMovedUsd),
                 rateLabel: t("Borrow APY"),
-                rateValue: formatActionPercent(quote.rates.borrowApy * 100),
+                // The base rate, the risk premium on its own green row under it, as the review and every Borrow
+                // receipt show them; never the two merged into one figure (Sandbox run 23 Dec, item 29).
+                rateValue: formatActionPercent(loopBaseBorrowApy(quote.rates.borrowApy, market.debt.riskPremiumBps) * 100),
               }
             : reviewedUi,
         verb: kind === "close" ? "Close" : debtMovedUsd == null ? receiptVerb : debtAdded ? t("Debt added") : t("Debt repaid"),
@@ -758,6 +762,9 @@ export function LoopActionPageClient({
                   }),
               receiptContext: {
                 ...success.receiptContext,
+                ...(debtMovedUsd != null && loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)
+                  ? { ratePremium: loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)! }
+                  : {}),
                 // Every receipt of a loop shows its pair, as the Activity row and the rebuilt receipt do.
                 iconPair: market.pairLabel,
               },
@@ -1307,7 +1314,25 @@ export function LoopActionPageClient({
       ) : null}
 
       {stage === "success" && successUi ? (
-        <ActionSuccessStage success={successUi} closeHref={closeHref} networkCost={LOOP_NETWORK_COST[kind]} />
+        <ActionSuccessStage
+          success={successUi}
+          closeHref={closeHref}
+          networkCost={LOOP_NETWORK_COST[kind]}
+          // In a market page's sidebar the close link is the page itself, so "Done" did nothing: back to the form
+          // (Sandbox run 23 Dec, item 21).
+          onSecondary={
+            sidebar
+              ? () => {
+                  setSuccessUi(null)
+                  setHasUserInput(false)
+                  setRepayInput("")
+                  setOpenAmount("")
+                  setLeverage(kind === "close" ? "1" : "")
+                  setStage("configure")
+                }
+              : undefined
+          }
+        />
       ) : null}
 
       {isConfigureVisibleStage(stage) ? (
