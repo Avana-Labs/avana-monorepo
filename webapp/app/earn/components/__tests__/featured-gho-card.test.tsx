@@ -21,7 +21,9 @@ describe("Featured GHO card", () => {
       market({ marketId: "gho-a", totalSuppliedUsd: 1_000 }),
       market({ marketId: "gho-b", totalSuppliedUsd: 2_500_000, supplyApy: 0.04 }),
     ])
-    expect(gho).toEqual({ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 })
+    expect(gho).toMatchObject({ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 })
+    expect(gho?.suppliedTokens).toBeTypeOf("number")
+    expect(gho?.unitPriceUsd).toBeTypeOf("number")
     expect(buildLendFeaturedGho([market({ asset: { symbol: "USDC", name: "USDC", priceUsd: 1 } })])).toBeNull()
   })
 

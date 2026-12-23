@@ -11,7 +11,8 @@ import { PhoneActionPair } from "@/app/components/phone-action-pair"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
-import type { LendFeaturedGho } from "@/app/lib/lend-system/read-model"
+import { shownSuppliedUsd, type LendFeaturedGho } from "@/app/lib/lend-system/read-model"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
@@ -31,9 +32,17 @@ export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | nu
 export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
+  const priceFor = useCanonicalPriceFor()
   if (!gho) return null
   const shown = ghoSavingsShown(gho)
-  const supplied = shown.suppliedUsd
+  // Valued as the Earn table's GHO row is, so the card and the row show one figure (items 23 and 25, 23 Dec).
+  const supplied =
+    shown.suppliedTokens !== undefined && shown.unitPriceUsd !== undefined
+      ? shownSuppliedUsd(
+          { totalSupplied: shown.suppliedTokens, totalSuppliedUsd: shown.suppliedUsd, assetPriceUsd: shown.unitPriceUsd },
+          priceFor("GHO") ?? shown.unitPriceUsd,
+        )
+      : shown.suppliedUsd
   const apy = Number.isFinite(shown.supplyApyPct) ? formatPercent(shown.supplyApyPct) : "—"
   const premium = riskPremiumLabel(shown.riskPremiumApyPct)
   const depositHref = actionPagePath("lend", "deposit", { market: gho.marketId })

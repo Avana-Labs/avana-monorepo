@@ -6,6 +6,8 @@ import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { formatChartValue, type ChartFeed, type ChartValueFormat } from "@/app/components/charts"
 import { buildHeroFeedFromConvexSeries, getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
+import { shownSuppliedUsd } from "@/app/lib/lend-system/read-model"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { tokenLearnLinks } from "@/app/lib/detail-page/learn-links"
@@ -101,8 +103,21 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
+  const priceFor = useCanonicalPriceFor()
+  // The Deposited headline is the market's supply now, valued as the Earn row and the GHO Savings card value it, not the
+  // chart's last sample (Sandbox run 23 Dec, item 23: page $68.06M, row $68.09M). The chart's line stays as sampled.
+  const row = detail.row as Partial<LendMarketDetail["row"]> | undefined
+  const liveSuppliedUsd =
+    row && Number.isFinite(row.totalSupplied) && Number.isFinite(row.assetPriceUsd)
+      ? shownSuppliedUsd(
+          { totalSupplied: row.totalSupplied!, totalSuppliedUsd: row.totalSuppliedUsd, assetPriceUsd: row.assetPriceUsd! },
+          priceFor(detail.hero.symbol) ?? row.assetPriceUsd,
+        )
+      : undefined
   const feed = React.useMemo(() => {
-    const suppliedFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
+    const sampledFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
+    const suppliedFeed =
+      liveSuppliedUsd !== undefined && liveSuppliedUsd > 0 ? withLiveTip(sampledFeed, liveSuppliedUsd) : sampledFeed
     if (activeMetricTab === metricTabs[1]) {
       return buildLendMetricFeed(detail.supplyBorrow.borrowed, "usdCompact", suppliedFeed)
     }
@@ -117,6 +132,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     activeMetricTab,
     detail.heroFeed,
     detail.id,
+    liveSuppliedUsd,
     detail.supplyBorrow.borrowed,
     detail.supplyBorrow.utilization,
     metricTabs,
@@ -144,6 +160,20 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
       </HeroChartCard>
     </HeroSection>
   )
+}
+
+/**
+ * The feed with its newest sample in every range set to the live figure: the headline reads the line's end, so the
+ * line ends where the Earn row stands. The older samples stay as recorded.
+ */
+function withLiveTip(feed: ChartFeed, live: number): ChartFeed {
+  const rangeData = Object.fromEntries(
+    Object.entries(feed.rangeData).map(([range, points]) => [
+      range,
+      points.length > 0 ? [...points.slice(0, -1), { ...points[points.length - 1]!, value: live }] : points,
+    ]),
+  ) as ChartFeed["rangeData"]
+  return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, live) }
 }
 
 /**

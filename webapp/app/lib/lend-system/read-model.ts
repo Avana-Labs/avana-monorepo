@@ -65,8 +65,24 @@ type LendMarketRow = {
 }
 
 /** A market's supply in USD: services/convex's figure, else tokens × price. */
-function suppliedUsdOf(market: LendMarket): number {
+function suppliedUsdOf(market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd">): number {
   return market.totalSuppliedUsd ?? market.totalSupplied * market.assetPriceUsd
+}
+
+/**
+ * The supply every page shows for a market: its tokens at the price shown in the app when that price has moved off the
+ * market's own (the Earn row's rule, `rowTokenAmounts`), else the market's USD figure. The Earn row, the GHO Savings
+ * card and the asset page's Deposited headline all read it, so one market never shows two figures (Sandbox run
+ * 23 Dec, items 23 and 25: row $68.09M, card and page $68.06M). Both networks.
+ */
+export function shownSuppliedUsd(
+  market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd">,
+  shownPriceUsd: number | undefined,
+): number {
+  const unit = Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined
+  const repriced =
+    shownPriceUsd !== undefined && Number.isFinite(shownPriceUsd) && shownPriceUsd > 0 && unit !== undefined && shownPriceUsd !== unit
+  return repriced && Number.isFinite(market.totalSupplied) ? market.totalSupplied * shownPriceUsd : suppliedUsdOf(market)
 }
 
 /** A market's available liquidity in USD: services/convex's figure, else tokens × price. */
@@ -103,7 +119,15 @@ function displayName(market: LendMarket) {
  * The Lend page's featured GHO card: GHO's market (the one with the most supplied), its base Deposit APY, the green
  * "+X%" risk premiums add on top (`earnApyFigures`) and its supply.
  */
-export type LendFeaturedGho = { marketId: string; supplyApyPct: number; riskPremiumApyPct?: number; suppliedUsd: number }
+export type LendFeaturedGho = {
+  marketId: string
+  supplyApyPct: number
+  riskPremiumApyPct?: number
+  suppliedUsd: number
+  /** The tokens and price behind `suppliedUsd`, so the card values them as the Earn row does (`shownSuppliedUsd`). */
+  suppliedTokens?: number
+  unitPriceUsd?: number
+}
 
 export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeaturedGho | null {
   const gho = markets
@@ -116,6 +140,8 @@ export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeatur
     supplyApyPct: rate.baseApyPct,
     ...(rate.premiumApyPct > 0 ? { riskPremiumApyPct: rate.premiumApyPct } : {}),
     suppliedUsd: suppliedUsdOf(gho),
+    suppliedTokens: gho.totalSupplied,
+    unitPriceUsd: gho.assetPriceUsd,
   }
 }
 

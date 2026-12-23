@@ -37,6 +37,8 @@ const lendPageSchema = z.object({
       supplyApyPct: z.number(),
       riskPremiumApyPct: z.number().optional(),
       suppliedUsd: z.number(),
+      suppliedTokens: z.number().optional(),
+      unitPriceUsd: z.number().optional(),
     })
     .nullable()
     .optional(),
